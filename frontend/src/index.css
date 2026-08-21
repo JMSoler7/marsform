@@ -1,0 +1,1758 @@
+/**
+ * Tokens y base de la interfaz.
+ *
+ * Esta hoja existe por la causa raíz nº1 del diagnóstico: todo el estilo del proyecto vivía
+ * en objetos JS inline, y sin una hoja de estilos real no hay @keyframes, ni transition, ni
+ * :hover. La ausencia total de animación en el juego era una consecuencia de eso, no un
+ * olvido. Los componentes irán migrando aquí; el mapa ya lo está.
+ */
+
+:root {
+  /* El mundo — óxido cálido. Los mismos valores que render/palette.js. */
+  --oxide: #C97A4A;
+  --oxide-deep: #A65C38;
+  --basalt: #5E4038;
+  --dune: #E8C08A;
+
+  /* La colonia */
+  --green: #4E9E52;
+  --green-new: #7FC96B;
+  --wood: #8A6242;
+  --wood-hi: #B08256;
+  --canvas-tan: #D8C4A0;
+
+  /* Superficies del HUD: equipo de campaña, no instrumentación de nave. */
+  --hud-plate: linear-gradient(#A8825C, #8A6242 42%, #745136);
+  --hud-well: linear-gradient(#2A1E18, #1A1210);
+  --hud-edge: #2A1C12;
+  --hud-lip: rgba(255, 225, 190, 0.42);
+
+  --ink: #1C1410;
+  --paper: #F6E7D4;
+  --paper-dim: #C3AB9F;
+  --paper-faint: #93796C;
+
+  --mine: #3F7FBF;
+  --rival: #C4432E;
+  --amber: #E0A33A;
+  --crit: #D9483F;
+  --ok: #52BA7C;
+
+  /* Curvas de movimiento. Nada en el juego debe ser lineal ni instantáneo. */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in-back: cubic-bezier(0.6, -0.28, 0.74, 0.05);
+  --fast: 120ms;
+  --normal: 220ms;
+
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Ancho del panel acoplado, y cuánto sitio le deja al mapa. Se separan porque al
+     colapsar el panel sigue midiendo lo mismo (se desliza fuera) pero deja de ocupar. */
+  --dock-panel: 348px;
+  --dock-w: 348px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #150f0e;
+  color: var(--paper);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Toda cifra que cambie lleva cifras tabulares. Sin esto los números bailan al pasar de
+   dígito, y bailaban todos. */
+.tabular,
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green-new);
+  outline-offset: 2px;
+}
+
+/* ── el mapa ─────────────────────────────────────────────── */
+
+.map-shell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.map-canvas {
+  display: block;
+  /* Guante de trabajo en lugar de la flecha del sistema; `grab` mientras no haya arte. */
+  cursor: grab;
+}
+
+.map-canvas:active {
+  cursor: grabbing;
+}
+
+.map-canvas.is-lifting,
+.map-canvas.is-lifting:active {
+  cursor: move;
+}
+
+/* Aviso de gesto en curso: centrado arriba, sobre el mapa y fuera del camino del HUD. */
+.map-hint {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
+  padding: 7px 14px;
+  background: var(--hud-plate);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.map-controls {
+  position: absolute;
+  /* A la izquierda de la consola acoplada, que ocupa el borde derecho. El acoplamiento es
+     deliberado y está aquí y no en el componente: son la misma pantalla. */
+  right: calc(var(--dock-w) + 24px);
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-btn {
+  width: 38px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--hud-plate);
+  color: var(--ink);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 3px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out);
+}
+
+.map-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.map-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.map-btn:disabled {
+  filter: saturate(0.4) brightness(0.75);
+}
+
+.map-btn-wide {
+  font-size: 11px;
+}
+
+/* ── la carcasa: el mapa ocupa todo y el HUD va encima ────── */
+
+.game-shell {
+  position: relative;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+/* La capa del HUD no intercepta el ratón: el mapa está debajo y hay que poder arrastrarlo
+   por los huecos. Cada isla vuelve a activarlo para sí misma. */
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-layer > * {
+  pointer-events: auto;
+}
+
+/* ── chapa: la superficie del HUD ─────────────────────────── */
+
+.plate {
+  background: var(--hud-plate);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 var(--hud-lip),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.3),
+    0 4px 0 rgba(0, 0, 0, 0.32),
+    0 10px 24px -14px rgba(0, 0, 0, 0.8);
+}
+
+/* Remaches. Solo decorativos, y por eso van en pseudoelementos y no en el marcado. */
+.riveted {
+  position: relative;
+}
+
+.riveted::before,
+.riveted::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe6c8, #6b4a30 70%);
+}
+
+.riveted::before { left: 5px; }
+.riveted::after { right: 5px; }
+
+.well {
+  background: var(--hud-well);
+  border: 2px solid var(--hud-edge);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.12);
+}
+
+.stencil {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e6c9a4;
+}
+
+/* ── HUD: una fila arriba, sobre el mapa ──────────────────── */
+
+.hud-bar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  /* Se detiene antes del dock, que ocupa el borde derecho. Al colapsarlo, `--dock-w` baja y
+     la fila se estira sola. */
+  right: calc(var(--dock-w) + 24px);
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* El nivel del jugador: galón y barra de experiencia.
+
+   Primero de la fila porque es lo que decide con cuánto dinero empieza cada asedio, así que es
+   una cifra del estado de la partida y no un adorno de perfil. Sin números a la vista: el galón
+   dice en cuál estás y la barra cuánto falta, que es todo lo que hay que saber de un nivel. */
+.hud-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+}
+
+.hud-level-badge {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1.5px solid rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffd08a;
+}
+
+.hud-level-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 58px;
+}
+
+.hud-xp-track {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.hud-xp-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #ffd08a, #d9932f);
+  transition: width var(--slow) var(--ease-out);
+}
+
+.res {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+}
+
+/* El icono del recurso. Antes era una pastilla de color, que obligaba a aprenderse un código
+   antes de poder leer el propio HUD: un rayo ya dice «energía» sin que nadie lo explique. */
+.res-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+/* Encastrado en su pozo, para el grupo de instrumentos. */
+.res-icon-framed {
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1.5px solid rgba(0, 0, 0, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 8px -2px var(--res);
+}
+
+/* El instrumento del pozo: la fracción `gasto / producción` y, al lado, el margen.
+ *
+ * Aquí vivía `.res-flow`, que ponía las dos cifras en línea con una barra y el rótulo
+ * «necesito/genero» debajo. Se fue el rótulo — una fracción apilada no necesita que le expliquen
+ * que es una fracción — y con él la barra: la raya de la fracción hace ese trabajo y no gasta
+ * ancho. */
+.res-gauge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* La fracción de verdad: numerador, raya, denominador. La raya es el borde del numerador, así que
+   mide exactamente lo que mide la cifra más ancha de las dos y no hay que calcularla. */
+.res-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  line-height: 1.25;
+  color: var(--paper-faint);
+}
+
+.res-frac-top {
+  border-bottom: 1px solid rgba(230, 201, 164, 0.34);
+  padding: 0 2px 1px;
+}
+
+.res-frac-bottom { padding: 1px 2px 0; }
+
+/* El margen: la cifra que se viene a leer, así que es la que tiene el cuerpo y el color. */
+.res-spare {
+  font-size: 15px;
+  color: var(--paper);
+}
+
+/* En fila la cifra y la tendencia van apiladas: en horizontal cada recurso ocuparía el doble
+   y los cuatro no cabrían junto a la cosecha y el botón. */
+.res-figures {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.res-fig {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--paper);
+  letter-spacing: 0.02em;
+}
+
+.res-trend {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.res-trend.up { color: #7fd07f; }
+.res-trend.down { color: #e88a6a; }
+
+.res.is-missing {
+  border-color: var(--crit);
+  box-shadow: inset 0 0 0 1px rgba(217, 72, 63, 0.5);
+}
+
+.res.is-missing .res-fig { color: #ff9f7f; }
+
+.hud-harvest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+}
+
+.hud-harvest-figs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hud-harvest-figs .pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-user {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.hud-user-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--paper);
+}
+
+/* ── medidor: lo usa el control del terreno en la pantalla de asedio ── */
+
+.gauge {
+  padding: 5px 8px 6px;
+}
+
+.gauge-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gauge-val {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--paper);
+}
+
+.gauge-val.ok { color: #8fe0a0; }
+.gauge-val.crit { color: #ff9f7f; }
+
+.gauge-track {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: #2a1c12;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.gauge-fill {
+  height: 100%;
+  background: linear-gradient(#f0c060, #d08a2a);
+  transition: width var(--normal) var(--ease-out);
+}
+
+.gauge-fill.ok { background: linear-gradient(#8fe0a0, #3f9a58); }
+.gauge-fill.crit { background: linear-gradient(#ff9f7f, #c4432e); }
+
+/* ── botones del HUD ─────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  background: linear-gradient(#e8c48c, #c99a5e 45%, #ac7c46);
+  color: var(--ink);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 3px 0 #6b4a2c;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: transform var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 4px 0 #6b4a2c;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 1px 0 #6b4a2c;
+}
+
+.btn:disabled {
+  filter: saturate(0.35) brightness(0.7);
+  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.25), 0 2px 0 #4a3320;
+}
+
+.btn-go {
+  background: linear-gradient(#9ed99b, #6fb86c 45%, #4f9a4e);
+  box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 3px 0 #2f6b30;
+}
+
+.btn-go:hover:not(:disabled) { box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 4px 0 #2f6b30; }
+.btn-go:active:not(:disabled) { box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 1px 0 #2f6b30; }
+
+.btn-danger {
+  background: linear-gradient(#e59a86, #c4432e 50%, #9b3423);
+  color: #fff2ea;
+  box-shadow: inset 0 2px 0 rgba(255, 220, 210, 0.4), 0 3px 0 #6d2317;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-sm {
+  padding: 6px 9px;
+  font-size: 10px;
+}
+
+/* ── la consola acoplada ─────────────────────────────────── */
+
+.console {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: var(--dock-w);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px;
+  gap: 8px;
+}
+
+.console-rail {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.console-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 4px 6px;
+  background: linear-gradient(#8a6242, #6d4c33);
+  color: #d8bd9b;
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px 4px 2px 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.28);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  transition: transform var(--fast) var(--ease-out), color var(--fast) var(--ease-out);
+}
+
+.console-tab:hover { color: var(--paper); transform: translateY(-1px); }
+
+.console-tab.is-active {
+  background: linear-gradient(#d9b98c, #b8925f);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 245, 225, 0.6);
+}
+
+.console-tab-glyph {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.console-tab.is-exit { flex: 0 0 auto; color: #e8a48c; }
+
+.console-error {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 8px 10px;
+  background: #3a1f1a;
+  border: 2px solid var(--crit);
+  border-radius: 3px;
+  color: #ffb8a3;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.console-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #b08256 #2a1c12;
+}
+
+.console-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.console-body::-webkit-scrollbar-track {
+  background: #2a1c12;
+  border-radius: 5px;
+}
+
+.console-body::-webkit-scrollbar-thumb {
+  background: linear-gradient(#b08256, #8a6242);
+  border: 2px solid #2a1c12;
+  border-radius: 5px;
+}
+
+/* ── vocabulario de fichas, compartido por todos los paneles ── */
+
+.card {
+  background: rgba(26, 18, 15, 0.82);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.1);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.card:last-child { margin-bottom: 0; }
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.card-frame {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 2px solid var(--hud-edge);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--paper);
+  line-height: 1.2;
+}
+
+.card-sub {
+  margin: 3px 0 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.card-level {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffb894;
+}
+
+.section-title {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e6c9a4;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 12.5px;
+}
+
+.stat-label {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.stat-value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--paper);
+}
+
+/* Atenuado, no reetiquetado: el ojo lee el par como «ahora → después». */
+.stat-next {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--paper-faint);
+  font-weight: 400;
+}
+
+.track {
+  height: 8px;
+  margin: 5px 0 9px;
+  border-radius: 4px;
+  background: #2a1c12;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.track-fill {
+  height: 100%;
+  transition: width var(--normal) var(--ease-out);
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--paper-dim);
+}
+
+.note:first-child { margin-top: 0; }
+
+.note strong { color: var(--paper); }
+
+.alarm {
+  margin: 0 0 9px;
+  padding: 8px 10px;
+  background: rgba(58, 31, 26, 0.9);
+  border: 2px solid var(--crit);
+  border-radius: 3px;
+  color: #ffb8a3;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.alarm strong { color: #ffd6c8; }
+
+.tags {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--res, var(--paper));
+}
+
+.tag.is-short { color: #ff9f7f; }
+.tag.is-muted { color: var(--paper-faint); font-weight: 400; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.chain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Envuelve: con cuatro recursos y tres flechas la cadena no cabe en el ancho de la
+     consola, y el último recurso se salía por el borde derecho. */
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin: 0 0 8px;
+  padding: 10px 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 4px;
+}
+
+.chain-arrow {
+  color: var(--paper-faint);
+  font-family: var(--mono);
+}
+
+.clickable {
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+
+.clickable:hover {
+  border-color: #b08256;
+  transform: translateY(-1px);
+}
+
+/* Tarjeta de construcción: es también el asa de arrastre. */
+.build-card {
+  display: flex;
+  flex-direction: column;
+  background: rgba(26, 18, 15, 0.82);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  padding: 8px;
+  cursor: grab;
+  user-select: none;
+  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+
+.build-card:hover {
+  border-color: #b08256;
+  transform: translateY(-2px);
+}
+
+.build-card:active { cursor: grabbing; }
+
+.build-card-art {
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  border: 2px solid var(--hud-edge);
+  background: rgba(0, 0, 0, 0.32);
+  margin-bottom: 7px;
+}
+
+.build-card-name {
+  margin: 0 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--paper);
+}
+
+.build-card-rates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.build-card-cost {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(176, 130, 86, 0.3);
+}
+
+.build-card .btn {
+  margin-top: 7px;
+}
+
+/* Miniatura del tablero de asedio en el panel de la parcela. */
+/* La foto del tablero, en el informe de una celda.
+ *
+ * Aquí estaban `.board-preview` —una rejilla de `<i>` de colores— y `.legend`, que explicaba los
+ * cuatro colores. Las dos se han ido: el tablero se dibuja ahora con el pincel de la arena, así que
+ * no hay código de colores que explicar. El marco se queda, porque es lo que dice que eso de dentro
+ * es un sitio y no una ilustración. */
+.board-shot {
+  display: flex;
+  justify-content: center;
+  padding: 3px;
+  background: #150f0e;
+  border-radius: 3px;
+  border: 2px solid var(--hud-edge);
+  overflow: hidden;
+}
+
+.board-shot canvas {
+  display: block;
+  border-radius: 1px;
+}
+
+/* Los tres peldaños de la dificultad. Van delante de la palabra, así que la escala se ve antes de
+   leerla — y de un panel a otro la posición de la barra dice lo mismo sin releer. */
+.scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 5px;
+}
+
+.scale i {
+  width: 4px;
+  height: 11px;
+  border-radius: 1px;
+  display: block;
+}
+
+/* Una ficha que no se puede construir todavía. Se queda en el menú y en gris, porque saber qué
+   hay ahí fuera es la mitad de la razón para empujar en una dirección; se va la saturación y el
+   arrastre, que es lo que dice «esto no, todavía». */
+.build-card.is-locked,
+.build-card.is-built {
+  opacity: 0.5;
+  cursor: default;
+  filter: saturate(0.35);
+}
+
+.build-card.is-locked:hover,
+.build-card.is-built:hover { transform: none; }
+
+/* El motivo, en una palabra, pegado al nombre. */
+.build-card-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(224, 163, 58, 0.18);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber, #e0a33a);
+  vertical-align: middle;
+}
+
+/* La línea de función de un taller en su ficha de construcción: chapa y una frase corta. Va
+   antes de las cifras porque un taller se elige por lo que hace y no por lo que pega. */
+.build-card-role {
+  display: flex;
+  /* Arriba y no al centro: la frase ocupa dos o tres líneas según el chasis, y centrada dejaba
+     la chapa flotando en mitad del párrafo en vez de encabezarlo. */
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--paper-dim);
+}
+
+.list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.list li {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--paper-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── la arena del asedio ─────────────────────────────────── */
+
+.arena-shell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  /* Mismo suelo que el mundo: entrar en un asedio no debe sentirse como salir del juego. */
+  background:
+    radial-gradient(circle at 50% 42%, rgba(201, 122, 74, 0.28), transparent 62%),
+    #150f0e;
+}
+
+.arena-canvas {
+  display: block;
+}
+
+/* Con una unidad en la mano el puntero se esconde: el icono que la sigue *es* el cursor, y con
+   la flecha del sistema encima parecen dos cosas. La cruz aparece al soltar. */
+.arena-canvas.is-carrying { cursor: none; }
+
+/* ── el dock: la consola y la barra de asedio, colapsables ── */
+
+/* El asa va *dentro* del dock y sobresale por la izquierda, así que al colapsar el conjunto
+   entero se desliza a la derecha y el asa queda pegada al borde. Un asa fuera del elemento
+   que se mueve obliga a coordinar dos transiciones y siempre se descuadra una. */
+.dock {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  transition: transform var(--normal) var(--ease-out);
+  pointer-events: auto;
+}
+
+/* Porcentaje del propio ancho, no `calc(var(--dock-panel) + …)`: si la variable no resuelve,
+   la declaración entera se descarta en silencio y el panel se queda abierto sin avisar. */
+.dock.is-collapsed {
+  transform: translateX(calc(100% - 26px));
+}
+
+.dock-handle {
+  flex: 0 0 auto;
+  width: 26px;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  height: 92px;
+  padding: 0;
+  background: var(--hud-plate);
+  color: var(--ink);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.dock-handle:hover { transform: translateX(-2px); }
+
+.dock-handle svg { transition: transform var(--normal) var(--ease-out); }
+.dock.is-collapsed .dock-handle svg { transform: rotate(180deg); }
+
+/* La consola deja de posicionarse sola: ahora es el contenido del dock. */
+.console {
+  position: static;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  width: var(--dock-panel);
+  flex: 0 0 auto;
+}
+
+/* ── la pantalla de asedio ────────────────────────────────── */
+
+/* ── entrar y salir del asedio ─────────────────────────────────────────────
+ *
+ * Lo que pasa en la ficción es un **descenso**: se aterriza una cabeza de puente en la celda, y al
+ * acabar se despega. Así que entrar es el mundo viniendo hacia ti tras una cortina de polvo, y
+ * salir es alejarse de él.
+ *
+ * Cortas — 340 ms entrando y 260 saliendo — porque es una transición que se ve muchas veces por
+ * partida, y una animación bonita que se repite doscientas veces deja de ser bonita y pasa a ser
+ * una espera. La regla de `prefers-reduced-motion` de más abajo las apaga las dos.
+ */
+@keyframes siege-arrive {
+  from { opacity: 0; transform: scale(1.09); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes siege-depart {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(1.05); }
+}
+
+/* La cortina de polvo. Del color del regolito, no negra: un fundido a negro dice «cambio de
+   escena» y esto no es una escena nueva, es el mismo planeta más de cerca. */
+@keyframes dust-settle {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dust-rise {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dust-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 55%, rgba(232, 196, 150, 0.5), transparent 62%),
+    #c08a5c;
+  /* Invisible de base, y la animación la trae con `both`. Al revés — opaca de base — cualquier
+     entorno que no ejecutara la animación dejaría una cortina permanente encima del asedio. */
+  opacity: 0;
+  animation: dust-settle 420ms ease-out both;
+}
+
+.dust-veil.is-rising { animation: dust-rise 260ms ease-in both; }
+
+/* Y el mapa, al volver, se asienta: viene de un poco más lejos. */
+@keyframes map-settle {
+  from { opacity: 0; transform: scale(0.975); }
+  to { opacity: 1; transform: none; }
+}
+
+.game-shell { animation: map-settle 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+.battle-shell {
+  animation: siege-arrive 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  overflow: hidden;
+  background: #150f0e;
+}
+
+.battle-error {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  margin: 0;
+  padding: 8px 14px;
+  background: #3a1f1a;
+  border: 2px solid var(--crit);
+  border-radius: 4px;
+  color: #ffb8a3;
+  font-size: 12px;
+}
+
+/* El resultado, sobre la arena: es el único momento en el que algo tapa el tablero. */
+.arena-outcome {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgba(21, 15, 14, 0.72);
+  animation: fade-in var(--normal) var(--ease-out);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.arena-outcome-card {
+  padding: 22px 26px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 260px;
+}
+
+.arena-outcome-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 750;
+  color: var(--paper);
+}
+
+.arena-outcome-loot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+/* ── la barra lateral del asedio ──────────────────────────── */
+
+.tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  width: var(--dock-panel);
+  flex: 0 0 auto;
+}
+
+/* Los fondos del asedio. Arriba de la bandeja y no en una esquina: es la cifra que decide cada
+   colocación, así que tiene que estar donde se elige a quién plantar. */
+.tray-funds {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  flex-shrink: 0;
+}
+
+.tray-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: #f0c24b;
+}
+
+/* Los mandos del asedio, **en columna**.
+ *
+ * Eran una fila, y con los mandos de la reproducción — ×2, fin, automático — dentro se salían del
+ * panel: la bandeja mide poco más de trescientos píxeles y cinco controles en horizontal no caben.
+ * En columna además queda la jerarquía a la vista: la decisión grande arriba, los mandos del vídeo
+ * en medio y el abandono al final, lejos de lo que se pulsa cada oleada. */
+.tray-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tray-actions > .btn { width: 100%; justify-content: center; }
+
+.tray-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #b08256 #2a1c12;
+}
+
+.tray-list::-webkit-scrollbar { width: 10px; }
+.tray-list::-webkit-scrollbar-track { background: #2a1c12; border-radius: 5px; }
+.tray-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(#b08256, #8a6242);
+  border: 2px solid #2a1c12;
+  border-radius: 5px;
+}
+
+.troop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(26, 18, 15, 0.85);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  color: var(--paper);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+
+.troop:hover:not(:disabled) { border-color: #b08256; transform: translateX(-2px); }
+
+.troop.is-picked {
+  border-color: var(--green-new);
+  box-shadow: inset 0 0 0 1px rgba(127, 201, 107, 0.35);
+}
+
+.troop.is-placed { opacity: 0.45; cursor: default; }
+
+/* Sin fondos para plantarlo. Se apaga pero **no se esconde**: la ficha tiene que seguir diciendo
+   quién es y lo que cuesta, porque el jugador puede estar a una oleada de poder pagarlo. */
+.troop.is-broke { opacity: 0.5; cursor: not-allowed; }
+.troop.is-broke .troop-cost { color: #ff9f7f; }
+
+.troop-tail {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.troop-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: #f0c24b;
+}
+
+.troop-art {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  border: 2px solid var(--hud-edge);
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.troop-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.troop-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.troop-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--paper-dim);
+}
+
+.troop-stats span { display: inline-flex; align-items: center; gap: 3px; }
+
+.troop-level {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffb894;
+}
+
+/* ── fichas de unidad del ejército ────────────────────────── */
+
+.unit-card {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  padding: 8px;
+  background: rgba(26, 18, 15, 0.85);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+}
+
+.unit-art {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  border-radius: 3px;
+  border: 2px solid var(--hud-edge);
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.unit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+/* Los controles de la reproducción: velocidad y salto en una fila, y el automático debajo. Van
+   juntos y pequeños porque son mandos del vídeo y no decisiones de la partida — el botón grande
+   sigue siendo el de la oleada. */
+.tray-speed {
+  display: flex;
+  gap: 6px;
+}
+
+.tray-speed .btn { flex: 1; justify-content: center; }
+
+/* El ×2 encendido: el mismo ámbar que el resto de los avisos, para que se lea de un vistazo que
+   la reproducción no va a tiempo real. */
+.tray-speed .btn.is-on {
+  border-color: rgba(224, 163, 58, 0.7);
+  color: var(--amber, #e0a33a);
+  background: rgba(224, 163, 58, 0.14);
+}
+
+/* La herramienta de depuración. En violeta y con la letra en minúscula: no es una jugada, y tiene
+   que verse que no lo es incluso de reojo. */
+.tray-debug {
+  border-color: rgba(179, 156, 255, 0.5);
+  color: #b39cff;
+  background: rgba(179, 156, 255, 0.08);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.tray-debug.is-on {
+  border-color: #b39cff;
+  background: rgba(179, 156, 255, 0.2);
+}
+
+.tray-auto {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 2px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tray-auto input { accent-color: var(--amber, #e0a33a); cursor: pointer; }
+
+/* Las plazas de un taller, en la bandeja y en la ficha del parque. En monoespaciada porque es un
+   contador y los contadores no bailan de ancho al cambiar de cifra. */
+.troop-slots,
+.unit-slots {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--paper-faint);
+}
+
+.unit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Chapa y nombre van juntos a la izquierda; el nivel se queda solo a la derecha. */
+.unit-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+.unit-name { font-size: 13px; font-weight: 700; color: var(--paper); line-height: 1.1; }
+
+.unit-level {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffb894;
+}
+
+.unit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* La ficha de construcción cuando hay una parcela donde cabe: se puede pulsar. */
+.build-card.is-ready {
+  border-color: var(--green-new);
+  box-shadow: inset 0 0 0 1px rgba(127, 201, 107, 0.3);
+}
+
+.build-card.is-ready:hover { transform: translateY(-2px); }
+
+/* Saliendo: el asedio se aparta y la cortina sube por encima. */
+.battle-shell.is-leaving { animation: siege-depart 260ms ease-in both; }
+
+/* ── el anuncio de un chasis recuperado ────────────────────────────────────
+ *
+ * El único cartel modal del juego. Existe porque encontrar una máquina es lo único que cambia lo
+ * que el jugador *puede hacer*, y eso no se puede contar con una línea en un panel lateral.
+ */
+.notice-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 12, 9, 0.62);
+  animation: scrim-in 220ms ease-out both;
+}
+
+.notice-card {
+  width: min(380px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--hud-plate);
+  border: 2px solid var(--hud-edge);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 var(--hud-lip), 0 10px 24px rgba(0, 0, 0, 0.55);
+  /* Llega como llega el hallazgo: de golpe y pasándose un poco de largo. */
+  animation: notice-land 300ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes notice-land {
+  from { opacity: 0; transform: scale(0.9) translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.notice-eyebrow {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.66;
+}
+
+.notice-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* El chasis, sobre el pozo oscuro: es lo primero que se mira y necesita contraste propio. */
+.notice-art {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  background: var(--hud-well);
+  border: 2px solid var(--hud-edge);
+  border-radius: 6px;
+}
+
+.notice-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.notice-name {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--paper);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.notice-role {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.notice-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 7px 9px;
+  background: var(--hud-well);
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-dim);
+}
+
+.notice-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.notice-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice-ladder li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* El galón del nivel: la misma cifra en caja que lleva la ficha del parque. */
+.notice-level {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  padding: 2px 4px;
+  background: var(--hud-well);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dune);
+}
+
+/* El progreso del sector, junto al nombre. Una barra fina: la cifra dice cuánto y la barra
+   cuánto queda, que a estas escalas — 312 de 10.200 — no se intuye del número. */
+.hud-sector {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.hud-sector-track {
+  width: 84px;
+  height: 3px;
+  background: rgba(20, 12, 9, 0.55);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.hud-sector-fill {
+  display: block;
+  height: 100%;
+  background: var(--green-new);
+  transition: width var(--normal) var(--ease-out);
+}
+
+/* El reloj de la obra en la ficha de construir. En los productores va junto al precio y en los de
+   apoyo donde iría la producción que no tienen. Con glifo dibujado y no con un emoji: un emoji lo
+   pinta la fuente del sistema operativo y se ve distinto en cada máquina. */
+.build-card-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #D9A94A;
+  white-space: nowrap;
+}
+
+/* Las cuadrillas. En ámbar cuando están todas ocupadas: es el único indicador de la fila que
+   señala un tope alcanzado, y el color es el mismo que lleva la obra en el mapa y en el panel. */
+.hud-crews { --res: #D9A94A; }
+/* Sin cuadrilla libre el paréntesis dice «(0)», que es la respuesta, y se enciende en ámbar: no es
+   un error de la colonia como faltar caudal, es una espera. */
+.hud-crews.is-busy .res-fig { color: var(--amber); }
+
+/* La carga de demolición, en la bandeja del asedio. En ocre de peligro, que es el color que el
+   mapa usa para todo lo que explota, y encendido mientras espera casilla. */
+.tray-charge {
+  background: linear-gradient(#e8c48c, #c99a5e 45%, #ac7c46);
+  color: var(--ink);
+}
+
+.tray-charge.is-on {
+  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
+  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 0 0 2px rgba(217, 169, 74, 0.5),
+    0 3px 0 #6b4a2c;
+}
+
+/* Sin animaciones. Lo usa el arnés de capturas con `?still`: el navegador headless congela el
+   reloj de CSS y las animaciones se quedan en su primer fotograma, que en las que empiezan
+   transparentes u opacas significa una captura en blanco. */
+.no-anim,
+.no-anim *,
+.no-anim *::before,
+.no-anim *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ── el interruptor de obra instantánea ────────────────────────────────────
+ *
+ * En la esquina de abajo a la izquierda, justo encima de la placa del nombre. Es la única esquina
+ * libre: arriba está la fila de recursos, a la derecha la consola y sus mandos de mapa.
+ *
+ * En violeta como el resolutor del asedio, que es el otro mando de depuración del juego: son la
+ * misma clase de cosa y tienen que verse como la misma clase de cosa. Y en minúsculas, que es lo
+ * que los separa de los mandos de verdad.
+ */
+.hud-debug {
+  position: absolute;
+  bottom: 56px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: rgba(30, 20, 16, 0.78);
+  color: #c9a8ff;
+  border: 2px solid #6b4a8a;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.hud-debug:hover { transform: translateY(-1px); }
+
+/* Encendido: ámbar de obra, que es el color con el que el juego habla del reloj — y con relleno,
+   porque mientras esté encendido todo lo que se lea de cuadrillas y de tiempos es mentira. */
+.hud-debug.is-on {
+  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
+  color: var(--ink);
+  border-color: var(--hud-edge);
+  font-weight: 700;
+}
+
+/* La alambrada, en la bandeja del asedio. Del gris del acero y no del ocre de la carga: son dos
+   compras distintas y no tienen que confundirse — una prepara y la otra revienta. */
+.tray-wire {
+  background: linear-gradient(#c8c6c2, #9c978e 45%, #7a766f);
+  color: var(--ink);
+}
+
+.tray-wire.is-on {
+  background: linear-gradient(#e2e0dc, #b6b1a8 45%, #8e8a82);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 2px rgba(200, 198, 194, 0.55),
+    0 3px 0 #55524d;
+}

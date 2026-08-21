@@ -1,0 +1,50 @@
+# docker-compose.yml
+name: marsform
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: docker
+      POSTGRES_USER: docker
+      POSTGRES_PASSWORD: docker
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "54322:5432"
+
+  # Aquí estaba Redis. Su único usuario era la capa de canales del websocket que difundía el mapa a
+  # todos los jugadores, y se ha ido con el multijugador: este juego es de un jugador, así que no hay
+  # a quién avisar. La caché de Django es la de mentira en desarrollo, así que nada más lo usaba.
+
+  backend:
+    build: ./backend
+    # Through pipenv: the dependencies live in the in-project /app/.venv, not in the
+    # system interpreter, so a bare `python manage.py` finds no Django at all.
+    command: pipenv run python manage.py runserver 0.0.0.0:8000
+    user: "${_UID:-1000}:${_GID:-1000}"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8001:8000"
+    depends_on:
+      - db
+    # Settings and database come from backend/.env, which pipenv loads on every `pipenv run`.
+    # Keeping them there means the Makefile targets (which run one-off containers) see exactly
+    # the same configuration as the server.
+    env_file:
+      - ./backend/.env
+
+  frontend:
+    build: ./frontend
+    command: npm run dev -- --host
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5174:5173"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

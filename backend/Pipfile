@@ -1,0 +1,27 @@
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[packages]
+django = ">=4.2,<5.0"
+djangorestframework = "*"
+djangorestframework-simplejwt = "*"
+psycopg2-binary = "*"
+django-cors-headers = "*"
+channels = "*"
+channels-redis = "*"
+daphne = "*"
+whitenoise = "*"
+
+[dev-packages]
+flake8 = "*"
+colorlog = "*"
+
+[requires]
+python_version = "3.11"
+
+[scripts]
+# Named app, not bare discovery: the code lives under src/ (on PYTHONPATH), so unittest's
+# walk from the working directory finds nothing at all and reports a green zero tests.
+tests = "python manage.py test marsform"

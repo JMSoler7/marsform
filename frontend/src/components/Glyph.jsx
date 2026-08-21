@@ -1,0 +1,90 @@
+/**
+ * El set de iconos del juego.
+ *
+ * Existe para retirar los ~22 emoji que llevaban información primaria. Un emoji se
+ * renderiza con la fuente del sistema operativo, así que el juego se veía *distinto* en
+ * Windows, macOS y Linux y no podía casar con ningún estilo gráfico.
+ *
+ * Trazo de 2 sobre una rejilla de 24, esquinas redondeadas, un solo color heredado de
+ * `currentColor`. Deliberadamente simples: a 15 px lo único que importa es la silueta.
+ */
+
+/**
+ * Los cuatro recursos, como siluetas macizas.
+ *
+ * Van aparte porque se dibujan rellenos y no a trazo: a 14 px, dentro de una etiqueta de
+ * coste, un contorno de 1,4 px se convierte en papilla y una silueta llena sigue leyéndose.
+ * El relleno usa `evenodd`, que es lo que deja hacer el anillo de la moneda con un solo
+ * trazado, y se conserva el trazo para los subtrazados abiertos - el tallo del brote.
+ */
+const SOLID = {
+  bolt: 'M13.8 2 4.5 14.2h5.3L8.4 22l9.1-12.4h-5.2L13.8 2Z',
+  drop: 'M12 2.5C15.7 6.7 18 9.7 18 12.7a6 6 0 0 1-12 0C6 9.7 8.3 6.7 12 2.5Z',
+  sprout: 'M12 21.5v-7.2 M12 14.3c0-3.4 2.6-6.1 6-6.1 0 3.4-2.6 6.1-6 6.1Z '
+    + 'M12 16.4c0-2.9-2.3-5.2-5.2-5.2 0 2.9 2.3 5.2 5.2 5.2Z',
+  coins: 'M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm0 3.6a5.6 5.6 0 1 1 0 11.2 '
+    + '5.6 5.6 0 0 1 0-11.2Z',
+}
+
+const PATHS = {
+  // Navegación
+  parcel: 'M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11Z M12 10.5v.01',
+  build: 'M4 20h7 M8 20V9 M8 9 3.5 6.5 8 4l4.5 2.5L8 9 M13 20l7-7 M17 9l3 3',
+  army: 'M12 3a7 7 0 0 0-7 7v3h14v-3a7 7 0 0 0-7-7Z M5 13h14v3a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-3Z M9 10h6',
+  help: 'M12 17v.01 M9 8.5a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4',
+  chevron: 'M9 5l7 7-7 7',
+  exit: 'M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4 M10 8 6 12l4 4 M6 12h8',
+
+  // Economía
+  harvest: 'M4 10h16l-1.5 9a2 2 0 0 1-2 1.8H7.5a2 2 0 0 1-2-1.8L4 10Z M8 10c0-3 1.8-5 4-5s4 2 4 5',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7.5V12l3 2',
+  stable: 'M4 12a8 8 0 0 1 13.5-5.8 M20 12a8 8 0 0 1-13.5 5.8 M17 3v3.5h-3.5 M7 21v-3.5h3.5',
+  market: 'M12 4v14 M6 8h12 M6 8 4 14h4L6 8Z M18 8l-2 6h4l-2-6Z M8 20h8',
+  stipend: 'M4 10 12 4l8 6 M6 10v9 M18 10v9 M4 19h16 M10 19v-5h4v5',
+  coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 8v8 M9.5 10a2.5 2.5 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2.5 0 0 0 5 0',
+
+  // Guerra
+  shield: 'M12 21s7-3.2 7-9V6l-7-3-7 3v6c0 5.8 7 9 7 9Z',
+  sword: 'M14.5 3H21v6.5L11 19.5 4.5 13 14.5 3Z M9 15l-4 4 M4 19l1 1',
+  heart: 'M12 20S4 15 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8C20 15 12 20 12 20Z',
+  flag: 'M6 21V4 M6 4h11l-2.5 4L17 12H6',
+  reach: 'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4',
+
+  // Estado
+  warn: 'M12 3 2.5 20h19L12 3Z M12 9v5 M12 17.5v.01',
+  upgrade: 'M12 4v14 M6 10l6-6 6 6',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
+  stop: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M9 9h6v6H9z',
+  play: 'M8 5.5v13l11-6.5-11-6.5Z',
+  pause: 'M9 5h3v14H9z M15 5h3v14h-3z',
+  // Dos triángulos: el icono universal de avance rápido, y el que la caja de «×2» necesita para
+  // que se entienda sin leer la etiqueta.
+  fast: 'M4 5.5v13l8-6.5-8-6.5Z M13 5.5v13l8-6.5-8-6.5Z',
+  trophy: 'M7 4h10v4a5 5 0 0 1-10 0V4Z M7 6H4.5V8a3 3 0 0 0 2.5 3 M17 6h2.5V8a3 3 0 0 1-2.5 3 M12 13v4 M8.5 20h7',
+}
+
+export default function Glyph({ name, size = 16, className, title }) {
+  const solid = SOLID[name]
+  const path = solid ?? PATHS[name]
+  if (!path) return null
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={solid ? 'currentColor' : 'none'}
+      fillRule={solid ? 'evenodd' : undefined}
+      stroke="currentColor"
+      strokeWidth={solid ? 1.4 : 2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={title ? undefined : 'true'}
+      role={title ? 'img' : undefined}
+      focusable="false"
+    >
+      {title && <title>{title}</title>}
+      <path d={path} />
+    </svg>
+  )
+}
