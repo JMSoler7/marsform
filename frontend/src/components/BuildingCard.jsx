@@ -13,7 +13,8 @@ import { formatLeft } from '../game/clock'
  * que una línea de datos y no hacía nada que la propia ficha no hiciera.
  */
 export default function BuildingCard({
-  blueprint, wallet, headroom, target, busy, crewsFree = 1, onBuild,
+  blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
+  onBuild, onArm, onBlocked,
 }) {
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
@@ -22,22 +23,66 @@ export default function BuildingCard({
   // en su lugar es **lo que hacen**, que está en la descripción, y lo que tardan.
   const makes = !!blueprint.produces
   const taken = blueprint.built
+  /*
+   * Aquí vivía `known`, el estado de «esto todavía no lo sabes construir»: la ficha salía atenuada,
+   * con la chapa «sin descubrir», y el clic contestaba que su máquina estaba enterrada ahí fuera.
+   *
+   * Se ha ido con la lista: **el catálogo ya no trae lo que no se puede construir** (ver
+   * `views.list_blueprints`). El juego que queda por jugar lo cuentan el mapa, que dibuja las
+   * máquinas enterradas, y el manifiesto del convoy del parque; el menú contesta «¿qué puedo
+   * levantar ahora?». Media lista con candado era media lista que hay que saltarse cada vez.
+   */
   const affordable = canAfford(wallet, blueprint.build_cost)
   const upkeep = Object.entries(blueprint.upkeep_lvl1 ?? {})
-  // **Y la segunda condición, que es la nueva:** que la colonia produzca de sobra lo que este
-  // edificio va a consumir. Energía, agua y comida no se pagan, se sostienen — si no hay margen,
-  // no se construye. Se cuenta lo que el edificio aporta además de lo que se lleva, igual que hace
-  // el servidor: un pozo bebe luz y da agua.
+  // **Y la segunda condición, que es la nueva:** que este edificio no empeore el margen. Energía,
+  // agua y comida no se pagan, se sostienen. Se cuenta lo que el edificio aporta además de lo que
+  // se lleva, igual que hace el servidor: un pozo bebe luz y da agua.
+  //
+  // Lo que se mira es **antes contra después**, no si el resultado llega a cero, porque el margen
+  // puede partir de rojo: los edificios que se desentierran por el mapa se plantan sin pasar por
+  // esta puerta. Ver `Player.can_support`. Con la regla absoluta, una colonia a la que un
+  // recolector dejó sin energía no podía construir la placa solar que lo arreglaba.
   const short = Object.entries(blueprint.upkeep_lvl1 ?? {}).filter(([key, rate]) => {
     const spare = Number(headroom?.[key] ?? 0)
     const gain = key === blueprint.produces ? perHour(blueprint.rate_lvl1) : 0
-    return spare + gain < perHour(rate)
+    const after = spare + gain - perHour(rate)
+    return after < 0 && after < spare
   })
   const supported = short.length === 0
   // Y la tercera condición: que haya cuadrilla libre. Es la que convierte el tiempo de obra en una
   // decisión — con una sola cuadrilla, empezar esto es no empezar lo otro.
   const free = crewsFree > 0
   const ready = !!target && affordable && supported && free && !taken && !busy
+
+  /*
+   * **Por qué no se puede, en una frase.**
+   *
+   * La ficha ya dice el motivo en una chapa de dos palabras y en el `title`, y no bastaba: sin
+   * cuadrilla la tarjeta no se puede arrastrar y el clic no hace nada, así que el jugador hacía el
+   * gesto y **no pasaba absolutamente nada**. Un gesto sin respuesta se lee como un juego roto, no
+   * como una regla — y encima la regla es de las que se pueden arreglar (esperar, acelerar o
+   * cancelar la obra que hay en marcha).
+   *
+   * Así que un clic en una ficha que no está lista contesta con esto. El orden importa: se dice lo
+   * que hay que arreglar primero, no todo lo que falla.
+   */
+  const reason = taken ? `La colonia solo puede tener un ${blueprint.name.toLowerCase()}.`
+    : !supported
+        ? 'No te da la producción: te falta '
+          + short.map(([key]) => resourceMeta(key).label.toLowerCase()).join(' y ')
+          + '. Levanta lo que lo produzca antes.'
+        : !affordable ? `No te llega: ${blueprint.name} cuesta `
+          + Object.entries(blueprint.build_cost ?? {})
+            .map(([key, amount]) => `${formatAmount(amount)} de ${resourceMeta(key).label
+              .toLowerCase()}`).join(' y ')
+          + '.'
+          : !free
+            ? 'Todas tus cuadrillas están ocupadas. Espera a que acabe la obra que tienes en '
+              + 'marcha, acelérala con dinero o cancélala — y una grúa te da otra cuadrilla.'
+            : !target
+              ? 'Arrástralo sobre una parcela tuya vacía, o selecciona una y vuelve a pulsar. Con '
+                + 'Ctrl se queda en la mano y se planta con un clic.'
+              : null
 
   const tooltip = [
     blueprint.description,
@@ -55,17 +100,36 @@ export default function BuildingCard({
     target
       ? (affordable ? 'Pulsa para construirlo en la parcela seleccionada.' : 'No te llega.')
       : 'Arrástralo sobre una parcela tuya vacía.',
+    armed
+      ? 'La tienes en la mano: pulsa en el mapa para plantar otro. Escape la suelta.'
+      : 'Ctrl + clic la deja en la mano para plantar varios.',
   ].filter(Boolean).join('\n')
 
   return (
     <div
       className={`build-card${ready ? ' is-ready' : ''}`
-        + `${!supported || taken ? ' is-locked' : ''}`}
+        + `${!supported || taken || !free ? ' is-locked' : ''}`
+        + `${armed ? ' is-armed' : ''}`}
       title={tooltip}
-      // La ficha es el asa de arrastre; MapCanvas lee esta clave al soltar.
-      draggable={supported && free && !taken}
+      // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
+      // `Coach.jsx`; la clave del plano es la misma que usa el resto del juego.
+      data-coach={`build-${blueprint.key}`}
+      /*
+       * La ficha es el asa de arrastre; MapCanvas lee esta clave al soltar. Y **se puede arrastrar
+       * siempre**: antes se bloqueaba cuando faltaba cuadrilla o caudal, y una tarjeta que no se
+       * levanta del sitio no comunica una regla, comunica una avería. Si el arrastre no era legal,
+       * lo dice el servidor al soltarla —con su frase, en la consola— que es una respuesta.
+       */
+      draggable={!busy}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', blueprint.key)
+        /*
+         * Y la misma clave **en el nombre del tipo**, que es lo único que un `dragover` puede leer:
+         * el valor de un `setData` está tapado hasta que se suelta, por seguridad, pero la lista de
+         * tipos no. Sin esto el mapa no sabe qué se está arrastrando mientras se arrastra, y una
+         * cochera —que solo cabe pegada a un taller— se marcaría como válida en toda la ciudad.
+         */
+        e.dataTransfer.setData(`application/x-marsform+${blueprint.key}`, '1')
         e.dataTransfer.effectAllowed = 'copy'
         /*
          * **Lo que se arrastra es el edificio, no su ficha.**
@@ -84,7 +148,37 @@ export default function BuildingCard({
         const art = e.currentTarget.querySelector('canvas')
         if (art) e.dataTransfer.setDragImage(art, art.offsetWidth / 2, art.offsetHeight / 2)
       }}
-      onClick={() => ready && onBuild(blueprint.key)}
+      /*
+       * **Ctrl no la suelta.**
+       *
+       * > «Cuando estemos construyendo, vamos a hacer que si al instalar un edificio se tiene
+       * > apretado Ctrl, no se desmarque el edificio para poder instalar más de uno.»
+       *
+       * Tres gestos, y los tres son el mismo: coger la ficha, plantarla, soltarla.
+       *
+       * * **Ctrl + clic** la deja cogida. Si además hay una parcela seleccionada, planta una ahí de
+       *   paso — es lo que pedía el jugador— y sigue cogida; si no hay ninguna, solo la coge, que es
+       *   como se empieza a plantar en fila sin haber seleccionado nada primero.
+       * * **Clic** en una ficha cogida la suelta. La otra forma de soltarla es Escape, y es la que
+       *   se usa: pulsar la ficha otra vez es para quien no lo sabe.
+       * * **Clic** normal: lo de siempre, plantar en la parcela seleccionada.
+       *
+       * Cogida, se planta con un clic en el mapa (ver `MapCanvas`), que es lo que hace que instalar
+       * cinco placas sean cinco clics y no cinco arrastres.
+       */
+      onClick={(event) => {
+        const sticky = event.ctrlKey || event.metaKey
+        if (sticky) {
+          onArm?.(blueprint.key)
+          if (ready) onBuild(blueprint.key, true)
+          // Con una parcela elegida y aun así sin poder, el motivo importa. Sin parcela elegida no
+          // hay nada que explicar: cogerla **es** lo que se ha pedido.
+          else if (target) onBlocked?.(reason)
+          return
+        }
+        if (armed) return onArm?.(null)
+        return ready ? onBuild(blueprint.key) : onBlocked?.(reason)
+      }}
     >
       <div className="build-card-art" style={{ borderColor: `${output.color}66` }}>
         <BuildingArt kind={blueprint.key} size={46} />
@@ -94,10 +188,11 @@ export default function BuildingCard({
         {blueprint.name}
         {/* El motivo por el que no se puede, en una palabra. «Sin caudal» y no «bloqueado»: lo que
             falta es producción, y decir cuál se dice justo debajo. */}
-        {taken ? <span className="build-card-tag">ya tienes uno</span>
-          : !supported ? <span className="build-card-tag">sin caudal</span>
-            : !free ? <span className="build-card-tag">sin cuadrilla</span>
-              : blueprint.unique ? <span className="build-card-tag">único</span> : null}
+        {armed ? <span className="build-card-tag is-armed">en mano</span>
+          : taken ? <span className="build-card-tag">ya tienes uno</span>
+            : !supported ? <span className="build-card-tag">sin caudal</span>
+              : !free ? <span className="build-card-tag">sin cuadrilla</span>
+                : blueprint.unique ? <span className="build-card-tag">único</span> : null}
       </p>
 
       {/* Producción y consumo, los dos por hora: son las mismas unidades que los indicadores de

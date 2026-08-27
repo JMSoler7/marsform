@@ -89,6 +89,22 @@ export default function BattleScreen({
     () => new Map((wave?.enemies ?? []).map((enemy) => [enemy.id, Number(enemy.health)])),
     [wave],
   )
+  /**
+   * La casta de cada bicho, sacada del padrón de la oleada.
+   *
+   * El servidor manda la casta **una vez por bicho** en `wave.enemies` y no en cada tick, que es lo
+   * correcto: no cambia durante la oleada, y repetirla ciento sesenta veces por cuerpo engordaría la
+   * grabación por nada.
+   *
+   * Y hasta ahora nadie la leía. El tablero dibujaba a todos como milicia con un comentario que
+   * decía «el tipo llegará en el frame cuando exista la plantilla de mobs» — la plantilla existe
+   * desde hace cinco castas, así que el juego venía simulando saltadores, tanques y escupidores y
+   * pintándolos todos iguales. Con esto se encienden las seis siluetas de golpe, la reina incluida.
+   */
+  const casteOf = useMemo(
+    () => new Map((wave?.enemies ?? []).map((enemy) => [enemy.id, enemy.caste])),
+    [wave],
+  )
 
   // Cada grabación nueva se reproduce una vez, de principio a fin.
   useEffect(() => {
@@ -234,6 +250,7 @@ export default function BattleScreen({
         wave={wave}
         holding={holding}
         enemyMax={enemyMax}
+        casteOf={casteOf}
         canPlace={!finished && chosen != null}
         picked={chosen}
         charging={charging}

@@ -4,6 +4,7 @@ import ResourceIcon from './ResourceIcon'
 import { armyTotals } from '../game/army'
 import { formatAmount } from '../game/resources'
 import { cellDefence, difficultyBand, liveDefence } from '../game/terrain'
+import { CASTES } from '../render/fighters'
 import { useTicker } from '../hooks/useTicker'
 import {
   paintArenaGround, paintBeachhead, paintObstacles, paintPerimeter, paintTrack,
@@ -56,6 +57,9 @@ export default function BattlePanel({
   // Contra la defensa **de ahora**, no contra el techo: si la artillería lleva media hora
   // machacando la celda, la pelea que se va a jugar es la fácil, y el informe tiene que decirlo.
   const band = difficultyBand(defence, army.power, config)
+  // Si la defiende un jefe. Lo dice el servidor, que es quien sabe dónde enterró cada cosa esta
+  // partida — el cliente lo calcula para dibujar el mapa, pero de la pelea decide el servidor.
+  const guarded = !!briefing?.guarded
   // El mismo semillero que la arena de verdad (ver `BattleScreen`), para que la miniatura y el
   // tablero sean el mismo sitio piedra por piedra y no dos dibujos del mismo plano.
   const seed = Math.abs(selected.x * 31 + selected.y * 17)
@@ -66,7 +70,22 @@ export default function BattlePanel({
         {board
           ? <BoardPreview board={board} seed={seed} />
           : <p className="note">Cargando el terreno…</p>}
+        {/*
+          El aviso del jefe, **debajo del tablero y no encima**: primero se ve dónde se pelea y
+          luego se lee contra qué. Es la información que más cambia la decisión, porque la
+          dificultad de al lado no la refleja — un jefe no trae más vida, trae la misma repartida
+          de la peor forma, así que la misma palabra «media» se paga muy distinto aquí.
+        */}
+        {guarded && (
+          <p className="alarm" style={{ margin: '8px 0 0' }}>
+            <strong>Aquí hay algo enterrado, y lo guardan.</strong> Se pelea en{' '}
+            <strong>La Bóveda</strong> —tres brechas y nada que cubra el camino de cerca— y en la
+            última oleada sale una <strong>reina</strong>: la mitad de la oleada en un cuerpo.
+          </p>
+        )}
       </div>
+
+      <Garrison roster={briefing?.roster} force={briefing?.force} />
 
       <div className="card">
         <div className="stat">
@@ -116,6 +135,62 @@ export default function BattlePanel({
         </button>
       )}
     </>
+  )
+}
+
+/**
+ * **Contra quién se pelea**, antes de entrar.
+ *
+ * Esta tarjeta no existía, y su ausencia era el agujero que hacía injusto el juego nuevo: desde que
+ * hay guarniciones que piden una herramienta concreta —El Velo se contesta con un Zumbador o con
+ * algo que no apunte, La Coraza con estallidos, La Prole matando lejos del objetivo— el informe
+ * tiene que decirlo **antes**. Un rasgo que se descubre a mitad de la primera oleada no es una
+ * decisión difícil, es una emboscada, y una emboscada no se puede planificar: es exactamente lo
+ * contrario de un tablero que se aprende.
+ *
+ * Tres cosas, en el orden en el que se deciden:
+ *
+ * 1. **El nombre.** Una celda se recuerda por su guarnición, y la misma guarnición se repite por el
+ *    mapa: saber que ésta es La Coraza es saber ya media pelea.
+ * 2. **El aviso, cuando trae rasgo.** En rojo y no como nota, porque es lo único de este panel que
+ *    puede hacer que la respuesta correcta sea «todavía no»... o «no con estas máquinas». El texto
+ *    lo escribe el servidor, al lado de la bolsa de castas que describe.
+ * 3. **La composición, oleada a oleada.** Es lo que convierte «viene una oleada» en una decisión de
+ *    colocación: tres saltadores y un tanque no se cubren igual.
+ */
+function Garrison({ roster, force }) {
+  if (!roster) return null
+  const locked = (roster.traits ?? []).length > 0
+
+  return (
+    <div className="card">
+      <div className="stat">
+        <span className="stat-label">Guarnición</span>
+        <span className="stat-value" style={{ color: locked ? '#E0684C' : '#E6C9A4' }}>
+          {roster.name}
+        </span>
+      </div>
+      {roster.note && (
+        locked
+          ? <p className="alarm" style={{ margin: '6px 0 0' }}>{roster.note}</p>
+          : <p className="note">{roster.note}</p>
+      )}
+      {(force ?? []).map((wave, index) => (
+        // La clave es el índice porque **es** el dato: la oleada 2 es la oleada 2, no una fila de
+        // una lista que se pueda reordenar.
+        // eslint-disable-next-line react/no-array-index-key
+        <div className="stat" key={index}>
+          <span className="stat-label">Oleada {index + 1}</span>
+          <span className="stat-value" style={{ fontWeight: 400 }}>
+            {(wave.castes ?? []).map((chunk) => (
+              <span key={chunk.caste} style={{ marginLeft: 8, whiteSpace: 'nowrap' }}>
+                {chunk.count}× {CASTES[chunk.caste]?.name ?? chunk.caste}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
   )
 }
 

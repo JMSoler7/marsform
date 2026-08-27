@@ -23,7 +23,7 @@ const soldier = (id, name, role, level, reach, cost, power) => ({
 
 const PLAYER = {
   username: 'joan', level: 4, xp: 900, xp_into: 60, xp_next: 480, siege_funds: '255',
-  resources: { energy: '1284', water: '960', food: '2107', money: '418' },
+  resources: { energy: '1284', parts: '960', coolant: '2107', money: '418' },
   soldiers: [
     soldier(1, 'Raso', 'shooter', 3, 2, 40, 12),
     soldier(2, 'Criotorreta', 'freezer', 1, 2, 55, 0),

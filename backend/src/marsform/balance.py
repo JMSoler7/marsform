@@ -121,15 +121,21 @@ def fighters_for(power, reach, count, role='shooter', targets=1, cadence=1, spla
     ]
 
 
-def play_cell(x, y, power, reach=Decimal('3'), count=1, targets=1):
+def play_cell(x, y, power, reach=Decimal('3'), count=1, targets=1, guarded=False):
     """Juega un asedio completo contra esta celda y devuelve el control que queda.
 
     Las tres oleadas seguidas, arrastrando el control de una a la siguiente, que es como se juega
     de verdad: una celda no se pierde en la primera oleada, se pierde por acumulación.
+
+    `guarded` juega la celda **como si escondiera algo**: La Bóveda y la Guardia. Es un parámetro y
+    no una consulta al mapa porque dónde está cada hallazgo depende de la semilla de la partida, y
+    lo que hay que medir no es una partida concreta: es si la pelea del jefe se puede ganar al nivel
+    en el que el juego la pone delante. Ver `manage.py balance --guarded`.
     """
-    board = engine.build_board(x, y)
+    board = engine.build_board(x, y, guarded)
     ring = terrain.cell_ring(x, y)
-    waves = engine.plan_waves(terrain.cell_defence(x, y), ring, board['entries'], x, y)
+    waves = engine.plan_waves(
+        terrain.cell_defence(x, y), ring, board['entries'], x, y, guarded)
     units = fighters_for(power, reach, count, targets=targets, board=board)
     if not units:
         return Decimal('0')
@@ -258,7 +264,7 @@ def targets_at(level, ladder=None):
 
 
 def frontier(level, max_ring=30, ladder=None, base=Decimal('2'),
-             growth=Decimal('1.2'), **kwargs):
+             growth=Decimal('1.2'), guarded=False, **kwargs):
     """Hasta qué anillo llega un taller de este nivel.
 
     El anillo más alto en el que **todas** las celdas muestreadas se pueden tomar. Se exige todas
@@ -273,7 +279,8 @@ def frontier(level, max_ring=30, ladder=None, base=Decimal('2'),
     reached = 0
     for ring in range(1, max_ring + 1):
         if all(
-            play_cell(x, y, power, reach=reach, count=count, targets=targets) >= HOLD
+            play_cell(x, y, power, reach=reach, count=count, targets=targets,
+                      guarded=guarded) >= HOLD
             for x, y in ring_sample(ring)
         ):
             reached = ring
@@ -282,7 +289,8 @@ def frontier(level, max_ring=30, ladder=None, base=Decimal('2'),
     return reached
 
 
-def winnable(level, rings, ladder=None, base=Decimal('2'), growth=None, samples=6):
+def winnable(level, rings, ladder=None, base=Decimal('2'), growth=None, samples=6,
+             guarded=False):
     """Cuántas de las celdas muestreadas de `rings` se pueden tomar en este nivel.
 
     La segunda métrica, y hace falta porque `frontier` **miente por lo bajo**: exige que se pueda
@@ -301,7 +309,8 @@ def winnable(level, rings, ladder=None, base=Decimal('2'), growth=None, samples=
     for ring in rings:
         for x, y in ring_sample(ring, samples):
             total += 1
-            if play_cell(x, y, power, reach=reach, count=count, targets=targets) >= HOLD:
+            if play_cell(x, y, power, reach=reach, count=count, targets=targets,
+                         guarded=guarded) >= HOLD:
                 won += 1
     return won, total
 
@@ -346,23 +355,49 @@ def upgrade_cost(level, key='raso'):
     return blueprint.cost_at(level).get('money', Decimal('0')).quantize(Decimal('1'))
 
 
-def wallet_time(level, banks=1):
-    """Segundos de juego para pagar el nivel siguiente con esta banca.
+def wallet_time(level, banks=1, bank_level=1):
+    """Segundos de juego para pagar el nivel siguiente **solo con los bancos**.
 
     La otra mitad de «se siente difícil»: que una celda sea tomable no basta, el nivel que la hace
     tomable tiene que costar. Y es la mitad que el jugador nota como *ritmo*, así que un número
     aquí vale más que una intuición.
 
-    **La única palanca es cuántos bancos hay**, y eso es el diseño: los edificios de recursos no
-    suben de nivel, así que producir más es conquistar más. Este parámetro era antes `bank_level`
-    también, y quedó mintiendo el día que los productores dejaron de subir — un banco de pruebas
-    que mide un escenario imposible es peor que no medir.
+    ### Lo que este número NO cuenta, y el error que costó
+
+    No cuenta el botín. Y el botín es la entrada dominante: una celda del anillo 23 paga 27.745
+    monedas, que son treinta y siete horas de un banco de nivel 1. Durante toda una revisión de
+    balance esta función fue la única cifra de dinero que la tabla enseñaba, así que el informe
+    decía «treinta y nueve horas para pagar el nivel 20» mientras en la partida real ese nivel se
+    pagaba con una celda. De ahí salió que sobrara el dinero sin que ninguna medición lo dijera.
+
+    Así que esto es **el suelo**: lo que tarda una colonia que no conquista nada. Lo que entra de
+    verdad lo dice `loot_at`, y la tabla del comando enseña las dos al lado — una sola de las dos
+    cifras no es una medición, es media.
+
+    Dos palancas, no una: cuántos bancos hay y **de qué nivel**. La segunda volvió a existir cuando
+    los productores abrieron escalera; antes de eso este parámetro estuvo un tiempo midiendo un
+    escenario imposible, que es peor que no medir.
     """
     from .models import BuildingBlueprint
     bank = BuildingBlueprint.objects.filter(key='banco').first()
     if bank is None:
         return None
-    rate = Decimal(banks) * bank.rate_at(1)
+    rate = Decimal(banks) * bank.rate_at(bank_level)
     if rate <= 0:
         return None
     return int(upgrade_cost(level) / rate)
+
+
+def loot_at(ring, samples=12):
+    """Lo que paga una celda media de este anillo, en monedas.
+
+    La entrada de verdad de la economía, y la que faltaba en la tabla. Se muestrea el anillo porque
+    `GAME_DEFENCE_SPREAD` da a cada celda su propio multiplicador: una sola celda no representa a
+    su anillo, y la peor y la mejor se llevan un 30 % entre ellas.
+    """
+    total = Decimal('0')
+    perimeter = 8 * ring
+    for step in range(samples):
+        x, y = terrain.ring_cell(ring, (step * perimeter) // samples)
+        total += terrain.cell_defence(x, y) * settings.GAME_CONQUEST_LOOT
+    return (total / samples).quantize(Decimal('1'))

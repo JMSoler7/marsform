@@ -25,17 +25,25 @@
 
 import { drawAutomaton } from './automata'
 import { P } from './palette'
-import { bolt, chevrons, contactShadow, ink, plate, poly, roundRect } from './shapes'
+import {
+  bolt, contactShadow, ink, plate, poly, roundRect, tierMarks, tierPad, workBar,
+} from './shapes'
 import { WORK_PAINTERS } from './works'
+import { FACTORY_PAINTERS } from './factories'
+import { h01 } from './terrain'
 
 /**
  * Cuánto de su celda ocupa un edificio.
  *
- * Se subió a 1,2 en su día y se pasó de largo: un huerto de nivel 4 medía 1,28 celdas de ancho
- * y se comía a sus vecinos. Con 0,78 la huella cabe holgada y lo único que rebasa es la
- * altura, que es justo el rebase que da profundidad.
+ * Se subió a 1,2 en su día y se pasó de largo: un huerto de nivel 4 medía 1,28 celdas de ancho y se
+ * comía a sus vecinos. Bajó a 0,78, y **también era de más**: con la ciudad llena —que es como se
+ * ve de verdad, y no en una celda suelta— los edificios se tocaban entre ellos y el verde del
+ * recinto desaparecía. Una ciudad se lee por sus calles tanto como por sus casas.
+ *
+ * Con 0,64 cada edificio se queda dentro de su celda con aire alrededor, y lo único que rebasa es
+ * la altura: ése es el rebase que da profundidad y el que hay que conservar.
  */
-const FILL = 0.78
+const FILL = 0.64
 
 /** Cuánto crece con el nivel. Suave: el nivel ya se lee en los galones y en los añadidos. */
 const LEVEL_GROWTH = 0.04
@@ -52,28 +60,18 @@ const LEVEL_GROWTH = 0.04
  */
 
 /** Dónde se planta un edificio de la celda (x, y): en su centro, y con su tamaño. */
-export function buildingSpot(x, y, tile) {
+export function buildingSpot(x, y, tile, span = 1) {
+  // `span` es la huella: un edificio de 2×2 se planta en **el centro de su cuadrado** y crece con
+  // él. El pie baja al borde de abajo del bloque, que es lo que hace que se apoye en el suelo de la
+  // fila de delante y no flote sobre la de detrás. Ver `BuildingBlueprint.footprint`.
   return {
-    cx: x * tile + tile * 0.5,
-    base: y * tile + tile * 0.80,
-    scale: 1,
+    cx: x * tile + tile * span * 0.5,
+    base: y * tile + tile * (span - 0.2),
+    scale: span,
   }
 }
 
 /* ─────────────────────────────── ayudantes locales ─────────────────────────────── */
-
-/** Una celosía: dos travesaños en cruz dentro de un marco. Barato y muy «estructura». */
-function lattice(ctx, x, y, w, h, colour, width) {
-  ctx.strokeStyle = colour
-  ctx.lineWidth = width
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(x, y + h)
-  ctx.lineTo(x + w, y)
-  ctx.moveTo(x + w, y + h)
-  ctx.lineTo(x, y)
-  ctx.stroke()
-}
 
 /** Una tubería con juntas, para conectar cosas y dar densidad al conjunto. */
 function pipe(ctx, x1, y1, x2, y2, width, colour) {
@@ -202,185 +200,6 @@ function solar(ctx, cx, base, u, g) {
 
   // Cable al suelo.
   pipe(ctx, cx + w * 0.3, base - h * 0.58, cx + w * 0.44, base - 20 * u, 2.4 * u, '#2E2C2A')
-}
-
-/* ─────────────────────────────── el pozo de hielo ─────────────────────────────── */
-
-/** Torre de perforación con celosía, condensador con aros, y hielo al pie. */
-function pozo(ctx, cx, base, u, g) {
-  const h = 62 * u * g
-  const w = 30 * u * g
-  contactShadow(ctx, cx, base + 3 * u, w * 1.5, w * 0.36)
-
-  // Charco helado y esquirlas: la pista de que aquí se saca agua del hielo.
-  ctx.beginPath()
-  ctx.ellipse(cx - w * 0.95, base + 2 * u, 17 * u, 9 * u, 0, 0, Math.PI * 2)
-  ctx.fillStyle = P.ice
-  ctx.fill()
-  ink(ctx, Math.max(1.5, 2.1 * u))
-  ctx.fillStyle = P.iceHi
-  ;[-1, 0.4].forEach((k, i) => {
-    poly(ctx, [
-      [cx - w * (1.15 + k * 0.1), base - 1 * u],
-      [cx - w * (1.0 + k * 0.1), base - (9 + i * 4) * u],
-      [cx - w * (0.86 + k * 0.1), base - 1 * u],
-    ])
-    ctx.fill()
-    ink(ctx, Math.max(1.1, 1.6 * u))
-  })
-
-  // Condensador: cilindro con aros y manómetro.
-  plate(ctx, cx + w * 0.38, base - 34 * u, 24 * u, 34 * u, 5 * u, P.metal, P.metalHi,
-    Math.max(1.6, 2.6 * u))
-  ctx.strokeStyle = 'rgba(28,20,16,.4)'
-  ctx.lineWidth = Math.max(1, 1.5 * u)
-  ;[10, 20].forEach((dy) => {
-    ctx.beginPath()
-    ctx.moveTo(cx + w * 0.38, base - dy * u)
-    ctx.lineTo(cx + w * 0.38 + 24 * u, base - dy * u)
-    ctx.stroke()
-  })
-  ctx.fillStyle = '#D9D2C4'
-  ctx.beginPath()
-  ctx.arc(cx + w * 0.38 + 17 * u, base - 27 * u, 3.6 * u, 0, Math.PI * 2)
-  ctx.fill()
-  ink(ctx, Math.max(1, 1.5 * u))
-
-  // Torre: dos patas convergentes con celosía dentro.
-  const legL = [[cx - w * 0.66, base], [cx - w * 0.24, base - h]]
-  const legR = [[cx + w * 0.66, base], [cx + w * 0.24, base - h]]
-  ctx.save()
-  poly(ctx, [legL[0], legL[1], legR[1], legR[0]])
-  ctx.clip()
-  for (let i = 0; i < 4; i++) {
-    const y0 = base - (h / 4) * i
-    lattice(ctx, cx - w * 0.66, y0 - h / 4, w * 1.32, h / 4, 'rgba(28,20,16,.42)',
-      Math.max(1.1, 1.8 * u))
-  }
-  ctx.restore()
-  ;[legL, legR].forEach(([a, b]) => {
-    ctx.strokeStyle = P.wood
-    ctx.lineWidth = 6 * u
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(a[0], a[1])
-    ctx.lineTo(b[0], b[1])
-    ctx.stroke()
-    ctx.strokeStyle = P.ink
-    ctx.lineWidth = 6 * u + 2
-    ctx.globalAlpha = 0.35
-    ctx.stroke()
-    ctx.globalAlpha = 1
-  })
-  // Travesaños horizontales.
-  ctx.strokeStyle = P.woodHi
-  ctx.lineWidth = Math.max(1.6, 2.6 * u)
-  for (let i = 1; i <= 3; i++) {
-    const yy = base - (h / 4) * i
-    const spread = w * 0.66 - w * 0.42 * (i / 4)
-    ctx.beginPath()
-    ctx.moveTo(cx - spread, yy)
-    ctx.lineTo(cx + spread, yy)
-    ctx.stroke()
-  }
-
-  // Cabezal y polea.
-  plate(ctx, cx - w * 0.32, base - h - 12 * u, w * 0.64, 13 * u, 3 * u, P.metalHi, '#E0E1E8',
-    Math.max(1.6, 2.4 * u))
-  ctx.strokeStyle = P.ink
-  ctx.lineWidth = Math.max(1.4, 2 * u)
-  ctx.beginPath()
-  ctx.arc(cx, base - h - 5 * u, 4 * u, 0, Math.PI * 2)
-  ctx.stroke()
-  pipe(ctx, cx + w * 0.28, base - h * 0.5, cx + w * 0.5, base - 32 * u, 3 * u, '#6E6A66')
-}
-
-/* ─────────────────────────────── el huerto ─────────────────────────────── */
-
-/** Invernadero abovedado: costillas, vidrio empañado, bancales dentro y esclusa. */
-function huerto(ctx, cx, base, u, g) {
-  const w = 42 * u * g
-  const h = 40 * u * g
-  contactShadow(ctx, cx, base + 3 * u, w * 1.18, w * 0.3)
-
-  const vault = () => {
-    ctx.beginPath()
-    ctx.moveTo(cx - w, base)
-    ctx.lineTo(cx - w, base - h * 0.32)
-    ctx.quadraticCurveTo(cx - w, base - h * 1.22, cx, base - h * 1.22)
-    ctx.quadraticCurveTo(cx + w, base - h * 1.22, cx + w, base - h * 0.32)
-    ctx.lineTo(cx + w, base)
-    ctx.closePath()
-  }
-
-  // Zócalo de hormigón.
-  plate(ctx, cx - w * 1.04, base - 9 * u, w * 2.08, 10 * u, 2 * u, '#8A7F70', '#B3A897',
-    Math.max(1.6, 2.4 * u))
-
-  vault()
-  ctx.fillStyle = '#A8CDBE'
-  ctx.fill()
-
-  ctx.save()
-  vault()
-  ctx.clip()
-
-  // Bancales: tres franjas verdes en perspectiva, la del fondo más oscura.
-  ;[0, 1, 2].forEach((i) => {
-    const y = base - h * (0.5 - i * 0.14)
-    ctx.fillStyle = ['#2F6B3A', '#3E8546', '#4E9E52'][i]
-    ctx.fillRect(cx - w, y, w * 2, h * 0.14)
-    // Matas
-    ctx.fillStyle = ['#468A4E', '#5AA85C', P.greenNew][i]
-    for (let k = 0; k < 6; k++) {
-      const gx = cx - w * 0.85 + (w * 1.7) * (k / 5)
-      ctx.beginPath()
-      ctx.arc(gx, y + h * 0.06, w * (0.09 + i * 0.015), 0, Math.PI * 2)
-      ctx.fill()
-    }
-  })
-
-  // Vidrio: reflejo de cielo en la mitad superior y condensación abajo.
-  ctx.globalAlpha = 0.5
-  ctx.fillStyle = '#DFF1EC'
-  poly(ctx, [
-    [cx - w * 0.92, base - h * 0.5], [cx - w * 0.4, base - h * 1.16],
-    [cx - w * 0.05, base - h * 1.2], [cx - w * 0.62, base - h * 0.45],
-  ])
-  ctx.fill()
-  ctx.globalAlpha = 0.22
-  ctx.fillStyle = '#EAF6F2'
-  ctx.fillRect(cx - w, base - h * 1.22, w * 2, h * 0.42)
-  ctx.globalAlpha = 1
-
-  // Costillas: cinco arcos verticales. Es lo que hace que la bóveda tenga estructura.
-  ctx.strokeStyle = 'rgba(28,20,16,.34)'
-  ctx.lineWidth = Math.max(1.3, 2 * u)
-  ;[-0.66, -0.33, 0, 0.33, 0.66].forEach((f) => {
-    ctx.beginPath()
-    ctx.moveTo(cx + w * f, base)
-    ctx.quadraticCurveTo(cx + w * f * 1.08, base - h * 1.08, cx + w * f * 0.34, base - h * 1.2)
-    ctx.stroke()
-  })
-  ctx.restore()
-
-  vault()
-  ink(ctx, Math.max(2, 3.2 * u))
-
-  // Esclusa: marco, puerta y luz de aviso.
-  plate(ctx, cx - 12 * u, base - 24 * u, 24 * u, 24 * u, 2 * u, '#4A6B5C', '#75998A',
-    Math.max(1.6, 2.4 * u))
-  plate(ctx, cx - 8 * u, base - 20 * u, 16 * u, 20 * u, 1.5 * u, '#2F4A3E', '#4A6B5C',
-    Math.max(1.2, 1.8 * u))
-  ctx.fillStyle = P.amber
-  ctx.beginPath()
-  ctx.arc(cx + 15 * u, base - 21 * u, 2.4 * u, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Depósito de riego al lado.
-  plate(ctx, cx + w * 0.82, base - 26 * u, 15 * u, 26 * u, 4 * u, '#6E8FA0', '#9DBAC7',
-    Math.max(1.5, 2.2 * u))
-  pipe(ctx, cx + w * 0.82, base - 20 * u, cx + w * 0.62, base - 14 * u, 2.6 * u, '#5AA8C4')
 }
 
 /* ─────────────────────────────── el banco ─────────────────────────────── */
@@ -741,6 +560,34 @@ export const WORKSHOP_ROLE = {
 }
 
 /**
+ * **Cuántos niveles hace un tramo**, por familia.
+ *
+ * Un taller llega a la serie 20 y una fábrica al nivel 10, así que un tramo fijo dejaría a las
+ * fábricas sin los tramos de arriba para siempre — y el mapa tiene que contestar «¿cuánto le queda a
+ * ésta?», no «¿cuántos niveles lleva?». Con el paso por familia, el nivel máximo de cualquier
+ * edificio es el tramo 5: los cinco escalones son «esto está al tope», mire lo que mire.
+ *
+ * Los de apoyo no suben de nivel (`max_level` 1), así que se quedan en el tramo 1 y sin zócalo.
+ */
+const TOP_LEVEL = 10
+const TOP_LEVEL_WORKSHOP = 20
+
+/**
+ * El tramo de un edificio: de 1 a 5, **relativo a su propio techo**. Ver `shapes.tierPad`.
+ *
+ * El nivel 1 es el tramo 1 y el nivel máximo es el 5, y en medio se reparte a partes iguales. La
+ * primera versión repartía de cuatro en cuatro y era peor de lo que parece: un taller de la serie 2,
+ * 3 o 4 —o sea el juego entero de la primera hora— salía igual que uno recién puesto, justo cuando
+ * el jugador está mirando si sus mejoras han hecho algo. Con el reparto relativo, **la primera
+ * mejora ya se ve**, que es lo que se pedía.
+ */
+export function tierOf(kind, level) {
+  const top = WORKSHOP_ROLE[kind] ? TOP_LEVEL_WORKSHOP : TOP_LEVEL
+  if (level <= 1) return 1
+  return Math.max(1, Math.min(5, 1 + Math.ceil(((level - 1) * 4) / Math.max(1, top - 1))))
+}
+
+/**
  * La chapa de monedas por cobrar de un banco.
  *
  * Una pastilla oscura con la moneda y la cifra, encima del edificio. Cuando el silo está lleno se
@@ -791,15 +638,80 @@ function coinTag(ctx, cx, cy, tile, coins, full) {
   ctx.restore()
 }
 
+/**
+ * La señal del recolector: **esto se pulsa**.
+ *
+ * El recolector es el único edificio del mapa cuya acción no está en su celda sino en toda la
+ * colonia, así que su silueta —un embudo sobre un tambor— no puede decir por sí sola lo que hace.
+ * Y hacía falta que lo dijera, porque desde que cobrar la colonia es pulsarlo, el edificio *es* el
+ * botón. Ver `harvestsOnClick`.
+ *
+ * Tres piezas, y ninguna es un icono de interfaz:
+ *
+ * 1. **El aro que respira** en el suelo, del ámbar de las monedas. Es lo que se ve desde lejos y
+ *    lo que distingue a este edificio de los otros diez que tampoco producen nada.
+ * 2. **Tres flechas que entran**, deslizándose hacia el tambor y apagándose al llegar. Son los
+ *    conductos de su propio dibujo puestos en movimiento: dicen «aquí llega lo de los demás», que
+ *    es exactamente lo que hace.
+ * 3. **La chapa con el total de la colonia**, en el sitio donde cada banco lleva la suya. La misma
+ *    convención: la cifra que se cobraría al pulsar.
+ *
+ * Y solo cuando hay algo que cobrar. Un aro encendido sobre un recolector vacío sería una etiqueta
+ * permanente sobre un edificio —de esas ya se quitaron dos— y encima anunciaría un botón que al
+ * pulsarlo no hace nada.
+ */
+function harvestSignal(ctx, cx, base, tile, clock) {
+  const breathe = 0.5 + 0.5 * Math.sin(clock * 1.9)
+  const r = tile * (0.36 + breathe * 0.05)
+
+  ctx.save()
+  // El aro, en perspectiva de suelo como las sombras de contacto: es una marca en el regolito.
+  ctx.globalAlpha = 0.3 + breathe * 0.35
+  ctx.strokeStyle = P.amber
+  ctx.lineWidth = Math.max(1.4, tile * 0.022)
+  ctx.beginPath()
+  ctx.ellipse(cx, base + tile * 0.04, r, r * 0.42, 0, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // Las tres flechas. Su fase va desfasada un tercio para que entren en fila y no a la vez, que
+  // es lo que se lee como caudal en vez de como parpadeo.
+  for (let i = 0; i < 3; i++) {
+    const angle = -Math.PI / 2 + (i - 1) * 1.15
+    const march = ((clock * 0.55 + i / 3) % 1)
+    const away = tile * (0.72 - march * 0.36)
+    const px = cx + Math.cos(angle) * away
+    const py = base + tile * 0.04 + Math.sin(angle) * away * 0.45
+    const size = tile * 0.09
+    ctx.globalAlpha = Math.min(1, march * 3) * (1 - march) * 1.4
+    ctx.fillStyle = P.amber
+    // Punta hacia el tambor: el vector al centro, normalizado a mano para no traer geometría.
+    const dx = -Math.cos(angle)
+    const dy = -Math.sin(angle) * 0.45
+    const len = Math.hypot(dx, dy) || 1
+    const ux = dx / len
+    const uy = dy / len
+    poly(ctx, [
+      [px + ux * size, py + uy * size],
+      [px - uy * size * 0.55, py + ux * size * 0.55],
+      [px + uy * size * 0.55, py - ux * size * 0.55],
+    ])
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 const PAINTERS = {
   solar,
-  pozo,
-  huerto,
   banco,
   core,
-  // Los ocho que no producen — grúa, almacén, depuradora, arsenal, búnker, vigía, silo de cargas y
-  // batería — viven en su propio módulo: son ocho siluetas nuevas y mezclarlas aquí haría de este
-  // archivo una lista de mil líneas donde no se encuentra nada. Ver `works.js`.
+  // Las seis fábricas de la escalera de componentes, que son **una familia**: la misma nave con
+  // distinto producto. Aquí estaban el pozo de hielo y el huerto, que se fueron con el agua y la
+  // comida — ver `0040_la_escalera_de_los_componentes`. Su arte sigue en el historial de git, que
+  // es donde tiene que estar el arte de un edificio que ya no existe.
+  ...FACTORY_PAINTERS,
+  // Los diez que no producen — recolector, grúa, almacén, depuradora, arsenal, búnker, vigía, silo
+  // de cargas, batería y cochera — viven en su propio módulo: son diez siluetas y mezclarlas aquí
+  // haría de este archivo una lista de mil líneas donde no se encuentra nada. Ver `works.js`.
   ...WORK_PAINTERS,
   ...Object.fromEntries(Object.entries(WORKSHOP_ROLE).map(([key, role]) => [
     key, (c, x, b, u, g, l) => workshop(c, x, b, u, g, l, role),
@@ -807,41 +719,74 @@ const PAINTERS = {
 }
 
 /**
- * Una **obra**: el edificio a medio levantar, con su andamio.
+ * Una **obra**: el solar barrido, el edificio a medio levantar, la grúa y el anillo de progreso.
  *
- * El progreso se dibuja *construyendo el edificio*, no con una barra. Se recorta el sprite por una
- * línea horizontal que sube con el avance, así que a la mitad de la obra se ve la mitad de abajo
- * del edificio y el resto es andamio. Es la ley de que dentro del mapa no hay interfaz: una barra
- * de progreso flotando sobre el suelo diría lo mismo pero sería un widget, y la cifra exacta ya
- * está en el panel.
+ * El edificio se dibuja *construyéndose*: se recorta el sprite por una línea horizontal que sube
+ * con el avance, así que a la mitad de la obra se ve la mitad de abajo. Ésa es la parte buena y se
+ * queda.
  *
- * Se ve igual una construcción que una subida de nivel — el andamio es el andamio — y eso está
- * bien: en las dos, lo que la celda tiene que decir es «aquí están trabajando».
+ * Lo que había delante era un **andamio** dibujado a mano —cuatro pies de madera y tres tablones— y
+ * era feo y redundante: este juego ya tiene una grúa dibujada, con celosía, contrapeso y un palé
+ * colgando, y una grúa **es** el dibujo universal de «esto se está construyendo». Así que la obra
+ * usa la grúa que ya existe, a media escala, detrás y a un lado — el lado lo decide el hash de la
+ * celda, porque dos obras seguidas con la grúa en el mismo sitio se leen como un patrón.
+ *
+ * Y el progreso se ve **en el mapa**, no solo en el panel: el mismo anillo ámbar que lleva una obra
+ * de conquista. No es una barra flotante —eso sería un widget dentro del mundo— es una marca de
+ * agrimensor en el suelo, y en el color con el que este juego habla del reloj.
+ *
+ * Se ve igual una construcción que una subida de nivel, y eso está bien: en las dos, lo que la celda
+ * tiene que decir es «aquí están trabajando».
  */
 export function drawWorks(ctx, options) {
-  const { kind, x, y, tile, level = 1, done = 0 } = options
+  const { kind, x, y, tile, level = 1, done = 0, clock = 0, span = 1 } = options
   const painter = PAINTERS[kind]
 
-  const spot = buildingSpot(x, y, tile)
+  // La obra de un edificio grande ocupa su cuadrado desde el primer segundo: el solar, la grúa y el
+  // edificio a medias van centrados en el bloque. Ver `buildingSpot`.
+  const spot = buildingSpot(x, y, tile, span)
   const u = (tile / 96) * FILL * spot.scale
   const { cx, base } = spot
-  // El techo del andamio. Rebasa la celda por arriba, porque los edificios también lo hacen, pero
-  // solo un poco: la primera versión subía media celda más y el andamio se leía como una jaula
-  // alrededor del edificio en vez de como una estructura pegada a él.
   const top = y * tile - tile * 0.15
   const height = base - top
   const share = Math.max(0, Math.min(1, done))
 
-  contactShadow(ctx, cx, base + 3 * u, tile * 0.38, tile * 0.12)
+  contactShadow(ctx, cx, base + 3 * u, tile * 0.36, tile * 0.11)
 
-  // Suelo de obra: tierra removida y una cinta de peligro. Es lo que dice que la celda está
-  // ocupada aunque todavía no haya nada encima.
-  ctx.fillStyle = 'rgba(120, 78, 44, .5)'
+  // ── el solar ──
+  // Tierra removida y arena barrida, lo mismo que el claro de una obra de conquista: las dos cosas
+  // son una obra, y una obra se reconoce por el suelo antes que por lo que hay encima.
+  ctx.fillStyle = 'rgba(206, 170, 126, .75)'
   ctx.beginPath()
-  ctx.ellipse(cx, base, tile * 0.34, tile * 0.12, 0, 0, Math.PI * 2)
+  ctx.ellipse(cx, base + tile * 0.02, tile * 0.4, tile * 0.19, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(120, 78, 44, .35)'
+  ctx.beginPath()
+  ctx.ellipse(cx, base + tile * 0.03, tile * 0.3, tile * 0.13, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // El edificio, recortado por abajo: solo se ve lo que ya está hecho.
+  // ── la grúa ──
+  //
+  // Aquí había un **andamio**: cuatro pies de madera y tres tablones dibujados a mano por delante
+  // del edificio. Era feo y era redundante — el juego ya tiene una grúa dibujada, con su celosía, su
+  // contrapeso y su palé colgando, y una grúa **es** el dibujo universal de «esto se está
+  // construyendo». Así que la obra usa la grúa que ya existe, a media escala y a un lado.
+  //
+  // El lado sale del hash de la celda: dos obras seguidas con la grúa en el mismo sitio se leen como
+  // un patrón, y este mapa se pelea con los patrones en todas partes.
+  const crane = PAINTERS.grua
+  if (crane) {
+    const side = h01(x, y, 733) > 0.5 ? 1 : -1
+    ctx.save()
+    // **Detrás** del edificio, y a un lado: así el mástil queda medio tapado por lo que ya está
+    // levantado y el brazo asoma por arriba. Eso ata las dos siluetas en una escena, en vez de
+    // dejarlas como dos objetos que comparten celda — que es lo que pasaba dibujándola delante.
+    crane(ctx, cx + side * tile * 0.26, base - tile * 0.02, u * 0.62, 1)
+    ctx.restore()
+  }
+
+  // ── el edificio, recortado por abajo ──
+  // Solo se ve lo que ya está hecho, y crece de verdad: es la mejor parte de esta pieza y se queda.
   if (painter && share > 0.02) {
     ctx.save()
     ctx.beginPath()
@@ -851,44 +796,6 @@ export function drawWorks(ctx, options) {
     ctx.restore()
   }
 
-  // El andamio, por delante: cuatro pies y tres tablones. Con la madera de la colonia, para que
-  // se lea como algo que han puesto los colonos y no como estructura del edificio.
-  const half = tile * 0.34
-  ctx.strokeStyle = P.wood
-  ctx.lineWidth = Math.max(1.4, 2.4 * u)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  for (const dx of [-half, -half * 0.34, half * 0.34, half]) {
-    ctx.moveTo(cx + dx, base)
-    ctx.lineTo(cx + dx * 0.72, top + tile * 0.1)
-  }
-  ctx.stroke()
-  ctx.strokeStyle = P.woodHi
-  ctx.lineWidth = Math.max(1.2, 2 * u)
-  ctx.beginPath()
-  for (let i = 1; i <= 3; i++) {
-    const t = i / 4
-    const y0 = base - height * t * 0.86
-    const spread = half * (1 - t * 0.28)
-    ctx.moveTo(cx - spread, y0)
-    ctx.lineTo(cx + spread, y0)
-  }
-  ctx.stroke()
-
-  // Cinta de obra al pie: dos tramos de ocre y negro. El único ocre del mapa que no es luz.
-  ctx.lineWidth = Math.max(1.6, 2.6 * u)
-  ctx.strokeStyle = '#B8862F'
-  ctx.beginPath()
-  ctx.moveTo(cx - half, base + tile * 0.04)
-  ctx.lineTo(cx + half, base + tile * 0.04)
-  ctx.stroke()
-  ctx.setLineDash([tile * 0.06, tile * 0.06])
-  ctx.strokeStyle = P.ink
-  ctx.beginPath()
-  ctx.moveTo(cx - half, base + tile * 0.04)
-  ctx.lineTo(cx + half, base + tile * 0.04)
-  ctx.stroke()
-  ctx.setLineDash([])
 }
 
 /**
@@ -897,12 +804,67 @@ export function drawWorks(ctx, options) {
  * El nivel sale como galones y el silo como depósito: en el mapa no queda ni una etiqueta de
  * texto, que era el resto de interfaz que se colaba dentro del mundo.
  */
+/**
+ * **Las chapas de una celda**: las monedas por cobrar y la barra de la obra.
+ *
+ * Van en una pasada aparte, **después de todos los edificios**, y eso es un arreglo de un fallo que
+ * se vio en una captura: la chapa de un banco tapaba la barra de la obra de la celda de detrás, así
+ * que la obra decía «m» en vez de decir cuánto le quedaba. Los edificios se ordenan por Y para que el
+ * de delante tape al de detrás —de ahí sale toda la profundidad— y con las chapas dibujadas dentro de
+ * cada edificio, esa misma regla se aplicaba a **la información**, que es justo donde no vale: una
+ * cifra medio tapada no es un dato, es un adorno.
+ *
+ * Con la pasada aparte, las siluetas se siguen tapando entre ellas —el mundo tiene profundidad— y
+ * ninguna cifra se tapa nunca.
+ */
+export function drawTags(ctx, options) {
+  const {
+    x, y, tile, coins = null, full = false, harvest = null,
+    works = false, done = 0, seconds = null, blocked = false,
+  } = options
+  const cx = (x + 0.5) * tile
+  if (works) {
+    workBar(ctx, cx, y * tile + tile * 0.12, tile,
+            { share: Math.max(0, Math.min(1, done)), seconds, blocked })
+    return
+  }
+  // La señal del recolector lleva **el total de la colonia** y va en ámbar encendido: aquí «lleno»
+  // no significa «desperdiciando», significa «pulsa».
+  const amount = harvest != null && harvest >= 1 ? harvest : coins
+  if (amount == null || amount < 1 || tile < 44) return
+  coinTag(ctx, cx, y * tile + tile * 0.16, tile, amount, harvest != null ? true : full)
+}
+
+/**
+ * El pincel de un edificio, para dibujarlo **fuera de su celda**.
+ *
+ * Existe para lo enterrado: una grúa medio hundida en la arena del suelo libre se dibuja con el
+ * mismo tratamiento que una máquina perdida —duna, recorte, polvo y óptica— y ese tratamiento vive
+ * en `render/automata.js`, que no puede importar de aquí sin cerrar un ciclo. Así que se le pasa el
+ * pincel. Ver `drawCache`.
+ *
+ * `size` es la altura de referencia que usa el dibujo de enterrado, y los pinceles de aquí piden
+ * la unidad de celda: la conversión es la misma que hace `drawBuilding`, con el nivel 1 puesto,
+ * porque lo que hay ahí fuera está sin estrenar.
+ */
+export function buildingPainter(kind) {
+  const painter = PAINTERS[kind]
+  if (!painter) return null
+  return (ctx, cx, base, size) => {
+    const u = (size / 28.8) * FILL
+    painter(ctx, cx, base, u, 1 + LEVEL_GROWTH, 1)
+  }
+}
+
 export function drawBuilding(ctx, options) {
   const {
-    kind, x, y, tile, level = 1, stopped = false,
+    kind, x, y, tile, level = 1, stopped = false, span = 1,
     // Monedas sin cobrar y si el silo está a tope. Solo las tiene un banco: es lo único que se
     // acumula, y lleno significa que está desperdiciando producción.
     coins = null, full = false,
+    // Lo que hay esperando en **toda la colonia**, y solo lo trae el recolector: es la cifra que
+    // se cobraría al pulsarlo. Con el reloj, que su señal respira. Ver `harvestSignal`.
+    harvest = null, clock = 0,
   } = options
   const painter = PAINTERS[kind]
   if (!painter) return
@@ -911,10 +873,20 @@ export function drawBuilding(ctx, options) {
   // para orientarse, así que tiene que estar donde se espera.
   const spot = kind === 'core'
     ? { cx: x * tile + tile / 2, base: y * tile + tile * 0.80, scale: 1 }
-    : buildingSpot(x, y, tile)
+    : buildingSpot(x, y, tile, span)
   const u = (tile / 96) * FILL * spot.scale
   const { cx, base } = spot
   const growth = 1 + Math.min(level, 4) * LEVEL_GROWTH
+
+  // El zócalo del tramo, **debajo del edificio**: es firme, no un adorno flotante. Ver la norma en
+  // `shapes.tierPad`.
+  //
+  // Y solo con la celda grande, igual que los galones: por debajo de 52 píxeles el zócalo es una
+  // mancha gris debajo de la silueta, y a tamaño de ficha —`BuildingArt` dibuja a 46— sería un
+  // trozo de suelo dentro de un retrato. La tarjeta enseña el edificio; el tramo lo dice el mapa,
+  // y en la tarjeta ya está el nivel escrito.
+  const tier = kind === 'core' ? 0 : tierOf(kind, level)
+  if (tier > 1 && tile >= 52) tierPad(ctx, cx, base, tile * span, tier)
 
   ctx.save()
   if (stopped) ctx.globalAlpha = 0.9
@@ -927,7 +899,11 @@ export function drawBuilding(ctx, options) {
     clutter(ctx, cx, base, u, x * 3 + y)
   }
 
-  if (level > 1 && tile >= 52) chevrons(ctx, cx, y * tile + tile * 0.92, level)
+  // Los galones del tramo, en el escalón de abajo. Solo a partir del tramo 2: el tramo 1 es «recién
+  // puesto», y una marca que llevan todos no marca nada.
+  if (tier > 1 && tile >= 52) {
+    tierMarks(ctx, cx, y * tile + tile * (span - 0.115), tier, tile)
+  }
 
   // Aquí iba la chapa de función, flotando encima del taller. Se ha ido: con un solo taller de
   // cada chasis en toda la colonia, un icono permanente que recuerda cuál es cada uno no informa
@@ -939,7 +915,10 @@ export function drawBuilding(ctx, options) {
   // lo único que acumula — y encima del banco ya está el contador, que dice cuánto hay *y* si está
   // lleno. Dos indicadores para una cosa obligan a mirar los dos para saber cuál manda.
 
-  // El contador de monedas, encima del banco.
+  // Las chapas —monedas, señal del recolector y barra de obra— **no se pintan aquí**: van en una
+  // pasada aparte, después de todos los edificios. Ver `drawTags`.
+
+  // Aquí estaba el contador de monedas, encima del banco.
   //
   // **Es el único sitio desde el que se cobra**, y de ahí sale una decisión de ciudad: recolectar
   // es pulsar el banco, así que un banco en la esquina del mapa es un viaje de cámara cada vez que
@@ -948,9 +927,11 @@ export function drawBuilding(ctx, options) {
   //
   // Solo aparece cuando hay algo que cobrar: un contador a cero es una etiqueta permanente sobre un
   // edificio, y de esas ya quitamos una.
-  if (coins != null && coins >= 1 && tile >= 44) {
-    coinTag(ctx, cx, y * tile + tile * 0.16, tile, coins, full)
-  }
+
+  // La señal del recolector, con la chapa del total de la colonia. En ámbar encendido —el estado
+  // `full` de la chapa— porque aquí no significa «desperdiciando», significa «pulsa»: es la única
+  // chapa del mapa que es un botón.
+  if (harvest != null && harvest >= 1) harvestSignal(ctx, cx, base, tile, clock)
 
   if (stopped) {
     // Polvo encima y una lámpara ámbar: un edificio parado se apaga y avisa, no se cubre de un

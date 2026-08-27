@@ -573,7 +573,13 @@ const CHASSIS_ART = {
  * único marcador es el control del terreno.
  */
 export function drawAutomaton(ctx, x, y, tile, options = {}) {
-  const { facing = 1, firing = false, level = 1, dug = true, role = 'shooter' } = options
+  const {
+    facing = 1, firing = false, level = 1, dug = true, role = 'shooter',
+    // Cuánto se encoge el chasis sin moverle los pies. Existe para la obra: una máquina a tamaño de
+    // mapa **es** la celda, y en una obra hay que ver además el cerco, el nido y los restos. Ver
+    // `render/worksite.js`.
+    scale = 1,
+  } = options
   // `x` e `y` son **un punto**, no una casilla: desde la colocación libre un autómata no ocupa una
   // casilla, y aquí se le sumaba media para centrarlo en la que se le pasaba. Con posiciones
   // continuas esa media se convirtió en un desplazamiento de media casilla abajo y a la derecha —
@@ -582,7 +588,7 @@ export function drawAutomaton(ctx, x, y, tile, options = {}) {
   const base = y * tile + tile * 0.28
   // La serie crece un poco el chasis. Poco a propósito: el nivel se lee en las marcas, y una
   // unidad que doblara de tamaño rompería la escala del tablero.
-  const s = tile * 0.34 * (1 + Math.min(level, 4) * 0.025)
+  const s = tile * 0.34 * scale * (1 + Math.min(level, 4) * 0.025)
   const kit = CHASSIS[role] ?? CHASSIS.shooter
   const art = CHASSIS_ART[role] ?? tripode
 
@@ -814,13 +820,33 @@ export function drawRoleBadge(ctx, cx, cy, radius, role) {
  *    ahí. Una máquina en azul de colonia se leería como *tuya*, y no lo es todavía.
  * 3. **Con la óptica encendida.** Un único punto cian que respira. Es lo que separa «hay chatarra
  *    aquí» de «hay algo que todavía funciona», y es la mitad de la razón para acercarse.
+ *
+ * ### Por qué recibe el pincel en vez de elegirlo
+ *
+ * Porque lo enterrado dejó de ser solo máquinas: hay tres grúas, tres vigías y un recolector
+ * repartidos por el mapa, y son edificios. El tratamiento —la duna, el recorte, el polvo, la
+ * óptica— es lo que dice «esto está enterrado» y no puede duplicarse por cada familia de dibujos;
+ * pero `render/buildings.js` ya importa de aquí, así que no se puede importar de allí sin cerrar un
+ * ciclo. La salida es que quien llama traiga el pincel: `chassisPainter` o `buildingPainter`.
  */
-export function drawCache(ctx, x, y, tile, role, clock = 0) {
+/**
+ * El pincel de un chasis, con la paleta de enterrado ya puesta.
+ *
+ * La paleta va aquí y no en quien llama porque es parte de lo que significa estar enterrado: gris
+ * de años, sin el azul de tu colonia. Ver `drawCache`.
+ */
+export function chassisPainter(role) {
+  const art = CHASSIS_ART[role]
+  if (!art) return null
+  const buried = { base: '#6E6A62', hi: '#928C81', lo: '#4A473F' }
+  return (ctx, cx, base, size) => art(ctx, cx, base, size, buried, { level: 1, firing: false })
+}
+
+export function drawCache(ctx, x, y, tile, painter, clock = 0) {
   const cx = x * tile + tile / 2
   const base = y * tile + tile * 0.66
   const s = tile * 0.3
-  const art = CHASSIS_ART[role]
-  if (!art) return
+  if (!painter) return
 
   // El montículo de arena removida donde está clavada, primero: es lo que la asienta en el suelo.
   ctx.save()
@@ -837,8 +863,7 @@ export function drawCache(ctx, x, y, tile, role, clock = 0) {
   ctx.beginPath()
   ctx.rect(cx - tile, line - tile * 1.2, tile * 2, tile * 1.2)
   ctx.clip()
-  const buried = { base: '#6E6A62', hi: '#928C81', lo: '#4A473F' }
-  art(ctx, cx, base, s, buried, { level: 1, firing: false })
+  painter(ctx, cx, base, s)
 
   // **El polvo, por encima y dentro del recorte.** Cambiar la paleta del chasis no bastaba: los
   // detalles que un chasis pinta con color fijo — la boquilla de la nevera, la escarcha, la franja

@@ -18,10 +18,12 @@
  *    de animación. Un `drawImage` por **celda**. Es lo que recibe una casilla cuando el
  *    presupuesto se ha gastado, y a partir de cierto zoom es lo que reciben todas: a doce píxeles
  *    nadie distingue un bicho simulado de uno horneado.
- * 3. **Las oleadas.** Cada tres cuartos de minuto, un río de bichos cruza el campo desde la
- *    niebla hasta un punto de la muralla y se apelotona ahí. La sensación de infestación la dan
- *    los picos, no la media: cuarenta bichos durante diez segundos impresionan más que mil
- *    quinientos constantes, y cuestan mil veces menos.
+ * 3. **La cacería.** Un asaltante sale del polvo, llega a la muralla, y la máquina del taller
+ *    más cercano lo revienta desde dentro: trazador, sangre, cadáver y mancha. Un puñado de
+ *    sprites cada varios segundos, y es la única de las tres que **cuenta algo** — que la colonia
+ *    se defiende, y que ahí fuera pasan cosas cuando nadie mira. Aquí estaban las oleadas, que
+ *    cruzaban el campo sin consecuencia y además se metían dentro de la ciudad; el porqué de las
+ *    dos cosas está en el encabezado de su sección.
  *
  * La cuarta capa no está aquí porque no cuesta nada: los túneles, los cascarones y el suelo
  * masticado van **horneados en el chunk de terreno** — ver `paintInfestation` en `terrain.js` —
@@ -29,9 +31,12 @@
  */
 
 import { drawBug } from './atlas'
-import { drawBugSpeck } from './fighters'
+import {
+  bugNose, drawBugSpeck, drawFallen, drawGore, drawImpact, drawStain, drawTracer,
+} from './fighters'
 import { WALL_FACE, drawProwlers } from './holdings'
 import { budgetScale, frameOverBudget } from './perf'
+import { cellHash } from '../game/terrain'
 import { h01 } from './terrain'
 
 /**
@@ -43,7 +48,7 @@ import { h01 } from './terrain'
  * se conforma con parches.
  */
 const POLICY = {
-  ciudad: { detail: 'full', budget: 360, caps: [6, 4, 2] },
+  ciudad: { detail: 'full', budget: 460, caps: [8, 5, 3] },
   region: { detail: 'speck', budget: 220, caps: [4, 2, 0] },
   orbita: { detail: 'speck', budget: 110, caps: [2, 0, 0] },
 }
@@ -216,9 +221,7 @@ export function drawInfestation(ctx, {
     })
   })
 
-  const wave = drawWave(ctx, { frontier: bands[0], tile, clock, dpr, paint })
-
-  return { climbers, detail: policy.detail, drawn: drawn + wave, patched }
+  return { climbers, detail: policy.detail, drawn, patched }
 }
 
 /** Los trepadores, encima de la muralla que están intentando pasar. */
@@ -227,88 +230,275 @@ export function drawClimbers(ctx, climbers, detail, dpr = 1) {
   climbers.forEach(([px, py, options]) => paint(ctx, px, py, options.size, { ...options, dpr }))
 }
 
-/* ═════════════════════════════ las oleadas ═════════════════════════════ */
+/* ═════════════════════════════ la cacería ═════════════════════════════ */
 
-/** Cada cuánto sale una oleada, y cuánto tarda en cruzar. En segundos. */
-const WAVE_PERIOD = 46
-const WAVE_LEN = 13
-/** Cuántos bichos van en la columna, y qué fracción de la marcha los separa. */
-const WAVE_BUGS = 34
-const WAVE_LAG = 0.55
-/**
- * Desde cuántas celdas de distancia aparece.
+/*
+ * Aquí vivían **las oleadas**: cada tres cuartos de minuto, un río de treinta y cuatro bichos
+ * cruzaba el campo desde la niebla hasta un punto de la muralla y se apelotonaba ahí.
  *
- * Cinco, no nueve. La primera versión la lanzaba desde lejos para que se viera venir, y el efecto
- * era el contrario: la niebla opaca empieza a tres celdas de la muralla, así que dos tercios de la
- * columna marchaban donde nadie los ve y solo asomaban los cuatro últimos. Naciendo cerca, la
- * oleada entera cae dentro de la banda que la niebla insinúa — sale del polvo, cruza y se
- * apelotona — que es lo que se quería ver.
+ * Se ha ido por dos razones, y la primera es un fallo.
+ *
+ * **Entraban en la ciudad.** La columna nacía apuntando «hacia fuera» del lado de muralla que su
+ * celda destino asaltaba, y eso solo es hacia fuera si la colonia es convexa — que no lo es nunca.
+ * En un entrante, la celda libre toca colonia por dos o tres lados, `wallSide` elige uno, y el
+ * opuesto es *otro trozo de ciudad*: la oleada nacía dentro del muro y salía marchando de la
+ * plaza. El punto de control de la curva —hasta dos casillas y media de desvío perpendicular—
+ * podía meterla dentro incluso naciendo bien. Y no había nada que lo impidiera: los bichos
+ * sueltos se recortan contra `mask`, casilla por casilla, pero la oleada no se recortaba contra
+ * nada.
+ *
+ * **Y no contaba nada.** Un río de bichos que cruza el campo, se apelotona contra la piedra y se
+ * desvanece a los trece segundos es movimiento sin consecuencia: nadie los para, no pasa nada, y
+ * al minuto siguiente vuelve a pasar. La infestación ya se lee en las tres capas que se quedan.
+ *
+ * Lo que hay ahora en su sitio dice algo: **la colonia se defiende**. Un asaltante sale del polvo,
+ * llega al muro, y la máquina del taller más cercano lo mata. Queda el cadáver y queda la mancha,
+ * así que el suelo de fuera acaba contando lo que ha pasado ahí aunque nadie estuviera mirando —
+ * lo mismo que hace el suelo masticado, y por eso se lee como parte del planeta y no como un
+ * efecto.
+ *
+ * ### Por qué esto no puede volver a meter un bicho en la ciudad
+ *
+ * No por cuidado, por construcción: **el asaltante viaja por una recta de casillas comprobadas.**
+ * Se parte de una casilla de la muralla —libre y pegada a la colonia—, se camina hacia fuera en
+ * línea recta *mientras las casillas sigan siendo libres*, y ése es su carril. Todo el recorrido
+ * está dentro de casillas que se han preguntado una por una, la recta es ortogonal así que no
+ * atraviesa esquinas, y el sprite mide menos de media casilla de ancho, así que no asoma a las de
+ * al lado. Sin margen de confianza: si no hay dos casillas libres seguidas por donde venir, no
+ * hay cacería en ese ciclo.
  */
-const WAVE_FROM = 5
 
 /**
- * El río de bichos.
+ * Un `[0,1)` **bien mezclado**, y hace falta uno propio.
  *
- * Sin estado y sin simulación: la oleada es una función del reloj. El índice de la oleada sale de
- * dividir el reloj por el periodo, y de ese índice sale por hash todo lo demás — a qué punto de
- * la muralla va, por dónde entra y cuánto se curva. Eso lo hace gratis de mantener, igual que el
- * resto del planeta, y de paso idéntico para dos pestañas del mismo jugador.
+ * `h01` es la muestra directa de `cellHash`, que es lineal, así que en argumentos pequeños es casi
+ * afín: dos talleres separados por dos celdas sacaban dos números que se diferenciaban en la
+ * milésima, y dos ciclos consecutivos bajaban exactamente el mismo escalón. Medido, con once
+ * casillas de muralla: **las dos máquinas de la colonia cazaban en la misma casilla, ciclo tras
+ * ciclo**, y el mapa se leía como una coreografía y no como dos máquinas haciendo su trabajo.
  *
- * Sale de la niebla y **se apelotona contra la muralla**: los que llegan se quedan clavados en el
- * destino en vez de desaparecer, así que al final de la oleada hay un tapón de bichos en un punto
- * concreto del muro. Eso es lo que convierte la animación en información.
+ * El arreglo es el mismo que ya usa el sorteo de los jefes en `game/terrain.js`: pasar el hash dos
+ * veces, la segunda con las dos mitades del primero. Una sola pasada de `cellHash` **alinea**.
  */
-function drawWave(ctx, { frontier, tile, clock, dpr, paint }) {
-  if (frontier.length === 0) return 0
+function pick01(a, b, salt) {
+  // **La sal entra en la primera pasada**, y no solo en la segunda. `h01` es afín en sus dos
+  // argumentos, así que si la mezcla no depende de la sal, la distancia entre dos entradas se
+  // conserva *idéntica en todas las sales*: dos talleres que sacaran periodos parecidos sacaban
+  // también desfases parecidos, y volvían a caer sincronizados después de arreglarlo. Medido: la
+  // diferencia era 0,0023 en las dos sales. Con la sal aquí, cada pregunta es un sorteo aparte.
+  const seed = cellHash(a * 31 + 7 + salt * 97, b * 17 + 3 + salt * 43)
+  return h01(seed % 65536, Math.floor(seed / 65536) % 65536, salt)
+}
 
-  const index = Math.floor(clock / WAVE_PERIOD)
-  const t = (clock - index * WAVE_PERIOD) / WAVE_LEN
-  if (t > 1) return 0
+/** Cada cuánto caza una máquina, en segundos, y cuánto varía de una a otra. */
+const HUNT_PERIOD = 9
+const HUNT_SPREAD = 6
+/**
+ * Hasta dónde llega el fuego de un taller, en celdas.
+ *
+ * Cinco, que es lo que hay del centro de una ciudad pequeña a su muralla. No tiene nada que ver
+ * con el alcance del asedio y no debe tenerlo: aquí no se decide nada, se cuenta algo. Un número
+ * mayor pondría a la máquina disparando a un punto del muro que no se ve en la misma pantalla que
+ * ella, y entonces el trazador sale de la nada.
+ */
+const HUNT_REACH = 5
+/** Desde cuántas casillas de distancia viene el asaltante, como mucho. */
+const APPROACH = 4
+/** Y cuántas hacen falta como mínimo para que la cacería ocurra. */
+const APPROACH_MIN = 2
 
-  const target = frontier[Math.floor(h01(index, 17, 511) * frontier.length) % frontier.length]
-  // Se apunta a la cara exterior del muro, no al centro de la celda: el tapón tiene que formarse
-  // *contra* la piedra. Media casilla antes se lee como una cola en medio del desierto.
-  const tx = target.x * tile + tile / 2 + (target.toward?.x ?? 0) * WALL_FACE * tile
-  const ty = target.y * tile + tile / 2 + (target.toward?.y ?? 0) * WALL_FACE * tile
+/** Los tramos del ciclo, en fracción de ciclo: marcha, aprieta, disparo, reventón, cadáver. */
+const MARCH_END = 0.52
+const PRESS_END = 0.66
+const SHOT_END = 0.72
+const BURST_END = 0.80
 
-  // Entra por una dirección cualquiera menos la de la colonia: se le da la vuelta al lado por
-  // el que sus bichos asaltan el muro, que es justo por donde no puede venir.
-  const away = Math.atan2(-(target.toward?.y ?? 1), -(target.toward?.x ?? 0))
-  const angle = away + (h01(index, 29, 512) - 0.5) * 1.6
-  const sx = tx + Math.cos(angle) * WAVE_FROM * tile
-  const sy = ty + Math.sin(angle) * WAVE_FROM * tile
+/** Lo grande que se ve un asaltante. El mismo tamaño que un merodeador. */
+const RAIDER = 0.3
 
-  // Punto de control perpendicular a la recta: una columna recta se lee como una regla.
-  const bend = (h01(index, 41, 513) - 0.5) * 5 * tile
-  const mx = (sx + tx) / 2 - (ty - sy) / WAVE_FROM / tile * bend
-  const my = (sy + ty) / 2 + (tx - sx) / WAVE_FROM / tile * bend
+/**
+ * Una cacería: quién viene, por dónde, y desde dónde le disparan.
+ *
+ * Sin estado y sin simulación, como el resto del planeta: el índice del ciclo sale de dividir el
+ * reloj por el periodo de esa máquina, y de ese índice sale por hash todo lo demás. Dos pestañas
+ * del mismo jugador ven la misma cacería.
+ *
+ * `posts` son las casillas de la muralla — libres, pegadas a la colonia, con la dirección en la
+ * que les queda la piedra — y las calcula quien dibuja **una vez por colonia**, no por fotograma:
+ * si la lista dependiera de lo que se ve, girar la cámara cambiaría el objetivo a mitad de la
+ * marcha y el asaltante daría un salto.
+ */
+function huntEvent(guard, index, candidates, isFree, tile, gx = guard.x, gy = guard.y) {
+  if (candidates.length === 0) return null
+  const post = candidates[
+    Math.floor(pick01(gx * 7 + index, gy * 13 + index * 31, 771) * candidates.length)
+    % candidates.length
+  ]
 
-  const fade = t < 0.08 ? t / 0.08 : t > 0.9 ? Math.max(0, (1 - t) / 0.1) : 1
-  const size = tile * 0.42
-  let drawn = 0
-
-  ctx.save()
-  ctx.globalAlpha = fade
-  for (let i = 0; i < WAVE_BUGS; i++) {
-    const u = Math.min(1, t * (1 + WAVE_LAG) - (i / WAVE_BUGS) * WAVE_LAG)
-    if (u <= 0) continue
-    const v = 1 - u
-    const px = v * v * sx + 2 * v * u * mx + u * u * tx
-    const py = v * v * sy + 2 * v * u * my + u * u * ty
-    // La tangente da la orientación. Se mira hacia donde se va, no hacia el destino: en una
-    // curva no es lo mismo y la diferencia se nota.
-    const dx = 2 * v * (mx - sx) + 2 * u * (tx - mx)
-    // Un pesado cada seis, para que la columna tenga siluetas de dos tamaños.
-    const kind = i % 6 === 3 ? 'soldado' : h01(index, i, 514) > 0.82 ? 'corredor' : 'milicia'
-    // Ondulación lateral: cada bicho se aparta un poco de la línea, con su propia fase.
-    const off = Math.sin(clock * 1.6 + i * 1.9) * tile * 0.16
-    paint(ctx, px - (py > sy ? off : -off) * 0.2, py + off, size, {
-      kind, facing: dx >= 0 ? 1 : -1, phase: (clock * 2 + i * 0.31) % 1, dpr,
-    })
-    drawn++
+  // El carril: hacia fuera desde la casilla de muralla, mientras haya suelo libre. Es la pieza
+  // que garantiza que nada de esto entra en la ciudad.
+  const away = { x: -post.toward.x, y: -post.toward.y }
+  let clearance = 0
+  for (let n = 1; n <= APPROACH; n++) {
+    if (!isFree(post.x + away.x * n, post.y + away.y * n)) break
+    clearance = n
   }
-  ctx.restore()
-  return drawn
+  if (clearance < APPROACH_MIN) return null
+
+  const kind = pick01(gx + index * 17, gy, 772) > 0.78 ? 'soldado'
+    : pick01(gx, gy + index * 13, 773) > 0.6 ? 'corredor' : 'milicia'
+  // El morro para en la cara exterior de la piedra, igual que los merodeadores: se resta lo que
+  // el sprite saca por delante, o el bicho muere pintado dentro del muro.
+  const stop = WALL_FACE - bugNose(kind) * RAIDER
+  const from = [
+    (post.x + 0.5 + away.x * clearance) * tile,
+    (post.y + 0.5 + away.y * clearance) * tile,
+  ]
+  const at = [
+    (post.x + 0.5 + post.toward.x * stop) * tile,
+    (post.y + 0.5 + post.toward.y * stop) * tile,
+  ]
+  // La boca del cañón: el centro de la celda del taller, un poco arriba, que es donde le queda
+  // la óptica a la máquina dibujada.
+  const muzzle = [(guard.x + 0.5) * tile, (guard.y + 0.42) * tile]
+  return {
+    post, kind, from, at, muzzle,
+    seed: pick01(gx, gy + index * 7, 774) * 6.28,
+  }
+}
+
+/**
+ * Todo lo que la cacería quiere dibujar este fotograma, repartido por capas.
+ *
+ * Dos listas y no una porque el orden de dibujo las separa: los restos son calcomanías del suelo
+ * y van **debajo** de la muralla, y el trazador sale de dentro de la ciudad, así que va **encima**
+ * de todo. Es la misma razón por la que `drawInfestation` devuelve los trepadores sin pintar.
+ */
+export function planHunt({ guards, posts, isFree, tile, clock }) {
+  const raiders = []
+  const remains = []
+  const shots = []
+  if (guards.length === 0 || posts.length === 0) return { raiders, remains, shots }
+
+  guards.forEach((guard) => {
+    /*
+     * **La semilla no es la celda: es el guardián.**
+     *
+     * En la muralla hay un taller por celda y con las coordenadas basta. En una obra hay **una
+     * máquina por plaza en la misma celda**, y todas sacarían el mismo periodo y el mismo desfase:
+     * tres Trípodes disparando al unísono para siempre. Así que cada guardián puede traer su propia
+     * semilla, y con ella se hacen todos los sorteos menos uno — la boca del cañón, que sí es la
+     * celda.
+     */
+    const seed = guard.seed ?? 0
+    const gx = guard.x + seed * 41
+    const gy = guard.y + seed * 7
+    // Y su propio ritmo. Una obra en limpieza es **la fase en la que se pelea**, así que ahí se
+    // dispara el doble de a menudo que en la muralla: en el muro la cacería es un detalle de fondo,
+    // en la obra es lo que está pasando.
+    const period = (HUNT_PERIOD + pick01(gx, gy, 770) * HUNT_SPREAD) * (guard.pace ?? 1)
+    // Y un desfase propio, además del periodo propio. Dos talleres pueden sacar periodos casi
+    // iguales por casualidad —medido: 9,618 y 9,604 en dos celdas de la misma colonia— y entonces
+    // disparan al mismo tiempo durante toda la partida, que es la coreografía que esto evita.
+    const when = clock + pick01(gx, gy, 769) * period
+    const index = Math.floor(when / period)
+    const t = (when - index * period) / period
+    const candidates = posts.filter(
+      (post) => Math.max(Math.abs(post.x - guard.x), Math.abs(post.y - guard.y)) <= HUNT_REACH,
+    )
+
+    // El cadáver del ciclo anterior, que se apaga durante este. Es lo que hace que el campo
+    // enseñe las bajas de hace un rato y no solo la de ahora mismo.
+    const before = huntEvent(guard, index - 1, candidates, isFree, tile, gx, gy)
+    if (before) {
+      remains.push({ at: before.at, alpha: 1 - t, seed: before.seed, corpse: t < 0.7 })
+    }
+
+    const event = huntEvent(guard, index, candidates, isFree, tile, gx, gy)
+    if (!event) return
+
+    if (t < MARCH_END) {
+      // La marcha. Con arranque suave y con el vaivén de un bicho que anda, no de un objeto que
+      // interpola: se acelera al principio y llega apretando.
+      const u = t / MARCH_END
+      const eased = u * u * (3 - 2 * u)
+      const trudge = Math.sin(clock * 5 + event.seed) * 0.04
+      const walk = Math.min(1, Math.max(0, eased + trudge * (1 - eased)))
+      raiders.push({
+        px: event.from[0] + (event.at[0] - event.from[0]) * walk,
+        py: event.from[1] + (event.at[1] - event.from[1]) * walk,
+        kind: event.kind, facing: event.at[0] >= event.from[0] ? 1 : -1,
+        phase: (clock * 1.6 + event.seed) % 1,
+      })
+    } else if (t < SHOT_END) {
+      // Apretando contra la piedra: martillea el muro, adelante y atrás, con las patas rápidas.
+      const hammer = Math.abs(Math.sin(clock * 9 + event.seed)) * 0.06
+      raiders.push({
+        px: event.at[0] - event.post.toward.x * hammer * tile,
+        py: event.at[1] - event.post.toward.y * hammer * tile,
+        kind: event.kind, facing: event.post.toward.x >= 0 ? 1 : -1,
+        phase: (clock * 3.2 + event.seed) % 1,
+      })
+    }
+
+    if (t >= PRESS_END && t < SHOT_END) {
+      // El disparo, con su tiempo de vuelo dentro del tramo.
+      shots.push({
+        from: event.muzzle, to: event.at,
+        t: (t - PRESS_END) / (SHOT_END - PRESS_END),
+      })
+    } else if (t >= SHOT_END && t < BURST_END) {
+      // El reventón, en la dirección en la que venía el disparo.
+      shots.push({
+        burst: event.at,
+        t: (t - SHOT_END) / (BURST_END - SHOT_END),
+        angle: Math.atan2(event.at[1] - event.muzzle[1], event.at[0] - event.muzzle[0]),
+        seed: event.seed,
+      })
+    } else if (t >= BURST_END) {
+      remains.push({ at: event.at, alpha: 1, seed: event.seed, corpse: true })
+    }
+  })
+
+  return { raiders, remains, shots }
+}
+
+/** Los restos: la mancha y el cascarón. Calcomanías del suelo, así que van debajo de la piedra. */
+export function drawRemains(ctx, remains, tile) {
+  remains.forEach((r) => {
+    drawStain(ctx, r.at[0], r.at[1] + tile * 0.16, tile, r.alpha, r.seed)
+    if (r.corpse) {
+      ctx.save()
+      ctx.globalAlpha = Math.min(1, r.alpha * 1.4)
+      drawFallen(ctx, r.at[0], r.at[1], tile, r.seed)
+      ctx.restore()
+    }
+  })
+}
+
+/** Los asaltantes vivos, con los merodeadores: van debajo de la muralla, como ellos. */
+export function drawRaiders(ctx, raiders, tile, detail, dpr = 1) {
+  const paint = PAINTERS[detail] ?? drawBug
+  raiders.forEach((r) => {
+    paint(ctx, r.px, r.py, tile * RAIDER, { kind: r.kind, facing: r.facing, phase: r.phase, dpr })
+  })
+}
+
+/**
+ * El disparo y la muerte: **encima de todo**.
+ *
+ * El trazador sale de dentro de la muralla y acaba fuera, así que cualquier capa que se dibuje
+ * después lo cortaría por la mitad justo en el borde — que es el punto entero de la imagen.
+ */
+export function drawKills(ctx, shots, tile) {
+  shots.forEach((s) => {
+    if (s.burst) {
+      drawGore(ctx, s.burst[0], s.burst[1], tile, s.t, s.angle, s.seed)
+      drawImpact(ctx, s.burst[0], s.burst[1], tile, s.t)
+      return
+    }
+    drawTracer(ctx, s.from, s.to, tile, s.t)
+  })
 }
 
 /*

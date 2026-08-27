@@ -9,6 +9,7 @@ how big the board is, how many attackers come, how strong they are - is siege.py
 """
 
 from decimal import ROUND_HALF_UP, Decimal
+from functools import lru_cache
 
 from django.conf import settings
 
@@ -105,34 +106,37 @@ def boss_spot(bx, by, block):
     return mixed % block, (mixed // block) % block
 
 
-def cache_cell(seed, band):
-    """La única celda del mapa donde está la máquina perdida de esta banda, para esta colonia.
+def cache_cell(seed, band, index=0):
+    """Dónde cae el hallazgo número `index` de esta banda, para esta colonia.
 
-    ### Una sola, y por qué depende de tu semilla
+    ### Depende de tu semilla, y por qué
 
-    Hay **una** máquina perdida por chasis. No una por bloque: una. Encontrarla es el juego, y una
-    señal repetida no se busca, se tropieza.
-
-    Dónde está lo decide la semilla de la colonia y no el mapa a secas. Eso nació para que dos
-    colonias no se pelearan por la misma celda, y el multijugador se ha ido — este juego es de un
-    jugador — pero la semilla se queda, porque ahora hace algo mejor: **cada partida esconde las
-    máquinas en otro sitio**. La búsqueda no se aprende de memoria de una partida a la siguiente.
+    Nació para que dos colonias no se pelearan por la misma celda, y el multijugador se ha ido —
+    este juego es de un jugador — pero la semilla se queda, porque ahora hace algo mejor: **cada
+    partida esconde las cosas en otro sitio**. La búsqueda no se aprende de memoria de una partida
+    a la siguiente.
 
     Y la ficción sale gratis y encaja: no son restos de nadie, son **piezas del propio convoy**,
-    las que se desviaron en la entrada. Por eso hay una de cada y por eso están cerca del sitio
-    donde aterrizaste.
+    las que se desviaron en la entrada. Por eso están cerca de donde aterrizaste.
 
     ### Cómo se elige
 
-    Del hash de la semilla de la colonia: primero el anillo dentro de la banda y después la
-    posición en el perímetro de ese anillo. Cero almacenamiento — como todo el mapa — y el cliente
-    calcula lo mismo, que es lo que le permite dibujar la máquina en la celda exacta en la que el
-    servidor la va a dar.
+    Del hash de la semilla: primero el anillo dentro de la banda y después la posición en el
+    perímetro de ese anillo. Cero almacenamiento — como todo el mapa — y el cliente calcula lo
+    mismo, que es lo que le permite dibujar el hallazgo en la celda exacta en la que el servidor lo
+    va a dar.
+
+    `index` entró cuando una banda dejó de guardar una sola cosa: hay tres grúas y tres vigías
+    repartidas, y cada copia necesita su propio sorteo. Va **mezclado en el hash y no sumado al
+    paso**, para que las tres no salgan en fila en el mismo anillo.
+
+    Esto **no** garantiza que dos hallazgos no caigan en la misma celda; de eso se encarga
+    `cache_map`, que es lo único que hay que llamar desde fuera.
     """
-    lo, hi, _ = band
-    mixed = cell_hash(seed * 61 + 17, lo * 97 + 13)
+    lo, hi = band[0], band[1]
+    mixed = cell_hash(seed * 61 + 17, lo * 97 + 13 + index * 1009)
     ring = lo + mixed % max(1, hi - lo + 1)
-    step = cell_hash(mixed % 65536, ring * 31 + 7) % max(1, 8 * ring)
+    step = cell_hash(mixed % 65536, ring * 31 + 7 + index * 71) % max(1, 8 * ring)
     return ring_cell(ring, step)
 
 
@@ -156,19 +160,145 @@ def ring_cell(ring, step):
     return -ring + (step - side * 3), -ring
 
 
-def cache_key(x, y, seed):
-    """Qué chasis guarda esta celda para esta colonia, o `None`.
+@lru_cache(maxsize=64)
+def cache_map(seed):
+    """Todo lo que hay enterrado en el mapa de esta colonia: `{(x, y): clave}`.
 
-    La banda la decide el anillo de la celda, así que qué chasis está a qué distancia es estable
-    para todo el mundo — el mapa se puede leer — y solo cambia *cuál* de las celdas de esa banda
-    lo tiene. Ver `cache_cell`.
+    ### Por qué el mapa entero de golpe y no celda por celda
+
+    Antes esto era una pregunta por celda —«¿qué guarda la (7, 3)?»— y con **un** hallazgo por
+    banda funcionaba. Dejó de funcionar en cuanto hubo varios y bandas que se solapan: dos
+    hallazgos pueden caer en la misma celda, y entonces uno de los dos deja de existir para esa
+    partida. Un chasis que no se puede conseguir porque el hash sacó dos veces el mismo número es
+    el peor bug posible de un mapa determinista: silencioso, y distinto en cada partida.
+
+    Repartiendo todo de una vez el problema desaparece por construcción. Se recorren las bandas en
+    orden, y una celda ya ocupada empuja el sorteo un paso por el perímetro hasta encontrar sitio.
+    Determinista, así que el cliente calcula exactamente lo mismo — que es la única razón por la
+    que puede dibujar el destello donde el servidor lo va a dar.
+
+    ### Y las bandas ya pueden solaparse
+
+    Eso es lo que permitió poner el recolector *al lado* del segundo chasis en vez de en el primer
+    hueco libre de anillos que quedara. Las bandas describen la progresión que se quiere; que dos
+    quieran los mismos anillos ya no es un conflicto.
+
+    Memoizado por semilla: se pregunta por cada celda de la pantalla y por fotograma, y la
+    respuesta solo cambia cuando cambia la partida.
     """
-    ring = cell_ring(x, y)
+    found = {}
     for band in settings.GAME_CACHE_BANDS:
-        lo, hi, chassis = band
-        if lo <= ring <= hi:
-            return chassis if cache_cell(seed, band) == (x, y) else None
-    return None
+        lo, hi, key = band[0], band[1], band[2]
+        count = band[3] if len(band) > 3 else 1
+        for index in range(count):
+            x, y = cache_cell(seed, band, index)
+            # Ocupada: se avanza por el perímetro de su anillo hasta la primera libre. Con una
+            # docena de hallazgos en anillos de veinticuatro celdas o más, esto casi nunca corre —
+            # pero cuando corre es la diferencia entre que un edificio exista y que no.
+            ring = max(abs(x), abs(y))
+            perimeter = max(1, 8 * ring)
+            step = 0
+            while (x, y) in found and step < perimeter:
+                step += 1
+                x, y = ring_cell(ring, _step_of(ring, x, y) + step)
+            found[(x, y)] = key
+    return found
+
+
+def _step_of(ring, x, y):
+    """La posición de (x, y) en el perímetro de su anillo: la inversa de `ring_cell`.
+
+    Hace falta para poder decir «la siguiente celda dando la vuelta» cuando dos hallazgos chocan.
+    Recorrer el anillo entero comparando sería más corto de escribir y cuadrático en el radio, y
+    esto se llama desde el bucle de dibujo.
+    """
+    if ring <= 0:
+        return 0
+    side = 2 * ring
+    if x == ring and y != ring:
+        return y + ring
+    if y == ring:
+        return side + (ring - x)
+    if x == -ring:
+        return side * 2 + (ring - y)
+    return side * 3 + (x + ring)
+
+
+def is_guarded(x, y, seed):
+    """Si esta celda esconde algo, y por tanto la defiende un jefe.
+
+    Es la misma pregunta que `cache_key` con otro nombre, y tiene nombre propio porque son dos
+    cosas distintas para quien llama: una es «qué me llevo si la tomo» y la otra «contra qué peleo».
+    Que hoy coincidan es una decisión de diseño y no una identidad — el día que haya jefes sin
+    premio, o premios sin jefe, esto es el único sitio donde hay que decirlo.
+
+    Lo que cambia en una celda guardada son **dos cosas, y ninguna es la defensa**: la guarnición
+    (`siege.GUARD`, que concentra la vida de la oleada en una reina) y la arena (`boards.BOVEDA`,
+    donde no se puede plantar a distancia 2 del camino). Ver `siege.plan_waves` para por qué la
+    defensa no se toca.
+    """
+    return cache_key(x, y, seed) is not None
+
+
+def buried_keys():
+    """Las claves de plano que **no se construyen**: se encuentran por el mapa.
+
+    Sale de `GAME_CACHE_BANDS` y no de una columna en la base de datos, y eso es el diseño: añadir
+    una banda es lo único que hace falta para que un edificio deje de estar en el menú y empiece a
+    estar enterrado. Con una columna aparte habría dos sitios que dicen lo mismo, y el día que
+    discreparan el juego ofrecería en la tienda algo que además regala.
+    """
+    return frozenset(band[2] for band in settings.GAME_CACHE_BANDS)
+
+
+def has_chest(x, y, seed):
+    """Si esta celda esconde un **cofre**: una arena con premio y sin hallazgo dentro.
+
+    Los hallazgos —chasis, grúas, vigías— son pocos y están donde el diseño quiere (ver
+    `GAME_CACHE_BANDS`). Los cofres son lo que hace que **la arena sea un sitio al que ir**: una de
+    cada `GAME_CHEST_ODDS` celdas, repartidas por todo el sector, para que siempre haya una pelea a
+    mano sin tener que gastar un hallazgo.
+
+    Sale del hash con la semilla dentro, como todo: cero almacenamiento, y el cliente calcula lo mismo
+    para poder dibujar la marca en la celda exacta en la que el servidor la va a dar.
+
+    Nunca en el anillo 1 —es el patio de casa, y la primera hora ya tiene su propio guion— y nunca
+    donde hay un hallazgo: dos premios en la misma celda es uno que no existe.
+    """
+    if cell_ring(x, y) < 2:
+        return False
+    if cache_key(x, y, seed) is not None:
+        return False
+    odds = max(2, int(settings.GAME_CHEST_ODDS))
+    # **El hash, rebotado sobre sí mismo**, y no es paranoia: con una sola pasada `cell_hash` es
+    # lineal en x y en y, así que el resto módulo 14 también lo es y los cofres salían **en
+    # diagonales perfectas** por todo el sector. No se veía celda a celda — se vio la primera vez que
+    # se dibujó el mapa entero en pequeño (`WorldMap`), y era una retícula de puntos rojos.
+    #
+    # Es el mismo arreglo, y por el mismo motivo, que ya llevaban los nidos de jefe: ver
+    # `boss_offset`. Rebotar el número mezcla los bits altos con los bajos y rompe la periodicidad.
+    mixed = cell_hash(x * 73 + seed % 8192, y * 41 + 977)
+    return cell_hash(mixed % 65536, (mixed // 65536) % 65536) % odds == 0
+
+
+def arena_cell(x, y, seed):
+    """Si esta celda **se pelea a mano** en vez de trabajarse con una obra.
+
+    Las dos clases de arena: la que esconde algo del convoy y la que esconde un cofre. El resto del
+    mapa se sigue tomando con la brigada, que es lo que mantiene el juego en dos escalas — una colonia
+    que crece sola y un personaje que va a por lo que vale la pena.
+    """
+    return cache_key(x, y, seed) is not None or has_chest(x, y, seed)
+
+
+def cache_key(x, y, seed):
+    """Qué guarda esta celda para esta colonia, o `None`.
+
+    La banda la decide el anillo, así que **qué** está a qué distancia es estable para todo el
+    mundo — el mapa se puede leer, y la progresión es la misma partida tras partida — y solo cambia
+    *cuál* de las celdas de esa banda lo tiene. Ver `cache_map`.
+    """
+    return cache_map(seed).get((x, y))
 
 
 def boss_reward(x, y):

@@ -54,7 +54,7 @@ function trouble(s, x, y) {
 }
 
 export default function SiegeCanvas({
-  board, units, frames, wave, holding, enemyMax, onPlace, onRecall, canPlace, picked,
+  board, units, frames, wave, holding, enemyMax, casteOf, onPlace, onRecall, canPlace, picked,
   charging, onCharge, wiring, wires, onWire, limits = {}, committed = false,
   affordable = true, recording, tickMs = TICK_MS, seed = 0,
   // Cuánto avanza la reproducción por segundo real. Cero es pausa, uno es a tiempo y dos, al
@@ -172,7 +172,8 @@ export default function SiegeCanvas({
   )
 
   scene.current = {
-    board, units, frames: frames ?? [], holding, enemyMax, hover, canPlace, picked, affordable,
+    board, units, frames: frames ?? [], holding, enemyMax, casteOf, hover, canPlace, picked,
+    affordable,
     tickMs, speed, structures, wiring, wires,
     route, routeKeys, placeable, paths, board, limits, committed, tile, offsetX, offsetY, boardW, boardH, size, ground, width, height, seed,
     onRoute,
@@ -435,9 +436,11 @@ export default function SiegeCanvas({
         // Las patas tijeretean con el reloj de la grabación, desfasadas por bicho para que
         // veinte no caminen al unísono como un desfile.
         phase: ((h.index + progress) * 0.5 + enemy.i * 0.37) % 1,
-        // El tipo llega en el frame cuando exista la plantilla de mobs; hasta entonces todos
-        // son milicia, que es exactamente lo que el motor simula hoy.
-        kind: enemy.k ?? 'milicia',
+        // La casta, del padrón de la oleada. Aquí decía «llegará cuando exista la plantilla de
+        // mobs» y llevaba cinco castas existiendo: el motor mandaba saltadores y tanques y esto
+        // los pintaba todos como milicia. `enemy.k` se mira primero por si algún día viaja en el
+        // tick, que es donde tendría que estar si una casta pudiera cambiar a mitad de camino.
+        kind: enemy.k ?? s.casteOf?.get(enemy.i) ?? 'milicia',
         chilled: chilled.has(enemy.i),
         facing: spot[2] > centre[0] ? -1 : 1,
         hit: Number(enemy.h) < previousHealth,

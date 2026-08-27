@@ -743,6 +743,56 @@ export function paintColonyGround(ctx, stages, tile) {
  * no formen una línea recta: sigue siendo la rejilla lo que decide *qué* se conecta, y no se ve
  * en absoluto en *cómo* se dibuja.
  */
+/**
+ * **La rampa de una cochera**: el hormigón que la une a su taller.
+ *
+ * `links` es una lista plana `[gx, gy, tx, ty, …]` con **una entrada por cochera**: la que va a su
+ * taller, el que tiene apuntado en `attached_to`.
+ *
+ * Existe porque la regla es invisible sin ella. Una cochera es parte de **un** taller, y eso no se
+ * puede deducir mirando dos edificios que comparten frontera: un jugador puso seis cocheras
+ * alrededor de un Trípode y no tenía forma de saber cuáles contaban. La rampa lo dice sin una
+ * palabra — dos cosas unidas por hormigón trabajan juntas.
+ *
+ * Y por eso es una y no una por vecino. Mientras la pertenencia se deducía de la adyacencia, una
+ * cochera en la esquina entre dos talleres se dibujaba unida a los dos, que era exactamente lo que
+ * el servidor hacía mal: cobrarla una vez y contarla dos.
+ *
+ * Y va en hormigón y no en tierra pisada, a diferencia de las sendas: una senda es prado desgastado
+ * de pasar por encima, y esto es **obra civil**. Con las huellas de rodadura encima, que es lo que
+ * dice que por aquí entran y salen máquinas.
+ */
+export function paintAprons(ctx, links, tile) {
+  if (links.length === 0) return
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  const run = (width, colour, alpha, dash) => {
+    ctx.globalAlpha = alpha
+    ctx.strokeStyle = colour
+    ctx.lineWidth = width
+    if (dash) ctx.setLineDash(dash)
+    ctx.beginPath()
+    for (let i = 0; i < links.length; i += 4) {
+      ctx.moveTo((links[i] + 0.5) * tile, (links[i + 1] + 0.58) * tile)
+      ctx.lineTo((links[i + 2] + 0.5) * tile, (links[i + 3] + 0.58) * tile)
+    }
+    ctx.stroke()
+    if (dash) ctx.setLineDash([])
+  }
+
+  // Tres pasadas: el borde sucio, la losa y las dos huellas. Las huellas van en una sola línea de
+  // trazos por el eje y no en dos paralelas — a tamaño de celda, dos huellas de un píxel se ven como
+  // una sola sucia, y una discontinua se lee mejor como rodadura.
+  run(tile * 0.23, 'rgba(40, 32, 26, .3)', 1, null)
+  run(tile * 0.19, '#9C958A', 0.8, null)
+  run(tile * 0.04, 'rgba(52, 44, 36, .5)', 1, [tile * 0.07, tile * 0.06])
+  ctx.globalAlpha = 1
+  ctx.restore()
+}
+
+
 export function paintPaths(ctx, hub, cells, tile) {
   if (!hub || cells.length === 0) return
 

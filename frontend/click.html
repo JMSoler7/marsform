@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Sonda de clic **sobre el juego de verdad**.
+
+  `probe.html` pulsa dentro del arnés y `probe-lift.html` hace el gesto largo del mapa; esto pulsa en
+  la aplicación completa, detrás del login, que es la única forma de fotografiar lo que hay al otro
+  lado de un botón: el sector entero, el inventario, el taller del autómata.
+
+  Uso:  click.html?go=<url con sesión>&sel=<selector>[&text=<texto que contiene>]
+  Ejemplo:
+    click.html?go=/token.html?u=x%26p=y%26tuto=off%26go=/&sel=.hud-debug&text=edificios
+
+  `text` es lo que lo hace útil de verdad: los botones de este juego se distinguen por lo que dicen,
+  no por su clase — cinco `.hud-debug` y cuatro `.map-btn` son la norma.
+-->
+<meta charset="utf-8">
+<title>sonda · clic</title>
+<pre id="out"></pre>
+<script>
+  const params = new URLSearchParams(location.search)
+  const out = document.getElementById('out')
+  const frame = document.createElement('iframe')
+  frame.width = 1300
+  frame.height = 900
+  frame.src = params.get('go')
+  document.body.appendChild(frame)
+  frame.addEventListener('load', () => setTimeout(() => {
+    const doc = frame.contentDocument
+    const wanted = params.get('text')
+    const target = [...doc.querySelectorAll(params.get('sel') ?? 'button')]
+      .find((el) => !wanted || el.textContent.includes(wanted))
+    if (!target) { out.textContent = `no encuentro ${params.get('sel')} · ${wanted ?? ''}`; return }
+    target.click()
+    out.textContent = `pulsado: ${target.className}`
+  }, 1500))
+</script>

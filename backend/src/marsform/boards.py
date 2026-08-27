@@ -22,6 +22,9 @@ lo que es bueno en una es malo en otra:
   huecos que cubren los dos a cambio de dejarlos llegar cerca.
 * **El Desfiladero** invierte todo: camino cortísimo, y solo cuatro puestos - alcobas
   selladas que ningún atacante puede pisar - desde los que se dispara a través del muro.
+* **La Bóveda** es la cuarta y no entra en el sorteo: es la de las celdas que esconden algo. Tres
+  brechas, y la roca forra los corredores de dos en dos, así que no se puede plantar a distancia 2
+  de la ruta como en las otras tres — lo más cerca es 3, y eso parte la cobertura por la mitad.
 
 Ese último se apoya en una regla que conviene tener presente: **no hay línea de visión.**
 `_nearest` mide distancia Chebyshev y nada más, así que un muro protege al soldado pero no
@@ -133,11 +136,79 @@ DESFILADERO = [
     '###############',
 ]
 
+# ─────────────────────────────────────────── D · La Bóveda
+#
+# **El tablero de las celdas guardadas**, y el único que no entra en el sorteo: le toca a la celda
+# que esconde algo — un chasis, una grúa, una vigía, el recolector. Ver `terrain.is_guarded`.
+#
+# ### Qué lo hace duro, y qué no
+#
+# No tener pocos huecos. Eso sería un tope al ejército, y un tope amuralla: el jugador que llega al
+# anillo veinte con dieciséis máquinas no podría plantarlas y la celda pasaría de difícil a
+# imposible. Aquí hay treinta y seis huecos legales, más que en La Serpiente.
+#
+# Lo que lo hace duro es **a qué distancia está el hueco más cercano al camino**. En las otras tres
+# arenas se puede plantar a distancia 2 de la ruta; aquí la roca forra los corredores de dos en dos,
+# así que lo más cerca que se puede estar es **3**. Y eso es todo, porque con alcance circular la
+# cuerda que un círculo mete sobre un pasillo recto cae rapidísimo con la distancia: a 2 son siete
+# casillas de ruta, a 3 son cinco. Medido con la misma herramienta que diseñó las otras tres —
+# cobertura de los quince mejores huecos, que es el daño que un ejército puede poner sobre el
+# camino:
+#
+# ```
+#   Serpiente      215      ruta 36   1 brecha
+#   Pinzas         116      ruta 21   2 brechas
+#   Bóveda         111      ruta 21   3 brechas
+#   Desfiladero    105      ruta 13   1 brecha
+# ```
+#
+# Está en la familia de las dos duras, no más allá: la Bóveda es «el Desfiladero, pero por tres
+# lados».
+#
+# ### Dos clases de hueco, que es lo que la hace un tablero y no un castigo
+#
+# La primera versión no tenía alcobas: todo estaba a distancia 3 o más, `top15` daba 88, y el banco
+# de pruebas lo cazó — la frontera de una celda guardada se quedaba **clavada en el anillo 9 durante
+# los niveles 5 al 9** y luego saltaba siete de golpe. Cuatro niveles que el jugador paga y no nota
+# delante de un jefe: exactamente el «muro» que `manage.py balance` existe para encontrar.
+#
+# Las seis alcobas lo arreglan, y lo arreglan por la razón buena: son **pocas** y están a distancia
+# 2, así que un ejército pequeño encuentra dónde agarrarse y uno grande no puede aprovecharlas más
+# de seis veces. Es la misma estructura que la galería fina de La Serpiente — la primera decisión
+# del tablero es quién se lleva las buenas — y es lo que convierte «duro» en «hay que pensarlo».
+#
+# ### Tres brechas
+#
+# Y ésa es la segunda mitad. Con la colocación **congelada después de la primera oleada**, tres
+# frentes convierten concentrar en una apuesta: lo que se pone mirando al norte no sirve al este, y
+# a partir de la oleada 2 ya no se puede mover. Es lo que hace que la guarnición de la Guardia
+# —que concentra la vida en pocos cuerpos— duela de verdad aquí y no en La Serpiente.
+BOVEDA = [
+    '#######E#######',
+    '#....##.##....#',
+    '#....##.##....#',
+    '#.....#.#.....#',
+    '###.###.###.###',
+    '#######.#######',
+    'E......O......E',
+    '###############',
+    '###.#######.###',
+    '#....#####....#',
+    '#....#####....#',
+    '#....#####....#',
+    '###############',
+]
+
+# Las tres que entran en el sorteo de una celda normal. La Bóveda **no está aquí** a propósito: no
+# se sortea, se asigna.
 ARCHETYPES = (
     {'key': 'serpiente', 'name': 'La Serpiente', 'rows': SERPIENTE},
     {'key': 'pinzas', 'name': 'Las Pinzas', 'rows': PINZAS},
     {'key': 'desfiladero', 'name': 'El Desfiladero', 'rows': DESFILADERO},
 )
+
+# La arena de las celdas guardadas.
+VAULT = {'key': 'boveda', 'name': 'La Bóveda', 'rows': BOVEDA}
 
 
 def parse_template(rows):

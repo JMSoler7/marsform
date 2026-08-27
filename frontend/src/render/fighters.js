@@ -71,6 +71,63 @@ export const CASTES = {
     carapace: '#4A2D30', ridge: '#6E4440', belly: '#2C1A1C', eye: '#FF4E6A',
     head: 0.9, abdomen: 1.15, armour: false, sac: true, wings: false,
   },
+  // La reina: solo sale en las celdas que esconden algo, y trae el 70 % de su oleada en el cuerpo.
+  //
+  // Se lee por **tamaño y por color**, en ese orden. El tamaño porque en este archivo `scale` es la
+  // señal principal y ella es la mayor de largo: 1,6 contra el 1,45 del tanque, y su abdomen es el
+  // doble. La primera versión iba a 1,9 y el sprite se salía de la arena: un jefe tiene que ser el
+  // mayor del tablero, no taparlo. Y el color porque no basta con ser
+  // grande: es la misma quitina de todos, **descolorida** — una reina vieja, blanqueada de años
+  // debajo de la piedra — con la cresta clara. Sigue siendo la misma especie y no un bicho de otro
+  // juego, que es la diferencia entre un jefe y un cameo.
+  //
+  // Sin saco, aunque el abdomen enorme lo pidiera: el saco luminoso es el tell del escupidor, y dos
+  // castas con el mismo tell son dos castas que se confunden justo cuando importa. Lo que lleva son
+  // alas atrofiadas, que ninguna otra grande tiene.
+  reina: {
+    name: 'Reina', scale: 1.6, legs: 3, spikes: 5, eyes: 6,
+    carapace: '#6E5A3E', ridge: '#9A8258', belly: '#3A2E1E', eye: '#FF3020',
+    head: 1.15, abdomen: 1.5, armour: true, sac: false, wings: true,
+  },
+
+  /*
+   * ── las tres que piden una llave ──────────────────────────────────────────
+   *
+   * Estas no se distinguen por tamaño, y es la primera vez que este fichero rompe su propia regla
+   * a propósito. `scale` es la señal principal cuando lo que hay que leer es **cuánto aguanta**, y
+   * para eso sigue mandando. Pero lo que hay que leer de éstas no es cuánto aguantan: es **qué hace
+   * falta para matarlas**, y eso no es una cantidad, así que un tamaño no lo puede decir.
+   *
+   * Así que cada una tiene un tell propio y ninguno se repite: el velado va **desvaído**, el
+   * acorazado va **mineralizado** —el único bicho frío del planeta— y la nodriza lleva **las
+   * crías a la vista** dentro del abdomen. Los tres se leen a tamaño de casilla, que es la única prueba que
+   * cuenta, y los tres siguen siendo la misma especie: la quitina cambia de valor y de temperatura,
+   * no de idioma. La misma licencia que se le dio a la reina descolorida.
+   */
+
+  // El acechador: **desvaído**. La quitina del color del polvo, el ojo casi apagado y un velo de
+  // regolito encima — ver `veil` en `drawAttacker`. No se le ve venir, y eso es exactamente lo
+  // que su rasgo hace en el tablero: un disparo que no venga señalado le hace un tercio.
+  velado: {
+    name: 'Acechador', scale: 0.95, legs: 3, spikes: 2, eyes: 3,
+    carapace: '#8A7B68', ridge: '#A99A85', belly: '#5C5245', eye: '#C6A46A',
+    head: 0.95, abdomen: 0.95, armour: false, sac: false, wings: false, veil: true,
+  },
+  // El acorazado: **mineralizado**. Gris frío y placas, que es el único sitio del bestiario donde
+  // el color dice «esto es duro» en vez de «esto es grande»: pega el mismo tamaño que un guerrero
+  // blindado y se come la mitad de cada bala.
+  acorazado: {
+    name: 'Acorazado', scale: 1.25, legs: 3, spikes: 5, eyes: 2,
+    carapace: '#4A4A52', ridge: '#7C7F8A', belly: '#26262C', eye: '#FF7A3C',
+    head: 1.1, abdomen: 1.15, armour: true, sac: false, wings: false,
+  },
+  // La nodriza: **las crías a la vista**. Abdomen enorme con dos vainas oscuras dentro, y ahí está
+  // toda la información: matarla no la quita del tablero, la abre en dos.
+  nodriza: {
+    name: 'Nodriza', scale: 1.35, legs: 3, spikes: 2, eyes: 4,
+    carapace: '#5A4630', ridge: '#836A48', belly: '#332616', eye: '#FFB03C',
+    head: 0.95, abdomen: 1.5, armour: false, sac: false, wings: false, brood: 2,
+  },
 }
 
 /**
@@ -253,6 +310,30 @@ export function drawAttacker(ctx, px, py, tile, options = {}) {
     ink(ctx, Math.max(1.2, 1.8 * u))
   }
 
+  // ── las vainas de la nodriza: dos crías a la vista dentro del abdomen ──
+  //
+  // Oscuras con reborde claro, no emisivas: el brillo es el tell del escupidor y dos castas con el
+  // mismo tell son dos castas que se confunden justo cuando importa. Lo que dicen es «aquí dentro
+  // hay dos cosas», que es literalmente lo que pasa al matarla.
+  if (c.brood) {
+    for (let i = 0; i < c.brood; i++) {
+      const bx = abdomenX + (i - (c.brood - 1) / 2) * abdomenR * 0.62
+      const by = abdomenY + abdomenR * 0.1
+      ctx.beginPath()
+      ctx.ellipse(bx, by, abdomenR * 0.28, abdomenR * 0.4, -0.32, 0, Math.PI * 2)
+      ctx.fillStyle = belly
+      ctx.fill()
+      ink(ctx, Math.max(1.1, 1.6 * u))
+      ctx.globalAlpha = 0.5
+      ctx.fillStyle = ridge
+      ctx.beginPath()
+      ctx.ellipse(bx - abdomenR * 0.08, by - abdomenR * 0.12,
+        abdomenR * 0.14, abdomenR * 0.2, -0.32, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
+  }
+
   // ── espolones dorsales ──
   for (let i = 0; i < c.spikes; i++) {
     const bx = abdomenX - abdomenR * 0.35 + i * abdomenR * 0.44
@@ -376,6 +457,24 @@ export function drawAttacker(ctx, px, py, tile, options = {}) {
   // por encima del bicho, que competía con la silueta en vez de acompañarla.
   // Escarcha: cristales sobre el caparazón y un halo frío. Es la señal de que este va lento, y
   // tiene que leerse sin mirar la barra.
+  // El velo: una capa de polvo del color del suelo por encima del bicho, y un contorno fantasma
+  // desplazado. No lo esconde —un enemigo que no se ve no se puede jugar— lo **desdibuja**, que es
+  // lo que hay que leer: sigue estando ahí y cuesta acertarle.
+  if (c.veil) {
+    ctx.globalAlpha = 0.34
+    ctx.fillStyle = '#C7A882'
+    ctx.beginPath()
+    ctx.ellipse(px - s * 0.2, ground - s * 0.8, s * 1.9, s * 1.25, -0.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 0.22
+    ctx.strokeStyle = '#EFE0C8'
+    ctx.lineWidth = Math.max(1, s * 0.12)
+    ctx.beginPath()
+    ctx.ellipse(px - s * 0.1, ground - s * 0.9, s * 1.5, s * 0.95, -0.2, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+
   if (chilled) {
     ctx.globalAlpha = 0.3
     ctx.fillStyle = '#BFE4F2'
@@ -459,6 +558,103 @@ export function drawBugSpeck(ctx, px, py, size, options = {}) {
 }
 
 /* ══════════════════════════════ efectos ══════════════════════════════ */
+
+/**
+ * La sangre.
+ *
+ * Tres valores como cualquier material del juego, y **granate**: la hemolinfa de un artrópodo de
+ * este tamaño es oscura, y oscura es además lo único que se lee sobre regolito naranja sin
+ * parecer un icono pegado encima. El verde lima que había antes en `drawImpact` era exactamente
+ * eso — un color que no existe en el planeta — y encima no decía «herida».
+ */
+export const GORE = { wet: '#B3213A', core: '#7E0F22', dark: '#41060F' }
+
+/**
+ * El reventón: lo que se ve en el instante en que un bicho muere de un disparo.
+ *
+ * `t` va de 0 a 1 a lo largo de su vida, que es corta. Tres capas, por la misma razón que las
+ * tres de `drawBlast`: una sola lee como un círculo que crece.
+ *
+ * 1. **El chorro**, en la dirección del disparo. Es lo que dice que la muerte viene de un sitio
+ *    concreto y no de una casualidad: un abanico simétrico se lee como una explosión.
+ * 2. **Las gotas**, que salen en todas direcciones y caen. Cada una lleva su propia velocidad
+ *    del hash, así que dos reventones no se ven iguales.
+ * 3. **La mancha**, que crece a la vez y **se queda** — la pinta `drawStain`, porque vive mucho
+ *    más que esto.
+ */
+export function drawGore(ctx, px, py, tile, t, angle = 0, seed = 0) {
+  const e = 1 - (1 - t) ** 2.2
+  ctx.save()
+
+  // El chorro: un abanico corto en la dirección del disparo, que se estira y se apaga.
+  ctx.globalAlpha = (1 - t) * 0.85
+  ctx.fillStyle = GORE.core
+  for (let i = 0; i < 5; i++) {
+    const spread = ((i / 4) - 0.5) * 1.1
+    const a = angle + spread
+    const d = tile * e * (0.2 + (i % 2) * 0.12)
+    ctx.beginPath()
+    ctx.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d,
+      tile * (0.075 - t * 0.03), tile * (0.045 - t * 0.02), a, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Las gotas. Salen radiales y caen: la parábola es lo que las separa de un destello.
+  ctx.fillStyle = GORE.wet
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + seed
+    const speed = 0.28 + ((i * 7 + seed * 13) % 5) * 0.07
+    const d = tile * e * speed
+    const fall = tile * t * t * 0.22
+    ctx.globalAlpha = (1 - t) * 0.9
+    ctx.beginPath()
+    ctx.arc(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.7 + fall,
+      tile * (0.035 - t * 0.015), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+/**
+ * La mancha que queda en el suelo, y **es la mitad que importa**.
+ *
+ * El reventón dura un tercio de segundo: quien no esté mirando esa celda en ese momento no ve
+ * nada. La mancha dura lo que dura el cadáver, así que el mapa acaba contando lo que ha pasado
+ * ahí fuera aunque nadie lo haya visto pasar — que es lo mismo que hace el suelo masticado de la
+ * infestación, y por eso se lee como parte del planeta.
+ *
+ * Orgánica y no un círculo: cinco lóbulos de radio distinto, del hash de la posición.
+ */
+export function drawStain(ctx, px, py, tile, alpha, seed = 0) {
+  if (alpha <= 0.01) return
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, alpha) * 0.72
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + seed
+    const d = tile * (0.03 + ((i * 5 + seed * 11) % 4) * 0.02)
+    // Dos valores, como cualquier material del juego: el charco oscuro y el borde más encendido.
+    // Con un solo granate muy oscuro la mancha se lee como una sombra sobre la arena, que es
+    // justo lo que no tiene que parecer.
+    ctx.fillStyle = i % 2 ? GORE.core : GORE.dark
+    ctx.beginPath()
+    ctx.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.6,
+      tile * (0.075 + ((i * 3 + seed * 7) % 5) * 0.014),
+      tile * (0.04 + ((i * 3 + seed * 7) % 5) * 0.008), a, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  // Y unas gotas sueltas alrededor, que es lo que separa «una mancha» de «aquí ha reventado algo».
+  ctx.fillStyle = GORE.wet
+  ctx.globalAlpha = Math.min(1, alpha) * 0.5
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + seed * 1.7
+    const d = tile * (0.12 + ((i * 7 + seed * 5) % 3) * 0.05)
+    ctx.beginPath()
+    ctx.arc(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.55, tile * 0.022, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 
 /** Restos en el suelo. Se quedan el resto de la oleada: el campo cuenta lo que ha pasado. */
 export function drawFallen(ctx, px, py, tile, seed = 0) {
@@ -582,9 +778,14 @@ export function drawImpact(ctx, px, py, tile, t) {
     ctx.lineTo(px + Math.cos(a) * size, py + Math.sin(a) * size)
     ctx.stroke()
   }
-  // Salpicadura de icor: los bichos no sangran rojo humano.
-  ctx.globalAlpha = (1 - t) * 0.7
-  ctx.fillStyle = '#C8E06A'
+  // Salpicadura de sangre. Aquí decía «los bichos no sangran rojo humano» y salía un verde
+  // lima, y era la decisión equivocada por dos razones: un chartreuse sobre regolito naranja es
+  // el único color de la pantalla que no pertenece al planeta —se lee como un icono— y encima
+  // no dice lo que tiene que decir. Un impacto tiene que leerse como una herida. La hemolinfa
+  // de estos bichos es **granate oscuro**, que contra la arena clara es el contraste más
+  // legible que hay y sigue siendo un color de este mundo. Ver `GORE`.
+  ctx.globalAlpha = (1 - t) * 0.8
+  ctx.fillStyle = GORE.wet
   for (let i = 0; i < 3; i++) {
     const a = i * 2.1 + t * 3
     ctx.beginPath()

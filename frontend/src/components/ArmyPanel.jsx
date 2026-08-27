@@ -2,6 +2,25 @@ import Glyph from './Glyph'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import { formatReach } from '../game/spot'
+import { livePhase, tradeName } from '../game/operations'
+import { convoy } from '../game/convoy'
+
+/**
+ * Lo que rinde una máquina por segundo en una obra, fuera de su fase.
+ *
+ * Del mismo sitio que lo calcula el servidor —`GAME_OPERATION_YIELD_STEP`, que viaja en
+ * `/config/`— y sin el doble del oficio: aquí no hay fase, así que lo que se enseña es su
+ * rendimiento base. El doble se ve en el panel de la obra, que es donde hay una fase.
+ */
+function yieldOf(soldier, config) {
+  const step = Number(config?.conquest?.yield_step ?? 0.4)
+  return (1 + (Number(soldier.level ?? 1) - 1) * step).toFixed(1)
+}
+
+/** La fase de una obra, con su nombre. Extrapolada, igual que la barra de su panel. */
+function phaseName(operation) {
+  return livePhase(operation)?.name ?? 'Obra'
+}
 
 /**
  * El parque de máquinas: una ficha por autómata construido, y nada más.
@@ -12,8 +31,15 @@ import { formatReach } from '../game/spot'
  * Sin coordenadas, que son ruido en una ficha. Lo que hace falta es poder ir a mirarlo, y
  * para eso está el botón.
  */
-export default function ArmyPanel({ player, onShowSoldier }) {
+export default function ArmyPanel({
+  player, config, colony, origin, soldierTypes, onShowSoldier,
+}) {
   const soldiers = player?.soldiers ?? []
+  const works = (config?.conquest?.mode ?? 'operations') === 'operations'
+  const fronts = works ? (player?.operations ?? []) : []
+  // Lo que queda por desenterrar. Ver `game/convoy.js`: es lo que le da un destino a la conquista.
+  const lost = convoy({ config, player, parcels: colony, origin })
+    .filter((one) => (soldierTypes ?? []).some((type) => type.key === one.key))
 
   if (soldiers.length === 0) {
     return (
@@ -26,6 +52,97 @@ export default function ArmyPanel({ player, onShowSoldier }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/*
+        Los frentes abiertos, antes del parque.
+        
+        Con la brigada repartida entre varias obras, «¿dónde está mi Oruga?» es la pregunta más
+        frecuente del modo — y la respuesta no se puede dar en el mapa sin barrerlo. Así que la
+        lista de frentes vive donde vive el parque: al lado de las máquinas que hay que repartir,
+        con un botón para ir a cada uno. Sin cifras de progreso: eso lo cuenta el panel de la obra,
+        y repetirlo aquí sería una segunda verdad que puede quedarse vieja.
+      */}
+      {fronts.length > 0 && (
+        <div className="card">
+          <p className="card-title" style={{ marginBottom: 6 }}>Frentes abiertos</p>
+          {fronts.map((front) => (
+            <div className="brigade-row" key={front.id}>
+              <span className="brigade-body">
+                <span className="brigade-name">
+                  {phaseName(front)}
+                  {/* Sin máquinas no está parada, está sin empezar: la misma distinción que hace
+                      el panel de la obra con el color del aviso. */}
+                  {front.blocked?.length > 0 && (
+                    <span className="brigade-trade">
+                      {(front.machines ?? []).length === 0 ? 'sin brigada' : 'parada'}
+                    </span>
+                  )}
+                </span>
+                <span className="brigade-sub">
+                  {(front.machines ?? []).length} máquina
+                  {(front.machines ?? []).length === 1 ? '' : 's'} en el sitio
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onShowSoldier?.(front.x, front.y)}
+                title="Llevar el mapa a la obra"
+              >
+                <Glyph name="target" size={12} />
+                Ver
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/*
+        **El manifiesto del convoy**: lo que queda por desenterrar, de lo más cerca a lo más lejos.
+
+        Es la pieza que le da un destino a la conquista. Sin ella, la primera hora de una partida es
+        un círculo: se toma la celda más blanda de la frontera, se le pone una placa, y otra vez —
+        sesenta veces, sin una máquina nueva. No porque estén lejos (la primera está a cinco celdas)
+        sino porque nada decía que estuvieran ahí.
+
+        Las máquinas ya se dibujan en el mapa, niebla incluida, pero eso solo sirve si el jugador
+        mira. Esto es lo que le dice que mire: cuántas celdas faltan, en qué dirección, y un botón
+        para llevar la cámara. Y la ficción lo sostiene — son piezas de tu propio convoy, así que la
+        colonia sabe lo que traía; lo que no sabe es en qué duna acabó.
+      */}
+      {lost.length > 0 && (
+        <div className="card">
+          <p className="card-title" style={{ marginBottom: 6 }}>El convoy perdido</p>
+          {lost.slice(0, 4).map((one) => {
+            const type = (soldierTypes ?? []).find((t) => t.key === one.key)
+            return (
+              <div className="brigade-row" key={one.key}>
+                <span className="unit-art" style={{ width: 30, height: 30 }}>
+                  <AutomatonArt size={30} level={1} role={type?.role} />
+                </span>
+                <span className="brigade-body">
+                  <span className="brigade-name">
+                    {type?.name ?? one.key}
+                    <span className="brigade-trade">{tradeName(type?.role)}</span>
+                  </span>
+                  <span className="brigade-sub">
+                    {one.steps === 0 ? 'en tu frontera' : `a ${one.steps} celdas`} · {one.bearing}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onShowSoldier?.(one.x, one.y)}
+                  title="Llevar el mapa a la celda donde está enterrada"
+                >
+                  <Glyph name="target" size={12} />
+                  Ver
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {soldiers.map((soldier) => (
         <div key={soldier.id} className="unit-card">
           <span className="unit-art">
@@ -52,9 +169,26 @@ export default function ArmyPanel({ player, onShowSoldier }) {
               <span className="unit-level">{soldier.level}</span>
             </span>
 
+            {/*
+              Las dos cifras de la ficha **cambian con el modo de conquista**, y no es cosmético: en
+              una obra un autómata no dispara ni tiene alcance, cava. Enseñar «4 por ronda ·
+              2 casillas» en el modo obra sería enseñar las estadísticas de un juego que no se está
+              jugando, que es la forma más barata de que un jugador tome una decisión mala.
+            */}
             <span className="troop-stats">
-              <span><Glyph name="sword" size={11} /> {Number(soldier.power)} por ronda</span>
-              <span><Glyph name="reach" size={11} /> {formatReach(soldier.reach)} casillas</span>
+              {works ? (
+                <>
+                  <span><Glyph name="build" size={11} /> rinde {yieldOf(soldier, config)}</span>
+                  <span><Glyph name="target" size={11} /> {tradeName(soldier.role)}</span>
+                </>
+              ) : (
+                <>
+                  <span><Glyph name="sword" size={11} /> {Number(soldier.power)} por ronda</span>
+                  <span>
+                    <Glyph name="reach" size={11} /> {formatReach(soldier.reach)} casillas
+                  </span>
+                </>
+              )}
             </span>
 
             <span className="unit-foot">

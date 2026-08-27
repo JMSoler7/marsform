@@ -1,8 +1,14 @@
 """Los edificios que no producen: qué hacen, y cuánto.
 
 Ocho edificios que no encajan en «un edificio produce un recurso». Cinco ayudan a conquistar y
-tres existen porque ahora hay tiempo de obra. Ninguno sube de nivel — igual que los productores —
-así que su estrategia está en **cuántos pones y dónde**, no en una curva.
+tres existen porque ahora hay tiempo de obra. Ninguno sube de nivel, así que su estrategia está en
+**cuántos pones y dónde**, no en una curva.
+
+Y ahora eso los distingue: los productores **sí** subieron de nivel, para que el botín tuviera dónde
+caer. Estos se quedaron en uno, y no por simetría — cada número de aquí abajo tiene su invariante
+escrito al lado, y subirlos rompería justo eso: el techo de la batería es un anillo exacto, el
+presupuesto del arsenal no puede llenar el tablero, la cochera se midió contra el borde del sector y
+la cuadrilla única es el reloj del juego. Ver `0033_escalera_de_productores`.
 
 ### Por qué están todos aquí y no repartidos
 
@@ -37,6 +43,7 @@ ZERO = Decimal('0')
 CREW = 'grua'
 STORE = 'almacen'
 PURIFIER = 'depuradora'
+HARVESTER = 'recolector'
 
 # Los cinco de conquista, cada uno en una palanca distinta: la fuerza del enemigo, cuánto llevas,
 # cuánto aguantas, lo que sabes, y un empujón puntual.
@@ -46,9 +53,30 @@ BUNKER = 'bunker'
 WATCHTOWER = 'vigia'
 MAGAZINE = 'cargas'
 GARAGE = 'cochera'
+# **La Fragua**: el taller del autómata humanoide, y el primer edificio de 2×2 del juego. No tiene
+# ninguna regla de apoyo —no dobla silos ni da plazas— así que aquí solo está su clave; lo que hace
+# vive en `arena.py` y en `models.Robot`.
+FORGE = 'fragua'
 
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
-LOGISTICS = (CREW, STORE, PURIFIER)
+
+# **Los tres que solo sirven en el asedio**, y por eso no se pueden comprar en el modo obra.
+#
+# Se auditó el catálogo entero buscando en el código quién lee cada número, y salieron tres compras
+# nulas: el búnker mueve `siege_control`, el arsenal `siege_funds_bonus` y el silo de cargas la
+# explosión de una oleada — y las tres funciones las llama **solo** el asedio. En el modo obra esos
+# edificios cuestan entre 2.200 y 3.000 monedas, una celda y su caudal, y no hacen absolutamente
+# nada. Eso es peor que una regla escondida: es un botón que no está conectado.
+#
+# No se borran, porque el tower defence vive detrás de `GAME_CONQUEST_MODE` y recuperarlo tiene que
+# ser cambiar una variable de entorno y no arqueología. Lo que se hace es no ofrecerlos: el catálogo
+# los esconde y la puerta de construir los rechaza mientras el modo sea `operations`.
+#
+# Los otros siete siguen vivos en los dos modos, y se comprobó uno a uno: la batería ablanda la celda
+# también en una obra (`support.softened` en `start_operation`), la vigía levanta niebla, la grúa da
+# cuadrilla, el almacén silo, la depuradora consumo, el recolector cobra y la cochera da plazas.
+SIEGE_ONLY = (BUNKER, ARSENAL, MAGAZINE)
+LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 
 
@@ -133,12 +161,29 @@ MAGAZINE_SPLASH = 1
 # que ya tenía. Subir el taller sigue siendo la única forma de que las máquinas sean *mejores*, y
 # sigue siendo donde va el dinero.
 #
-# Una por taller, y no apilable: dos cocheras pegadas al mismo taller dan una plaza, no dos. Sin eso
-# la jugada óptima sería rodear un taller de cocheras, que es la regla 3 otra vez.
+# **Se apilan, y el tope es la geometría.** Cada cochera del taller le da una plaza, así que el
+# máximo son las ocho casillas que lo rodean — y a partir de ahí hay que crecer hacia arriba, que es
+# lo que cuesta dinero. Un taller rodeado es una pieza de 3×3, y se muda como tal.
 #
-# Lo que cuesta en dificultad, medido: con las seis cocheras puestas, un ejército de final de partida
-# pasa de 16 máquinas a 21 y la frontera se mueve **un anillo** — del 52 al 53. No amenaza el borde
-# del sector, que está en el 50 y ya se limpiaba antes.
+# **Y es de un taller, no de los que tenga al lado.** La cochera se adhiere al construirla y guarda a
+# quién (`models.Parcel.attached_to`): sin eso, una puesta en la esquina entre dos talleres daba plaza
+# a los dos por el precio de una, y nada lo decía. Se puede cambiar de taller desde su ficha, y en el
+# mapa se ve por dónde va la rampa.
+#
+# Aquí decía lo contrario: una por taller y no apilable, «porque si no, la jugada óptima sería rodear
+# un taller de cocheras». El problema es que **eso no se veía**. Un jugador puso seis cocheras
+# alrededor de su Trípode —seis celdas y trece mil monedas— y siguió desplegando cuatro máquinas, sin
+# un solo aviso en ninguna parte. Una regla que el juego no enseña no es una regla: es una trampa.
+#
+# Y rodear un taller de cocheras es una jugada legítima, mirada de cerca: **ocho celdas** que no son
+# bancos ni fábricas, alrededor de un taller que además hay que subir para que las máquinas valgan
+# algo. Es la elección de siempre —a lo ancho o a lo alto— y el tope de tres frentes ya limita lo que
+# se puede hacer con tanta plaza: con tres obras abiertas, las plazas de más se quedan en casa.
+#
+# Lo que cuesta en dificultad, medido cuando no se apilaban: con las seis cocheras puestas (una por
+# taller) un ejército de final de partida pasaba de 16 máquinas a 21 y la frontera se movía **un
+# anillo**, del 52 al 53. El sector acaba en el 50, así que había margen; apilando, el margen lo pone
+# el tope de frentes y no la aritmética del asedio.
 GARAGE_SLOTS = 1
 
 # ── la alambrada ─────────────────────────────────────────────────────────────
@@ -158,6 +203,28 @@ WIRE_COST = Decimal('12')
 # alambre, no un circuito de refrigeración — pero en el sitio exacto por donde pasan todos.
 WIRE_FACTOR = Decimal('2')
 WIRE_TICKS = 3
+
+
+# ── el recolector ────────────────────────────────────────────────────────────
+#
+# Cobra **todos los bancos de golpe**, pulsándolo.
+#
+# Y eso deshace a propósito una regla del juego. Cuando se quitó el botón de «Recolectar todo» el
+# motivo era bueno y sigue siendo bueno: con un botón global, dónde estuvieran los bancos daba
+# exactamente igual, y la distribución de la colonia no tenía ni una consecuencia. Cobrar es ir al
+# banco, y por eso cada banco lleva su contador encima.
+#
+# La excepción no es un cambio de opinión: es que la comodidad **se gana**. El juego enseña la regla
+# durante las primeras horas —los viajes de cámara, los bancos juntos cerca del Núcleo— y luego, en
+# el anillo cinco, hay una celda con un recolector medio enterrado. Cambiar la regla por un asedio
+# concreto es una recompensa; tenerla desde el minuto uno era un descuido.
+#
+# No tiene número que calibrar, y ésa es la razón de que pueda estar tan cerca del principio: no
+# mueve la frontera, no afloja el caudal y no toca el reloj de la obra. Lo único que quita son
+# clics.
+def harvests(parcels):
+    """Si la colonia tiene un recolector en pie."""
+    return bool(_standing(parcels, HARVESTER))
 
 
 def is_support(blueprint):
@@ -190,6 +257,19 @@ def adjacent(parcels, x, y, key):
     )
 
 
+def touching(parcels, x, y, key):
+    """**Cuántos** edificios de esta clase hay pegados a (x, y), diagonales incluidas.
+
+    La hermana de `adjacent` para lo que se suma. Existe desde que las cocheras se apilan: la
+    pregunta dejó de ser «¿hay una?» y pasó a ser «¿cuántas?», y con un booleano el jugador podía
+    rodear un taller de cocheras sin que la sexta hiciera nada — y sin que nada se lo dijera.
+    """
+    return sum(
+        1 for parcel in _standing(parcels, key)
+        if max(abs(parcel.x - x), abs(parcel.y - y)) == 1
+    )
+
+
 def capacity_factor(parcel, parcels):
     """Por cuánto se multiplica el silo de esta parcela."""
     if adjacent(parcels, parcel.x, parcel.y, STORE):
@@ -205,14 +285,21 @@ def upkeep_factor(parcel, parcels):
 
 
 def garage_bonus(parcel, parcels):
-    """Plazas que le añaden a este taller las cocheras que tenga pegadas.
+    """Plazas que le añaden a este taller **sus** cocheras.
 
-    No se suman: una cochera o ninguna. Y se mide desde el taller y no desde la cochera, porque lo
-    que la pregunta necesita saber es «¿cuántas máquinas pone *este* taller?».
+    Una por cochera, así que el tope son las ocho casillas de alrededor — el tope lo pone la
+    geometría y no una cifra. Ver `GARAGE_SLOTS`.
+
+    Y son las **suyas**: las que tienen esta parcela en `attached_to`, no las que tiene pegadas.
+    Aquí se contaba por adyacencia, y con eso una cochera plantada en la esquina entre dos talleres
+    se pagaba una vez y daba plaza a los dos — un multiplicador escondido para quien lo descubriera
+    por accidente. Una cochera es parte de **un** taller; ver `models.Parcel.attached_to`.
     """
-    if parcel is None:
+    if parcel is None or parcel.pk is None:
         return 0
-    return GARAGE_SLOTS if adjacent(parcels, parcel.x, parcel.y, GARAGE) else 0
+    return GARAGE_SLOTS * sum(
+        1 for other in _standing(parcels, GARAGE) if other.attached_to_id == parcel.pk
+    )
 
 
 def siege_funds_bonus(parcels):

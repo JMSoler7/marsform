@@ -7,13 +7,18 @@ import ResourceIcon from './ResourceIcon'
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
- * Los tres caudales — lo que necesito contra lo que genero, por hora — y las monedas. Nada más:
+ * Los caudales — lo que necesito contra lo que genero, por hora — y las monedas. Nada más:
  * cobrar ya no se hace desde aquí, se hace pulsando el banco.
  *
- * **Los caudales no llevan cifra absoluta y es el cambio que importa.** Energía, agua y comida no
- * se acumulan: se producen y se consumen a la vez, así que «tengo 960 de agua» no significaba nada
- * — era el residuo de un modelo en el que el agua se compraba. Lo que decide si puedes construir es
- * si te sobra caudal.
+ * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
+ * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
+ * significaría nada. Lo que decide si puedes construir es si te sobra caudal.
+ *
+ * **Y no salen los siete.** La escalera de los componentes tiene seis escalones y una colonia recién
+ * aterrizada solo conoce el primero, así que la fila enseña la electricidad y **los componentes que
+ * esta colonia ya produce o consume**. Seis huecos a cero no informan de nada: son seis cosas que el
+ * jugador todavía no puede hacer, ocupando el sitio de las dos que sí. Cada fábrica que levanta
+ * añade su pozo, y la fila crece con la partida.
  *
  * ### Cómo se escribe: una fracción y un margen
  *
@@ -41,7 +46,7 @@ import ResourceIcon from './ResourceIcon'
  * `player` llega por props y no por contexto, para que el arnés de `mapcheck` pueda montar el
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
-export default function ResourceBar({ player, config }) {
+export default function ResourceBar({ player, config, spotlight = null, onSpotlight }) {
   // La cartera se drena y los depósitos se llenan entre sincronizaciones; hay que repintar.
   useTicker(500)
 
@@ -102,22 +107,40 @@ export default function ResourceBar({ player, config }) {
           3.000 — y el margen está porque es la respuesta. Se colorea en rojo si falta, aunque el
           servidor no deja llegar ahí: no se construye lo que no se puede sostener.
         */}
-        {FLOW_ORDER.map((key) => {
+        {FLOW_ORDER.filter((key) => (
+          // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
+          // Los componentes, en cuanto la colonia los toca por un lado o por el otro.
+          key === 'energy'
+          || Number(production[key] ?? 0) > 0
+          || Number(consumption[key] ?? 0) > 0
+        )).map((key) => {
           const meta = resourceMeta(key)
           const gain = Number(production[key] ?? 0)
           const drain = Number(consumption[key] ?? 0)
           const spare = gain - drain
+          const lit = spotlight === key
+          /*
+           * **Y el pozo se pulsa**: enciende en el mapa quién produce esto.
+           *
+           * Es la pregunta que el HUD dejaba sin contestar. La fila dice «te sobran 12 de piezas» y
+           * lo siguiente que uno quiere saber es *cuáles son mis fábricas de piezas* — y con
+           * cincuenta edificios en la ciudad, eso era pasar el ratón por encima de todos. Pulsar el
+           * pozo las señala; volver a pulsarlo apaga. Ver `MapCanvas` y `render/spotlight.js`.
+           */
           return (
-            <div
+            <button
+              type="button"
               key={key}
-              className={`well res${spare < 0 ? ' is-missing' : ''}`}
+              className={`well res is-tap${spare < 0 ? ' is-missing' : ''}${lit ? ' is-lit' : ''}`}
               style={{ '--res': meta.color }}
+              onClick={() => onSpotlight?.(lit ? null : key)}
               title={`${meta.label}: gastas ${formatAmount(drain)} a la hora de los `
-                + `${formatAmount(gain)} que generas · te sobran ${formatAmount(spare)}`}
+                + `${formatAmount(gain)} que generas · te sobran ${formatAmount(spare)}`
+                + ` · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
             >
               <ResourceIcon resource={key} size={17} framed />
               <Gauge used={drain} total={gain} spare={spare} />
-            </div>
+            </button>
           )
         })}
 
@@ -140,17 +163,21 @@ export default function ResourceBar({ player, config }) {
           </div>
         )}
 
-        {/* El dinero, aparte: es lo único que se guarda, así que es lo único con una cifra sola. */}
-        <div
-          className="well res res-money"
+        {/* El dinero, aparte: es lo único que se guarda, así que es lo único con una cifra sola.
+            Y se pulsa como los demás: enciende los bancos, que es de donde sale. */}
+        <button
+          type="button"
+          className={`well res res-money is-tap${spotlight === 'money' ? ' is-lit' : ''}`}
           style={{ '--res': resourceMeta('money').color }}
-          title="Monedas en la colonia. Es el único recurso que se acumula"
+          onClick={() => onSpotlight?.(spotlight === 'money' ? null : 'money')}
+          title={'Monedas en la colonia. Es el único recurso que se acumula · pulsa para ver los '
+            + 'bancos en el mapa'}
         >
           <ResourceIcon resource="money" size={17} framed />
           <span className="res-figures">
             <span className="res-fig">{formatAmount(money)}</span>
           </span>
-        </div>
+        </button>
 
         {/*
           Aquí estaban el contador de cosecha y el botón de «Recolectar todo». Se han ido, y no por

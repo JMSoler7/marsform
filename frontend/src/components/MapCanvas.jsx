@@ -1,26 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+// Volvió con el color del marco de objetivo: se fue el día que se quitaron los postes de
+// dificultad, y hace falta otra vez porque el color se mide contra el parque de ahora mismo.
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
-import { livePending } from '../game/economy'
+import { liveHarvest, livePending, liveStipend } from '../game/economy'
+// `liveLeft` existe en los dos relojes y significan cosas distintas: en `clock` es lo que le queda
+// a la obra de un edificio y en `operations` lo que le queda a una obra de conquista. El alias es
+// para que la barra de cada una escriba la cifra de la suya.
+import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
 import { bossTier, holdingIntegrity } from '../game/holdings'
+import { cellLocked } from '../game/locks'
+import { HARVESTER } from '../game/selection'
 import { ORIGIN_STAGE, terraformStage } from '../game/terraform'
 import {
-  cacheKey, cellDefence, inWorld, isBossCell, liveDefence,
+  cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence,
 } from '../game/terrain'
-import { WORKSHOP_ROLE, drawBuilding, drawWorks } from '../render/buildings'
+import {
+  WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
+} from '../render/buildings'
+
 import { drawFog, drawVignette } from '../render/fog'
 import { paintBeyond } from '../render/sector'
-import { colonyMask, drawHolding, wallSide } from '../render/holdings'
+import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
 import {
-  aimLine, aimRange, dropIndicator, floatingText, selectionRing, surveyorGrid, targetFrame,
+  GLOW, aimLine, aimRange, areaOutline, cellGlow, dropIndicator, floatingText, queueMark,
+  selectionRing, spotlightRing, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
 import { count, drawPerfOverlay, frame, span, togglePerf } from '../render/perf'
-import { drawCache } from '../render/automata'
-import { drawClimbers, drawInfestation } from '../render/swarm'
-import { BASE, CHUNK, paintChunk, paintColonyGround, paintPaths } from '../render/terrain'
-import { liveProgress } from '../game/clock'
+import { chassisPainter, drawCache, drawRoleBadge } from '../render/automata'
+import {
+  drawClimbers, drawInfestation, drawKills, drawRaiders, drawRemains, planHunt,
+} from '../render/swarm'
+import {
+  BASE, CHUNK, paintAprons, paintChunk, paintColonyGround, paintPaths,
+} from '../render/terrain'
+import { drawChest } from '../render/chest'
+import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
+import { liveLeft, liveProgress } from '../game/clock'
+import { resourceMeta } from '../game/resources'
+import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
 import { drawWallCell } from '../render/wall'
 
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
@@ -36,6 +56,14 @@ const PAN_DAMPING = 4.5
 const ZOOM_EASE = 14
 
 // Techo de chunks de terreno en memoria. Cada uno es CHUNK² celdas a resolución base.
+/**
+ * La clave de la cochera.
+ *
+ * Aquí y no en un módulo de datos porque lo único que el mapa hace con ella es **dibujar la rampa**
+ * que la une a su taller; lo que hace la cochera lo decide el servidor (`support.garage_bonus`).
+ */
+const GARAGE = 'cochera'
+
 const CHUNK_BUDGET = 60
 
 const LANDING_SIGHT = 3
@@ -69,7 +97,23 @@ function levelOfDetail(tile) {
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   aiming, onAim,
-  floatingTexts, origin, placing = false, focus = null,
+  floatingTexts, origin, armed = null, focus = null, hint = null, onHintRect,
+  // El arnés puede arrancar con la capa puesta (`?calor`), que es la única forma de capturarla.
+  heat: heatOn = false,
+  // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
+  spotlight = null,
+  // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
+  marks = [], onMark,
+  // Cuántas casillas de lado ocupa cada plano, por clave: `{ fragua: 2 }`. Del catálogo, para que
+  // arrastrar un edificio grande marque su cuadrado. Ver `dropCells`.
+  footprints = null,
+  // Abrir el sector entero en pequeño. Ver `WorldMap`.
+  onWorld,
+  // El barrido de Mayús+clic —el área propuesta— y el reparto de Alt+clic. Ver
+  // `views.sweep_operations` y `views.crew_sweep`.
+  onSweep, onCrewSweep,
+  // El área que el diálogo está proponiendo, para dibujarla antes de abrirla.
+  proposal = null,
 }) {
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
@@ -80,6 +124,9 @@ export default function MapCanvas({
   // El edificio levantado esperando destino. Estado y no ref porque cambia el cursor y la
   // capa de interacción, que son cosas de React.
   const [relocating, setRelocating] = useState(null)
+  // El mapa de calor: apagado por defecto. Es una capa de lectura, y una capa de lectura encendida
+  // siempre acaba siendo el mapa — lo que este juego pinta cuando nadie pregunta es el planeta.
+  const [heat, setHeat] = useState(heatOn)
 
   // La cámara vive en un ref, no en estado de React. Escribir estado en cada mousemove era
   // exactamente lo que hacía que el paneo se sintiera como una tabla y no como un mapa.
@@ -157,6 +204,63 @@ export default function MapCanvas({
    */
   const enclosed = useMemo(() => new Set(mine?.keys ?? []), [mine])
 
+  /**
+   * **Las casillas de la muralla**: suelo libre pegado a la colonia, con el lado por el que le
+   * queda la piedra. Es por donde entra un asaltante y donde muere.
+   *
+   * Se calcula una vez por colonia y **no por fotograma**, y eso no es solo ahorro: si la lista
+   * saliera de las celdas visibles, girar la cámara cambiaría el objetivo de una cacería a mitad
+   * de la marcha y el bicho daría un salto. Ver `planHunt`.
+   */
+  const ramparts = useMemo(() => {
+    if (!mine) return []
+    const posts = new Map()
+    // Solo los cuatro lados ortogonales: dos celdas que se tocan por la esquina no comparten
+    // borde, así que ahí no hay piedra contra la que morir. La misma regla que `wallSide`.
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    mine.cells.forEach(({ x, y }) => {
+      sides.forEach(([dx, dy]) => {
+        const fx = x + dx
+        const fy = y + dy
+        const key = cellKey(fx, fy)
+        if (posts.has(key)) return
+        if (enclosed.has(key) || isOrigin(fx, fy)) return
+        if (!inWorld(fx, fy, config, origin)) return
+        posts.set(key, { x: fx, y: fy, toward: { x: -dx, y: -dy } })
+      })
+    })
+    return [...posts.values()]
+  }, [mine, enclosed, isOrigin, config, origin])
+
+  /**
+   * Las máquinas que montan guardia: un taller terminado es un autómata en pie.
+   *
+   * Solo los talleres. La vigía ve y no dispara, la batería machaca celdas lejanas y un banco no
+   * tiene con qué: quien mata a un bicho en el muro tiene que ser algo que el jugador reconozca
+   * como un arma, porque el trazador sale de su celda.
+   */
+  /**
+   * Los oficios que la colonia sabe hacer, para saber qué celdas están cerradas.
+   *
+   * De los talleres y no de las máquinas libres: lo que el mapa marca es «esto está cerrado hasta
+   * que encuentres la máquina», no «hasta que la traigas del otro frente». Lo segundo lo dice el
+   * panel de la obra, que es donde se decide.
+   */
+  const trades = useMemo(
+    () => new Set((player?.soldiers ?? []).map((soldier) => soldier.role)),
+    [player],
+  )
+
+  const guards = useMemo(() => {
+    const list = []
+    parcels.forEach((parcel) => {
+      if (parcel.owner !== username || parcel.level < 1) return
+      if (!WORKSHOP_ROLE[parcel.blueprint]) return
+      list.push({ x: parcel.x, y: parcel.y })
+    })
+    return list
+  }, [parcels, username])
+
   useEffect(() => {
     const el = containerRef.current
     if (!el) return undefined
@@ -182,11 +286,128 @@ export default function MapCanvas({
     cam.current.y = origin.y + 0.5
   }, [origin.x, origin.y])
 
+  /**
+   * Las casillas que ocuparía el bloque si aterrizara aquí. La primera es el edificio.
+   *
+   * Un taller rodeado de cocheras es una pieza de 3×3, así que «dónde cabe» dejó de ser una
+   * pregunta sobre una casilla. Se calcula con los desplazamientos que se guardaron al levantarlo.
+   */
+  const blockAt = useCallback((x, y) => {
+    const offsets = relocating?.offsets ?? []
+    return [{ x, y, kind: relocating?.kind, level: relocating?.level ?? 1 },
+      ...offsets.map((o) => ({ x: x + o.dx, y: y + o.dy, kind: GARAGE, level: 1 }))]
+  }, [relocating])
+
+  /**
+   * Dónde puede aterrizar un edificio levantado. **Con todo su bloque**, o no aterriza.
+   *
+   * Las casillas que el propio bloque deja atrás cuentan como libres: sin eso, correr un taller con
+   * cocheras una casilla a la derecha era imposible, porque su propia cochera ocupaba el destino.
+   */
+  const canDrop = useCallback((x, y) => {
+    // Una cochera no se separa de su taller: el bloque es un edificio y media mudanza lo partiría.
+    const host = relocating?.host
+    if (host && Math.max(Math.abs(host.x - x), Math.abs(host.y - y)) !== 1) return false
+    const leaving = new Set(
+      relocating
+        ? blockAt(relocating.x, relocating.y).map((cell) => cellKey(cell.x, cell.y))
+        : [],
+    )
+    return blockAt(x, y).every((cell) => {
+      if (isOrigin(cell.x, cell.y)) return false
+      const key = cellKey(cell.x, cell.y)
+      if (!owned.has(key)) return false
+      const parcel = parcels.get(key)
+      if (parcel?.building) return false
+      return (parcel?.level ?? 0) < 1 || leaving.has(key)
+    })
+  }, [owned, parcels, isOrigin, relocating, blockAt])
+
+  /**
+   * **Las casillas que ocupa lo que hay en esta celda**: una, o el cuadrado de un edificio grande.
+   *
+   * Pulsar el patio de La Fragua es pulsar La Fragua (ver `models.Parcel.covered`), así que lo
+   * iluminado tiene que ser el cuadrado entero desde cualquiera de sus cuatro casillas. Sin esto, la
+   * marca de lo elegido salía en la esquina de arriba a la izquierda y **al lado** del edificio, que
+   * es exactamente lo que se veía raro.
+   */
+  const footprintOf = useCallback((x, y) => {
+    const parcel = parcels.get(cellKey(x, y))
+    const host = parcel?.covered && parcel.attached_to
+      ? parcels.get(cellKey(parcel.attached_to.x, parcel.attached_to.y))
+      : parcel
+    const side = Number(host?.footprint ?? 1)
+    if (!host || side <= 1) return [{ x, y }]
+    const cells = []
+    for (let dx = 0; dx < side; dx++) {
+      for (let dy = 0; dy < side; dy++) cells.push({ x: host.x + dx, y: host.y + dy })
+    }
+    return cells
+  }, [parcels])
+
+  /*
+   * Estas dos viven **antes** del `scene.current` que las lleva, y no donde se usan (el `drop`, mil
+   * líneas más abajo): el objeto de escena se rellena durante el render, así que una función
+   * declarada después no existe todavía cuando se le asigna — `Cannot access before initialization`,
+   * el mismo tropiezo que tuvieron `blockAt` y `footprintOf`.
+   */
+  /**
+   * Si ahí cabe lo que se está soltando.
+   *
+   * `blueprint` es opcional porque no siempre se sabe: durante el arrastre solo se conoce la clave
+   * si la tarjeta la puso en el nombre del tipo (ver `BuildingCard`). Cuando se sabe y es una
+   * **cochera**, hace falta además un taller al lado — es parte de él, no un edificio suelto.
+   */
+  const canBuildOn = ({ x, y }, blueprint) => {
+    // **El cuadrado entero**, si lo que se arrastra ocupa más de una casilla. Con una sola casilla
+    // comprobada, un edificio de 2×2 se soltaba a ciegas y el servidor contestaba que no cabe — la
+    // respuesta llegaba después del gesto, que es justo cuando ya no sirve.
+    return dropCells({ x, y }, blueprint).every((cell) => {
+      if (isOrigin(cell.x, cell.y)) return false
+      const parcel = parcels.get(cellKey(cell.x, cell.y))
+      if (!parcel || parcel.owner !== username || parcel.level >= 1) return false
+      if (parcel.covered || parcel.building) return false
+      if (blueprint === GARAGE && !workshopTouching(cell.x, cell.y)) return false
+      return true
+    })
+  }
+
+  /**
+   * Las casillas que ocuparía lo que se arrastra, soltado en ésta.
+   *
+   * La huella la trae el catálogo (`serialize_blueprint`), y crece a la derecha y hacia abajo desde
+   * la casilla que se señala: la misma convención que usa el servidor al construir, para que lo que
+   * se ve marcado sea lo que se levanta.
+   */
+  const dropCells = ({ x, y }, blueprint) => {
+    const side = Math.max(1, Number(footprints?.[blueprint] ?? 1))
+    if (side <= 1) return [{ x, y }]
+    const cells = []
+    for (let dx = 0; dx < side; dx++) {
+      for (let dy = 0; dy < side; dy++) cells.push({ x: x + dx, y: y + dy })
+    }
+    return cells
+  }
+
   scene.current = {
     parcels, username, player, config, selected, floatingTexts, origin,
-    owned, enclosed, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, placing, size,
+    owned, enclosed, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
+    heat,
+    spotlight,
+    marks,
+    proposal,
+    footprintOf,
     aiming,
     relocating,
+    // Las dos preguntas del bloque, en el mismo sitio que las contesta el gesto: qué casillas ocupa
+    // y si caben. Duplicarlas en el pintor era la forma de que el fantasma y el servidor discreparan.
+    blockAt,
+    canDrop,
+    // Y las dos del arrastre, que el pintor usa para marcar la casilla señalada con una ficha en la
+    // mano: es el mismo verde y el mismo rojo que un `dragover`, con el ratón como único aviso.
+    canBuildOn,
+    dropCells,
+    ramparts, guards, hint, trades,
   }
 
   const worldAt = useCallback((sx, sy) => {
@@ -322,6 +543,7 @@ export default function MapCanvas({
   /* ─────────────────────────── el dibujo ─────────────────────────── */
 
   function draw(ctx, clock) {
+    const canvas = canvasRef.current
     const s = scene.current
     const { w, h } = s.size
     if (!w || !h) return
@@ -397,12 +619,31 @@ export default function MapCanvas({
         ? s.origin
         : built[0] ?? null
       paintPaths(ctx, hub, built, tile)
+
+      /*
+       * Y encima, **las rampas de las cocheras**: una por cochera, hasta *su* taller.
+       *
+       * Una cochera es parte de un taller y solo de uno, y sin dibujar la unión eso es invisible —
+       * dos edificios que comparten frontera no se ven conectados. Aquí se dibujaba una rampa a cada
+       * taller que la tocara, que era el mismo error que la cuenta de plazas tenía en el servidor: el
+       * mapa enseñaba una cochera sirviendo a dos. Ahora la pertenencia es un dato (`attached_to`) y
+       * la rampa sale de él, así que el dibujo no puede discrepar de las plazas.
+       */
+      const aprons = []
+      s.mine.cells.forEach(({ x, y }) => {
+        const parcel = s.parcels.get(cellKey(x, y))
+        if (parcel?.blueprint !== GARAGE) return
+        const host = parcel.attached_to
+        if (!host) return
+        aprons.push(x, y, host.x, host.y)
+      })
+      paintAprons(ctx, aprons, tile)
     }
 
     // Aquí iban las explanadas: un recuadro de estacas y cuerda en cada parcela propia sin
     // construir. Se han ido, y no se echan de menos. Eran el objeto más cuadriculado del mapa -
     // un rectángulo punteado alineado con la celda, uno por casilla vacía - y la información que
-    // daban ya la da la rejilla de agrimensor, que aparece **solo cuando estás construyendo**.
+    // daban ya la da el indicador de arrastre, que aparece **solo sobre la casilla que señalas**.
     // Un aviso permanente de algo que solo importa en un momento concreto es ruido.
 
     // Nidos de jefe y la infestación del suelo libre visible.
@@ -413,6 +654,10 @@ export default function MapCanvas({
     // el nido marca las **celdas de jefe**, que son raras y están repartidas; el resto del suelo
     // libre lleva bichos rondando, que es lo que dice «esto está infestado» sin construir nada.
     const free = []
+    // Las celdas con obra abierta, para saltárselas al repartir bichos.
+    const working = new Set(
+      (s.player?.operations ?? []).map((operation) => cellKey(operation.x, operation.y)),
+    )
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         if (!s.isVisible(x, y) || s.isOrigin(x, y)) continue
@@ -435,6 +680,23 @@ export default function MapCanvas({
         // mueven en píxeles y esta máscara es la que dice contra qué se recortan. Ver
         // `drawProwlers`. Se pregunta por el **recinto** y no por la propiedad, que es lo que
         // mete al Núcleo dentro.
+        /*
+         * **La celda cerrada**, con la chapa de la máquina que le falta.
+         *
+         * Va aquí, en el mismo recorrido que ya decide qué celdas están libres y a la vista, porque
+         * es la misma pregunta hecha de otra forma: qué se puede hacer con esta casilla. Y solo con
+         * la celda grande — a cincuenta píxeles la chapa es un borrón, y el mapa alejado se está
+         * mirando para orientarse y no para elegir dónde cavar.
+         */
+        if (lod !== 'orbita') {
+          const shut = cellLocked(x, y, s.config, s.player?.map_seed, s.trades)
+          if (shut.length > 0) drawLock(ctx, x, y, tile, shut[0], drawRoleBadge)
+        }
+
+        // Una celda con obra abierta **no lleva bichos sueltos**: la brigada está trabajando ahí, y
+        // el suelo se ve despejado con su corro de máquinas en medio. Lo que llega a una obra en
+        // limpieza son asaltantes, que los trae la cacería — ver `planHunt` más abajo.
+        if (working.has(key)) continue
         const mask = colonyMask(s.enclosed, x, y, cellKey)
         free.push({ x, y, mask, toward: wallSide(mask, x, y) })
       }
@@ -452,16 +714,64 @@ export default function MapCanvas({
     // también bajo la niebla, la bruma la deja en una silueta con un destello dentro. Eso no
     // cuenta nada que la niebla deba esconder — de quién es una celda y qué hay construido siguen
     // siendo secreto — porque esto sale de las coordenadas, como el resto del paisaje.
-    // Y **solo la de lo que todavía no sabes montar**: una vez aprendido el chasis, su máquina ya
-    // no indica nada.
+    /*
+     * Y solo lo que todavía no es tuyo. Dos reglas distintas, porque hay dos premios distintos:
+     *
+     * - Un **chasis** se aprende, y hay uno de cada, así que en cuanto está en el parque su máquina
+     *   ya no indica nada y se deja de dibujar.
+     * - Un **edificio** —grúa, vigía, recolector— no se aprende: se gana el que está plantado ahí.
+     *   Hay tres grúas repartidas, y tener una no dice nada de las otras dos, así que se dibujan
+     *   hasta que la celda es tuya. De eso ya se encarga el filtro de propiedad de arriba.
+     */
     const known = new Set(s.player?.unlocked ?? [])
     const seed = s.player?.map_seed
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         if (s.isOrigin(x, y) || s.parcels.get(cellKey(x, y))?.owner) continue
         const cache = cacheKey(x, y, s.config, seed)
-        if (cache && !known.has(cache)) {
-          drawCache(ctx, x, y, tile, WORKSHOP_ROLE[cache], clock)
+        if (!cache) continue
+        const role = WORKSHOP_ROLE[cache]
+        if (role && known.has(cache)) continue
+        const painter = role ? chassisPainter(role) : buildingPainter(cache)
+        if (!painter) continue
+        /*
+         * **El nido, detrás.** Una celda que esconde algo la defiende un jefe —ver
+         * `terrain.is_guarded`— y eso tiene que verse *antes* de pulsarla, porque cambia la
+         * decisión: la misma cifra de dificultad se paga muy distinto en La Bóveda contra una
+         * reina.
+         *
+         * Y no hace falta arte nuevo. El nido ya crece con lo que defiende y la máquina ya asoma
+         * de su duna; dibujando el nido un poco por detrás y por encima, la máquina queda **a sus
+         * pies**. Eso es lo que dice «guardada» sin un icono, sin un marco y sin una palabra: dos
+         * cosas que el jugador ya sabe leer, puestas en el mismo sitio.
+         */
+        ctx.save()
+        // Desplazado arriba y a la derecha, no centrado. Centrados, el nido y la máquina se pisan
+        // y las dos siluetas se estropean; con el nido detrás y a un lado, la máquina queda **a sus
+        // pies** y las dos se leen enteras. La dirección del desplazamiento la manda el sol: hacia
+        // el 315° las sombras del nido caen sobre la máquina y no al revés.
+        ctx.translate(tile * 0.2, -tile * 0.12)
+        drawHolding(ctx, x, y, tile, bossTier(cellDefence(x, y, s.config, s.origin)), 1)
+        ctx.restore()
+        drawCache(ctx, x, y, tile, painter, clock)
+      }
+    }
+
+    /*
+     * **Los cofres**: la otra clase de arena.
+     *
+     * Un hallazgo se dibuja con la máquina que esconde; un cofre no tiene nada que enseñar, así que
+     * lleva su propia caja medio enterrada (`render/chest.js`). Las dos marcas dicen lo mismo —«esta
+     * celda se pelea a mano»— y las dos salen del hash, así que el mapa las pone exactamente donde
+     * el servidor las va a dar. Ver `terrain.hasChest`.
+     */
+    if (lod !== 'orbita') {
+      for (let x = startX; x <= endX; x++) {
+        for (let y = startY; y <= endY; y++) {
+          if (s.isOrigin(x, y) || s.parcels.get(cellKey(x, y))?.owner) continue
+          if (!s.isVisible(x, y)) continue
+          if (!hasChest(x, y, s.config, seed)) continue
+          drawChest(ctx, x, y, tile, clock)
         }
       }
     }
@@ -476,6 +786,120 @@ export default function MapCanvas({
     const stopBugs = span('bichos')
     const swarm = drawInfestation(ctx, {
       cells: free, tile, clock, lod, dpr, camera: { x: c.x, y: c.y },
+    })
+
+    // ── la cacería ──────────────────────────────────────────────────
+    //
+    // Lo que sustituyó a las oleadas: un asaltante llega al muro y la máquina del taller más
+    // cercano lo mata. Se planea una vez y se dibuja en tres capas distintas —restos y bicho
+    // debajo de la piedra, trazador y sangre encima de todo— porque el disparo cruza el muro y
+    // cualquier capa posterior lo cortaría justo en el borde. Ver `planHunt`.
+    //
+    // Desde 'orbita' no: a cincuenta píxeles de celda, un trazador y una salpicadura son dos
+    // píxeles de ruido sobre un mapa que se está mirando para orientarse.
+    /*
+     * Las obras abiertas, con su fase de ahora mismo.
+     *
+     * La fase se extrapola en el cliente igual que la barra del panel —el servidor manda el trabajo
+     * hecho y el ritmo— así que el corro empieza a disparar en el mismo instante en que el panel
+     * dice «limpieza», sin esperar la siguiente sincronización.
+     */
+    const sites = (s.player?.operations ?? []).map((operation) => {
+      const phase = livePhase(operation)
+      return {
+        x: operation.x,
+        y: operation.y,
+        machines: operation.machines ?? [],
+        share: liveShare(operation),
+        // Lo que le queda con la brigada de ahora, o `null` si no avanza: la barra escribe la cifra
+        // y pinta en rojo cuando no hay ninguna que escribir.
+        seconds: operationLeft(operation),
+        phase: phase?.key ?? null,
+        // **Un sí o un no, no la lista.** `blocked` viaja como lista de roles que faltan, y una
+        // lista vacía es `true` en JavaScript: la obra se dibujaba parada siempre —arco rojo, sin
+        // polvo— y la cacería de la limpieza no llegaba a empezar nunca.
+        blocked: (operation.blocked ?? []).length > 0,
+        // El barrido del que forma parte, si es una obra masiva: es lo que agrupa las celdas en una
+        // sola escena. Ver `render/worksite.drawSweepFence`.
+        batch: operation.batch ?? null,
+        waiting: !!operation.waiting,
+      }
+    })
+
+    /*
+     * Aquí la cacería de la muralla se mudaba también a las obras en limpieza: las máquinas hacían
+     * de guardias y las celdas libres de alrededor de puestos, así que los bichos morían **en las
+     * celdas de al lado** de la que se estaba limpiando.
+     *
+     * Se ha ido, y con ella `SITE_PACE`: la pelea de una obra pasa ahora **dentro de su celda**,
+     * que es donde el diseño dice que está el nido. La celda se cierra con un cerco, los bichos que
+     * quedan dentro son el trabajo que falta, y las máquinas los van matando de cara al centro.
+     * Todo eso vive en `render/worksite.js` y sale del progreso, no del reloj.
+     */
+
+    const hunt = lod === 'orbita'
+      ? { raiders: [], remains: [], shots: [] }
+      : planHunt({
+        guards: s.guards,
+        posts: s.ramparts,
+        // Libre es «no es ciudad y existe». Se pregunta por el **recinto** y no por la propiedad,
+        // que es lo que mete al Núcleo dentro: sin eso un asaltante vendría marchando por encima
+        // del módulo de aterrizaje.
+        isFree: (fx, fy) => !s.enclosed.has(cellKey(fx, fy))
+          && !s.isOrigin(fx, fy)
+          && inWorld(fx, fy, s.config, s.origin),
+        tile,
+        clock,
+      })
+    drawRemains(ctx, hunt.remains, tile)
+    drawRaiders(ctx, hunt.raiders, tile, swarm.detail, dpr)
+
+    // ── las obras de conquista ──────────────────────────────────────
+    //
+    // El corro de máquinas trabajando en la celda, con su polvo y su anillo de progreso. Va aquí,
+    // con la capa de fuera del muro, porque una obra está **fuera**: es la celda que todavía no es
+    // tuya. Ver `render/worksite.js`.
+    /*
+     * **Las obras sueltas, una a una; los barridos, como un área.**
+     *
+     * Un barrido es una obra masiva: doce celdas que se abrieron juntas y que el jugador espera como
+     * una (ver `views.sweep_operations`). Así que se dibuja como una: **una explanada** que fusiona
+     * las celdas, **un cerco** por el perímetro del área —de ahí que un barrido no crezca en
+     * diagonal, porque un perímetro con esquinas tocándose no se puede cercar— y dentro, la vida de
+     * cada celda con su nido y su gente.
+     *
+     * El orden es el que hace que el cerco cerque: explanada, cerco de detrás, la vida, cerco de
+     * delante. Con el cerco entero pintado al final, taparía la escena que rodea.
+     */
+    const loose = sites.filter((site) => !site.batch)
+    const sweeps = new Map()
+    sites.forEach((site) => {
+      if (!site.batch) return
+      if (!sweeps.has(site.batch)) sweeps.set(site.batch, [])
+      sweeps.get(site.batch).push(site)
+    })
+
+    sweeps.forEach((group) => {
+      const cells = group.map((site) => ({ x: site.x, y: site.y }))
+      if (!cells.some((cell) => s.isVisible(cell.x, cell.y))) return
+      sweepGround(ctx, cells, tile)
+      drawSweepFence(ctx, { cells, tile, clock, half: 'back' })
+      group.forEach((site) => {
+        if (!s.isVisible(site.x, site.y)) return
+        drawWorkSite(ctx, {
+          x: site.x, y: site.y, tile, clock, mass: true,
+          machines: site.machines, share: site.share, phase: site.phase, blocked: site.blocked,
+        })
+      })
+      drawSweepFence(ctx, { cells, tile, clock, half: 'front' })
+    })
+
+    loose.forEach((site) => {
+      if (!s.isVisible(site.x, site.y)) return
+      drawWorkSite(ctx, {
+        x: site.x, y: site.y, tile, clock,
+        machines: site.machines, share: site.share, phase: site.phase, blocked: site.blocked,
+      })
     })
     stopBugs()
 
@@ -498,18 +922,40 @@ export default function MapCanvas({
     // está más al sur tapa al de detrás.
     {
       const standing = []
+      // Lo que espera en toda la colonia, calculado la primera vez que un recolector lo pide.
+      let colonyHarvest = null
       for (let x = startX; x <= endX; x++) {
         for (let y = startY; y <= endY; y++) {
           if (!s.isVisible(x, y)) continue
-          if (s.isOrigin(x, y)) { standing.push({ x, y, kind: 'core', level: 5 }); continue }
+          if (s.isOrigin(x, y)) {
+            // El Núcleo lleva su chapa de monedas como un banco, porque hace lo mismo: acumula la
+            // subvención y se cobra pulsándolo. Era la única moneda del mapa que no se veía en el
+            // mapa. `full` cuando llega al tope, que ahí sí significa «estás desperdiciando».
+            const waiting = liveStipend(s.player, s.config?.market)
+            standing.push({
+              x, y, kind: 'core', level: 5, coins: waiting,
+              full: waiting >= Number(s.config?.market?.stipend_cap ?? 0) * 0.999,
+              // El Núcleo se enciende con las monedas: la subvención también es dinero, y se cobra
+              // pulsándolo igual que un banco. Dejarlo apagado con los bancos encendidos diría que
+              // ahí no hay nada que cobrar.
+              lit: s.spotlight === 'money',
+            })
+            continue
+          }
           const parcel = s.parcels.get(cellKey(x, y))
+          // El patio de un edificio grande no dibuja nada: lo que hay ahí es la huella de su
+          // vecino, y su vecino ya se dibuja entero. Ver `models.Parcel.covered`.
+          if (parcel?.covered) continue
           if (!parcel?.blueprint) continue
           // Una obra se dibuja como obra, y va en la misma lista para que se ordene por Y con
           // todo lo demás: un andamio también tapa al edificio de detrás.
           if (parcel.building) {
             standing.push({
               x, y, kind: parcel.blueprint, level: parcel.building.to,
-              works: true, done: liveProgress(parcel),
+              span: parcel.footprint ?? 1,
+              // Y **lo que le queda**, que es lo que la barra escribe. Extrapolado en el cliente
+              // como el progreso: los dos salen del mismo reloj y tienen que decir lo mismo.
+              works: true, done: liveProgress(parcel), seconds: liveLeft(parcel),
             })
             continue
           }
@@ -524,14 +970,126 @@ export default function MapCanvas({
             coins = livePending(parcel)
             full = coins >= Number(parcel.capacity) * 0.999
           }
-          standing.push({ x, y, kind: parcel.blueprint, level: parcel.level, coins, full })
+          // El recolector lleva la cifra de **toda** la colonia, porque es lo que cobra al
+          // pulsarlo. Se calcula una vez por fotograma y no una por edificio: recorre el mapa
+          // entero, y hay una sola de estas máquinas en la partida.
+          let harvest = null
+          if (own && parcel.blueprint === HARVESTER) {
+            if (colonyHarvest == null) {
+              colonyHarvest = liveHarvest(s.parcels, s.player, s.config?.market)
+            }
+            harvest = colonyHarvest
+          }
+          standing.push({
+            x, y, kind: parcel.blueprint, level: parcel.level, coins, full, harvest,
+            // La huella, para que un edificio de 2×2 se dibuje **una vez y centrado en su
+            // cuadrado**. Ver `buildingSpot`.
+            span: parcel.footprint ?? 1,
+            // Si el HUD tiene un recurso encendido, este edificio se señala cuando **lo produce**.
+            // Sale de `parcel.resource`, que es lo que el servidor manda para el color del panel:
+            // la misma respuesta en los dos sitios, sin una tabla que mantener aquí.
+            lit: own && s.spotlight != null && parcel.resource === s.spotlight,
+          })
         }
+      }
+      // Los aros del foco, **debajo de todos los edificios**: es una marca en el suelo, y si se
+      // pintara con cada edificio el de delante le taparía medio aro al de detrás.
+      if (s.spotlight != null) {
+        const colour = resourceMeta(s.spotlight).color
+        standing.forEach((b) => {
+          if (b.lit) spotlightRing(ctx, b.x, b.y, tile, colour, clock)
+        })
       }
       standing.sort((a, b) => a.y - b.y)
       standing.forEach((b) => (b.works
-        ? drawWorks(ctx, { ...b, tile })
-        : drawBuilding(ctx, { ...b, tile })))
+        ? drawWorks(ctx, { ...b, tile, clock })
+        : drawBuilding(ctx, { ...b, tile, clock })))
+      /*
+       * Y **las chapas al final**: monedas, señal del recolector y barras de obra.
+       *
+       * Los edificios se ordenan por Y para que el de delante tape al de detrás, y eso es lo que da
+       * profundidad al mapa. Pero con las chapas dentro de cada edificio, la misma regla se aplicaba
+       * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
+       * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
+       */
+      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock }))
+      /*
+       * Y las de las obras de conquista, que no están en esta lista: viven fuera del muro.
+       *
+       * **Un barrido lleva una sola barra**, la del área: doce barras encima de doce celdas contiguas
+       * son doce cifras que nadie suma. Va sobre la celda de arriba a la izquierda —la esquina del
+       * área— y cuenta el trabajo de todas juntas.
+       */
+      const tagged = new Set()
+      sites.forEach((site) => {
+        if (!s.isVisible(site.x, site.y)) return
+        if (site.batch) {
+          if (tagged.has(site.batch)) return
+          tagged.add(site.batch)
+          const group = sites.filter((other) => other.batch === site.batch)
+          const corner = group.reduce(
+            (best, other) => (other.y < best.y || (other.y === best.y && other.x < best.x)
+              ? other : best), group[0])
+          const share = group.reduce((sum, other) => sum + other.share, 0) / group.length
+          // El reloj del área es el de la celda que más le queda: el barrido acaba cuando acaba la
+          // última, y prometer la media sería prometer de menos.
+          const left = group.reduce(
+            (worst, other) => (other.seconds == null || worst == null
+              ? null : Math.max(worst, other.seconds)), 0)
+          drawTags(ctx, {
+            x: corner.x, y: corner.y, tile, works: true, done: share, seconds: left,
+            blocked: group.every((other) => other.blocked || other.machines.length === 0),
+          })
+          return
+        }
+        drawTags(ctx, {
+          x: site.x, y: site.y, tile, works: true, done: site.share, seconds: site.seconds,
+          blocked: site.blocked || site.machines.length === 0,
+        })
+      })
     }
+
+    /*
+     * ── el mapa de calor ────────────────────────────────────────────
+     *
+     * Una mancha por celda libre con lo que costaría tomarla **con la brigada de ahora**: verde un
+     * minuto, ámbar un cuarto de hora, y apagada la que pide un chasis que no tienes. Ver
+     * `game/heat.js`, que es donde está la aritmética y el porqué.
+     *
+     * Va encima del suelo y debajo de todo lo que es un objeto —bichos, edificios, muralla— porque
+     * es una lectura **del terreno**: si tapara a los bichos, la capa dejaría de ser una capa y
+     * pasaría a ser una pantalla aparte, que es justo lo que este juego no hace.
+     */
+    if (s.heat && lod !== 'orbita') {
+      const pace = colonyPace(s.player, s.config)
+      const seed = s.player?.map_seed
+      for (let x = startX; x <= endX; x++) {
+        for (let y = startY; y <= endY; y++) {
+          if (!s.isVisible(x, y) || s.isOrigin(x, y)) continue
+          if (s.parcels.get(cellKey(x, y))?.owner) continue
+          if (!inWorld(x, y, s.config, s.origin)) continue
+          const read = cellHeat(x, y, {
+            config: s.config, player: s.player, seed, pace, origin: s.origin,
+          })
+          const colour = read.seconds == null ? LOCKED_COLOUR : heatBand(read.seconds).color
+          ctx.fillStyle = colour
+          ctx.globalAlpha = read.seconds == null ? 0.3 : 0.2
+          ctx.fillRect(x * tile, y * tile, tile, tile)
+          // Y el borde de la celda por dentro: **sin él, dos celdas del mismo tramo son una losa**
+          // y la capa parece un fallo de iluminación en vez de una medida por casilla.
+          ctx.globalAlpha = 0.4
+          ctx.strokeStyle = colour
+          ctx.lineWidth = Math.max(1, tile * 0.016)
+          ctx.strokeRect(
+            x * tile + tile * 0.02, y * tile + tile * 0.02, tile * 0.96, tile * 0.96)
+          ctx.globalAlpha = 1
+        }
+      }
+    }
+
+    // El disparo y la muerte, encima de todo lo del mundo: el trazador sale de dentro de la
+    // muralla y acaba fuera, así que nada de lo que se dibuja después puede cortarlo.
+    drawKills(ctx, hunt.shots, tile)
 
     /*
      * Aquí estaban los **postes de dificultad**: una placa de madera con la cifra exacta de defensa
@@ -567,8 +1125,55 @@ export default function MapCanvas({
       aimRange(ctx, s.aiming.x, s.aiming.y, Number(s.aiming.range ?? 2), tile, clock)
     }
 
+    /*
+     * **La marca del tutorial**: «mira aquí».
+     *
+     * Va en el mapa y no en una flecha sobre la interfaz porque lo que el tutorial enseña es a leer
+     * el mapa. Es el marco de objetivo de las baterías, en ámbar y latiendo: se vuelve a ver al
+     * apuntar un cañón, así que aprender aquí que significa «esta celda» sirve
+     * para después.
+     *
+     * Y no se dibuja si es la celda que ya está seleccionada: ahí ya hay un anillo de selección, y
+     * dos marcos concéntricos en la misma casilla se leen como un error de dibujo.
+     */
+    if (s.hint) {
+      const shown = s.isVisible(s.hint.x, s.hint.y)
+        && !(s.selected && s.selected.x === s.hint.x && s.selected.y === s.hint.y)
+      if (shown) {
+        const beat = 0.55 + 0.45 * Math.sin(clock * 3)
+        ctx.save()
+        ctx.globalAlpha = beat
+        targetFrame(ctx, s.hint.x, s.hint.y, tile, P.amber)
+        ctx.restore()
+      }
+      /*
+       * **Dónde cae esa celda en la pantalla**, para quien esté señalándola desde fuera del lienzo.
+       *
+       * El tutorial abre un agujero en su máscara justo encima de ella, y ese agujero tiene que
+       * seguir a la celda cuando el mapa se arrastra o se hace zoom. La cámara solo la conoce este
+       * bucle, así que la posición la manda él — en píxeles de la ventana, que es lo que entiende
+       * una capa de interfaz. Se escribe en una referencia y no en estado de React: pasa sesenta
+       * veces por segundo, y repintar React sesenta veces por segundo para mover un recorte es
+       * exactamente lo que este bucle existe para no hacer.
+       */
+      if (onHintRect) {
+        const canvasBox = canvas.getBoundingClientRect()
+        onHintRect({
+          x: canvasBox.left + offsetX + s.hint.x * tile,
+          y: canvasBox.top + offsetY + s.hint.y * tile,
+          w: tile,
+          h: tile,
+        })
+      }
+    }
+
+    /*
+     * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla —hoy
+     * solo La Fragua— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
+     * edificio de 2×2 se marcara con una elipse descolgada en su esquina.
+     */
     if (s.selected && s.isVisible(s.selected.x, s.selected.y)) {
-      selectionRing(ctx, s.selected.x, s.selected.y, tile, clock)
+      selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
     }
 
     ctx.restore()
@@ -602,34 +1207,83 @@ export default function MapCanvas({
     ctx.save()
     ctx.translate(offsetX, offsetY)
 
-    if (s.placing || s.dropTile || s.relocating) {
-      s.owned.forEach((key) => {
-        const [x, y] = key.split(',').map(Number)
-        if (x < startX || x > endX || y < startY || y > endY) return
-        if (s.isOrigin(x, y)) return
-        if ((s.parcels.get(key)?.level ?? 0) >= 1) return
-        const isDrop = s.dropTile && s.dropTile.x === x && s.dropTile.y === y
-        if (!isDrop) surveyorGrid(ctx, x, y, tile, 'idle')
-      })
+    /*
+     * Aquí se marcaban **todas** las casillas propias vacías con una elipse de tiza mientras el
+     * catálogo estuviera abierto. Se ha ido: con una ciudad de doscientas celdas, media pantalla se
+     * llenaba de elipses para decir lo que ya se sabe —que tu suelo vacío es tu suelo vacío— y encima
+     * competía con el único dibujo que sí hace falta, el de la casilla que estás señalando.
+     *
+     * Lo que queda es ése: **verde si cabe, rojo si no**, y el cuadrado entero de lo que se arrastra.
+     */
+    /*
+     * **Con una ficha en la mano, la casilla señalada se marca igual que arrastrando.**
+     *
+     * Es el mismo dibujo y la misma pregunta —¿cabe aquí?— con la diferencia de que aquí no hay
+     * `dragover` que lo provoque: lo provoca el ratón moviéndose. Sin esto, plantar a clics sería
+     * plantar a ciegas, que es justo lo que el verde y el rojo vinieron a arreglar.
+     */
+    if (!s.dropTile && s.armed && s.hover && !s.relocating) {
+      dropIndicator(
+        ctx, s.dropCells(s.hover, s.armed), tile, s.canBuildOn(s.hover, s.armed),
+      )
     }
+
     if (s.dropTile) {
-      dropIndicator(ctx, s.dropTile.x, s.dropTile.y, tile, s.dropTile.valid)
+      dropIndicator(ctx, s.dropTile.cells ?? [s.dropTile], tile, s.dropTile.valid)
+    }
+
+    /*
+     * ── el área propuesta ───────────────────────────────────────────
+     *
+     * Lo que Mayús+clic ha pedido y el diálogo está preguntando. Se dibuja **antes de existir**: la
+     * iluminación de cada celda y el perímetro del área en cian, que es lo que dice
+     * «esto es lo que vas a barrer» sin abrir ni una obra.
+     *
+     * **Se lee de `s` y no de la variable del cierre**, y aquí estuvo el fallo: el bucle de dibujo se
+     * monta una vez y lee la escena de un `ref` (ver `scene.current`) justo porque las props que
+     * llegan después no están en su cierre. Con `proposal` a pelo, el mapa dibujaba el valor que
+     * había al montarse —`null`— así que el diálogo salía y el área no. En el arnés no se veía porque
+     * allí la propuesta existe desde el primer fotograma; en el juego llega cuando contesta el
+     * servidor, que es siempre después.
+     */
+    if (s.proposal && s.proposal.length > 0) {
+      cellGlow(ctx, s.proposal, tile, GLOW.pick, { fill: 0.14 })
+      areaOutline(ctx, s.proposal, tile, '#7FD8F7')
+    }
+
+    /*
+     * ── las celdas marcadas ─────────────────────────────────────────
+     *
+     * Un marco cian con su número: el número **es el orden**, porque cuando la brigada no llega para
+     * todas se abren las primeras. Sin él, «abre 4 de 7» no dice cuáles cuatro.
+     */
+    if (s.marks.length > 0) {
+      s.marks.forEach((mark, index) => {
+        if (mark.x < startX - 1 || mark.x > endX + 1) return
+        if (mark.y < startY - 1 || mark.y > endY + 1) return
+        queueMark(ctx, mark.x, mark.y, tile, index + 1, mark.ready)
+      })
     }
 
     // El edificio levantado: se marca de dónde sale y se enseña un fantasma en el destino.
     if (s.relocating) {
-      targetFrame(ctx, s.relocating.x, s.relocating.y, tile, '#7FD8F7')
+      // El bloque de origen entero, no solo la casilla del edificio: lo que se levanta es el taller
+      // **con sus cocheras**, y verlo marcado es lo que explica por qué el destino pide tanto sitio.
+      s.blockAt(s.relocating.x, s.relocating.y).forEach((cell) => {
+        targetFrame(ctx, cell.x, cell.y, tile, '#7FD8F7')
+      })
       if (s.hover) {
-        const key = cellKey(s.hover.x, s.hover.y)
-        const valid = s.owned.has(key)
-          && !s.isOrigin(s.hover.x, s.hover.y)
-          && (s.parcels.get(key)?.level ?? 0) < 1
-        surveyorGrid(ctx, s.hover.x, s.hover.y, tile, valid ? 'valid' : 'invalid')
+        const valid = s.canDrop(s.hover.x, s.hover.y)
+        const landing = s.blockAt(s.hover.x, s.hover.y)
+        // El destino, iluminado entero y en el color de la respuesta: verde si el bloque cabe, rojo
+        // si no. Es el mismo dibujo que el de arrastrar una ficha, porque es la misma pregunta.
+        cellGlow(ctx, landing, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.2 })
         if (valid) {
           ctx.globalAlpha = 0.62
-          drawBuilding(ctx, {
-            kind: s.relocating.kind, x: s.hover.x, y: s.hover.y, tile,
-            level: s.relocating.level, ratio: null,
+          landing.forEach((cell) => {
+            drawBuilding(ctx, {
+              kind: cell.kind, x: cell.x, y: cell.y, tile, level: cell.level, ratio: null,
+            })
           })
           ctx.globalAlpha = 1
         }
@@ -651,11 +1305,34 @@ export default function MapCanvas({
       }
     }
 
+    /*
+     * El marco de la celda apuntada, **del color de lo que costaría**.
+     *
+     * Es lo que devuelve al mapa la lectura que se fue con los postes de dificultad, sin devolver
+     * las cifras: en vez de catorce placas permanentes con un número, una celda a la vez. Pasar el
+     * ratón por la frontera la pinta, así que se puede **barrer** — que es la pregunta de verdad
+     * del mapa grande, «¿hacia dónde tiro?» — sin abrir el informe celda por celda. Y el mapa de
+     * calor es la misma lectura de golpe, para cuando la pregunta es «¿por dónde hay hueco?».
+     */
     if (s.hover && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
       && !s.isOrigin(s.hover.x, s.hover.y)
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
       && touchesColony(s.owned, s.hover.x, s.hover.y)) {
-      targetFrame(ctx, s.hover.x, s.hover.y, tile)
+      /*
+       * El color sale del **calor** y no de `difficultyBand`.
+       *
+       * `difficultyBand` medía la defensa contra `siege.hold_per_power`: cuánto terreno aguanta tu
+       * ejército en un tablero. Con la conquista convertida en obras eso no dice nada —
+       * una celda no se gana peleando, se termina trabajando— así que el marco pintaba de verde
+       * celdas que la brigada no puede ni empezar, y de rojo celdas de un minuto.
+       */
+      const read = cellHeat(s.hover.x, s.hover.y, {
+        config: s.config, player: s.player, seed: s.player?.map_seed, origin: s.origin,
+      })
+      targetFrame(
+        ctx, s.hover.x, s.hover.y, tile,
+        read.seconds == null ? '#B9A8C4' : heatBand(read.seconds).color,
+      )
     }
 
     const now = Date.now()
@@ -707,8 +1384,24 @@ export default function MapCanvas({
     if (isOrigin(x, y)) return false
     const parcel = parcels.get(cellKey(x, y))
     if (!parcel || parcel.owner !== username || parcel.level < 1) return false
-    return !parcel.soldier?.deployed
+    return true
   }, [parcels, username, isOrigin])
+
+  /*
+   * Aquí había un `return !parcel.soldier?.deployed`, y era el fallo de «no puedo mover el taller
+   * del Zumbador».
+   *
+   * `deployed` no significa «está peleando»: significa **«no le quedan plazas libres»**. Así que un
+   * taller de una sola plaza con su máquina en una obra daba `deployed` y la pulsación larga no
+   * levantaba nada — sin aro, sin mensaje, sin nada. Un gesto que no hace nada y no dice nada es lo
+   * que se lee como un juego roto.
+   *
+   * Y encima la regla que intentaba copiar tampoco valía aquí: mudar un taller con su máquina en
+   * una obra **está permitido** desde el servidor (`views.relocate_building`), porque una obra no
+   * es un tablero y no depende de dónde esté el taller. Lo único que lo impide es tener una máquina
+   * plantada en un asedio, y eso solo existe con el otro modelo encendido — donde el servidor lo
+   * rechaza con su frase, que sí se lee.
+   */
 
   const cancelPress = () => {
     if (press.current.timer) clearTimeout(press.current.timer)
@@ -734,7 +1427,24 @@ export default function MapCanvas({
       cell,
       startedAt: performance.now(),
       timer: setTimeout(() => {
-        setRelocating({ x: cell.x, y: cell.y, kind: parcel.blueprint, level: parcel.level })
+        /*
+         * Se levanta **el bloque**, no la casilla: un taller con cocheras es un edificio de hasta
+         * 3×3 y se muda con su forma (ver `views.relocate_building`). Los anexos viajan como
+         * desplazamientos relativos, que es lo único que sobrevive a mover el conjunto.
+         *
+         * Y `host` es lo contrario: si lo que se levanta es una cochera, el taller del que es parte
+         * se queda donde está, así que solo puede aterrizar pegada a él.
+         */
+        setRelocating({
+          x: cell.x,
+          y: cell.y,
+          kind: parcel.blueprint,
+          level: parcel.level,
+          offsets: (parcel.annexes ?? []).map((annexe) => ({
+            dx: annexe.x - cell.x, dy: annexe.y - cell.y,
+          })),
+          host: parcel.blueprint === GARAGE ? (parcel.attached_to ?? null) : null,
+        })
         // El pulsado largo se come el arrastre: si no, levantar un edificio movería el mapa.
         drag.current.active = false
         drag.current.moved = true
@@ -779,13 +1489,6 @@ export default function MapCanvas({
     cancelPress()
   }
 
-  /** Dónde puede aterrizar un edificio levantado. */
-  const canDrop = useCallback((x, y) => {
-    if (isOrigin(x, y)) return false
-    if (!owned.has(cellKey(x, y))) return false
-    return (parcels.get(cellKey(x, y))?.level ?? 0) < 1
-  }, [owned, parcels, isOrigin])
-
   /**
    * Cierra una mudanza.
    *
@@ -812,6 +1515,37 @@ export default function MapCanvas({
 
   const handleClick = (e) => {
     const cell = tileAt(e)
+    /*
+     * **Ctrl+clic marca la celda en vez de seleccionarla.**
+     *
+     * Es el gesto de «déjame apuntar varias y ábrelas todas»: el jugador marca cuatro celdas antes
+     * de irse y la colonia conquista mientras no está. Va con Ctrl (o Cmd) porque es el modificador
+     * que en cualquier programa significa «añade esto a lo que ya tenía seleccionado», y **no abre
+     * el panel**: marcar es apuntar, no mirar.
+     */
+    if ((e.ctrlKey || e.metaKey) && onMark) {
+      onMark(cell.x, cell.y)
+      return
+    }
+    /*
+     * **Mayús+clic propone un barrido. Alt+clic reparte la brigada por el área.**
+     *
+     * Tres modificadores y tres intenciones, y ninguna se pisa:
+     *
+     * * **Ctrl** marca celdas una a una: «éstas cuatro» (ver `planFronts`).
+     * * **Mayús** no marca ni abre nada: pide el área que saldría de esa celda y la enseña con su
+     *   diálogo — qué se va a barrer y cuánto va a durar. Abrirla es el botón del diálogo.
+     * * **Alt** sobre un área ya en obras: manda **todas** las plazas libres allí, repartidas de
+     *   dentro hacia fuera. Es «ir con todo» aplicado a un barrido.
+     */
+    if (e.shiftKey && onSweep) {
+      onSweep(cell.x, cell.y)
+      return
+    }
+    if (e.altKey && onCrewSweep) {
+      onCrewSweep(cell.x, cell.y)
+      return
+    }
     if (relocating) {
       resolveRelocation(cell)
       return
@@ -840,19 +1574,34 @@ export default function MapCanvas({
   }, [relocating])
 
   /** Solo se construye en suelo propio, vacío, y nunca en el Núcleo. */
-  const canBuildOn = ({ x, y }) => {
-    if (isOrigin(x, y)) return false
-    const parcel = parcels.get(cellKey(x, y))
-    return !!parcel && parcel.owner === username && parcel.level < 1
+  /** Un taller terminado pegado a esta casilla. Lo que una cochera necesita para existir. */
+  const workshopTouching = useCallback((x, y) => {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        if (!dx && !dy) continue
+        const other = parcels.get(cellKey(x + dx, y + dy))
+        if (other && (other.level ?? 0) >= 1 && WORKSHOP_ROLE[other.blueprint]) return true
+      }
+    }
+    return false
+  }, [parcels])
+
+  /** La clave que se está arrastrando, si la tarjeta la dejó en la lista de tipos. */
+  const draggedKey = (transfer) => {
+    const tag = [...(transfer?.types ?? [])].find((t) => t.startsWith('application/x-marsform+'))
+    return tag ? tag.slice('application/x-marsform+'.length) : null
   }
 
   const handleDragOver = (e) => {
     e.preventDefault()
     const t = tileAt(e)
-    const valid = canBuildOn(t)
+    const key = draggedKey(e.dataTransfer)
+    const valid = canBuildOn(t, key)
     e.dataTransfer.dropEffect = valid ? 'copy' : 'none'
     setDropTile((prev) => (
-      prev && prev.x === t.x && prev.y === t.y && prev.valid === valid ? prev : { ...t, valid }
+      prev && prev.x === t.x && prev.y === t.y && prev.valid === valid
+        ? prev
+        : { ...t, valid, cells: dropCells(t, key) }
     ))
   }
 
@@ -861,7 +1610,15 @@ export default function MapCanvas({
     const t = tileAt(e)
     setDropTile(null)
     const blueprint = e.dataTransfer.getData('text/plain')
-    if (blueprint && canBuildOn(t)) onDropBuild(t.x, t.y, blueprint)
+    /*
+     * Aquí **no** se comprueba la regla de la cochera, a propósito, aunque al soltar ya se sabe qué
+     * es. El indicador la enseña durante el arrastre —rojo si la casilla no toca ningún taller— y
+     * soltar de todas formas manda la petición: el servidor contesta con su frase, que explica la
+     * regla. Descartar el gesto en silencio sería lo único peor que un aviso: nada.
+     */
+    // Y con Ctrl puesto al soltar, la ficha se queda en la mano: `sticky`. Es la misma tecla que en
+    // la ficha del catálogo, y aquí es donde se pulsa de verdad — al final del arrastre.
+    if (blueprint && canBuildOn(t)) onDropBuild(t.x, t.y, blueprint, e.ctrlKey || e.metaKey)
   }
 
   const recentre = () => {
@@ -879,6 +1636,27 @@ export default function MapCanvas({
           Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo
         </p>
       )}
+      {/*
+        La leyenda del calor, en la misma placa que usa la mudanza. Una escala de color sin leyenda
+        es un acertijo, y ésta además dice **en qué unidad** está midiendo — que es la mitad de la
+        información: no es «difícil», es «un cuarto de hora con lo que tienes ahora».
+
+        Sale solo con la capa encendida, así que no le quita sitio al mapa el resto del tiempo.
+      */}
+      {heat && !relocating && (
+        <p className="map-hint map-legend">
+          {BANDS.map((band) => (
+            <span key={band.key}>
+              <i style={{ background: band.color }} />
+              {band.label}
+            </span>
+          ))}
+          <span>
+            <i style={{ background: LOCKED_COLOUR }} />
+            te falta una máquina
+          </span>
+        </p>
+      )}
       <canvas
         ref={canvasRef}
         className={`map-canvas${relocating ? ' is-lifting' : ''}`}
@@ -892,6 +1670,29 @@ export default function MapCanvas({
         onDrop={handleDrop}
       />
       <div className="map-controls">
+        {/* El sector entero en pequeño. Va aquí, con el resto de los mandos del mapa, porque es un
+            mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo orden que «¿dónde estoy?».
+            Ver `WorldMap`. */}
+        <button
+          type="button"
+          className="map-btn"
+          onClick={() => onWorld?.()}
+          title="El sector entero, en pequeño"
+        >
+          ▦
+        </button>
+        {/* El interruptor del calor. Con el mapa apagado se ve el planeta; encendido, lo que cuesta
+            cada celda. Un botón y no una pestaña: es una lectura del mismo mapa. */}
+        <button
+          type="button"
+          className={`map-btn${heat ? ' is-on' : ''}`}
+          onClick={() => setHeat((on) => !on)}
+          title={heat
+            ? 'Quitar el mapa de calor'
+            : 'Mapa de calor: lo que costaría cada celda con la brigada de ahora'}
+        >
+          ♨
+        </button>
         <button
           type="button"
           className="map-btn"

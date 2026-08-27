@@ -100,10 +100,11 @@ const SOLDIER = `
 // Keyed by blueprint key, and 'raso' is both the building and the soldier type - which is
 // the point: one key, one sprite, whether it is being drawn on a map tile, on a build card
 // or on a battle board.
+// El pozo y el huerto ya no existen —se fueron con el agua y la comida— así que sus siluetas ya
+// no se mapean a ninguna clave. Los dibujos se quedan aquí abajo sin usar a propósito: son las dos
+// únicas piezas de arte vectorial del juego y el día que haga falta un edificio de agua vuelven.
 export const SPRITES = {
   solar: SOLAR,
-  pozo: WELL,
-  huerto: GREENHOUSE,
   banco: BANK,
   raso: SOLDIER,
   core: CORE,

@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  Llave de desarrollo: pide un token y entra.
+
+  Las pantallas de dentro del juego —la selección de partida, el juego— necesitan una sesión, y una
+  captura headless no puede escribir en un formulario. Esto pide el token a la API con las
+  credenciales de la query, lo deja donde el cliente lo busca (`localStorage`) y salta a la pantalla
+  que se le diga. Es la única forma de fotografiar lo que hay detrás del login.
+
+  Uso:  token.html?u=<usuario>&p=<contraseña>&go=/partidas
+-->
+<meta charset="utf-8">
+<title>llave</title>
+<pre id="out">entrando…</pre>
+<script type="module">
+  const params = new URLSearchParams(location.search)
+  const out = document.getElementById('out')
+  const res = await fetch('/api/auth/token/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: params.get('u'), password: params.get('p') }),
+  })
+  if (!res.ok) { out.textContent = `no entra: ${res.status}`; throw new Error('auth') }
+  const data = await res.json()
+  localStorage.setItem('marsform_access', data.access)
+  // Y el tour cerrado, si se pide con `&tuto=off`: sus tarjetas tapan media pantalla y una captura
+  // de lo que hay detrás no se puede tomar con el foco encima. Ver `game/tutorial.js`.
+  if (params.get('tuto') === 'off') localStorage.setItem('marsform:tutorial', '3')
+  localStorage.setItem('marsform_refresh', data.refresh)
+  location.replace(params.get('go') ?? '/')
+</script>

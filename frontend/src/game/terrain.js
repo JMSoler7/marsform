@@ -88,37 +88,79 @@ export function ringCell(ring, step) {
 }
 
 /**
- * Dónde cayó la máquina perdida de esta banda, para esta colonia.
+ * La posición de (x, y) en el perímetro de su anillo: la inversa de `ringCell`.
  *
- * Espejo de `terrain.cache_cell`. Hay **una** por chasis y está en un sitio distinto para cada
- * jugador — son piezas de tu propio convoy — así que hace falta la semilla de la colonia además de
- * la banda. El cliente lo calcula para poder dibujar la máquina en la celda exacta en la que el
- * servidor la va a dar: si discreparan, el jugador conquistaría lo que ve y no recibiría nada.
- *
- * Memoizado porque el bucle de dibujo pregunta por cada celda de la pantalla y por fotograma, y la
- * respuesta solo cambia cuando cambia la partida.
+ * Espejo de `terrain._step_of`. Hace falta para poder decir «la siguiente celda dando la vuelta»
+ * cuando dos hallazgos chocan en la misma celda.
  */
-const cacheMemo = new Map()
-
-export function cacheCell(seed, band) {
-  const key = `${seed}|${band.from}`
-  const hit = cacheMemo.get(key)
-  if (hit) return hit
-  const lo = Number(band.from)
-  const hi = Number(band.to)
-  const mixed = cellHash(seed * 61 + 17, lo * 97 + 13)
-  const ring = lo + (mixed % Math.max(1, hi - lo + 1))
-  const step = cellHash(mixed % 65536, ring * 31 + 7) % Math.max(1, 8 * ring)
-  const cell = ringCell(ring, step)
-  cacheMemo.set(key, cell)
-  return cell
+function stepOf(ring, x, y) {
+  if (ring <= 0) return 0
+  const side = 2 * ring
+  if (x === ring && y !== ring) return y + ring
+  if (y === ring) return side + (ring - x)
+  if (x === -ring) return side * 2 + (ring - y)
+  return side * 3 + (x + ring)
 }
 
 /**
- * Qué chasis guarda esta celda para esta colonia, o `null`.
+ * Dónde cae el hallazgo número `index` de esta banda, para esta colonia.
  *
- * La banda la decide el anillo, así que qué chasis está a qué distancia es estable para todo el
- * mundo — el mapa se puede leer — y solo cambia *cuál* de las celdas de esa banda lo tiene.
+ * Espejo de `terrain.cache_cell`. Está en un sitio distinto para cada partida — son piezas de tu
+ * propio convoy — así que hace falta la semilla de la colonia además de la banda. El cliente lo
+ * calcula para poder dibujar el hallazgo en la celda exacta en la que el servidor lo va a dar: si
+ * discreparan, el jugador conquistaría lo que ve y no recibiría nada.
+ */
+function cacheCellOf(seed, band, index) {
+  const lo = Number(band.from)
+  const hi = Number(band.to)
+  const mixed = cellHash(seed * 61 + 17, lo * 97 + 13 + index * 1009)
+  const ring = lo + (mixed % Math.max(1, hi - lo + 1))
+  const step = cellHash(mixed % 65536, ring * 31 + 7 + index * 71) % Math.max(1, 8 * ring)
+  return ringCell(ring, step)
+}
+
+/**
+ * Todo lo que hay enterrado en el mapa de esta colonia: `Map` de «x,y» a clave.
+ *
+ * Espejo de `terrain.cache_map`, y **hay que calcularlo entero**: con varios hallazgos y bandas que
+ * se solapan, dos pueden caer en la misma celda, y entonces uno de los dos deja de existir en esa
+ * partida. Repartiendo todo de una vez en el mismo orden que el servidor y empujando al de al lado
+ * cuando la celda está ocupada, las dos mitades no pueden discrepar.
+ *
+ * Memoizado por semilla: el bucle de dibujo pregunta por cada celda de la pantalla y por fotograma,
+ * y la respuesta solo cambia cuando cambia la partida.
+ */
+const cacheMemo = new Map()
+
+export function cacheMap(bands, seed) {
+  const memoKey = `${seed}|${bands.length}`
+  const hit = cacheMemo.get(memoKey)
+  if (hit) return hit
+
+  const found = new Map()
+  bands.forEach((band) => {
+    const count = Number(band.count ?? 1)
+    for (let index = 0; index < count; index++) {
+      let [x, y] = cacheCellOf(seed, band, index)
+      const ring = Math.max(Math.abs(x), Math.abs(y))
+      const perimeter = Math.max(1, 8 * ring)
+      let step = 0
+      while (found.has(`${x},${y}`) && step < perimeter) {
+        step += 1
+        ;[x, y] = ringCell(ring, stepOf(ring, x, y) + step)
+      }
+      found.set(`${x},${y}`, band.key)
+    }
+  })
+  cacheMemo.set(memoKey, found)
+  return found
+}
+
+/**
+ * Qué guarda esta celda para esta colonia, o `null`.
+ *
+ * La banda la decide el anillo, así que **qué** está a qué distancia es estable para todo el mundo
+ * — la progresión se lee del mapa — y solo cambia *cuál* de las celdas de esa banda lo tiene.
  */
 export function cacheKey(x, y, config, seed) {
   const bands = config?.caches?.bands ?? []
@@ -127,11 +169,37 @@ export function cacheKey(x, y, config, seed) {
   // servidor. Restarlo aquí sería más correcto en abstracto y peor en la práctica: las dos mitades
   // tienen que caer en la misma celda, y la única forma de garantizarlo es que hagan la misma
   // aritmética. El día que el origen se mueva de (0,0) habrá que cambiar los dos lados a la vez.
-  const ring = Math.max(Math.abs(x), Math.abs(y))
-  const band = bands.find((b) => ring >= Number(b.from) && ring <= Number(b.to))
-  if (!band) return null
-  const [cx, cy] = cacheCell(Number(seed), band)
-  return cx === x && cy === y ? band.key : null
+  return cacheMap(bands, Number(seed)).get(`${x},${y}`) ?? null
+}
+
+/**
+ * Si esta celda esconde un **cofre**, y por tanto es una arena. Espejo de `terrain.has_chest`.
+ *
+ * La misma aritmética que el servidor, con el mismo hash y la misma semilla: es lo que permite que el
+ * mapa marque la celda **exacta** en la que el servidor va a dar la pelea. Si las dos mitades se
+ * separaran, el mapa señalaría una celda y al pulsarla no habría nada.
+ */
+export function hasChest(x, y, config, seed) {
+  const odds = Math.max(2, Number(config?.arena?.chest_odds ?? 0))
+  if (!odds || seed == null) return false
+  if (cellRing(x, y) < 2) return false
+  if (cacheKey(x, y, config, seed) != null) return false
+  // Rebotado sobre sí mismo, igual que en el servidor: con una sola pasada el hash es lineal y los
+  // cofres salen en diagonales. Ver el bloque de `terrain.has_chest`.
+  const mixed = cellHash(x * 73 + (Number(seed) % 8192), y * 41 + 977)
+  return cellHash(mixed % 65536, Math.floor(mixed / 65536) % 65536) % odds === 0
+}
+
+/** Si esta celda **se pelea a mano** en vez de trabajarse. Espejo de `terrain.arena_cell`. */
+export function arenaCell(x, y, config, seed) {
+  return cacheKey(x, y, config, seed) != null || hasChest(x, y, config, seed)
+}
+
+/** El tramo de dificultad de una arena. Espejo de `arena.tier_at`. */
+export function arenaTier(x, y, config) {
+  const step = Math.max(1, Number(config?.arena?.tier_ring ?? 8))
+  const cap = Math.max(1, Number(config?.arena?.tier_cap ?? 6))
+  return Math.max(1, Math.min(cap, 1 + Math.floor(cellRing(x, y) / step)))
 }
 
 /** Full defence of a cell before any damage. */

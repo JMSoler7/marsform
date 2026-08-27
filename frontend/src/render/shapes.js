@@ -109,27 +109,182 @@ export function tank(ctx, x, y, w, h, ratio, colour) {
   ctx.stroke()
 }
 
-/** El nivel como galones grabados. «Lv7» es una etiqueta de formulario, no un juego. */
-export function chevrons(ctx, cx, y, level, colour = 'rgba(242,226,200,.85)') {
-  const n = Math.min(level, 5)
-  const w = 5
-  const gap = 3
+/**
+ * **La barra de una obra**: cuánto lleva y cuánto le queda, encima de la celda.
+ *
+ * Aquí había un **anillo** —un arco ámbar pintado en el suelo, alrededor de la obra— con el
+ * argumento de que una barra es interfaz y un anillo es una marca de agrimensor. Y era verdad, y
+ * daba igual: **un arco no se lee**. Para saber si una obra va por la mitad o por tres cuartos hay
+ * que estimar un ángulo en perspectiva, sobre una elipse, con las máquinas encima. Una barra
+ * horizontal se lee de un vistazo y desde lejos, y es lo que todo el mundo sabe leer sin aprender.
+ *
+ * Y lleva **el tiempo que falta** escrito. Que es interfaz dentro del mundo, sí — igual que la
+ * chapa de monedas del banco, que es la otra cifra que decide algo. Lo que un jugador quiere saber
+ * de una obra no es la fracción, es *si le da tiempo a hacer otra cosa*: «3 m» contesta eso y un
+ * arco al 60 % no.
+ *
+ * `seconds` a `null` es una obra que no avanza —sin brigada, o le falta un oficio— y entonces la
+ * barra se pinta en rojo apagado y el hueco del reloj dice «—»: parada no es lenta.
+ */
+export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked = false } = {}) {
+  const done = Math.max(0, Math.min(1, share))
+  const label = seconds == null ? '—' : shortClock(seconds)
+  const fontSize = Math.max(8, tile * 0.115)
+  ctx.save()
+  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  const textWidth = ctx.measureText(label).width
+  const pad = tile * 0.05
+  const barW = tile * 0.46
+  const barH = Math.max(3.5, tile * 0.062)
+  const w = barW + textWidth + pad * 3
+  const h = Math.max(barH + pad * 1.6, fontSize * 1.5)
+  const x = cx - w / 2
+  const top = y - h / 2
+
+  // La misma chapa que el contador de monedas: en el mapa, todo lo que es una cifra vive en una
+  // pastilla oscura con sombra corta. Dos lenguajes distintos para dos cifras serían dos cosas.
+  ctx.fillStyle = 'rgba(20,14,11,.4)'
+  roundRect(ctx, x + tile * 0.012, top + tile * 0.016, w, h, h * 0.3)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(24,18,14,.9)'
+  roundRect(ctx, x, top, w, h, h * 0.3)
+  ctx.fill()
+  ctx.strokeStyle = blocked ? 'rgba(224,104,76,.6)' : 'rgba(224,163,58,.45)'
+  ctx.lineWidth = Math.max(1, tile * 0.012)
+  ctx.stroke()
+
+  // El surco, con el mismo negro que las canaletas del panel: una barra vacía tiene que verse
+  // **vacía**, que es distinto de no estar.
+  const barX = x + pad
+  const barY = y - barH / 2
+  ctx.fillStyle = '#33241a'
+  roundRect(ctx, barX, barY, barW, barH, barH / 2)
+  ctx.fill()
+  if (done > 0.004) {
+    const grad = ctx.createLinearGradient(0, barY, 0, barY + barH)
+    if (blocked) {
+      grad.addColorStop(0, '#E0684C')
+      grad.addColorStop(1, '#8E3A28')
+    } else {
+      grad.addColorStop(0, '#F0C98E')
+      grad.addColorStop(0.55, P.amber)
+      grad.addColorStop(1, '#B8862F')
+    }
+    ctx.fillStyle = grad
+    roundRect(ctx, barX, barY, Math.max(barH, barW * done), barH, barH / 2)
+    ctx.fill()
+  }
+
+  ctx.fillStyle = blocked ? '#F2B8A6' : '#E8DCC4'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, barX + barW + pad, y + fontSize * 0.06)
+  ctx.restore()
+}
+
+/**
+ * El reloj de la barra: **dos caracteres y una unidad**, porque va dentro del mapa.
+ *
+ * `game/clock.js` tiene el formato largo («1 h 12 m») para los paneles. Aquí no cabe: la chapa se
+ * dibuja a 96 píxeles de celda y compite con el edificio, así que se redondea a la unidad grande.
+ */
+function shortClock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds))
+  if (s < 60) return `${s}s`
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.round(m / 60)
+  return h < 48 ? `${h}h` : `${Math.round(h / 24)}d`
+}
+
+/**
+ * ## La norma del nivel: **zócalo y galones**
+ *
+ * El problema, dicho por quien juega: «los upgrades no se ven; no sé en qué tramo está cada
+ * edificio, y me pasa con todos». Y era verdad por tres motivos a la vez:
+ *
+ * 1. El edificio crecía un 4 % por nivel y **hasta el 4 solamente** — o sea nada que se pueda ver
+ *    sin dos capturas al lado.
+ * 2. Los galones se dibujaban a **tamaño fijo** (5 píxeles de ancho) mientras la celda pasó a medir
+ *    96: eran tres motas de polvo debajo de la silueta.
+ * 3. Y eran del mismo hueso que todo lo demás, así que ni el número ni el color decían nada.
+ *
+ * La norma nueva es **la misma para todos los edificios** —eso era lo que se pedía— y usa dos
+ * canales, forma y color, para que valga de lejos y de cerca:
+ *
+ * * **El zócalo** dice el tramo con **masa**: una terraza de hormigón por tramo, apiladas. Un
+ *   edificio de tramo 4 está subido a una plataforma de cuatro escalones y se ve desde el otro lado
+ *   del mapa sin contar nada. Es la lectura de lejos, y es diegética: quien sube una fábrica le
+ *   levanta el firme.
+ * * **Los galones** dicen el mismo tramo con **cuenta y color**, ya escalados a la celda, sobre el
+ *   escalón de abajo. Es la lectura de cerca y el desempate: cuatro escalones y cuatro galones
+ *   dorados son lo mismo dicho dos veces, que es la regla de accesibilidad de este proyecto — el
+ *   color nunca es el único canal.
+ *
+ * El nivel exacto **no** está en el mapa a propósito: eso es una cifra de panel. Lo que el mapa
+ * tiene que contestar es «¿cuál de mis fábricas voy retrasada?», y para eso el tramo basta.
+ */
+export const TIERS = [
+  '#9A8C7A', // 1 · hormigón
+  '#C0794A', // 2 · cobre
+  '#C9CCD2', // 3 · plata
+  '#E3B23C', // 4 · oro
+  '#7FE0C0', // 5 · aleación
+]
+
+/** Los escalones del zócalo: uno por tramo. Se dibuja **antes** del edificio. */
+export function tierPad(ctx, cx, base, tile, tier) {
+  const steps = Math.max(0, Math.min(TIERS.length, tier) - 1)
+  if (steps <= 0) return
+  // De fuera hacia dentro, y cada escalón un poco más arriba: la terraza de abajo es la más ancha,
+  // así que el edificio queda **subido** y la silueta gana altura con el tramo. La sombra del
+  // canto va al sureste como todo en este mapa (`contactShadow`, ley del sol a 315°).
+  for (let i = steps; i >= 1; i--) {
+    const rx = tile * (0.25 + i * 0.055)
+    const ry = rx * 0.42
+    const y = base + tile * 0.05 - (steps - i) * tile * 0.028
+    ctx.fillStyle = 'rgba(28,20,16,.3)'
+    ctx.beginPath()
+    ctx.ellipse(cx + tile * 0.012, y + tile * 0.016, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = i % 2 === 0 ? '#A5967F' : '#8C7F6E'
+    ctx.beginPath()
+    ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(28,20,16,.5)'
+    ctx.lineWidth = Math.max(1.2, tile * 0.014)
+    ctx.stroke()
+  }
+}
+
+/**
+ * El tramo como **pastillas grabadas en el canto del zócalo**, a escala de celda.
+ *
+ * Eran galones —chevrones— y a este tamaño no valían: un chevrón de siete píxeles con dos de
+ * contorno negro a cada lado es contorno y nada más, y una fila de ellos se leía como una palabra
+ * escrita en el mapa («A A A»), que es justo lo que el mapa de este juego no tiene. Una pastilla
+ * rellena del color del tramo es una marca: se ve el color, se cuentan, y no parecen letras.
+ *
+ * «Lv7» sigue siendo una etiqueta de formulario, y el nivel exacto sigue viviendo en el panel.
+ */
+export function tierMarks(ctx, cx, y, tier, tile = 96) {
+  const n = Math.max(0, Math.min(TIERS.length, tier))
+  if (n <= 0) return
+  const w = Math.max(4, tile * 0.062)
+  const h = Math.max(2.5, tile * 0.026)
+  const gap = w * 0.42
   const total = n * w + (n - 1) * gap
+  ctx.save()
   for (let i = 0; i < n; i++) {
     const x = cx - total / 2 + i * (w + gap)
-    poly(ctx, [[x, y + 4], [x + w / 2, y], [x + w, y + 4], [x + w / 2, y + 2.5]])
-    ctx.fillStyle = colour
+    roundRect(ctx, x, y, w, h, h * 0.45)
+    ctx.fillStyle = TIERS[n - 1]
     ctx.fill()
-    ink(ctx, 1.2)
+    ctx.strokeStyle = 'rgba(28,20,16,.75)'
+    ctx.lineWidth = 1
+    ctx.stroke()
   }
-  // Un galón grueso por cada cinco, así el nivel 10 sigue siendo legible de un vistazo.
-  if (level > 5) {
-    const bars = Math.floor(level / 5)
-    for (let i = 0; i < bars; i++) {
-      ctx.fillStyle = colour
-      ctx.fillRect(cx - total / 2 - 6 - i * 4, y, 2.5, 5)
-    }
-  }
+  ctx.restore()
 }
 
 /** Bandera de facción: quién tiene esto, visible desde lejos. */

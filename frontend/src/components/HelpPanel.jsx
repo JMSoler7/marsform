@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import RoleBadge from './RoleBadge'
 import { ROLE_HINT } from '../render/automata'
@@ -41,16 +43,36 @@ const CHASSIS = [
 
 const DESCRIPTIONS = {
   energy: 'la raíz de todo; la dan las placas y el reactor del Núcleo',
-  water: 'se saca del hielo con electricidad, y riega los huertos',
-  food: 'la comen los bancos, y solo la dan los huertos',
+  parts: 'chapa y engranajes: los pide todo taller, y los da la fábrica de piezas',
+  coolant: 'lo pide la Nevera, y lo da la planta de refrigerante',
+  blast: 'los pide la Oruga (y el silo de cargas), y los da la fábrica de explosivos',
+  optics: 'las pide el Zumbador, y las da el taller óptico',
+  fluid: 'la pide el Rodillo, y la da la planta hidráulica',
+  rivets: 'los pide la Remachadora, y los da la forja de remaches',
   money: 'lo único que se guarda: paga edificios y niveles de taller',
 }
 
-export default function HelpPanel({ config }) {
+export default function HelpPanel({ config, onReset, onGames, busy }) {
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
   const holdAt = Number(config?.siege?.hold_at ?? 50)
+  // Lo que cuesta cada rasgo, del servidor: es quien lo aplica. Copiar los porcentajes aquí sería
+  // dejar la ayuda mintiendo el día que se toque el balance. Ver `siege.VEIL_SHARE`.
+  /*
+   * **Cómo se conquista en este servidor**, que decide media ayuda.
+   *
+   * El juego tiene dos modelos de conquista y solo uno encendido (ver `GAME_CONQUEST_MODE`), así que
+   * una ayuda que explique el que no se juega es peor que no tener ayuda: manda al jugador a buscar
+   * un botón que no existe. Las secciones del asedio —el dinero del asedio, el tablero, dónde
+   * plantar— solo salen en modo asedio, y la obra solo sale en modo obra.
+   */
+  const works = (config?.conquest?.mode ?? 'operations') === 'operations'
+  const fronts = Number(config?.conquest?.fronts ?? 3)
+  const traits = config?.siege?.traits
+  const veil = Math.round(Number(traits?.veil_share ?? 0.35) * 100)
+  const plate = Math.round(Number(traits?.plate_resist ?? 0.4) * 100)
+  const brood = Number(traits?.brood_count ?? 2)
 
   return (
     <>
@@ -71,9 +93,10 @@ export default function HelpPanel({ config }) {
 
       <Section title="Recursos">
         <p className="note">
-          <strong>Solo el dinero se guarda.</strong> Energía, agua y comida no se acumulan: se
-          producen y se consumen a la vez, así que de ellas no hay una cantidad que mirar — hay un{' '}
-          <strong>caudal</strong>. Arriba verás lo que produces y lo que consumes por hora.
+          <strong>Solo el dinero se guarda.</strong> La electricidad y los componentes no se
+          acumulan: se producen y se consumen a la vez, así que de ellos no hay una cantidad que
+          mirar — hay un <strong>caudal</strong>. Arriba verás lo que produces y lo que consumes por
+          hora, y solo de lo que tu colonia ya toca.
         </p>
         <p className="note">
           Y esa es la regla del juego: <strong>si no te sobra caudal, no puedes construir</strong>.
@@ -89,7 +112,7 @@ export default function HelpPanel({ config }) {
         </ul>
       </Section>
 
-      <Section title="La cadena">
+      <Section title="La escalera">
         <p className="note">
           Cada eslabón necesita el anterior, y la placa solar no necesita nada, así que siempre
           se puede empezar por ahí:
@@ -97,31 +120,50 @@ export default function HelpPanel({ config }) {
         <p className="chain">
           <Chip resource="energy" />
           <span className="chain-arrow">→</span>
-          <Chip resource="water" />
-          <span className="chain-arrow">→</span>
-          <Chip resource="food" />
-          <span className="chain-arrow">→</span>
           <Chip resource="money" />
+          <span className="chain-arrow">→</span>
+          <Chip resource="parts" />
+          <span className="chain-arrow">→</span>
+          <Chip resource="coolant" />
         </p>
         <p className="note">
-          Un productor da para dos o tres consumidores. Y el eslabón se paga solo: un pozo bebe
-          luz y da agua, así que al levantarlo cuenta lo que trae además de lo que se lleva.
+          La <strong>electricidad</strong> la consume todo, y el <strong>banco</strong> es lo único
+          que hace monedas: ésos son los dos que ninguna colonia puede no tener. Lo demás es{' '}
+          <strong>la escalera de los componentes</strong>, y ahí ya eliges tú.
+        </p>
+        <p className="note">
+          Cada chasis se mantiene con su componente <em>y con los de todos los anteriores</em>: un
+          Trípode pide piezas, una Nevera pide piezas y refrigerante, y una Remachadora pide los
+          seis. Y como el consumo sube con la serie, <strong>subir un taller es ampliar su
+          fábrica</strong> — ésa es la decisión que se repite toda la partida.
+        </p>
+        <p className="note">
+          La fábrica de un componente <strong>llega con su máquina</strong>: hasta que no
+          desentierres la Nevera no hay planta de refrigerante que construir. Un productor da para
+          dos o tres consumidores, y el eslabón se paga solo: una fábrica bebe luz y da su
+          componente, así que al levantarla cuenta lo que trae además de lo que se lleva.
         </p>
         <p className="note">
           El módulo de aterrizaje trae su <strong>reactor</strong>, y esa energía es con la que
           empiezas: da para el taller con el que aterrizas y para las primeras placas.
         </p>
         <p className="note">
-          Al final de la cadena está el <strong>banco</strong>, que es lo único que llena un
+          Y el <strong>banco</strong> es lo único que llena un
           depósito. Cada banco lleva su contador encima:{' '}
           <strong>púlsalo para cobrar</strong>. No hay un botón que los cobre todos, así que
           tenerlos juntos y cerca del Núcleo te ahorra viajes.
         </p>
         <p className="note">
-          <strong>Los edificios de recursos no suben de nivel.</strong> Para producir más,
-          conquista otra parcela y pon otro — eso es el juego. Las monedas se gastan en edificios y
-          en <strong>subir tus talleres</strong>, que es lo que hace fuertes a tus autómatas y lo
-          que te deja tomar celdas más duras.
+          Para producir más tienes <strong>dos caminos</strong>, y cuestan cosas distintas: pon otro
+          edificio —eso cuesta una celda, o sea un asedio— o <strong>sube el que ya tienes</strong>,
+          que cuesta monedas y tiempo de cuadrilla. Los cuatro productores llegan al nivel 10, y
+          cada nivel da menos por moneda que el anterior: la escalera es un pozo sin fondo a
+          propósito, para que el dinero del saqueo siempre tenga dónde ir.
+        </p>
+        <p className="note">
+          Los <strong>edificios de apoyo no suben de nivel</strong>: lo que deciden es cuántos pones
+          y dónde. Y las monedas se gastan además en <strong>subir tus talleres</strong>, que es lo
+          que hace fuertes a tus autómatas y lo que te deja tomar celdas más duras.
         </p>
       </Section>
 
@@ -141,14 +183,16 @@ export default function HelpPanel({ config }) {
       <Section title={origin?.name ?? 'El Núcleo'}>
         <p className="note">
           El módulo de aterrizaje del centro del mapa es terreno neutral que nadie puede
-          conquistar, y queda <strong>dentro de tu muralla</strong>. Allí tienes dos cosas: una{' '}
+          conquistar, y queda <strong>dentro de tu muralla</strong>. De ahí sale una{' '}
           <strong>subvención</strong> que se acumula sola hasta {market?.stipend_cap ?? '...'}{' '}
-          monedas y nunca te deja sin salida, y un <strong>mercado</strong> que compra comida a{' '}
-          {market?.food_price ?? '...'} monedas la unidad.
+          monedas y nunca te deja sin salida. Lleva su contador encima igual que un banco, y se
+          cobra igual: <strong>púlsalo en el mapa</strong>.
         </p>
         <p className="note">
-          Vender es un cambio malo a propósito: un banco bien alimentado renta más que vender la
-          cosecha. Y ojo, la comida que vendes es la que comen tus bancos.
+          Y de ahí sale también lo que te mantiene en pie el primer rato: el{' '}
+          <strong>reactor</strong> del módulo da electricidad, y su <strong>pañol</strong> unas
+          pocas piezas a la hora — las justas para el Trípode con el que aterrizas y sus dos o tres
+          primeras series. Cuando eso se queda corto, toca fábrica.
         </p>
       </Section>
 
@@ -160,12 +204,16 @@ export default function HelpPanel({ config }) {
         </p>
         <p className="note">
           Lo que cuesta una celda <strong>se ve en ella</strong>: cuanto más grande es el nido y más
-          devorado está el suelo, más defiende. Y para saberlo seguro,{' '}
-          <strong>púlsala</strong> — el informe te dice si es{' '}
-          <strong style={{ color: '#7FD07F' }}>fácil</strong>,{' '}
-          <strong style={{ color: '#E8C15A' }}>media</strong> o{' '}
-          <strong style={{ color: '#FF9F7F' }}>difícil</strong> para el parque que tienes ahora, te
-          enseña el tablero donde se va a pelear y lo que paga.
+          devorado está el suelo, más defiende. Y para saberlo seguro, <strong>púlsala</strong>.
+          {works ? (
+            <> El informe te dice <strong>cuánto trabajo</strong> cuesta, qué máquinas te va a
+              pedir, a qué contratiempos es propensa y lo que paga.</>
+          ) : (
+            <> El informe te dice si es <strong style={{ color: '#7FD07F' }}>fácil</strong>,{' '}
+              <strong style={{ color: '#E8C15A' }}>media</strong> o{' '}
+              <strong style={{ color: '#FF9F7F' }}>difícil</strong> para el parque que tienes ahora,
+              te enseña el tablero donde se va a pelear y lo que paga.</>
+          )}
         </p>
         <p className="note">
           Los <strong>nidos</strong> —montículos, torres de quitina, arcos y puestas— marcan las{' '}
@@ -179,9 +227,19 @@ export default function HelpPanel({ config }) {
         </p>
         <p className="note">
           <strong>Tus autómatas no tienen vida.</strong> No los mandas a morir porque no hay
-          nadie dentro: se colocan, disparan y vuelven al taller. Lo único que se puede perder es
-          el terreno que controlas, así que perder un asedio solo cuesta tiempo y puedes probar.
+          nadie dentro: {works
+            ? <>trabajan fuera y vuelven al taller enteras. Lo único que se pierde ahí fuera
+              es <strong>trabajo</strong>.</>
+            : <>se colocan, disparan y vuelven al taller. Lo único que se puede perder es el
+              terreno que controlas, así que perder un asedio solo cuesta tiempo.</>}
         </p>
+        {works && (
+          <p className="note">
+            Y <strong>dentro del muro no pasa nada</strong>. La infestación no entra, no hay
+            incursiones y no hay nada que defender en casa: la ciudad es el sitio tranquilo, y el
+            riesgo está siempre en la obra.
+          </p>
+        )}
       </Section>
 
       <Section title="El parque de máquinas">
@@ -195,9 +253,29 @@ export default function HelpPanel({ config }) {
           Conquistar esa celda levanta su taller ahí mismo. De cada uno solo hay uno.
         </p>
         <p className="note">
+          <strong>Y no son lo único enterrado.</strong> Ahí fuera hay también tres{' '}
+          <strong>grúas</strong> —cada una es una cuadrilla más—, tres <strong>torres de
+          vigía</strong> y un <strong>recolector</strong>: púlsalo en el mapa y cobra todos tus
+          bancos de golpe, sin ir banco por banco. Ninguno de los tres se puede comprar: se
+          toman. Cuanto más lejos, más tarde: la primera grúa está a dos o tres anillos y la
+          última pasado el doce.
+        </p>
+        <p className="note">
+          <strong>Todo lo enterrado está guardado.</strong> Si ves un nido crecido junto a una
+          máquina medio hundida, esa celda no se pelea como las demás: se juega en{' '}
+          <strong>La Bóveda</strong> —tres brechas, y la roca forra los corredores, así que no hay
+          dónde ponerse cerca del camino— y en la última oleada sale una <strong>reina</strong>.
+        </p>
+        <p className="note">
+          Y la reina <strong>no trae más vida</strong>: trae la de su oleada metida en un cuerpo.
+          Eso rompe la jugada que funciona en todo lo demás — repartir cobertura fina — porque
+          veinte máquinas disparando cada una a un bicho distinto no la matan. Ahí hay que{' '}
+          <strong>apilar fuego en un punto</strong> y aceptar que el resto pasa.
+        </p>
+        <p className="note">
           <strong>El nivel del taller es la serie que fabrica</strong>: subirlo sube lo que pega su
-          máquina y, en ciertos niveles, cuántas pone en el tablero. Es lo único que se sube de
-          nivel en toda la colonia, y por eso es donde va el dinero.
+          máquina y, en ciertos niveles, cuántas pone en el tablero. Junto con los cuatro
+          productores, es donde va el dinero de la colonia.
         </p>
         <p className="note">
           <strong>Hay seis chasis y cada uno hace algo distinto.</strong> En el mapa, cada taller
@@ -243,6 +321,41 @@ export default function HelpPanel({ config }) {
         </p>
       </Section>
 
+      {works && (
+      <Section title="La obra de conquista">
+        <p className="note">
+          Conquistar una celda es <strong>una obra en el sitio</strong>: mandas máquinas, trabajan
+          con el reloj corriendo, y cuando el trabajo llega al final la celda es tuya. No hay
+          tablero aparte y no hay que estar delante: la obra avanza igual con la pestaña cerrada.
+        </p>
+        <p className="note">
+          <strong>Cuatro fases, y cada una tiene su oficio.</strong> Prospección (ojos), brecha
+          (artillería), limpieza (escolta) y consolidación (peso). La máquina del oficio{' '}
+          <strong>rinde el doble</strong> en su fase, así que llevar la correcta vale más que
+          llevar dos de cualquiera.
+        </p>
+        <p className="note">
+          <strong>Lo que escasea son las plazas.</strong> Cada taller tiene las suyas —subirlo da
+          más— y una máquina que está en un frente no está en otro. Puedes tener{' '}
+          <strong>{fronts} obras abiertas</strong> a la vez, y ahí está la decisión de verdad: a
+          cuál le das la escolta.
+        </p>
+        <p className="note">
+          <strong>Algunas celdas piden una máquina concreta</strong>, y sin ella esa fase no
+          avanza: el informe te lo dice antes de empezar. Y a mitad de fase pueden salir{' '}
+          <strong>contratiempos</strong> —un derrumbe, una veta de gas, una avería— que piden otra
+          máquina en el sitio; si no está, cuesta trabajo de más. Son siempre los mismos en la
+          misma celda, así que volver preparado funciona.
+        </p>
+        <p className="note">
+          <strong>Levantar la obra no tira el trabajo.</strong> Lo que llevabas hecho se queda en
+          la celda como defensa derribada, y desde ahí se rehace poco a poco: volver pronto es
+          encontrarte media obra hecha, volver tarde es empezar de cero.
+        </p>
+      </Section>
+      )}
+
+      {!works && (
       <Section title="El dinero del asedio">
         <p className="note">
           Cada asedio tiene <strong>su propio dinero</strong>, que empieza según tu nivel y{' '}
@@ -266,7 +379,9 @@ export default function HelpPanel({ config }) {
           Guardarse dinero para reforzar por donde se rompa la línea es una jugada de verdad.
         </p>
       </Section>
+      )}
 
+      {!works && (
       <Section title="El asedio">
         <p className="note">
           Atacar abre un <strong>tablero de batalla</strong> que es el interior del nido.
@@ -279,7 +394,9 @@ export default function HelpPanel({ config }) {
           te echan de golpe. Todas las oleadas se juegan hasta el final.
         </p>
       </Section>
+      )}
 
+      {!works && (
       <Section title="Dónde poner las máquinas">
         <p className="note">
           Elige una tropa en la bandeja y <strong>se te queda en el cursor</strong>. La casilla
@@ -322,6 +439,7 @@ export default function HelpPanel({ config }) {
           cubrir dos frentes.
         </p>
       </Section>
+      )}
 
       <Section title="Los bichos">
         <p className="note">
@@ -355,6 +473,52 @@ export default function HelpPanel({ config }) {
           defensa trae siempre la misma vida total que disparar. Lo que cambia es en cuántos
           cuerpos viene, a qué velocidad y lo que cuesta que se cuele uno.
         </p>
+        <p className="note">
+          <strong>Y a partir del anillo 10 salen tres que no se contestan con más
+          daño.</strong> Éstas no piden un taller más alto: piden <em>otra máquina</em>. El
+          informe te dice cuál antes de entrar.
+        </p>
+        {works ? (
+          <ul className="list">
+            <li>
+              <strong>Acechador</strong> — desvaído, como el polvo. Donde hay acechadores{' '}
+              <strong>no se puede prospectar sin ojos</strong>: hace falta un Zumbador en la obra
+              o la fase no arranca.
+            </li>
+            <li>
+              <strong>Acorazado</strong> — gris y con placas. Su quitina forra la boca del nido,
+              así que <strong>hay que romper antes de entrar</strong>: sin una Oruga, la brecha no
+              avanza.
+            </li>
+            <li>
+              <strong>Nodriza</strong> — lleva {brood} crías a la vista en el abdomen. Donde crían,
+              los túneles vuelven a llenarse: <strong>la consolidación pide un Rodillo</strong> que
+              los selle, o la celda no queda tomada.
+            </li>
+          </ul>
+        ) : (
+          <ul className="list">
+            <li>
+              <strong>Acechador</strong> — desvaído, como el polvo. Un disparo que no venga
+              señalado le hace <strong>el {veil} %</strong>. Un <strong>Zumbador</strong> en el
+              tablero —donde sea, no hace falta que cubra a nadie— destapa la oleada entera; y le
+              da igual lo que <em>no apunta</em>: un <strong>Mortero</strong> o un{' '}
+              <strong>Rodillo</strong> le pegan entero.
+            </li>
+            <li>
+              <strong>Acorazado</strong> — gris y con placas. Se come{' '}
+              <strong>el {plate} % de cada bala</strong>, y nada de un estallido: mortero, cargas
+              de demolición y el peso del Rodillo pasan de largo.
+            </li>
+            <li>
+              <strong>Nodriza</strong> — lleva {brood} crías a la vista en el abdomen y{' '}
+              <strong>se abre en {brood} donde caiga</strong>. No trae vida de más — la mayor parte
+              de la suya <em>es</em> la de ellas — así que lo que decide es{' '}
+              <strong>dónde</strong> la mates: reventada en la entrada, las crías tienen todo el
+              camino por delante.
+            </li>
+          </ul>
+        )}
       </Section>
 
       <Section title="El terreno">
@@ -364,14 +528,104 @@ export default function HelpPanel({ config }) {
         </p>
         <p className="note">
           El propio paisaje te ayuda: las <strong>dunas claras</strong> son terreno blando, el{' '}
-          <strong>basalto oscuro</strong> es duro, y las <strong>vetas de hielo</strong> marcan
-          dónde rinde bien un pozo.
+          <strong>basalto oscuro</strong> es duro, y las <strong>vetas de hielo</strong> son
+          terreno blando de la mejor clase: se rompen antes que la roca.
         </p>
         <p className="note">
           Como el anillo 1 solo tiene ocho celdas, el terreno fácil se acaba. Expandirse tiene
           freno solo: cada frontera nueva es más dura que la anterior.
         </p>
       </Section>
+
+      {/*
+        **Cambiar de partida**, encima de reiniciar y sin ninguna confirmación: no destruye nada, y
+        es la salida que hace que reiniciar deje de ser la única forma de empezar otra colonia. Ver
+        `pages/GamesPage`.
+      */}
+      {onGames && (
+        <Section title="Tus partidas">
+          <p className="note">
+            Esta cuenta tiene <strong>tres ranuras</strong>, y cada una es una colonia en su propio
+            planeta. Puedes dejar ésta como está y seguir en otra cuando quieras.
+          </p>
+          <button type="button" className="btn btn-block" disabled={busy} onClick={onGames}>
+            Cambiar de partida
+          </button>
+        </Section>
+      )}
+
+      {onReset && (
+        <Section title="Empezar de nuevo">
+          <p className="note">
+            Borra la colonia y vuelve a aterrizar debajo del Núcleo, con un taller y un autómata.
+            Se pierden las celdas, los edificios, el parque, el dinero y la experiencia. Tu cuenta
+            no se toca: la contraseña sigue siendo la misma.
+          </p>
+          <ResetButton onReset={onReset} busy={busy} />
+        </Section>
+      )}
     </>
+  )
+}
+
+/**
+ * El botón de reiniciar, en dos pulsaciones.
+ *
+ * Es la única acción del juego que destruye lo que el jugador ha hecho, y no hay deshacer ni
+ * copia: un clic accidental le cuesta la partida. Así que se arma primero y se dispara después, y
+ * el botón **cambia de texto y de color** entre los dos estados — «Empezar de nuevo» es una
+ * opción, «Sí: borrar la colonia» es una frase que nadie pulsa sin querer.
+ *
+ * Dos detalles que lo hacen seguro de verdad:
+ *
+ * 1. **Se desarma solo.** A los cinco segundos vuelve a su sitio. Un botón que se queda armado es
+ *    una trampa esperando el siguiente clic distraído, y el temporizador se limpia al desmontar
+ *    para no tocar un componente que ya no está.
+ * 2. **Y se puede cancelar.** Armado sale un «déjalo» al lado: si el segundo paso es el único
+ *    camino de salida, la confirmación deja de ser una pregunta.
+ *
+ * `window.confirm` habría sido una línea, pero es un diálogo del navegador encima de un juego de
+ * chapa remachada: rompe la ilusión justo en el momento en que hay que leer con atención.
+ */
+const ARMED_MS = 5000
+
+function ResetButton({ onReset, busy }) {
+  const [armed, setArmed] = useState(false)
+  const timer = useRef(null)
+
+  useEffect(() => {
+    if (!armed) return undefined
+    timer.current = setTimeout(() => setArmed(false), ARMED_MS)
+    return () => clearTimeout(timer.current)
+  }, [armed])
+
+  if (!armed) {
+    return (
+      <button
+        type="button"
+        className="btn btn-block"
+        disabled={busy}
+        onClick={() => setArmed(true)}
+      >
+        <Glyph name="build" size={13} />
+        Empezar de nuevo
+      </button>
+    )
+  }
+
+  return (
+    <div className="reset-confirm">
+      <button
+        type="button"
+        className="btn btn-danger btn-block"
+        disabled={busy}
+        onClick={() => { setArmed(false); onReset() }}
+      >
+        Sí: borrar la colonia
+      </button>
+      <button type="button" className="btn btn-ghost" onClick={() => setArmed(false)}>
+        Déjalo
+      </button>
+    </div>
   )
 }

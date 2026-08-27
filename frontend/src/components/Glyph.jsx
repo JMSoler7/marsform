@@ -20,6 +20,16 @@
 const SOLID = {
   bolt: 'M13.8 2 4.5 14.2h5.3L8.4 22l9.1-12.4h-5.2L13.8 2Z',
   drop: 'M12 2.5C15.7 6.7 18 9.7 18 12.7a6 6 0 0 1-12 0C6 9.7 8.3 6.7 12 2.5Z',
+  // Los seis componentes de la escalera. Trazo suelto y silueta reconocible a diecisiete
+  // píxeles, que es el tamaño al que viven: en la fila de recursos y en las chapas de oficio.
+  // Una tuerca y no un engranaje: a diecisiete píxeles un piñón es un sol, y un hexágono con un
+  // agujero dentro se lee de un golpe y dice «pieza».
+  gear: 'M12 3.2l7.6 4.4v8.8L12 20.8 4.4 16.4V7.6L12 3.2Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  snow: 'M12 3v18 M4.2 7.5l15.6 9 M19.8 7.5l-15.6 9 M9 5l3 2 3-2 M9 19l3-2 3 2',
+  blast: 'M12 3l2.2 5.1L19 6.4l-2 4.9 4 2.4-4.7 1.1L17 20l-4.6-2.6L8 21l.6-5.2L4 14l4.4-1.9L6 7.2l4.4 1.4L12 3Z',
+  lens: 'M12 4.5c4.5 0 7.5 7.5 7.5 7.5S16.5 19.5 12 19.5 4.5 12 4.5 12 7.5 4.5 12 4.5Z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  piston: 'M9 3h6v5H9z M12 8v5 M6.5 13h11v8h-11z M9 16.5h6',
+  rivet: 'M7 5.5h10l-2 3.5H9L7 5.5Z M10.5 9v10 M13.5 9v10 M9 19h6',
   sprout: 'M12 21.5v-7.2 M12 14.3c0-3.4 2.6-6.1 6-6.1 0 3.4-2.6 6.1-6 6.1Z '
     + 'M12 16.4c0-2.9-2.3-5.2-5.2-5.2 0 2.9 2.3 5.2 5.2 5.2Z',
   coins: 'M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm0 3.6a5.6 5.6 0 1 1 0 11.2 '
@@ -52,6 +62,12 @@ const PATHS = {
 
   // Estado
   warn: 'M12 3 2.5 20h19L12 3Z M12 9v5 M12 17.5v.01',
+  // El visto de «esto ya está». Solo trazo, como todo lo de aquí: a 9 píxeles, un visto relleno se
+  // convierte en una mancha.
+  check: 'M4.5 12.5 10 18 19.5 6.5',
+  // La cruz de cerrar. No vale la puerta de `exit`: ésa dice «me voy del juego», y en la esquina de
+  // una ventana eso es lo único que no hay que insinuar.
+  close: 'M6 6l12 12 M18 6 6 18',
   upgrade: 'M12 4v14 M6 10l6-6 6 6',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
   stop: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M9 9h6v6H9z',

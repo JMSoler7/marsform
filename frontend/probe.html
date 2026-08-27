@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  Sonda de clic para el arnés.
+
+  El arnés dibuja, pero no se puede pulsar desde una captura, y hay una clase de fallo que solo se
+  ve pulsando: un manejador que pierde un argumento. Esta página carga `mapcheck` en un
+  iframe del mismo origen, pulsa lo que se le diga y escribe en el cuerpo lo que el panel acabó
+  pidiendo — que es lo que se compara con lo que tenía que pedir.
+
+  Uso:  probe.html?on=<query del arnés>&click=<selector>
+-->
+<meta charset="utf-8">
+<title>sonda</title>
+<pre id="out">esperando…</pre>
+<script>
+  const params = new URLSearchParams(location.search)
+  const frame = document.createElement('iframe')
+  frame.width = 1200
+  frame.height = 800
+  frame.src = `/mapcheck.html?${params.get('on') ?? ''}`
+  document.body.appendChild(frame)
+  const out = document.getElementById('out')
+  frame.addEventListener('load', () => {
+    setTimeout(() => {
+      const doc = frame.contentDocument
+      const target = doc.querySelector(params.get('click') ?? 'button')
+      if (!target) { out.textContent = 'NO ENCUENTRO: ' + params.get('click'); return }
+      out.textContent = `pulsado: ${target.className} · ${target.disabled ? 'APAGADO' : 'vivo'}\n`
+      target.click()
+      setTimeout(() => {
+        // Los dos buzones del arnés: la brigada apunta en `__assign` y el taller y la arena en
+        // `__forge`. Se imprimen los dos porque lo que hay que comprobar es **que algo llegó**, y
+        // saber en cuál de los dos cae es justo lo que la prueba no debería tener que saber.
+        const win = frame.contentWindow
+        out.textContent += 'pidió: ' + JSON.stringify({
+          assign: win.__assign ?? null,
+          forge: win.__forge ?? null,
+        })
+      }, 200)
+    }, 900)
+  })
+</script>

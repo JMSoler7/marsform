@@ -17,6 +17,7 @@
  * | silo cargas | cilindro medio enterrado con franjas de peligro |
  * | batería     | un cañón: tubo largo levantado sobre plataforma giratoria |
  * | cochera     | una losa horizontal flotando sobre patas, con algo aparcado debajo |
+ * | recolector  | un embudo sobre un tambor, con conductos que llegan de tres lados |
  *
  * Las tres siluetas *altas* — grúa, vigía, batería — son las que hay que poder separar de un
  * vistazo, porque las tres son verticales. Se separan por lo que hacen arriba: la grúa se extiende
@@ -67,6 +68,85 @@ function stripes(ctx, x, y, w, h, step) {
   ctx.stroke()
   ctx.restore()
 }
+
+/* ──────────────────────────── el recolector ──────────────────────────── */
+
+/**
+ * Un embudo sobre un tambor, con conductos que llegan de tres lados.
+ *
+ * ### La silueta que quedaba libre
+ *
+ * Diez edificios y ninguna forma **radial**. Las tres torres se distinguen por lo que hacen arriba,
+ * las tres bajas por su techo, y todas son piezas que miran hacia un lado o hacia el cielo. Ésta es
+ * la única que dice «aquí converge todo», que es exactamente lo que hace: los conductos entran por
+ * la izquierda, por la derecha y por detrás, a tres alturas distintas para que se lean como tres y
+ * no como un cinturón.
+ *
+ * ### Y el latón, que es el único del mapa
+ *
+ * El embudo va en latón — el mismo ocre de las monedas — porque es lo que dice de qué va esto sin
+ * un icono. No es luz y no late: es metal amarillo sucio. Lo demás es el mismo acero de obra que
+ * todo este módulo, para que siga leyéndose como infraestructura y no como un adorno.
+ */
+function recolector(ctx, cx, base, u, g) {
+  const h = 40 * u * g
+  contactShadow(ctx, cx, base + 3 * u, 33 * u, 11 * u)
+
+  // Los tres conductos, primero: van *detrás* del tambor, así que se dibujan antes y lo que
+  // sobresale por los lados es lo único que se ve.
+  const duct = (from, to, y, w) => {
+    plate(ctx, Math.min(from, to), base - y, Math.abs(to - from), w, w * 0.4,
+      DARK, STEEL, Math.max(1.4, 2 * u))
+  }
+  duct(cx - 40 * u, cx - 8 * u, 26 * u, 8 * u)
+  duct(cx + 8 * u, cx + 40 * u, 20 * u, 7 * u)
+  duct(cx - 6 * u, cx + 30 * u, 33 * u, 6 * u)
+  // Bocas: un reborde en la punta de cada conducto, que es lo que las separa de un tubo cortado.
+  ;[[-40, 26, 8], [40, 20, 7], [30, 33, 6]].forEach(([dx, y, w]) => {
+    plate(ctx, cx + dx * u - 3 * u, base - y * u - 1.5 * u, 6 * u, w + 3 * u, 1.2 * u,
+      STEEL, STEEL_HI, Math.max(1.2, 1.7 * u))
+  })
+
+  // El tambor: cilindro ancho y bajo, con su zuncho.
+  plate(ctx, cx - 20 * u, base - h, 40 * u, h, 3 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.8, 2.6 * u))
+  ctx.strokeStyle = 'rgba(28,20,16,.4)'
+  ctx.lineWidth = Math.max(1.2, 1.8 * u)
+  ctx.beginPath()
+  ctx.moveTo(cx - 20 * u, base - h * 0.45)
+  ctx.lineTo(cx + 20 * u, base - h * 0.45)
+  ctx.stroke()
+
+  // El embudo, en latón: trapecio invertido con su labio.
+  const lip = base - h - 20 * u
+  poly(ctx, [
+    [cx - 21 * u, lip],
+    [cx + 21 * u, lip],
+    [cx + 9 * u, base - h],
+    [cx - 9 * u, base - h],
+  ])
+  ctx.fillStyle = HAZARD
+  ctx.fill()
+  ink(ctx, Math.max(1.8, 2.6 * u))
+  // La cara iluminada del embudo, que es lo que le da volumen con un solo sol a 315°.
+  poly(ctx, [
+    [cx - 21 * u, lip],
+    [cx - 4 * u, lip],
+    [cx - 2 * u, base - h],
+    [cx - 9 * u, base - h],
+  ])
+  ctx.fillStyle = HAZARD_HI
+  ctx.fill()
+  plate(ctx, cx - 23 * u, lip - 4 * u, 46 * u, 5 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.5, 2.2 * u))
+
+  // Y la compuerta de abajo, por donde sale: pequeña, con dos remaches.
+  plate(ctx, cx - 7 * u, base - 11 * u, 14 * u, 10 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.5, 2.2 * u))
+  bolt(ctx, cx - 14 * u, base - 6 * u, Math.max(1, 1.4 * u))
+  bolt(ctx, cx + 14 * u, base - 6 * u, Math.max(1, 1.4 * u))
+}
+
 
 /* ─────────────────────────────── la grúa ─────────────────────────────── */
 
@@ -669,7 +749,88 @@ function cochera(ctx, cx, base, u, g) {
 }
 
 /** Los nueve, por su clave de plano. Se registran en `buildings.js`. */
+/* ─────────────────────────────── La Fragua ────────────────────────────────
+ *
+ * **El taller del autómata humanoide, y el primer edificio de 2×2 del juego.**
+ *
+ * Tiene el doble de sitio que cualquier otra silueta, así que puede permitirse lo que las demás no:
+ * una nave con **un pórtico de grúa** encima y el autómata colgando de él a medio montar. Es la
+ * única celda del mapa donde se ve al personaje cuando no está peleando, y eso es lo que la
+ * convierte en su casa y no en un almacén grande.
+ *
+ * Tres cosas la separan de las fábricas, que son la otra familia industrial:
+ *
+ * * **Un pórtico, no una cubierta en diente de sierra.** Una viga horizontal sobre dos columnas: la
+ *   silueta de un taller de montaje, y la única línea recta larga y alta del mapa.
+ * * **Un solo hueco grande y encendido**, del cian de las ópticas: aquí dentro hay algo vivo.
+ * * **El yunque y el brasero** a un lado, que es lo que dice «fragua» sin escribirlo.
+ */
+function fragua(ctx, cx, base, u, g) {
+  const w = 74 * u * g
+  const h = 34 * u * g
+  contactShadow(ctx, cx, base + 3 * u, w * 0.58, 13 * u)
+
+  // La losa: esto se levanta sobre hormigón, no sobre arena.
+  poly(ctx, [
+    [cx - w * 0.56, base],
+    [cx + w * 0.56, base],
+    [cx + w * 0.5, base + 8 * u],
+    [cx - w * 0.5, base + 8 * u],
+  ])
+  ctx.fillStyle = CONCRETE
+  ctx.fill()
+  ink(ctx, Math.max(1.5, 2.2 * u))
+
+  // ── el pórtico de la grúa, detrás de la nave ──
+  const gantry = base - h - 26 * u * g
+  ;[-1, 1].forEach((side) => {
+    plate(ctx, cx + side * w * 0.42 - 3.5 * u, gantry, 7 * u, h + 26 * u * g, 1.5 * u,
+      STEEL, STEEL_HI, Math.max(1.5, 2.1 * u))
+  })
+  plate(ctx, cx - w * 0.48, gantry - 6 * u, w * 0.96, 8 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.6, 2.3 * u))
+  // El carro y el cable, con el autómata a medio montar colgando: el torso y un brazo.
+  plate(ctx, cx - 5 * u, gantry + 2 * u, 10 * u, 5 * u, 1 * u, STEEL, STEEL_HI,
+    Math.max(1.3, 1.9 * u))
+  ctx.strokeStyle = DARK
+  ctx.lineWidth = Math.max(1.2, 1.6 * u)
+  ctx.beginPath()
+  ctx.moveTo(cx, gantry + 7 * u)
+  ctx.lineTo(cx, base - h - 4 * u)
+  ctx.stroke()
+  plate(ctx, cx - 6 * u, base - h - 14 * u, 12 * u, 11 * u, 2 * u, '#7C8794', '#AAB6C2',
+    Math.max(1.4, 2 * u))
+  ctx.fillStyle = 'rgba(127,216,247,.5)'
+  ctx.beginPath()
+  ctx.arc(cx, base - h - 9 * u, 2.2 * u, 0, Math.PI * 2)
+  ctx.fill()
+
+  // ── la nave ──
+  plate(ctx, cx - w / 2, base - h, w, h, 2.5 * u, P.metal, P.metalHi, Math.max(2, 3 * u))
+  // El portón: un hueco alto y encendido. Es la boca por la que sale el autómata.
+  const dw = 26 * u * g
+  plate(ctx, cx - dw / 2, base - h * 0.86, dw, h * 0.86, 2 * u, '#2B3138', '#5C6672',
+    Math.max(1.6, 2.3 * u))
+  ctx.fillStyle = 'rgba(127,216,247,.22)'
+  ctx.fillRect(cx - dw / 2 + 3 * u, base - h * 0.78, dw - 6 * u, h * 0.7)
+  ctx.fillStyle = 'rgba(127,216,247,.6)'
+  ctx.fillRect(cx - dw / 2 + 3 * u, base - h * 0.78, dw - 6 * u, 2 * u)
+
+  // ── el yunque y el brasero, a la derecha ──
+  const ax = cx + w * 0.34
+  plate(ctx, ax - 6 * u, base - 9 * u, 12 * u, 4 * u, 1 * u, DARK, STEEL, Math.max(1.3, 1.9 * u))
+  plate(ctx, ax - 2.5 * u, base - 5 * u, 5 * u, 5 * u, 0.8 * u, DARK, STEEL,
+    Math.max(1.2, 1.7 * u))
+  ctx.fillStyle = 'rgba(224,163,58,.55)'
+  ctx.beginPath()
+  ctx.ellipse(ax - 16 * u, base - 6 * u, 5 * u, 3 * u, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ;[-0.36, 0.36].forEach((k) => bolt(ctx, cx + w * k, base - h * 0.94, Math.max(1.1, 1.6 * u)))
+}
+
 export const WORK_PAINTERS = {
+  fragua,
+  recolector,
   grua,
   almacen,
   depuradora,

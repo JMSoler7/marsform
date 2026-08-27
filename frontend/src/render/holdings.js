@@ -40,8 +40,7 @@ const CHITIN = {
  * Un montículo de tierra removida: lo que un bicho deja al excavar.
  *
  * Es la pieza base de todos los escalones. Mancha orgánica con reborde claro arriba-izquierda,
- * como el resto del terreno, para que se lea como parte del planeta y no como un objeto puesto
- * encima.
+ * como el resto del terreno, para que se lea como parte del planeta y no como un objeto puesto encima.
  */
 export function mound(ctx, cx, base, r, seed) {
   contactShadow(ctx, cx, base + r * 0.1, r * 1.15, r * 0.34)
@@ -278,6 +277,54 @@ export function drawHolding(ctx, x, y, tile, tier, damage = 1) {
  */
 
 /**
+ * **La celda está cerrada**: pide una máquina que la colonia no tiene.
+ *
+ * La marca que convierte «lo descubres al pulsar» en «se ve el mapa». Desde que cada guarnición pide
+ * un chasis —ver `siege.ROSTERS`— hay zonas que no se pueden tomar hasta encontrar cierta máquina, y
+ * eso solo es una decisión si se ve **antes** de ir: si no, es una sorpresa por celda.
+ *
+ * Y se dibuja como lo que es: **la chapa de la máquina que falta**, la misma que el mapa le pone a
+ * cada taller y la que sale en la leyenda de la ayuda — apagada, con un aro rojo y un candado. No
+ * hace falta una leyenda nueva: el jugador ya ha visto esa chapa en su propio taller.
+ */
+export function drawLock(ctx, x, y, tile, role, painter) {
+  const cx = x * tile + tile * 0.74
+  const cy = y * tile + tile * 0.26
+  const r = tile * 0.155
+
+  ctx.save()
+  // Apagada: la chapa va en gris de piedra en vez de en el azul de la colonia, porque esto no es
+  // una máquina que tengas — es una que te falta.
+  ctx.globalAlpha = 0.92
+  painter(ctx, cx, cy, r, role)
+  // El aro rojo por encima, que es lo único que dice «no». Grueso y corto de contraste: a doce
+  // píxeles la chapa se pierde y el aro se sigue leyendo.
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = '#E0684C'
+  ctx.lineWidth = Math.max(1.4, r * 0.22)
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 1.05, 0, Math.PI * 2)
+  ctx.stroke()
+  // Y el candado, en el borde: dos trazos y un cuerpo. Es lo que hace que no se confunda con la
+  // chapa de un taller propio cuando el color no basta — en escala de grises, por ejemplo.
+  const lx = cx + r * 0.95
+  const ly = cy + r * 0.95
+  const s = r * 0.5
+  ctx.fillStyle = '#1C1410'
+  ctx.beginPath()
+  ctx.arc(lx, ly, s * 1.1, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#F2C6B4'
+  ctx.lineWidth = Math.max(1, s * 0.24)
+  ctx.beginPath()
+  ctx.arc(lx, ly - s * 0.22, s * 0.4, Math.PI, 0)
+  ctx.stroke()
+  ctx.fillStyle = '#F2C6B4'
+  ctx.fillRect(lx - s * 0.5, ly - s * 0.2, s, s * 0.75)
+  ctx.restore()
+}
+
+/**
  * Bichos fuera de la muralla.
  *
  * ### Qué estaba mal
@@ -351,13 +398,20 @@ const CLIMB_AT = 0.85
 /**
  * Lo grande que se ve un bicho del mapa, en fracción de celda.
  *
- * Antes era 0,78 y de ahí venía que atravesaran el muro: un bicho de tres cuartos de celda mide
- * casi media celda de morro a cola, así que en cuanto se acercaba al borde el sprite ya estaba
- * pintado al otro lado, y no había forma de pararlo contra la piedra sin dejarlo clavado en el
- * centro de su casilla. A este tamaño caben tres en una celda, tienen recorrido para acercarse,
- * y paran donde tienen que parar.
+ * Empezó en 0,78 y de ahí venía que atravesaran el muro: un bicho de tres cuartos de celda mide casi
+ * media celda de morro a cola, así que en cuanto se acercaba al borde el sprite ya estaba pintado al
+ * otro lado. Bajó a 0,42 y el muro dejó de ser poroso.
+ *
+ * Y **0,42 seguía siendo demasiado**, por un motivo que solo se ve con el mapa lleno: tres o cuatro
+ * en una celda se solapan hasta ser una mancha marrón, y una mancha marrón no se lee como una plaga
+ * — se lee como suelo sucio. Lo que tiene que dar miedo de la infestación es **cuántos hay**, y para
+ * contarlos hay que poder distinguirlos.
+ *
+ * A 0,3 caben tres o cuatro sueltos en una celda, se sigue reconociendo el bicho —el atlas los
+ * dibuja con silueta gruesa, así que aguantan el tamaño— y el planeta se lee como lo que es: mucha
+ * cosa pequeña. De paso, cuanto menor es el morro (`bugNose`) más limpio para en la piedra.
  */
-const PROWLER = 0.42
+const PROWLER = 0.3
 
 /* ── el vagabundeo, todo en celdas ── */
 
@@ -430,10 +484,15 @@ export function drawProwlers(ctx, x, y, tile, clock, mask, toward, seed, drawBug
   // Los números son mucho más altos que cuando cada bicho era un artrópodo vectorial de cuarenta
   // trazados. Con el atlas de sprites un bicho cuesta un `drawImage`, así que lo que antes era
   // el techo del navegador ahora lo pone el reparto de `swarm.js`.
+  // Y son **más** desde que son más pequeños: lo que da miedo de una plaga es cuántos hay, y a 0,42
+  // el techo no lo ponía el diseño sino el solape — cuatro bichos en una celda eran una mancha. A
+  // 0,3 caben, así que la cifra sube y la celda se lee como una celda infestada en vez de como una
+  // celda sucia. El coste por bicho es un `drawImage` del atlas, y el reparto de `swarm.js` sigue
+  // poniendo el techo de verdad.
   const natural = toward
-    ? 3 + Math.floor(h01(x, y, 611) * 4)
+    ? 4 + Math.floor(h01(x, y, 611) * 5)
     // Sin muralla delante no hay nada que asaltar, así que rondan y son menos.
-    : 2 + Math.floor(h01(x, y, 611) * 3)
+    : 3 + Math.floor(h01(x, y, 611) * 4)
   const count = Math.max(0, Math.min(cap, natural))
   const TAU = Math.PI * 2
 

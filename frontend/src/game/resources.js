@@ -6,22 +6,33 @@
 // desaparece: se renderizaba con la fuente del sistema operativo, así que cada recurso se
 // veía distinto en Windows, macOS y Linux.
 export const RESOURCES = {
-  energy: { key: 'energy', label: 'Energía', glyph: 'bolt', color: '#b39cff' },
-  water: { key: 'water', label: 'Agua', glyph: 'drop', color: '#48b0f7' },
-  food: { key: 'food', label: 'Comida', glyph: 'sprout', color: '#00d9a3' },
+  energy: { key: 'energy', label: 'Electricidad', glyph: 'bolt', color: '#b39cff' },
+  // **La escalera de los componentes**: uno por chasis, en el orden en el que se descubren. El
+  // color no es decorativo — es el que el mapa le pone a la fábrica y a la chapa del taller que lo
+  // consume, así que mirar la fila de arriba y mirar la ciudad tienen que dar la misma respuesta.
+  parts: { key: 'parts', label: 'Piezas', glyph: 'gear', color: '#c9a227' },
+  coolant: { key: 'coolant', label: 'Refrigerante', glyph: 'snow', color: '#48b0f7' },
+  blast: { key: 'blast', label: 'Explosivos', glyph: 'blast', color: '#e0684c' },
+  optics: { key: 'optics', label: 'Ópticas', glyph: 'lens', color: '#00d9a3' },
+  fluid: { key: 'fluid', label: 'Hidráulica', glyph: 'piston', color: '#8fa6c9' },
+  rivets: { key: 'rivets', label: 'Remaches', glyph: 'rivet', color: '#d98a4a' },
   money: { key: 'money', label: 'Monedas', glyph: 'coins', color: '#fdcb6e' },
 }
 
-// Follows the production chain: energy feeds water, water feeds food, food feeds coins.
 /**
  * Los recursos que son **caudal**: los que se enseñan como producción y consumo por hora.
  *
  * El dinero se queda fuera porque es el único que se guarda, y mezclarlo invitaría a leer su
  * caudal como se leen los otros — «me sobra» — cuando lo que dice es lo contrario.
+ *
+ * Van en el orden de la escalera, que es el orden en el que una partida los va conociendo. La barra
+ * de arriba **no enseña los siete**: enseña la electricidad y los componentes que esta colonia ya
+ * produce o consume, porque siete huecos vacíos son siete cosas que el jugador todavía no puede
+ * hacer. Ver `ResourceBar`.
  */
-export const FLOW_ORDER = ['energy', 'water', 'food']
+export const FLOW_ORDER = ['energy', 'parts', 'coolant', 'blast', 'optics', 'fluid', 'rivets']
 
-export const RESOURCE_ORDER = ['energy', 'water', 'food', 'money']
+export const RESOURCE_ORDER = [...FLOW_ORDER, 'money']
 
 export function resourceMeta(key) {
   return RESOURCES[key] ?? { key, label: key, glyph: 'help', color: '#b2bec3' }

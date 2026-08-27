@@ -4,10 +4,12 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from . import arena
+from . import operations
 from . import siege as siege_engine
 from . import support
 from . import terrain
-from .models import CENTS, BuildingKind, Resource
+from .models import CENTS, RATE, BuildingKind, Operation, Resource
 
 
 def serialize_amounts(amounts):
@@ -58,8 +60,14 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         'blueprint_name': parcel.blueprint.name if parcel.blueprint_id else None,
         'blueprint_icon': parcel.blueprint.icon if parcel.blueprint_id else None,
         'blueprint_kind': parcel.blueprint.kind if parcel.blueprint_id else None,
+        # **La huella**, para que el mapa dibuje un edificio de 2×2 una vez y centrado en su
+        # cuadrado, y no cuatro veces. Ver `models.BuildingBlueprint.footprint`.
+        'footprint': parcel.blueprint.footprint if parcel.blueprint_id else 1,
         'resource': parcel.blueprint.produces if parcel.blueprint_id else None,
         'level': parcel.level,
+        # Y si esta celda es **patio** de un edificio grande: ocupada, y sin nada que dibujar ni
+        # ofrecer. Ver `models.Parcel.covered`.
+        'covered': parcel.covered,
     }
 
     # La obra. Los segundos van hechos y no la hora en bruto para que el cliente no tenga que
@@ -104,6 +112,42 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         data['ring'] = parcel.ring
         if softening > 0:
             data['softened'] = str(softening)
+
+    # ── de qué edificio forma parte, y qué cuelga de él ──
+    #
+    # Las dos caras de `Parcel.attached_to`, y las dos hacen falta en la pantalla: la cochera dice de
+    # quién es (su ficha, y la rampa que el mapa dibuja hasta el taller) y el taller dice qué se
+    # lleva consigo (el fantasma del bloque al mudarlo, que es 3×3 cuando está rodeado).
+    #
+    # Va con la obra incluida —`level` 0— porque la pertenencia se decide al comprar: mientras la
+    # cuadrilla trabaja, la rampa ya enseña a qué taller se está pegando esa cochera.
+    #
+    # Y se resuelven **desde `colony`**, que quien pregunta por el mapa ya trae cargada: esta función
+    # se llama una vez por celda, así que un `parcel.annexes.all()` aquí serían cientos de consultas
+    # por petición. Sin colonia —una respuesta de una sola parcela— se pregunta, que son dos.
+    #
+    # La pertenencia va **sin pedir plano**, que es lo que faltaba: el patio de La Fragua es un anexo
+    # sin plano propio (ver `Parcel.covered`), así que con la pregunta al revés —«¿tienes plano?»— las
+    # tres casillas del patio llegaban a la pantalla sabiendo que estaban cubiertas pero no *por
+    # quién*. Y de eso vive lo que se ve al pulsarlas: pulsar el patio es pulsar el edificio, y lo
+    # elegido se ilumina entero. Los anexos, en cambio, sí piden plano: los cuelga el edificio.
+    if is_owner and parcel.attached_to_id:
+        host = next(
+            (other for other in (colony or ()) if other.pk == parcel.attached_to_id),
+            None if colony is not None else parcel.attached_to,
+        )
+        if host is not None:
+            data['attached_to'] = {
+                'x': host.x, 'y': host.y,
+                'name': host.blueprint.name if host.blueprint_id else None,
+            }
+    if is_owner and parcel.blueprint_id:
+        annexes = (
+            [other for other in colony if other.attached_to_id == parcel.pk]
+            if colony is not None else list(parcel.annexes.all())
+        )
+        if annexes:
+            data['annexes'] = [{'x': annexe.x, 'y': annexe.y} for annexe in annexes]
 
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
@@ -151,7 +195,55 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     return data
 
 
-def serialize_blueprint(blueprint, player=None):
+def blueprint_levels(blueprint):
+    """**La escalera entera de un edificio**: qué cuesta cada nivel y qué da a cambio.
+
+    > «Cuando selecciono un edificio (que se muestra la vista parcela y para subir de nivel y eso),
+    > quiero que abajo se pinte una tabla con nivel, coste y producción.»
+
+    Se calcula **aquí** y no en la pantalla aunque la pantalla ya tiene las curvas a mano
+    (`output_growth`, `level_growth`): la tabla y el botón de subir tienen que decir el mismo
+    precio, y la única forma de garantizarlo es que salgan de la misma función. Una tabla que
+    promete 12.400 y un botón que cobra 13.100 es peor que no tener tabla.
+
+    El coste de la fila es **lo que cuesta llegar a ese nivel**, así que la primera fila es el
+    precio de levantarlo (`cost_at(0)`). Es la lectura que sirve para decidir: un jugador de nivel
+    4 mira la fila 8 y ve lo que le van a pedir por esa fila, no lo que le pedirán después.
+
+    ### Y por qué tiene su propia puerta
+
+    No va en la celda: `serialize_parcel` se llama cientos de veces por petición y esto son hasta
+    veinte filas por edificio. Y no va en el catálogo de construir, que era donde parecía que iba,
+    porque **el catálogo esconde justo los edificios con la escalera más larga**: los talleres no se
+    compran, se encuentran (ver `list_blueprints`), y son los que llegan al nivel 20. Un panel que
+    leyera la escalera de ahí se quedaría sin tabla en los seis talleres, la grúa, la vigía y el
+    recolector — o sea, en la mitad del juego.
+
+    Así que es **dato de referencia**: no depende del jugador ni de la partida, se pide una vez y
+    sirve para cualquier parcela. Ver `views.list_ladders`.
+    """
+    rows = []
+    for level in range(1, blueprint.max_level + 1):
+        row = {
+            'level': level,
+            'cost': serialize_amounts(blueprint.cost_at(level - 1)),
+            # Redondeadas al paso de las tasas: `rate_at` en el nivel 10 devuelve un decimal de
+            # veintisiete cifras —es una potencia— y ni la pantalla ni el JSON necesitan ninguna.
+            'rate': str(blueprint.rate_at(level).quantize(RATE, ROUND_DOWN)),
+            'capacity': str(blueprint.capacity_at(level).quantize(CENTS, ROUND_DOWN)),
+            'upkeep': serialize_amounts(blueprint.upkeep_at(level)),
+        }
+        # En un taller lo que el nivel compra es **el autómata**, no un caudal: la columna de la
+        # derecha tiene que ser su daño o la tabla de un taller sale con tres ceros.
+        if blueprint.soldier_type_id:
+            row['power'] = str(
+                (blueprint.soldier_type.power * blueprint.growth_at(level))
+                .quantize(CENTS, ROUND_DOWN))
+        rows.append(row)
+    return rows
+
+
+def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
     """Una entrada del menú de construcción.
 
     Con `player`, además dice si esta colonia **puede** levantarla: los talleres nacen bloqueados
@@ -170,11 +262,23 @@ def serialize_blueprint(blueprint, player=None):
         'capacity_lvl1': str(blueprint.capacity_at(1)),
         'rate_lvl1': str(blueprint.rate_at(1)),
         'max_level': blueprint.max_level,
+        # **Cuántas casillas de lado ocupa.** La ficha del catálogo lo necesita para dos cosas: para
+        # decirlo antes de comprar, y para que el mapa marque **el cuadrado entero** en verde o en
+        # rojo mientras se arrastra — con una sola casilla marcada, un edificio de 2×2 se suelta a
+        # ciegas y el servidor contesta que no cabe.
+        'footprint': blueprint.footprint,
         'unique': blueprint.unique,
         # Lo que tarda la obra. Va en la ficha de construir porque es la mitad de la decisión: un
         # banco de una hora y un almacén de cuarenta y cinco minutos compiten por la misma
         # cuadrilla, y sin el tiempo delante esa comparación no se puede hacer.
-        'build_seconds': blueprint.build_seconds,
+        # **Lo que va a tardar de verdad**, con la prisa de la apertura puesta si la colonia
+        # todavía no se sostiene: la ficha del catálogo dice «1 m» y la obra dura diez segundos, y
+        # una ficha que promete otra cosa que el reloj es la peor clase de mentira — la que el
+        # jugador descubre justo cuando estaba aprendiendo. Ver `operations.opening_build`.
+        'build_seconds': (
+            operations.opening_build(blueprint.build_seconds, colony, owned)
+            if colony is not None else blueprint.build_seconds
+        ),
     }
     if player is not None:
         data['locked'] = not player.knows(blueprint)
@@ -240,11 +344,70 @@ def serialize_soldier(soldier):
         'splash': str(abilities['splash']),
         'targets': int(abilities['targets']),
         'deploy_cost': str(soldier.soldier_type.deploy_cost),
-        # Cuántas copias suyas caben en un tablero y cuántas hay ya puestas. Con talleres únicos
-        # esto es el tamaño del ejército, así que es lo primero que la ficha tiene que decir.
+        # Cuántas copias suyas caben fuera y cuántas hay ya fuera. Con talleres únicos esto es el
+        # tamaño del ejército, así que es lo primero que la ficha tiene que decir.
+        #
+        # `out` cuenta **las dos formas de estar fuera de casa**: plantada en un tablero de asedio o
+        # trabajando en una obra de conquista. Los dos modelos gastan la misma cosa —las plazas del
+        # taller— y la ficha tiene que decir si queda alguna, no de qué modo se gastó la anterior.
         'slots': soldier.slots,
-        'out': soldier.deployed_count,
+        # Y **cuántas de esas plazas son de cochera**, porque el jugador tiene que poder auditarlo:
+        # una cochera solo cuenta si está pegada al taller, y sin esta cifra la regla es invisible —
+        # se pueden poner seis y seguir creyendo que dan una. Ver `support.garage_bonus`.
+        'garage': soldier.extra_slots,
+        'out': soldier.busy_count,
         'deployed': soldier.deployed,
+    }
+
+
+def serialize_robot(robot):
+    """**El autómata**, como lo leen el taller y la arena.
+
+    Con las cifras ya calculadas (`arena.stats`) y con lo que cuesta cada pieza: las dos pantallas
+    tienen que hablar del mismo autómata hasta el decimal, porque una compara lo que compras con lo
+    que rinde y la otra lo mueve con las teclas. Calcularlo dos veces —en Python y en JavaScript— es
+    la forma más segura de que un día no coincidan.
+    """
+    if robot is None:
+        return None
+    return {
+        'name': robot.name,
+        'level': robot.level,
+        'xp': robot.xp,
+        'xp_next': arena.XP_PER_LEVEL,
+        'xp_into': robot.xp % arena.XP_PER_LEVEL,
+        'parts': robot.parts,
+        'part_max': arena.PART_MAX,
+        'part_names': arena.PART_NAMES,
+        'costs': robot.next_costs(),
+        'stats': robot.stats(),
+        'at': ({'x': robot.parcel.x, 'y': robot.parcel.y} if robot.parcel_id else None),
+    }
+
+
+def serialize_game(slot, player, parcels=None):
+    """Una **ranura de partida**, como la lee la pantalla de selección.
+
+    Lo justo para elegir sin abrir nada: si hay colonia, cuánta hay, y cuándo se jugó. Nada de
+    caudales ni de parque — eso es del HUD, y aquí lo que se decide es *en cuál entro*.
+
+    Una ranura vacía viaja igual, con `started` en falso: la pantalla tiene que poder enseñar tres
+    huecos y no dos partidas y un espacio en blanco.
+    """
+    if player is None:
+        return {'slot': slot, 'started': False, 'active': False}
+    cells = player.parcels.count() if parcels is None else len(parcels)
+    return {
+        'slot': slot,
+        'started': True,
+        'active': player.active,
+        'level': player.level,
+        'money': str(player.money),
+        'cells': cells,
+        # Los chasis que ha encontrado: es la mejor medida de «por dónde iba» en una frase, porque
+        # la escalera de los componentes cuelga de ellos.
+        'chassis': len(player.unlocked or []),
+        'played_at': player.last_tick_at.isoformat(),
     }
 
 
@@ -279,6 +442,11 @@ def serialize_player(player, parcels=None, soldiers=None):
         # la pena empujar, y una vez aprendido el chasis ya no dice nada. Sin esto, el mapa se
         # llenaría de indicaciones a sitios donde no hay nada que ganar.
         'unlocked': list(player.unlocked or []),
+        # **El autómata**, si ya ha salido de La Fragua. Viaja con el jugador y no en su propia
+        # petición porque es del mismo orden que el parque: lo que el HUD y el mapa necesitan saber
+        # de él —que existe, cómo se llama, qué nivel tiene— cambia cada vez que pelea o compra una
+        # pieza, o sea justo cuando el jugador se resincroniza.
+        'robot': serialize_robot(getattr(player, 'robot', None)),
         # La semilla con la que el mapa coloca lo que es de esta colonia: hoy, dónde cayó cada
         # máquina perdida. Viaja con el jugador y no con la configuración porque es suya.
         'map_seed': player.map_seed,
@@ -320,6 +488,16 @@ def serialize_player(player, parcels=None, soldiers=None):
         # The whole army, one entry per soldier. There is no head count to send separately:
         # a soldier is a building, so the roster and the map are the same list.
         'soldiers': [serialize_soldier(soldier) for soldier in soldiers],
+        # **Los frentes abiertos.** Viajan con el jugador y no en un extremo propio, y es la
+        # decisión de plomería que más plumbing ahorra: cada acción del juego ya devuelve el
+        # jugador y el cliente ya lo sincroniza, así que las obras se refrescan solas sin un
+        # segundo cargador, un segundo intervalo y un segundo estado que pueden discrepar.
+        'operations': [
+            serialize_operation(operation)
+            for operation in player.operations.filter(
+                outcome=Operation.ACTIVE).select_related('parcel')
+        ],
+        'fronts': settings.GAME_OPERATION_FRONTS,
     }
 
 
@@ -347,6 +525,99 @@ def serialize_unit(unit):
         # Desde qué tick de la oleada en curso está en el tablero. El canvas no lo dibuja antes:
         # un refuerzo que entró en el tick 40 no puede aparecer disparando desde el 0.
         'since': unit.since,
+    }
+
+
+def serialize_operation(operation, now=None):
+    """Una obra de conquista, como la lee el panel.
+
+    Manda **cifras y no frases**: el progreso, la fase, lo que la fase pide y lo que la brigada
+    rinde. El cliente extrapola el progreso entre sincronizaciones con `rate` — igual que hace con
+    el silo de un banco — así que la barra se mueve sin preguntar y el servidor sigue siendo la
+    autoridad de lo que de verdad lleva hecho.
+    """
+    now = now or timezone.now()
+    roles = operation.machines()
+    total = operation.total()
+    blocked = operation.blocked_by(roles)
+    pending = operation.pending_setback()
+    phase = operation.phase
+    return {
+        'id': operation.pk,
+        'x': operation.parcel.x,
+        'y': operation.parcel.y,
+        'defence': str(operation.defence),
+        'progress': str(operation.progress),
+        'total': str(total),
+        'lost': str(operation.lost),
+        'phase': phase,
+        # **El barrido del que forma parte**, si es una obra masiva, y si está acabada esperando a
+        # poder anexionarse. Con las dos, el mapa puede dibujar el área con un solo cerco y el panel
+        # puede contar «celda 3 de 9». Ver `views.sweep_operations` y `models.Operation.batch`.
+        'batch': str(operation.batch) if operation.batch else None,
+        'waiting': operation.waiting,
+        # Los cuatro tramos con su nombre y su trozo del total, para que la barra pueda dibujar las
+        # fases en vez de un porcentaje. Van enteros y no solo la actual: lo que hay que poder leer
+        # de un vistazo es **cuánto queda de obra**, no cuánto queda de fase.
+        'phases': [
+            {'key': key, 'name': operations.phase_spec(key)['name'],
+             'role': operations.phase_spec(key)['role'],
+             'note': operations.phase_spec(key)['note'],
+             'from': str(start), 'to': str(end),
+             'needs': operation.needs().get(key, [])}
+            for key, start, end in operations.bands(total, operation.phase_list())
+        ],
+        # Lo que rinde ahora mismo, por segundo, y cero si está bloqueada. Es lo que el cliente
+        # multiplica por el tiempo para mover la barra sola.
+        'rate': str(operation.rate(roles)),
+        # Los roles que le faltan a la fase de ahora, como lista: la limpieza puede pedir dos.
+        'blocked': blocked,
+        'eta': operation.eta(roles),
+        'machines': [
+            {'unit': unit.pk, 'soldier': unit.soldier_id,
+             'role': unit.soldier.soldier_type.role if unit.soldier.soldier_type else None,
+             'level': unit.soldier.level,
+             'x': unit.soldier.parcel.x, 'y': unit.soldier.parcel.y,
+             'yield': str(operations.machine_yield(
+                 unit.soldier.soldier_type.role, unit.soldier.level, phase))
+             if unit.soldier.soldier_type else '0'}
+            for unit in operation.units.all()
+        ],
+        # **Los cuatro contratiempos con su estado**, no solo el que viene.
+        #
+        # El panel los dibuja como una marca en la fase donde caen, así que necesita los cuatro:
+        # cuál ya pasó, cuál se pagó y cuál está por llegar. Enseñar solo el siguiente obligaba a
+        # contarlo en prosa —«a lo que es propensa esta celda», cuatro párrafos— y esa era
+        # exactamente la parte del panel que no se leía.
+        'setbacks': [
+            {
+                'phase': setback['phase'],
+                'key': setback['key'],
+                'name': operations.setback_named(setback['key'])['name'],
+                'note': operations.setback_named(setback['key'])['note'],
+                'needs': setback['needs'],
+                'at': setback['at'],
+                'done': setback['done'],
+                'paid': setback['paid'],
+                'covered': setback['needs'] in {role for role, _ in roles},
+            }
+            for setback in operation.setbacks
+        ],
+        # Y el que viene, aparte y resuelto: es la única cosa de la obra que pide una decisión
+        # ahora mismo, así que el panel lo saca como aviso y no como marca.
+        'setback': (
+            {
+                'key': pending['key'],
+                'name': operations.setback_named(pending['key'])['name'],
+                'note': operations.setback_named(pending['key'])['note'],
+                'needs': pending['needs'],
+                'covered': pending['needs'] in {role for role, _ in roles},
+            }
+            if pending else None
+        ),
+        'loot': str(operation.parcel.loot()),
+        'started_at': operation.started_at.isoformat(),
+        'synced_at': now.isoformat(),
     }
 
 
@@ -413,7 +684,12 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
         soldiers = player.soldiers()
 
     moment = now or timezone.now()
-    board = siege_engine.build_board(parcel.x, parcel.y)
+    # El informe tiene que enseñar **la pelea que se va a jugar**, así que pregunta lo mismo que
+    # `start_siege`: si la celda esconde algo, el tablero es La Bóveda y la guarnición, la Guardia.
+    # Un informe que dibujara La Serpiente y luego pusiera al jugador en la Bóveda sería la peor
+    # clase de sorpresa — la que invalida el plan que acababa de hacer.
+    guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
+    board = siege_engine.build_board(parcel.x, parcel.y, guarded)
     # **Ablandada, si hay un cañón encima.** El informe tiene que decir la verdad de la pelea que se
     # va a jugar, y la que se va a jugar es contra esta cifra: `start_siege` planifica la oleada con
     # el mismo número. Un informe que enseñara la defensa a pelo mentiría justo cuando el jugador
@@ -423,7 +699,13 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
     softening = support.suppression_on(colony, parcel.x, parcel.y, moment)
     defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
     waves = siege_engine.plan_waves(
-        defence, parcel.ring, board['entries'], parcel.x, parcel.y)
+        defence, parcel.ring, board['entries'], parcel.x, parcel.y, guarded)
+    roster = siege_engine.pick_roster(parcel.x, parcel.y, parcel.ring, guarded)
+    # El trabajo que va a costar y las fases que tiene esta celda: las dos cifras del informe del
+    # modo obra, y las dos dependen de la colonia (la prisa) y del anillo (las fases).
+    work = (operations.work_total(defence)
+            / operations.haste(colony, player.parcels.count())).quantize(CENTS)
+    phases = operations.phases_for(parcel.x, parcel.y, guarded)
 
     return {
         'x': parcel.x,
@@ -442,10 +724,72 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
         # devuelve None: ver terrain.boss_reward. Viaja ya para que el panel no tenga que
         # cambiar de forma el día que exista.
         'boss': parcel.is_boss,
+        # Si la defiende un jefe, para que el informe pueda decirlo antes de entrar. Es la
+        # información que más cambia la decisión: la misma cifra de dificultad se paga muy distinto
+        # en La Bóveda contra una reina.
+        'guarded': guarded,
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
         'board': board,
+        # **Contra quién se pelea, con su nombre y su aviso.**
+        #
+        # Esto faltaba, y era el agujero que hacía injustas las cerraduras: desde que hay
+        # guarniciones que piden una herramienta concreta —el Velo pide un Zumbador o algo que no
+        # apunte, La Coraza pide estallidos— el informe tiene que decirlo *antes* de entrar. Un
+        # rasgo que se descubre a mitad de la primera oleada no es una decisión, es una emboscada.
+        #
+        # El texto lo escribe el servidor y no el cliente a propósito: la nota vive al lado de la
+        # bolsa de castas que describe, en `siege.ROSTERS`, así que cambiar una guarnición cambia
+        # su aviso en el mismo sitio. Un diccionario de avisos en el navegador es un segundo sitio
+        # donde la verdad puede quedarse vieja.
+        'roster': {
+            'key': roster['key'],
+            'name': roster['name'],
+            'note': roster['note'],
+            # Los rasgos que trae de verdad esta pelea, en el orden en el que aparecen. Sale de las
+            # oleadas y no de la guarnición porque una bolsa mixta puede traer castas con rasgo y
+            # sin él, y lo que el aviso tiene que nombrar es lo que va a salir.
+            'traits': list(dict.fromkeys(
+                trait for wave in waves for enemy in wave for trait in enemy.get('traits', ())
+            )),
+        },
         'force': siege_engine.force_summary(waves),
         'total_waves': len(waves),
+        # **Lo que cuesta como obra**, para el otro modelo de conquista. Va en el mismo informe y no
+        # en uno propio a propósito: es la misma celda, y las dos lecturas —contra quién se pelea y
+        # cuánto trabajo cuesta— salen de los mismos rasgos. Ver `operations.py`.
+        #
+        # Viaja también en modo asedio, y no molesta: son cuatro líneas de JSON y evita que el
+        # cliente tenga dos formas distintas de pedir el informe de una celda según el modo.
+        'work': {
+            # **Con la prisa de la apertura ya puesta**, que es la misma que se le congelará a la
+            # obra al abrirla. Sin dividirla aquí, el informe prometía cinco minutos para una celda
+            # que iba a durar uno — y lo prometía justo en la pantalla del tutorial, que es donde
+            # una cifra que no se cumple hace más daño. Ver `GAME_OPERATION_HASTE`.
+            'total': str(work),
+            # Qué fase pide qué rol en **esta** celda. Es la cerradura, y el panel la enseña antes
+            # de abrir la obra: un requisito que se descubre a mitad de la fase es una emboscada.
+            'needs': operations.requirements(parcel.x, parcel.y, guarded),
+            # **Las fases de esta celda**, que ya no son siempre cuatro: son las que su anillo ha
+            # abierto. Con su parte del trabajo ya normalizada, que es lo que el panel dibuja como
+            # ancho de barra.
+            'phases': [
+                {'key': key, 'name': operations.phase_spec(key)['name'],
+                 'role': operations.phase_spec(key)['role'],
+                 'note': operations.phase_spec(key)['note'],
+                 'share': str((end - start) / (work or 1))}
+                for key, start, end in operations.bands(work, phases)
+            ],
+            # Y los contratiempos que es propensa a dar, con su frase. Deterministas por celda, así
+            # que decirlos de antemano no regala nada: lo que hace es que traer la máquina correcta
+            # sea una jugada en vez de una casualidad.
+            'setbacks': [
+                {'phase': setback['phase'], 'key': setback['key'],
+                 'name': operations.setback_named(setback['key'])['name'],
+                 'note': operations.setback_named(setback['key'])['note'],
+                 'needs': setback['needs']}
+                for setback in operations.setbacks(parcel.x, parcel.y, guarded)
+            ],
+        },
         # **Cuántas máquinas se pueden plantar, no cuántos talleres hay.** Con talleres únicos son
         # dos cifras distintas: seis talleres de nivel 1 dan seis máquinas y dos de nivel 15 dan
         # seis también, y lo que decide un asedio es lo segundo.

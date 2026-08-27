@@ -35,6 +35,8 @@ class Command(BaseCommand):
                             help='Lista de crecimientos a comparar, p. ej. 1.15,1.2,1.25')
         parser.add_argument('--grid', action='store_true',
                             help='La tabla completa de nivel × anillo')
+        parser.add_argument('--guarded', action='store_true',
+                            help='Mide la pelea de las celdas guardadas: La Bóveda y la Guardia')
 
     def handle(self, *args, **options):
         ladder, base = balance.chassis_ladder(options['chassis'])
@@ -54,20 +56,28 @@ class Command(BaseCommand):
             return
 
         growth = Decimal(options['growth']) if options['growth'] else balance.POWER_GROWTH
+        # Las celdas guardadas se miden **aparte**, porque la pregunta no es «cuánto cuesta un jefe»
+        # sino «se puede tomar cuando el juego lo pone delante». Un jefe que cuesta dos o tres
+        # niveles es un jefe; uno que cuesta siete es un muro con dibujo, y esa diferencia solo se
+        # ve poniendo las dos tablas al lado.
+        guarded = options['guarded']
         self.stdout.write(self.style.MIGRATE_HEADING(
-            f'\n{options["chassis"]} · daño base {base} · crecimiento {growth}\n'))
-        # Las columnas de dinero van por **número de bancos**, que es la única palanca que hay:
-        # los edificios de recursos no suben de nivel, así que producir más es conquistar más. Y
-        # verlo en tres columnas dice de un vistazo lo que importa — cada vez que se dobla la banca,
-        # el tiempo se parte por dos — que es lo que mantiene el bucle girando.
+            f'\n{options["chassis"]} · daño base {base} · crecimiento {growth}'
+            + (' · CELDAS GUARDADAS (La Bóveda + La Guardia)' if guarded else '') + '\n'))
+        # Las columnas de dinero enseñan **las dos caras**, y eso es lo que faltaba: lo que el
+        # nivel cuesta, lo que tarda en pagarse solo con bancos —el suelo, sin conquistar nada— y
+        # lo que paga **una celda** de la frontera que ese nivel abre. La última es la entrada
+        # dominante de la economía, y mientras no estuvo en la tabla el informe decía que el nivel
+        # 20 costaba treinta y nueve horas de banco cuando en la partida lo pagaba una celda. Si
+        # `celda ÷ coste` se va muy por encima de 1, sobra el dinero.
         self.stdout.write(
             f'{"nivel":>6} {"daño":>9} {"plazas":>7} {"objs":>5} {"anillo":>7} '
-            f'{"+":>3} {"coste":>9} {"6 bancos":>9} {"12":>7} {"24":>7}')
+            f'{"+":>3} {"coste":>9} {"6 bancos":>9} {"24":>7} {"1 celda":>9} {"×":>6}')
 
         previous = 0
         for level in levels:
             reach = balance.frontier(level, max_ring=rings.stop - 1, ladder=ladder,
-                                     base=base, growth=growth)
+                                     base=base, growth=growth, guarded=guarded)
             gained = reach - previous
             previous = reach
             # Y si la frontera toca el techo de la medición, se dice: es un tope de la regla, no un
@@ -78,14 +88,17 @@ class Command(BaseCommand):
                 mark = ''
             else:
                 mark = '  ← muro' if gained <= 0 else '  ← salto'
+            cost = balance.upgrade_cost(level)
+            loot = balance.loot_at(reach) if reach >= 1 else Decimal('0')
+            ratio = (loot / cost).quantize(Decimal('0.1')) if cost > 0 else Decimal('0')
             self.stdout.write(
                 f'{level:>6} {balance.cell_power(level, base, growth):>9} '
                 f'{balance.slots_at(level, ladder):>7} '
                 f'{balance.targets_at(level, ladder):>5} {reach:>7} {gained:>3} '
-                f'{balance.upgrade_cost(level):>9} '
+                f'{cost:>9} '
                 f'{self._mins(balance.wallet_time(level, banks=6)):>9} '
-                f'{self._mins(balance.wallet_time(level, banks=12)):>7} '
-                f'{self._mins(balance.wallet_time(level, banks=24)):>7}{mark}')
+                f'{self._mins(balance.wallet_time(level, banks=24)):>7} '
+                f'{loot:>9} {ratio:>6}{mark}')
 
         if options['grid']:
             self.stdout.write(self.style.MIGRATE_HEADING(

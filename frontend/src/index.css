@@ -152,6 +152,40 @@ button:disabled {
   gap: 6px;
 }
 
+/* El botón de una capa encendida. En ámbar de instrumento y no en verde: no es una acción que haya
+   salido bien, es una lectura puesta — y mientras esté puesta, el mapa no está enseñando el planeta
+   sino una medida de él. */
+.map-btn.is-on {
+  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
+  color: var(--ink);
+  border-color: var(--hud-edge);
+}
+
+/* La leyenda del calor: las mismas muestras que pinta el mapa, en una fila. **Abajo**, porque
+   arriba está la fila de recursos y una placa encima de otra no se lee. */
+.map-legend {
+  top: auto;
+  bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 14, 11, 0.55);
+}
+
 .map-btn {
   width: 38px;
   height: 34px;
@@ -559,6 +593,29 @@ button:disabled {
   width: 100%;
 }
 
+/* Un botón que no quiere que lo pulses: el que cancela una confirmación. Sin chapa ni relieve,
+   porque el relieve es lo que invita, y aquí lo que invita ya es el otro. */
+.btn-ghost {
+  background: none;
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--paper-faint);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  box-shadow: none;
+  color: var(--paper);
+}
+
+/* Reiniciar, armado: la frase que borra la partida arriba y la salida debajo. En columna y no en
+   fila para que el botón rojo conserve el ancho entero — es el que hay que leer, y un rojo a media
+   fila se pulsa igual de rápido que uno estrecho. */
+.reset-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .btn-sm {
   padding: 6px 9px;
   font-size: 10px;
@@ -786,6 +843,17 @@ button:disabled {
 
 .note:first-child { margin-top: 0; }
 
+/* La ficha de una cochera: de qué taller es, y el botón de pasarla a otro. Un bloque propio porque
+   la primera línea es una `.note` y las `.note` se pegan al borde de arriba cuando abren caja. */
+.garage-note {
+  margin-top: 8px;
+}
+
+.garage-note .btn {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+}
+
 .note strong { color: var(--paper); }
 
 .alarm {
@@ -800,6 +868,17 @@ button:disabled {
 }
 
 .alarm strong { color: #ffd6c8; }
+
+/* El mismo bloque en ámbar: **te toca a ti**, no va nada mal. La diferencia importa en el primer
+   minuto de partida — una obra recién abierta no tiene brigada, y el rojo ahí acusa de un error a
+   quien todavía no ha hecho ningún gesto. Ver `OperationPanel`. */
+.alarm.is-soft {
+  background: rgba(58, 44, 22, 0.9);
+  border-color: var(--hud-edge);
+  color: #f2dcae;
+}
+
+.alarm.is-soft strong { color: #ffeecb; }
 
 .tags {
   display: inline-flex;
@@ -1714,10 +1793,22 @@ button:disabled {
  * misma clase de cosa y tienen que verse como la misma clase de cosa. Y en minúsculas, que es lo
  * que los separa de los mandos de verdad.
  */
-.hud-debug {
-  position: absolute;
-  bottom: 56px;
+/* La bandeja: **por encima del apagón del tutorial**, y por eso vive fuera de `.hud-layer`.
+   El foco del tour bloquea todo lo que no ilumina —es lo que le da fuerza— y eso incluía los mandos
+   de depuración, así que el botón de saltarse el tutorial no se podía pulsar justo cuando servía
+   para algo. Un mando de trabajo no puede quedar detrás de la cosa que sirve para saltarse. */
+.hud-debug-tray {
+  position: fixed;
   left: 14px;
+  bottom: 56px;
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.hud-debug {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1734,6 +1825,37 @@ button:disabled {
 }
 
 .hud-debug:hover { transform: translateY(-1px); }
+
+/* Reiniciar sin preguntar, justo encima. En rojo y no en morado: son dos botones pegados en la misma
+   esquina y uno de los dos borra la partida — el color es lo que evita pulsar el que no era. */
+.hud-debug.is-reset {
+  color: #ffb4a8;
+  border-color: #8a3a2a;
+  background: rgba(46, 18, 14, 0.82);
+}
+
+.hud-debug.is-reset:disabled { opacity: 0.5; cursor: default; }
+
+/* Y el atajo del tutorial, el tercero de la columna. Verde de «esto adelanta la partida», que es lo
+   que hace: ni reinicia ni miente con el reloj, deja hecho lo que el tour habría hecho. */
+.hud-debug.is-skip {
+  color: #a8e6b0;
+  border-color: #2f6b3d;
+  background: rgba(14, 34, 20, 0.82);
+}
+
+.hud-debug.is-skip:disabled { opacity: 0.5; cursor: default; }
+
+/* Y el salto de reloj, el cuarto. En azul de instrumento: no cambia la partida como el reinicio
+   ni la adelanta como el atajo del tutorial — mueve el reloj, que es lo que este juego usa para
+   todo. */
+.hud-debug.is-clock {
+  color: #9fd0ff;
+  border-color: #2f5a8a;
+  background: rgba(14, 24, 40, 0.82);
+}
+
+.hud-debug.is-clock:disabled { opacity: 0.5; cursor: default; }
 
 /* Encendido: ámbar de obra, que es el color con el que el juego habla del reloj — y con relleno,
    porque mientras esté encendido todo lo que se lea de cuadrillas y de tiempos es mentira. */
@@ -1756,3 +1878,1114 @@ button:disabled {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 2px rgba(200, 198, 194, 0.55),
     0 3px 0 #55524d;
 }
+
+/* ═══════════════════════════ la obra de conquista ═══════════════════════════
+   El panel del modo `operations`: las cuatro fases, y la brigada repartida entre frentes. Ver
+   `OperationPanel.jsx` y `operations.py`. */
+
+/* ── el plan de la obra ──────────────────────────────────────────────────────
+   Cuatro filas, una por fase, y **la misma pieza antes y durante**: antes las barras están vacías
+   y luego se llenan. Aquí había tres tarjetas de prosa explicando lo mismo; ver `PhasePlan`. */
+.phase-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+
+.phase-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 5px 3px 3px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+/* La fase de ahora, encendida en ámbar: es la única de las cuatro en la que las máquinas que
+   mandes cambian algo en este momento. */
+.phase-line.is-now {
+  border-color: rgba(217, 169, 74, 0.5);
+  background: rgba(217, 169, 74, 0.07);
+}
+
+/* El número de la fase. Es lo que dice que esto es una secuencia y no una lista de opciones — la
+   duda de «¿elijo una fase?» se contesta con un 1, 2, 3, 4 y sin una frase. */
+.phase-step {
+  flex: 0 0 auto;
+  width: 15px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--paper-faint);
+}
+
+.phase-body { flex: 1 1 auto; min-width: 0; }
+
+.phase-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 3px;
+}
+
+.phase-name { font-size: 12.5px; color: var(--paper); }
+
+/* La barra de la fase: su ancho es su parte del trabajo, así que las cuatro juntas leen el peso de
+   cada una sin un porcentaje. Ámbar, que es el color con el que este juego habla del reloj — el
+   mismo que el anillo que la obra dibuja en el mapa, para que el panel y el sitio hablen igual. */
+.phase-bar {
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  /* Con el mismo negro que el resto de las canaletas, una barra vacía era invisible sobre la
+     tarjeta y el plan de una obra sin empezar parecía no tener nada. El surco tiene que verse
+     **vacío**, que es distinto de no estar. */
+  background: #33241a;
+  border: 1px solid rgba(230, 201, 164, 0.1);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.phase-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#f0c98e, #d9a94a 55%, #b8862f);
+  transition: width var(--normal) var(--ease-out);
+}
+
+/* ── el sector entero, y el inventario ────────────────────────
+   Las dos pantallas de consulta: se abren encima de todo, se cierran pulsando fuera, y no viven
+   encendidas. Comparten el velo porque son la misma clase de cosa — mirar, no jugar. */
+.world-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(12, 9, 7, 0.78);
+}
+
+.world-plate,
+.stock-plate {
+  max-width: min(96vw, 720px);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 14px 16px 16px;
+}
+
+.stock-plate { width: min(96vw, 520px); }
+
+.world-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.world-title {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  color: var(--paper);
+}
+
+.world-sub { margin: 2px 0 0; }
+
+.world-board {
+  display: flex;
+  justify-content: center;
+  background: rgba(20, 14, 11, 0.5);
+  border: 1px solid rgba(230, 201, 164, 0.14);
+  border-radius: 5px;
+  padding: 6px;
+}
+
+/* El lienzo se dibuja a cinco píxeles por celda y se escala a lo que quepa: el plano se lee igual
+   y el navegador no tiene que pintar 10.201 rectángulos por fotograma — se pinta una vez. */
+.world-canvas {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.world-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.world-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.world-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 14, 11, 0.5);
+}
+
+/* El inventario: una fila por edificio, y la cifra a la derecha en tabular para poder compararlas
+   de un barrido vertical. */
+.stock-list { display: flex; flex-direction: column; }
+
+.stock-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 2px;
+  border-top: 1px solid rgba(230, 201, 164, 0.07);
+  font-size: 12.5px;
+  color: var(--paper-dim);
+}
+
+.stock-row:first-child { border-top: 0; }
+
+.stock-row.is-mine { color: var(--paper); }
+
+.stock-name { display: flex; align-items: baseline; gap: 6px; }
+
+.stock-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(230, 201, 164, 0.08);
+  border: 1px solid rgba(230, 201, 164, 0.16);
+}
+
+.stock-tag.is-buried {
+  color: #E0A33A;
+  border-color: rgba(224, 163, 58, 0.4);
+}
+
+.stock-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-count strong { color: #7FD8F7; }
+
+.stock-works { margin-left: 6px; color: #D9A94A; font-size: 10.5px; }
+
+.stock-left { font-size: 10.5px; color: #B8862F; }
+
+/* El botón del inventario, el quinto de la bandeja de depuración. En hueso: no cambia nada de la
+   partida, solo cuenta lo que hay. */
+.hud-debug.is-stock {
+  color: #d8cbb4;
+  border-color: #4a4038;
+}
+
+/* La chapa de un barrido en el título de una obra: dice que esta celda es una de N. */
+.card-tag {
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: #f0c98e;
+  background: rgba(217, 169, 74, 0.14);
+  border: 1px solid rgba(217, 169, 74, 0.42);
+}
+
+/* ── el diálogo del barrido ───────────────────────────────────
+   Sobre el mapa y a la izquierda, no en el centro: **el área se está dibujando detrás** y una
+   tarjeta centrada taparía justo lo que hay que mirar para decidir. */
+.sweep-dialog {
+  position: absolute;
+  left: 16px;
+  top: 92px;
+  z-index: 45;
+  width: 288px;
+  padding: 12px 14px 14px;
+}
+
+.sweep-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f0c98e;
+}
+
+.sweep-title {
+  margin: 0;
+  font-size: 14.5px;
+  letter-spacing: 0.03em;
+  color: var(--paper);
+}
+
+.sweep-figures {
+  margin: 8px 0 2px;
+}
+
+.sweep-note { margin-top: 6px; }
+
+.sweep-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+/* ── la cola de celdas marcadas ───────────────────────────────
+   Una barra baja y centrada sobre el mapa, y **solo cuando hay algo marcado**: es un gesto
+   ocasional, así que una barra permanente para él sería ruido permanente. */
+.mark-queue {
+  position: absolute;
+  left: 50%;
+  /* Por encima de la leyenda del calor, que vive a 14 px del borde de abajo: las dos se pueden
+     encender a la vez —marcar celdas mirando el mapa de calor es exactamente lo que uno hace— y
+     apiladas se leen las dos. */
+  bottom: 62px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
+.mark-queue-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--paper-dim);
+}
+
+.mark-queue-count strong {
+  font-size: 15px;
+  color: #7FD8F7;
+}
+
+.mark-queue-why {
+  font-size: 11.5px;
+  color: var(--paper-dim);
+}
+
+/* ── la arena: la pantalla que se juega ───────────────────────
+   Ocupa todo, con una sola banda de HUD arriba y el tablero centrado. Nada flota sobre la pelea
+   salvo el desenlace: mientras se juega, lo único que hay que mirar es la celda. */
+.fight-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(127, 216, 247, 0.06), transparent 55%),
+    var(--void);
+}
+
+.fight-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  flex: 0 0 auto;
+}
+
+.fight-who { display: flex; flex-direction: column; }
+
+.fight-name {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+}
+
+.fight-level {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+/* La vida, ancha y en el centro: es la única cifra que hay que ver sin buscarla. */
+.fight-life {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fight-life-track {
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 6px;
+  background: #33241a;
+  border: 1px solid rgba(230, 201, 164, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.fight-life-fill {
+  height: 100%;
+  background: linear-gradient(#8ee3a0, #4fae67 55%, #2f7c48);
+  transition: width 90ms linear;
+}
+
+/* Por debajo de un tercio, en rojo: es el aviso de que toca retirarse, no de que has perdido. */
+.fight-life-fill.is-low { background: linear-gradient(#f2a08c, #e0684c 55%, #a83e28); }
+
+.fight-life-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--paper-dim);
+}
+
+.fight-wave {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--paper);
+}
+
+.fight-left { font-size: 11px; color: var(--paper-dim); }
+
+.fight-board {
+  flex: 1 1 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.fight-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 14, 11, 0.8);
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.9);
+  image-rendering: auto;
+}
+
+/* Las teclas, una vez y abajo. Un juego que explica sus controles en un cartel permanente encima
+   del tablero es un juego que no confía en sus controles. */
+.fight-hint {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 5px;
+  background: rgba(24, 18, 14, 0.82);
+  border: 1px solid rgba(230, 201, 164, 0.14);
+  font-size: 11.5px;
+  color: var(--paper-dim);
+  white-space: nowrap;
+}
+
+.fight-outcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 9, 7, 0.72);
+}
+
+.fight-outcome-card {
+  width: min(380px, 90%);
+  padding: 18px;
+  text-align: center;
+}
+
+.fight-outcome-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  letter-spacing: 0.05em;
+}
+
+.fight-outcome-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+/* ── dentro de La Fragua ──────────────────────────────────────
+   El retrato manda: media tarjeta es el autómata, porque lo que se compra aquí **se ve**. */
+.forge-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.forge-portrait {
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid rgba(127, 216, 247, 0.28);
+  background:
+    radial-gradient(70% 60% at 50% 20%, rgba(127, 216, 247, 0.1), transparent 70%),
+    rgba(20, 14, 11, 0.5);
+}
+
+.forge-id { min-width: 0; flex: 1 1 auto; }
+
+.forge-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--paper);
+}
+
+.forge-pen {
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1;
+  background: none;
+  border-color: rgba(230, 201, 164, 0.2);
+  color: var(--paper-dim);
+}
+
+.forge-rename { display: flex; gap: 6px; }
+
+.forge-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(230, 201, 164, 0.3);
+  background: rgba(20, 14, 11, 0.6);
+  color: var(--paper);
+  font: inherit;
+  font-size: 14px;
+}
+
+.forge-xp { margin: 6px 0 2px; }
+
+.forge-parts { margin-top: 10px; }
+
+/* Una pieza por fila: qué es, qué compra, cuánto lleva y cuánto cuesta. */
+.forge-part {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 4px;
+  border-top: 1px solid rgba(230, 201, 164, 0.08);
+}
+
+.forge-part:first-of-type { border-top: 0; }
+
+.forge-part.is-top { opacity: 0.65; }
+
+.forge-part-glyph { color: #7FD8F7; flex: 0 0 auto; }
+
+.forge-part-body { flex: 1 1 auto; min-width: 0; }
+
+.forge-part-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--paper);
+  font-size: 12.5px;
+}
+
+.forge-part-level {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--paper-dim);
+}
+
+.forge-part-figure {
+  display: block;
+  font-size: 11.5px;
+  color: var(--paper-dim);
+}
+
+.forge-part-figure b { color: var(--paper); }
+
+.forge-part-track {
+  display: block;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: #33241a;
+  border: 1px solid rgba(230, 201, 164, 0.1);
+  overflow: hidden;
+}
+
+.forge-part-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#a8e6f7, #7FD8F7 55%, #3f93ad);
+}
+
+.forge-part-top {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+/* ── la pantalla de partidas ──────────────────────────────────
+   Tres tarjetas y nada más. Es una pantalla de menú, así que no comparte nada con el HUD del juego
+   salvo la placa remachada y los botones: entrar en una partida y jugarla son dos momentos
+   distintos, y que se parezcan demasiado hace que uno crea que ya está dentro. */
+.games-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(217, 169, 74, 0.07), transparent 60%),
+    var(--void);
+}
+
+.games-plate {
+  width: min(940px, 100%);
+  padding: 22px 22px 26px;
+}
+
+.games-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.games-title {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+}
+
+.games-sub { margin: 2px 0 0; }
+
+.games-out { margin-left: auto; }
+
+.games-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.games-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* La que se está jugando, en ámbar: es la única de las tres que tiene una respuesta obvia. */
+.games-card.is-active { border-color: rgba(217, 169, 74, 0.55); }
+
+.games-card.is-empty { justify-content: space-between; }
+
+.games-slot {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.games-flag {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(217, 169, 74, 0.18);
+  border: 1px solid rgba(217, 169, 74, 0.5);
+  color: #f0c98e;
+  letter-spacing: 0.1em;
+}
+
+.games-void {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+  border: 1px dashed rgba(230, 201, 164, 0.22);
+  border-radius: 5px;
+  margin: 0;
+}
+
+.games-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+}
+
+.games-danger {
+  display: flex;
+  gap: 6px;
+}
+
+/* Borrar no compite con jugar: apagado, pequeño y al final de la tarjeta. */
+.games-wipe {
+  align-self: flex-start;
+  background: none;
+  border-color: rgba(230, 201, 164, 0.18);
+  color: var(--paper-dim);
+}
+
+.games-wipe:hover { color: #e0684c; border-color: rgba(224, 104, 76, 0.5); }
+
+/* Un pozo del HUD **que se pulsa**: enciende en el mapa quién produce ese recurso. Se hereda todo
+   de `.well`; lo único que añade es que el cursor lo diga y que encendido se note — el borde en el
+   color del recurso, que es el mismo que llevan los aros del mapa. */
+.well.is-tap {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.well.is-tap:hover { border-color: var(--res, var(--hud-edge)); }
+
+.well.is-tap.is-lit {
+  border-color: var(--res, var(--hud-edge));
+  box-shadow: 0 0 0 1px var(--res, transparent) inset, 0 0 10px -2px var(--res, transparent);
+}
+
+/* El reloj de una fase, a la derecha de su nombre. `margin-left: auto` y no una columna propia:
+   la cabecera de la fase es una fila que se parte en dos cuando hay candados, y el reloj tiene que
+   quedarse pegado al borde en las dos formas. Cifras tabulares para que no baile al contar. */
+.phase-clock {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-dim);
+}
+
+.phase-clock.is-done { color: #6FBF7F; }
+
+/* Ámbar y no rojo: no es un error, es una fase que espera una máquina que no está. */
+.phase-clock.is-stuck {
+  color: #D9A94A;
+  font-weight: 700;
+}
+
+/* El candado de una fase y el aviso de un contratiempo: dos chapas diminutas con el oficio que
+   piden. Tres colores en el candado porque son tres acciones distintas — buscar el chasis, mandarlo
+   o nada— y la frase entera vive en el `title`, que es donde se busca cuando ya sabes qué mirar. */
+.phase-lock,
+.phase-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: help;
+}
+
+.phase-lock.is-missing {
+  color: #ffb9a4;
+  border-color: rgba(224, 104, 76, 0.85);
+  background: rgba(224, 104, 76, 0.3);
+}
+
+.phase-lock.is-away {
+  color: #e8c15a;
+  border-color: rgba(232, 193, 90, 0.45);
+  background: rgba(217, 169, 74, 0.1);
+}
+
+/* Cumplida: apagada y sin color de aviso. Su fase está hecha y su máquina ya se ha ido a casa, así
+   que lo único que esta chapa hace aquí es recordar quién la hizo. */
+.phase-lock.is-settled {
+  color: var(--paper-faint);
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.phase-lock.is-ok {
+  color: #7fc96b;
+  border-color: rgba(127, 201, 107, 0.45);
+  background: rgba(127, 201, 107, 0.1);
+}
+
+/* El contratiempo: gris y **sin borde**, porque no es una orden — es un aviso de que ahí va a hacer
+   falta algo. Con borde competía con el candado de al lado, y son dos cosas de peso muy distinto.
+   Y apagado del todo cuando ya ha pasado, que es lo que hace que la fila cuente una historia. */
+.phase-pip {
+  color: var(--paper-faint);
+  border-color: transparent;
+  padding-left: 0;
+}
+
+.phase-pip.is-done { opacity: 0.35; text-decoration: line-through; }
+
+/* Una máquina en la lista de la brigada: arte, nombre, cuántas hay aquí y los dos botones. */
+.brigade-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.brigade-row + .brigade-row { border-top: 1px solid rgba(230, 201, 164, 0.08); }
+
+.brigade-body { flex: 1 1 auto; min-width: 0; }
+
+.brigade-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--paper);
+}
+
+/* «Su fase»: la única pista de que esta máquina rinde el doble ahora mismo. Verde de obra, y
+   pequeña — es una ayuda, no un aviso. */
+.brigade-trade {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9a94a;
+  border: 1px solid rgba(217, 169, 74, 0.45);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.brigade-sub {
+  white-space: nowrap;
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--paper-faint);
+}
+
+/* Cuatro botones en una columna de 355 píxeles no caben en fila: **se apilan en dos por dos**.
+   El ancho fijo es lo que hace que la fila mida siempre lo mismo — con `flex-wrap` a secas, la
+   cuadrícula cambiaba de forma según el nombre del chasis y los botones se movían bajo el cursor,
+   que es el fallo que ya nos costó el «máx» una vez. */
+/* La cabecera de la brigada: el título a la izquierda y «todo» a la derecha. */
+.brigade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.brigade-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  flex: 0 0 auto;
+  width: 66px;
+}
+
+.brigade-controls .btn {
+  min-width: 25px;
+  padding-left: 5px;
+  padding-right: 5px;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* «mín» y «máx» llevan tres letras donde los otros llevan un signo, así que van con el cuerpo
+   pequeño de las chapas y ni un píxel de más: **en una columna de 355, el botón que lleva palabra
+   no puede mandar**. Con tres botones el nombre y el «0 aquí · 1/1 libres» se partían en dos líneas
+   cada uno; con esto, el `nowrap` de la línea de abajo y el ancho fijo de la cuadrícula, la fila
+   mide siempre lo mismo. */
+.brigade-controls .brigade-word {
+  min-width: 29px;
+  padding-left: 3px;
+  padding-right: 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* ═══════════════════════════ el tutorial ═══════════════════════════
+ *
+ * **Un foco, no una tarjeta discreta.** La primera versión era una placa marrón abajo a la
+ * izquierda, y sobre un desierto naranja con doscientos bichos encima eso es paisaje: un tutorial
+ * que hay que buscar no es un tutorial. Ahora apaga el resto de la pantalla y deja un agujero
+ * encima de lo único que se puede pulsar. Ver `Coach.jsx`.
+ *
+ * Por debajo del cartel de hallazgo (60) porque ése es el único modal del juego y manda sobre todo;
+ * por encima de todo lo demás.
+ */
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  /* La capa no intercepta: lo hacen las cuatro piezas de la máscara, que son las que bloquean. */
+  pointer-events: none;
+}
+
+/* Las cuatro piezas del apagón. Capturan el ratón: es lo que hace que en un paso del tutorial no se
+   pueda pulsar la cosa equivocada, y por eso no hace falta explicar cuál es la correcta. */
+.coach-mask {
+  position: fixed;
+  background: rgba(8, 6, 5, 0.74);
+  pointer-events: auto;
+}
+
+/* El aro del agujero. Ámbar y latiendo, del mismo ámbar que el marco de objetivo del mapa y que el
+   anillo de una obra: el jugador ya sabe que ese color significa «esto». */
+.coach-ring {
+  position: fixed;
+  border: 2px solid #e8c15a;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 3px rgba(232, 193, 90, 0.22),
+    0 0 26px rgba(232, 193, 90, 0.45);
+  pointer-events: none;
+  animation: coach-beat 1.5s var(--ease-out) infinite;
+}
+
+@keyframes coach-beat {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(232, 193, 90, 0.18), 0 0 18px rgba(232, 193, 90, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(232, 193, 90, 0.3), 0 0 34px rgba(232, 193, 90, 0.6); }
+}
+
+/* La tarjeta. Casi negra y con borde ámbar: contra la máscara es lo único iluminado de la pantalla,
+   que es exactamente lo que le faltaba a la versión anterior. */
+.coach-card {
+  position: fixed;
+  pointer-events: auto;
+  padding: 11px 13px 12px;
+  background: #14100d;
+  border-color: rgba(232, 193, 90, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 6px 0 rgba(0, 0, 0, 0.4),
+    0 14px 40px -10px rgba(0, 0, 0, 0.9);
+}
+
+.coach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.coach-count {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8c15a;
+}
+
+.coach-close {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  cursor: pointer;
+  color: var(--paper-faint);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.coach-close:hover { color: var(--paper); }
+
+.coach-title {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fdf3e2;
+}
+
+.coach-text {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  /* Más claro que una nota del panel: aquí no es texto de apoyo, es la instrucción. */
+  color: #d9cdb8;
+}
+
+/* «Pulsa lo que está señalado»: la línea de los pasos que no tienen botón, porque se cierran
+   haciendo la cosa. En ámbar y en versalitas, que es como habla el resto de los mandos. */
+.coach-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e8c15a;
+}
+
+/* ── la escalera del edificio: nivel, coste y producción ────────────────────
+ *
+ * Una tabla de verdad —tres columnas de cifras comparables hacia abajo— con la hoja del cuaderno
+ * de campo: filas separadas por una raya finísima, cifras en monoespaciada para que los millares
+ * se alineen, y la fila de ahora con un galón a la izquierda. Ver `LevelTable`.
+ */
+.ladder-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(230, 201, 164, 0.14);
+}
+
+.ladder {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--paper-dim);
+}
+
+.ladder th {
+  padding: 0 0 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ladder th .res-icon { vertical-align: -2px; }
+.ladder th.ladder-lvl { text-align: left; }
+
+.ladder td {
+  padding: 3px 0;
+  border-top: 1px solid rgba(230, 201, 164, 0.07);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder td.ladder-lvl {
+  text-align: left;
+  /* Sitio para el galón de la fila de ahora, que va en el borde y no dentro de la celda: si
+     empujara la cifra, la columna del nivel se movería al subir de nivel. */
+  padding-left: 7px;
+  border-left: 2px solid transparent;
+}
+
+/* Los niveles pagados: historia. Se leen, no compiten. */
+.ladder tr.is-done td { color: var(--paper-faint); opacity: 0.72; }
+
+.ladder tr.is-now td { color: var(--paper); }
+.ladder tr.is-now td.ladder-lvl {
+  border-left-color: #ffb894;
+  font-weight: 700;
+}
+
+.ladder tr.is-next td { color: var(--paper-dim); }
+.ladder tr.is-next td.ladder-cost { font-weight: 700; }
+.ladder tr.is-next td.ladder-cost.is-short { color: #ff9f7f; }
+
+.ladder-mark {
+  margin-left: 6px;
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffb894;
+  opacity: 0.8;
+}
+
+/* ── el popup de la parcela ─────────────────────────────────────────────────
+ *
+ * La celda elegida, en su propia ventana a la derecha, y **apartándose de la consola**: cuando la
+ * consola está abierta, `--dock-w` la corre a la izquierda para que ninguna tape a la otra. Es la
+ * misma cuenta que usan los controles del mapa (`right: calc(var(--dock-w) + 24px)`), así que las
+ * tres cosas se recolocan con la misma variable y no hay que coordinar nada. Ver `ParcelPopup`.
+ */
+.parcel-pop {
+  position: absolute;
+  top: 66px;
+  right: calc(var(--dock-w) + 24px);
+  width: 336px;
+  max-height: calc(100% - 96px);
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  animation: pop-in var(--normal) var(--ease-out);
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parcel-pop { animation: none; }
+}
+
+/* El pozo de dentro es el que hace scroll, igual que en la consola: min-height 0 es lo que se lo
+   permite en un flex. */
+.pop-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.pop-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: rgba(26, 18, 15, 0.55);
+  color: var(--paper-dim);
+  border: 1px solid var(--hud-edge);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: color var(--fast) var(--ease-out), background var(--fast) var(--ease-out);
+}
+
+.pop-close:hover { color: var(--paper); background: rgba(26, 18, 15, 0.85); }
+
+/* ── el menú de construcción, por secciones ────────────────────────────────── */
+
+/* Lo que contesta la sección abierta. Una línea, y atenuada: se lee la primera vez. */
+.cat-note {
+  margin: 0 0 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(230, 201, 164, 0.1);
+}
+
+/* Salir, en icono: sin rótulo no necesita el ancho de una pestaña. */
+.console-tab.is-icon {
+  flex: 0 0 auto;
+  width: 30px;
+  padding: 7px 0 6px;
+}
+
+/* La ficha que se queda en la mano con Ctrl. El aro es el mismo lenguaje que la casilla elegida en
+   el mapa —cian, «esto es lo que está en juego»— porque es el mismo estado: algo cogido esperando
+   dónde caer. Ver `BuildingCard` y `overlay.GLOW`. */
+.build-card.is-armed {
+  border-color: #9FE6FF;
+  box-shadow: 0 0 0 1px rgba(159, 230, 255, 0.5), 0 0 14px rgba(159, 230, 255, 0.22);
+}
+
+.build-card-tag.is-armed { color: #9FE6FF; }

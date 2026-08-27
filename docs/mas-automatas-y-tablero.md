@@ -139,8 +139,47 @@ gana siempre, sube el precio o limita a una por tramo.
 
 Un edificio de apoyo más, en la línea de los ocho que ya hay:
 
-> **Cochera.** Se levanta **pegada a un taller** y le da **+1 plaza** a ese chasis. Repetible —una
-> por taller— y no apilable: dos cocheras junto al mismo taller no dan dos plazas.
+> **Cochera.** Se levanta **pegada a un taller** y pasa a ser **parte de él**: le da **+1 plaza** a
+> ese chasis, y se muda con él. Se apilan: cada cochera del taller es una plaza, y el tope es la
+> geometría — las ocho casillas que lo rodean, así que un taller rodeado es una pieza de 3×3.
+
+Esto último se escribió al revés durante un tiempo: «una por taller y no apilable, porque si no la
+jugada óptima sería rodear un taller de cocheras». Y lo que pasó fue peor que la jugada óptima. Un
+jugador puso **seis cocheras** alrededor de su Trípode —seis celdas, trece mil doscientas monedas— y
+siguió desplegando cuatro máquinas, sin un aviso en ninguna parte: ni en el catálogo, ni en el panel
+del taller, ni en el mapa. **Una regla que el juego no enseña no es una regla, es una trampa.**
+
+Y mirada de cerca, rodear un taller de cocheras es una jugada legítima: ocho celdas que no son
+bancos ni fábricas, alrededor de un taller que además hay que subir para que las máquinas valgan
+algo — y con el tope de tres frentes, las plazas de más se quedan en casa. Así que apilan, y
+lo que se arregló de verdad fue **hacerlo visible**:
+
+* el mapa dibuja una **rampa de hormigón** con huellas de rodadura entre la cochera y **su** taller,
+  porque dos edificios que comparten frontera no se ven conectados (`paintAprons`);
+* el panel del taller dice cuántas de sus plazas vienen de cocheras (`serialize_soldier.garage`);
+* y el panel de una cochera dice de qué taller es, con un botón para pasarla a otro de los que toca.
+
+#### La cochera **pertenece** al taller, y esa es una columna
+
+La adyacencia sola tenía un agujero que costó encontrar: una cochera plantada en la **esquina entre
+dos talleres** se pagaba una vez y daba una plaza **a cada uno**. Ocho celdas bien colocadas
+duplicaban dos parques por el precio de uno, y —otra vez— nada en la pantalla lo decía: el mapa
+dibujaba las dos rampas y el panel decía «da una plaza a X y a Y», las dos cosas tan tranquilas.
+
+Así que la pertenencia dejó de deducirse y pasó a ser un dato: `Parcel.attached_to`. Con eso:
+
+* **se elige al construir.** Sin taller al lado no se puede poner —una cochera suelta no hace nada,
+  y cobrarla era vender humo—, y si toca dos, el servidor se la da por omisión **al que va corto de
+  plazas** y la ficha ofrece pasarla al otro con un clic (`views.attach_garage`). Preguntar antes de
+  cobrar habría sido un diálogo en medio de una compra que casi siempre tiene una sola respuesta.
+* **la cuenta es de uno.** `support.garage_bonus` cuenta anexos, no vecinos.
+* **el conjunto se muda entero.** Mudar el taller mueve sus cocheras con la misma forma, y si el
+  bloque no cabe, no se mueve nada: medio bloque mudado no es un edificio. En el mapa la pulsación
+  larga levanta las nueve casillas a la vez y el fantasma enseña el bloque completo sobre el
+  destino, en verde si cabe y en rojo si no. Las casillas que el propio bloque deja atrás cuentan
+  como libres, así que el conjunto se puede correr una casilla o girar sobre sí mismo.
+* y **una cochera no se separa de su taller**: se puede mudar sola, pero solo a otra casilla que lo
+  siga tocando.
 
 Esto es la mitad buena de «N talleres por chasis» sin su mitad rota (ver 2.4): la cantidad se paga
 con **terreno**, que es la moneda de este juego, y la calidad se sigue pagando con **dinero**, que
@@ -160,7 +199,9 @@ no tendría rival**. Con el precio que tenía el taller cuando se construía, un
 juego —farmear dinero para subir talleres— y los hitos que hacen que subir se note.
 
 La Cochera es la versión segura de la misma idea: **aditiva, tope por adyacencia, y no compite con
-subir de nivel** porque no es un taller, es un anexo.
+subir de nivel** porque no es un taller, es un anexo — literalmente, desde que la pertenencia es una
+columna: la cochera es una parte del edificio del taller y se muda con él. Una cochera trae una copia más de lo que ya
+tienes, al nivel que ya tenía; que las máquinas sean *mejores* sigue costando dinero.
 
 ### 2.5 Y la tabla de qué toca cada una
 

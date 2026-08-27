@@ -3,7 +3,7 @@
  *
  * Ley II de la dirección, y el cambio de sensación más grande de toda la v2: **la rejilla
  * es lógica, no dibujo**. En reposo el mapa no tiene ni una línea de cuadrícula - es
- * paisaje. La rejilla de agrimensor aparece solo cuando hay algo que colocar, el marco de
+ * paisaje. La iluminación de una casilla aparece solo cuando hay algo que colocar, el marco de
  * objetivo solo sobre la celda que se va a atacar, y las dos desaparecen solas.
  *
  * Todo lo que se dibuja aquí va *encima* de la niebla, porque es interfaz sobre el mundo y
@@ -14,45 +14,169 @@ import { P } from './palette'
 import { ink, poly } from './shapes'
 
 /**
- * Rejilla de agrimensor: cuerda entre estacas.
+ * La marca de un solar: **cal en el suelo**, un óvalo de trazos.
  *
- * `state` es 'valid' donde se puede soltar, 'invalid' donde no, 'idle' en el resto de
- * celdas candidatas. Deliberadamente no es una cuadrícula de líneas finas: son objetos
- * clavados en el suelo, así que sigue siendo el mundo y no un wireframe encima de él.
+ * `state` es 'valid' donde se puede soltar, 'invalid' donde no, 'idle' en el resto de celdas
+ * candidatas.
+ *
+ * Antes era una valla: un cuadrado de cuerda con cuatro estacas de madera en las esquinas. Tenía la
+ * intención correcta —objetos clavados en el suelo y no un wireframe— y salía mal por dos motivos.
+ * Uno es que **era un cuadrado**, o sea la retícula que el resto del mapa se pelea por esconder,
+ * repetida en cada celda libre de la ciudad en cuanto abrías el catálogo. Y el otro es que competía
+ * con lo que hay que mirar: una valla dibujada con tinta y madera pesa lo mismo que un edificio.
+ *
+ * Un óvalo de trazos es lo que este juego usa para hablar del suelo en todas partes —el corro de una
+ * obra, la cinta de peligro, el anillo de progreso— así que es lo que se lee sin pensar: «aquí cabe
+ * algo». Y se apaga en las celdas que no son la elegida, que es lo que le devuelve el sitio a la
+ * ciudad.
  */
-export function surveyorGrid(ctx, x, y, tile, state) {
-  const px = x * tile
-  const py = y * tile
-  const colour = state === 'valid' ? '#8EE88E'
-    : state === 'invalid' ? '#FF8A6A'
-      : 'rgba(240,230,215,.5)'
+/**
+ * **El aro del foco**: este edificio produce lo que acabas de pulsar en el HUD.
+ *
+ * Un aro en el color del recurso, en el suelo y latiendo despacio. Es la respuesta a «¿cuáles son
+ * mis fábricas de piezas?», que el HUD no podía contestar: la fila de recursos daba el caudal y para
+ * encontrar de dónde salía había que pasar el ratón por cincuenta edificios.
+ *
+ * En el suelo y no encima del edificio, y sin cifra: lo que se está preguntando es *dónde*, y el
+ * cuánto ya está en el HUD que se acaba de pulsar. Dos aros del mismo color a dos celdas de
+ * distancia también dicen «éstas dos son lo mismo», que es la otra mitad de la pregunta.
+ */
+export function spotlightRing(ctx, x, y, tile, colour, clock = 0) {
+  const cx = x * tile + tile / 2
+  const cy = y * tile + tile * 0.86
+  const beat = 0.62 + 0.38 * Math.sin(clock * 2.2)
+  ctx.save()
+  ctx.lineCap = 'round'
+  // El halo, para que el aro se separe del suelo sea del color que sea el suelo.
+  ctx.globalAlpha = 0.22 * beat
+  ctx.fillStyle = colour
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, tile * 0.44, tile * 0.2, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = 'rgba(20,14,11,.5)'
+  ctx.lineWidth = Math.max(3, tile * 0.05)
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, tile * 0.4, tile * 0.18, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = colour
+  ctx.lineWidth = Math.max(2, tile * 0.03)
+  ctx.globalAlpha = 0.55 + 0.45 * beat
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, tile * 0.4, tile * 0.18, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/**
+ * **El contorno de un área**: la línea que la cierra, sin dibujar sus celdas.
+ *
+ * Se recorre cada celda y se traza solo el lado que da al exterior —el que toca a otra celda del área
+ * no existe, porque por ahí no hay fuera— y eso da la silueta. Es la misma idea que el cerco de un
+ * barrido en marcha (`worksite.drawSweepFence`) dicha en una línea: aquí el área **todavía no
+ * existe**, así que no lleva estacas ni alambre, lleva la línea de cian que este mapa usa para «esto
+ * es lo que vas a hacer».
+ */
+export function areaOutline(ctx, cells, tile, colour) {
+  const inside = new Set(cells.map(({ x, y }) => `${x},${y}`))
+  const has = (x, y) => inside.has(`${x},${y}`)
+  ctx.save()
+  ctx.strokeStyle = colour
+  ctx.lineWidth = Math.max(2.5, tile * 0.045)
+  ctx.lineJoin = 'round'
+  ctx.setLineDash([tile * 0.16, tile * 0.1])
+  ctx.beginPath()
+  cells.forEach(({ x, y }) => {
+    const left = x * tile
+    const right = left + tile
+    const top = y * tile
+    const bottom = top + tile
+    if (!has(x, y - 1)) { ctx.moveTo(left, top); ctx.lineTo(right, top) }
+    if (!has(x, y + 1)) { ctx.moveTo(left, bottom); ctx.lineTo(right, bottom) }
+    if (!has(x - 1, y)) { ctx.moveTo(left, top); ctx.lineTo(left, bottom) }
+    if (!has(x + 1, y)) { ctx.moveTo(right, top); ctx.lineTo(right, bottom) }
+  })
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.restore()
+}
+
+/**
+ * **La marca de una celda en la cola**: un marco cian con su número de orden.
+ *
+ * Es lo que se dibuja al marcar celdas con Ctrl para abrirlas todas de una vez. Dos decisiones:
+ *
+ * * **Lleva número**, y el número es el orden en el que se abrirán. Cuando la brigada no llega para
+ *   todas se abren las primeras, así que sin el número «abre 4 de 7» no dice *cuáles* cuatro.
+ * * **En cian y no en ámbar.** El ámbar es el reloj de este juego —obras, progreso, dinero— y esto
+ *   no es una obra todavía: es una intención. El cian es lo que ya significa «tú, ahora» en el mapa
+ *   (la selección, las ópticas de tus máquinas, el edificio levantado para mudarlo).
+ *
+ * `ready` en falso apaga el marco y pone el número en gris: la celda está marcada pero **no entra**
+ * con la brigada de ahora. Es la misma información que da el botón, dicha en el sitio donde el
+ * jugador está mirando.
+ */
+export function queueMark(ctx, x, y, tile, order, ready = true) {
+  const colour = ready ? '#7FD8F7' : 'rgba(185,168,196,.85)'
+  targetFrame(ctx, x, y, tile, colour)
+  const size = Math.max(9, tile * 0.15)
+  const cx = x * tile + tile * 0.5
+  const cy = y * tile + tile * 0.28
+  ctx.save()
+  ctx.fillStyle = 'rgba(20,14,11,.8)'
+  ctx.beginPath()
+  ctx.arc(cx, cy, size * 0.85, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = colour
+  ctx.lineWidth = Math.max(1.5, tile * 0.018)
+  ctx.stroke()
+  ctx.fillStyle = colour
+  ctx.font = `700 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(String(order), cx, cy + size * 0.06)
+  ctx.restore()
+}
+
+export function cellGlow(ctx, cells, tile, colour, { fill = 0.18, phase = null } = {}) {
+  if (!cells || cells.length === 0) return
+  const inside = new Set(cells.map(({ x, y }) => `${x},${y}`))
+  const has = (x, y) => inside.has(`${x},${y}`)
+  const beat = phase == null ? 1 : 0.82 + 0.18 * Math.sin(phase * 2.2)
 
   ctx.save()
-  if (state === 'valid') {
-    ctx.globalAlpha = 0.2
-    ctx.fillStyle = '#8EE88E'
-    ctx.fillRect(px + 3, py + 3, tile - 6, tile - 6)
-    ctx.globalAlpha = 1
-  }
+  // El relleno, celda entera y sin redondear: dos casillas contiguas se fusionan, que es lo que hace
+  // que un edificio de 2×2 se marque como **una** cosa.
+  ctx.globalAlpha = fill * beat
+  ctx.fillStyle = colour
+  cells.forEach(({ x, y }) => ctx.fillRect(x * tile, y * tile, tile, tile))
+  ctx.globalAlpha = 1
 
+  // Y el borde, **solo por fuera**: el lado que toca a otra casilla marcada no se dibuja, así que lo
+  // que queda es la silueta del conjunto y no una rejilla.
   ctx.strokeStyle = colour
-  ctx.lineWidth = state === 'valid' ? 3 : 2
-  ctx.setLineDash([tile * 0.095, tile * 0.073])
-  ctx.strokeRect(px + tile * 0.065, py + tile * 0.065, tile * 0.87, tile * 0.87)
-  ctx.setLineDash([])
-
-  const stake = tile * 0.065
-  ;[
-    [px + stake, py + stake], [px + tile - stake, py + stake],
-    [px + stake, py + tile - stake], [px + tile - stake, py + tile - stake],
-  ].forEach(([sx, sy]) => {
-    ctx.fillStyle = P.wood
-    ctx.fillRect(sx - 2.5, sy - tile * 0.09, 5, tile * 0.15)
-    ctx.strokeStyle = P.ink
-    ctx.lineWidth = 1.8
-    ctx.strokeRect(sx - 2.5, sy - tile * 0.09, 5, tile * 0.15)
+  ctx.lineWidth = Math.max(2, tile * 0.03)
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  cells.forEach(({ x, y }) => {
+    const left = x * tile + ctx.lineWidth / 2
+    const right = (x + 1) * tile - ctx.lineWidth / 2
+    const top = y * tile + ctx.lineWidth / 2
+    const bottom = (y + 1) * tile - ctx.lineWidth / 2
+    if (!has(x, y - 1)) { ctx.moveTo(left, top); ctx.lineTo(right, top) }
+    if (!has(x, y + 1)) { ctx.moveTo(left, bottom); ctx.lineTo(right, bottom) }
+    if (!has(x - 1, y)) { ctx.moveTo(left, top); ctx.lineTo(left, bottom) }
+    if (!has(x + 1, y)) { ctx.moveTo(right, top); ctx.lineTo(right, bottom) }
   })
+  ctx.stroke()
   ctx.restore()
+}
+
+/** Los tres colores de la iluminación. Verde cabe, rojo no cabe, cian es lo elegido. */
+export const GLOW = {
+  ok: '#8EE88E',
+  no: '#FF8A6A',
+  pick: '#9FE6FF',
 }
 
 /** Marco de objetivo: galón en las esquinas, forma además de color. */
@@ -90,21 +214,8 @@ export function targetFrame(ctx, x, y, tile, colour = '#FFE08A') {
  * Un aro de tierra removida a los pies en vez de un rectángulo blanco: el rectángulo era
  * interfaz dentro del mundo, y esto es una marca en el suelo.
  */
-export function selectionRing(ctx, x, y, tile, phase) {
-  const cx = x * tile + tile / 2
-  const cy = y * tile + tile * 0.82
-  const r = tile * 0.42
-
-  ctx.save()
-  ctx.strokeStyle = 'rgba(255,255,255,.9)'
-  ctx.lineWidth = Math.max(2, tile * 0.028)
-  ctx.setLineDash([tile * 0.12, tile * 0.09])
-  ctx.lineDashOffset = -phase * tile * 0.21
-  ctx.beginPath()
-  ctx.ellipse(cx, cy, r, r * 0.42, 0, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.setLineDash([])
-  ctx.restore()
+export function selectionRing(ctx, cells, tile, phase) {
+  cellGlow(ctx, cells, tile, GLOW.pick, { fill: 0.2, phase })
 }
 
 /**
@@ -131,9 +242,20 @@ export function takeableMark(ctx, x, y, tile, phase) {
   ctx.restore()
 }
 
-/** Dónde caería lo que se está arrastrando. */
-export function dropIndicator(ctx, x, y, tile, valid) {
-  surveyorGrid(ctx, x, y, tile, valid ? 'valid' : 'invalid')
+/**
+ * **Dónde caería lo que se está arrastrando: verde si cabe, rojo si no.**
+ *
+ * Y el cuadrado entero, no una elipse en el suelo. Antes esto y «las casillas donde cabe algo»
+ * compartían dibujo —una rejilla de agrimensor, elipses de tiza punteadas— y de las dos se ha ido la
+ * segunda: con el catálogo abierto, media ciudad se llenaba de elipses que decían lo que ya se sabe
+ * (que tu suelo vacío es tu suelo vacío). Lo que hace falta es una respuesta **sobre la casilla que
+ * estás señalando**, y en el color que todo el mundo lee sin aprender.
+ *
+ * Recibe una lista porque lo que se arrastra puede ocupar más de una casilla: un edificio de 2×2 se
+ * marca entero, y si el cuadrado no cabe se pone rojo entero.
+ */
+export function dropIndicator(ctx, cells, tile, valid) {
+  cellGlow(ctx, cells, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.22 })
 }
 
 /** Texto flotante: ganancias, avisos. El único efecto que el mapa ya tenía. */

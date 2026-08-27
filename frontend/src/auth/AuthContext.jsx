@@ -10,8 +10,17 @@ export function AuthProvider({ children }) {
 
   // Every player payload is stamped on arrival: the HUD extrapolates upkeep and
   // production from that instant until the next sync.
+  //
+  // Y las obras de conquista se sellan **una a una**, no solo el jugador que las trae. Suena
+  // redundante y no lo es: cada obra extrapola su propio progreso con su propio ritmo — ver
+  // `game/operations.js` — y hacerlo desde la marca del jugador obligaría a que todo el que quiera
+  // mover una barra tenga a mano el jugador entero. Sellándolas aquí, una obra se explica sola.
   const syncPlayer = useCallback((data) => {
-    setPlayer((prev) => ({ ...prev, ...data, _syncedAt: Date.now() }))
+    const at = Date.now()
+    const stamped = data?.operations
+      ? { ...data, operations: data.operations.map((op) => ({ ...op, _syncedAt: at })) }
+      : data
+    setPlayer((prev) => ({ ...prev, ...stamped, _syncedAt: at }))
   }, [])
 
   const loadPlayer = useCallback(async () => {

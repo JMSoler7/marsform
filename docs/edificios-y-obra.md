@@ -37,6 +37,12 @@ segunda es «un reloj compartido». Los edificios de conquista son lo que se com
 - [6. Qué medir antes de tocar nada](#6-qué-medir-antes-de-tocar-nada)
 - [6bis. Lo que cambió al construirlo](#6bis-lo-que-cambió-al-construirlo)
 - [7. Orden de implementación](#7-orden-de-implementación)
+- [8. La escalera de los productores](#8-la-escalera-de-los-productores)
+- [9. Los hallazgos y sus jefes](#9-los-hallazgos-y-sus-jefes)
+- [10. La escalera de los componentes](#10-la-escalera-de-los-componentes)
+- [11. Por qué nadie subía un banco](#11-por-qué-nadie-subía-un-banco)
+- [12. La auditoría del catálogo](#12-la-auditoría-del-catálogo)
+- [13. Que el dinero deje de sobrar](#13-que-el-dinero-deje-de-sobrar)
 
 ---
 
@@ -135,7 +141,7 @@ corta: **contra el mapa, porcentajes; en tu bolsillo, sumas.**
 afecta a un trozo de mapa se pone donde haga falta, pero dos no valen el doble sobre el mismo
 objetivo. Sin esto, y sin niveles que limiten, la estrategia óptima siempre sería apilar quince.
 
-**Regla 4 · Toda ayuda consume caudal.** Energía, agua o comida por hora. Es lo que la convierte en
+**Regla 4 · Toda ayuda consume caudal.** Electricidad o componentes por hora. Es lo que la convierte en
 una decisión: el margen que se come es margen que no tienen los bancos, y menos bancos son talleres
 más lentos. La economía de caudal ya es el balanceador; solo hay que enchufarse a ella.
 
@@ -286,7 +292,7 @@ en producción tirada. No es una comodidad: es la respuesta a un problema que cr
 
 **Depuradora · consumo, no producción.** Baja el consumo por hora de los edificios adyacentes un
 20 %. Es el único multiplicador que la economía de caudal puede tener, y hace que la colocación de
-la ciudad importe por primera vez —hoy da igual dónde pongas un pozo—. Además es la única forma de
+la ciudad importe por primera vez —hoy da igual dónde pongas una fábrica—. Además es la única forma de
 crecer sin conquistar, que es un desahogo necesario cuando la frontera está cara.
 
 ---
@@ -306,7 +312,8 @@ crecer sin conquistar, que es un desahogo necesario cuando la frontera está car
 - **Enfermería / taller de reparación.** Los autómatas no tienen vida. Ese sistema entero se borró a
   propósito.
 - **Laboratorio de investigación.** Sería una segunda escalera compitiendo con la del taller.
-- **Mercado.** Ya tiene su epitafio al final de `views.py`. La comida es caudal; no hay existencias
+- **Mercado.** Ya tiene su epitafio al final de `views.py`. Los componentes son caudal; no hay
+  existencias
   que vender.
 - **Enfriar la cuota de conquista con un tiempo de espera tras perder.** Sin azar, reintentar *con
   otra colocación* es el juego; cobrarle una espera es cobrarle por pensar. El coste de fallar ya
@@ -315,6 +322,23 @@ crecer sin conquistar, que es un desahogo necesario cuando la frontera está car
 ---
 
 ## 5. El tiempo de obra
+
+### 5.0 La corrección de escala, y por qué hizo falta
+
+Esta sección se escribió con el reloj en horas —un banco, una hora; una batería, seis— y **estaba
+mal medida**. No por el diseño, que es el de 5.1 y sigue en pie, sino por la escala: el bucle vivo
+del juego pasó a ser tomar una celda, y eso dura **entre veinte segundos y cinco minutos**. Dos
+relojes de universos distintos en la misma pantalla, y el largo no compraba ninguna decisión: con
+una sola cuadrilla no eliges entre dos obras, haces cola. Peor, lo que relajaba la cola —la grúa—
+era de las esperas más largas del mapa, así que el sistema se protegía a sí mismo.
+
+Y había un argumento más, del jugador: **la expansión ya se paga dos veces**. La celda cuesta
+máquina-segundos de brigada y paga botín; el edificio cuesta dinero. El reloj era un tercer peaje
+sobre la misma decisión.
+
+Así que la tabla bajó a **segundos** (`0039_el_reloj_de_obra_en_segundos`) y se conservó todo lo que
+el reloj hacía por el diseño: una sola cuadrilla, el andamio en el mapa, acelerar, cancelar y la
+curva por nivel. Lo que se fue es la espera que pedía cerrar el juego y volver mañana.
 
 ### 5.1 Una cuadrilla, no un temporizador por celda
 
@@ -356,71 +380,81 @@ pone solo.
    siempre disponible. Si alguna vez el reloj impide *jugar*, el reloj está mal.
 9. **Y la conquista no necesita su propio freno.** Ya lo tiene: la defensa crece un 25 % por anillo.
    No hace falta una cuota de asedios.
-10. **En el mundo no hay barras de progreso.** El mapa dibuja **obra** —andamio, y el edificio como
-    una silueta pálida que se va llenando—; el número («listo en 1 h 12 m») vive en el panel. Es la
-    ley de que dentro del mapa no hay texto.
+10. **En el mundo no hay barras de progreso, pero el progreso se ve.** El mapa dibuja **obra**: el
+    solar barrido, una grúa al lado, el edificio llenándose de abajo arriba y el **anillo ámbar** con
+    lo que lleva hecho — el mismo de una obra de conquista. El número («listo en 2 m 30 s») vive en
+    el panel, que es la ley de que dentro del mapa no hay texto. Aquí hubo un andamio dibujado a
+    mano, y se fue: la grúa ya existía y lo contaba mejor.
 
 ### 5.3 La tabla
 
-Tiempos planos por edificio, porque los edificios de recursos no suben de nivel.
+Nivel 1, en segundos. Los tres tramos son deliberados.
 
 | edificio | tiempo | por qué |
 | --- | --- | --- |
-| Placa solar | 1 min | la primera cosa que construye cualquiera; tiene que ser inmediata |
-| Pozo | 5 min | dentro de la primera sesión, sin pensar |
-| Huerto | 15 min | el primer «voy a hacer otra cosa mientras» |
-| Almacén | 45 min | |
-| Banco | 60 min | el objetivo del arranque: se pone y se vuelve |
-| Grúa | 2 h | |
-| Arsenal | 3 h | |
-| Búnker | 3 h | |
-| Depuradora | 3 h | |
-| Torre de vigía | 4 h | |
-| Silo de cargas | 5 h | |
-| Batería de sitio | 6 h | la inversión más grande del mapa |
-| **Taller, subir un nivel** | **8 min × 1,22^(nivel−1)** | ver abajo |
+| Placa solar | 15 s | la primera cosa que construye cualquiera; casi un clic |
+| Fábrica de piezas | 45 s | lo que dura una conquista de la apertura |
+| Planta de refrigerante | 60 s | |
+| Fábrica de explosivos · Taller óptico | 75 s · 90 s | |
+| Planta hidráulica · Forja de remaches | 105 s · 120 s | |
+| Almacén | 90 s | |
+| Banco | 2 m 30 s | el objetivo del arranque, y todavía dentro de la sesión |
+| Grúa | 2 min | la que da la segunda cuadrilla: no puede ser la espera más larga |
+| Recolector | 2 min | |
+| Búnker · Depuradora | 2 m 30 s | |
+| Arsenal · Cochera · Torre de vigía | 3 min | |
+| Silo de cargas | 3 m 30 s | |
+| Batería de sitio | 4 min | la inversión más grande del mapa, y el techo del reloj |
+| **Taller, subir un nivel** | **60 s × 1,22^(nivel−1)** | ver abajo |
+
+Los tramos: **la economía se levanta en lo que dura una conquista**, los talleres cuestan un poco
+más porque son ejército, y el apoyo que cambia *lo que puedes hacer* —bombardear, ver lejos, guardar
+cargas— es lo más caro sin salirse de los cuatro minutos. Nada en este juego cuesta más de cuatro
+minutos de obra a nivel 1, y ése es el número que hay que defender: en cuanto uno se salga, la capa
+lenta vuelve a pedir que te vayas.
 
 ### 5.4 Los talleres, y por qué su curva es más suave que su precio
 
-`8 min × 1,22^(n−1)`: nivel 2 unos 10 minutos, nivel 5 unos 18, nivel 10 unos 48, nivel 15 unas 2 h,
-nivel 20 unas 6 h. Del 1 al 20, unas **32 horas de obra** por chasis.
+`60 s × 1,22^(n−1)`: nivel 2 son 73 segundos, nivel 5 dos minutos y pico, nivel 10 seis minutos,
+nivel 15 dieciséis, nivel 20 tres cuartos de hora. Del 1 al 20, unas **tres horas de obra** por
+chasis — repartidas en veinte decisiones, no en una espera.
 
-Lo interesante es la comparación con el dinero. El coste sube 1,35 por nivel y el tiempo 1,22, así
-que las dos curvas se reparten la partida sin pisarse:
+Lo interesante es la comparación con el dinero, y no ha cambiado al bajar la escala. El coste sube
+1,35 por nivel y el tiempo 1,22, así que las dos curvas se reparten la partida sin pisarse:
 
 - **Al principio manda el reloj.** El dinero para el nivel 3 lo tienes antes de que la cuadrilla se
-  libere. Lo que te falta es tiempo.
-- **Al final manda el dinero.** 1,35 se despega de cualquier ingreso que puedas montar, así que las
-  seis horas del nivel 20 son lo de menos: el problema es juntar la cifra.
+  libere. Lo que te falta es tiempo — ahora medido en minutos, que es tiempo que se espera jugando.
+- **Al final manda el dinero.** 1,35 se despega de cualquier ingreso que puedas montar, así que los
+  tres cuartos de hora del nivel 20 son lo de menos: el problema es juntar la cifra.
 
 Eso es exactamente lo que el diseño quiere —«el grindeo de dinero que el diseño quiere que duela»—
 y significa que el tiempo de obra no duplica un freno que ya existía: cubre el tramo que el dinero
 no frenaba.
 
-### 5.5 Las primeras tres horas
+### 5.5 La primera media hora
 
-Con una cuadrilla, y suponiendo que el jugador entra, juega y se va:
+Con una cuadrilla, y suponiendo que el jugador entra, juega y se va. La apertura además va con prisa
+—las obras de conquista se dividen por doce y construir es instantáneo mientras falte un eslabón de
+la cadena, ver `docs/la-brigada.md`— así que el tutorial cabe en minuto y medio:
 
 | momento | qué pasa |
 | --- | --- |
-| 0:00 | Trípode dentro del muro, subvención corriendo. Se asedia una celda del anillo 1 y se gana: primer botín. |
-| 0:01 | Placa solar (1 min). Mientras cura, se asedia otra celda. |
-| 0:06 | Pozo listo. Ya hay margen para un huerto. |
-| 0:21 | Huerto listo. Con eso hay caudal para sostener el primer banco. |
-| 0:21 | **Se lanza el banco (60 min).** La cuadrilla queda ocupada una hora: es la primera vez que el juego dice «vete a hacer algo». Y lo que hay que hacer es asediar. |
-| 1:21 | Banco en marcha. Se recolecta a mano, en su celda. Con lo del banco y los botines, primer nivel de taller. |
-| 1:30 | **Subir el Trípode a 2 (10 min).** Segunda vez que la cuadrilla decide: taller o segundo banco. |
-| 3:00 | Dos bancos o un taller de nivel 3, cuatro o cinco celdas conquistadas, y la sensación correcta: la frontera se ha puesto cara y hay que volver mañana. |
+| 0:00 | Trípode dentro del muro. Se abre la obra de una celda del anillo 1 y se toma: primer botín. |
+| 0:02 | La cadena entera, al momento: placa y banco, una por celda tomada. |
+| 0:03 | El taller a serie 2, también al momento. **Aquí acaba el tour y empieza el juego.** |
+| 0:10 | Cuatro o cinco celdas más, ya sin prisa: cada una es una obra de minutos con la brigada dentro. Un segundo banco (2 m 30 s) o el taller a serie 3 (1 m 30 s): **la cuadrilla decide**, que es la tensión que esta sección viene a comprar. |
+| 0:30 | La frontera se ha puesto cara —la defensa sube un 25 % por anillo— y lo que falta ya no es reloj: es una máquina que no tienes. A por ella. |
 
-La primera sesión termina **con algo cociéndose**, que es el único requisito real de un juego con
-reloj.
+Lo que ha cambiado con la escala nueva: la sesión ya no termina «con algo cociéndose» porque el
+jugador se tenga que ir, sino porque **el mapa le pide un chasis que no tiene**. El freno pasó de
+ser el reloj a ser el contenido, que es donde tiene que estar.
 
 ### 5.6 Dos riesgos, y qué hacer si aparecen
 
 **«Tengo veinte celdas vacías y una cuadrilla».** El atasco. Los frenos ya están puestos —los
 edificios baratos tardan minutos, las grúas se pueden comprar— pero si en la medición sale que el
 jugador acumula solares pendientes durante horas, la palanca correcta **no** es acelerar la
-cuadrilla: es que los edificios triviales (solar, pozo) no la ocupen. Un solar de un minuto no está
+cuadrilla: es que los edificios triviales (una placa) no la ocupen. Un solar de quince segundos no está
 compitiendo con nada; que la cuadrilla se reserve para lo que sí decide.
 
 **«La expansión se convierte en una imprenta».** Si conquistar veinte celdas y llenarlas de bancos
@@ -496,6 +530,16 @@ de verdad no puede mudarse gratis es una batería, porque moverla mientras bomba
 dirección — y eso lo arregla que la supresión se cuente desde que se apuntó. Mover una batería
 cuesta las cuatro horas de bombardeo, que es un precio más caro y mejor contado que un temporizador.
 
+Y lo único que **no** se muda es un taller con su autómata **plantado en un tablero de asedio**: la
+máquina está de pie en una casilla de otra pantalla y el edificio del que salió no puede desaparecer
+debajo. Una máquina trabajando en una **obra** no lo impide, y durante un tiempo sí lo hacía por una
+regla copiada del asedio: se comprobaba con `at_front` —cierto en cuanto hay una plaza fuera— y el
+taller del Zumbador, con su única plaza en una obra, era inamovible. Y en el mapa no había ni aro
+ni mensaje: la pulsación larga no levantaba nada, que es lo que se lee como un juego roto. En el
+modelo de obras la regla no dice nada — una obra no es un tablero y **la brigada guarda la máquina,
+no sus coordenadas** — así que el taller se muda, la obra sigue avanzando, y la máquina volverá a un
+taller que está en otro sitio.
+
 **El tope del remache dejó de ser una constante.** Con el búnker, un asedio empieza con 125 de
 terreno y no 100. La Remachadora recosía «hasta `GAME_SIEGE_CONTROL`», así que con búnker había 25
 puntos que se podían perder y no recuperar nunca. Ahora el asedio guarda el techo con el que empezó
@@ -535,3 +579,508 @@ hechos.
 5. **Torre de vigía.** Necesita trabajo de niebla y de mapa, más que de reglas.
 6. **Silo de cargas.** El último: es el que toca la interfaz del asedio y la re-simulación, y es el
    único que se puede quedar fuera sin que nada cojee.
+
+---
+
+## 8. La escalera de los productores
+
+*Añadido después, y es el cambio de economía más grande desde que los recursos pasaron a ser
+caudal. La razón de que esté en este documento y no en otro: nació de una queja sobre el dinero y se
+resolvió con `max_level`, que es una propiedad de un edificio.*
+
+### La queja, y lo que la medición encontró detrás
+
+«A mínimo que juegas un rato, te sobra el dinero.» Era verdad, y la causa no era el botín.
+
+El ingreso de esta economía es exponencial en el anillo: cada celda paga
+`defensa · GAME_CONQUEST_LOOT`, y la defensa crece un 25 % por anillo. Contra eso, **todo** lo que
+se podía comprar era:
+
+| lo que se compra | monedas |
+| --- | --- |
+| uno de cada edificio | 19.750 |
+| la escalera entera de un taller | 518.507 |
+| y nada más — `max_level = 1` en los trece que no son taller | — |
+
+Con lo que entra al lado, para un jugador que toma una décima parte del disco que domina:
+
+| nivel | anillo | entra | puede gastar | de sobra |
+| --- | --- | --- | --- | --- |
+| 5 | 12 | 76.083 | 58.510 | ×1,3 |
+| 10 | 19 | 672.801 | 77.256 | ×8,7 |
+| 15 | 25 | 3.613.444 | 161.318 | ×22,4 |
+| 20 | 31 | 17.606.463 | 538.257 | ×32,7 |
+
+Y un dato que remata el diagnóstico: la **batería**, el edificio más caro del juego, cuesta 4.000
+monedas. Una sola celda del anillo 13 paga 27.745. El sumidero más grande de la colonia costaba una
+séptima parte de un asedio.
+
+Nada de esto estaba en ninguna tabla, y eso es la otra mitad de la lección. `balance.wallet_time`
+—la única cifra de dinero que el informe enseñaba— **cuenta solo los bancos**, así que el informe
+decía «treinta y nueve horas para pagar el nivel 20» mientras en la partida lo pagaba una celda. Una
+herramienta de medida a la que le falta la entrada dominante no mide de menos: mide otro juego. Se
+arregló añadiendo `balance.loot_at` y la columna de al lado, para que la tabla enseñe siempre las dos
+caras.
+
+### La forma del arreglo: dos curvas, no una
+
+Los cuatro productores suben hasta el nivel 10. Lo que lo hace un sumidero y no un cambio de moneda
+es que **el precio y la salida dejan de ser la misma curva**:
+
+| | crece | de dónde sale |
+| --- | --- | --- |
+| precio de la subida | ×1,8 por nivel | `level_growth` |
+| producción y silo | ×1,75 por nivel | `output_growth` |
+| consumo | ×1,25 por nivel | `upkeep_growth` |
+
+Con eso, cada gota de producción nueva cuesta `1,8 / 1,75 = 1,029` veces lo que costó la anterior, y
+×1,25 de punta a punta. El último nivel multiplica la producción por 154 y cuesta 111 veces el
+primero.
+
+**Estas tres cifras se recalibraron**, y la sección 13 cuenta la medición: con `1,6 / 1,4` el precio
+de cada gota subía un 14,3 % por peldaño —×2,9 de punta a punta— y con eso subir un productor no era
+una decisión, era una trampa que empeoraba con la altura. Ahora el precio sigue ganando a la salida,
+pero por un 2,9 % en vez de por un 14,3 %.
+
+Tres decisiones dentro de esa forma:
+
+1. **El consumo crece más despacio que la salida, y ahí está la razón de subir.** Aquí decía lo
+   contrario —consumo y salida a la misma curva, «para que subir no fuera estrictamente mejor que
+   extenderse»— y el argumento estaba del revés. Ver la sección 11: medido, subir un productor era
+   *estrictamente peor*, y nadie lo hacía nunca.
+2. **Techo en 10.** Con 15 la escalera absorbe de sobra, pero el último nivel multiplica la
+   producción por 111: una placa alimentando la colonia entera borra la razón de conquistar para
+   producir. Con 8 se queda corta justo al final (×1,67 en el nivel 20).
+3. **Conquistar sigue siendo el camino barato.** Subir una placa al tope cuesta 39.966 monedas;
+   poner las 154 placas que producen lo mismo cuesta 18.472. El dinero no compra producción: compra
+   **producción sin más terreno**. Es el doble de caro, no cinco veces — ver la sección 13.
+
+Después:
+
+| nivel | anillo | entra | escalera de esa colonia | de sobra |
+| --- | --- | --- | --- | --- |
+| 5 | 12 | 74.796 | 4.313.111 | ×0,02 |
+| 10 | 19 | 660.412 | 10.507.891 | ×0,06 |
+| 15 | 25 | 3.609.497 | 18.003.194 | ×0,20 |
+| 20 | 31 | 17.290.505 | 27.712.807 | ×0,62 |
+
+### Lo que no sube de nivel, y no es pereza
+
+Los nueve de apoyo se quedan en uno. Sus números no son calibración suelta: cada uno tiene su
+invariante escrito al lado en `support.py`, y una escalera rompería justo eso.
+
+| edificio | por qué no |
+| --- | --- |
+| Batería | `BATTERY_CEILING = 0,20` es **un anillo exacto** (1 / 1,25 = 0,8). Dos anillos mueven la frontera, y la frontera es el juego. |
+| Arsenal | Con presupuesto de sobra se llena el tablero y la colocación deja de ser una decisión. Ver `levels.siege_funds`. |
+| Silo de cargas | Una carga por asedio es un momento; una cada dos oleadas es una torreta más. |
+| Cochera | Medido: las seis puestas mueven la frontera del 52 al 53. Escalarlo amenaza el borde del sector. |
+| Grúa | La cuadrilla única **es** el reloj de la colonia. Comprar cuadrillas es comprar el ritmo del juego. |
+| Búnker, depuradora, almacén | Aflojan la reja del caudal o el margen del asedio, que es mover la frontera por otro camino. |
+| Torre de vigía | Solo da información, así que escalarla sería inofensiva — pero uno que sube y ocho que no es peor de explicar que nueve que no. |
+
+### El sumidero que queda abierto, y el que no se hizo
+
+**Sí:** `rush_price`. Se mide contra `cost_at(level)`, así que abrir la escalera lo enciende solo:
+apurar el último nivel de un banco cuesta 185.544 monedas. Y es el único sumidero que **no** está
+limitado por la cuadrilla, que es lo que importa — la escalera da al dinero un destino, pero el
+ritmo al que se puede gastar lo sigue marcando que la cuadrilla es una. Apurar es literalmente
+comprar cuadrilla.
+
+**No:** pagar el asedio con la cartera en lugar de con `siege_funds`. Se propuso y se descartó, con
+un argumento que se sostiene: con la cartera llena plantas todo al principio de la primera oleada y
+ya no hay nada que decidir. El presupuesto por asedio existe justo para que la colocación se dosifique.
+Si algún día se retoma, tendría que ser con un tope **por oleada** y no por asedio — y entonces la
+pregunta es qué añade eso sobre `siege_funds`, que ya es exactamente ese tope.
+
+---
+
+## 9. Los hallazgos y sus jefes
+
+*El recolector, la grúa y la vigía dejaron de comprarse, y todo lo enterrado pasó a estar guardado.*
+
+### Lo que se entierra, y por qué la grúa es la que importa
+
+| lo que hay | anillos | cuántos |
+| --- | --- | --- |
+| Nevera, Oruga, Zumbador, Rodillo, Remachadora | 3-5, 6-8, 10-12, 14-16, 19-21 | uno de cada |
+| Recolector | 4-6 | uno |
+| Grúa | 2-6 y 13-17 | tres |
+| Torre de vigía | 6-10 y 16-19 | tres |
+
+La grúa era el edificio que se **compraba** para aflojar el reloj de la obra. Comprar cuadrillas con
+dinero es comprar el ritmo del juego, y el ritmo sostiene la mitad de las decisiones de la colonia;
+ahora una cuadrilla más cuesta un asedio en una celda concreta, que es la moneda con la que se paga
+todo lo demás. Las tres están escalonadas para que el reloj se afloje por peldaños.
+
+El recolector cobra todos los bancos de golpe, o sea que deshace a propósito la regla de «cobrar es
+ir al banco». No es un cambio de opinión: la comodidad **se gana**. El juego enseña la regla durante
+las primeras horas y luego, en el anillo cinco, te deja comprar la excepción con un asedio.
+
+Cuáles están enterradas no se guarda en ninguna columna: sale de `GAME_CACHE_BANDS`, vía
+`terrain.buried_keys()`. Añadir una banda es lo único que hace falta para que algo salga del menú.
+
+### El bug que hubo que matar primero
+
+Con **un** hallazgo por banda, sortear una celda bastaba. Con varios y con bandas que se solapan, dos
+pueden caer en la misma celda — y entonces uno de los dos **deja de existir en esa partida**.
+Silencioso, y distinto en cada semilla: el peor bug posible de un mapa determinista. `terrain.cache_map`
+reparte todo de una vez y empuja un hallazgo a la celda de al lado si la suya está ocupada, así que
+el problema desaparece por construcción y las bandas ya pueden solaparse — que es lo que permitió
+poner el recolector *al lado* del segundo chasis en vez de en el primer hueco de anillos que quedara.
+
+### El jefe: dos cosas, y ninguna es la defensa
+
+La ley de `plan_waves` es que **la cifra de la celda es la única medida de dificultad y es honesta**:
+las castas reparten la misma bolsa de vida de otra forma. Eso descarta el reflejo obvio —doblarle la
+defensa a una celda guardada— por dos razones: no crea un jefe, crea una celda tres anillos más
+lejos; y podría dejar un chasis fuera de alcance, que es el fallo que la prueba de bandas vigila.
+
+Así que un jefe cambia la **forma** y no el tamaño:
+
+**1 · La Guardia.** Una guarnición nueva cuya tercera oleada lleva una **reina**: `health` 12 contra
+el 1 del miliciano, así que por cómo `plan_waves` reparte los pesos se lleva el **70 %** de la oleada
+en un cuerpo. Y como la bolsa es una proporción, la forma se conserva a cualquier escala — en el
+anillo 5 sale una reina, en el 20 salen seis. Lenta (más que el bruto) como contrapeso, y con drenaje
+4: colarse una reina no es perder terreno, es perder la celda. Verificado: la vida total de cada
+oleada es idéntica a la de una celda normal, al decimal.
+
+**2 · La Bóveda.** Una cuarta arena que **no entra en el sorteo**: se asigna. Tres brechas, y la roca
+forra los corredores de dos en dos, así que el hueco más cercano al camino está a **3** y no a 2 —
+que es lo que de verdad decide un tablero desde que el alcance es circular, porque la cuerda que un
+círculo mete sobre un pasillo cae rapidísimo con la distancia.
+
+```
+  cobertura de los quince mejores huecos, con alcance 4
+  Serpiente      215      ruta 36   1 brecha
+  Pinzas         116      ruta 21   2 brechas
+  Bóveda         111      ruta 21   3 brechas
+  Desfiladero    105      ruta 13   1 brecha
+```
+
+### El muro que el banco de pruebas cazó
+
+La primera Bóveda no tenía alcobas: todo a distancia 3 o más, `top15` = 88. Con `manage.py balance
+--guarded`, la frontera de una celda guardada se quedaba **clavada en el anillo 9 durante los niveles
+5 al 9** y luego saltaba siete de golpe. Cuatro niveles que el jugador paga y no nota, delante de un
+jefe.
+
+Seis alcobas a distancia 2 lo arreglan, y por la razón buena: son **pocas**, así que un ejército
+pequeño encuentra dónde agarrarse y uno grande no puede aprovecharlas más de seis veces. Es la
+estructura de la galería fina de La Serpiente — la primera decisión del tablero es quién se lleva las
+buenas.
+
+Después, la frontera sube sin mesetas y el jefe cuesta dos o tres anillos:
+
+```
+ nivel   normal   guardada        nivel   normal   guardada
+     3        7          5           10       19         17
+     4        9          7           12       21         21
+     5       12         10           15       25         25
+     8       14         13           20       31         31
+```
+
+Y ningún hallazgo queda inalcanzable — lo más caro es el zumbador, que pasa de nivel 5 a nivel 8:
+
+```
+  lo que hay      anillos   nivel con jefe   sin jefe
+  cryo                3-5                3          2
+  recolector          4-6                4          2
+  grua                2-6                4          2
+  mortero             6-8                5          4
+  vigia              6-10                5          5
+  zumbador          10-12                8          5
+  grua              13-17               10         10
+  rodillo           14-16               10         10
+  vigia             16-19               12         10
+  remachadora       19-21               12         12
+```
+
+### De paso: las castas se ven
+
+`drawAttacker` pintaba a **todos** los bichos como milicia, con un comentario que decía «el tipo
+llegará en el frame cuando exista la plantilla de mobs». La plantilla existía desde cinco castas
+antes, y el padrón de la oleada ya mandaba `caste` por bicho: el cliente no lo leía. Al encender la
+reina se encendieron las seis siluetas de golpe — saltadores, tanques y escupidores incluidos.
+
+---
+
+## 10. La escalera de los componentes
+
+**La economía dejó de ser una cadena y pasó a ser una escalera.** Es el cambio más grande que ha
+tenido este documento, así que empieza por lo que había:
+
+> Un pozo regaba un huerto que alimentaba un banco.
+
+Tres eslabones cuyo único final era dinero. El orden estaba forzado por el propio consumo, así que
+siempre se construían los tres y siempre en el mismo orden: **cero decisiones**. Y a partir de ahí
+el agua y la comida no volvían a significar nada — dos recursos, dos edificios y dos columnas del
+HUD para decir «tienes un banco».
+
+### La regla nueva
+
+Cada chasis tiene **su componente y su fábrica** (`GAME_COMPONENT_LADDER`), y el taller de un chasis
+consume el suyo **y los de todos los anteriores**:
+
+| chasis | componente | fábrica | se abre |
+| --- | --- | --- | --- |
+| Trípode | piezas | Fábrica de piezas | de salida (es el chasis de aterrizaje) |
+| Nevera | refrigerante | Planta de refrigerante | al desenterrar la Nevera |
+| Oruga | explosivos | Fábrica de explosivos | al desenterrar la Oruga |
+| Zumbador | ópticas | Taller óptico | al desenterrar el Zumbador |
+| Rodillo | hidráulica | Planta hidráulica | al desenterrar el Rodillo |
+| Remachadora | remaches | Forja de remaches | al desenterrar la Remachadora |
+
+La electricidad se queda como estaba: la consume todo. Y el **banco** solo consume electricidad, que
+es lo que deja la apertura en dos celdas — placa y banco— y el tutorial en dos conquistas.
+
+Tres consecuencias, y las tres son el juego:
+
+1. **Subir un taller es ampliar su fábrica.** El consumo sube 1,35 por serie y la producción de una
+   fábrica 1,4 por nivel, así que la respuesta a «no me llega el refrigerante» es siempre una obra,
+   nunca una espera. Es la decisión que se repite toda la partida: otro banco, o la fábrica que deja
+   subir el taller.
+2. **Una máquina profunda pide la cadena entera en pie.** Una Remachadora consume los seis
+   componentes, así que tenerla no es una compra: es un estado de la colonia. Y como cada fábrica
+   ocupa una celda, **la escalera se paga en terreno**, que es la moneda con la que se paga todo lo
+   demás en este juego.
+3. **La fábrica llega con su máquina.** Ofrecer la planta de refrigerante antes de encontrar la
+   Nevera sería vender un edificio que no hace nada, y regalar media sorpresa del hallazgo. El
+   catálogo las enseña con candado —«sin descubrir»— porque una lista que solo enseña lo que ya
+   puedes hacer no cuenta el juego que queda por jugar.
+
+### El pañol del módulo
+
+Se aterriza con un Trípode montado, y el Trípode come piezas. Así que el módulo de aterrizaje trae
+**veinte piezas a la hora** (`GAME_ORIGIN_PARTS`), el mismo papel que hace `GAME_ORIGIN_POWER` con
+la electricidad: dan para el Trípode de serie 1, su serie 2 y su serie 3. La serie 4 ya pide una
+fábrica, y ahí está la primera decisión de verdad de la partida.
+
+Sin eso la colonia nacería en rojo y el último paso del tutorial —subir el taller— estaría cerrado
+desde el primer segundo. Lo fija
+`ComponentLadderTests.test_the_landing_colony_can_hold_its_own_tripod`.
+
+### Lo que se borró
+
+El pozo de hielo y el huerto salieron del catálogo con sus dos recursos. Las parcelas que tuvieran
+uno se quedaron **vacías** al migrar: dejar una fila apuntando a un plano borrado es peor que una
+parcela libre. Su arte —una torre de perforación con celosía y un invernadero abovedado, las dos
+piezas mejores del mapa— sigue en el historial de git, que es donde tiene que estar el arte de un
+edificio que ya no existe.
+
+### Y las seis fábricas son una familia
+
+Todo el arte de este juego sigue la regla de «silueta inconfundible». Las fábricas la rompen a
+propósito: son **la misma nave** —cubierta en diente de sierra, chimenea, pila de producto en la
+puerta— porque lo que hay que reconocer de un vistazo no es cuál de las seis es, es que **es una
+fábrica**. Son el edificio que se repite. Lo que las distingue es el color del componente, que es el
+mismo de la fila de recursos y de la chapa del oficio que lo consume: mirar la ciudad y mirar el HUD
+contestan la misma pregunta con el mismo color. Ver `render/factories.js`.
+
+---
+
+## 11. Por qué nadie subía un banco
+
+La sospecha llegó jugando: «siento que siempre tengo terreno de sobra y que subir de nivel cuesta
+más que conquistar, así que nunca lo haré». Se midió, y no era una sensación:
+
+```
+  poner otro banco          700 monedas por 720/h de renta   →   0,97 monedas por renta
+  subir uno a serie 2     1.440 monedas por 288/h más        →   5,0  monedas por renta
+  ... y a serie 8                                            →  12,7  monedas por renta
+  renta por unidad de luz, en TODOS los niveles              →  18,0  (idéntica)
+```
+
+Subir un productor era **estrictamente peor**: entre cinco y trece veces más caro por unidad de
+renta y *exactamente* igual de eficiente. Lo único que un nivel ahorraba era una parcela — y una
+parcela no cuesta dinero, conquistarla **paga**. Así que la respuesta correcta era siempre
+extenderse, y media escalera de los productores era decoración.
+
+La causa estaba en una línea de este documento que llevaba tiempo escrita al revés: «el consumo
+crece con la salida, no con el precio», con el razonamiento de que si creciera más despacio, subir
+sería estrictamente mejor que extenderse. El razonamiento olvidaba el precio. Con el coste
+creciendo 1,6 y la salida 1,4, subir ya era peor por moneda; hacer además que la eficiencia no
+mejorara lo dejaba sin ninguna ventaja.
+
+### El arreglo: el nivel compra eficiencia
+
+El consumo pasa a tener **su propia curva**, 1,25 (`upkeep_growth`), más despacio que la salida. Con
+eso:
+
+```
+  diez bancos de serie 1    7.200/h de renta   400/h de luz   ~17 celdas (10 bancos + 7 placas)
+  un banco de serie 8      36.191/h de renta   190/h de luz    ~2 celdas (1 banco + 1 placa)
+```
+
+La misma renta en **dos celdas en vez de diecisiete**, y bebiendo la mitad. Y el sumidero de dinero
+no se toca: el precio sigue creciendo más deprisa que la salida, así que extenderse **sigue siendo lo
+barato por moneda**. Ésa es la decisión, y ahora existe en los dos sentidos:
+
+* **rico en dinero y pobre en frontera** → subir; ahorra celdas y caudal;
+* **con frontera blanda delante** → extenderse; es más barato y encima el botín lo paga.
+
+Lo fija `test_expanding_is_cheaper_in_coins_and_dearer_in_land`, que comprueba **las dos caras a
+la vez**: si un día expandirse deja de ser lo barato en monedas, el sumidero desaparece; y si
+subir deja de ser lo barato en celdas, volvemos a tener una sola respuesta correcta.
+
+### Solo los productores
+
+Un taller es **único** —no hay «poner otro»— así que su escalera no compite con nada y su consumo
+creciente es justo lo que obliga a ampliar la fábrica de su componente. Los de apoyo tampoco la
+llevan: no producen nada que comparar. `upkeep_growth` nulo quiere decir «como la producción», que
+es lo que hacen todos los demás.
+
+---
+
+## 12. La auditoría del catálogo
+
+La sospecha, otra vez jugando: «muchas están deprecadas (depuradora? Rodillo? Búnker?)». Se auditó
+buscando en el código **quién lee cada número** de `support.py`, y el resultado fue más limpio de lo
+que parecía y peor en un sitio concreto:
+
+| edificio | quién lo lee | ¿vivo en el modo obra? |
+| --- | --- | --- |
+| Batería de sitio | `support.softened`, en `start_operation` | **sí** — ablanda la celda de una obra |
+| Torre de vigía | `WATCHTOWER_SIGHT`, la niebla del cliente | **sí** |
+| Grúa | `support.crews` | **sí** — cuadrillas |
+| Almacén | `support.capacity_factor` | **sí** — silo de los bancos pegados |
+| Depuradora | `support.upkeep_factor`, en `total_upkeep` | **sí** — consumo de los vecinos |
+| Recolector | cobra la colonia entera | **sí** |
+| Cochera | `support.garage_bonus` | **sí** — plazas |
+| **Búnker** | `support.siege_control` | **no** — solo lo llama `start_siege` |
+| **Arsenal** | `support.siege_funds_bonus` | **no** — solo `start_siege` |
+| **Silo de cargas** | `MAGAZINE_BLAST`, `charges_used` | **no** — solo la explosión de una oleada |
+
+Los tres últimos costaban entre 2.200 y 3.000 monedas, una celda y su caudal, y **no hacían
+absolutamente nada**. Eso es peor que una regla escondida: es un botón que no está conectado.
+
+No se borran, porque el tower defence vive detrás de `GAME_CONQUEST_MODE` y recuperarlo tiene que
+ser cambiar una variable de entorno y no arqueología. Lo que se hace es **no ofrecerlos**: el
+catálogo los esconde y la puerta de construir los rechaza mientras el modo sea `operations`
+(`support.SIEGE_ONLY`). Con el asedio encendido vuelven, y hay una prueba de cada mitad — porque
+una tienda que esconde algo y lo vende por la puerta de atrás es peor que la tienda de antes.
+
+Y de paso, **el catálogo solo enseña lo que ya se puede construir**. Las fábricas de la escalera
+salían con candado y la chapa «sin descubrir», con la idea de que el menú contara el juego que
+queda por jugar. El sitio para eso no era éste: el mapa ya dibuja las máquinas enterradas y el
+parque lleva el manifiesto del convoy —lo que falta, a cuántas celdas y en qué dirección—. Así que
+el catálogo se queda con su trabajo, que es contestar «¿qué puedo levantar ahora?», y media lista
+con candado es media lista que hay que saltarse cada vez.
+
+El Rodillo, por cierto, no estaba deprecado: es el chasis de la **consolidación**, que aparece a
+partir del anillo 13. Lo que pasaba es que su fase está lejos.
+
+
+## 13. Que el dinero deje de sobrar
+
+> «No sé si está balanceado el tema dinero, tengo la sensación de que creando unos cuantos bancos te
+> sobrará dinero en la partida.»
+
+Y sobra. Pero la causa no es que los bancos renten mucho: es que **no había nada que valiera la pena
+comprar con lo que rentan**. Medido, con los números de la sección 8 tal y como estaban:
+
+```
+  poner otro banco         700 monedas por    720/h de renta  →  se paga en  0,97 h
+  subir uno de 1 a 2     1.440 monedas por    288/h más       →  se paga en  5,00 h   ( 5,1x peor)
+  subir uno de 5 a 6     9.437 monedas por  1.106/h más       →  se paga en  8,53 h   ( 8,8x peor)
+  subir uno de 9 a 10   61.848 monedas por  4.250/h más       →  se paga en 14,55 h   (15,0x peor)
+```
+
+O sea: la escalera de los productores era una trampa **que además empeoraba con cada peldaño**. Un
+jugador que hace esa cuenta una vez no vuelve a subir un productor nunca, y a partir de ahí el dinero
+no tiene destino: se acumula. La sección 11 había arreglado la mitad —la eficiencia por caudal, que
+es real pero se nota poco— y había dejado intacta la mitad que se nota: la renta por moneda.
+
+### La forma del arreglo
+
+Que el precio siga ganando a la salida, pero **por poco**, y bajar el escalón de entrada:
+
+| | antes | ahora | por qué |
+| --- | --- | --- | --- |
+| producción | ×1,4 | ×1,75 | «que a cambio la ganancia de recursos sea superior» |
+| precio | ×1,6 | ×1,8 | «que el coste de subir sea algo más exponencial» |
+| consumo | ×1,18 | ×1,25 | un nivel sigue comprando eficiencia, pero no gratis |
+| primer ascenso | — | ×0,55 | es el peldaño que se compara con «pon otro» |
+
+La clave es la distancia entre las dos primeras: 1,8 contra 1,75 en vez de 1,6 contra 1,4. Con eso el
+tiempo en que un nivel se paga a sí mismo se queda **plano de arriba abajo**:
+
+```
+  poner otro banco         700 monedas por    720/h de renta  →  se paga en 0,97 h
+  subir uno de 1 a 2       900 monedas por    540/h más       →  se paga en 1,67 h  (1,7x)
+  subir uno de 5 a 6     9.448 monedas por  5.065/h más       →  se paga en 1,87 h  (1,9x)
+  subir uno de 9 a 10   99.180 monedas por 47.500/h más       →  se paga en 2,09 h  (2,1x)
+```
+
+Y las tres cosas que se pedían salen de esa tabla:
+
+* **Expandirse sigue siendo lo barato.** Un edificio nuevo se paga en una hora y un nivel en dos. La
+  celda no cuesta monedas —cuesta obra y terreno— así que conquistar sigue siendo el primer impulso,
+  que es lo que mantiene el juego en el mapa y no en el panel.
+* **Subir compensa.** Dos horas a cualquier altura, nunca una trampa. Y es lo único que crece sin
+  pedir terreno, que es exactamente lo que importa cuando la frontera está a diez anillos.
+* **El dinero no sobra.** El precio del siguiente nivel es siempre del orden de dos horas de la renta
+  que ese nivel da, así que siempre hay dónde meterlo mientras quede escalera — y hay ocho
+  productores con diez niveles cada uno, más los seis talleres con veinte.
+
+### Lo que no se toca, y por qué
+
+**Los talleres.** Un taller es único: su escalera no compite con «pon otro», así que el problema que
+esto arregla no existe ahí. Su precio (×1,6) y su curva de potencia (`power_growth`, ×1,2) son otra
+conversación, y la mide `manage.py balance` contra los anillos del sector.
+
+**El precio de construir.** Sigue siendo plano —700 monedas un banco, hoy y en el anillo cuarenta— y
+eso es deliberado: con la renta creciendo exponencial, un edificio nuevo se vuelve calderilla y lo
+que limita expandirse pasa a ser el terreno y las cuadrillas. Es el freno que queremos, porque es el
+que está en el mapa.
+
+Lo fijan tres pruebas, y las tres miden la *forma* y no las cifras:
+`test_the_price_outruns_the_output` (el precio gana, pero por poco),
+`test_expanding_is_cheaper_in_coins_and_dearer_in_land` (las dos caras, con el hueco estrecho a
+propósito) y `test_conquering_is_still_the_cheap_way_to_produce_more` (el doble, no cinco veces).
+
+## 14. La escalera, escrita
+
+> «Cuando selecciono un edificio (que se muestra la vista parcela y para subir de nivel y eso),
+> quiero que abajo se pinte una tabla con nivel, coste y producción.»
+
+Toda la sección 13 —el precio que crece más deprisa que la renta, el punto donde subir deja de pagar—
+estaba en el juego y **no estaba en la pantalla**. El panel decía dos filas: lo que el edificio hace
+hoy y lo que haría en el nivel siguiente. Con eso se contesta «¿doy el paso?», que es la decisión de
+un paso, y no se puede ni plantear la que de verdad da forma a una colonia: **¿hasta dónde subo
+esto?** Para eso hay que ver el precio del nivel 8 desde el nivel 3.
+
+Tres columnas —nivel, cuesta, produce— y las veinte filas de un taller entran en los 348 px del
+panel. Tres marcas: los niveles pagados atenuados (son historia, pero la forma de la curva solo se ve
+completa), el de ahora con un galón, y el siguiente con su precio en color, en ámbar si no llega.
+
+### Las dos decisiones de dónde vive el dato
+
+**Se calcula en el servidor** aunque la pantalla tiene las curvas a mano y elevarlas en JS habría
+sido más corto: la tabla y el botón de subir tienen que decir el mismo precio, y la única forma de
+garantizarlo es que salgan de la misma función (`cost_at`). Una tabla que promete 12.400 y un botón
+que cobra 13.100 es peor que no tener tabla. Lo fija
+`LevelTableTests.test_the_row_says_what_the_upgrade_charges`, que cruza la fila con lo que la cuenta
+pierde al subir de verdad.
+
+**Y llega por su propia puerta** (`blueprints/ladders/`), no con el catálogo de construir, porque el
+catálogo **esconde justo los edificios con la escalera más larga**: los talleres no se compran, se
+encuentran, y son los que llegan al nivel 20 — igual que la grúa, la vigía y el recolector, que están
+enterrados. Leyéndola de ahí, media docena de edificios se habrían quedado sin tabla. Es dato de
+referencia —no depende de la partida— así que se pide una vez al arrancar.
+
+### La tercera columna dice el juego que se está jugando
+
+En un taller no hay caudal, y el daño tampoco es la cifra: **en el modo obra un autómata no dispara,
+cava**. La columna es lo que rinde por segundo, la misma que dice la tarjeta de encima, y sale de la
+misma función (`operations.workYield`, que se extrajo del panel para eso). El daño solo aparece en el
+modo asedio, donde significa algo. De paso, eso arregló que las tablas del Zumbador y de la Nevera
+salieran con veinte ceros: un autómata de apoyo no tiene daño ninguno.
+
+### Y lo que la tabla enseñó de inmediato
+
+Un taller, escrito de arriba abajo, dice esto: de la serie 1 a la 20 el precio se multiplica por 390
+y lo que rinde su autómata, por 8,6 —porque el precio es geométrico (×1,35) y el rendimiento es
+**lineal** (+0,4 por serie)—. Es la conversación que la sección 13 dejó abierta a propósito para los
+talleres, y ahora está a la vista del jugador antes de gastar. Queda anotada aquí, sin tocar nada:
+medir la escalera del taller contra los anillos es lo que hace `manage.py balance`.

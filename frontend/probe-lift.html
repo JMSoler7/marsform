@@ -1,0 +1,190 @@
+<!doctype html>
+<!--
+  Sonda del gesto de mudanza.
+
+  `probe.html` pulsa botones; esto hace el gesto largo del mapa: mantener sobre un edificio hasta
+  que se levanta, mover al destino y soltar. Es la única forma de comprobar que un taller **con sus
+  cocheras** se levanta como un bloque y solo aterriza donde cabe — nada de eso sale en una captura,
+  y todo depende de un temporizador y de un cálculo de casillas.
+
+  Uso:  probe-lift.html?on=<query del arnés>&from=x,y&to=x,y[&hold]
+        probe-lift.html?go=<url con sesión>&mod=shift&at=x,y  (el juego de verdad)
+        probe-lift.html?on=<query>&ctrl=x,y;x,y     (Ctrl+clic: marcar celdas para la cola)
+        probe-lift.html?on=<query>&mod=shift&at=x,y (Mayús: proponer barrido · Alt: repartir)
+        probe-lift.html?on=<query>&drag=<clave>&at=x,y  (arrastrar una ficha: verde o rojo)
+  Sale: lo que el arnés recibió en `onRelocate`, o `null` si el destino no valía.
+
+  Ojo al leerlo desde la terminal: `grep -o` corta en la primera línea. Con `awk '/<pre/,/<\/pre>/'`
+  sale entero.
+-->
+<meta charset="utf-8">
+<title>sonda · mudanza</title>
+<pre id="out"></pre>
+<script>
+  const params = new URLSearchParams(location.search)
+  const TILE = 96              // BASE_TILE de MapCanvas, con el zoom a 1
+  const PRESS = 480            // PRESS_MS: lo que hay que mantener para levantar
+  const out = document.getElementById('out')
+  const log = (line) => { out.textContent += `${line}\n` }
+  window.onerror = (message) => log(`ERROR: ${message}`)
+
+  const frame = document.createElement('iframe')
+  frame.width = 1200
+  frame.height = 800
+  // `?go=<url>` apunta la sonda al **juego de verdad** en vez de al arnés: es la única forma de
+  // comprobar un gesto detrás del login, y donde se ve un fallo que el arnés no tiene.
+  frame.src = params.get('go') ?? `/mapcheck.html?${params.get('on') ?? ''}`
+  document.body.appendChild(frame)
+
+  const cell = (raw) => raw.split(',').map(Number)
+
+  frame.addEventListener('load', () => setTimeout(() => {
+    const canvas = frame.contentDocument.querySelector('canvas.map-canvas')
+    if (!canvas) { log('no hay lienzo'); return }
+    const box = canvas.getBoundingClientRect()
+    // La cámara arranca centrada en el origen, que el arnés pone en (0,0): el centro del lienzo
+    // *es* el centro de esa casilla, así que una celda cae a `TILE` por casilla de distancia.
+    const at = ([cx, cy]) => ({
+      clientX: box.left + box.width / 2 + cx * TILE,
+      clientY: box.top + box.height / 2 + cy * TILE,
+    })
+    const send = (type, point) => canvas.dispatchEvent(new frame.contentWindow.MouseEvent(type, {
+      bubbles: true, clientX: point.clientX, clientY: point.clientY,
+    }))
+
+    /*
+     * `?ctrl=x,y` hace un **Ctrl+clic** en esa casilla en vez del gesto de mudanza: es el gesto que
+     * marca celdas para abrirlas todas de una vez, y lo que se comprueba es que la barra de la cola
+     * aparezca. Un modificador no se puede fotografiar, así que hay que pulsarlo.
+     */
+    /*
+     * `?mod=shift|alt&at=x,y` pulsa esa casilla con el modificador puesto: Mayús propone un barrido
+     * y Alt reparte la brigada por el área. Los modificadores no se pueden fotografiar, así que hay
+     * que pulsarlos — y lo que se comprueba es que el arnés reciba el gesto.
+     */
+    /*
+     * `?drag=<clave>&at=x,y` simula **arrastrar una ficha del catálogo** por encima de esa casilla:
+     * es la única forma de fotografiar el verde y el rojo, porque el indicador vive en un `dragover`
+     * y un `dragover` no se puede provocar con el ratón de una captura.
+     */
+    if (params.has('drag')) {
+      const point = at(cell(params.get('at') ?? '2,0'))
+      const data = new frame.contentWindow.DataTransfer()
+      data.setData('text/plain', params.get('drag'))
+      data.setData(`application/x-marsform+${params.get('drag')}`, '1')
+      const event = new frame.contentWindow.DragEvent('dragover', {
+        bubbles: true, cancelable: true, clientX: point.clientX, clientY: point.clientY,
+      })
+      Object.defineProperty(event, 'dataTransfer', { value: data })
+      canvas.dispatchEvent(event)
+      setTimeout(() => log('arrastrando'), 200)
+      return
+    }
+
+    /*
+     * `?esc=x,y` pulsa esa casilla y luego **Escape**, y cuenta qué queda: es la única forma de
+     * comprobar la pila de Escape, porque una tecla no se puede fotografiar. Lo que se mira es lo
+     * que se ve: si el popup de la parcela sigue en pantalla y si la consola se ha contraído.
+     */
+    /*
+     * `?arma=<clave>&en=x,y;x,y` hace **Ctrl + clic en la ficha del catálogo** y luego un clic en
+     * cada casilla: es el gesto de plantar varios sin soltar la ficha. Lo que se comprueba aquí es
+     * que la ficha se queda marcada; que los edificios se levanten de verdad se mira en la base de
+     * datos después, que es el único sitio donde eso es un hecho.
+     */
+    if (params.has('arma')) {
+      const card = frame.contentDocument.querySelector(`[data-coach="build-${params.get('arma')}"]`)
+      if (!card) { log('no encuentro la ficha'); return }
+      card.dispatchEvent(new frame.contentWindow.MouseEvent('click', {
+        bubbles: true, ctrlKey: true,
+      }))
+      setTimeout(() => {
+        log(`en la mano: ${!!frame.contentDocument.querySelector('.build-card.is-armed')}`)
+        // `&mover=x,y` solo pasa el ratón por encima: es la foto del cuadrado verde bajo el cursor
+        // con la ficha en la mano, que sin un `mousemove` no existe.
+        if (params.has('mover')) { send('mousemove', at(cell(params.get('mover')))); return }
+        const cells = (params.get('en') ?? '').split(';').filter(Boolean)
+        cells.forEach((raw, i) => setTimeout(() => send('click', at(cell(raw))), 400 * (i + 1)))
+        setTimeout(() => {
+          log(`sigue en la mano: ${!!frame.contentDocument.querySelector('.build-card.is-armed')}`)
+        }, 400 * (cells.length + 1) + 600)
+      }, 300)
+      return
+    }
+
+    if (params.has('esc')) {
+      const point = at(cell(params.get('esc')))
+      send('click', point)
+      setTimeout(() => {
+        const before = {
+          popup: !!frame.contentDocument.querySelector('.parcel-pop'),
+          dock: !!frame.contentDocument.querySelector('.dock:not(.is-collapsed)'),
+        }
+        const times = Number(params.get('veces') ?? 1)
+        for (let i = 0; i < times; i++) {
+          frame.contentWindow.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown', {
+            key: 'Escape', bubbles: true, cancelable: true,
+          }))
+        }
+        setTimeout(() => {
+          const after = {
+            popup: !!frame.contentDocument.querySelector('.parcel-pop'),
+            dock: !!frame.contentDocument.querySelector('.dock:not(.is-collapsed)'),
+          }
+          log(`antes: popup=${before.popup} consola=${before.dock}`)
+          log(`después: popup=${after.popup} consola=${after.dock}`)
+        }, 250)
+      }, 400)
+      return
+    }
+
+    if (params.has('mod')) {
+      const point = at(cell(params.get('at') ?? '2,0'))
+      const mod = params.get('mod')
+      canvas.dispatchEvent(new frame.contentWindow.MouseEvent('click', {
+        bubbles: true,
+        clientX: point.clientX,
+        clientY: point.clientY,
+        shiftKey: mod === 'shift',
+        altKey: mod === 'alt',
+      }))
+      setTimeout(() => {
+        // En el arnés se lee el buzón; en el juego de verdad no hay buzón, así que se mira **lo que
+        // se ve**: que el diálogo esté y qué área dice.
+        const dialog = frame.contentDocument.querySelector('.sweep-dialog')
+        log(`pidió: ${JSON.stringify(frame.contentWindow.__sweep ?? null)}`)
+        log(`diálogo: ${dialog ? dialog.textContent.slice(0, 60) : 'NO SALE'}`)
+      }, 1200)
+      return
+    }
+
+    if (params.has('ctrl')) {
+      params.get('ctrl').split(';').forEach((raw) => {
+        const point = at(cell(raw))
+        canvas.dispatchEvent(new frame.contentWindow.MouseEvent('click', {
+          bubbles: true, clientX: point.clientX, clientY: point.clientY, ctrlKey: true,
+        }))
+      })
+      setTimeout(() => {
+        const plate = frame.contentDocument.querySelector('.mark-queue')
+        log(`cola: ${plate ? plate.textContent : 'NO SALE'}`)
+      }, 300)
+      return
+    }
+
+    const from = at(cell(params.get('from') ?? '0,2'))
+    const to = at(cell(params.get('to') ?? '0,6'))
+    send('mousedown', from)
+    setTimeout(() => {
+      log(`levantado: ${!!frame.contentDocument.querySelector('.map-canvas.is-lifting')}`)
+      send('mousemove', to)
+      // ?hold deja el edificio en el aire sobre el destino, para poder **fotografiar** el fantasma
+      // del bloque y la rejilla de agrimensor. Sin soltar no hay mudanza que apuntar.
+      if (params.has('hold')) { log('en el aire'); return }
+      send('mouseup', to)
+      setTimeout(() => {
+        log(`pidió: ${JSON.stringify(frame.contentWindow.__relocate ?? null)}`)
+      }, 300)
+    }, PRESS + 220)
+  }, 1200))
+</script>

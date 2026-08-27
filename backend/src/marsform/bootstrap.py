@@ -31,9 +31,13 @@ def find_landing_cell():
     registró, la celda de debajo del Núcleo estaba tomada, así que buscó y aterrizó en la de al lado
     — con su Trípode dentro, pegada a la ciudad del jugador.
 
-    **Este juego es de un jugador.** No hay una segunda colonia, así que no hay nada que buscar: se
-    aterriza debajo del Núcleo y ya está. Si esa celda estuviera ocupada, la colonia que la tiene es
-    la tuya y `landing_parcel` la usa; ver ahí.
+    **Este juego es de un jugador.** No hay una segunda colonia *en el mismo mundo*, así que no hay
+    nada que buscar: se aterriza debajo del Núcleo y ya está. Si esa celda estuviera ocupada, la
+    colonia que la tiene es la tuya y `landing_parcel` la usa; ver ahí.
+
+    Y con las tres ranuras de partida sigue siendo una sola casilla, porque cada partida tiene **su
+    planeta**: las tres aterrizan en su propio (0, 1) y ninguna ve el de las otras. Ver
+    `models.Parcel`.
     """
     origin_x, origin_y = settings.GAME_ORIGIN
     return origin_x, origin_y + 1
@@ -52,13 +56,12 @@ def landing_parcel(player):
         return owned.filter(level=0).first()
 
     x, y = find_landing_cell()
-    parcel, _ = Parcel.objects.get_or_create(x=x, y=y)
-    # Si esa celda ya tiene dueño, es de otra partida de este mismo servidor y no hay sitio: se
-    # devuelve nada en vez de irse a buscar por el mapa, que es lo que metió una colonia ajena en
-    # una partida de verdad. Un servidor de un jugador con dos cuentas es un servidor mal usado, y
-    # la respuesta correcta es no repartir terreno, no inventarle un rincón.
-    if parcel.owner_id is not None and parcel.owner_id != player.id:
-        return None
+    # **En el mundo de esta partida.** Aquí había una comprobación de «si esa celda ya tiene dueño,
+    # es de otra colonia y no hay sitio» — la cicatriz de un fallo real, una cuenta de prueba que
+    # aterrizó pegada a la ciudad de una partida de verdad. Ya no puede pasar: las celdas pertenecen
+    # a una partida (ver `models.Parcel`), así que la casilla de debajo del Núcleo de la ranura 2 no
+    # es la misma fila que la de la ranura 1, y las tres aterrizan en su propio planeta.
+    parcel, _ = Parcel.objects.get_or_create(game=player, x=x, y=y)
     return parcel
 
 

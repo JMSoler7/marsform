@@ -92,8 +92,17 @@ Casi todo lo escrito es geometría en funciones puras (`render/*.js`), que es la
 sobrevive a la migración; lo que habría que rehacer es el bucle y la caché de chunks.
 
 **Verificación:** `frontend/mapcheck.html` + `src/mapcheck.jsx` montan el mapa con props a
-mano, sin login. Se sirve solo del servidor de Vite y no entra en `vite build`. Admite
-`?placing` y `?fresh`.
+mano, sin login. Se sirve solo del servidor de Vite y no entra en `vite build`. Admite un
+puñado de interruptores por query — `?fresh`, `?obras`, `?apertura`, `?avance=0..1`, `?clock=N`,
+`?plazas`, `?tour=…`, `?tutorial=N`— para poder capturar un estado concreto sin jugar hasta él.
+
+Y al lado, `frontend/probe.html`: la **sonda de clic**. Carga el arnés en un iframe del mismo
+origen, pulsa el selector que se le diga y escribe lo que el panel acabó pidiendo. Existe porque hay
+una clase de fallo que una captura no ve —un manejador que pierde un argumento por el camino— y que
+se comió el botón «máx» de la brigada dos veces:
+
+    probe.html?on=apertura&plazas&sel=2,1&click=.brigade-max
+    → pidió: {"cell":{"x":2,"y":1},"soldier":1,"options":{"all":true}}
 
 ---
 
@@ -321,7 +330,8 @@ La rejilla aparece **solo cuando hace falta**, y desaparece sola:
 | --- | --- |
 | Arrastrando una carta de edificio | Rejilla de agrimensor en las celdas propias, resaltada la válida bajo el cursor. |
 | Pestaña de edificios abierta | Solo las celdas propias vacías, con brillo suave. |
-| Hover sobre celda libre en la frontera | Marco de objetivo. La dificultad, al pulsar. |
+| Hover sobre celda libre en la frontera | Marco de objetivo, del color de lo que costaría. |
+| Interruptor del mapa de calor | Cada celda libre teñida con lo que costaría, y su leyenda. |
 | Reposo | **Nada.** El mapa es paisaje. |
 
 Es exactamente lo que hace la referencia, y es lo que permite que el mismo mapa sea a la vez un
@@ -362,13 +372,18 @@ final de la partida. Ver `render/sector.js`.
 
 Un edificio a medio construir se dibuja **construyéndose**: se recorta el sprite por una línea
 horizontal que sube con el avance, así que a la mitad de la obra se ve la mitad de abajo del
-edificio y el resto es andamio. Es la ley de que dentro del mapa no hay interfaz — una barra de
-progreso flotando sobre el suelo diría lo mismo pero sería un widget — y la cifra exacta ya está en
-el panel.
+edificio.
 
-El andamio va con la madera de la colonia, no con el acero de los edificios: es algo que han puesto
-los colonos, no parte de lo que se está levantando. Y rebasa la celda por arriba **solo un poco**:
-la primera versión subía media celda más y se leía como una jaula alrededor del edificio.
+Al lado y por detrás hay una **grúa**, y es la misma grúa que el mapa dibuja cuando la colonia tiene
+una: a media escala, con su celosía y su palé colgando. Aquí había un andamio dibujado a mano para
+esto y nada más, y sobraba — una grúa es el dibujo universal de «esto se está construyendo», y
+reutilizar una silueta que el jugador ya conoce dice lo mismo con la mitad de trazos. La regla que
+sale de aquí vale para todo el arte de este juego: **antes de dibujar algo nuevo, mirar si ya hay
+algo que lo cuente**.
+
+Y el progreso se ve en el mapa: el **anillo ámbar** en el suelo, el mismo que lleva una obra de
+conquista. Es la ley de que dentro del mapa no hay interfaz — una barra flotando sobre el suelo
+diría lo mismo pero sería un widget — y la cifra exacta sigue estando en el panel.
 
 ### Las ocho siluetas nuevas
 
@@ -397,7 +412,16 @@ El suelo libre no es tierra de nadie: está **infestado**, y por eso hay que com
 cosas lo dicen, y hacen trabajos distintos:
 
 **Los bichos, en todas las celdas libres visibles.** Son lo que dice «esto está vivo» sin
-construir nada, y **no viven en su casilla**: vagan por el mundo. La celda es de dónde *salen* —
+construir nada, y **no viven en su casilla**: vagan por el mundo.
+
+Y son **pequeños y muchos**, en ese orden. Midieron 0,78 de celda (y por eso atravesaban el muro),
+luego 0,42, y 0,42 seguía siendo demasiado por un motivo que solo se ve con el mapa lleno: tres o
+cuatro en una celda se solapan hasta ser una mancha marrón, y una mancha marrón no se lee como una
+plaga — se lee como suelo sucio. Lo que tiene que dar miedo de la infestación es **cuántos hay**, y
+para contarlos hay que poder distinguirlos. A 0,3 caben cuatro sueltos por celda, así que la cifra
+por casilla subió con ellos: el planeta se lee como lo que es, mucha cosa pequeña.
+
+La celda es de dónde *salen* —
 es lo que permite repartir el presupuesto de sprites por casilla — pero no dónde están, así que
 los de celdas vecinas se mezclan y no hay dos animaciones idénticas encerradas en dos cuadros.
 
@@ -453,10 +477,38 @@ en cada celda de la frontera con la cifra exacta, y la placa en verde si el ejé
 podía aguantarla. Se ha ido, y por lo que dice la ley V: catorce placas legibles alrededor de la
 ciudad **sustituían** el dibujo en vez de acompañarlo, porque comparar dos números cuesta menos que
 juzgar dos siluetas. Ahora el mapa no lleva ninguna cifra y la dificultad sale al pulsar la celda,
-en el informe, y **en palabras** —fácil, media, difícil— medida contra el parque de ahora mismo. Eso
-además arregla lo que el número nunca hizo: la cifra pedía sabérselo de memoria para significar
-algo. El diagnóstico de accesibilidad se cumple igual, porque la palabra es el canal principal y el
-color solo la acompaña.
+en el informe. El diagnóstico de accesibilidad se cumple igual, porque el color nunca es el único
+canal: la palabra está en el panel y el candado del oficio que falta es una forma, no un tono.
+
+**Y una capa que se enciende: el mapa de calor.** La pregunta del mapa grande no es «¿cuánto aguanta
+esta celda?», es **«¿por dónde hay hueco?»** — y ésa no se contesta celda por celda. Con el
+interruptor puesto, cada celda libre visible se tiñe con lo que costaría tomarla **con la brigada de
+ahora**: verde menos de un minuto, ámbar un cuarto de hora, rojo mucho, y **apagada** la que pide un
+chasis que la colonia no tiene. Con su leyenda, porque una escala de color sin leyenda es un
+acertijo — y la leyenda dice además en qué unidad mide, que es la mitad de la información: no es
+«difícil», es «un cuarto de hora con lo que tienes».
+
+Tres decisiones dentro de eso:
+
+* **Apagada por defecto.** Una capa de lectura encendida siempre acaba siendo el mapa, y lo que este
+  juego pinta cuando nadie pregunta es el planeta.
+* **Debajo de todo lo que es un objeto** — bichos, edificios, muralla. Es una lectura *del terreno*:
+  si tapara a los bichos, dejaría de ser una capa y sería una pantalla aparte.
+* **Con el borde de cada celda marcado.** Sin él, dos celdas del mismo tramo son una losa y la capa
+  parece un fallo de iluminación en vez de una medida por casilla. Y los tonos van oscuros: un color
+  claro al 20 % no tiñe, **vela** — la primera versión blanqueaba el planeta entero.
+
+Lo que la capa no cuenta, a propósito: la prisa de la apertura (pintaría de verde medio mapa justo
+cuando el jugador está aprendiendo a leerlo), los contratiempos (trabajo que puede no ocurrir) y las
+máquinas que están en otro frente (lo que se pregunta es qué se puede empezar *ahora*). La
+aritmética y el porqué, en `game/heat.js`.
+
+De paso se fue el último resto del tower defence que quedaba en el mapa: el marco de la celda
+apuntada se pintaba con `difficultyBand`, que mide la defensa contra `siege.hold_per_power` — cuánto
+terreno aguanta tu ejército en un tablero. Con la conquista convertida en obras eso no dice nada, y
+el marco pintaba de verde celdas que la brigada no puede ni empezar. Ahora el marco usa el mismo
+calor que la capa, así que barrer la frontera con el ratón y encender el mapa cuentan lo mismo.
+`difficultyBand` sigue viva donde es verdad: en el panel del asedio.
 
 ### El daño se queda en el sitio
 
@@ -1381,6 +1433,188 @@ Un clic deposita. Pulsar la ficha que ya llevas la suelta — sin eso, elegir po
 plantarla en algún sitio para dejar de llevarla.
 
 ---
+
+## 10quater. Cuatro lecturas que el mapa no daba
+
+Cuatro cosas que el jugador tenía que adivinar mirando la ciudad, y lo que las contesta ahora. Las
+cuatro salen de la misma queja —«esto no se ve»— y las cuatro se resolvieron con la misma regla: si
+una cifra decide algo, tiene derecho a estar en el mundo; si no, vive en el panel.
+
+### La barra de la obra, horizontal y con el reloj
+
+Una obra —de edificio o de conquista— llevaba **un arco ámbar** pintado en el suelo, con el argumento
+de que una barra es interfaz y un anillo es una marca de agrimensor. El argumento era bueno y el arco
+no se leía: para saber si una obra va por la mitad o por tres cuartos hay que estimar un ángulo sobre
+una elipse en perspectiva, con las máquinas encima. Ahora es una **barra horizontal encima de la
+celda, con el tiempo que falta escrito** (`shapes.workBar`).
+
+Lo que justifica la cifra dentro del mundo es qué pregunta contesta: de una obra no se quiere saber
+la fracción, se quiere saber *si da tiempo a hacer otra cosa*. «3 m» contesta eso y un arco al 60 % no
+— y la chapa es la misma que ya lleva el contador de monedas de un banco, así que el mapa no aprende
+un lenguaje nuevo. Una obra parada la pinta en rojo y escribe «—»: parada no es lenta.
+
+### La norma del nivel: zócalo y galones
+
+> «Los upgrades de las placas solares no se ve muy bien en qué tramo están. De hecho me pasa en todos
+> los edificios. Deberíamos inventar alguna norma para que se vea desde el mapa.»
+
+Y no se veía por tres motivos a la vez: el edificio crecía un 4 % por nivel y solo hasta el 4; los
+galones se dibujaban a **tamaño fijo** —cinco píxeles— mientras la celda pasaba a medir 96; y eran del
+mismo hueso que todo lo demás. Tres motas de polvo debajo de la silueta.
+
+La norma nueva vale para **todos** los edificios y usa dos canales:
+
+* **El zócalo** dice el tramo con **masa**: una terraza de hormigón por tramo, apiladas. Un edificio
+  de tramo 4 está subido a una plataforma de cuatro escalones y se ve desde el otro lado del mapa sin
+  contar nada. Es diegético: quien sube una fábrica le levanta el firme.
+* **Los galones** lo dicen con **cuenta y color**, ya escalados a la celda, sobre el escalón de
+  abajo: hormigón, cobre, plata, oro y aleación. Es la lectura de cerca y el desempate, y cumple la
+  regla de accesibilidad — el color nunca es el único canal.
+
+El tramo es **relativo al techo de cada edificio** (`buildings.tierOf`): el nivel 1 es el tramo 1 y el
+nivel máximo el 5, y en medio se reparte a partes iguales. La primera versión repartía de cuatro en
+cuatro y era peor de lo que parece — un taller de serie 2, 3 o 4, o sea la primera hora entera, salía
+igual que uno recién puesto. Con el reparto relativo **la primera mejora ya se ve**, que es lo que se
+pedía. El nivel exacto sigue viviendo en el panel: eso es una cifra de formulario.
+
+### Las fábricas: más grandes, y el emblema en el portón
+
+Las seis fábricas son la misma nave a propósito (ver el bloque de `render/factories.js`), y lo que las
+distinguía era **el color de una puerta de doce píxeles**. Con seis colores en el mapa eso no es
+reconocer, es adivinar. Ahora la nave es un 17 % más grande, el portón es media fachada, y lleva **el
+emblema del componente pintado encima**, grande, en el color del producto sobre chapa oscura — el
+contraste más alto que tiene la paleta. Sigue sin ser interfaz: es pintura sobre una puerta, como el
+número en la de un almacén.
+
+### El foco: pulsar un recurso enciende quién lo produce
+
+La fila del HUD dice «te sobran 12 de piezas» y lo siguiente que uno quiere saber es *cuáles son mis
+fábricas de piezas*. Con cincuenta edificios en la ciudad, eso era pasar el ratón por todos. Ahora
+**cada pozo de la fila se pulsa** y los edificios que producen ese recurso se marcan con un aro de su
+color en el suelo (`overlay.spotlightRing`); volver a pulsarlo apaga.
+
+Tres decisiones: el aro va **en el suelo y sin cifra** —lo que se pregunta es *dónde*, y el *cuánto*
+está en el pozo que se acaba de pulsar—; va **debajo de todos los edificios**, porque si se pintara
+con cada uno el de delante taparía medio aro al de detrás; y el Núcleo se enciende con las monedas,
+porque la subvención también es dinero y se cobra pulsándolo igual que un banco.
+
+## 10quinquies. Dos pantallas de consulta
+
+Ninguna de las dos se juega: se abren, se miran y se cierran. Y las dos existen porque el mapa de
+jugar contesta muy bien una pregunta —«¿qué hago con esta celda?»— y muy mal las otras dos.
+
+### El sector entero, en pequeño
+
+> «Quiero un botón que abra un mapa y que me muestre el mapa entero en pequeño, para yo ver cómo voy
+> del juego.»
+
+El mapa de jugar viaja por ventanas porque el sector son 10.201 celdas a 96 píxeles. Esto es lo
+contrario: **todo, y ningún detalle**. Cinco píxeles por celda, cuatro colores —tu suelo, tus
+edificios, tus talleres, tus obras— más las arenas en rojo, los anillos cada diez y el Núcleo.
+
+Tres decisiones:
+
+* **Las arenas salen aunque no sean tuyas.** En un mapa de «cómo voy», la mitad de la respuesta es
+  «y ahora hacia dónde», y las arenas son los sitios a los que ir.
+* **Nada de niveles ni de caudales.** A cinco píxeles no se puede enseñar un nivel, y añadirlo sería
+  un plano que hay que aprender a leer para contestar una pregunta de un vistazo.
+* **Se pulsa y la cámara va.** Un mapa de situación que no lleva a ningún sitio obliga a buscar a
+  mano lo que acabas de ver.
+
+Y se ganó el sueldo el primer día: dibujado el sector entero, **los cofres salían en diagonales
+perfectas**. El hash de una celda es lineal en x y en y, así que su resto módulo catorce también lo
+es — invisible celda a celda, obvio en un plano. Es el mismo fallo que ya habían tenido los nidos de
+jefe y se arregla igual: rebotar el hash sobre sí mismo. Ver `terrain.has_chest`.
+
+### El inventario de edificaciones
+
+> «Que me muestre las que ya tengo / las totales, incluso aunque no haya construido nada (puedo tener
+> un 0/1). Así también sabré cuántas grúas, torres vigías, etc. hay en el juego.»
+
+El catálogo entero, con tres clases de denominador porque son tres cosas distintas: lo **enterrado**
+tiene un total de verdad —tres grúas, tres vigías— y al lado cuántas quedan sin desenterrar en esta
+partida; lo **único** es 0/1 por definición; y el resto no tiene tope, así que va la cifra sola.
+
+Vive detrás del interruptor de depuración porque puede que no se quede («no sé si es una feature que
+implementaré o no»), pero está escrita como una pantalla de jugar y no como un volcado: el día que se
+decida que es del juego, lo único que hay que mover es el botón.
+
+## 10sexies. Dos superficies, una tecla y una ficha en la mano
+
+La consola tenía cuatro pestañas y **un** sitio para contenido, y de ahí salían tres problemas que
+parecían tres y eran uno.
+
+### La celda se va a su ventana
+
+> «Cuando clicas a una celda ya no debería ser en el menú, sinó como un popup también a la derecha. El
+> menú será básicamente para la construcción.»
+
+Con una sola superficie, la celda y el catálogo se turnaban: abrir el catálogo tapaba la parcela que
+estabas mirando y volver a la parcela cerraba el catálogo — justo las dos cosas que hay que comparar
+para decidir qué construir. Ahora son dos objetos con dos trabajos: **la consola es de dónde salen
+los edificios** y **el popup es qué hay en esta casilla**.
+
+El popup se aparta de la consola con `--dock-w`, la misma variable que ya recolocaba los controles
+del mapa, así que las dos ventanas nunca se pisan y no hay nada que coordinar. Y no es modal: se
+puede pulsar otra celda con él abierto, que es lo normal.
+
+Al pulsar una celda ahora se abre **una de las dos, no las dos**: un solar tuyo abre el catálogo
+—porque su única pregunta es «¿qué pongo aquí?»— y cualquier otra celda abre su popup sin tocar la
+consola. Antes una sola función decidía «¿abro la consola?» para las cuatro clases de celda; pulsar
+suelo libre abría de par en par un menú de construcción que no tiene nada que ver con conquistar. Ver
+`selection.opensCatalogue` y `opensDetail`.
+
+### Tres secciones, deducidas del catálogo
+
+> «1 - Recursos (marcada por defecto): placas solares y bancos. 2 - Piezas: plantas y talleres.
+> 3 - Otros: cochera, almacén y todo lo demás.»
+
+Veintitantas fichas en una rejilla ordenada por el `order` del plano convertían «quiero otra placa»
+en un barrido visual. Las tres secciones son **las tres preguntas** con las que se abre este menú: lo
+que da lo que se gasta, la cadena de componentes, y lo que no produce nada y compra una regla.
+
+La sección de cada ficha **se deduce del plano** —qué clase es y qué produce— en vez de escribirse
+clave por clave: una lista a mano es una segunda copia del catálogo, y el día que aparezca la fábrica
+del séptimo componente saldría sin sección o no saldría. Ver `game/catalogue.js`.
+
+De paso salió a la luz que **dos fichas no comunicaban**: «no tengo ni idea de para qué sirve la
+depuradora ni la batería del sitio», dicho por el dueño del juego. Son las dos únicas edificaciones
+cuyo efecto no se ve en el mapa ni en un contador, y las dos lo contaban en su jerga — la batería
+todavía hablaba de bombardear «una celda enemiga», lenguaje de un tower defence que dejó de ser el
+modo por defecto hace cuarenta migraciones. Lo que hace de verdad es **acortar la obra**, porque la
+defensa de una celda *es* su trabajo. Ver `0053_la_depuradora_y_la_bateria_se_explican`.
+
+### Escape, en una pila
+
+> «La tecla escape debería funcionar en muchos contextos. Por ejemplo, si estoy en el mapa, debería
+> quitarme la selección de celda y contraer el menú.»
+
+Escape significa una sola cosa —«deshaz lo último que abrí»— y por eso no puede resolverlo cada
+pantalla por su cuenta: con el mapa, el diálogo del barrido y el mapamundi escuchando la tecla cada
+uno a su aire, una pulsación los cierra los tres. Lo que hace falta es un orden, y el orden ya
+existe: **el último que se abrió es el primero que se cierra**. Así que quien atiende Escape se
+apunta a una pila mientras está vivo y la tecla llama solo al último (`hooks/useEscape.js`). Nadie
+declara prioridades — que es el número que se queda desfasado en cuanto aparece una pantalla nueva.
+
+En el mapa, la capa de abajo va «primero los modos, luego lo que se ve»: apuntando una batería, con
+una ficha en la mano o con celdas marcadas, Escape deshace **eso** primero, porque es lo último que
+el jugador ha pedido. Cuando no queda ningún modo, la tecla hace las dos cosas de golpe —suelta la
+celda y cierra la consola—, porque es un solo gesto: «déjame ver el mapa».
+
+### La ficha que no se suelta
+
+> «Si al instalar un edificio se tiene apretado Ctrl, no se desmarque el edificio para poder instalar
+> más de uno.»
+
+Un arrastre no se puede continuar —el navegador lo da por terminado al soltar— así que lo que
+continúa es **el modo**: con Ctrl puesto al instalar, la ficha se queda en la mano, y a partir de ahí
+cada clic en el mapa levanta otro, con el cuadrado verde o rojo bajo el cursor para decir si cabe.
+Ocho placas solares pasan de ocho arrastres a un Ctrl y ocho clics.
+
+Tres gestos y ninguna tecla nueva que aprender: **Ctrl + clic** en la ficha la coge (y planta de paso
+si hay una parcela elegida), **clic** en el mapa planta otro, **Escape** o un clic en la ficha la
+suelta. Y un error del servidor no echa del modo a quien está plantando en fila: lo dice en la
+consola y la ficha sigue en la mano.
 
 ## 11. Decisiones abiertas
 

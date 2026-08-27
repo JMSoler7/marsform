@@ -23,7 +23,7 @@ export default function RegisterPage() {
     setSubmitting(true)
     try {
       await register(username, password)
-      navigate('/')
+      navigate('/partidas')
     } catch (e) {
       setError(e.response?.data?.error || 'No se pudo crear la cuenta')
     } finally {
