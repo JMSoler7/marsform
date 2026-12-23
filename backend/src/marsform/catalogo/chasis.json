@@ -1,0 +1,124 @@
+[
+  {
+    "key": "raso",
+    "name": "Trípode",
+    "icon": "🪖",
+    "description": "Tres patas, una torreta y una óptica. Dispara a lo más cercano a dos casillas y aguanta ahí lo que haga falta. Es la medida contra la que se leen los demás.",
+    "power": "2.00",
+    "role": "shooter",
+    "cadence": 1,
+    "splash": "0.0",
+    "reach": "3.0",
+    "power_growth": "1.200",
+    "milestones": {
+      "1": {"slots": 2},
+      "3": {"reach": "4", "slots": 3},
+      "10": {"targets": 2},
+      "12": {"reach": "5", "slots": 4},
+      "20": {"targets": 3}
+    },
+    "deploy_cost": "40.00",
+    "order": 10
+  },
+  {
+    "key": "cryo",
+    "name": "Nevera",
+    "icon": "",
+    "description": "La purga del circuito de refrigeración, sobre orugas. No hace daño: enfría lo que tiene a tiro y le dobla el tiempo de cruzar. Vale lo que deja matar a los demás.",
+    "power": "0.00",
+    "role": "freezer",
+    "cadence": 1,
+    "splash": "0.0",
+    "reach": "3.0",
+    "power_growth": "1.200",
+    "milestones": {
+      "4": {"reach": "4"},
+      "7": {"chill_factor": "3"},
+      "10": {"slots": 2},
+      "14": {"chill_ticks": 6},
+      "18": {"reach": "5"}
+    },
+    "deploy_cost": "55.00",
+    "order": 20
+  },
+  {
+    "key": "mortero",
+    "name": "Oruga",
+    "icon": "",
+    "description": "Un tren de rodaje con un tubo corto encima. Cada seis rondas revienta la casilla con más bichos y lo que tenga al lado. Arrasa hordas, raspa a un pesado solo.",
+    "power": "6.00",
+    "role": "mortar",
+    "cadence": 6,
+    "splash": "1.4",
+    "reach": "6.0",
+    "power_growth": "1.200",
+    "milestones": {
+      "4": {"cadence": 5},
+      "8": {"splash": "2.8"},
+      "11": {"slots": 2},
+      "15": {"cadence": 4},
+      "19": {"splash": "4.2"}
+    },
+    "deploy_cost": "85.00",
+    "order": 30
+  },
+  {
+    "key": "zumbador",
+    "name": "Zumbador",
+    "icon": "",
+    "description": "Dron de prospección con las ópticas al suelo. No pega: da una casilla más de alcance a todo lo tuyo que tenga en su radio. Ponlo donde se junten dos o tres.",
+    "power": "0.00",
+    "role": "scout",
+    "cadence": 1,
+    "splash": "0.0",
+    "reach": "4.0",
+    "power_growth": "1.200",
+    "milestones": {
+      "5": {"spot": 2},
+      "9": {"reach": "5"},
+      "13": {"slots": 2},
+      "17": {"reach": "6"}
+    },
+    "deploy_cost": "45.00",
+    "order": 40
+  },
+  {
+    "key": "rodillo",
+    "name": "Rodillo",
+    "icon": "",
+    "description": "Compactadora de obra. Alcance de una casilla, pero machaca todo lo que tiene pegado a la vez, y es el único que se planta en medio del camino: ahí pasan todos.",
+    "power": "9.00",
+    "role": "roller",
+    "cadence": 1,
+    "splash": "0.0",
+    "reach": "1.5",
+    "power_growth": "1.200",
+    "milestones": {
+      "6": {"reach": "2.5"},
+      "11": {"slots": 2},
+      "16": {"slots": 3}
+    },
+    "deploy_cost": "70.00",
+    "order": 50
+  },
+  {
+    "key": "remachadora",
+    "name": "Remachadora",
+    "icon": "",
+    "description": "Un brazo articulado que recose la cabeza de puente. Cada cuatro rondas devuelve algo del terreno que se está escapando, hasta donde estaba al empezar. No mata: alarga.",
+    "power": "4.50",
+    "role": "mender",
+    "cadence": 4,
+    "splash": "0.0",
+    "reach": "2.0",
+    "power_growth": "1.200",
+    "milestones": {
+      "5": {"cadence": 3},
+      "9": {"slots": 2},
+      "13": {"cadence": 2},
+      "17": {"slots": 3}
+    },
+    "deploy_cost": "55.00",
+    "order": 60
+  }
+]

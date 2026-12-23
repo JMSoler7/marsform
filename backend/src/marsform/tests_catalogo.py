@@ -1,0 +1,94 @@
+"""El catálogo en ficheros de datos: ver `catalogo/__init__.py`."""
+import json
+import shutil
+import tempfile
+from io import StringIO
+from pathlib import Path
+from unittest import mock
+
+from django.apps import apps
+from django.core.management import call_command
+from django.test import TestCase
+
+from . import catalogo
+from .apps import cargar_tras_migrar
+from .models import BuildingBlueprint, SoldierType
+
+
+def foto():
+    return (list(SoldierType.objects.order_by('pk').values()),
+            list(BuildingBlueprint.objects.order_by('pk').values()))
+
+
+class CatalogoTests(TestCase):
+
+    def setUp(self):
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.directorio = Path(temporal.name)
+        for nombre in (catalogo.CHASIS, catalogo.EDIFICIOS):
+            shutil.copy(catalogo.DIRECTORIO / nombre, self.directorio / nombre)
+
+    def editar(self, nombre, cambio):
+        ruta = self.directorio / nombre
+        filas = json.loads(ruta.read_text(encoding='utf-8'))
+        cambio({fila['key']: fila for fila in filas}, filas)
+        ruta.write_text(json.dumps(filas), encoding='utf-8')
+
+    def falla(self, mensaje):
+        """La carga falla diciendo `mensaje` y no deja nada a medias."""
+        antes = foto()
+        with self.assertRaisesMessage(catalogo.CatalogoError, mensaje):
+            catalogo.cargar(self.directorio)
+        self.assertEqual(foto(), antes)
+
+    def test_cargar_dos_veces_no_cambia_nada(self):
+        catalogo.cargar()
+        antes = foto()
+        call_command('cargar_catalogo', stdout=StringIO())
+        self.assertEqual(foto(), antes)
+
+    def test_un_edificio_nuevo_entra_sin_migracion(self):
+        def cambio(por_key, filas):
+            filas.append({**por_key['solar'], 'key': 'eolica', 'name': 'Aerogenerador'})
+
+        self.editar(catalogo.EDIFICIOS, cambio)
+        catalogo.cargar(self.directorio)
+        self.assertEqual(BuildingBlueprint.objects.get(key='eolica').name, 'Aerogenerador')
+
+    def test_el_fichero_manda_y_no_se_borra_lo_que_no_esta(self):
+        BuildingBlueprint.objects.filter(key='solar').update(name='Otra cosa')
+        self.editar(catalogo.EDIFICIOS,
+                    lambda por_key, filas: filas.remove(por_key['banco']))
+        catalogo.cargar(self.directorio)
+        self.assertEqual(BuildingBlueprint.objects.get(key='solar').name, 'Placa solar')
+        self.assertTrue(BuildingBlueprint.objects.filter(key='banco').exists())
+
+    def test_referencia_a_un_chasis_que_no_existe(self):
+        # El chasis cambia antes de llegar al error: tampoco eso puede quedarse.
+        self.editar(catalogo.CHASIS,
+                    lambda por_key, filas: por_key['raso'].update(name='Cuadrúpedo'))
+        self.editar(catalogo.EDIFICIOS,
+                    lambda por_key, filas: por_key['raso'].update(soldier_type='fantasma'))
+        self.falla('edificios.json, «raso»: el chasis «fantasma» no existe')
+
+    def test_dos_talleres_para_un_chasis(self):
+        self.editar(catalogo.EDIFICIOS,
+                    lambda por_key, filas: por_key['cryo'].update(soldier_type='raso'))
+        self.falla('el chasis «raso» ya lo levanta «raso»')
+
+    def test_campo_desconocido(self):
+        self.editar(catalogo.CHASIS,
+                    lambda por_key, filas: por_key['raso'].update(vida=10))
+        self.falla('chasis.json, «raso»: campo desconocido: vida')
+
+    def test_campo_que_falta(self):
+        self.editar(catalogo.EDIFICIOS,
+                    lambda por_key, filas: por_key['solar'].pop('base_rate'))
+        self.falla('edificios.json, «solar»: falta el campo: base_rate')
+
+    def test_con_el_esquema_a_medias_no_se_carga(self):
+        with mock.patch('marsform.apps.MigrationExecutor.migration_plan', return_value=['falta']), \
+                mock.patch.object(catalogo, 'cargar') as cargar:
+            cargar_tras_migrar(sender=apps.get_app_config('marsform'), using='default')
+        cargar.assert_not_called()
