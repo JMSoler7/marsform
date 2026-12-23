@@ -1,0 +1,367 @@
+# El diseño de MarsForm 2: terraformar sin final
+
+> **Estado: decidido, por construir (23/12/2026).** Este documento **manda sobre todos los
+> demás**. Los otros documentos de `docs/` son la historia de cómo se llegó hasta aquí: valen
+> por los porqués y por las medidas, pero si alguno contradice lo que está escrito aquí, gana
+> este. La sección 1 dice, documento por documento, qué sigue vigente.
+>
+> Si eres un agente: lee esto entero antes de tocar nada. Las secciones 2 y 3 son las
+> decisiones que no se discuten; la 10 es cómo se trabaja; la 12 es lo que todavía está abierto
+> y **no** se decide por tu cuenta.
+
+| | |
+| --- | --- |
+| **La frase** | Empiezas con once personas y una muralla en Marte. No acabas nunca. |
+| **Qué cambia** | El juego deja de ser un mapa que se completa y pasa a ser un planeta que se transforma, y después otros |
+| **Qué se queda** | La ficción, los autómatas, la obra por oficios, el arte hecho con código y la costumbre de medir |
+| **Qué se va** | El asedio (tower defence), la arena con WASD y el robot de la Fragua |
+| **El ritmo** | De horas. Se vuelve a un juego en el que vuelves y eres un poco más rico |
+| **Quién lo construye** | Tú, y agentes que trabajan de noche en un servidor de casa (sección 10) |
+
+---
+
+## Índice
+
+- [0. Por qué hacía falta](#0-por-qué-hacía-falta)
+- [1. Qué sigue vigente de los otros documentos](#1-qué-sigue-vigente-de-los-otros-documentos)
+- [2. Las decisiones](#2-las-decisiones)
+- [3. La línea principal: terraformar](#3-la-línea-principal-terraformar)
+- [4. Para qué sirve el terreno](#4-para-qué-sirve-el-terreno)
+- [5. La riqueza son reservas](#5-la-riqueza-son-reservas)
+- [6. La población](#6-la-población)
+- [7. Los bichos cambian con el planeta](#7-los-bichos-cambian-con-el-planeta)
+- [8. Sin final: otros planetas](#8-sin-final-otros-planetas)
+- [9. El ritmo: un juego de volver](#9-el-ritmo-un-juego-de-volver)
+- [10. Cómo crece el juego: el turno de noche](#10-cómo-crece-el-juego-el-turno-de-noche)
+- [11. El plan de obra](#11-el-plan-de-obra)
+- [12. Lo que queda abierto](#12-lo-que-queda-abierto)
+
+---
+
+## 0. Por qué hacía falta
+
+MarsForm 1 funciona y tiene carácter, pero tenía tres problemas que ningún ajuste de números
+arreglaba:
+
+1. **Se acababa.** Radio 20 y defensa a ×1,45 son **74 horas** para completar el mapa
+   (`edificios-y-obra.md` §15). Después no había nada, así que la riqueza no tenía dónde
+   acumularse ni en qué gastarse a largo plazo.
+2. **Conquistar era un fin en sí mismo.** Una celda servía para poner un banco y para llegar a
+   la siguiente celda. Terraformar era el nombre del juego, no lo que se hacía en él.
+3. **No sabía qué ritmo quería.** `la-brigada.md` lo llamaba «un juego de volver», y
+   `edificios-y-obra.md` §5 bajó los tiempos a segundos porque esperar «pedía cerrar el juego y
+   volver mañana». Las dos cosas no caben a la vez.
+
+Y una cuarta que no es del juego sino de cómo se construye: el contenido vivía en migraciones,
+las reglas en las vistas y no había forma de jugar una partida entera sin servidor. Eso impide
+que el juego crezca solo (sección 10).
+
+---
+
+## 1. Qué sigue vigente de los otros documentos
+
+| Documento | Qué vale | Qué ya no |
+| --- | --- | --- |
+| `direccion-artistica.md` | **Todo lo visual**: las siete leyes, la paleta «Óxido y Verde», el HUD de equipo de campaña, el sol a 315°, la jerarquía por contorno y saturación, el presupuesto de rendimiento | Los apéndices del asedio. La frase de S-07 de que los productores no suben de nivel (ya lo hacían, `edificios-y-obra.md` §11) |
+| `automatas.md` | La ficción de la colonia, los seis chasis y sus motes, «un chasis se encuentra, no se compra», las series del taller | Nada de lo que cuelga del asedio |
+| `la-brigada.md` | **La obra por oficios**: fases, cuadrillas, un frente a la vez, contratiempos deterministas, el panel de la brigada (§13) | La apertura acelerada ×12 y los tiempos pensados en minutos: se recalibran (sección 9) |
+| `edificios-y-obra.md` | Las cuatro reglas de los edificios de apoyo, la cola de obra con cuadrillas, cancelar y acelerar, las curvas de coste (×1,35) contra tiempo (×1,22), la escalera de los productores | Los tiempos de §5 (segundos a minutos) y el tamaño del sector de §15 como final del juego |
+| `cerraduras-y-llaves.md` | **El principio**: cada celda pide una herramienta, no más fuerza; ningún rasgo hace a nada invulnerable; cada cerradura tiene al menos dos llaves. Es la gramática del contenido nuevo (sección 7) | Los números, que eran del asedio |
+| `el-automata.md` | Nada | El robot, la Fragua y la arena: se quitan (sección 2) |
+| `mas-automatas-y-tablero.md` | Nada | Es del tablero del asedio |
+
+---
+
+## 2. Las decisiones
+
+Tomadas el 23/12/2026. No se reabren sin hablarlo.
+
+1. **Es un juego de un jugador.** No hay rivales ni multijugador. La competencia es contra el
+   planeta.
+2. **Fuera el asedio.** El tower defence (`GAME_CONQUEST_MODE=siege`, `siege.py`, `boards.py`,
+   la pantalla de batalla) se quita. Ojo: `operations.py` todavía importa las castas y los
+   rasgos de `siege.py`; eso se mueve a su propio módulo antes de borrar nada.
+3. **Fuera la arena y el robot.** La pelea con WASD es otra habilidad, de mando, y es la única
+   parte del juego que no se puede medir ni equilibrar con una simulación. Se van la arena, la
+   Fragua y el robot. Lo que escondían las celdas de arena (artefactos, cofres) pasa a ser un
+   hallazgo de la obra, como los chasis enterrados.
+4. **El ritmo es de horas.** Se vuelve a la idea de «volver y ser un poco más rico» (sección 9).
+5. **No hay final.** Terraformar Marte entero no acaba el juego: hay otros planetas (sección 8).
+6. **El juego crece de noche.** Agentes en un servidor de casa proponen, construyen y miden
+   contenido; tú decides qué entra (sección 10).
+
+---
+
+## 3. La línea principal: terraformar
+
+Terraformar deja de ser el decorado y pasa a ser **el objetivo**. Es la ley III de la dirección
+de arte —«fuera óxido, dentro verde»— y la frase «el mapa entero es la barra de progreso»
+llevadas hasta el final.
+
+### Los parámetros del planeta
+
+Cada planeta tiene cuatro números globales que suben despacio, durante días, con lo que
+construyes en el terreno conquistado:
+
+| parámetro | qué lo sube (ejemplos) | qué lo baja |
+| --- | --- | --- |
+| **Temperatura** | calefactores, espejos orbitales, gases de efecto invernadero | tormentas de polvo |
+| **Presión** | liberar gas del subsuelo, sublimar los casquetes | la fuga a la atmósfera, lenta |
+| **Oxígeno** | algas, invernaderos, después el terreno verde | la industria pesada |
+| **Agua** | condensadores, deshielo de los depósitos | la evaporación si hace frío |
+
+Los nombres y las cifras son provisionales: lo que se decide es que **son pocos, globales y
+lentos**, y que cada uno se mueve por cosas distintas para que haya decisiones entre ellos.
+
+### Los umbrales cambian las reglas
+
+Los parámetros no son una barra de experiencia: al cruzar ciertos umbrales, **el juego cambia**.
+Es lo que hace que valga la pena volver. Ejemplos, todos por medir:
+
+- Con presión suficiente, el agua puede estar líquida: aparecen recursos y edificios nuevos.
+- Con temperatura y agua, las primeras plantas fuera de la muralla.
+- Con algo de atmósfera, los autómatas trabajan más rápido (menos polvo, menos frío).
+- **El gran hito: con aire respirable, las personas pueden salir de la muralla.** Rompe la regla
+  más fuerte de la ficción («nada humano sale de la muralla», `automatas.md`) justo cuando te lo
+  has ganado, y abre oficios humanos fuera.
+
+### Las etapas de una celda
+
+Cada celda conquistada pasa por etapas, y **se ve**: regolito → suelo estabilizado → húmedo →
+primeras plantas → verde. Una celda avanza de etapa según lo que tiene alrededor y según los
+parámetros del planeta, no sólo por lo que construyes en ella. El mapa entero va cambiando de
+color con los días, y al abrir el juego se nota cuánto has hecho.
+
+---
+
+## 4. Para qué sirve el terreno
+
+Una celda vale por tres cosas, y ninguna es «llegar a la siguiente»:
+
+1. **Lo que hay debajo.** Depósitos de hielo, metales y minerales que se **extraen y se
+   acumulan** (sección 5). El subsuelo ya importaba —los chasis enterrados (`automatas.md`
+   §5ter)—; ahora importa siempre. Una celda con un buen depósito vale una obra difícil.
+2. **Lo que construyes encima.** Producción, terraformadores, almacenes, viviendas. Las reglas
+   de los edificios de apoyo de `support.py` (adyacencia, «contra el mapa, porcentajes; en tu
+   bolsillo, sumas») siguen igual.
+3. **En qué se convierte.** El terreno verde rinde más, cuesta menos de mantener y empuja los
+   parámetros del planeta. Una colonia que sólo conquista y no transforma se queda pobre.
+
+El dinero pasa a ser **un medio**: sirve para conquistar, construir y mantener. La riqueza de
+verdad son las reservas, la gente y el planeta que has cambiado.
+
+---
+
+## 5. La riqueza son reservas
+
+Hoy sólo se guarda el dinero; la energía y los seis componentes son flujos, producción contra
+consumo por hora, sin almacén (`models.py`, `Resource`; `can_support`). Para que se note que
+eres más rico al volver, **las materias primas pasan a ser reservas**:
+
+- **Reservas**: hielo, metales, minerales y lo que venga. Se extraen de los depósitos, **se
+  acumulan** y se ven en grande («12.400 t de hielo»). Se guardan en **almacenes con techo**:
+  ampliar el almacén es una decisión, y llegar al techo es una razón para volver.
+- **Flujos**: la energía sigue siendo un flujo, porque «no puedes construir lo que no puedes
+  sostener» (`can_support`) es de lo mejor de la economía actual.
+- **Los seis componentes**: está abierto si siguen como flujo o pasan a reserva (sección 12).
+
+La regla de diseño: **lo que se acumula, se ve; lo que se ve, crece mientras no estás.**
+
+---
+
+## 6. La población
+
+Las once personas son, hoy, el límite de la colonia: perder una es perder «un noveno»
+(`automatas.md` §2). En el juego nuevo, **la gente es la recompensa más lenta y más valiosa**:
+
+- Cuando el planeta se vuelve más habitable, **llegan colonos**: naves de la Tierra que sólo
+  aterrizan si hay casillas habitables, viviendas y comida.
+- Cada persona aumenta la capacidad: más cuadrillas de obra, más talleres atendidos, y, después
+  del gran hito, oficios fuera de la muralla.
+- Once que se convierten en cincuenta y luego en doscientas es la curva larga del juego: se
+  cuenta en semanas, no en horas.
+
+---
+
+## 7. Los bichos cambian con el planeta
+
+Los bichos no desaparecen: **responden a lo que haces**. Al cambiar el clima, unas castas
+retroceden, otras mutan y aparecen rasgos nuevos. El enemigo evoluciona con tu planeta, y cada
+planeta tiene los suyos (o ninguno).
+
+Todo dentro de la gramática de `cerraduras-y-llaves.md`: un rasgo nuevo es una cerradura, y
+**tiene que llegar con al menos dos llaves** entre los chasis y los oficios existentes. Ningún
+rasgo hace a nada invulnerable. Es la regla que más va a usar el turno de noche.
+
+---
+
+## 8. Sin final: otros planetas
+
+### La idea
+
+Marte es el primero, no el único. **Al llegar a un hito** (provisional: la primera atmósfera
+estable, o una población concreta), la colonia puede preparar el salto a otro cuerpo: una luna,
+otro planeta, y más adelante mundos generados. **No hace falta terminar el anterior**: si no,
+volveríamos a tener un final, sólo que más lejos.
+
+### Cada planeta es distinto
+
+Cada uno tiene sus reglas de partida, y eso es lo que lo hace nuevo y no un Marte con otro
+color:
+
+| | ejemplos de lo que cambia |
+| --- | --- |
+| **El punto de partida** | atmósfera, temperatura y agua iniciales; un planeta casi sin aire, otro con demasiado |
+| **El subsuelo** | qué depósitos hay y cuánto rinden |
+| **La vida local** | bichos distintos, o ninguno, o algo que no se comporta como bichos |
+| **Las reglas** | gravedad, días más largos, tormentas constantes: modificadores que cambian qué conviene construir |
+
+Primero cuerpos inventados con nombre propio, escritos a mano; después **mundos generados**,
+que es donde el contenido deja de tener fin (sección 10).
+
+### Los planetas avanzan en paralelo
+
+Todos los planetas siguen produciendo, terraformándose y creciendo a la vez, cada uno con su
+reloj. Es la sensación de imperio que se buscaba: al volver, miras cómo va cada uno.
+
+### Las conexiones
+
+Los planetas no viven aislados. **Las rutas** entre ellos mueven:
+
+- **Reservas**: Marte, ya rico en hielo, alimenta la primera colonia de una luna seca.
+- **Colonos**: un planeta verde es el que más gente exporta.
+- **Autómatas**: una brigada veterana que se envía para abrir un mundo nuevo.
+
+Un envío tarda **horas o días**, y las rutas se construyen (un puerto en cada extremo) y se
+amplían. Un planeta ya terraformado no se apaga: **pasa a abastecer a los demás**, y ahí tiene
+sentido seguir mejorándolo.
+
+### Lo que esto pide del código desde el principio
+
+Aunque los planetas lleguen tarde (sección 11), el modelo tiene que nacer con ellos: **el
+planeta es una entidad**, con su semilla, sus parámetros, sus celdas y su reloj. La pista ya
+está en el código: las tres partidas por cuenta son, en la práctica, tres planetas con su
+semilla (`Parcel.game`, migración `0049_un_planeta_por_partida`). Lo que cambia es que dejan de
+ser tres partidas separadas y pasan a ser los planetas de una sola.
+
+---
+
+## 9. El ritmo: un juego de volver
+
+### Qué quiere decir «de horas»
+
+- **Una sesión dura unos minutos**: recoger, ver qué ha cambiado, decidir las obras y las
+  compras de las próximas horas, irse.
+- **Las obras, las construcciones y los envíos duran horas**, y lo que cuenta es lo que pasa
+  entre sesiones.
+- **La terraformación y la población se cuentan en días y semanas.**
+
+### Las reglas del ritmo
+
+1. **Al volver siempre hay algo que decidir**, nunca sólo algo que recoger.
+2. **Volver tiene premio, pero no volver no tiene castigo.** No hay ataques mientras no estás:
+   en el peor caso, un almacén lleno deja de llenarse. El techo es una razón para volver, no
+   una amenaza.
+3. **Nunca hay que esperar sin poder hacer nada.** Si una obra tarda seis horas, en esas seis
+   horas hay otras cosas que decidir.
+4. **La apertura sí va rápida.** La primera hora enseña el juego con tiempos cortos
+   (`la-brigada.md` §2 ya lo hacía), y después el ritmo se alarga solo.
+
+### El modelo de tiempo se queda
+
+El servidor no tiene reloj propio: pone la colonia al día cuando se le pregunta
+(`Player.advance`, `_tick` en `views.py`), con el tiempo real. Es como funciona cualquier
+juego de este tipo y vale tal cual. Lo que cambia es que hay que poner al día **todos los
+planetas** de la partida, no una colonia.
+
+---
+
+## 10. Cómo crece el juego: el turno de noche
+
+### La idea
+
+El juego crece con **agentes (Claude Code) que trabajan de noche** en el servidor de casa,
+usando lo que sobra de la suscripción. Proponen contenido, lo construyen, lo miden y lo dejan
+listo para revisar. **Nunca fusionan nada solos**: tú eres el filtro de gusto.
+
+La razón de fondo de este diseño: **un agente no sabe si algo es divertido, pero sabe
+construir sistemas y medirlos.** Por eso el juego se apoya en sistemas que generan contenido y
+en métricas que se pueden simular, y no en ajustar a mano cómo se siente algo.
+
+### Lo que hace falta antes (una sola vez)
+
+1. **Un motor puro.** Las reglas tienen que poder jugar una partida entera en memoria, sin
+   servidor ni base de datos. Hoy están repartidas entre los modelos y `views.py` (3.600
+   líneas). Sacarlas a un motor es **la inversión principal**: sin él no hay simulación, y sin
+   simulación el agente equilibra a ciegas.
+2. **El catálogo en ficheros de datos.** Edificios, chasis, castas, especies y planetas en
+   ficheros (YAML o JSON) que se cargan al arrancar, no en migraciones. Hoy 36 de las 54
+   migraciones reescriben el catálogo: añadir un edificio no puede ser una migración.
+3. **Un simulador con métricas** que juegue cientos de partidas con políticas de jugador
+   (`runway.py` y `brigade.py` son el principio) y dé cifras: tiempo hasta cada hito, rato sin
+   decisiones, curva de reservas, estrategias que dominan a todas las demás.
+4. **Objetivos que fijas tú**, del tipo «nunca más de una sesión sin una decisión nueva» o «el
+   primer umbral de presión, entre el día 3 y el 5». El agente ajusta hasta cumplirlos.
+5. **Capturas automáticas** de las páginas de prueba (`mapcheck.html` y compañía), para que el
+   agente vea lo que ha hecho. Las páginas ya existen; falta el script que las recorra.
+
+### Los papeles
+
+| papel | qué hace |
+| --- | --- |
+| **Diseñador** | Propone contenido dentro de este documento y de la gramática de cerraduras y llaves. Abre una issue con el porqué |
+| **Constructor** | Lo implementa en una rama: datos, arte con código, tests |
+| **Equilibrador** | Lo simula y ajusta los números hasta cumplir los objetivos |
+| **Crítico** | Revisa las capturas contra las leyes de `direccion-artistica.md` y el contenido contra la gramática |
+| **Cronista** | Deja por la mañana el **parte nocturno**: qué ha entrado, las capturas y cómo se han movido las métricas |
+
+### Las reglas del turno
+
+- **La cola son las issues de GitHub** con la etiqueta `ready-for-agent`, como en Soul Debt.
+- **Una issue, una rama, un PR pequeño.** Nunca se fusiona solo; nunca se toca `master`.
+- **Los tests y el simulador tienen que pasar** antes de abrir el PR, y el PR dice qué
+  métricas ha movido.
+- **Nada contra este documento.** Si una idea lo contradice, se abre una issue para hablarlo,
+  no se implementa.
+- **Presupuesto**: el turno se para cuando se acaba la ventana de uso de la suscripción, y
+  sigue en la siguiente.
+
+### Lo que el turno sabe hacer bien
+
+Las especies de plantas y algas de cada etapa, con su arte; las mutaciones de los bichos; los
+depósitos y las rarezas del subsuelo; los acontecimientos (tormentas de polvo, una nave de
+colonos con problemas, una sonda antigua enterrada); los planetas nuevos; y **la historia**:
+qué son los bichos, de dónde sale la chatarra, quién estuvo antes. Cada hito puede revelar un
+trozo, y escribirla es un buen uso de los tokens.
+
+---
+
+## 11. El plan de obra
+
+Cada fase deja el juego jugable. Las fases 0 y 1 son también las primeras tareas del turno de
+noche.
+
+| fase | qué | resultado |
+| --- | --- | --- |
+| **0. Limpieza** | Quitar el asedio, la arena, el robot y la Fragua (moviendo antes las castas que usa `operations.py`); aplanar las migraciones en un esquema nuevo; el catálogo a ficheros de datos | Menos código, y el contenido donde un agente lo puede tocar |
+| **1. El motor y el simulador** | Sacar las reglas de `views.py` y de los modelos a un motor puro; el simulador con métricas; las capturas automáticas | El juego se puede jugar y medir sin servidor |
+| **2. Reservas y terraformación de Marte** | Depósitos y almacenes; los cuatro parámetros; las etapas de las celdas; los primeros umbrales; el ritmo de horas | El núcleo nuevo, en un solo planeta |
+| **3. La población** | Colonos, viviendas, comida, el gran hito de salir de la muralla | La curva larga |
+| **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
+| **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
+
+---
+
+## 12. Lo que queda abierto
+
+Estas preguntas **no las decide un agente**: se proponen en una issue y se hablan.
+
+1. **Los seis componentes**: ¿siguen siendo flujos, como la energía, o pasan a reserva?
+2. **Los parámetros**: ¿cuatro (temperatura, presión, oxígeno, agua) o menos? ¿Con qué
+   umbrales y con qué efectos exactos?
+3. **El hito que abre el segundo planeta**, y cuál es ese planeta.
+4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
+   cada planeta es más grande y la terraformación es lo que marca el progreso?
+5. **El dinero**: ¿sigue saliendo de los bancos y del botín de la obra, o cambia con las
+   reservas?
+6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
