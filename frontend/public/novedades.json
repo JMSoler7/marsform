@@ -1,6 +1,20 @@
 [
   {
     "fecha": "2026-12-23",
+    "titulo": "Quitar el modo asedio (tower defense)",
+    "texto": "El asedio se ha retirado del juego: la colonia ya no se defiende por oleadas, y lo que conquistas lo ganas con la obra.",
+    "pr": 11,
+    "issue": 7
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "Las novedades al entrar en el juego",
+    "texto": "Al volver al juego, una ventana te cuenta lo que ha cambiado mientras no estabas, y puedes releerlo cuando quieras desde la Ayuda.",
+    "pr": 9,
+    "issue": 1
+  },
+  {
+    "fecha": "2026-12-23",
     "titulo": "Empieza el torno de noche",
     "texto": "A partir de hoy el juego crece solo: cada noche, un agente trabaja en las tareas pendientes y lo que termina aparece aquí.",
     "pr": null,
