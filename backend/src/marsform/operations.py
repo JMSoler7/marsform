@@ -362,9 +362,9 @@ def sweep_cells(start, free, owned, cost_of, roles_of, takeable=None, cap=SWEEP_
     ni jugador.
 
     **`takeable` decide qué celdas no se pueden coger**, y es distinto de `owned`: lo que es tuyo
-    cuenta como camino a la muralla, y lo que `takeable` niega —una arena, una celda con obra abierta,
+    cuenta como camino a la muralla, y lo que `takeable` niega —una celda con obra abierta,
     el Núcleo, el borde del sector— **no cuenta ni como camino ni como celda**. La diferencia importó
-    de verdad: filtrando las arenas *después* de crecer, el área salía con agujeros y con trozos
+    de verdad: filtrando las celdas vetadas *después* de crecer, el área salía con agujeros y con trozos
     sueltos al otro lado de ellos. Lo que no se puede coger tiene que estar fuera **durante** el
     crecimiento, o el área deja de ser un área.
 

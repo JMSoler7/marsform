@@ -7,7 +7,7 @@ from django.db.models import Q
 from django.dispatch import receiver
 from django.utils import timezone
 
-from . import arena, levels, operations, support, terrain
+from . import levels, operations, support, terrain
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -704,8 +704,7 @@ class BuildingBlueprint(models.Model):
     # talleres — y ése es el segundo freno de la escalera, porque la cuadrilla es una.
     build_seconds = models.PositiveIntegerField(
         default=300, help_text='Segundos de obra. En un taller, los del primer nivel')
-    # **Cuántas casillas de lado ocupa.** Uno para todo lo que había; dos para La Fragua, que es el
-    # primer edificio del juego que no cabe en una celda.
+    # **Cuántas casillas de lado ocupa.** Uno para todo lo que había; dos para los edificios grandes.
     #
     # La huella no se dibuja con cuatro edificios: la celda de arriba a la izquierda lleva el
     # edificio y las otras tres quedan **cubiertas** —sin plano y apuntando a la primera con
@@ -915,7 +914,7 @@ class Parcel(models.Model):
         un edificio pequeño que pertenece a otro, no un trozo de otro.
 
         Lo que esto contesta es «¿puedo poner algo aquí?», y la respuesta tiene que ser no aunque la
-        celda parezca vacía en la base de datos: es el patio de La Fragua.
+        celda parezca vacía en la base de datos: es el patio de un edificio grande.
         """
         return self.attached_to_id is not None and self.blueprint_id is None
 
@@ -1032,6 +1031,17 @@ class Parcel(models.Model):
             payout *= settings.GAME_BOSS_LOOT
         return payout.quantize(WHOLE, rounding=ROUND_DOWN)
 
+    def chest_value(self, seed):
+        """Las monedas del cofre enterrado aquí, además del botín. Cero si no hay cofre.
+
+        Crece con el tramo —un escalón cada `GAME_CHEST_TIER_RING` anillos, con tope— encima de lo
+        que ya crece el botín de la celda: un cofre lejano tiene que merecer el viaje.
+        """
+        if not terrain.has_chest(self.x, self.y, seed):
+            return ZERO
+        tier = min(settings.GAME_CHEST_TIER_CAP, 1 + self.ring // settings.GAME_CHEST_TIER_RING)
+        return (self.loot() * settings.GAME_CHEST_LOOT * tier).quantize(WHOLE)
+
     def current_defence(self, now=None):
         """Defence right now, healing back towards full since the last assault.
 
@@ -1116,77 +1126,6 @@ class Parcel(models.Model):
         player.earn(self.blueprint.produces, amount)
         self.stored = Decimal('0')
         return amount
-
-
-class Robot(models.Model):
-    """**El autómata humanoide**: uno por partida, con nombre, nivel y cuatro piezas.
-
-    ### Por qué es una fila y no un edificio más
-
-    Las seis máquinas de terreno son *equipo*: viven en su taller, no tienen nombre, se mandan a una
-    obra y vuelven. Son intercambiables a propósito, y por eso la escalera de un taller es una cifra.
-
-    Esto es lo contrario: **un personaje**. Se llama como el jugador quiera, sube de nivel peleando y
-    se le cambian las piezas una a una — o sea que dos partidas tienen dos autómatas distintos y el
-    jugador puede querer al suyo. De ahí que sea su propia tabla en vez de un `Soldier` con un campo
-    más: lo que guarda no es «qué máquina es», es su historia.
-
-    ### Vive en La Fragua
-
-    `parcel` es la celda del taller —el edificio de 2×2 que lo monta y donde se le cambian las
-    piezas— y es `OneToOne` con la partida por debajo: uno solo, de momento. Cuando haya varios, la
-    clave es esta misma tabla con la restricción quitada y La Fragua repartiendo plazas, que es la
-    misma forma que ya tienen los talleres y sus cocheras.
-
-    Las piezas se guardan como cuatro columnas y no como un diccionario JSON a propósito: son cuatro
-    y se consultan por separado en todas partes, así que una columna por pieza es lo que permite
-    ordenar, filtrar y —sobre todo— que una migración pueda tocar una sin reescribir las otras.
-    """
-
-    player = models.OneToOneField(Player, related_name='robot', on_delete=models.CASCADE)
-    parcel = models.ForeignKey(
-        Parcel, null=True, blank=True, related_name='robots', on_delete=models.SET_NULL,
-        help_text='La Fragua donde vive; nula si el taller ya no está')
-    name = models.CharField(max_length=24, default='Capataz')
-    xp = models.IntegerField(default=0, help_text='Lo que ha peleado; el nivel se deriva')
-    # Las cuatro piezas. Uno es «de fábrica»: el autómata sale del cajón entero y flojo, no a piezas.
-    head = models.PositiveSmallIntegerField(default=1)
-    armour = models.PositiveSmallIntegerField(default=1)
-    hands = models.PositiveSmallIntegerField(default=1)
-    legs = models.PositiveSmallIntegerField(default=1)
-
-    def __str__(self):
-        return f'{self.name} · nivel {self.level}'
-
-    @property
-    def level(self):
-        """El nivel, **derivado** de la experiencia. Ver `arena.level_of`.
-
-        Derivado y no guardado por la misma razón que el del jugador: dos columnas que dicen lo mismo
-        acaban discrepando, y cuando lo hacen no hay forma de saber cuál miente.
-        """
-        return arena.level_of(self.xp)
-
-    @property
-    def parts(self):
-        return {part: getattr(self, part) for part in arena.PARTS}
-
-    def stats(self):
-        """Lo que es ahora mismo: salud, daño, defensa y velocidad. Ver `arena.stats`."""
-        return arena.stats(self)
-
-    def next_costs(self):
-        """Lo que cuesta el siguiente nivel de cada pieza, o `None` si está al tope."""
-        return {
-            part: (arena.part_cost(part, level) if level < arena.PART_MAX else None)
-            for part, level in self.parts.items()
-        }
-
-    def award(self, xp):
-        """Suma experiencia de una arena y dice si ha subido de nivel."""
-        before = self.level
-        self.xp = int(self.xp) + int(xp)
-        return self.level > before
 
 
 class SoldierRole(models.TextChoices):

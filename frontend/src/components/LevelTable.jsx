@@ -41,7 +41,7 @@ import { workYield } from '../game/operations'
  * de un taller es la máquina que vive dentro. Ver `blueprint_levels`, que manda `power` cuando el
  * plano tiene chasis.
  *
- * No se dibuja para los edificios de un solo nivel —los de apoyo y La Fragua—: una tabla de una fila
+ * No se dibuja para los edificios de un solo nivel —casi todos los de apoyo—: una tabla de una fila
  * con el precio que ya pagaste no es una tabla, es ruido con líneas.
  *
  * Y en **la cochera**, que es el único de apoyo con escalera (ver `0054_las_cocheras_se_amplian`), la

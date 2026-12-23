@@ -24,11 +24,6 @@ urlpatterns = [
     # Repartir todas las plazas libres por un área. Ver `views.crew_sweep`.
     path('operations/crew-sweep/', views.crew_sweep, name='operation-crew-sweep'),
     path('operations/abandon/', views.abandon_operation, name='operation-abandon'),
-    # El autómata humanoide y su arena. Ver `arena.py`.
-    path('robot/part/', views.upgrade_part, name='robot-part'),
-    path('robot/name/', views.rename_robot, name='robot-name'),
-    path('arena/open/', views.open_arena, name='arena-open'),
-    path('arena/settle/', views.settle_arena, name='arena-settle'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),

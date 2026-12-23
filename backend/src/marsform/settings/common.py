@@ -539,7 +539,7 @@ GAME_RELOCATE_SHARE = Decimal(os.environ.get('GAME_RELOCATE_SHARE', '0.25'))
 # aparecen por anillo —consolidación en el 13, apuntalado en el 17— y las bandas del convoy llegan al
 # 19 (ver `GAME_CACHE_BANDS`). Un sector de radio 15 nunca pediría apuntalado, así que la Remachadora
 # que desentierras no serviría para nada. Radio 20 es el mínimo que conserva las seis fases, el
-# convoy entero y los cinco tramos de arena.
+# convoy entero y los cinco tramos de cofre.
 #
 # La sensación de terraformar sale de que **cada celda cueste**, no de que haya diez mil.
 #
@@ -552,16 +552,16 @@ GAME_WORLD_RADIUS = int(os.environ.get('GAME_WORLD_RADIUS', '20'))
 GAME_ORIGIN = (0, 0)
 GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 
-# ── la arena y el autómata humanoide ────────────────────────────────────────
+# ── los cofres ───────────────────────────────────────────────────────────────
 #
-# **Una de cada N celdas esconde un cofre**, y con ella una pelea. Es la densidad de la única parte
-# del juego que se juega con las manos, así que es la cifra que decide cuánto hay que andar entre una
-# y la siguiente: con 14, un anillo de radio 10 (80 celdas) trae unas seis.
+# **Una de cada N celdas esconde un cofre**, que se abre al terminar su obra. Con 14, un anillo de
+# radio 10 (80 celdas) trae unas seis.
 GAME_CHEST_ODDS = int(os.environ.get('GAME_CHEST_ODDS', '14'))
-# Lo que paga una arena **además** de lo que paga la celda, y sube con el tramo: el botín de la celda
-# por este factor, y esta experiencia para el autómata. Ver `arena.prize`.
-GAME_ARENA_LOOT = Decimal(os.environ.get('GAME_ARENA_LOOT', '2'))
-GAME_ARENA_XP = int(os.environ.get('GAME_ARENA_XP', '45'))
+# Lo que paga el cofre **además** del botín de la celda: el botín por este factor y por el tramo,
+# que sube un escalón cada `GAME_CHEST_TIER_RING` anillos hasta el tope. Ver `Parcel.chest_value`.
+GAME_CHEST_LOOT = Decimal(os.environ.get('GAME_CHEST_LOOT', '2'))
+GAME_CHEST_TIER_RING = int(os.environ.get('GAME_CHEST_TIER_RING', '4'))
+GAME_CHEST_TIER_CAP = int(os.environ.get('GAME_CHEST_TIER_CAP', '6'))
 
 # ── las ranuras de partida ───────────────────────────────────────────────────
 #

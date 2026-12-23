@@ -173,14 +173,14 @@ export function cacheKey(x, y, config, seed) {
 }
 
 /**
- * Si esta celda esconde un **cofre**, y por tanto es una arena. Espejo de `terrain.has_chest`.
+ * Si esta celda esconde un **cofre**. Espejo de `terrain.has_chest`.
  *
  * La misma aritmética que el servidor, con el mismo hash y la misma semilla: es lo que permite que el
- * mapa marque la celda **exacta** en la que el servidor va a dar la pelea. Si las dos mitades se
- * separaran, el mapa señalaría una celda y al pulsarla no habría nada.
+ * mapa marque la celda **exacta** en la que el servidor va a dar el cofre. Si las dos mitades se
+ * separaran, el mapa señalaría una celda y al conquistarla no habría nada.
  */
 export function hasChest(x, y, config, seed) {
-  const odds = Math.max(2, Number(config?.arena?.chest_odds ?? 0))
+  const odds = Math.max(2, Number(config?.chests?.odds ?? 0))
   if (!odds || seed == null) return false
   if (cellRing(x, y) < 2) return false
   if (cacheKey(x, y, config, seed) != null) return false
@@ -188,18 +188,6 @@ export function hasChest(x, y, config, seed) {
   // cofres salen en diagonales. Ver el bloque de `terrain.has_chest`.
   const mixed = cellHash(x * 73 + (Number(seed) % 8192), y * 41 + 977)
   return cellHash(mixed % 65536, Math.floor(mixed / 65536) % 65536) % odds === 0
-}
-
-/** Si esta celda **se pelea a mano** en vez de trabajarse. Espejo de `terrain.arena_cell`. */
-export function arenaCell(x, y, config, seed) {
-  return cacheKey(x, y, config, seed) != null || hasChest(x, y, config, seed)
-}
-
-/** El tramo de dificultad de una arena. Espejo de `arena.tier_at`. */
-export function arenaTier(x, y, config) {
-  const step = Math.max(1, Number(config?.arena?.tier_ring ?? 8))
-  const cap = Math.max(1, Number(config?.arena?.tier_cap ?? 6))
-  return Math.max(1, Math.min(cap, 1 + Math.floor(cellRing(x, y) / step)))
 }
 
 /** Full defence of a cell before any damage. */

@@ -249,12 +249,12 @@ def buried_keys():
 
 
 def has_chest(x, y, seed):
-    """Si esta celda esconde un **cofre**: una arena con premio y sin hallazgo dentro.
+    """Si esta celda esconde un **cofre**: monedas de más, y sin hallazgo dentro.
 
     Los hallazgos —chasis, grúas, vigías— son pocos y están donde el diseño quiere (ver
-    `GAME_CACHE_BANDS`). Los cofres son lo que hace que **la arena sea un sitio al que ir**: una de
-    cada `GAME_CHEST_ODDS` celdas, repartidas por todo el sector, para que siempre haya una pelea a
-    mano sin tener que gastar un hallazgo.
+    `GAME_CACHE_BANDS`). Los cofres van aparte: una de cada `GAME_CHEST_ODDS` celdas, repartidas
+    por todo el sector, para que siempre haya un premio a mano sin tener que gastar un hallazgo. Se
+    abren al terminar la obra de su celda (ver `models.Parcel.chest_value`).
 
     Sale del hash con la semilla dentro, como todo: cero almacenamiento, y el cliente calcula lo mismo
     para poder dibujar la marca en la celda exacta en la que el servidor la va a dar.
@@ -276,16 +276,6 @@ def has_chest(x, y, seed):
     # `boss_offset`. Rebotar el número mezcla los bits altos con los bajos y rompe la periodicidad.
     mixed = cell_hash(x * 73 + seed % 8192, y * 41 + 977)
     return cell_hash(mixed % 65536, (mixed // 65536) % 65536) % odds == 0
-
-
-def arena_cell(x, y, seed):
-    """Si esta celda **se pelea a mano** en vez de trabajarse con una obra.
-
-    Las dos clases de arena: la que esconde algo del convoy y la que esconde un cofre. El resto del
-    mapa se sigue tomando con la brigada, que es lo que mantiene el juego en dos escalas — una colonia
-    que crece sola y un personaje que va a por lo que vale la pena.
-    """
-    return cache_key(x, y, seed) is not None or has_chest(x, y, seed)
 
 
 def cache_key(x, y, seed):

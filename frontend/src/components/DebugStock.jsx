@@ -21,7 +21,7 @@ import { useEscape } from '../hooks/useEscape'
  * * **Enterrado** — grúas, vigías, recolector: el mapa reparte un número fijo, así que `0/3` es una
  *   cifra de verdad, y al lado va **cuántos quedan por desenterrar en esta partida**, que es lo que
  *   dice si merece la pena seguir empujando en una dirección.
- * * **Único** — La Fragua, los talleres: `0/1` por definición.
+ * * **Único** — los talleres: `0/1` por definición.
  * * **Sin tope** — bancos, placas, fábricas: el denominador es el terreno, así que va la cifra sola.
  *
  * Es una herramienta de depuración porque **puede que no se quede**: el jugador dijo «no sé si es una

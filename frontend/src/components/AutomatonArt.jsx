@@ -4,7 +4,7 @@ import { drawAutomaton } from '../render/automata'
 /**
  * El autómata, fuera del tablero.
  *
- * Dibuja **la misma máquina que la arena**, con la misma función. En la ficha del parque hace
+ * Dibuja **la misma máquina que el mapa**, con la misma función. En la ficha del parque hace
  * falta el chasis y no su taller: `BuildingArt` con la clave `raso` pinta el taller con el
  * autómata dentro, que es lo que hay en el mapa, pero aquí lo que se elige es *qué* mandas.
  */

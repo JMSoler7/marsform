@@ -13,20 +13,19 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import arena as arena_engine
 from . import bichos
 from . import operations as works_engine
 from . import support
 from . import terrain
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
-    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource, Robot,
+    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
-    serialize_parcel, serialize_player, serialize_robot, serialize_soldier_type,
+    serialize_parcel, serialize_player, serialize_soldier_type,
 )
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
@@ -69,18 +68,9 @@ GARAGE_LEAVES_HOST = ('Una cochera no se separa de su taller. Muévela a otra ca
 NO_ROOM_FOR_BLOCK = ('Ahí no cabe el taller con sus {count}: hacen falta las casillas de alrededor, '
                      'libres y tuyas.')
 ANNEXE_WORKING = 'Una de sus cocheras está en obra. Espera a que termine y se mudan juntas.'
-# ── la arena y el autómata ───────────────────────────────────────────────────
-NO_ROBOT = ('Todavía no tienes autómata. Se construye su taller —La Fragua, de 2×2 casillas— y sale '
-            'de él.')
-NO_ARENA = ('Aquí no hay nada que pelear: esta celda se toma con una obra. Las arenas son las celdas '
-            'que esconden algo — un hallazgo o un cofre.')
-IS_ARENA = ('Esta celda esconde algo y se toma **peleando**, no trabajando: entra con tu autómata.')
 COVERED_GROUND = 'Esa casilla es el patio de un edificio grande'
 NO_ROOM_FOR_FOOTPRINT = ('Este edificio ocupa {side}×{side} casillas y no caben: hacen falta las de '
                          'la derecha y las de abajo, libres y tuyas.')
-PART_AT_TOP = 'Esa pieza ya está al tope'
-NO_SUCH_PART = 'Esa pieza no existe'
-BAD_NAME = 'El nombre no puede estar vacío'
 # ── abrir muchas obras de una vez ────────────────────────────────────────────
 #
 # Un tope al tamaño de la petición. No es por rendimiento —cada celda es una consulta corta— es
@@ -165,10 +155,6 @@ def _tick(player):
     # el mismo motivo que las obras de construcción de la línea de arriba.
     _advance_operations(player, now)
     parcels = player.active_parcels()
-    # Y si hay una Fragua en pie y todavía no hay autómata, sale de ella. Va aquí y no en el momento
-    # de construir porque una obra termina **en un tick**, no en una petición: el jugador pulsa
-    # «construir» y se va, y quien encuentra el taller acabado es la siguiente sincronización.
-    _raise_robot(player, parcels)
     soldiers = player.soldiers(parcels)
     touched = player.advance(now, parcels)
     for parcel in touched:
@@ -176,28 +162,6 @@ def _tick(player):
     player.save()
     return now, parcels, soldiers
 
-
-def _raise_robot(player, parcels):
-    """Saca al autómata de La Fragua, si hay taller y no hay autómata.
-
-    Convergente como el aterrizaje (`bootstrap_colony`): se llama en cada tick y tiene que acabar
-    siempre en el mismo sitio —un autómata, en el taller— en vez de sacar otro cada vez.
-
-    Si la Fragua se muda, el autómata se queda con ella: la celda se reengancha aquí, que es más
-    simple que acordarse de tocarlo en `relocate_building` y no puede desincronizarse.
-    """
-    forge = next((parcel for parcel in parcels
-                  if parcel.blueprint_id and parcel.blueprint.key == support.FORGE
-                  and parcel.level >= 1), None)
-    if forge is None:
-        return None
-    robot = getattr(player, 'robot', None)
-    if robot is None:
-        return Robot.objects.create(player=player, parcel=forge)
-    if robot.parcel_id != forge.pk:
-        robot.parcel = forge
-        robot.save(update_fields=['parcel'])
-    return robot
 
 
 def _advance_operations(player, now):
@@ -512,7 +476,7 @@ def get_stock(request):
     * **Los enterrados** (grúa, vigía, recolector) tienen un total de verdad: los reparte el mapa, y
       `GAME_CACHE_BANDS` dice cuántos hay. Tres grúas, tres vigías, un recolector. Ése es el 0/3 que
       esta lista existe para poder leer.
-    * **Los únicos** (La Fragua, los talleres) son 0/1 por definición.
+    * **Los únicos** (los talleres) son 0/1 por definición.
     * **El resto** no tiene tope: se construyen los que quepan y el denominador es el terreno. Ahí el
       total viaja nulo y la lista dice la cifra sola.
 
@@ -774,20 +738,10 @@ def get_config(request):
         'support': {
             'watchtower_sight': support.WATCHTOWER_SIGHT,
         },
-        # ── la arena ──
-        #
-        # Lo que el cliente necesita para **marcar en el mapa** las celdas que se pelean: la
-        # probabilidad de cofre (la misma aritmética que `terrain.has_chest`, calculada en el
-        # cliente celda por celda y por fotograma) y los tramos, para poder decir lo difícil que es
-        # una sin abrirla. Viaja aquí y no en el jugador porque es geografía, no estado.
-        'arena': {
-            'chest_odds': settings.GAME_CHEST_ODDS,
-            'tier_ring': arena_engine.TIER_RING,
-            'tier_cap': arena_engine.TIER_CAP,
-            'parts': list(arena_engine.PARTS),
-            'part_names': arena_engine.PART_NAMES,
-            'part_max': arena_engine.PART_MAX,
-            'sprint_at': arena_engine.SPRINT_AT,
+        # Cada cuántas celdas hay un cofre: el mapa los marca calculando en el cliente la misma
+        # aritmética que `terrain.has_chest`. Viaja aquí y no en el jugador porque es geografía.
+        'chests': {
+            'odds': settings.GAME_CHEST_ODDS,
         },
         'caches': {
             'bands': [
@@ -1050,14 +1004,16 @@ def _softest_frontier_cell(player):
 def _take_cell(parcel, player, now):
     """La celda pasa a ser tuya, con todo lo que eso paga. Devuelve las monedas.
 
-    **Compartido por las obras y las arenas**: ganar una celda paga botín, experiencia y lo que
-    estuviera enterrado en ella, y esas tres reglas —sobre todo la tercera, que decide si un chasis
-    se aprende o si el edificio se levanta ahí mismo— no pueden tener dos versiones.
+    **Compartido por las obras y el atajo de depuración**: ganar una celda paga botín, experiencia
+    y lo que estuviera enterrado en ella —un cofre o un hallazgo del convoy—, y esas reglas no
+    pueden tener dos versiones.
     """
     # Se lee antes de `capture`, que borra la defensa de la celda — y el botín se mide contra ella.
     loot = parcel.loot()
     parcel.capture(player, now)
     player.earn(Resource.MONEY.value, loot)
+    # Y si la celda escondía un cofre, se abre ahora. En las demás es cero.
+    player.earn(Resource.MONEY.value, parcel.chest_value(player.map_seed))
     # Y experiencia, por punto de defensa: empujar hacia la frontera dura sube de nivel más
     # rápido que repetir una celda blanda, igual que paga más botín. Es la fuente principal,
     # porque tomar terreno es de lo que va el juego.
@@ -1094,7 +1050,7 @@ def _take_cell(parcel, player, now):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def get_briefing(request):
-    """What a cell looks like before you commit: its arena, and what is coming.
+    """What a cell looks like before you commit: its ground, and what is coming.
 
     Reads an unsaved Parcel when nobody has ever touched the cell, so scrolling the map
     does not seed a database row for every tile the player glances at.
@@ -1286,15 +1242,14 @@ def sweep_operations(request):
     def open_ground(cell):
         """Lo que el barrido puede coger, además de no ser tuyo.
 
-        Las arenas se pelean a mano (`arena.py`) y el Núcleo no se conquista; una celda con obra
-        abierta ya está trabajándose, y fuera del sector no hay mapa.
+        El Núcleo no se conquista, una celda con obra abierta ya está trabajándose, y fuera del
+        sector no hay mapa.
         """
         return (cell not in busy
                 and not is_origin(*cell)
-                and terrain.in_world(*cell)
-                and not terrain.arena_cell(cell[0], cell[1], seed))
+                and terrain.in_world(*cell))
 
-    # **Lo vetado va como función y no restándolo después.** Filtrar las arenas al final dejaba el
+    # **Lo vetado va como función y no restándolo después.** Filtrar al final dejaba el
     # área con agujeros y con trozos sueltos al otro lado; así el crecimiento las rodea.
     area = works_engine.sweep_cells(
         (x, y), dict(free), owned, cost_of, roles_of, takeable=open_ground,
@@ -1513,12 +1468,6 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
     # `sweep_operations`, que es quien pasa `reach`.
     if not player.touches_colony(x, y) and not (reach and _touches_any(x, y, reach)):
         return None, NOT_ADJACENT
-    # **Una arena no se trabaja: se pelea.** Las celdas que esconden algo —un hallazgo del convoy o
-    # un cofre— son las del otro juego, el que se juega con las manos, y dejar que una brigada las
-    # tomara sola convertiría lo único que hay que jugar en algo que se puede esperar. Ver
-    # `terrain.arena_cell` y `open_arena`.
-    if terrain.arena_cell(x, y, player.map_seed):
-        return None, IS_ARENA
 
     _cell(player, x, y)
     # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
@@ -2608,166 +2557,6 @@ def skip_tutorial(request):
     return Response({
         'player': serialize_player(player),
         'debt': str(debt),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def upgrade_part(request):
-    """Subir una pieza del autómata: cabeza, coraza, manos o piernas.
-
-    Instantáneo y solo con monedas, y las dos cosas son decisiones. **Instantáneo** porque las piezas
-    son la parte del juego que se compra para ir a pelear ya: un temporizador aquí sería un peaje
-    entre la caja y la arena, y el reloj del juego ya vive en las obras. **Solo monedas** porque en
-    este juego los componentes son caudal y no hay nada almacenado que gastar (ver `Player.wallet`) —
-    y porque el dinero necesitaba exactamente esto: un sitio donde caer que se sienta.
-    """
-    player = _player_for_update(request.user)
-    _tick(player)
-    robot = getattr(player, 'robot', None)
-    if robot is None:
-        return Response({'error': NO_ROBOT}, status=400)
-
-    part = request.data.get('part')
-    if part not in arena_engine.PARTS:
-        return Response({'error': NO_SUCH_PART}, status=400)
-    level = getattr(robot, part)
-    if level >= arena_engine.PART_MAX:
-        return Response({'error': PART_AT_TOP}, status=400)
-
-    cost = {Resource.MONEY.value: Decimal(arena_engine.part_cost(part, level))}
-    if not player.can_afford(cost):
-        return Response({'error': INSUFFICIENT_RESOURCES}, status=400)
-
-    player.spend(cost)
-    setattr(robot, part, level + 1)
-    robot.save(update_fields=[part])
-    player.save()
-    return Response({'player': serialize_player(player), 'robot': serialize_robot(robot)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def rename_robot(request):
-    """Ponerle nombre. Es lo que lo convierte en alguien y cuesta cero, que es lo correcto."""
-    player = _player_for_update(request.user)
-    robot = getattr(player, 'robot', None)
-    if robot is None:
-        return Response({'error': NO_ROBOT}, status=400)
-    name = (request.data.get('name') or '').strip()[:24]
-    if not name:
-        return Response({'error': BAD_NAME}, status=400)
-    robot.name = name
-    robot.save(update_fields=['name'])
-    return Response({'robot': serialize_robot(robot)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def open_arena(request):
-    """Lo que hay dentro de una arena: las oleadas, el autómata y lo que se lleva quien gane.
-
-    No cambia nada —se puede abrir, mirar y no entrar— porque lo que decide es el jugador: la pelea
-    se juega en el cliente (ver el bloque de `arena.py`) y el servidor manda **el guion**. Que sea
-    determinista es lo que permite perder, mejorar una pieza y volver a la misma pelea.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    robot = getattr(player, 'robot', None)
-    if robot is None:
-        return Response({'error': NO_ROBOT}, status=400)
-    if not terrain.arena_cell(x, y, player.map_seed):
-        return Response({'error': NO_ARENA}, status=400)
-    if not player.touches_colony(x, y):
-        return Response({'error': NOT_ADJACENT}, status=400)
-
-    parcel = _cell(player, x, y)
-    if parcel.owner_id is not None:
-        return Response({'error': ALREADY_TAKEN}, status=400)
-
-    spec = arena_engine.spec(x, y, player.map_seed)
-    return Response({
-        'arena': {
-            **spec,
-            'x': x,
-            'y': y,
-            # Qué esconde, para que la pantalla pueda decir a por qué vas. Un hallazgo se nombra; un
-            # cofre no tiene nombre, es un cofre.
-            'find': terrain.cache_key(x, y, player.map_seed),
-            'prize': {key: str(value) for key, value in arena_engine.prize(parcel, spec).items()},
-            'loot': str(parcel.loot()),
-        },
-        'robot': serialize_robot(robot),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def settle_arena(request):
-    """Cerrar una arena: si se ganó, la celda es tuya y el cofre se abre.
-
-    El servidor no ha visto la pelea —no puede, ver `arena.py`— así que lo que hace aquí es lo que
-    **sí** le corresponde: comprobar que esa celda era una arena y que estaba libre, y aplicar
-    exactamente el premio que `open_arena` había puesto en juego. Un cliente que mienta con el
-    resultado se hace trampas a sí mismo; lo que no puede es cobrar un premio que la celda no tenía.
-
-    Perder no cuesta nada más que el rato: se puede volver. Es a propósito mientras la curva esté sin
-    calibrar — el castigo natural de esta parte del juego es que la celda sigue ahí sin tomar.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-    won = bool(request.data.get('won'))
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    robot = getattr(player, 'robot', None)
-    if robot is None:
-        return Response({'error': NO_ROBOT}, status=400)
-    if not terrain.arena_cell(x, y, player.map_seed):
-        return Response({'error': NO_ARENA}, status=400)
-
-    parcel = Parcel.objects.select_for_update().get(
-        pk=_cell(player, x, y).pk)
-    if parcel.owner_id is not None:
-        return Response({'error': ALREADY_TAKEN}, status=400)
-
-    if not won:
-        return Response({
-            'player': serialize_player(player),
-            'robot': serialize_robot(robot),
-            'won': False,
-        })
-
-    spec = arena_engine.spec(x, y, player.map_seed)
-    prize = arena_engine.prize(parcel, spec)
-    # La celda, por el camino compartido: botín, experiencia del jugador y lo que estuviera enterrado
-    # en ella. Ganar una celda tiene que pagar lo mismo se gane como se gane — ver `_take_cell`.
-    loot = _take_cell(parcel, player, now)
-    parcel.save()
-    # Y encima el cofre, que es lo que se lleva uno **por haber peleado**.
-    player.earn(Resource.MONEY.value, prize['coins'])
-    climbed = robot.award(prize['xp'])
-    robot.save(update_fields=['xp'])
-    player.save()
-
-    around = player.active_parcels()
-    return Response({
-        'player': serialize_player(player),
-        'robot': serialize_robot(robot),
-        'parcel': serialize_parcel(parcel, player, colony=around),
-        'won': True,
-        'loot': str(loot),
-        'prize': {key: str(value) for key, value in prize.items()},
-        'levelled': climbed,
     })
 
 

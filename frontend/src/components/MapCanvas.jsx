@@ -104,7 +104,7 @@ export default function MapCanvas({
   spotlight = null,
   // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
   marks = [], onMark,
-  // Cuántas casillas de lado ocupa cada plano, por clave: `{ fragua: 2 }`. Del catálogo, para que
+  // Cuántas casillas de lado ocupa cada plano, por clave: `{ clave: 2 }`. Del catálogo, para que
   // arrastrar un edificio grande marque su cuadrado. Ver `dropCells`.
   footprints = null,
   // Abrir el sector entero en pequeño. Ver `WorldMap`.
@@ -326,7 +326,7 @@ export default function MapCanvas({
   /**
    * **Las casillas que ocupa lo que hay en esta celda**: una, o el cuadrado de un edificio grande.
    *
-   * Pulsar el patio de La Fragua es pulsar La Fragua (ver `models.Parcel.covered`), así que lo
+   * Pulsar el patio de un edificio grande es pulsar el edificio (ver `models.Parcel.covered`), así que lo
    * iluminado tiene que ser el cuadrado entero desde cualquiera de sus cuatro casillas. Sin esto, la
    * marca de lo elegido salía en la esquina de arriba a la izquierda y **al lado** del edificio, que
    * es exactamente lo que se veía raro.
@@ -758,11 +758,11 @@ export default function MapCanvas({
     }
 
     /*
-     * **Los cofres**: la otra clase de arena.
+     * **Los cofres**: la otra clase de premio enterrado.
      *
      * Un hallazgo se dibuja con la máquina que esconde; un cofre no tiene nada que enseñar, así que
-     * lleva su propia caja medio enterrada (`render/chest.js`). Las dos marcas dicen lo mismo —«esta
-     * celda se pelea a mano»— y las dos salen del hash, así que el mapa las pone exactamente donde
+     * lleva su propia caja medio enterrada (`render/chest.js`). Las dos marcas dicen lo mismo —«aquí
+     * hay premio»— y las dos salen del hash, así que el mapa las pone exactamente donde
      * el servidor las va a dar. Ver `terrain.hasChest`.
      */
     if (lod !== 'orbita') {
@@ -1168,8 +1168,8 @@ export default function MapCanvas({
     }
 
     /*
-     * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla —hoy
-     * solo La Fragua— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
+     * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
+     * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
      * edificio de 2×2 se marcara con una elipse descolgada en su esquina.
      */
     if (s.selected && s.isVisible(s.selected.x, s.selected.y)) {
