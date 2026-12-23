@@ -301,7 +301,7 @@ const NAMES = {
  * La sonda no lo traía, así que el botón de subir de nivel y las cifras atenuadas del «→ después»
  * no se podían mirar nunca aquí. Hacen falta desde que los productores tienen escalera: es la
  * pantalla donde se juzga si el trato —más producción por más consumo, a un precio que crece más
- * deprisa que las dos— se lee de un vistazo. Los números son los de la 0033.
+ * deprisa que las dos— se lee de un vistazo. Los números son una muestra fija, escrita a mano.
  */
 /**
  * **Las escaleras de niveles**, como las manda `views.list_ladders`: la tabla que el panel de la
@@ -330,8 +330,7 @@ const OUTPUT_GROWTH = {}
   ['opticas', 10, 650, 460, 1.8, 0.0111, null],
   ['hidraulica', 10, 800, 560, 1.8, 0.0111, null],
   ['remaches', 10, 950, 670, 1.8, 0.0111, null],
-  // La cochera: cinco niveles a ×3, y su tercera columna son plazas y no caudal. Ver
-  // `0054_las_cocheras_se_amplian`.
+  // La cochera: cinco niveles a ×3, y su tercera columna son plazas y no caudal.
   ['cochera', 5, 2200, 2200, 3, 0, null],
   ['zumbador', 20, 280, 350, 1.35, 0, 0],
   ['raso', 20, 320, 420, 1.35, 0, 2],
@@ -692,8 +691,8 @@ const BLUEPRINTS = [
   { key: 'solar', name: 'Placa solar', kind: 'producer', produces: 'energy', description: 'Convierte el sol en electricidad. No consume nada, así que siempre se puede empezar por aquí.', build_cost: { money: '120' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
   { key: 'piezas', name: 'Fábrica de piezas', kind: 'producer', produces: 'parts', description: 'Chapa, tornillería y engranajes. Es lo que mantiene en pie un Trípode.', build_cost: { money: '200' }, upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 45 },
   { key: 'banco', name: 'Banco', kind: 'producer', produces: 'money', description: 'La única fuente de monedas de la colonia, y lo único que se acumula.', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '600', rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
-  // Los ocho que no producen. Las mismas cifras que la migración 0024, para que la captura del
-  // menú no mienta: es la pantalla donde se compara tiempo contra caudal contra precio.
+  // Los ocho que no producen. Cifras copiadas a mano del catálogo, para que la captura del
+  // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
   { key: 'almacen', name: 'Almacén', kind: 'support', produces: null, description: 'Dobla el silo de los bancos que tenga pegados.', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
   { key: 'depuradora', name: 'Depuradora', kind: 'support', produces: null, description: 'Baja un 20 % el consumo de los edificios que tenga pegados.', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', kind: 'support', produces: null, description: 'Bombardea una celda enemiga y la ablanda un anillo entero.', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },

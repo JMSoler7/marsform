@@ -153,7 +153,7 @@ def _next_garage(player, parcel):
     **Poner antes que ampliar mientras quede sitio**, porque es más barato (2.200 contra 6.600). Y la
     pregunta importa porque la colonia que pidió esto tenía las ocho puestas en los seis talleres, que
     es donde acaba cualquier colonia madura: entonces la única plaza que se puede comprar es una
-    ampliación. Ver `0054_las_cocheras_se_amplian`.
+    ampliación.
     """
     garage = BuildingBlueprint.objects.filter(key=support.GARAGE).first()
     if garage is None:

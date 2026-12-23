@@ -463,7 +463,7 @@ def work_total(defence):
 # faltar: electricidad, monedas y piezas.
 #
 # Eran cuatro —placa, pozo, huerto, banco— cuando el agua y la comida existían, y se quedaron en dos
-# con la escalera de los componentes (ver `0040_la_escalera_de_los_componentes`). La fábrica de
+# con la escalera de los componentes (ver `models.Resource`). La fábrica de
 # piezas entró después, cuando el pañol del módulo se cerró: sin piezas de regalo, **subir el taller
 # pide una fábrica**, así que la fábrica es el último eslabón de lo que hay que tener y el último
 # paso del tour. Ver `GAME_ORIGIN_PARTS`.

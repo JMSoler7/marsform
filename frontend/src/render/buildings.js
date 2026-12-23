@@ -547,8 +547,8 @@ function core(ctx, cx, base, u) {
  * dibuja la máquina y la chapa que anuncia su función. Cuando estaban en dos tablas, añadir un
  * chasis significaba acordarse de tocar las dos.
  *
- * Las claves `raso`, `cryo` y `mortero` se quedan como están - viven en el bootstrap y en tres
- * migraciones - aunque lo que el jugador lea sea Trípode, Nevera y Oruga.
+ * Las claves `raso`, `cryo` y `mortero` se quedan como están - viven en el bootstrap y en el
+ * catálogo - aunque lo que el jugador lea sea Trípode, Nevera y Oruga.
  */
 export const WORKSHOP_ROLE = {
   raso: 'shooter',
@@ -706,7 +706,7 @@ const PAINTERS = {
   core,
   // Las seis fábricas de la escalera de componentes, que son **una familia**: la misma nave con
   // distinto producto. Aquí estaban el pozo de hielo y el huerto, que se fueron con el agua y la
-  // comida — ver `0040_la_escalera_de_los_componentes`. Su arte sigue en el historial de git, que
+  // comida. Su arte sigue en el historial de git, que
   // es donde tiene que estar el arte de un edificio que ya no existe.
   ...FACTORY_PAINTERS,
   // Los diez que no producen — recolector, grúa, almacén, depuradora, arsenal, búnker, vigía, silo
