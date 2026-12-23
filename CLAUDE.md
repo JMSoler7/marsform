@@ -1,0 +1,61 @@
+# MarsForm: instrucciones para quien trabaja en el código
+
+Vale para cualquier sesión, y sobre todo para **el torno de noche**: el agente
+que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
+
+## Antes de tocar nada
+
+1. **Lee `docs/diseno.md` entero.** Manda sobre todos los demás documentos de
+   `docs/`, que son historia: valen por los porqués y las medidas, pero si
+   contradicen el diseño, gana el diseño. Su sección 1 dice qué sigue vigente
+   de cada uno.
+2. **Lo que está en la sección 12 de `docs/diseno.md` («Lo que queda abierto»)
+   no lo decides tú.** Si la issue te obliga a decidirlo, para y dilo.
+3. Todo en **castellano**: código nuevo, comentarios, documentos, commits y
+   textos de la interfaz (la interfaz tiene algunos nombres en inglés entre
+   paréntesis en `GLOSSARY`/docs; respeta los que ya existen).
+
+## Cómo se trabaja
+
+- **Una issue, una rama, un cambio pequeño.** No arregles de paso lo que la
+  issue no pide; si ves algo, menciónalo en el resumen final.
+- **Ramas desde `nit`**, nunca desde `master`. `nit` es la versión que se juega
+  en zion; `master` es lo que el dueño ha aprobado.
+- **Commits con mensaje en castellano**, explicando el porqué, como los que ya
+  hay en el historial.
+- **No añadas dependencias** (Pipfile, package.json) salvo que la issue lo pida.
+- **No toques `docs/diseno.md`** salvo que la issue lo pida explícitamente.
+- Las migraciones: si cambias modelos, crea la migración con
+  `python manage.py makemigrations marsform` y comprueba que `migrate` pasa.
+
+## Cómo se comprueba (tiene que pasar antes de acabar)
+
+Desde `backend/`, con el entorno que ya tienes preparado:
+
+```bash
+python manage.py test marsform        # los tests del juego
+python manage.py makemigrations --check --dry-run marsform   # no falta ninguna migración
+```
+
+Desde `frontend/`:
+
+```bash
+npm run build                         # que el frontend compila
+```
+
+Si un test falla y no es por tu cambio, dilo en el resumen; no lo «arregles»
+cambiando lo que comprueba. Un test que fija una regla del juego solo se
+cambia si la issue cambia esa regla.
+
+## Al acabar
+
+Tu último mensaje es el resumen que irá en el PR. Termina **siempre** con una
+línea que empiece por `NOVEDAD:` y una frase para el jugador, sin jerga de
+código, que saldrá en el registro de novedades del juego. Por ejemplo:
+
+```
+NOVEDAD: La arena y el robot se han retirado; los cofres ahora aparecen al terminar la obra.
+```
+
+Si el cambio no se nota jugando (una limpieza interna), escribe
+`NOVEDAD: (interno)` y no saldrá en el registro.
