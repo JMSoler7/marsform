@@ -8,7 +8,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import economia
+from .motor import economia, obra
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -1229,7 +1229,8 @@ class Operation(models.Model):
     """Una obra de conquista: la brigada plantada en una celda, trabajando.
 
     Lo que guarda es **cuánto trabajo lleva hecho**. Todo lo demás —en qué fase va, qué le falta, cuánto queda— sale
-    de esa cifra y de las máquinas que hay asignadas ahora mismo. Ver `operations.py`.
+    de esa cifra y de las máquinas que hay asignadas ahora mismo. Las cuentas están en `motor/obra.py`
+    y las reglas en `operations.py`; aquí se leen las máquinas, se llama al motor y se guarda.
 
     ### Por qué la defensa se congela al empezar
 
@@ -1304,13 +1305,8 @@ class Operation(models.Model):
         return terrain.is_guarded(self.parcel.x, self.parcel.y, self.player.map_seed)
 
     def total(self):
-        """El trabajo que cuesta la celda entera, en máquina-segundos.
-
-        Con la prisa de la apertura ya aplicada, que es lo que hace que la primera conquista de una
-        partida dure un minuto y no cinco. Ver `GAME_OPERATION_HASTE`.
-        """
-        return (operations.work_total(self.defence)
-                / (self.haste or Decimal('1'))).quantize(CENTS)
+        """El trabajo que cuesta la celda entera, en máquina-segundos. Ver `motor.obra.total`."""
+        return obra.total(self, ajustes=settings)
 
     def machines(self):
         """Las máquinas asignadas, como `[(rol, nivel)]`.
@@ -1341,31 +1337,22 @@ class Operation(models.Model):
 
     @property
     def phase(self):
-        return operations.phase_of(self.progress, self.total(), self.phase_list())
+        return obra.phase(self, ajustes=settings)
 
     def blocked_by(self, roles=None):
-        """Los roles que le faltan a la fase de ahora. Lista vacía si la obra puede avanzar.
-
-        Lista y no uno: la limpieza puede pedir dos cosas —la escolta siempre, y la máquina que pida
-        el nido— y decir solo una haría que el jugador trajera el Rodillo y siguiera sin entender por
-        qué la obra no se mueve.
-        """
+        """Los roles que le faltan a la fase de ahora. Ver `motor.obra.blocked_by`."""
         roles = self.machines() if roles is None else roles
-        return operations.missing(
-            self.needs(), self.phase, {role for role, _ in roles})
+        return obra.blocked_by(self, roles, ajustes=settings)
 
     def rate(self, roles=None):
         """Lo que rinde la brigada en la fase de ahora, por segundo. Cero si está bloqueada."""
         roles = self.machines() if roles is None else roles
-        if self.blocked_by(roles):
-            return Decimal('0')
-        return operations.brigade_rate(roles, self.phase)
+        return obra.rate(self, roles, ajustes=settings)
 
     def eta(self, roles=None):
         """Segundos hasta terminar con la brigada de ahora, o `None` si no puede terminar."""
         roles = self.machines() if roles is None else roles
-        return operations.eta(
-            self.progress, self.total(), roles, self.needs(), self.phase_list())
+        return obra.eta(self, roles, ajustes=settings)
 
     def pending_setback(self):
         """El contratiempo que viene, si está en la fase de ahora y todavía no se ha cruzado."""
@@ -1378,95 +1365,15 @@ class Operation(models.Model):
     def advance(self, now):
         """Contar el trabajo hecho desde la última vez. Devuelve si la obra ha terminado.
 
-        Se avanza **por tramos y no de una multiplicación**, y las dos razones son de honestidad:
-
-        1. **El ritmo cambia con la fase** — la misma brigada rinde otra cosa en la brecha que en la
-           limpieza, porque el oficio dobla en su fase — así que una regla de tres sobre el elapsed
-           daría de más o de menos en cuanto una obra cruce un cambio de fase sin que nadie mire.
-        2. **Los contratiempos se cruzan en un punto del trabajo**, no en un momento del reloj. Con
-           una sola multiplicación, una pestaña cerrada media hora se saltaría los cuatro.
-
-        Y por eso el resultado no depende de cada cuánto se llame: llamarlo cien veces en un minuto
-        da lo mismo que llamarlo una vez al minuto, que es la propiedad que hace que se pueda colgar
-        del tick de cualquier petición.
+        No guarda: eso es de quien llama. Ver `motor.obra.advance`.
         """
         if not self.active:
             return False
-        elapsed = Decimal(str(max(0.0, (now - self.advanced_at).total_seconds())))
-        self.advanced_at = now
-        if elapsed <= 0:
-            return self.progress >= self.total()
-
-        total = self.total()
-        roles = self.machines()
-        needs = self.needs()
-        phases = self.phase_list()
-        names = {role for role, _ in roles}
-        left = elapsed
-        # Tope de vueltas: cuatro fases y cuatro contratiempos son ocho fronteras, y el doble por
-        # si un contratiempo devuelve la obra al principio de su fase. Un bucle sin tope aquí sería
-        # un cuelgue del servidor a merced de un redondeo.
-        for _ in range(24):
-            if left <= 0 or self.progress >= total:
-                break
-            phase = operations.phase_of(self.progress, total, phases)
-            if operations.missing(needs, phase, names):
-                # Bloqueada: el tiempo pasa y no se hace nada. Es el coste de no traer la llave.
-                break
-            rate = operations.brigade_rate(roles, phase)
-            if rate <= 0:
-                break
-            start, end = next(
-                (a, b) for key, a, b in operations.bands(total, phases) if key == phase
-            )
-            # La frontera siguiente: el final de la fase, o el contratiempo que quede por cruzar.
-            stop = end
-            hit = None
-            for setback in self.setbacks:
-                if setback['done'] or setback['phase'] != phase:
-                    continue
-                mark = start + (end - start) * Decimal(setback['at'])
-                if self.progress < mark <= stop:
-                    stop = mark
-                    hit = setback
-            need = stop - self.progress
-            done = rate * left
-            if done < need:
-                self.progress += done
-                break
-            self.progress = stop
-            left -= need / rate
-            if hit is not None:
-                hit['done'] = True
-                if hit['needs'] in names:
-                    continue
-                # Sin la máquina que pedía, se rehace un tramo. **Resta progreso y no suma total**:
-                # sumando total, las fases se estirarían y el jugador vería moverse la fase en la
-                # que está, que es la única cifra que estaba mirando.
-                cost = (end - start) * Decimal(hit['extra'])
-                hit['paid'] = True
-                floor = start
-                back = min(cost, self.progress - floor)
-                self.progress -= back
-                self.lost += back
-        self.progress = min(total, self.progress).quantize(CENTS, rounding=ROUND_DOWN)
-        return self.progress >= total
+        return obra.advance(self, self.machines(), now, ajustes=settings)
 
     def roles_left(self):
-        """Los oficios que esta obra **todavía** necesita, en orden de fase.
-
-        De aquí salen tres cosas que tenían que estar de acuerdo o el panel mentiría: a quién se
-        manda a casa al acabar su fase (`release_done`), a quién lista la brigada, y a quién manda
-        el botón de «todo». Una fase cumplida no pide nada.
-        """
-        phases = self.phase_list()
-        keys = [phase['key'] for phase in phases]
-        at = operations.phase_of(self.progress, self.total(), phases)
-        rest = keys[keys.index(at):] if at in keys else keys
-        needs = self.needs()
-        return list(dict.fromkeys(
-            role for key in rest for role in needs.get(key, [])
-        ))
+        """Los oficios que esta obra todavía necesita. Ver `motor.obra.roles_left`."""
+        return obra.roles_left(self, ajustes=settings)
 
     def release_done(self):
         """Manda a casa las máquinas cuyo oficio ya ha terminado aquí. **Devuelve cuáles.**
@@ -1476,35 +1383,21 @@ class Operation(models.Model):
         (ver `views._recycle`), y para eso hay que saber quién ha salido. Fuera de un barrido la
         lista se ignora y el efecto es el de siempre: se va a casa.
 
-        Una obra de anillo 8 tiene enfriado, brecha y limpieza. Cuando el enfriado acaba, la Nevera
-        que lo hizo se queda de pie: su plaza ocupada, sin poder mandarla a otro frente, y la única
-        forma de recuperarla era acordarse de traerla a mano. Eso convertía cada cambio de
-        fase en una tarea administrativa — y la que más duele, porque las plazas de un chasis que
-        acabas de desenterrar son una o dos.
-
-        Así que al terminar su fase **vuelven solas**. Que es además lo que la ficción dice: la
-        Nevera vino a enfriar el túnel, el túnel está frío, se va.
-
-        **Y solo las que ya no hacen falta aquí.** La regla es fina a propósito:
-
-        * si el oficio lo pide alguna fase que **queda**, se queda (una máquina puede tener dos
-          turnos en la misma celda);
-        * y si no, se va — tanto si su fase ya pasó como si esta celda nunca la pidió.
-
-        La segunda mitad era una excepción hasta que las máquinas dejaron de rendir fuera de su fase
-        (ver `operations.machine_yield`): una «voluntaria» aportaba la mitad, así que echarla habría
-        sido quitarle al jugador una jugada. Ahora no aporta nada, así que dejarla ahí solo sería
-        tenerle una plaza secuestrada.
+        Quién sobra, y por qué, está en `motor.obra.sobran`; borrar la plaza es cosa de aquí.
         """
         if not self.active:
             return []
-        still = set(self.roles_left())
+        # Las que se hayan quedado sin taller no tienen oficio que mirar: ver `machines`.
+        units = [
+            unit for unit in
+            self.units.select_related('soldier__parcel__blueprint__soldier_type')
+            if unit.soldier.soldier_type is not None
+        ]
+        brigada = [(unit.soldier.soldier_type.role, unit.soldier.level) for unit in units]
         freed = []
-        for unit in self.units.select_related('soldier__parcel__blueprint__soldier_type'):
-            kind = unit.soldier.soldier_type
-            if kind is not None and kind.role not in still:
-                freed.append(unit.soldier)
-                unit.delete()
+        for index in obra.sobran(self, brigada, ajustes=settings):
+            freed.append(units[index].soldier)
+            units[index].delete()
         return freed
 
 
