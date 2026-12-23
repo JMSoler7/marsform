@@ -1716,6 +1716,39 @@ button:disabled {
   color: var(--dune);
 }
 
+/* Las novedades. El mismo cartel que el del hallazgo, fijo a la ventana porque también sale sobre la
+   selección de partida, y con la lista en un pozo que hace scroll para que el botón no se pierda. */
+.news-scrim { position: fixed; }
+
+.news-card { width: min(440px, 100%); }
+
+.news-title {
+  margin: 0;
+  font-size: 19px;
+  color: var(--paper);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.news-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.news-name {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--paper);
+}
+
+.news-list .note { margin-top: 3px; }
+
 /* El progreso del sector, junto al nombre. Una barra fina: la cifra dice cuánto y la barra
    cuánto queda, que a estas escalas — 312 de 10.200 — no se intuye del número. */
 .hud-sector {

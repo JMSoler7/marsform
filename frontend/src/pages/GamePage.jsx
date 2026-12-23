@@ -8,6 +8,7 @@ import DebugReset from '../components/DebugReset'
 import DebugSkip from '../components/DebugSkip'
 import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
+import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
@@ -41,6 +42,7 @@ const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
   const navigate = useNavigate()
+  const openNews = useNews()
   const { player, syncPlayer, refreshPlayer, logout } = useAuth()
   const [parcels, setParcels] = useState(new Map())
   const [config, setConfig] = useState(null)
@@ -1218,6 +1220,7 @@ export default function GamePage() {
           onLogout={logout}
           onReset={handleReset}
           onGames={() => navigate('/partidas')}
+          onNews={openNews}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
         />
