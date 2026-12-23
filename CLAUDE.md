@@ -21,8 +21,10 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
   issue no pide; si ves algo, menciónalo en el resumen final.
 - **Ramas desde `nit`**, nunca desde `master`. `nit` es la versión que se juega
   en zion; `master` es lo que el dueño ha aprobado.
-- **Commits con mensaje en castellano**, explicando el porqué, como los que ya
-  hay en el historial.
+- **Commits**: si trabajas en el torno de noche, **no hagas commits**; al
+  acabar, el torno guarda tus cambios en un commit con tu resumen. En una
+  sesión normal, mensajes en castellano explicando el porqué, como los del
+  historial.
 - **No añadas dependencias** (Pipfile, package.json) salvo que la issue lo pida.
 - **No toques `docs/diseno.md`** salvo que la issue lo pida explícitamente.
 - Las migraciones: si cambias modelos, crea la migración con
@@ -30,17 +32,13 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
 
 ## Cómo se comprueba (tiene que pasar antes de acabar)
 
-Desde `backend/`, con el entorno que ya tienes preparado:
+Desde la raíz del repositorio, con el entorno que ya tienes preparado (en el
+torno de noche, `PYTHONPATH` ya apunta a `backend/src`; **no uses `cd`**):
 
 ```bash
-python manage.py test marsform        # los tests del juego
-python manage.py makemigrations --check --dry-run marsform   # no falta ninguna migración
-```
-
-Desde `frontend/`:
-
-```bash
-npm run build                         # que el frontend compila
+python backend/manage.py test marsform                                  # los tests del juego
+python backend/manage.py makemigrations --check --dry-run marsform      # no falta ninguna migración
+npm --prefix frontend run build                                         # el frontend compila
 ```
 
 Si un test falla y no es por tu cambio, dilo en el resumen; no lo «arregles»
