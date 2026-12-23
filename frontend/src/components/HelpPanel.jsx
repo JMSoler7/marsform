@@ -52,7 +52,7 @@ const DESCRIPTIONS = {
   money: 'lo único que se guarda: paga edificios y niveles de taller',
 }
 
-export default function HelpPanel({ config, onReset, onGames, busy }) {
+export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
@@ -76,6 +76,15 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
 
   return (
     <>
+      {/* Arriba del todo: es lo único de la ayuda que cambia de un día para otro. */}
+      {onNews && (
+        <Section title="Novedades">
+          <button type="button" className="btn btn-block" onClick={onNews}>
+            Releer las novedades
+          </button>
+        </Section>
+      )}
+
       <Section title="Controles">
         <p className="note">
           Arrastra el mapa para moverte y usa la <strong>rueda del ratón</strong> para acercar y

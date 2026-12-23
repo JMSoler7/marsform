@@ -53,7 +53,7 @@ export default function SidePanel({
   section, onSection, error, player, config, blueprints, soldierTypes,
   busy, buildTarget, collapsed, onToggle, onBuildBlocked,
   onBuild, onArm, onShowSoldier, onLogout,
-  onReset, onGames, colony,
+  onReset, onGames, onNews, colony,
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
   armed,
@@ -131,7 +131,13 @@ export default function SidePanel({
             destruye la partida, así que quererla tiene que costar dos pasos —abrir la pestaña y
             confirmar— y no puede estar a un píxel del botón que se pulsa cada día. */}
         {section === SECTIONS.HELP && (
-          <HelpPanel config={config} onReset={onReset} onGames={onGames} busy={busy} />
+          <HelpPanel
+            config={config}
+            onReset={onReset}
+            onGames={onGames}
+            onNews={onNews}
+            busy={busy}
+          />
         )}
         </div>
       </aside>
