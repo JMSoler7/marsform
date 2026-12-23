@@ -1339,6 +1339,24 @@ button:disabled {
 
 .news-list .note { margin-top: 3px; }
 
+/* El aviso de versión nueva: arriba y en medio, por encima de la ventana de novedades. */
+.news-reload {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 10px 18px;
+  background: var(--hud-plate);
+  border: 2px solid var(--hud-edge);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 var(--hud-lip), 0 10px 24px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  color: var(--paper);
+}
+
 /* El progreso del sector, junto al nombre. Una barra fina: la cifra dice cuánto y la barra
    cuánto queda, que a estas escalas — 312 de 10.200 — no se intuye del número. */
 .hud-sector {
