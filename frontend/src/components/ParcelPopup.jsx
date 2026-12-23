@@ -28,8 +28,8 @@ import ParcelPanel from './ParcelPanel'
  * otra celda con esto abierto, y eso es lo normal.
  *
  * Los props van en bloque (`...panel`) y no enumerados a mano **a propósito**: este componente cae
- * justo en el sitio donde este proyecto ha perdido tres props seguidos —`onAttach`, `onEnterArena`,
- * `onAssign`—, cada uno apagando un botón en silencio, sin error y sin aviso. Un intermediario que
+ * justo en el sitio donde este proyecto ha perdido varios props seguidos —`onAttach` y `onAssign`
+ * entre ellos—, cada uno apagando un botón en silencio, sin error y sin aviso. Un intermediario que
  * no enumera no puede olvidarse de ninguno.
  */
 export default function ParcelPopup({ onClose, ...panel }) {

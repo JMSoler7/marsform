@@ -53,10 +53,6 @@ BUNKER = 'bunker'
 WATCHTOWER = 'vigia'
 MAGAZINE = 'cargas'
 GARAGE = 'cochera'
-# **La Fragua**: el taller del autómata humanoide, y el primer edificio de 2×2 del juego. No tiene
-# ninguna regla de apoyo —no dobla silos ni da plazas— así que aquí solo está su clave; lo que hace
-# vive en `arena.py` y en `models.Robot`.
-FORGE = 'fragua'
 
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 

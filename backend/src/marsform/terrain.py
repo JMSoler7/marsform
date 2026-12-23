@@ -252,15 +252,15 @@ def buried_keys():
 
 
 def has_chest(x, y, seed):
-    """Si esta celda esconde un **cofre**: una arena con premio y sin hallazgo dentro.
+    """Si esta celda esconde un **cofre**: monedas de más, sin hallazgo dentro.
 
     Los hallazgos —chasis, grúas, vigías— son pocos y están donde el diseño quiere (ver
-    `GAME_CACHE_BANDS`). Los cofres son lo que hace que **la arena sea un sitio al que ir**: una de
-    cada `GAME_CHEST_ODDS` celdas, repartidas por todo el sector, para que siempre haya una pelea a
-    mano sin tener que gastar un hallazgo.
+    `GAME_CACHE_BANDS`). Los cofres son lo que hace que empujar en cualquier dirección pueda traer
+    algo: una de cada `GAME_CHEST_ODDS` celdas, repartidas por todo el sector. La celda se toma con
+    una obra, como cualquier otra, y el cofre se entrega al terminarla (ver `views._take_cell`).
 
     Sale del hash con la semilla dentro, como todo: cero almacenamiento, y el cliente calcula lo mismo
-    para poder dibujar la marca en la celda exacta en la que el servidor la va a dar.
+    para poder dibujar la marca en la celda exacta en la que el servidor lo va a dar.
 
     Nunca en el anillo 1 —es el patio de casa, y la primera hora ya tiene su propio guion— y nunca
     donde hay un hallazgo: dos premios en la misma celda es uno que no existe.
@@ -281,14 +281,13 @@ def has_chest(x, y, seed):
     return cell_hash(mixed % 65536, (mixed // 65536) % 65536) % odds == 0
 
 
-def arena_cell(x, y, seed):
-    """Si esta celda **se pelea a mano** en vez de trabajarse con una obra.
+def chest_tier(x, y):
+    """El tramo de un cofre: del anillo, como todo el mapa. Cuanto más lejos, más vale.
 
-    Las dos clases de arena: la que esconde algo del convoy y la que esconde un cofre. El resto del
-    mapa se sigue tomando con la brigada, que es lo que mantiene el juego en dos escalas — una colonia
-    que crece sola y un personaje que va a por lo que vale la pena.
+    Cada `GAME_CHEST_TIER_RING` anillos es un tramo, hasta `GAME_CHEST_TIER_CAP`.
     """
-    return cache_key(x, y, seed) is not None or has_chest(x, y, seed)
+    return max(1, min(settings.GAME_CHEST_TIER_CAP,
+                      1 + cell_ring(x, y) // settings.GAME_CHEST_TIER_RING))
 
 
 def cache_key(x, y, seed):

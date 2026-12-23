@@ -1,5 +1,9 @@
 # El autómata humanoide, La Fragua y la arena
 
+> **Se quitó el 23/12/2026** (issue #8, `diseno.md` §2.3): ya no hay autómata humanoide, ni Fragua,
+> ni arena. Las celdas que escondían algo se toman con una obra y lo entregan al terminarla. Lo que
+> sigue es historia.
+
 > «Los autómatas deberán ser personajes queridos por el usuario. Hasta ahora hemos tenido máquinas de
 > terreno, ahora debemos tener robots humanoides, que deben tener su propio taller (de 2×2) y dentro
 > de él podremos customizar el robot.»

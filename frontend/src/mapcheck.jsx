@@ -25,7 +25,6 @@
 
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import ArenaScreen from './components/ArenaScreen'
 import MarkQueue from './components/MarkQueue'
 import SweepDialog from './components/SweepDialog'
 import { planFronts } from './game/operations'
@@ -220,24 +219,6 @@ const garagesBy = (x, y) => CITY.filter(([gx, gy, key, lvl]) => {
 }).length
 
 /**
- * **La Fragua y su patio**: el edificio de 2×2, con sitio alrededor para mirarlo.
- *
- * La esquina de arriba a la izquierda es la que lleva el plano; las otras tres son patio. Aquí se
- * comprueba lo único que puede salir mal con una huella: que el edificio se dibuje **una vez y
- * centrado en su cuadrado**, y no cuatro veces o descolgado en una esquina.
- */
-const FORGE_CITY = [
-  [0, 1, 'fragua', 1, false],
-  [1, 1, null, 0, false],
-  [0, 2, null, 0, false],
-  [1, 2, null, 0, false],
-  [-1, 1, 'raso', 3, false],
-  [-1, 2, 'banco', 2, false],
-  [0, 3, 'solar', 4, false],
-  [1, 3, 'piezas', 3, false],
-]
-
-/**
  * **La escalera del nivel, en fila**: la vista donde se juzga la norma del tramo.
  *
  * Una fábrica y un taller a cinco alturas cada uno, en el orden de su escalera. Es la única forma de
@@ -269,7 +250,6 @@ const BLOCK = [
 
 const CITY = solo ? SOLO : fresh
   ? [[0, 1, 'raso', 1, false]]
-  : params.has('fragua') ? FORGE_CITY
     : params.has('tramos') ? TIERS_ROW
     : bloque ? BLOCK : obras ? OBRAS : parque ? PARQUE : big ? BIG_CITY : [
     [-1, 0, 'solar', 3, false],
@@ -319,7 +299,6 @@ const NAMES = {
   grua: 'Grúa', almacen: 'Almacén', depuradora: 'Depuradora', arsenal: 'Arsenal',
   bunker: 'Búnker', vigia: 'Torre de vigía', cargas: 'Silo de cargas',
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
-  fragua: 'La Fragua',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -342,7 +321,7 @@ const NAMES = {
  * px, la fila de ahora marcada, los millares alineados, la columna de daño en un taller— y no la
  * aritmética. De que el precio de la fila sea el que se cobra responde `tests.LevelTableTests`, que
  * lo pide por la API. Un arnés que además garantizara las cifras estaría comprobando su propia
- * multiplicación, que es lo que pasó con el patio de La Fragua: montaba el dato mejor que el
+ * multiplicación, que es lo que pasó con el patio de un edificio grande: montaba el dato mejor que el
  * servidor y tapó el fallo durante toda una tarde.
  *
  * Salen todas las edificaciones con techo, talleres incluidos: el catálogo de construir los esconde
@@ -420,10 +399,7 @@ CITY.forEach(([x, y, key, level, stopped]) => {
   parcels.set(`${x},${y}`, {
     x, y, owner: ME, blueprint: key, blueprint_name: NAMES[key] ?? key, blueprint_icon: '',
     blueprint_kind: WORKSHOP_KEYS.has(key) ? 'soldier'
-      : key === 'fragua' ? 'support' : 'producer',
-    // La huella: dos en La Fragua, uno en todo lo demás. Es lo que hace que el mapa la dibuje
-    // centrada en su cuadrado. Ver `models.BuildingBlueprint.footprint`.
-    footprint: key === 'fragua' ? 2 : 1,
+      : 'producer',
     resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy'
       : key === 'banco' ? 'money' : null),
     level,
@@ -454,32 +430,6 @@ CITY.forEach(([x, y, key, level, stopped]) => {
   const step = nextLevelOf(key, level, parcel.rate, parcel.capacity, parcel.upkeep)
   parcel.next_level = step.next
   parcel.next_upgrade_cost = step.cost
-})
-
-/*
- * El patio de La Fragua: las tres celdas que su huella ocupa se marcan **cubiertas**, que es lo que
- * el servidor manda (ver `serialize_parcel`) y lo que hace que el mapa no dibuje ni ofrezca nada en
- * ellas.
- */
-/*
- * Las dos caras del dato, **como las manda el servidor**: el patio dice de quién es (`covered` +
- * `attached_to`) y el edificio dice qué cuelga de él (`annexes`). Las dos, porque el arnés que monta
- * un dato mejor que el real no comprueba nada: aquí el patio ya traía su dueño mientras el servidor
- * no lo mandaba —iba dentro de un «si tienes plano», y el patio no tiene plano— y por eso el
- * cuadrado se iluminaba entero en la foto y no en el juego. Lo fija
- * `tests.ForgeTests.test_the_yard_arrives_at_the_map_knowing_whose_it_is`.
- */
-CITY.forEach(([x, y, key, level]) => {
-  if (key !== 'fragua' || level < 1) return
-  const host = parcels.get(`${x},${y}`)
-  host.annexes = []
-  ;[[1, 0], [0, 1], [1, 1]].forEach(([dx, dy]) => {
-    const yard = parcels.get(`${x + dx},${y + dy}`)
-    if (!yard) return
-    yard.covered = true
-    yard.attached_to = { x, y, name: NAMES.fragua ?? 'La Fragua' }
-    host.annexes.push({ x: x + dx, y: y + dy })
-  })
 })
 
 /*
@@ -727,36 +677,6 @@ const PLAYER = {
       synced_at: new Date(now).toISOString(),
       _syncedAt: now,
     }]
-  })(),
-    // **El autómata humanoide**, como lo manda `serialize_robot`. `?piezas=N` lo viste: es lo que
-  // permite fotografiar el taller con el muñeco a medio montar y al tope. Ver `ForgePanel`.
-  robot: (() => {
-    const level = Math.max(1, Math.min(10, Number(params.get('piezas') ?? 4)))
-    const parts = { head: level, armour: level, hands: level, legs: level }
-    const cost = (base) => String(Math.round(base * 1.55 ** (level - 1)))
-    return {
-      name: params.get('nombre') ?? 'Capataz',
-      level: 3,
-      xp: 260,
-      xp_next: 120,
-      xp_into: 20,
-      parts,
-      part_max: 10,
-      part_names: { head: 'Cabeza', armour: 'Coraza', hands: 'Manos', legs: 'Piernas' },
-      costs: level >= 10
-        ? { head: null, armour: null, hands: null, legs: null }
-        : { head: cost(900), armour: cost(700), hands: cost(800), legs: cost(600) },
-      stats: {
-        health: 60 + 22 * level,
-        damage: 6 + 3 * level,
-        armour: Math.min(0.42, 0.035 * level),
-        speed: 2.6 + 0.22 * level,
-        sprint: level >= 3 ? 1.55 : 1,
-        reach: 0.95,
-        swing: 0.8,
-      },
-      at: { x: 0, y: 1 },
-    }
   })(),
   soldiers: CITY.filter(([, , k]) => WORKSHOP_KEYS.has(k)).map(([x, y, k, level]) => ({
     id: x * 10 + y, x, y, level, role: ROLES[k],
@@ -1355,10 +1275,6 @@ function Harness() {
               window.__assign = { cell, soldier, options }
             }}
             onCrew={(cell) => { window.__assign = { crew: cell } }}
-            robot={shown.robot}
-            onPart={(part) => { window.__forge = { part } }}
-            onRename={(name) => { window.__forge = { name } }}
-            onEnterArena={(x, y) => { window.__forge = { arena: [x, y] } }}
             // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia y con
             // ella la plaza, para poder ver en una captura que el botón dice la verdad.
             onAttach={(garage, host) => {
@@ -1417,65 +1333,6 @@ function Harness() {
   )
 }
 
-/**
- * **La pelea del autómata**, para poder mirarla sin jugarla: `?pelea`.
- *
- * Monta el guion que manda `views.open_arena` —oleadas, castas, cifras— y el autómata con las piezas
- * que se le pidan por la query: `?pelea&piezas=7` lo viste entero, `?pelea&piezas=1` lo saca del
- * cajón. Es la vista donde se juzga si la arena se lee: quién es quién, si la vida se ve, y si el
- * muñeco se distingue de los bichos con seis encima.
- */
-function FightHarness() {
-  const level = Math.max(1, Math.min(10, Number(params.get('piezas') ?? 4)))
-  const tier = Math.max(1, Number(params.get('tramo') ?? 2))
-  // Memoizados: si el arnés recreara estos objetos en cada render, la pelea se rearmaría sesenta
-  // veces por segundo. `ArenaScreen` ya se defiende con refs, y esto es cómo hay que llamarlo.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const parts = React.useMemo(
-    () => ({ head: level, armour: level, hands: level, legs: level }), [level])
-  const stats = React.useMemo(() => ({
-    health: 60 + 22 * level,
-    damage: 6 + 3 * level,
-    armour: Math.min(0.42, 0.035 * level),
-    speed: 2.6 + 0.22 * level,
-    sprint: level >= 3 ? 1.55 : 1,
-    reach: 0.95,
-    swing: 0.8,
-  }), [level])
-  const ladder = ['milicia', 'corredor', 'soldado', 'zapador', 'bruto'].slice(0, 1 + tier)
-  const arena = React.useMemo(() => ({
-    x: 4,
-    y: 3,
-    tier,
-    width: 26,
-    height: 15,
-    find: params.has('hallazgo') ? 'cryo' : null,
-    waves: Array.from({ length: 2 + Math.floor(tier / 2) }, (unused, i) => ({
-      number: i + 1,
-      castes: Array.from({ length: 3 + tier + i }, (item, k) => ladder[(k + i) % ladder.length]),
-      health: 12 * 1.35 ** (tier - 1),
-      damage: 4 * 1.22 ** (tier - 1),
-      speed: 1.5 + 0.07 * tier,
-    })),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [tier])
-  const robot = React.useMemo(
-    () => ({ name: params.get('nombre') ?? 'Capataz', level: 3, parts, stats }), [parts, stats])
-  return (
-    <ArenaScreen
-      arena={arena}
-      robot={robot}
-      busy={false}
-      // `?t=4` adelanta la pelea cuatro segundos antes de pintar: sin esto una captura sale siempre
-      // en el instante cero, porque Chrome sin cabeza no adelanta `requestAnimationFrame`.
-      warm={Number(params.get('t') ?? 0)}
-      onSettle={(won) => { window.__arena = { won } }}
-      onLeave={() => { window.__arena = { left: true } }}
-    />
-  )
-}
-
 ReactDOM.createRoot(document.getElementById('root')).render(
-  params.has('pelea') ? <FightHarness />
-    : params.has('arena') ? <ArenaHarness /> : <Harness />,
+  params.has('arena') ? <ArenaHarness /> : <Harness />,
 )

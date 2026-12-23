@@ -1,7 +1,7 @@
 /**
- * **El cofre**: la marca de una arena sin hallazgo dentro.
+ * **El cofre**: la marca de una celda con monedas de más, sin hallazgo dentro.
  *
- * Las celdas que esconden algo son las que se pelean a mano (ver `arena.py`), y son de dos clases: la
+ * Las celdas que esconden algo (ver `terrain.has_chest` en el servidor) son de dos clases: la
  * que guarda una pieza del convoy —ésa ya la dibuja `automata.drawCache`, con su máquina asomando de
  * la duna— y la que guarda **un cofre**. La segunda no tiene ninguna pieza que enseñar, así que
  * necesitaba su propio objeto.

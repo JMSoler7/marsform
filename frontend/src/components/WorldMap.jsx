@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
-import { arenaCell, cacheKey, cellRing, inWorld } from '../game/terrain'
+import { cacheKey, cellRing, hasChest, inWorld } from '../game/terrain'
 import Glyph from './Glyph'
 import { useEscape } from '../hooks/useEscape'
 
@@ -18,7 +18,7 @@ import { useEscape } from '../hooks/useEscape'
  * ### Qué se dibuja, y qué no
  *
  * Cuatro colores y nada más: tu suelo, tus edificios, tus talleres y las obras abiertas. Lo que sí
- * se añade y no es tuyo son **las arenas** —las celdas que esconden algo— porque son los sitios a los
+ * se añade y no es tuyo son **las celdas que esconden algo** porque son los sitios a los
  * que ir, y en un mapa de «cómo voy» la mitad de la respuesta es «y ahora hacia dónde».
  *
  * Nada de niveles, silos ni caudales: a dos píxeles por celda no se puede enseñar un nivel, y
@@ -39,7 +39,7 @@ const COLOURS = {
 }
 const GROUND = '#8A5A38'
 const BEYOND = '#231A14'
-const ARENA = '#E0684C'
+const SECRET = '#E0684C'
 
 export default function WorldMap({ config, player, open, onClose, onGo }) {
   // Escape lo cierra, y se apunta solo mientras está abierto: cerrado no tiene nada que deshacer y
@@ -88,16 +88,16 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
     ctx.fillStyle = GROUND
     ctx.fillRect(0, 0, size, size)
 
-    // Las arenas, debajo de todo lo tuyo: son suelo libre con algo dentro.
+    // Lo enterrado, debajo de todo lo tuyo: es suelo libre con algo dentro.
     const seed = player?.map_seed
-    ctx.fillStyle = ARENA
+    ctx.fillStyle = SECRET
     for (let x = -radius; x <= radius; x++) {
       for (let y = -radius; y <= radius; y++) {
         if (!inWorld(x, y, config, config?.origin)) continue
-        if (!arenaCell(x, y, config, seed)) continue
+        const big = cacheKey(x, y, config, seed) != null
+        if (!big && !hasChest(x, y, config, seed)) continue
         const [px, py] = at(x, y)
         // Los hallazgos, un punto más grande: son los que valen la pena de verdad.
-        const big = cacheKey(x, y, config, seed) != null
         ctx.fillRect(px + (big ? 0 : 1), py + (big ? 0 : 1), big ? cell : cell - 2,
                      big ? cell : cell - 2)
       }
@@ -110,7 +110,7 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
       ctx.fillRect(px, py, cell, cell)
     })
 
-    // Las obras: fuera de la colonia, y con un punto ámbar que se ve entre el rojo de las arenas.
+    // Las obras: fuera de la colonia, y con un punto ámbar que se ve entre el rojo de lo enterrado.
     ;(data.fronts ?? []).forEach(([x, y]) => {
       ctx.fillStyle = COLOURS[3]
       const [px, py] = at(x, y)
@@ -182,7 +182,7 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
           <span><i style={{ background: COLOURS[1] }} /> edificios</span>
           <span><i style={{ background: COLOURS[2] }} /> talleres</span>
           <span><i style={{ background: COLOURS[3] }} /> obras</span>
-          <span><i style={{ background: ARENA }} /> arenas</span>
+          <span><i style={{ background: SECRET }} /> hallazgos y cofres</span>
           {' '}· pulsa donde sea para llevar la cámara
         </p>
       </div>

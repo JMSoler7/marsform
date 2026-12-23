@@ -12,14 +12,15 @@ import time
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from importlib import import_module
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import arena
 from . import balance
 from . import boards
 from . import operations
@@ -34,7 +35,7 @@ from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player,
-    Resource, Robot, Siege, Soldier, SoldierType,
+    Resource, Siege, Soldier, SoldierType,
 )
 
 # Los edificios que hacen que una colonia se sostenga sola: tomar el terreno para ellos es lo
@@ -367,13 +368,11 @@ class ColonyTests(TestCase):
         antes — y un día la primera celda de la frontera era la de la grúa. Las de jefes piden su
         celda por `cache_of`, que es explícito.
 
-        ### Y sin arenas, por lo mismo
+        ### Y sin cofres, por lo mismo
 
-        Desde que las celdas que esconden algo **se pelean a mano** (ver `arena.py`), una obra no las
-        puede tomar: `start_operation` contesta que ahí se entra con el autómata. Y los cofres caen
-        uno de cada catorce celdas por hash, así que sin este filtro una de cada catorce pasadas de
-        cualquier prueba que abra una obra fallaría — la misma trampa que las guardadas, con más
-        probabilidad. Las arenas se piden por `arena_of`, que es explícito.
+        Un cofre paga de más al tomar su celda, y cae en una de cada catorce por hash: sin este
+        filtro, las pruebas que comparan el botín fallarían según la semilla. Las celdas con cofre
+        se piden por `chest_of`, que es explícito.
         """
         seed = self.player.map_seed
         return next(
@@ -385,7 +384,7 @@ class ColonyTests(TestCase):
             .exclude(owner__isnull=True).exists()
             and (x, y) != tuple(settings.GAME_ORIGIN)
             and not terrain.is_guarded(x, y, seed)
-            and not terrain.arena_cell(x, y, seed)
+            and not terrain.has_chest(x, y, seed)
         )
 
     def free_frontier(self, count):
@@ -401,11 +400,9 @@ class ColonyTests(TestCase):
                         continue
                     if terrain.is_guarded(cell[0], cell[1], self.player.map_seed):
                         continue
-                    # Ni arenas: ésas se pelean a mano y `start_operation` las rechaza. Sin este
-                    # filtro, una de cada catorce pasadas de cualquier prueba que abra una obra
-                    # falla por dónde cayó el hash — y falla **solo dentro de la suite**, porque la
-                    # semilla del mapa sale del id del jugador. Ver `frontier_cell`.
-                    if terrain.arena_cell(cell[0], cell[1], self.player.map_seed):
+                    # Ni cofres: pagan de más, y las pruebas que comparan el botín fallarían según
+                    # dónde cayó el hash. Ver `frontier_cell`.
+                    if terrain.has_chest(cell[0], cell[1], self.player.map_seed):
                         continue
                     # El Núcleo es terreno neutral y no se conquista. Salía en la lista porque es
                     # vecino de la celda de aterrizaje, y una prueba que pidiera conquistarlo
@@ -419,20 +416,23 @@ class ColonyTests(TestCase):
         """Una petición cualquiera: es lo que pone las obras al día."""
         return self.get('player/')
 
-    def arena_of(self):
-        """Una celda de arena **pegada a la ciudad**: la que se pelea con el autómata.
+    def grant_brigade(self):
+        """Una máquina de cada chasis, para poder abrir obra en cualquier celda."""
+        for blueprint in BuildingBlueprint.objects.filter(kind='soldier'):
+            self.grant_soldier(blueprint.key)
 
-        La hermana de `frontier_cell` para el otro juego, y con el mismo truco que usan las pruebas
-        de hallazgos: se busca la arena más cercana por anillos y se le **regala la vecindad** —una
-        celda de al lado pasa a ser tuya— para que toque la colonia. Es explícito y determinista, que
-        es lo que hace falta de un ayudante: lo que la prueba mide es la arena, no cómo se llegó.
+    def chest_of(self):
+        """Una celda con cofre **pegada a la ciudad**.
+
+        Se busca la más cercana por anillos y se le **regala la vecindad** —una celda de al lado pasa
+        a ser tuya— para que toque la colonia.
         """
         seed = self.player.map_seed
         origin = tuple(settings.GAME_ORIGIN)
         for ring in range(2, 12):
             for step in range(8 * ring):
                 x, y = terrain.ring_cell(ring, step)
-                if (x, y) == origin or not terrain.arena_cell(x, y, seed):
+                if (x, y) == origin or not terrain.has_chest(x, y, seed):
                     continue
                 if Parcel.objects.filter(game=self.player, x=x, y=y).exclude(
                         owner__isnull=True).exists():
@@ -443,7 +443,7 @@ class ColonyTests(TestCase):
                     neighbour.capture(self.player, timezone.now())
                     neighbour.save()
                 return x, y
-        raise AssertionError('no hay ninguna arena en los primeros anillos')
+        raise AssertionError('no hay ningún cofre en los primeros anillos')
 
     def conquer_one(self):
         """Take the next frontier cell with the whole army, placed where the board says.
@@ -2795,29 +2795,13 @@ class OperationTests(ColonyTests):
         entry = next(s for s in data['soldiers'] if s['id'] == soldier.pk)
         self.assertEqual(entry['out'], 0)
 
-    def test_a_cache_cell_is_an_arena_and_not_a_worksite(self):
-        """Un hallazgo **no se trabaja: se pelea**. Ver `arena.py`.
+    def test_taking_a_cache_teaches_its_chassis_too(self):
+        """Una celda que esconde algo se toma con obra, y el hallazgo llega al terminarla.
 
-        Aquí se probaba lo contrario —abrir una obra en la celda de la Nevera y esperar a que la
-        brigada la desenterrara— y era lo que había: la conquista era una barra, incluidas las celdas
-        que esconden algo. Desde que hay un autómata humanoide, lo que esconde algo es justo lo que
-        hay que **jugar**, así que la obra lo rechaza y manda a la arena. Que la arena pague lo mismo
-        que pagaba la obra —el chasis incluido— lo fija `ArenaTests`.
+        Eran las celdas de arena; ver `docs/diseno.md` §2.3.
         """
         cell = self.cache_of('cryo')
-        neighbour = Parcel.objects.get_or_create(game=self.player, x=cell[0] + 1, y=cell[1])[0]
-        neighbour.capture(self.player, timezone.now())
-        neighbour.save()
-
-        answer = self.post('operations/start/', x=cell[0], y=cell[1])
-        self.assertIn('error', answer)
-        self.assertIn('peleando', answer['error'])
-        self.assertFalse(
-            Operation.objects.filter(parcel__x=cell[0], parcel__y=cell[1]).exists())
-
-    def _retired_taking_a_cache_teaches_its_chassis_too(self):
-        """Lo que decía la prueba de arriba antes de que los hallazgos se pelearan."""
-        cell = self.cache_of('cryo')
+        self.grant_brigade()
         parcel = Parcel.objects.get_or_create(game=self.player, x=cell[0], y=cell[1])[0]
         # Se le regala la vecindad para poder abrir la obra: lo que se prueba es el premio.
         neighbour = Parcel.objects.get_or_create(game=self.player, x=cell[0] + 1, y=cell[1])[0]
@@ -4741,11 +4725,20 @@ class SupportTests(ColonyTests):
         self.assertEqual(cell.loot(), before)
 
 
-class ForgeTests(ColonyTests):
-    """La Fragua: el primer edificio que no cabe en una celda, y de donde sale el autómata."""
+class FootprintTests(ColonyTests):
+    """Los edificios de más de una casilla.
+
+    Hoy no hay ninguno en el catálogo —el único que había era La Fragua— pero la regla sigue en el
+    juego, así que se prueba con un plano de 2×2 puesto aquí.
+    """
 
     def setUp(self):
         super().setUp()
+        BuildingBlueprint.objects.create(
+            key='nave', name='La Nave', kind='support', unique=True, max_level=1, footprint=2,
+            base_build_cost={'money': '3200'}, base_upgrade_cost={}, base_upkeep={},
+            base_capacity=Decimal('0'), base_rate=Decimal('0'), build_seconds=240,
+        )
         self.player.money = Decimal('500000')
         self.player.save()
         power = self.grant_power()
@@ -4766,8 +4759,8 @@ class ForgeTests(ColonyTests):
                 self.free(x + dx, y + dy)
         return x, y
 
-    def build_forge(self, x, y):
-        answer = self.post('parcels/build/', x=x, y=y, blueprint='fragua')
+    def build_big(self, x, y):
+        answer = self.post('parcels/build/', x=x, y=y, blueprint='nave')
         if 'error' not in answer:
             parcel = self.player.parcels.get(x=x, y=y)
             if parcel.working:
@@ -4777,47 +4770,38 @@ class ForgeTests(ColonyTests):
 
     def test_a_two_by_two_building_takes_its_square(self):
         x, y = self.square(4, 4)
-        self.assertNotIn('error', self.build_forge(x, y))
+        self.assertNotIn('error', self.build_big(x, y))
 
-        forge = self.player.parcels.get(x=x, y=y)
-        self.assertEqual(forge.blueprint.key, 'fragua')
+        host = self.player.parcels.get(x=x, y=y)
+        self.assertEqual(host.blueprint.key, 'nave')
         # Las otras tres son **patio**: ocupadas, sin plano propio, apuntando al edificio.
         for dx, dy in ((1, 0), (0, 1), (1, 1)):
             yard = self.player.parcels.get(x=x + dx, y=y + dy)
             self.assertTrue(yard.covered, f'({dx},{dy}) tiene que ser patio')
-            self.assertEqual(yard.attached_to_id, forge.pk)
+            self.assertEqual(yard.attached_to_id, host.pk)
             self.assertIsNone(yard.blueprint_id)
 
     def test_the_yard_arrives_at_the_map_knowing_whose_it_is(self):
-        """Y cada casilla del patio llega a la pantalla **diciendo de quién es**.
-
-        > «Ojo, que sólo me encuadra bien si clico en la celda de arriba a la izquierda. Cualquier
-        > clic debería encuadrármelo todo.»
-
-        De este dato viven dos cosas que se ven: pulsar el patio es pulsar el edificio, y lo elegido
-        se ilumina entero (ver `MapCanvas.footprintOf`). El patio **no tiene plano** —es la huella de
-        La Fragua, no un edificio— así que iba dentro del «si tienes plano» y nunca salía: la esquina
-        del plano se encuadraba bien y las otras tres no.
-        """
+        """Y cada casilla del patio llega a la pantalla **diciendo de quién es**."""
         x, y = self.square(4, 4)
-        self.build_forge(x, y)
+        self.build_big(x, y)
 
         cells = {(cell['x'], cell['y']): cell for cell in self.get('map/')}
         for dx, dy in ((1, 0), (0, 1), (1, 1)):
             yard = cells[(x + dx, y + dy)]
             self.assertTrue(yard['covered'])
             self.assertEqual(
-                yard.get('attached_to'), {'x': x, 'y': y, 'name': 'La Fragua'},
+                yard.get('attached_to'), {'x': x, 'y': y, 'name': 'La Nave'},
                 f'el patio ({dx},{dy}) no sabe de quién es',
             )
         # Y el edificio dice su huella, que es lo que el mapa ilumina.
         self.assertEqual(cells[(x, y)]['footprint'], 2)
 
     def test_the_square_has_to_fit(self):
-        """Y si no cabe, no se cobra: una fragua a medias no es media fragua."""
+        """Y si no cabe, no se cobra."""
         alone = self.free(9, 9)
         before = self.player.money
-        answer = self.build_forge(alone.x, alone.y)
+        answer = self.build_big(alone.x, alone.y)
 
         self.assertIn('error', answer)
         self.player.refresh_from_db()
@@ -4826,28 +4810,16 @@ class ForgeTests(ColonyTests):
 
     def test_nothing_else_fits_in_the_yard(self):
         x, y = self.square(4, 4)
-        self.build_forge(x, y)
+        self.build_big(x, y)
 
         answer = self.post('parcels/build/', x=x + 1, y=y, blueprint='solar')
         self.assertIn('error', answer)
         self.assertIsNone(self.player.parcels.get(x=x + 1, y=y).blueprint_id)
 
-    def test_the_robot_comes_out_of_the_forge(self):
+    def test_the_building_moves_with_its_yard(self):
+        """Mudarlo mueve el cuadrado entero."""
         x, y = self.square(4, 4)
-        self.build_forge(x, y)
-
-        data = self.get('player/')
-        self.assertIsNotNone(data['robot'], 'el autómata sale del taller')
-        self.assertEqual(data['robot']['level'], 1)
-        self.assertEqual(data['robot']['parts'], {'head': 1, 'armour': 1, 'hands': 1, 'legs': 1})
-        # Y solo uno, por muchas veces que se sincronice.
-        self.get('player/')
-        self.assertEqual(Robot.objects.filter(player=self.player).count(), 1)
-
-    def test_the_forge_moves_with_its_yard(self):
-        """Mudarla mueve el cuadrado entero: es el mismo bloque que un taller con cocheras."""
-        x, y = self.square(4, 4)
-        self.build_forge(x, y)
+        self.build_big(x, y)
         for dx in (0, 1):
             for dy in (0, 1):
                 self.free(10 + dx, 10 + dy)
@@ -4855,183 +4827,66 @@ class ForgeTests(ColonyTests):
         answer = self.post('parcels/relocate/',
                            **{'from': {'x': x, 'y': y}, 'to': {'x': 10, 'y': 10}})
         self.assertNotIn('error', answer)
-        moved = self.player.parcels.get(x=10, y=10)
-        self.assertEqual(moved.blueprint.key, 'fragua')
+        self.assertEqual(self.player.parcels.get(x=10, y=10).blueprint.key, 'nave')
         self.assertTrue(self.player.parcels.get(x=11, y=11).covered)
         self.assertFalse(self.player.parcels.get(x=x + 1, y=y + 1).covered,
                          'el patio de antes queda libre')
-        # Y el autómata se queda con su taller.
-        self.assertEqual(self.get('player/')['robot']['at'], {'x': 10, 'y': 10})
-
-    def test_only_one_forge(self):
-        self.build_forge(*self.square(4, 4))
-        self.assertIn('error', self.build_forge(*self.square(8, 8)))
 
 
-class RobotTests(ColonyTests):
-    """El autómata: sus cuatro piezas, su nombre y su nivel."""
+class ForgeRemovalTests(ColonyTests):
+    """La migración que quita La Fragua de las partidas que la tenían."""
 
-    def setUp(self):
-        super().setUp()
-        self.player.money = Decimal('500000')
-        self.player.save()
-        self.robot = Robot.objects.create(player=self.player)
-
-    def test_the_four_parts_move_the_four_numbers(self):
-        """Una pieza, una cifra. Es lo que hace que la decisión del taller sea legible."""
-        before = self.robot.stats()
-        moves = {
-            'head': 'health',
-            'hands': 'damage',
-            'armour': 'armour',
-            'legs': 'speed',
-        }
-        for part, figure in moves.items():
-            with self.subTest(part):
-                answer = self.post('robot/part/', part=part)
-                self.assertNotIn('error', answer)
-                after = answer['robot']['stats']
-                self.assertGreater(after[figure], before[figure])
-                # Y **solo** esa cifra: si subir la coraza tocara la salud, el panel mentiría.
-                for other, name in moves.items():
-                    if name != figure:
-                        self.assertEqual(after[name], before[name],
-                                         f'{part} no puede mover {name}')
-                before = after
-
-    def test_the_legs_unlock_running(self):
-        """El regalo de la tercera compra: correr. Ver `arena.SPRINT_AT`."""
-        self.assertEqual(self.robot.stats()['sprint'], 1.0)
-        for _ in range(arena.SPRINT_AT - 1):
-            self.post('robot/part/', part='legs')
-        self.robot.refresh_from_db()
-        self.assertGreater(self.robot.stats()['sprint'], 1.0)
-
-    def test_a_part_is_paid_for(self):
-        self.player.money = Decimal('100')
-        self.player.save()
-        self.assertIn('error', self.post('robot/part/', part='head'))
-        self.robot.refresh_from_db()
-        self.assertEqual(self.robot.head, 1)
-
-    def test_a_part_gets_dearer(self):
-        """El precio de una pieza crece con su nivel: es el sumidero de esta parte del juego."""
-        prices = [arena.part_cost('head', level) for level in range(1, arena.PART_MAX)]
-        self.assertEqual(prices, sorted(prices))
-        self.assertGreater(prices[-1], prices[0] * 10)
-
-    def test_a_part_stops_at_the_top(self):
-        Robot.objects.filter(pk=self.robot.pk).update(head=arena.PART_MAX)
-        self.assertIn('error', self.post('robot/part/', part='head'))
-
-    def test_the_robot_has_a_name(self):
-        answer = self.post('robot/name/', name='  Rufián  ')
-        self.assertNotIn('error', answer)
-        self.assertEqual(answer['robot']['name'], 'Rufián')
-        self.assertIn('error', self.post('robot/name/', name='   '))
-
-    def test_the_level_comes_from_fighting(self):
-        self.assertEqual(self.robot.level, 1)
-        self.robot.award(arena.XP_PER_LEVEL)
-        self.assertEqual(self.robot.level, 2)
-        # Y el nivel empuja las dos cifras que se notan, sin tocar las piezas.
-        self.assertGreater(self.robot.stats()['health'],
-                           arena.HEALTH_BASE + arena.HEALTH_PER_HEAD)
-
-
-class ArenaTests(ColonyTests):
-    """La arena: la celda que se pelea a mano.
-
-    Lo que se fija aquí es el contrato con el cliente —qué está en juego y qué paga— y **no** la
-    pelea: la pelea se juega en el navegador (ver el bloque de `arena.py`), así que lo que el servidor
-    tiene que garantizar es que el guion sea el mismo cada vez y que el premio sea el de la celda.
-    """
-
-    def setUp(self):
-        super().setUp()
-        self.player.money = Decimal('500000')
-        self.player.save()
-        self.robot = Robot.objects.create(player=self.player)
-
-    def reachable_arena(self):
-        """Una arena pegada a la ciudad, con su celda ya creada."""
-        x, y = self.arena_of()
-        return x, y
-
-    def test_you_need_a_robot(self):
-        Robot.objects.filter(pk=self.robot.pk).delete()
-        x, y = self.reachable_arena()
-        answer = self.post('arena/open/', x=x, y=y)
-        self.assertIn('error', answer)
-        self.assertIn('Fragua', answer['error'])
-
-    def test_a_plain_cell_is_not_an_arena(self):
-        x, y = self.frontier_cell()
-        self.assertIn('error', self.post('arena/open/', x=x, y=y))
-
-    def test_the_script_is_the_same_every_time(self):
-        """Se puede perder, mejorar una pieza y volver a la misma pelea."""
-        x, y = self.reachable_arena()
-        first = self.post('arena/open/', x=x, y=y)['arena']
-        second = self.post('arena/open/', x=x, y=y)['arena']
-
-        self.assertEqual(first['waves'], second['waves'])
-        self.assertGreaterEqual(len(first['waves']), 2)
-        self.assertTrue(all(wave['castes'] for wave in first['waves']))
-
-    def test_the_far_arenas_are_harder(self):
-        """La escalada, que hoy es suave a propósito pero está puesta. Ver `arena.tier_at`."""
-        near = arena.tier_at(2, 0)
-        far = arena.tier_at(2 + arena.TIER_RING * 3, 0)
-        self.assertGreater(far, near)
-        self.assertGreater(len(arena.spec(40, 0, 7)['waves']),
-                           len(arena.spec(2, 0, 7)['waves']) - 1)
-
-    def test_winning_takes_the_cell_and_pays_the_chest(self):
-        x, y = self.reachable_arena()
+    def test_the_forge_goes_and_its_price_comes_back(self):
+        forge = BuildingBlueprint.objects.create(
+            key='fragua', name='La Fragua', kind='support', footprint=2,
+            base_build_cost={'money': '3200'}, base_upgrade_cost={}, base_upkeep={},
+            base_capacity=Decimal('0'), base_rate=Decimal('0'),
+        )
+        host = Parcel.objects.create(
+            game=self.player, owner=self.player, x=4, y=4, blueprint=forge, level=1)
+        yard = Parcel.objects.create(
+            game=self.player, owner=self.player, x=5, y=4, attached_to=host)
         before = self.player.money
-        answer = self.post('arena/settle/', x=x, y=y, won=True)
 
-        self.assertNotIn('error', answer)
-        self.assertTrue(answer['won'])
-        cell = self.player.parcels.get(x=x, y=y)
-        self.assertEqual(cell.owner_id, self.player.pk)
+        migration = import_module('marsform.migrations.0055_fuera_la_fragua')
+        migration.remove_forge(apps, None)
+
         self.player.refresh_from_db()
-        # El botín de la celda **y** el cofre por haber peleado.
-        self.assertGreater(self.player.money, before + Decimal(answer['loot']))
-        self.robot.refresh_from_db()
-        self.assertGreater(self.robot.xp, 0)
+        host.refresh_from_db()
+        yard.refresh_from_db()
+        self.assertEqual(self.player.money - before, Decimal('3200'))
+        self.assertIsNone(host.blueprint_id)
+        self.assertEqual(host.level, 0)
+        self.assertIsNone(yard.attached_to_id)
+        self.assertFalse(BuildingBlueprint.objects.filter(key='fragua').exists())
 
-    def test_a_cache_arena_still_hands_over_its_find(self):
-        """El premio de la celda es el mismo se gane como se gane. Ver `views._take_cell`."""
-        cell = self.cache_of('cryo')
-        neighbour = Parcel.objects.get_or_create(
-            game=self.player, x=cell[0] + 1, y=cell[1])[0]
-        neighbour.capture(self.player, timezone.now())
-        neighbour.save()
 
-        answer = self.post('arena/settle/', x=cell[0], y=cell[1], won=True)
-        self.assertNotIn('error', answer)
+@override_settings(GAME_CONQUEST_MODE='operations')
+class ChestTests(ColonyTests):
+    """Los cofres: la celda se toma con una obra, y el cofre llega al terminarla."""
+
+    def test_a_chest_cell_pays_its_chest_when_the_work_ends(self):
+        x, y = self.chest_of()
+        parcel = Parcel.objects.get_or_create(game=self.player, x=x, y=y)[0]
+        coins = parcel.chest_coins(self.player.map_seed)
+        self.assertEqual(
+            coins, parcel.loot() * settings.GAME_CHEST_LOOT * terrain.chest_tier(x, y))
+        self.assertGreater(coins, 0)
+        self.grant_brigade()
+
+        self.assertNotIn('error', self.post('operations/start/', x=x, y=y))
         self.player.refresh_from_db()
-        self.assertIn('cryo', self.player.unlocked)
-        taken = self.player.parcels.get(x=cell[0], y=cell[1])
-        self.assertEqual(taken.blueprint.key, 'cryo', 'la Nevera se levanta en su celda')
-
-    def test_losing_costs_nothing_but_the_cell_stays_free(self):
-        x, y = self.reachable_arena()
         before = self.player.money
-        answer = self.post('arena/settle/', x=x, y=y, won=False)
+        # La obra avanza con el reloj: se atrasa la última cuenta y la siguiente petición la cierra.
+        operation = Operation.objects.get(parcel=parcel)
+        operation.advanced_at -= timedelta(days=30)
+        operation.save(update_fields=['advanced_at'])
+        self.tick()
 
-        self.assertFalse(answer['won'])
         self.player.refresh_from_db()
-        self.assertEqual(self.player.money, before)
-        self.assertIsNone(
-            Parcel.objects.filter(game=self.player, x=x, y=y).first().owner_id)
-
-    def test_a_taken_cell_cannot_be_farmed_twice(self):
-        x, y = self.reachable_arena()
-        self.post('arena/settle/', x=x, y=y, won=True)
-        self.assertIn('error', self.post('arena/settle/', x=x, y=y, won=True))
+        parcel.refresh_from_db()
+        self.assertEqual(parcel.owner_id, self.player.pk)
+        self.assertEqual(self.player.money - before, parcel.loot() + coins)
 
     def test_the_chests_are_spread_and_deterministic(self):
         """Uno de cada `GAME_CHEST_ODDS`, y siempre los mismos para esta partida."""
@@ -5039,7 +4894,7 @@ class ArenaTests(ColonyTests):
         cells = [(x, y) for x in range(-12, 13) for y in range(-12, 13)]
         chests = [cell for cell in cells if terrain.has_chest(cell[0], cell[1], seed)]
         share = len(chests) / len(cells)
-        self.assertGreater(share, 0.02, 'tiene que haber arenas a mano')
+        self.assertGreater(share, 0.02, 'tiene que haber cofres a mano')
         self.assertLess(share, 0.2, 'y no puede ser medio mapa')
         again = [cell for cell in cells if terrain.has_chest(cell[0], cell[1], seed)]
         self.assertEqual(chests, again)
@@ -5091,18 +4946,18 @@ class ManyFrontsTests(ColonyTests):
         """Una celda que no se puede abrir se salta y se explica; las de detrás siguen.
 
         Es la diferencia entre «abre todo lo que puedas» y «abre hasta que algo falle». Aquí la
-        imposible es **una arena**: esas se pelean a mano, así que la brigada no las toca.
+        imposible es el Núcleo, que no se conquista.
         """
-        arena_cell = self.arena_of()
+        core = tuple(settings.GAME_ORIGIN)
         cells = self.free_frontier(3)
-        mixed = [arena_cell, cells[0], cells[1]]
+        mixed = [core, cells[0], cells[1]]
 
         answer = self.many(mixed)
         opened = [(op['x'], op['y']) for op in answer['opened']]
         self.assertEqual(len(opened), 2, 'las dos de detrás se abren igual')
-        self.assertNotIn(tuple(arena_cell), opened)
+        self.assertNotIn(core, opened)
         refused = {(entry['x'], entry['y']): entry['error'] for entry in answer['refused']}
-        self.assertIn('peleando', refused[tuple(arena_cell)])
+        self.assertIn(core, refused)
 
     def test_the_machines_are_counted_again_on_every_cell(self):
         """La comprobación que evita obras sin cuadrilla.
@@ -5251,13 +5106,6 @@ class SweepTests(ColonyTests):
         self.assertEqual(operation.outcome, Operation.WON)
         self.assertFalse(operation.waiting)
         self.assertEqual(far.owner_id, self.player.pk, 'y entra en cuanto toca')
-
-    def test_an_arena_is_never_swept(self):
-        """Las celdas que esconden algo se pelean a mano: el barrido las rodea."""
-        self.bigger_brigade()
-        arena = self.arena_of()
-        answer = self.sweep(self.frontier_cell())
-        self.assertNotIn(list(arena), answer.get('cells', []))
 
     def test_the_area_is_a_block_and_not_a_snake(self):
         """**Un área cerrada**, no un reguero de celdas sueltas.
@@ -7256,7 +7104,7 @@ class GuardedCellTests(ColonyTests):
         se queda en cero cuerpos.
 
         No se arregla aquí porque no toca: este camino es del asedio (`GAME_CONQUEST_MODE=siege`) y
-        en el modo obra una celda guardada se pelea en la arena, con las oleadas de `arena.py`. Queda
+        en el modo obra una celda guardada se toma con una obra, sin oleadas. Queda
         fijado como lo que es —un hueco del modo recuperable— para no descubrirlo tres veces.
         """
         near = [one for one in self.guarded_cells() if one[2] < self.QUEEN_RING]

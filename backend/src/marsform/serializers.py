@@ -4,7 +4,6 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from . import arena
 from . import bichos
 from . import operations
 from . import siege as siege_engine
@@ -127,7 +126,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     # se llama una vez por celda, así que un `parcel.annexes.all()` aquí serían cientos de consultas
     # por petición. Sin colonia —una respuesta de una sola parcela— se pregunta, que son dos.
     #
-    # La pertenencia va **sin pedir plano**, que es lo que faltaba: el patio de La Fragua es un anexo
+    # La pertenencia va **sin pedir plano**, que es lo que faltaba: el patio de un edificio grande es un anexo
     # sin plano propio (ver `Parcel.covered`), así que con la pregunta al revés —«¿tienes plano?»— las
     # tres casillas del patio llegaban a la pantalla sabiendo que estaban cubiertas pero no *por
     # quién*. Y de eso vive lo que se ve al pulsarlas: pulsar el patio es pulsar el edificio, y lo
@@ -361,31 +360,6 @@ def serialize_soldier(soldier):
     }
 
 
-def serialize_robot(robot):
-    """**El autómata**, como lo leen el taller y la arena.
-
-    Con las cifras ya calculadas (`arena.stats`) y con lo que cuesta cada pieza: las dos pantallas
-    tienen que hablar del mismo autómata hasta el decimal, porque una compara lo que compras con lo
-    que rinde y la otra lo mueve con las teclas. Calcularlo dos veces —en Python y en JavaScript— es
-    la forma más segura de que un día no coincidan.
-    """
-    if robot is None:
-        return None
-    return {
-        'name': robot.name,
-        'level': robot.level,
-        'xp': robot.xp,
-        'xp_next': arena.XP_PER_LEVEL,
-        'xp_into': robot.xp % arena.XP_PER_LEVEL,
-        'parts': robot.parts,
-        'part_max': arena.PART_MAX,
-        'part_names': arena.PART_NAMES,
-        'costs': robot.next_costs(),
-        'stats': robot.stats(),
-        'at': ({'x': robot.parcel.x, 'y': robot.parcel.y} if robot.parcel_id else None),
-    }
-
-
 def serialize_game(slot, player, parcels=None):
     """Una **ranura de partida**, como la lee la pantalla de selección.
 
@@ -443,11 +417,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         # la pena empujar, y una vez aprendido el chasis ya no dice nada. Sin esto, el mapa se
         # llenaría de indicaciones a sitios donde no hay nada que ganar.
         'unlocked': list(player.unlocked or []),
-        # **El autómata**, si ya ha salido de La Fragua. Viaja con el jugador y no en su propia
-        # petición porque es del mismo orden que el parque: lo que el HUD y el mapa necesitan saber
-        # de él —que existe, cómo se llama, qué nivel tiene— cambia cada vez que pelea o compra una
-        # pieza, o sea justo cuando el jugador se resincroniza.
-        'robot': serialize_robot(getattr(player, 'robot', None)),
         # La semilla con la que el mapa coloca lo que es de esta colonia: hoy, dónde cayó cada
         # máquina perdida. Viaja con el jugador y no con la configuración porque es suya.
         'map_seed': player.map_seed,
@@ -721,6 +690,8 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
         # makes "which cell next" a decision rather than a formality: harder ground is
         # worth more, and it is the same number whether you take it in one siege or three.
         'loot': str(parcel.loot()),
+        # Las monedas del cofre, si la celda esconde uno: se suman al botín al tomarla. Cero si no.
+        'chest': str(parcel.chest_coins(player.map_seed)),
         # Si es un nido de jefe, y qué suelta de más. El premio está sin decidir y el gancho
         # devuelve None: ver terrain.boss_reward. Viaja ya para que el panel no tenga que
         # cambiar de forma el día que exista.

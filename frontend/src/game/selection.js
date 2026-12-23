@@ -16,19 +16,12 @@ export const CELL = {
   ORIGIN: 'origin',
   /** Un edificio propio, o terreno de otro. Se mira, no se pulsa. */
   MANAGE: 'manage',
-  /**
-   * Suelo libre que **esconde algo**: se pelea con el autómata, no se trabaja.
-   *
-   * Es la única clase de celda que abre otra pantalla, y por eso es su propia acción: lo que hay que
-   * decidir ahí no es «mando la brigada» sino «bajo yo». Ver `arena.py` y `ArenaScreen`.
-   */
-  ARENA: 'arena',
 }
 
 /** Qué clase de celda es esta, desde el punto de vista de lo que se puede hacer con ella. */
-export function cellAction(parcel, { username, origin, x, y, arena = false }) {
+export function cellAction(parcel, { username, origin, x, y }) {
   if (origin && x === origin.x && y === origin.y) return CELL.ORIGIN
-  if (!parcel?.owner) return arena ? CELL.ARENA : CELL.SIEGE
+  if (!parcel?.owner) return CELL.SIEGE
   if (parcel.owner !== username) return CELL.MANAGE
   // **Una celda con obra en marcha no es un solar.** Su nivel es cero hasta que la cuadrilla
   // termina, así que caía en el catálogo: pulsabas el edificio que estabas levantando y el panel te
@@ -45,7 +38,7 @@ export function cellAction(parcel, { username, origin, x, y, arena = false }) {
  *
  * Aquí había una sola función, `opensPanel`, que contestaba «¿hay que abrir la consola?» para las
  * cuatro clases de celda que traían un botón. Se ha partido en dos porque **la consola dejó de ser
- * el sitio donde se ve una celda**: lo que hacía el asedio, el Núcleo y la arena era abrir la
+ * el sitio donde se ve una celda**: lo que hacían el asedio y el Núcleo era abrir la
  * pestaña de parcela, y eso ahora es un popup que se abre solo (ver `ParcelPopup`). Con una sola
  * función, pulsar una celda libre abría de par en par el catálogo de construcción — un menú que no
  * tiene nada que ver con conquistar — encima del mapa que estabas mirando.

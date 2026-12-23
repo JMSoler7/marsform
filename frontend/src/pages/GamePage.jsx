@@ -19,13 +19,11 @@ import { formatAmount, resourceMeta } from '../game/resources'
 import {
   CELL, cellAction, claimsOnClick, collectsOnClick, harvestsOnClick, opensCatalogue, opensDetail,
 } from '../game/selection'
-import ArenaScreen from '../components/ArenaScreen'
 import MarkQueue from '../components/MarkQueue'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { liveLeft } from '../game/clock'
-import { arenaCell } from '../game/terrain'
 import { livePending, liveStipend } from '../game/economy'
 import { cellLocked } from '../game/locks'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
@@ -86,14 +84,6 @@ export default function GamePage() {
    * el mapa lo dibuja, así que el estado es de la pantalla y no de ninguno de los dos.
    */
   const [spotlight, setSpotlight] = useState(null)
-  /*
-   * La arena abierta, si el jugador ha bajado a una: `{ arena, robot }` tal y como lo manda
-   * `views.open_arena`, con las coordenadas dentro.
-   *
-   * Es una pantalla completa como el asedio, así que vive aquí y no en el panel: mientras hay una
-   * arena en marcha el mapa no se dibuja, porque el jugador está **en** la celda.
-   */
-  const [arena, setArena] = useState(null)
   /*
    * **Las celdas marcadas con Ctrl**, en el orden en el que se marcaron.
    *
@@ -623,68 +613,6 @@ export default function GamePage() {
   }
 
   /**
-   * Bajar a una arena: el servidor manda el guion —las oleadas, el premio— y la pantalla lo juega.
-   *
-   * No cambia nada en la partida: se puede abrir, mirar y salirse. Lo que cambia algo es
-   * `settleArena`, y solo cuando la pelea ha terminado.
-   */
-  const enterArena = async (x, y) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/arena/open/', { x, y })
-      setArena({ ...res.data, x, y })
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido entrar')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /**
-   * Cerrar una arena con su desenlace.
-   *
-   * Se manda **una vez** desde la pantalla de la pelea y aquí solo se aplica lo que conteste el
-   * servidor: la celda, el botín y la experiencia del autómata. El mapa se recarga porque una celda
-   * nueva cambia la muralla, las sendas y la frontera — y en una arena de hallazgo, además, aparece
-   * un edificio dentro.
-   */
-  const settleArena = async (won) => {
-    if (!arena) return
-    try {
-      const res = await api.post('/marsform/arena/settle/', { x: arena.x, y: arena.y, won })
-      syncPlayer(res.data.player)
-      if (res.data.parcel) applyParcel(res.data.parcel)
-      if (won) await loadMap()
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido cerrar la arena')
-    }
-  }
-
-  /** Subir una pieza del autómata, y ponerle nombre. Las dos viven en La Fragua. */
-  const upgradePart = async (part) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/robot/part/', { part })
-      syncPlayer(res.data.player)
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido montar la pieza')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const renameRobot = async (name) => {
-    try {
-      const res = await api.post('/marsform/robot/name/', { name })
-      syncPlayer({ robot: res.data.robot })
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido cambiar el nombre')
-    }
-  }
-
-  /**
    * Cambiar de taller una cochera.
    *
    * Gratis y sin obra, como la mudanza: lo que cambia es de quién es, no dónde está. Responde con
@@ -909,7 +837,7 @@ export default function GamePage() {
     /*
      * **Pulsar el patio de un edificio grande es pulsar el edificio.**
      *
-     * Las tres casillas que rodean a La Fragua son su huella: no tienen plano propio (ver
+     * Las tres casillas que rodean a un edificio grande son su huella: no tienen plano propio (ver
      * `models.Parcel.covered`), así que sin esto pulsar una de ellas abría el panel de «parcela vacía,
      * construye algo» al lado de un edificio que ocupa esa casilla. Se redirige aquí y no en el panel
      * porque lo que hay que corregir es **qué celda está elegida**, y de eso vive media pantalla: el
@@ -1015,23 +943,6 @@ export default function GamePage() {
   const buildTarget = selectedParcel?.owner === player.username && selectedParcel.level < 1
     ? selected
     : null
-
-  /*
-   * **La arena ocupa la pantalla entera**, igual que el asedio y por lo mismo: mientras se pelea, el
-   * jugador está en la celda y no en la colonia. Sale antes del mapa en el mismo `return` temprano
-   * que el asedio, así que no hay dos pantallas vivas a la vez ni un mapa dibujándose detrás.
-   */
-  if (arena) {
-    return (
-      <ArenaScreen
-        arena={arena.arena}
-        robot={arena.robot}
-        busy={busy}
-        onSettle={settleArena}
-        onLeave={() => setArena(null)}
-      />
-    )
-  }
 
   if (siege) {
     return (
@@ -1189,10 +1100,6 @@ export default function GamePage() {
             onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}
-            robot={player?.robot}
-            onPart={upgradePart}
-            onRename={renameRobot}
-            onEnterArena={enterArena}
             onClaim={() => runAction(() => api.post('/marsform/origin/claim/'), origin)}
             onShowBuildings={() => { setSection(buildSection); setDockOpen(true) }}
           />

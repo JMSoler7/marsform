@@ -1,7 +1,6 @@
 import AmountTags from './AmountTags'
 import BattlePanel from './BattlePanel'
 import OperationPanel from './OperationPanel'
-import ForgePanel from './ForgePanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
@@ -11,7 +10,6 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { operationAt, tradeName, workYield } from '../game/operations'
 import { useTicker } from '../hooks/useTicker'
 import { formatReach } from '../game/spot'
-import { arenaCell, arenaTier, cacheKey } from '../game/terrain'
 
 export default function ParcelPanel({
   selected, parcel, player, config, busy, briefing,
@@ -23,8 +21,6 @@ export default function ParcelPanel({
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
   onAttach,
-  // El autómata humanoide y las dos cosas que se le hacen dentro de su taller. Ver `ForgePanel`.
-  robot, onPart, onRename, onEnterArena,
 }) {
   useTicker(500)
 
@@ -72,26 +68,6 @@ export default function ParcelPanel({
    * cambiar una variable de entorno y recargar — no hay una segunda decisión escondida aquí.
    */
   if (isFree) {
-    /*
-     * **Y si la celda esconde algo, no hay obra que abrir: hay que bajar.**
-     *
-     * Va antes del panel de la obra a propósito: la brigada no puede tomar una arena (el servidor lo
-     * rechaza, ver `views.start_operation`), así que ofrecer el plan de fases aquí sería ofrecer un
-     * botón que contesta que no. Lo que esta celda pide es al autómata.
-     */
-    if (arenaCell(selected.x, selected.y, config, player?.map_seed)) {
-      return (
-        <ArenaCard
-          selected={selected}
-          parcel={parcel}
-          config={config}
-          robot={robot}
-          seed={player?.map_seed}
-          busy={busy}
-          onEnter={() => onEnterArena?.(selected.x, selected.y)}
-        />
-      )
-    }
     if ((config?.conquest?.mode ?? 'operations') === 'operations') {
       return (
         <>
@@ -161,91 +137,13 @@ export default function ParcelPanel({
         />
       )}
 
-      {/*
-        **La Fragua no tiene ficha de edificio: tiene un taller dentro.**
-
-        Pulsar el edificio *es* entrar, y lo que sale es el autómata con sus piezas. No hay una
-        pestaña nueva ni un botón de «entrar» porque no hacen falta: en un mapa donde pulsar un banco
-        lo cobra y pulsar una obra la abre, pulsar la casa de tu personaje tiene que enseñártelo.
-      */}
-      {hasBuilding && parcel.blueprint === 'fragua' && (
-        <ForgePanel
-          robot={robot}
-          wallet={balances?.money}
-          busy={busy}
-          onPart={onPart}
-          onRename={onRename}
-        />
-      )}
-
-      {hasBuilding && parcel.blueprint !== 'fragua' && (
+      {hasBuilding && (
         <BuildingPanel
           parcel={parcel} player={player} balances={balances} config={config}
           busy={busy} onCollect={onCollect} onCollectAll={onCollectAll} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
-      )}
-    </>
-  )
-}
-
-/**
- * **La tarjeta de una arena**: qué esconde, cuánto aprieta y el botón de bajar.
- *
- * Es corta a propósito. Lo que hay que decidir aquí es una sola cosa —bajo o no bajo— y lo que
- * ayuda a decidirla no es una tabla de oleadas: es saber **a por qué vas** (un hallazgo tiene
- * nombre; un cofre es un cofre) y **con quién bajas** (tu autómata, con su nivel). El detalle de la
- * pelea está dentro, y dentro se puede salir sin pagar nada.
- */
-function ArenaCard({ selected, parcel, config, robot, seed, busy, onEnter }) {
-  const find = cacheKey(selected.x, selected.y, config, seed)
-  const tier = arenaTier(selected.x, selected.y, config)
-  const ring = Number(parcel?.ring ?? 0)
-  return (
-    <>
-      <div className="card-head">
-        <div className="card-frame" style={{ borderColor: '#7FD8F766' }}>
-          <Glyph name="sword" size={22} />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <p className="card-title">{find ? 'Hay algo enterrado' : 'Un cofre'}</p>
-          <p className="card-sub" style={{ color: '#7FD8F7' }}>
-            arena · tramo {tier}{ring ? ` · anillo ${ring}` : ''}
-          </p>
-        </div>
-      </div>
-
-      <p className="note">
-        Esta celda no se trabaja: <strong>se pelea</strong>. Baja tu autómata y despeja las oleadas
-        que hay dentro; si ganas, la celda es tuya y lo que esconde también.
-      </p>
-
-      {robot ? (
-        <>
-          <div className="stat">
-            <span className="stat-label">Tu autómata</span>
-            <span className="stat-value">{robot.name} · nivel {robot.level}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Salud</span>
-            <span className="stat-value">{Math.round(Number(robot.stats?.health ?? 0))}</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-go btn-block"
-            disabled={busy}
-            onClick={onEnter}
-            data-coach="enter-arena"
-          >
-            <Glyph name="sword" size={13} /> Bajar a la arena
-          </button>
-        </>
-      ) : (
-        <p className="alarm">
-          <strong>Todavía no tienes autómata.</strong> Se construye su taller —La Fragua, de 2×2
-          casillas— y sale de él.
-        </p>
       )}
     </>
   )

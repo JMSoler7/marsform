@@ -104,7 +104,7 @@ export default function MapCanvas({
   spotlight = null,
   // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
   marks = [], onMark,
-  // Cuántas casillas de lado ocupa cada plano, por clave: `{ fragua: 2 }`. Del catálogo, para que
+  // Cuántas casillas de lado ocupa cada plano, por clave: `{ clave: 2 }`. Del catálogo, para que
   // arrastrar un edificio grande marque su cuadrado. Ver `dropCells`.
   footprints = null,
   // Abrir el sector entero en pequeño. Ver `WorldMap`.
@@ -758,12 +758,12 @@ export default function MapCanvas({
     }
 
     /*
-     * **Los cofres**: la otra clase de arena.
+     * **Los cofres**: lo otro que puede esconder una celda.
      *
      * Un hallazgo se dibuja con la máquina que esconde; un cofre no tiene nada que enseñar, así que
-     * lleva su propia caja medio enterrada (`render/chest.js`). Las dos marcas dicen lo mismo —«esta
-     * celda se pelea a mano»— y las dos salen del hash, así que el mapa las pone exactamente donde
-     * el servidor las va a dar. Ver `terrain.hasChest`.
+     * lleva su propia caja medio enterrada (`render/chest.js`). Las dos marcas dicen lo mismo —«aquí
+     * hay algo»— y las dos salen del hash, así que el mapa las pone exactamente donde
+     * el servidor las da. Ver `terrain.hasChest`.
      */
     if (lod !== 'orbita') {
       for (let x = startX; x <= endX; x++) {
