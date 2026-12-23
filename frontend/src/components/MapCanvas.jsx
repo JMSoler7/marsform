@@ -1102,7 +1102,7 @@ export default function MapCanvas({
      * sobre, y el dibujo es el juego.
      *
      * La cifra no desaparece del juego: sale entera al pulsar la celda, en el informe, que es el
-     * momento en que se decide de verdad. Ver `BattlePanel`.
+     * momento en que se decide de verdad. Ver `OperationPanel`.
      *
      * Con los postes se fue el verde de «esto lo aguantas». Era información buena y ahora hay que
      * pulsar para tenerla — a cambio, mirar el mapa vuelve a ser mirar un sitio.
@@ -1321,7 +1321,7 @@ export default function MapCanvas({
       /*
        * El color sale del **calor** y no de `difficultyBand`.
        *
-       * `difficultyBand` medía la defensa contra `siege.hold_per_power`: cuánto terreno aguanta tu
+       * `difficultyBand` medía terreno aguantaba tu
        * ejército en un tablero. Con la conquista convertida en obras eso no dice nada —
        * una celda no se gana peleando, se termina trabajando— así que el marco pintaba de verde
        * celdas que la brigada no puede ni empezar, y de rojo celdas de un minuto.
@@ -1398,9 +1398,7 @@ export default function MapCanvas({
    *
    * Y encima la regla que intentaba copiar tampoco valía aquí: mudar un taller con su máquina en
    * una obra **está permitido** desde el servidor (`views.relocate_building`), porque una obra no
-   * es un tablero y no depende de dónde esté el taller. Lo único que lo impide es tener una máquina
-   * plantada en un asedio, y eso solo existe con el otro modelo encendido — donde el servidor lo
-   * rechaza con su frase, que sí se lee.
+   * depende de dónde esté el taller.
    */
 
   const cancelPress = () => {

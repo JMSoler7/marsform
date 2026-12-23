@@ -28,7 +28,7 @@
 
 import { cacheKey, cellHash, cellRing } from './terrain'
 
-/** El salto del sorteo de guarnición, el mismo que `siege._cell_pick(x, y, 907, n)`. */
+/** El salto del sorteo de guarnición, el mismo que `bichos._cell_pick(x, y, 907, n)`. */
 const SALT = 907
 
 /**

@@ -16,33 +16,26 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import arena as arena_engine
 from . import bichos
 from . import operations as works_engine
-from . import siege as siege_engine
 from . import support
 from . import terrain
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource, Robot,
-    Siege, SiegeUnit, Soldier, SoldierType,
+    Soldier, SoldierType,
 )
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
-    serialize_parcel, serialize_player, serialize_robot, serialize_siege, serialize_soldier_type,
-    serialize_unit,
+    serialize_parcel, serialize_player, serialize_robot, serialize_soldier_type,
 )
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 NO_SOLDIERS = 'No tienes autómatas con los que atacar'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
-NO_SIEGE = 'No tienes ningún asedio en marcha'
 OUT_OF_WORLD = 'Ahí no hay nada: esa celda está fuera del sector'
 NO_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta una grúa para '
            'tener otra.')
 ALREADY_WORKING = 'Aquí ya hay una obra en marcha'
-# Lo que se contesta a quien intenta mover o retirar una máquina con el asalto empezado. La
-# colocación es un borrador **hasta que lanzas la primera oleada**, y a partir de ahí es una
-# decisión: lo que está puesto, está puesto. Ver la sección 5.4 del plan del asedio.
-COMMITTED = 'El asalto ya ha empezado: lo que está plantado se queda donde está'
 ONLY_ONE = 'La colonia solo puede tener uno de estos'
 BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue tomando su celda'
 # Lo que se contesta a quien pide una fábrica cuyo chasis todavía no ha desenterrado. Nombra la
@@ -57,10 +50,8 @@ NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
 # Lo que se contesta a quien pide «deja una sola» cuando ya hay una sola. No es un error de verdad
 # —el estado que pedía ya es el que hay— pero contestarlo evita que el panel se redibuje por nada.
 ONLY_ONE_LEFT = 'Ya solo hay una de ésas en esta obra'
-# Lo que se contesta a quien pide un edificio del tower defence en una partida de obras. Nombra la
-# razón y no la mecánica: lo que le importa al jugador es que ahí no haría nada.
-WRONG_MODE_SIEGE_ONLY = ('Esto solo sirve en un asedio, y esta colonia conquista con obras: aquí no '
-                         'haría nada.')
+# Lo que se contesta a quien pide un edificio retirado. Ver `support.RETIRED`.
+RETIRED_BUILDING = 'Este edificio está retirado: no haría nada.'
 # ── las cocheras ─────────────────────────────────────────────────────────────
 #
 # Una cochera no es un edificio suelto: es **un trozo del taller al que se pega**. Así que se
@@ -101,20 +92,10 @@ NO_SWEEP = ('No hay por dónde barrer desde ahí: hace falta una celda libre peg
             'una máquina libre de lo que pida.')
 NO_SUCH_SLOT = 'Esa ranura de partida no existe'
 NO_SUCH_GAME = 'En esa ranura no hay ninguna partida'
-ONE_SIEGE = 'Ya tienes un asedio en marcha. Termínalo o abandónalo antes de empezar otro.'
 NOT_ADJACENT = (
     'Esa celda no toca tu ciudad. La muralla encierra un solo recinto, así que solo puedes '
     'conquistar terreno pegado a lo que ya tienes (las diagonales cuentan).'
 )
-# ── los dos modelos de conquista ─────────────────────────────────────────────
-#
-# `GAME_CONQUEST_MODE` decide **por qué puerta se entra**, y nada más: los dos modelos siguen
-# enteros en el código. Lo que se contesta al llamar a la puerta cerrada es un 409 y una frase que
-# dice qué se juega aquí: un 404 haría pensar que el extremo no existe, y existe.
-WRONG_MODE_SIEGE = ('Esta colonia conquista con obras, no con asedios. Abre una obra en la celda '
-                    '(GAME_CONQUEST_MODE=siege devuelve el tower defence).')
-WRONG_MODE_WORKS = ('Esta colonia conquista con asedios. Inicia el asedio de la celda '
-                    '(GAME_CONQUEST_MODE=operations devuelve las obras).')
 NO_OPERATION = 'Aquí no hay ninguna obra de conquista'
 TOO_MANY_FRONTS = ('Ya tienes {n} obras abiertas, que son todas las que la brigada puede atender. '
                    'Termina una o abandónala.')
@@ -126,11 +107,6 @@ NO_CREW = ('Esta obra pide {trades} y no tienes plaza libre de {each}. Trae una 
 NO_SLOTS = 'Esa máquina no tiene plazas libres: las tiene todas fuera'
 NOT_ON_SITE = 'Esa máquina no está en esta obra'
 OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
-
-
-def conquest_mode():
-    """Cómo se conquista en este servidor: `operations` u `siege`."""
-    return settings.GAME_CONQUEST_MODE
 
 
 def is_origin(x, y):
@@ -580,7 +556,7 @@ def get_stock(request):
             # Los que quedan por desenterrar en **este** mapa: es lo que dice si merece la pena
             # seguir empujando en una dirección.
             'left': left.get(blueprint.key, 0),
-            'siege_only': blueprint.key in support.SIEGE_ONLY,
+            'retired': blueprint.key in support.RETIRED,
         })
     return Response({'buildings': rows})
 
@@ -645,7 +621,7 @@ def delete_game(request):
     """Borrar la colonia de una ranura y dejar el hueco libre.
 
     Es lo que hace que tres ranuras sean tres ranuras y no tres partidas para siempre. Borra la fila
-    de la partida; con ella caen sus autómatas, sus obras y sus asedios, y **el mapa se cura**: las
+    de la partida; con ella caen sus autómatas y sus obras, y **el mapa se cura**: las
     celdas que eran suyas pierden dueño y sus edificios se arrasan por el disparador
     `raze_abandoned_colony`, que existía justo para esto.
 
@@ -661,7 +637,6 @@ def delete_game(request):
     if player is None:
         return Response({'error': NO_SUCH_GAME}, status=404)
 
-    Siege.objects.filter(player=player).delete()
     Operation.objects.filter(player=player).delete()
     player.delete()
 
@@ -746,11 +721,11 @@ def get_config(request):
             'radius': settings.GAME_WORLD_RADIUS,
             'cells': terrain.world_cells(),
         },
-        # **Cómo se conquista en este servidor.** El cliente tiene dos paneles para una celda libre
-        # —el informe del asedio y el de la obra— y esto decide cuál sale. Viaja con los números de
-        # la obra porque el panel los usa para decir cuánto va a tardar antes de abrirla.
+        # **Los números de la obra**: el panel los usa para decir cuánto va a tardar antes de
+        # abrirla.
         'conquest': {
-            'mode': settings.GAME_CONQUEST_MODE,
+            # Cuántas crías lleva una nodriza, para que la ayuda lo diga con la cifra que se aplica.
+            'brood_count': bichos.BROOD_COUNT,
             # **Las guarniciones y lo que pide cada una**, en el mismo orden que la tupla del
             # servidor — y el orden importa: el cliente elige la de una celda con el mismo hash y el
             # mismo índice, así que una lista reordenada marcaría el mapa con las llaves de otras
@@ -821,50 +796,10 @@ def get_config(request):
                 for band in settings.GAME_CACHE_BANDS
             ],
         },
-        'siege': {
-            # La geometría de la colocación. Vive en el servidor y viaja porque el cliente tiene que
-            # poder decir «aquí no» **antes** de pulsar: el que decide sigue siendo el servidor, y
-            # tener los tres números en un solo sitio es lo que evita que las dos respuestas se
-            # separen. Ver `siege.spot_trouble`.
-            'track_half': siege_engine.TRACK_HALF,
-            'footprint': siege_engine.FOOTPRINT,
-            # A qué se engancha el cursor, en casillas. Un octavo: se siente libre y sigue siendo
-            # una cifra corta de mandar y de guardar.
-            'snap': 0.125,
-            'control': str(settings.GAME_SIEGE_CONTROL),
-            'hold_at': str(settings.GAME_SIEGE_HOLD),
-            'drain': str(settings.GAME_SIEGE_DRAIN),
-            'pressure': str(settings.GAME_SIEGE_PRESSURE),
-            # Roughly how much defence one point of damage-per-tick lets you hold, measured
-            # by playing sieges out. Only used to shade the map - see
-            # frontend/src/game/terrain.js. Measured per point of damage rather than per
-            # head, because a soldier's worth is now his level: two rasos and one level 3
-            # raso are close to the same army and the heat map has to agree.
-            'hold_per_power': '3.5',
-            # Milisegundos por tick de la grabación. Lo decide el servidor porque también lo usa
-            # para saber por dónde va el cabezal cuando llega un refuerzo en caliente: si el
-            # cliente lo tuviera cableado aparte, las unidades entrarían en un tick distinto del
-            # que el jugador vio y no habría forma de notarlo leyendo el código.
-            'tick_ms': settings.GAME_SIEGE_TICK_MS,
-            'wave_bonus': str(settings.GAME_SIEGE_WAVE_BONUS),
-            # **Lo que cuesta cada rasgo.** Viaja porque la ayuda lo explica con cifras — «le hace
-            # el 35 %», «se come el 40 % de cada bala» — y una cifra copiada en el navegador es una
-            # cifra que se queda vieja el día que se toque el balance. Aquí sale del mismo sitio
-            # que la aplica: ver `bichos.VEIL_SHARE`, `PLATE_RESIST` y `BROOD_SHARE`.
-            'traits': {
-                'veil_share': str(bichos.VEIL_SHARE),
-                'plate_resist': str(bichos.PLATE_RESIST),
-                'brood_count': bichos.BROOD_COUNT,
-                'brood_share': str(bichos.BROOD_SHARE),
-            },
-        },
-        # El nivel del jugador: la curva, para que la barra de experiencia sepa dibujarse y el
-        # panel pueda decir con cuánto empezará el próximo asedio.
+        # El nivel del jugador: la curva, para que la barra de experiencia sepa dibujarse.
         'levels': {
             'xp_step': settings.GAME_XP_STEP,
             'max_level': settings.GAME_XP_MAX_LEVEL,
-            'funds_base': str(settings.GAME_SIEGE_FUNDS_BASE),
-            'funds_per_level': str(settings.GAME_SIEGE_FUNDS_PER_LEVEL),
         },
         'resources': [{'key': r.value, 'label': r.label} for r in Resource],
         'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
@@ -881,22 +816,20 @@ def list_blueprints(request):
     """El menú de construcción: lo que se compra, y nada de lo que se encuentra.
 
     Fuera van dos cosas. Los **talleres**, porque cada chasis está en una máquina perdida por el
-    mapa y tomar esa celda es lo que levanta su taller — ver `_finish_siege`. Y ahora también los
+    mapa y tomar esa celda es lo que levanta su taller — ver `_take_cell`. Y ahora también los
     edificios **enterrados**: la grúa, la vigía y el recolector están repartidos por ahí fuera, y
     ofrecerlos aquí sería vender lo que además se regala.
 
     La grúa es la que explica por qué el cambio importa. Era el edificio que se compraba para
     aflojar el reloj de la obra, o sea: se compraba el ritmo del juego. Ahora una cuadrilla más
-    cuesta un asedio en una celda concreta, que es la moneda con la que se paga todo lo demás.
+    cuesta una obra en una celda concreta, que es la moneda con la que se paga todo lo demás.
     """
     player = _active_player(request.user)
     buildable = (BuildingBlueprint.objects
                  .exclude(kind=BuildingKind.SOLDIER)
                  .exclude(key__in=terrain.buried_keys()))
-    # Y los del asedio no se ofrecen mientras se conquiste con obras: ahí no hacen **nada**. Ver
-    # `support.SIEGE_ONLY`, que es donde está la auditoría.
-    if conquest_mode() != 'siege':
-        buildable = buildable.exclude(key__in=support.SIEGE_ONLY)
+    # Ni los retirados, que no hacen **nada**. Ver `support.RETIRED`.
+    buildable = buildable.exclude(key__in=support.RETIRED)
     # La colonia, para que cada ficha diga **lo que va a tardar de verdad**: en la apertura las
     # obras llevan prisa, y una ficha que prometa el reloj de una partida en marcha miente justo
     # cuando el jugador está aprendiendo. Ver `operations.opening_build`.
@@ -1082,149 +1015,12 @@ def _target_coords(request, source=None):
         return None, None, 'Faltan coordenadas'
     if is_origin(x, y):
         return None, None, f'{settings.GAME_ORIGIN_NAME} es terreno neutral y no se puede conquistar'
-    # Y el mundo se acaba. Se comprueba aquí, que es por donde pasan el informe y el asedio, para
+    # Y el mundo se acaba. Se comprueba aquí, que es por donde pasan el informe y la obra, para
     # que ninguna de las dos pueda sembrar una fila fuera del sector: `Parcel` no tiene forma de
     # saber dónde está el borde, así que la única defensa es que nadie le pida una de fuera.
     if not terrain.in_world(x, y):
         return None, None, OUT_OF_WORLD
     return x, y, None
-
-
-def _active_siege(player):
-    return (
-        Siege.objects
-        .filter(player=player, outcome=Siege.ACTIVE)
-        .select_related('parcel')
-        .first()
-    )
-
-
-def _siege_payload(player, siege, wave=None):
-    return {
-        'player': serialize_player(player),
-        'siege': serialize_siege(siege),
-        'wave': wave,
-    }
-
-
-def _release_units(siege):
-    """Saca del tablero a todos los soldados.
-
-    Se llama en cualquier final - ganado, perdido o abandonado. Ya no hay nada que devolver:
-    un soldado no tiene vida, así que volver a casa es solo dejar de estar en una casilla.
-    """
-    siege.units.all().delete()
-
-
-def _apply_wave(siege, wave, number, result):
-    """Escribir en el asedio lo que dio una oleada resuelta.
-
-    Se llama igual la primera vez que se resuelve la oleada y cada vez que un refuerzo en
-    caliente obliga a rehacerla, y por eso parte siempre de las **fotos** - `wave_control` y
-    `wave_budget` - en vez de acumular sobre lo que ya había. Sumar sobre el estado actual
-    funcionaría la primera vez y cobraría dos veces a la segunda.
-
-    El desenlace queda en `pending` y no se aplica: cerrar un asedio captura la celda y paga el
-    botín, y eso no se puede deshacer si todavía puede llegar un refuerzo.
-    """
-    siege.control = result['control']
-    siege.clear_kills(wave)
-    siege.record_kills(wave, result['frames'])
-
-    spent = sum((Decimal(str(join.get('cost', '0'))) for join in siege.joins), Decimal('0'))
-    earned = result['earned']
-    if result['cleared']:
-        # Prima por cerrar la oleada, creciente: aguantar la tercera paga más que la primera, así
-        # que el dinero llega cuando el tablero se pone difícil.
-        earned += settings.GAME_SIEGE_WAVE_BONUS * number
-    siege.budget = siege.wave_budget - spent + earned
-
-    if siege.control <= 0:
-        siege.pending = Siege.LOST
-    elif number >= siege.total_waves:
-        siege.pending = Siege.WON if siege.held else Siege.LOST
-    else:
-        siege.pending = ''
-    return earned
-
-
-def _replay_wave(siege):
-    """Rehacer la oleada en curso con los refuerzos apuntados hasta ahora.
-
-    Es lo que hace posible desplegar en caliente sin un simulador vivo: la oleada es una función
-    pura de (tablero, fuerza, unidades, control, refuerzos), así que volver a evaluarla con un
-    refuerzo más da exactamente los mismos ticks hasta el tick del refuerzo. El cliente sustituye
-    su grabación y sigue reproduciendo donde estaba, sin salto.
-    """
-    # `siege.wave` ya cuenta la oleada en curso como resuelta, así que la que se rehace es la
-    # anterior en la lista.
-    number = siege.wave
-    wave = siege.waves[number - 1]
-    units = list(siege.units.select_related('soldier__parcel__blueprint__soldier_type'))
-    # Los que entraron en caliente ya viajan en `joins` con su tick; meterlos también como
-    # dotación inicial los pondría en el tablero desde el tick 0.
-    initial = [unit.to_fighter() for unit in units if unit.since == 0]
-
-    result = siege_engine.simulate_wave(
-        siege.board, wave, initial, siege.wave_control, siege.joins,
-        ceiling=siege.ceiling, charges=siege.blasts, wires=siege.wires)
-    _apply_wave(siege, wave, number, result)
-    siege.wave_ticks = len(result['frames'])
-    siege.save(update_fields=['control', 'waves', 'budget', 'pending', 'wave_ticks'])
-    return wave, units, result
-
-
-def _settle_replay(siege, player, now):
-    """Cerrar la grabación de la última oleada: contarla como vista y aplicar su desenlace.
-
-    Se llama al principio de todo lo que toca un asedio, así que una pestaña cerrada a mitad de
-    oleada no deja nada colgado: la siguiente petición la liquida. Devuelve el botín si el asedio
-    se ha cerrado aquí, o `None`.
-    """
-    if siege.wave_at is None:
-        return None
-    outcome = siege.pending
-    siege.wave_at = None
-    siege.wave_ticks = 0
-    siege.joins = []
-    siege.blasts = []
-    # Las alambradas duran una oleada: la que se acaba de ver. Se limpian aquí y no al empezar la
-    # siguiente porque se ponen **entre** oleadas, así que borrarlas al arrancar sería borrar las
-    # que el jugador acaba de pagar.
-    siege.wires = []
-    siege.pending = ''
-    siege.save(update_fields=['wave_at', 'wave_ticks', 'joins', 'blasts', 'wires', 'pending'])
-    if not outcome:
-        return None
-    return _finish_siege(siege, player, outcome, now)
-
-
-def _finish_siege(siege, player, outcome, now):
-    """Close a siege and settle up with the cell. Returns the coins it paid out.
-
-    Winning pays: the garrison's stores come off the cell, worth what its defence was.
-    That is the colony's first real income - the banco is a long way off when all you own
-    is a soldier - and it makes pushing into harder ground the thing that funds the
-    buildings that let you push further.
-
-    A siege that fell short is not wasted either: whatever share of the attacking force it
-    destroyed comes off the cell's defence, which then heals slowly. Coming back soon
-    means meeting less resistance.
-    """
-    _release_units(siege)
-    siege.outcome = outcome
-    siege.finished_at = now
-    siege.save(update_fields=['outcome', 'finished_at'])
-
-    parcel = siege.parcel
-    loot = Decimal('0')
-    if outcome == Siege.WON:
-        loot = _take_cell(parcel, player, now)
-    else:
-        remaining = parcel.current_defence(now) * (1 - siege.damage_dealt())
-        parcel.record_assault(remaining, now)
-    parcel.save()
-    return loot
 
 
 def _softest_frontier_cell(player):
@@ -1254,12 +1050,9 @@ def _softest_frontier_cell(player):
 def _take_cell(parcel, player, now):
     """La celda pasa a ser tuya, con todo lo que eso paga. Devuelve las monedas.
 
-    **Compartido por los dos modelos de conquista**, y por eso está aquí suelto y no dentro de
-    `_finish_siege`: ganar una celda paga botín, experiencia y lo que estuviera enterrado en ella, y
-    esas tres reglas —sobre todo la tercera, que decide si un chasis se aprende o si el edificio se
-    levanta ahí mismo— no pueden tener dos versiones. Una obra terminada y un asedio ganado tienen
-    que dar exactamente lo mismo, o el modo de conquista dejaría de ser una forma de jugar y pasaría
-    a ser una forma de cobrar.
+    **Compartido por las obras y las arenas**: ganar una celda paga botín, experiencia y lo que
+    estuviera enterrado en ella, y esas tres reglas —sobre todo la tercera, que decide si un chasis
+    se aprende o si el edificio se levanta ahí mismo— no pueden tener dos versiones.
     """
     # Se lee antes de `capture`, que borra la defensa de la celda — y el botín se mide contra ella.
     loot = parcel.loot()
@@ -1317,523 +1110,7 @@ def get_briefing(request):
     if parcel.owner_id is not None:
         return Response({'error': ALREADY_TAKEN}, status=400)
 
-    active = _active_siege(player)
-    return Response(serialize_briefing(parcel, player, soldiers, now, active))
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def get_siege(request):
-    """The siege in progress, if there is one.
-
-    A battle is a thing standing on a cell with soldiers in it, not a modal that dies with
-    the tab, so the client asks for it on load and picks up exactly where it left off.
-    """
-    player = _player_for_update(request.user)
-    _tick(player)
-    siege = _active_siege(player)
-    return Response({'siege': serialize_siege(siege) if siege else None})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def start_siege(request):
-    """Land a foothold on a cell and freeze the arena you will be fighting on.
-
-    **La puerta del tower defence.** Cerrada salvo que este servidor conquiste con asedios; ver
-    `GAME_CONQUEST_MODE`. Todo lo que hay detrás sigue entero — el tablero, las oleadas, las castas,
-    los refuerzos en caliente — y volver a abrirla es cambiar una variable de entorno.
-    """
-    if conquest_mode() != 'siege':
-        return Response({'error': WRONG_MODE_SIEGE}, status=409)
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-
-    if _active_siege(player) is not None:
-        return Response({'error': ONE_SIEGE}, status=400)
-    if not soldiers:
-        return Response({'error': NO_SOLDIERS}, status=400)
-    # Checked before the cell is even given a row: an illegal target should leave no trace
-    # on the map.
-    if not player.touches_colony(x, y):
-        return Response({'error': NOT_ADJACENT}, status=400)
-
-    _cell(player, x, y)
-    # Bloqueada mientras se lee. Ya no es contra otra colonia — este juego es de un jugador — sino
-    # contra dos pestañas del mismo: la defensa vive en la celda, y dos asedios que arrancaran a la
-    # vez pelearían cada uno contra una copia intacta de ella.
-    parcel = Parcel.objects.select_for_update().get(game=player, x=x, y=y)
-    if parcel.owner_id is not None:
-        return Response({'error': ALREADY_TAKEN}, status=400)
-
-    # **Si la celda esconde algo, la defiende un jefe.** El tablero y la guarnición cambian; la
-    # defensa no. Ver `terrain.is_guarded`.
-    guarded = terrain.is_guarded(x, y, player.map_seed)
-    board = siege_engine.build_board(x, y, guarded)
-    # **Lo que la colonia trae puesto.** El búnker sube el terreno que se puede perder y el arsenal
-    # el presupuesto: son los dos edificios de conquista que entran por aquí, cada uno en una línea,
-    # y ninguno de los dos toca el motor del asedio. Ver `support.py`.
-    ceiling = support.siege_control(active)
-    funds = player.siege_funds() + support.siege_funds_bonus(active)
-    siege = Siege.objects.create(
-        player=player,
-        parcel=parcel,
-        board=board,
-        # **La defensa ablandada.** Es el único sitio donde el bombardeo decide algo: la fuerza de
-        # la oleada sale de aquí, y de aquí en adelante el asedio no sabe que hubo un cañón. El
-        # botín no baja — `Parcel.loot` se mide contra la defensa completa a propósito — así que la
-        # batería se paga con munición y no con un recorte escondido en la recompensa.
-        waves=siege_engine.plan_waves(
-            support.softened(parcel.current_defence(now), active, x, y, now),
-            parcel.ring, board['entries'], x, y, guarded),
-        control=ceiling,
-        ceiling=ceiling,
-        # El presupuesto sale del nivel del jugador y muere con el asedio. Ver levels.siege_funds.
-        budget=funds,
-        wave_control=ceiling,
-        wave_budget=funds,
-    )
-    return Response(_siege_payload(player, siege), status=201)
-
-
-def _siege_for_update(player):
-    siege = _active_siege(player)
-    if siege is None:
-        return None
-    return Siege.objects.select_for_update().select_related('parcel').get(pk=siege.pk)
-
-
-def _rounded(value):
-    """Una coordenada del tablero, a milésimas de casilla.
-
-    El cliente engancha a octavos —0,125— así que tres decimales lo representan exacto y de paso
-    ponen un techo a lo que se puede guardar: sin esto, una petición hecha a mano podría meter
-    veinte decimales en la base de datos.
-    """
-    return Decimal(str(round(float(value), 3)))
-
-
-def _unit_at(siege, where, tolerance=0.4):
-    """El autómata que hay en un punto, o None.
-
-    Por proximidad y no por igualdad: el cliente manda dónde ha pulsado el jugador, no la posición
-    exacta de la máquina, y con coordenadas continuas «igual» no vuelve a pasar nunca.
-    """
-    try:
-        x, y = float(where.get('x')), float(where.get('y'))
-    except (TypeError, ValueError):
-        return None
-    best = None
-    closest = tolerance
-    for unit in siege.units.all():
-        gap = siege_engine.distance(x, y, float(unit.x), float(unit.y))
-        if gap <= closest:
-            best, closest = unit, gap
-    return best
-
-
-def _pick_soldier(player, data):
-    """Which soldier is being sent to the front, out of the ones still at home.
-
-    By id when the tray names one, because which man it is matters the moment they stop
-    being interchangeable - a level 4 raso is a different unit from a level 1. A type key
-    still works and picks the best free soldier of that kind, which is what "send a raso"
-    means when there is nothing to choose between them.
-    """
-    free = [soldier for soldier in player.soldiers() if not soldier.deployed]
-    identifier = data.get('soldier')
-    if identifier is not None:
-        return next((soldier for soldier in free if str(soldier.pk) == str(identifier)), None)
-
-    key = data.get('type')
-    if key:
-        free = [soldier for soldier in free if soldier.soldier_type.key == key]
-    return max(free, key=lambda soldier: soldier.level, default=None)
-
-
-def _wave_response(player, siege, wave, roster, result, loot=None, since=0):
-    """La grabación de una oleada, tal como la reproduce el navegador."""
-    return {
-        'player': serialize_player(player),
-        'siege': serialize_siege(siege),
-        'wave': {
-            # Lo que pagó la celda, viajando con la oleada que la ganó. Nulo mientras queden
-            # oleadas, y llega al liquidar la grabación, no al resolverla: ver _settle_replay.
-            'loot': str(loot) if loot is not None else None,
-            'number': siege.wave,
-            # Cuántas veces se ha rehecho esta oleada. El cliente lo usa para distinguir «oleada
-            # nueva, empieza a reproducir» de «misma oleada con un refuerzo, sigue donde estabas».
-            'revision': len(siege.joins),
-            # Desde qué tick vale esta grabación: el tick en el que entró el último refuerzo.
-            'since': since,
-            'enemies': [{'id': e['id'], 'health': e['health'],
-                         'caste': e.get('caste', 'milicia'), 'bounty': e.get('bounty', '0')}
-                        for e in wave],
-            'units': roster,
-            'frames': result['frames'],
-            'leaked': str(result['leaked']),
-            'earned': str(result['earned']),
-            'cleared': result['cleared'],
-            'survivors': result['survivors'],
-        },
-        'parcel': serialize_parcel(siege.parcel, player, now=timezone.now()) if loot is not None
-        else None,
-    }
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def deploy_unit(request):
-    """Plantar un soldado en el tablero, o mover a uno que ya está.
-
-    Plantar **cuesta dinero del asedio**, y ahí está el juego que antes no existía: con el
-    presupuesto de tu nivel no caben todos, así que hay que elegir a quién llevas y dónde. Mover
-    a uno que ya está no cuesta nada - ya se pagó por él - y sacarlo devuelve el dinero, porque
-    antes de la oleada nada de eso ha pasado todavía.
-
-    **Y se puede plantar en caliente**, con la oleada corriendo. Eso no cuesta más, pero cuesta
-    tarde: el refuerzo entra en el tick que dice el reloj del *servidor* y no hace nada de lo
-    que ya pasó. Ver `Siege.playhead` para por qué el tick no lo manda el cliente.
-    """
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-
-    replaying = siege.replaying(now)
-    if not replaying:
-        # La grabación anterior ya se ha visto: liquidarla antes de tocar el tablero, que es lo
-        # que puede cerrar el asedio.
-        _settle_replay(siege, player, now)
-        if not siege.active:
-            return Response({'error': NO_SIEGE}, status=400)
-
-    try:
-        x, y = float(request.data.get('x')), float(request.data.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas'}, status=400)
-
-    # Las posiciones ya no son casillas: son puntos, y lo que decide si un punto vale es
-    # `siege.spot_trouble` — dentro del tablero, fuera de la roca, fuera del camino salvo el
-    # rodillo, y a `FOOTPRINT` de cualquier otra máquina. Devuelve el motivo y no un sí o un no,
-    # porque con el tablero entero pulsable un «no» sin explicación es un misterio.
-    taken = [(unit.x, unit.y) for unit in siege.units.all()]
-
-    moving = request.data.get('from')
-    if isinstance(moving, dict):
-        if replaying:
-            return Response({'error': 'No se puede mover a nadie en mitad de la oleada'},
-                            status=400)
-        # Y tampoco entre oleadas, una vez empezado. Antes se podía recolocar entre una oleada y la
-        # siguiente; con la colocación libre eso convertía cada pausa en una reoptimización de todo
-        # el tablero, y la decisión de dónde plantar —que es *el* juego— dejaba de comprometer a
-        # nada. Reforzar sí sigue siendo posible: lo que se congela es mover, no añadir.
-        if siege.wave >= 1:
-            return Response({'error': COMMITTED}, status=400)
-        unit = _unit_at(siege, moving)
-        if unit is None:
-            return Response({'error': 'No hay ningún autómata ahí'}, status=400)
-        # Al mudarse no se estorba a sí mismo.
-        taken = [spot for spot in taken if (unit.x, unit.y) != spot]
-        trouble = siege_engine.spot_trouble(
-            siege.board, x, y, unit.soldier_type.role, taken)
-        if trouble:
-            return Response({'error': trouble}, status=400)
-        unit.x, unit.y = _rounded(x), _rounded(y)
-        unit.save(update_fields=['x', 'y'])
-        return Response(_siege_payload(player, siege))
-
-    soldier = _pick_soldier(player, request.data)
-    if soldier is None:
-        return Response({'error': NO_SOLDIERS}, status=400)
-    if soldier.deployed:
-        return Response({
-            'error': f'Ya tienes {soldier.slots} en el tablero: es lo que da su taller de '
-                     f'nivel {soldier.level}',
-        }, status=400)
-    trouble = siege_engine.spot_trouble(
-        siege.board, x, y, soldier.soldier_type.role, taken)
-    if trouble:
-        return Response({'error': trouble}, status=400)
-
-    cost = soldier.soldier_type.deploy_cost
-    if siege.budget < cost:
-        return Response({'error': f'No te llega: cuesta {cost:.0f} y tienes '
-                                  f'{siege.budget:.0f}'}, status=400)
-
-    tick = siege.playhead(now) if replaying else 0
-    unit = SiegeUnit.objects.create(
-        siege=siege, soldier=soldier, x=_rounded(x), y=_rounded(y), since=tick)
-    siege.budget -= cost
-
-    if not replaying:
-        siege.save(update_fields=['budget'])
-        return Response(_siege_payload(player, siege))
-
-    # En caliente: se apunta el refuerzo con su tick y se rehace la oleada. El coste viaja en el
-    # apunte porque rehacer parte de la foto del presupuesto y tiene que volver a descontarlo.
-    siege.joins = [*siege.joins,
-                   {'tick': tick, 'cost': str(cost), 'unit': unit.to_fighter()}]
-    siege.save(update_fields=['joins'])
-    wave, units, result = _replay_wave(siege)
-    roster = [serialize_unit(u) for u in units]
-    return Response(_wave_response(player, siege, wave, roster, result, since=tick))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def lay_wire(request):
-    """Poner o quitar una alambrada en una casilla del camino.
-
-    **Alterna.** Pulsar donde ya hay una la quita y devuelve el dinero, igual que retirar a un
-    autómata: colocar tiene que seguir siendo un borrador y no un compromiso, o el jugador aprende a
-    no probar. Y por eso solo entre oleadas — con la oleada corriendo, lo que está hecho está hecho.
-
-    Va **en el camino** y solo en el camino: lo que hace es enfriar a lo que la pisa, así que
-    ponerla fuera de la ruta sería pagar por nada.
-    """
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-    if siege.replaying(now):
-        return Response({'error': 'No se puede cablear en mitad de la oleada'}, status=400)
-    _settle_replay(siege, player, now)
-    if not siege.active:
-        return Response({'error': NO_SIEGE}, status=400)
-
-    try:
-        x, y = int(request.data.get('x')), int(request.data.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas'}, status=400)
-
-    wires = [list(wire) for wire in siege.wires]
-    if [x, y] in wires:
-        wires.remove([x, y])
-        siege.budget += support.WIRE_COST
-    else:
-        if [x, y] not in [list(cell) for cell in siege.board.get('route', [])]:
-            return Response(
-                {'error': 'La alambrada va en el camino: fuera de él no pisa nadie'}, status=400)
-        if siege.budget < support.WIRE_COST:
-            return Response({'error': f'No te llega: cuesta {support.WIRE_COST:.0f}'}, status=400)
-        wires.append([x, y])
-        siege.budget -= support.WIRE_COST
-
-    siege.wires = wires
-    siege.save(update_fields=['wires', 'budget'])
-    return Response(_siege_payload(player, siege))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def drop_charge(request):
-    """Soltar una carga de demolición sobre una casilla del tablero.
-
-    **Una por asedio.** Su trabajo es ser un momento, no una rotación: una carga que se pudiera
-    usar cada dos oleadas sería una torreta más y borraría la colocación, que es el juego.
-
-    Y solo con la oleada corriendo, porque es cuando hay algo que reventar. Entra por la misma
-    puerta que un refuerzo en caliente — un apunte con su tick y la oleada rehecha desde ahí — así
-    que no hace falta ningún motor nuevo: ver `Siege.blasts` y `simulate_wave`.
-    """
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-    if not siege.replaying(now):
-        return Response(
-            {'error': 'Una carga se suelta con la oleada corriendo: no hay nada que reventar'},
-            status=400)
-    if siege.charges_used >= 1:
-        return Response({'error': 'Ya has gastado la carga de este asedio'}, status=400)
-
-    try:
-        x, y = int(request.data.get('x')), int(request.data.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas'}, status=400)
-    if not (0 <= x < siege.board['width'] and 0 <= y < siege.board['height']):
-        return Response({'error': 'Esa casilla no está en el tablero'}, status=400)
-
-    silo = next((parcel for parcel in active
-                 if parcel.blueprint.key == support.MAGAZINE and parcel.stored >= 1), None)
-    if silo is None:
-        return Response({'error': 'No tienes ninguna carga fabricada'}, status=400)
-
-    # Lo que revienta se mide contra **la propia oleada**: la vida media de lo que viene. Así
-    # escala con el anillo sin ninguna fórmula nueva, que es la regla 2 — lo que toca al enemigo es
-    # proporción y no una cifra fija que en el anillo 2 sería el fin del mundo y en el 50 nada.
-    wave = siege.waves[siege.wave - 1]
-    healths = [Decimal(enemy['health']) for enemy in wave] or [Decimal('1')]
-    power = support.MAGAZINE_BLAST * sum(healths) / len(healths)
-
-    silo.stored -= 1
-    silo.save(update_fields=['stored'])
-    siege.charges_used += 1
-    siege.blasts = [*siege.blasts, {
-        'tick': siege.playhead(now), 'x': x, 'y': y,
-        'power': str(power), 'splash': support.MAGAZINE_SPLASH,
-    }]
-    siege.save(update_fields=['blasts', 'charges_used'])
-
-    wave_spec, units, result = _replay_wave(siege)
-    roster = [serialize_unit(unit) for unit in units]
-    return Response(_wave_response(player, siege, wave_spec, roster, result,
-                                   since=siege.blasts[-1]['tick']))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def recall_unit(request):
-    """Sacar a un soldado del tablero, y recuperar lo que costó plantarlo.
-
-    Solo antes de la oleada. Devolver el dinero es lo que hace que colocar sea un borrador y no
-    un compromiso: probar tres reparticiones antes de darle a oleada tiene que ser gratis, o el
-    jugador aprende a no probar. Con la oleada corriendo ya no, claro - lo que está hecho está
-    hecho.
-    """
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-    if siege.replaying(now):
-        return Response({'error': 'No puedes retirar a nadie en mitad de la oleada'}, status=400)
-    _settle_replay(siege, player, now)
-    if not siege.active:
-        return Response({'error': NO_SIEGE}, status=400)
-    # Retirar es la otra mitad del borrador, así que se cierra con él: hasta la primera oleada se
-    # puede probar y deshacer gratis, y a partir de ahí no.
-    if siege.wave >= 1:
-        return Response({'error': COMMITTED}, status=400)
-
-    # Por proximidad: el jugador pulsa sobre la máquina, no sobre su posición exacta, y con
-    # coordenadas continuas «igual» no vuelve a pasar nunca. Ver `_unit_at`.
-    unit = _unit_at(siege, request.data)
-    if unit is None:
-        return Response({'error': 'No hay ningún autómata ahí'}, status=400)
-
-    siege.budget += unit.soldier_type.deploy_cost
-    siege.save(update_fields=['budget'])
-    unit.delete()
-    return Response(_siege_payload(player, siege))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def settle_wave(request):
-    """La grabación se ha terminado de ver: aplicar lo que estaba pendiente.
-
-    Lo llama el cliente cuando la oleada acaba de reproducirse, y es donde el asedio se cierra
-    de verdad - se captura la celda, se cobra el botín y se suma la experiencia. El servidor no
-    depende de esta llamada: cualquier otra petición liquida una grabación caducada igual. Esto
-    solo hace que el jugador vea el resultado en el momento en que termina de verlo pasar.
-    """
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = (
-        Siege.objects.select_for_update()
-        .filter(player=player, outcome=Siege.ACTIVE).select_related('parcel').first()
-    )
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-
-    loot = _settle_replay(siege, player, now)
-    return Response({
-        'player': serialize_player(player),
-        'siege': serialize_siege(siege),
-        'loot': str(loot) if loot is not None else None,
-        'parcel': serialize_parcel(siege.parcel, player, now=now) if loot is not None else None,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def run_wave(request):
-    """Resolve the next wave and hand back every tick of it to be played out.
-
-    The whole wave happens here, in one pass, from state the client cannot reach. That is
-    what makes this honest: the browser is showing a recording, not deciding an outcome.
-
-    Lo que **no** se hace aquí es cerrar el asedio: el desenlace queda en `pending` y se aplica
-    cuando la grabación se termina de ver. Mientras se ve, todavía puede entrar un refuerzo en
-    caliente y cambiarlo, y capturar una celda no se puede deshacer.
-    """
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-    if siege.replaying(now):
-        return Response({'error': 'La oleada anterior sigue en curso'}, status=400)
-    _settle_replay(siege, player, now)
-    if not siege.active:
-        return Response({'error': NO_SIEGE}, status=400)
-
-    wave = siege.next_wave()
-    if wave is None:
-        return Response({'error': 'No quedan oleadas'}, status=400)
-
-    # Las fotos de las que partirá cada rehecho de esta oleada.
-    siege.wave_control = siege.control
-    siege.wave_budget = siege.budget
-    siege.joins = []
-    siege.blasts = []
-    # Un refuerzo de la oleada anterior está en el tablero desde el principio de esta.
-    siege.units.update(since=0)
-
-    units = list(siege.units.select_related('soldier__parcel__blueprint__soldier_type'))
-    # The roster travels with the log, exactly like the attackers' does.
-    roster = [serialize_unit(unit) for unit in units]
-
-    result = siege_engine.simulate_wave(
-        siege.board, wave, [unit.to_fighter() for unit in units], siege.control,
-        ceiling=siege.ceiling, charges=siege.blasts, wires=siege.wires)
-
-    _apply_wave(siege, wave, siege.wave + 1, result)
-    siege.wave += 1
-    siege.wave_at = now
-    siege.wave_ticks = len(result['frames'])
-    siege.save(update_fields=[
-        'control', 'waves', 'budget', 'pending', 'wave', 'wave_control', 'wave_budget',
-        'joins', 'blasts', 'wave_at', 'wave_ticks',
-    ])
-
-    return Response(_wave_response(player, siege, wave, roster, result))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def abandon_siege(request):
-    """Call it off. Soldiers come home, and the cell keeps the damage they did."""
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    siege = _siege_for_update(player)
-    if siege is None:
-        return Response({'error': NO_SIEGE}, status=400)
-
-    _finish_siege(siege, player, Siege.ABANDONED, now)
-    return Response({
-        'player': serialize_player(player),
-        'siege': serialize_siege(siege),
-        'parcel': serialize_parcel(siege.parcel, player, now=now),
-    })
+    return Response(serialize_briefing(parcel, player, now))
 
 
 def _operation_at(player, x, y):
@@ -1862,7 +1139,7 @@ def start_operation(request):
 
     Lo que se congela al abrir es **la defensa**, ablandada por lo que la artillería llevara
     haciendo: de ahí sale el trabajo total, y de ahí en adelante la obra no vuelve a mirar la celda.
-    Es la misma regla que congela el tablero de un asedio, y aquí tiene un efecto que se nota: la
+    El plan no se mueve bajo el jugador, y eso tiene un efecto que se nota: la
     celda no se regenera mientras la obra está abierta.
 
     ### Abrir una obra es **mandar la cuadrilla**
@@ -1879,8 +1156,6 @@ def start_operation(request):
     Lo que se puede repartir a mano sigue igual: mandar la segunda plaza de un chasis, traerse una
     de vuelta, llenar con «máx». Esto solo garantiza que ninguna obra nace muerta.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -1915,8 +1190,6 @@ def start_operations(request):
     una a mano: mismas comprobaciones, misma cuadrilla, mismo contrato. Un atajo con reglas propias
     sería un segundo juego.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     asked = request.data.get('cells')
     if not isinstance(asked, list) or not asked:
         return Response({'error': 'Falta la lista de celdas'}, status=400)
@@ -1979,8 +1252,6 @@ def sweep_operations(request):
     Cuenta como **un frente** (ver `_open_fronts`), o sea que un barrido no gasta el tope de obras: lo
     gasta la brigada, que es la moneda de verdad.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -2250,7 +1521,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         return None, IS_ARENA
 
     _cell(player, x, y)
-    # Bloqueada mientras se lee, igual que en el asedio: el trabajo hecho vive en la celda, así que
+    # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
     # dos obras que arrancaran a la vez en la misma celda partirían las dos de ella intacta.
     parcel = Parcel.objects.select_for_update().get(game=player, x=x, y=y)
     if parcel.owner_id is not None:
@@ -2284,7 +1555,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         parcel=parcel,
         batch=batch,
         # Ablandada por la batería, si hay una machacando la celda. Es el único sitio donde el
-        # bombardeo decide algo en este modelo, y decide lo mismo que decidía en el asedio: menos
+        # bombardeo decide algo: menos
         # que batir. El botín no baja, que se mide contra la defensa completa.
         defence=support.softened(parcel.current_defence(now), active, x, y, now),
         # Los contratiempos de la celda, con sus fases. **Con `guarded`**, que es lo que decide
@@ -2332,8 +1603,6 @@ def assign_machine(request):
     a pulsaciones se llega al mismo sitio contando de uno en uno y con el riesgo de pasarse: quitar
     la última para la obra en seco.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -2396,8 +1665,6 @@ def crew_sweep(request):
     Sirve igual si se pulsa una obra suelta: entonces el «área» es esa obra y el reparto es llenarla.
     Así el gesto no tiene dos significados según dónde caiga el clic.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y = _coords(request)
     player = _player_for_update(request.user)
     now, active, _ = _tick(player)
@@ -2443,8 +1710,6 @@ def crew_operation(request):
     delante la información. Aquí, con la brigada ya en pantalla, «todo» es una respuesta y no una
     apuesta.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -2479,13 +1744,10 @@ def crew_operation(request):
 def abandon_operation(request):
     """Cerrar una obra a medias. **El trabajo hecho se queda en la celda.**
 
-    Y se queda como defensa derribada, que es la misma moneda con la que un asedio perdido deja su
-    marca: desde ahí la celda se regenera al ritmo de `GAME_DEFENCE_RECOVERY`, así que volver pronto
+    Y se queda como defensa derribada: desde ahí la celda se regenera al ritmo de `GAME_DEFENCE_RECOVERY`, así que volver pronto
     es encontrarse la mitad del trabajo hecho y volver tarde es empezar de cero. Eso es lo que hace
     que abandonar sea una decisión y no un castigo.
     """
-    if conquest_mode() != 'operations':
-        return Response({'error': WRONG_MODE_WORKS}, status=409)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -2573,10 +1835,10 @@ def build_on_parcel(request):
     # puerta que solo cierra el menú no es una puerta. Ver `Player.knows`.
     if not player.knows(blueprint):
         return Response({'error': NOT_LEARNED}, status=400)
-    # Y lo que solo sirve en el asedio, mientras se conquiste con obras: cobrarle a alguien 3.000
-    # monedas por un edificio que no está conectado a nada es lo peor que puede hacer una tienda.
-    if conquest_mode() != 'siege' and blueprint.key in support.SIEGE_ONLY:
-        return Response({'error': WRONG_MODE_SIEGE_ONLY}, status=400)
+    # Y los retirados: cobrarle a alguien 3.000 monedas por un edificio que no está conectado a
+    # nada es lo peor que puede hacer una tienda.
+    if blueprint.key in support.RETIRED:
+        return Response({'error': RETIRED_BUILDING}, status=400)
 
     # Y la cochera, que **no se pone sola**: es parte del taller al que se pega, así que hay que
     # elegirle uno y tiene que estar ahí al lado. Se comprueba antes de cobrar, porque una cochera
@@ -2809,19 +2071,11 @@ def relocate_building(request):
     lado de quién (el almacén dobla el silo, la depuradora baja el consumo y la cochera da plaza).
     Cobrar por colocar bien la manzana sería cobrar por jugar.
 
-    ### Qué no se puede mudar, y qué sí
+    ### Una obra no impide mudarse
 
-    Un taller cuyo autómata está **plantado en un tablero de asedio** no se muda: la máquina está
-    literalmente de pie en una casilla de otra pantalla, y el edificio del que salió no puede
-    desaparecer debajo.
-
-    Una máquina **trabajando en una obra**, en cambio, no lo impide, y esto era un fallo que costaba
-    entender: el taller del Zumbador con su única plaza en una obra no se podía mudar, y el mapa no
-    daba ninguna pista de por qué — la pulsación larga simplemente no levantaba nada. La regla venía
-    del asedio («no está en casa para recoger») y en el modelo de obras no dice nada: una obra no es
-    un tablero, la máquina está en una celda del mapa y **nada de la obra depende de dónde esté su
-    taller** — la brigada guarda la máquina, no sus coordenadas. Así que se muda, la obra sigue, y la
-    máquina volverá a un taller que está en otro sitio.
+    Una máquina **trabajando en una obra** no impide mudar su taller: **nada de la obra depende de
+    dónde esté** — la brigada guarda la máquina, no sus coordenadas. Así que se muda, la obra sigue,
+    y la máquina volverá a un taller que está en otro sitio.
 
     ### Un taller se muda con sus cocheras
 
@@ -2875,13 +2129,6 @@ def relocate_building(request):
         Soldier.objects.filter(parcel=source).first()
         if source.blueprint.kind == BuildingKind.SOLDIER else None
     )
-    # `deployed_count` y no `at_front`: lo que impide mudar es tener una máquina **en un tablero**,
-    # no tenerla trabajando. Ver el bloque de arriba — con `at_front`, un taller de una plaza metida
-    # en una obra era inamovible y sin explicación.
-    if soldier is not None and soldier.deployed_count > 0:
-        return Response(
-            {'error': 'Ese autómata está plantado en un asedio: no puede mudarse'}, status=400)
-
     # Una cochera no se separa de su taller: el bloque es un edificio, y media mudanza lo partiría.
     # `host` viaja con ella, porque la primera pasada la va a desenganchar de todo.
     host = source.attached_to if source.blueprint.key == support.GARAGE else None
@@ -3261,10 +2508,6 @@ def skip_clock(request):
     for operation in Operation.objects.filter(player=player, outcome=Operation.ACTIVE):
         Operation.objects.filter(pk=operation.pk).update(advanced_at=operation.advanced_at - jump)
 
-    # Y la oleada del asedio, si el modo viejo está encendido y hay una grabación a medias.
-    for siege in Siege.objects.filter(player=player, outcome=Siege.ACTIVE, wave_at__isnull=False):
-        Siege.objects.filter(pk=siege.pk).update(wave_at=siege.wave_at - jump)
-
     # Con las marcas movidas, **el juego cuenta el minuto él solo**: esto es una petición como otra
     # cualquiera, y `_tick` es lo que pone todo al día.
     _tick(player)
@@ -3538,7 +2781,7 @@ def reset_game(request):
 
     Se borra **la partida**, no la cuenta. El usuario, su contraseña y sus tokens siguen valiendo:
     lo que desaparece es todo lo que la partida ha producido —las celdas conquistadas con sus
-    edificios y sus obras, los autómatas, los asedios, las obras de conquista y el historial de
+    edificios y sus obras, los autómatas, las obras de conquista y el historial de
     experiencia— y el jugador
     vuelve a salir con lo mismo que sale una cuenta recién registrada. Reutiliza `bootstrap_colony`
     a propósito: si el aterrizaje cambia algún día, el reinicio cambia con él sin que nadie se
@@ -3546,7 +2789,7 @@ def reset_game(request):
 
     ### El mundo también se cura
 
-    Las celdas que no son de nadie guardan una cosa: el daño de un asedio que no llegó a tomarlas,
+    Las celdas que no son de nadie guardan una cosa: el daño de una obra que no llegó a tomarlas,
     que se cura solo con el tiempo. Se pone a cero aquí. Sin eso, una partida nueva empezaría con
     un rastro de la anterior —celdas medio machacadas, más baratas de tomar de lo que su terreno
     dice— y «volver a empezar» tiene que significar el mismo mapa que la primera vez. No se borran
@@ -3560,12 +2803,9 @@ def reset_game(request):
     """
     player = _player_for_update(request.user)
 
-    # Los asedios y las obras primero. Los dos apuntan a la celda que atacan, que **no** es del
-    # jugador, así que borrar sus parcelas no se los llevaría por delante — y una partida nueva con
-    # un asalto o una brigada de la anterior en marcha es justo el estado imposible que hay que
-    # evitar. Se borran los dos sea cual sea el modo: el interruptor puede haber cambiado entre
-    # partidas, y lo que aquí se limpia es lo que haya.
-    Siege.objects.filter(player=player).delete()
+    # Las obras primero. Apuntan a la celda que atacan, que **no** es del jugador, así que borrar
+    # sus parcelas no se las llevaría por delante — y una partida nueva con una brigada de la
+    # anterior en marcha es justo el estado imposible que hay que evitar.
     Operation.objects.filter(player=player).delete()
     # Y ahora las celdas de este mundo entero, no solo las conquistadas: con ellas caen los
     # edificios, las obras y los autómatas que viven dentro de su celda (`Soldier.parcel`, en

@@ -2,7 +2,7 @@
 
 ### Por qué existe
 
-El asedio es un tower defence, y un tower defence **te saca del mapa**: pulsas una celda, se funde a
+Antes se conquistaba con un asedio, un tower defence, y un tower defence **te saca del mapa**: pulsas una celda, se funde a
 negro, y apareces en un tablero de 13×11 que no tiene tu muralla, ni tus edificios, ni el nido que
 llevabas veinte minutos mirando. Todo lo que la dirección artística construyó para que el sitio
 importe se apaga justo en el instante en que se decide algo.
@@ -10,8 +10,6 @@ importe se apaga justo en el instante en que se decide algo.
 Así que aquí las máquinas dejan de ser un ejército y pasan a ser **una brigada**. Cada chasis es un
 *oficio* —prospectar, romper, escoltar, allanar, enfriar, remachar— y tomar una celda es una
 **obra** que ocurre en el mapa, en el sitio, con las máquinas encima y el reloj corriendo.
-
-El asedio no se ha borrado: vive detrás de `GAME_CONQUEST_MODE`. Ver el final de este módulo.
 
 ### Las cuatro fases, y qué decide cada una
 

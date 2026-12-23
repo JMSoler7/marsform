@@ -217,10 +217,6 @@ class Player(models.Model):
         """`(nivel, dentro del nivel, lo que cuesta el nivel)`, para la barra de arriba."""
         return levels.progress(self.xp)
 
-    def siege_funds(self):
-        """Con cuánto dinero empieza un asedio suyo. Ver levels.siege_funds."""
-        return levels.siege_funds(self.level)
-
     def award_xp(self, amount):
         """Sumar experiencia y decir si eso ha subido de nivel.
 
@@ -289,11 +285,7 @@ class Player(models.Model):
         homes = {parcel.pk: parcel for parcel in self.posts(parcels)}
         if not homes:
             return []
-        # `prefetch_related` y no `select_related`: los despliegues pasaron a ser varios por
-        # autómata, así que ya no es una junta - es una lista, y una consulta para todas.
-        soldiers = list(
-            Soldier.objects.filter(parcel_id__in=homes).prefetch_related('deployments')
-        )
+        soldiers = list(Soldier.objects.filter(parcel_id__in=homes))
         # Las cocheras se sellan aquí, con las parcelas ya cargadas: una plaza más para el taller
         # que tenga una pegada. Hacerlo en el modelo costaría una consulta por autómata.
         #
@@ -1451,46 +1443,29 @@ class Soldier(models.Model):
         self._extra_slots = int(value)
 
     @property
-    def deployed_count(self):
-        """Cuántas copias suyas hay ya en un tablero."""
-        return self.deployments.count()
-
-    @property
     def assigned_count(self):
         """Cuántas copias suyas están en una obra de conquista. Ver `operations.py`."""
         return self.sites.filter(operation__outcome=Operation.ACTIVE).count()
 
     @property
     def busy_count(self):
-        """Cuántas plazas suyas están fuera de casa, **por cualquiera de los dos motivos**.
-
-        Los dos modelos de conquista gastan la misma cosa —las plazas del taller— así que quien
-        pregunta «¿me queda alguna máquina?» tiene que contar las dos. Y no es solo higiene: con
-        `GAME_CONQUEST_MODE` en obra, una máquina en un frente no puede estar en otro, y eso es
-        justo la decisión que el modelo de la brigada viene a crear.
+        """Cuántas plazas suyas están fuera de casa: una máquina en un frente no puede estar en otro,
+        y eso es justo la decisión que el modelo de la brigada viene a crear.
         """
-        return self.deployed_count + self.assigned_count
+        return self.assigned_count
 
     @property
     def deployed(self):
-        """Si **ya no le quedan plazas** que plantar en el tablero.
+        """Si **ya no le quedan plazas** que mandar fuera.
 
-        Antes era «si está en un tablero», que con una sola plaza era lo mismo. Con la escalera de
-        hitos ya no: un taller de nivel 5 pone dos autómatas, así que lo que la bandeja necesita
-        saber es si queda alguno por sacar, no si hay alguno fuera.
+        No es «si hay alguna fuera»: un taller de nivel 5 pone dos autómatas, así que lo que se
+        necesita saber es si queda alguno por sacar.
         """
         return self.busy_count >= self.slots
 
     @property
     def at_front(self):
-        """Si tiene **alguna** copia en un tablero.
-
-        No es lo mismo que `deployed`, y confundirlas era un bug: la mudanza de un taller se
-        prohíbe porque su máquina no está en casa para recoger, y con `deployed` — que solo es
-        cierto cuando **no queda ninguna plaza libre** — un taller de dos plazas con una máquina
-        peleando se podía mudar. Con una sola plaza las dos preguntas daban la misma respuesta, así
-        que el error estuvo latente hasta que el Trípode salió con dos.
-        """
+        """Si tiene **alguna** copia fuera. No es lo mismo que `deployed`."""
         return self.busy_count > 0
 
     def power(self):
@@ -1507,255 +1482,16 @@ class Soldier(models.Model):
         return (kind.power * growth).quantize(CENTS, rounding=ROUND_DOWN)
 
 
-class Siege(models.Model):
-    """One attempt at taking a cell.
-
-    Persistent on purpose. The battle is not a modal that vanishes when the tab closes -
-    it is a thing happening on a cell, with soldiers standing in it, that the player can
-    come back to. It is also what makes the server the authority: waves are resolved here,
-    from state the client never touches.
-    """
-    ACTIVE = ''
-    WON = 'won'
-    LOST = 'lost'
-    ABANDONED = 'abandoned'
-
-    player = models.ForeignKey(Player, related_name='sieges', on_delete=models.CASCADE)
-    parcel = models.ForeignKey('Parcel', related_name='sieges', on_delete=models.CASCADE)
-    # Frozen at the start rather than recomputed: the arena a player planned against must
-    # not shift under them because a balance constant changed mid-siege.
-    board = models.JSONField(default=dict, help_text='Arena layout: size, entries, rubble')
-    waves = models.JSONField(default=list, help_text='The attacking force, wave by wave')
-    wave = models.IntegerField(default=0, help_text='Waves already resolved')
-    control = models.DecimalField(max_digits=6, decimal_places=2,
-                                 help_text='Share of the cell still held, 0-100')
-    # Con cuánto control empezó este asedio, que ya no es una constante: un búnker lo sube un 25 %.
-    # Se guarda en vez de recalcularse porque es **el tope de la remachadora** — recose hasta donde
-    # estaba al empezar, no hasta cien — y ese tope tiene que ser el mismo durante todo el asedio
-    # aunque el búnker se mude o se derribe a mitad.
-    ceiling = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('100'),
-                                  help_text='El control con el que empezó, y el tope del remache')
-    # El dinero de este asedio. Empieza en función del nivel del jugador, se gasta plantando
-    # unidades y crece matando bichos y cerrando oleadas. Muere con el asedio: no es la cartera
-    # de la colonia, y por eso perder no cuesta monedas - ver GAME_SIEGE_FUNDS_BASE.
-    budget = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'),
-                                 help_text='Dinero disponible dentro de este asedio')
-
-    # ── lo que hace posible desplegar en caliente ───────────────────────────
-    #
-    # Una oleada se resuelve de una pasada y viaja al navegador como grabación, así que meter
-    # una unidad a mitad de oleada no puede ser «avisar al simulador»: no hay simulador
-    # corriendo. Lo que se hace es **rehacer la oleada entera** con el refuerzo apuntado en el
-    # tick en el que entró. Como el simulador no tiene dados, los ticks anteriores al refuerzo
-    # salen idénticos y el cliente puede seguir reproduciendo donde estaba.
-    #
-    # Para poder rehacerla hay que saber de dónde partía, y de ahí las dos fotos.
-    wave_control = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('0'),
-                                       help_text='Control al empezar la oleada en curso')
-    wave_budget = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'),
-                                      help_text='Presupuesto al empezar la oleada en curso')
-    joins = models.JSONField(default=list, blank=True,
-                             help_text='Refuerzos entrados en caliente en la oleada en curso')
-    # Las cargas de demolición soltadas en la oleada en curso, con su tick y su casilla. Se limpian
-    # al empezar una oleada nueva, igual que los refuerzos: son parte de la grabación de *esta*
-    # oleada. Que no se puedan gastar dos es cosa de `charges_used`, que no se limpia.
-    blasts = models.JSONField(default=list, blank=True,
-                              help_text='Cargas soltadas en la oleada en curso')
-    # Las alambradas puestas para la oleada que viene. Se ponen **antes** —no a mitad de oleada— y
-    # se limpian al liquidar la grabación, así que duran exactamente una oleada. Eso es lo que las
-    # hace un gasto recurrente y no una compra: es el sumidero del dinero que sobra.
-    wires = models.JSONField(default=list, blank=True,
-                             help_text='Alambradas puestas para la próxima oleada')
-    charges_used = models.IntegerField(
-        default=0, help_text='Cargas gastadas en este asedio. Una y no más')
-    # Cuándo se lanzó la oleada y cuántos ticks dura su grabación. Con estos dos, «¿se está
-    # reproduciendo?» es una resta y no un estado que el cliente tenga que cerrar: si la pestaña
-    # se cierra a mitad de oleada, el asedio se liquida solo en la siguiente petición.
-    wave_at = models.DateTimeField(null=True, blank=True)
-    wave_ticks = models.IntegerField(default=0)
-    # El desenlace que se aplicará cuando la grabación termine de verse.
-    #
-    # Diferido a propósito: cerrar el asedio captura la parcela y paga el botín, y eso no se
-    # puede deshacer. Si se aplicara al resolver la oleada, un refuerzo en caliente en la última
-    # oleada tendría que descapturar una celda ya cobrada.
-    pending = models.CharField(max_length=12, blank=True, default='')
-
-    outcome = models.CharField(max_length=12, blank=True, default=ACTIVE)
-    started_at = models.DateTimeField(default=timezone.now)
-    finished_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ('-started_at',)
-
-    def __str__(self):
-        return f'Siege of ({self.parcel.x},{self.parcel.y}) by {self.player}'
-
-    @property
-    def active(self):
-        return self.outcome == self.ACTIVE
-
-    @property
-    def total_waves(self):
-        return len(self.waves)
-
-    @property
-    def held(self):
-        return self.control >= settings.GAME_SIEGE_HOLD
-
-    def replaying(self, now):
-        """Si la grabación de la última oleada se está viendo todavía.
-
-        Derivado del reloj, no de una bandera que alguien tenga que apagar: una pestaña cerrada
-        a mitad de oleada no puede dejar un asedio en el que no se puede hacer nada.
-        """
-        if self.wave_at is None:
-            return False
-        ticks = self.wave_ticks + settings.GAME_SIEGE_REPLAY_SLACK
-        return now < self.wave_at + timedelta(milliseconds=ticks * settings.GAME_SIEGE_TICK_MS)
-
-    def playhead(self, now):
-        """Por qué tick va la grabación, según el reloj del servidor.
-
-        **Lo calcula el servidor y no lo manda el cliente.** Es lo que evita que un refuerzo
-        entre «en el tick 0» de una oleada ya vista: eso rehaería la oleada entera con una
-        unidad más y convertiría el despliegue en caliente en repetir la tirada.
-        """
-        if self.wave_at is None or self.wave_ticks <= 0:
-            return 0
-        elapsed = (now - self.wave_at).total_seconds() * 1000
-        return max(0, min(self.wave_ticks - 1, int(elapsed // settings.GAME_SIEGE_TICK_MS)))
-
-    def clear_kills(self, wave):
-        """Borrar las bajas apuntadas en una oleada, para poder rehacerla.
-
-        Rehacer con un refuerzo no solo mata *más*: cambia los tiempos, así que el mortero puede
-        apuntar a otro sitio y morir un bicho distinto. Si no se limpiaran, la marca de la
-        simulación anterior se quedaría pegada y el daño hecho a la celda saldría inflado.
-        """
-        for enemy in wave:
-            enemy.pop('killed', None)
-
-    def next_wave(self):
-        """The wave about to arrive, or None when they are all done."""
-        if self.wave >= self.total_waves:
-            return None
-        return self.waves[self.wave]
-
-    def damage_dealt(self):
-        """How much of the attacking force never made it, as a fraction.
-
-        A siege that falls short still counts: this is what gets taken off the cell's
-        defence, so the next attempt meets less resistance.
-
-        Counted off the attackers actually killed - each is flagged as the wave that
-        killed it resolves - and not off the waves that have been *played*. Those are not
-        the same thing at all: every wave always plays out to the end, so crediting a
-        resolved wave meant a siege with nobody on the board came away having "destroyed"
-        the entire garrison. One deliberate loss would drop any cell to zero defence, which
-        is free ground, and now that a won cell pays out it would be free money too.
-        """
-        total = sum(
-            (Decimal(enemy['health']) for wave in self.waves for enemy in wave),
-            Decimal('0'),
-        )
-        if total <= 0:
-            return Decimal('0')
-        killed = sum(
-            (Decimal(enemy['health']) for wave in self.waves for enemy in wave
-             if enemy.get('killed')),
-            Decimal('0'),
-        )
-        return min(Decimal('1'), killed / total)
-
-    def record_kills(self, wave, frames):
-        """Flag the attackers a resolved wave actually destroyed.
-
-        Written onto the wave's own specs rather than into a counter of its own, so the
-        record travels with the force it describes and a re-read of the siege can always
-        recompute the damage from scratch.
-        """
-        killed = {enemy for frame in frames for enemy in frame['killed']}
-        for enemy in wave:
-            if enemy['id'] in killed:
-                enemy['killed'] = True
-
-
-class SiegeUnit(models.Model):
-    """A soldier standing on the battle board.
-
-    No lleva estado: un autómata no tiene vida, así que estar en el tablero es solo estar en
-    una casilla. Lo único que hay aquí es quién y dónde.
-    """
-    siege = models.ForeignKey(Siege, related_name='units', on_delete=models.CASCADE)
-    # **Varios por autómata**, no uno. Un taller de nivel 5 planta dos copias de su máquina y de
-    # nivel 15, tres: son la misma máquina con las mismas cifras, en dos casillas distintas. Era
-    # un uno-a-uno cuando una plaza era el único caso posible.
-    soldier = models.ForeignKey(Soldier, related_name='deployments', on_delete=models.CASCADE)
-    # Dónde está, en casillas y **con decimales**: un autómata ya no ocupa una casilla, ocupa un
-    # punto. El cliente lo engancha a octavos para que colocar se sienta libre sin dejar de ser una
-    # cifra corta; lo que impide apilarlos es la separación mínima de `siege.FOOTPRINT`, no la rejilla.
-    x = models.DecimalField(max_digits=6, decimal_places=3)
-    y = models.DecimalField(max_digits=6, decimal_places=3)
-    # Tick de la oleada en curso a partir del cual está en el tablero. Cero es «desde el
-    # principio», que es el caso normal; lo demás son los refuerzos entrados en caliente, y el
-    # cliente lo usa para no dibujarlos antes de que existieran. Se pone a cero al lanzar cada
-    # oleada, porque un refuerzo de la primera está desde el principio de la segunda.
-    since = models.IntegerField(default=0)
-
-    class Meta:
-        # Aquí había un `unique_together` sobre (asedio, x, y). Con casillas era el que impedía dos
-        # máquinas en el mismo sitio; con posiciones continuas no sirve —(4,5) y (4,501) son puntos
-        # distintos y estarían una encima de la otra— y su trabajo lo hace la separación mínima.
-        ordering = ('id',)
-
-    def __str__(self):
-        return f'{self.soldier_type.name} at ({self.x},{self.y})'
-
-    @property
-    def soldier_type(self):
-        return self.soldier.soldier_type
-
-    def to_fighter(self):
-        """The shape siege.simulate_wave() expects.
-
-        `power` sale en texto y no en Decimal porque este diccionario **se guarda**: un refuerzo
-        entrado en caliente vive en `Siege.joins`, que es JSON, y un Decimal ahí revienta al
-        serializar. El simulador lo convierte al entrar, que es donde ya convierte todo lo demás.
-        """
-        # Las habilidades salen del **nivel**, no de las columnas del tipo: el alcance, la
-        # cadencia y el radio de un chasis cambian con los hitos de su taller, así que leerlos del
-        # tipo dejaría un mortero de nivel 15 disparando con la cadencia de uno de nivel 1.
-        abilities = self.soldier.abilities
-        return {
-            'id': self.pk,
-            # En texto por lo mismo que la potencia: esto se guarda en JSON cuando el refuerzo entra
-            # en caliente, y un Decimal ahí revienta al serializar.
-            'x': str(self.x),
-            'y': str(self.y),
-            'power': str(self.soldier.power()),
-            'role': self.soldier_type.role,
-            'reach': str(abilities['reach']),
-            'cadence': max(1, int(abilities['cadence'])),
-            'splash': str(abilities['splash']),
-            'targets': int(abilities['targets']),
-            **{k: str(abilities[k]) for k in ('spot', 'chill_factor', 'chill_ticks')
-               if k in abilities},
-        }
-
-
 class Operation(models.Model):
     """Una obra de conquista: la brigada plantada en una celda, trabajando.
 
-    El equivalente de `Siege` en el otro modelo de conquista, y la comparación dice bastante de la
-    diferencia: un asedio guarda un tablero, tres oleadas y un marcador de control; una obra guarda
-    **cuánto trabajo lleva hecho**. Todo lo demás —en qué fase va, qué le falta, cuánto queda— sale
+    Lo que guarda es **cuánto trabajo lleva hecho**. Todo lo demás —en qué fase va, qué le falta, cuánto queda— sale
     de esa cifra y de las máquinas que hay asignadas ahora mismo. Ver `operations.py`.
 
     ### Por qué la defensa se congela al empezar
 
-    `defence` es la de la celda en el momento de abrir la obra, y no se vuelve a leer. Es la misma
-    regla que congela el tablero de un asedio: el plan no se puede mover bajo el jugador. Y aquí
-    tiene una consecuencia práctica que se nota — la celda **no se regenera mientras la obra está
+    `defence` es la de la celda en el momento de abrir la obra, y no se vuelve a leer: el plan no
+    se puede mover bajo el jugador. Y eso tiene una consecuencia práctica que se nota — la celda **no se regenera mientras la obra está
     abierta**, así que dejar una obra a medias es una decisión y no un castigo silencioso: lo que se
     pierde se pierde al abandonarla, cuando el trabajo hecho se convierte en defensa derribada y
     empieza a curarse. `Parcel.record_assault`, igual que un asedio perdido.
@@ -2032,7 +1768,7 @@ class Operation(models.Model):
 class OperationUnit(models.Model):
     """Una máquina plantada en una obra.
 
-    Una fila por **plaza** y no por taller, igual que `SiegeUnit`: un taller de nivel 5 pone dos
+    Una fila por **plaza** y no por taller: un taller de nivel 5 pone dos
     máquinas, y puede ponerlas en dos obras distintas o las dos en la misma. Eso es lo que hace que
     repartir la brigada entre frentes sea la decisión del modelo.
 

@@ -13,7 +13,7 @@
  * and the reason for the double modulo below.
  *
  * These numbers shade the map. The authority on any single cell is the server's
- * /parcels/battlefield/, which is what the battle panel asks before you commit.
+ * /parcels/briefing/, which is what the parcel panel asks before you commit.
  */
 
 export function cellHash(x, y) {
@@ -232,50 +232,3 @@ export function liveDefence(parcel, x, y, config, origin) {
   return Math.min(ceiling, Number(parcel.defence) + (ceiling / recovery) * elapsed)
 }
 
-/**
- * Roughly how much defence an army of this strength can hold, for shading the map.
- *
- * An estimate, and openly one. What a siege really costs depends on where you put your
- * soldiers, so no formula can settle it in advance - this rate comes from playing sieges
- * out with a competent placer and reading off the curve. It is scaled down a little so the
- * map under-promises: a tile marked winnable that then loses is worse than a cautious one.
- * The honest answer is the briefing, which the panel fetches the moment a cell is selected.
- *
- * Measured against damage per tick rather than head count, because a soldier's worth is
- * his level: one level 3 raso and two level 1s are close to the same army, and a heat map
- * that counted helmets would call one of them red and the other green.
- */
-const COMFORT_MARGIN = 0.85
-
-export function reachableDefence(power, config) {
-  const rate = Number(config?.siege?.hold_per_power ?? 0)
-  if (!power || !rate) return 0
-  return power * rate * COMFORT_MARGIN
-}
-
-/**
- * La dificultad de una celda dicha en palabras: fácil, media o difícil.
- *
- * ### Por qué una escala y no la cifra
- *
- * «4.5 de defensa» no es una dificultad, es un dato: para convertirlo en dificultad hay que
- * saberse de memoria lo que pega el ejército de uno, y eso es trabajo del juego, no del jugador.
- * La escala hace esa cuenta — la defensa contra lo que el parque puede aguantar — y dice el
- * resultado. La cifra sigue en el título del elemento, para quien la quiera.
- *
- * ### Es una estimación, y se dice
- *
- * `reachableDefence` sale de jugar asedios con un colocador competente y leer la curva; lo que un
- * asedio cuesta de verdad depende de **dónde** pones las máquinas, así que ninguna fórmula puede
- * cerrarlo por adelantado. Por eso los cortes son generosos hacia abajo: que una celda marcada
- * «fácil» se pierda es mucho peor que una «difícil» que caiga a la primera.
- *
- * Sin ejército todo es difícil, que es exactamente la verdad.
- */
-export function difficultyBand(defence, power, config) {
-  const reach = reachableDefence(power, config)
-  const ratio = reach > 0 ? Number(defence) / reach : Infinity
-  if (ratio <= 0.5) return { key: 'facil', label: 'Fácil', step: 1, color: '#7FD07F' }
-  if (ratio <= 1) return { key: 'media', label: 'Media', step: 2, color: '#E8C15A' }
-  return { key: 'dificil', label: 'Difícil', step: 3, color: '#FF9F7F' }
-}

@@ -1,20 +1,17 @@
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
-import Glyph from './Glyph'
 import { ROLE_HINT } from '../render/automata'
 import { milestonesAhead } from '../game/ladder'
-import { formatReach } from '../game/spot'
 
 /**
  * «Has desenterrado un chasis nuevo.»
  *
  * Encontrar una máquina es el acontecimiento más grande que tiene el juego: es lo único que cambia
- * *qué puedes hacer* en un asedio, y pasaba sin que nadie lo dijera — la celda se tomaba, el taller
+ * *qué puedes hacer* ahí fuera, y pasaba sin que nadie lo dijera — la celda se tomaba, el taller
  * aparecía en el mapa y el jugador tenía que darse cuenta solo. Esto lo cuenta.
  *
- * Se enseña **al volver al mapa**, no dentro del asedio. Dos razones: dentro del asedio el jugador
- * está mirando el tablero y un cartel tapándolo se cierra sin leerlo, y el taller del que habla
- * está en el mapa, así que el cartel y la cosa de la que habla se ven a la vez.
+ * Se enseña **en el mapa**, que es donde está el taller del que habla: el cartel y la cosa de la
+ * que habla se ven a la vez.
  *
  * Y dice tres cosas, en este orden: qué es, qué hace, y qué gana si lo sube. La tercera es la que
  * convierte el hallazgo en un plan — un chasis nuevo sin escalera es un juguete; con ella es una
@@ -58,18 +55,8 @@ export default function DiscoveryNotice({ soldier, onClose }) {
 
         <p className="note">
           Su taller ya está en pie en la parcela que acabas de tomar. Se muda como cualquier otro
-          edificio, así que ponlo donde te haga falta y mándalo al frente desde el asedio.
+          edificio, así que ponlo donde te haga falta y manda su máquina a una obra.
         </p>
-
-        <div className="notice-stats">
-          {/* El daño solo si pega. La Nevera y el Zumbador tienen potencia cero, y «0 por ronda»
-              se lee como una máquina rota en vez de como una que no es para eso. */}
-          {Number(soldier.power) > 0 && (
-            <span><Glyph name="sword" size={11} /> {Number(soldier.power)} por ronda</span>
-          )}
-          <span><Glyph name="reach" size={11} /> {formatReach(soldier.reach)} casillas</span>
-          <span><Glyph name="coins" size={11} /> {Number(soldier.deploy_cost)} desplegarlo</span>
-        </div>
 
         {ahead.length > 0 && (
           <>

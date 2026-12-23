@@ -7,24 +7,21 @@ tres existen porque ahora hay tiempo de obra. Ninguno sube de nivel, así que su
 Y ahora eso los distingue: los productores **sí** subieron de nivel, para que el botín tuviera dónde
 caer. Estos se quedaron en uno, y no por simetría — cada número de aquí abajo tiene su invariante
 escrito al lado, y subirlos rompería justo eso: el techo de la batería es un anillo exacto, el
-presupuesto del arsenal no puede llenar el tablero, la cochera se midió contra el borde del sector y
+la cochera se midió contra el borde del sector y
 la cuadrilla única es el reloj del juego. Ver `0033_escalera_de_productores`.
 
 ### Por qué están todos aquí y no repartidos
 
-Cada uno entra en el motor por un solo sitio: el arsenal en el presupuesto del asedio, el búnker en
-el control, la batería en la defensa de la celda. Si cada efecto viviera junto a su punto de
-entrada, la respuesta a «qué hace este edificio» estaría en seis archivos y nadie podría leer el
+Cada uno entra en el motor por un solo sitio, como la batería en la defensa de la celda. Si cada
+efecto viviera junto a su punto de entrada, la respuesta a «qué hace este edificio» estaría en seis archivos y nadie podría leer el
 conjunto. Aquí se lee de arriba abajo, y los puntos de entrada solo llaman.
 
 ### Las cuatro reglas que cumplen todos
 
-1. **Una ayuda no gana un asedio: lo hace ganable.** Puede bajar el muro, darte más piezas o
-   perdonarte más errores. No dispara, no coloca por ti y no captura.
+1. **Una ayuda no toma una celda: la hace más fácil.** No trabaja por ti y no captura.
 2. **Lo que toca al enemigo es proporción; lo que toca tu bolsillo es suma.** La defensa de una
    celda es exponencial en el anillo, así que una ayuda absoluta contra el mapa lo es todo en el
-   anillo 2 y nada en el 50. Con el presupuesto del asedio es al revés: es lineal a propósito —ver
-   `levels.siege_funds`— y una ayuda proporcional rompería la razón por la que lo es.
+   anillo 2 y nada en el 50.
 3. **Efecto global, edificio único. Efecto local, repetible pero no apilable.** Sin niveles que
    limiten, la estrategia óptima de cualquier efecto acumulable sería poner quince.
 4. **Todos consumen caudal.** Es lo que los convierte en una decisión: el margen que se comen es
@@ -60,22 +57,10 @@ FORGE = 'fragua'
 
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 
-# **Los tres que solo sirven en el asedio**, y por eso no se pueden comprar en el modo obra.
-#
-# Se auditó el catálogo entero buscando en el código quién lee cada número, y salieron tres compras
-# nulas: el búnker mueve `siege_control`, el arsenal `siege_funds_bonus` y el silo de cargas la
-# explosión de una oleada — y las tres funciones las llama **solo** el asedio. En el modo obra esos
-# edificios cuestan entre 2.200 y 3.000 monedas, una celda y su caudal, y no hacen absolutamente
-# nada. Eso es peor que una regla escondida: es un botón que no está conectado.
-#
-# No se borran, porque el tower defence vive detrás de `GAME_CONQUEST_MODE` y recuperarlo tiene que
-# ser cambiar una variable de entorno y no arqueología. Lo que se hace es no ofrecerlos: el catálogo
-# los esconde y la puerta de construir los rechaza mientras el modo sea `operations`.
-#
-# Los otros siete siguen vivos en los dos modos, y se comprobó uno a uno: la batería ablanda la celda
-# también en una obra (`support.softened` en `start_operation`), la vigía levanta niebla, la grúa da
-# cuadrilla, el almacén silo, la depuradora consumo, el recolector cobra y la cochera da plazas.
-SIEGE_ONLY = (BUNKER, ARSENAL, MAGAZINE)
+# **Los retirados.** Búnker, arsenal y silo de cargas solo hacían algo en el tower defence, que ya
+# no existe. Siguen en el catálogo (quitarlos es una migración de datos, y puede haber colonias con
+# alguno en pie), pero no se ofrecen ni se pueden construir.
+RETIRED = (BUNKER, ARSENAL, MAGAZINE)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 
@@ -95,16 +80,6 @@ STORE_FACTOR = Decimal('2')
 # La depuradora baja el consumo de sus vecinos. Es el único multiplicador que la economía de caudal
 # admite, y con él la forma de la ciudad importa por primera vez.
 PURIFIER_RELIEF = Decimal('0.20')
-
-# El arsenal, en la unidad en la que ya está escrito el presupuesto: `GAME_SIEGE_FUNDS_PER_LEVEL`.
-# Dos niveles, o sea unos tres autómatas más en el tablero. Único, y pequeño, porque el peligro de
-# esta palanca está documentado en `levels.siege_funds`: con presupuesto de sobra se llena el
-# tablero y la colocación deja de ser una decisión.
-ARSENAL_LEVELS = Decimal('2')
-
-# El búnker: un cuarto más de terreno que perder antes de que la celda se escape. No abre anillos;
-# convierte en victorias los asedios que perdías por poco, que son los que se recuerdan.
-BUNKER_SHARE = Decimal('0.25')
 
 # La vigía ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
 # problema del mapa que hoy no tiene solución dentro del juego — hay **una** máquina por chasis y
@@ -144,15 +119,9 @@ BATTERY_AMMO_PER_HOUR = Decimal('120')
 
 # ── el silo de cargas ────────────────────────────────────────────────────────
 #
-# Fabrica una carga cada tantas horas y guarda unas pocas. En un asedio se gasta **una por asedio**:
-# su trabajo es ser un momento, no una rotación. Una carga que se puede usar cada dos oleadas es una
-# torreta más y borra la colocación.
+# Retirado (ver `RETIRED`): los que queden en pie siguen llenándose, pero nada gasta las cargas.
 MAGAZINE_HOURS = Decimal('4')
 MAGAZINE_STOCK = 3
-# Lo que revienta, como múltiplo de la vida de un miliciano de ese anillo. Escala con el anillo
-# (regla 2) en vez de ser una cifra fija, que en el anillo 2 sería el fin del mundo y en el 50 nada.
-MAGAZINE_BLAST = Decimal('6')
-MAGAZINE_SPLASH = 1
 
 
 # ── la cochera ───────────────────────────────────────────────────────────────
@@ -209,25 +178,6 @@ GARAGE_SLOTS = 1
 # horas de renta. Y el caudal sube con el nivel (ver `output_growth` del plano), así que las plazas
 # también se pagan con lo que de verdad escasea.
 GARAGE_LEVELS = 5
-
-# ── la alambrada ─────────────────────────────────────────────────────────────
-#
-# Lo que se compra con el dinero del asedio cuando no hay más plazas que llenar. Y ése era el
-# problema medido: con el taller a nivel 1 el presupuesto daba para tres Trípodes y las plazas solo
-# dejaban sacar uno, así que dos tercios del dinero no se podían gastar en nada.
-#
-# Es **frío estático**: se clava en una casilla del camino y ralentiza lo que la pisa. No hace daño,
-# no ocupa plaza y se acaba con la oleada. Mecánicamente es una Nevera de alcance cero, así que no
-# hace falta ningún concepto nuevo en el motor — un combatiente más en la lista.
-#
-# Barata a propósito: tiene que ser la respuesta natural a «me sobran cuarenta monedas», no una
-# inversión. Y el tope es el propio presupuesto: cada alambrada es una fracción de una máquina.
-WIRE_COST = Decimal('12')
-# Cuánto ralentiza y cuánto le dura el frío al que la pisa. Menos que una Nevera de verdad — es
-# alambre, no un circuito de refrigeración — pero en el sitio exacto por donde pasan todos.
-WIRE_FACTOR = Decimal('2')
-WIRE_TICKS = 3
-
 
 # ── el recolector ────────────────────────────────────────────────────────────
 #
@@ -328,21 +278,6 @@ def garage_bonus(parcel, parcels):
         other.level for other in _standing(parcels, GARAGE)
         if other.attached_to_id == parcel.pk
     )
-
-
-def siege_funds_bonus(parcels):
-    """Monedas de presupuesto que aporta el arsenal. Una suma, no un porcentaje."""
-    if _standing(parcels, ARSENAL):
-        return settings.GAME_SIEGE_FUNDS_PER_LEVEL * ARSENAL_LEVELS
-    return ZERO
-
-
-def siege_control(parcels):
-    """Con cuánto control empieza un asedio de esta colonia."""
-    base = settings.GAME_SIEGE_CONTROL
-    if _standing(parcels, BUNKER):
-        return (base * (Decimal('1') + BUNKER_SHARE)).quantize(Decimal('0.01'))
-    return base
 
 
 def watchtowers(parcels):

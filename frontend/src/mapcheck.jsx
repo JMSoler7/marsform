@@ -30,7 +30,6 @@ import MarkQueue from './components/MarkQueue'
 import SweepDialog from './components/SweepDialog'
 import { planFronts } from './game/operations'
 import MapCanvas from './components/MapCanvas'
-import BattleScreen from './components/BattleScreen'
 import DebugToggle from './components/DebugToggle'
 import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
@@ -54,11 +53,11 @@ const obras = params.has('obras')
 // ?bloque: un taller rodeado de sus ocho cocheras, que es el edificio de 3×3 del que habla
 // `models.Parcel.attached_to`. Es donde se miran las ocho rampas y la mudanza del conjunto.
 const bloque = params.has('bloque')
-// `?boveda`: el informe y la arena de una celda guardada, con reina.
+// `?boveda`: el informe y una celda guardada.
 const guarded = params.has('boveda')
 // ?still apaga las animaciones. Es para las capturas: el navegador headless congela el reloj de
-// CSS, así que la animación de entrada al asedio se queda en su primer fotograma y sale la
-// pantalla lavada de polvo — una captura que no dice nada de lo que se quería mirar.
+// CSS, así que la animación de entrada se queda en su primer fotograma y sale la
+// pantalla a medias — una captura que no dice nada de lo que se quería mirar.
 if (params.has('still')) document.documentElement.classList.add('no-anim')
 /*
  * ?clock=N adelanta el reloj del mapa N segundos.
@@ -82,11 +81,6 @@ const CONFIG = {
   // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45): de aquí sale el
   // mapa de calor, así que un crecimiento viejo aquí pinta un mapa que el juego no tiene.
   defence: { base: '5', growth: '1.45', spread: '0.3', recovery_seconds: '300' },
-  siege: { control: '100', hold_at: '50', drain: '1.5', pressure: '14', hold_per_power: '3.5',
-    track_half: 0.5, footprint: 0.8, snap: 0.125,
-    // Lo que cuesta cada rasgo, como lo manda el servidor: es de donde la ayuda saca los
-    // porcentajes de los tres bichos con llave.
-    traits: { veil_share: '0.35', plate_resist: '0.4', brood_count: 2, brood_share: '0.3' } },
   origin: { x: 0, y: 0, name: 'Núcleo de la Colonia' },
   boss: { block: '5', min_ring: '2', defence: '1', loot: '1' },
   // Las mismas bandas que `GAME_CACHE_BANDS`, con los edificios enterrados incluidos: es lo que
@@ -107,11 +101,8 @@ const CONFIG = {
     ],
   },
   market: { stipend_rate: '0.1', stipend_cap: '200' },
-  // Cómo se conquista. `?asedio` devuelve el tower defence, que es lo que hace el interruptor de
-  // verdad: el panel de una celda libre cambia entero y el resto del juego no se entera.
   conquest: {
-    mode: params.has('asedio') ? 'siege' : 'operations',
-    work: '60', fronts: 3, yield_step: '0.4', verb_factor: '2', setback: '0.25',
+    work: '60', fronts: 3, brood_count: 2, yield_step: '0.4', verb_factor: '2', setback: '0.25',
     // La escalera de fases y las guarniciones, **en el mismo orden que las tuplas del servidor**: el
     // sorteo de la celda es por índice, así que reordenarlas aquí marcaría el mapa con las llaves de
     // otras celdas. Si se mueven en `operations.PHASES` o `bichos.ROSTERS`, se mueven aquí.
@@ -532,7 +523,7 @@ if (obras) {
   })
 }
 
-// Una celda libre castigada por un asedio anterior: se ve con brechas y humo, y se cura sola.
+// Una celda libre castigada por un intento anterior: se ve con brechas y humo, y se cura sola.
 parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', max_defence: '9.1', ring: 3, _syncedAt: now })
 
 // Aquí había otra colonia al lado, para comprobar que su muralla salía de otro color. Se ha ido con
@@ -551,15 +542,12 @@ const PLAYER = {
   xp: 2100,
   xp_into: 190,
   xp_next: 840,
-  siege_funds: '390',
   money: '1840',
   // Las cuadrillas: dos, una ocupada, para ver el indicador en su estado normal.
   crews: 2,
   // `?sincuadrilla` deja las dos ocupadas: es el catálogo cuando no se puede construir nada, que
   // es el caso en el que un gesto tiene que contestar algo. Ver `BuildingCard`.
   crews_busy: params.has('sincuadrilla') ? 2 : 1,
-  // Cargas de demolición fabricadas, para ver el mando en la bandeja del asedio.
-  charges: 2,
   // Producción y consumo por hora, como los manda el servidor.
   // Tres pozos de caudal y no siete: la barra solo enseña los componentes que la colonia toca, y
   // esta ciudad de prueba tiene fábrica de piezas y de refrigerante. Ver `ResourceBar`.
@@ -778,7 +766,7 @@ const PLAYER = {
 
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los
 // talleres (se encuentran), ni los edificios enterrados —grúa, vigía, recolector—, ni los tres que
-// solo sirven en el asedio (`support.SIEGE_ONLY`), ni las fábricas de un tramo que esta colonia
+// están retirados (`support.RETIRED`), ni las fábricas de un tramo que esta colonia
 // todavía no ha desenterrado. El menú contesta «¿qué puedo levantar ahora?» y nada más.
 const BLUEPRINTS = [
   { key: 'solar', name: 'Placa solar', kind: 'producer', produces: 'energy', description: 'Convierte el sol en electricidad. No consume nada, así que siempre se puede empezar por aquí.', build_cost: { money: '120' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
@@ -792,103 +780,11 @@ const BLUEPRINTS = [
   { key: 'cochera', name: 'Cochera', kind: 'support', produces: null, description: 'Pegada a un taller, cada nivel le da una plaza más.', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
 ]
 
-/* ── ?arena : el tablero de asedio, con la Serpiente o con la Bóveda ──── */
-
-const SERPIENTE = [
-  '#############', 'E...........#', '###########.#', '##..........#',
-  '###########.#', '#...........#', '#.###########', '#..........##',
-  '#..........##', '#.###########', '#.....O######', '#############',
-]
-
-// La arena de las celdas guardadas. Copia de `boards.BOVEDA`: si se mueve allí, se mueve aquí.
-const BOVEDA = [
-  '#######E#######', '#....##.##....#', '#....##.##....#', '#.....#.#.....#',
-  '###.###.###.###', '#######.#######', 'E......O......E', '###############',
-  '###.#######.###', '#....#####....#', '#....#####....#', '#....#####....#',
-  '###############',
-]
-
-function parseTemplate(rows) {
-  const rubble = []; const entries = []; let centre = null
-  rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch === '#') rubble.push([x, y])
-    else if (ch === 'E') entries.push([x, y])
-    else if (ch === 'O') centre = [x, y]
-  }))
-  return { width: rows[0].length, height: rows.length, centre, entries, rubble }
-}
-
-/** La ruta: mismo recorrido que calcula el servidor, replicado para la sonda. */
-function routeOf(board) {
-  const blocked = new Set(board.rubble.map(([x, y]) => `${x},${y}`))
-  const field = new Map([[board.centre.join(','), 0]])
-  const queue = [board.centre]
-  while (queue.length) {
-    const [x, y] = queue.shift()
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`
-      if (nx < 0 || ny < 0 || nx >= board.width || ny >= board.height) continue
-      if (field.has(k) || blocked.has(k)) continue
-      field.set(k, field.get(`${x},${y}`) + 1)
-      queue.push([nx, ny])
-    }
-  }
-  const paths = []
-  board.entries.forEach(([ex, ey]) => {
-    let [x, y] = [ex, ey]
-    const walk = [[x, y]]
-    for (let i = 0; i < 400; i++) {
-      let best = null; let bestD = field.get(`${x},${y}`)
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const d = field.get(`${x + dx},${y + dy}`)
-        if (d != null && d < bestD) { bestD = d; best = [x + dx, y + dy] }
-      }
-      if (!best) break
-      ;[x, y] = best
-      walk.push([x, y])
-    }
-    paths.push(walk)
-  })
-  return paths
-}
-
-/*
- * El informe de una celda atacable, para el panel de batalla.
- *
- * Su tablero es **el de verdad**: la misma plantilla y las mismas funciones que usa la sonda de la
- * arena, así que la miniatura del informe se prueba con la forma que va a tener en la partida —
- * trece por doce y con el recorrido entero. Antes era un 9×7 inventado, y con la miniatura dibujada
- * a pincel eso dejaba sin probar justo lo que hay que mirar: si la roca y el camino se distinguen a
- * veinte píxeles de celda.
- */
+/* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
 const BRIEFING = (() => {
-  // Con `?boveda`, el informe de una celda guardada: la arena del jefe y el aviso. Es la pantalla
-  // que decide si el jugador entiende a qué va antes de entrar.
-  const board = parseTemplate(guarded ? BOVEDA : SERPIENTE)
-  board.paths = routeOf(board)
-  board.route = [...new Set(board.paths.flat().map((c) => c.join(',')))]
-    .map((k) => k.split(',').map(Number))
   return {
     x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '364',
-    total_waves: 3, hold_at: '50', adjacent: true, siege_elsewhere: null, soldiers: 2, power: '10',
-    // Con castas, que es lo que la tarjeta de la guarnición enseña oleada a oleada.
-    force: [
-      { attackers: 3, health: '25.4', bounty: '20',
-        castes: [{ caste: 'velado', count: 2 }, { caste: 'milicia', count: 1 }] },
-      { attackers: 4, health: '40.6', bounty: '32',
-        castes: [{ caste: 'velado', count: 3 }, { caste: 'milicia', count: 1 }] },
-      { attackers: 6, health: '61.0', bounty: '54',
-        castes: [{ caste: 'velado', count: 3 }, { caste: 'soldado', count: 2 },
-          { caste: 'corredor', count: 1 }] },
-    ],
-    // La guarnición con rasgo, que es el caso que hay que mirar: el aviso sale en rojo porque
-    // puede hacer que la respuesta correcta sea «no con estas máquinas». Ver `Garrison`.
-    roster: guarded
-      ? { key: 'guardia', name: 'La Guardia', note: 'Escolta, presión, y una reina que trae la '
-        + 'mitad de la oleada en un cuerpo.', traits: [] }
-      : { key: 'velo', name: 'El Velo', note: 'Velados: no se les puede apuntar de lejos. Pide un '
-        + 'Zumbador que los señale, o algo que no apunte — un Mortero o un Rodillo.',
-      traits: ['velo'] },
+    adjacent: true,
     // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
     work: {
       // Con la prisa de la apertura puesta, que es lo que enseña el informe: una celda cercana en
@@ -926,109 +822,8 @@ const BRIEFING = (() => {
       ],
     },
     guarded,
-    board,
   }
 })()
-
-function ArenaHarness() {
-  const board = React.useMemo(() => {
-    const b = parseTemplate(guarded ? BOVEDA : SERPIENTE)
-    b.paths = routeOf(b)
-    b.route = [...new Set(b.paths.flat().map((c) => c.join(',')))].map((k) => k.split(',').map(Number))
-    b.track = b.paths.map((path) => path.map(([x, y]) => [x + 0.5, y + 0.5]))
-    b.archetype = guarded ? 'boveda' : 'serpiente'
-    b.archetype_name = guarded ? 'La Bóveda' : 'La Serpiente'
-    return b
-  }, [])
-  const playing = params.has('playing')
-
-  const siege = {
-    id: 1, x: 2, y: 3, ring: 3, board, wave: playing ? 1 : 0, total_waves: 3,
-    control: '86', ceiling: '100', hold_at: '50', holding: true, outcome: '', active: true,
-    force: [], next_wave: [],
-    // Dos alambradas puestas en el camino, para ver el dibujo y el mando de la bandeja.
-    wires: [[11, 3], [3, 5]],
-    wire_cost: '12',
-    // Un chasis de cada uno de los seis roles: es la única forma de comprobar de un vistazo que
-    // las seis siluetas se distinguen en el tablero y no solo en la hoja de contactos.
-    // En **puntos** y no en casillas, con decimales: es lo que manda el servidor desde la
-    // colocación libre. Dos de ellas van pegadas a propósito —a 0,8 de distancia, el mínimo legal— para ver que la
-    // huella deja ponerlas casi juntas y no más.
-    units: [
-      { id: 1, soldier: 1, x: 5.5, y: 3.5, level: 3, type: 'raso', role: 'shooter', power: '6', reach: 3 },
-      { id: 2, soldier: 2, x: 6.3, y: 3.5, level: 1, type: 'cryo', role: 'freezer', power: '0', reach: 3 },
-      { id: 3, soldier: 3, x: 4.5, y: 8.5, level: 2, type: 'mortero', role: 'mortar', power: '6', reach: 6 },
-      { id: 4, soldier: 4, x: 7.5, y: 8.5, level: 4, type: 'zumbador', role: 'scout', power: '0', reach: 4 },
-      { id: 5, soldier: 5, x: 3.5, y: 5.5, level: 2, type: 'rodillo', role: 'roller', power: '9', reach: 1.5 },
-      { id: 6, soldier: 6, x: 9.5, y: 3.5, level: 1, type: 'remachadora', role: 'mender', power: '4.5', reach: 2 },
-    ],
-  }
-
-  const CHASSIS = [
-    ['raso', 'Trípode', 'shooter'], ['cryo', 'Nevera', 'freezer'],
-    ['mortero', 'Oruga', 'mortar'], ['zumbador', 'Zumbador', 'scout'],
-    ['rodillo', 'Rodillo', 'roller'], ['remachadora', 'Remachadora', 'mender'],
-  ]
-  const troops = CHASSIS.map(([key, name, role], i) => ({
-    id: i + 1, x: i + 1, y: 1, level: (i % 4) + 1,
-    type: { key, name },
-    role,
-    power: String((i + 1) * 2), reach: role === 'roller' || role === 'mender' ? 1 : 2,
-    deployed: i < 3, supplied: true,
-  }))
-
-  // Los bichos van **sobre el camino del tablero que toque**. Estaban clavados en las coordenadas
-  // de La Serpiente, así que con la Bóveda salían de pie encima de la roca — que en una sonda de
-  // arte es peor que no dibujarlos: parece un bug del motor y no lo es.
-  const WALK = guarded
-    ? [[7, 2], [7, 4], [11, 6], [3, 6]]
-    : [[5, 1], [3, 1], [10, 5], [2, 5]]
-  const step = guarded ? [0, 1] : [1, 0]
-  const frames = playing ? [0, 1].map((tick) => ({
-    t: 12 + tick,
-    enemies: WALK.map(([wx, wy], i) => ({
-      i: 10 + i,
-      x: wx + step[0] * tick * (i % 2 ? -1 : 1),
-      y: wy + step[1] * tick * (i % 2 ? -1 : 1),
-      h: ['24', '9', '22', '14'][i],
-    })),
-    shots: tick ? [[1, 10], [2, 12]] : [],
-    killed: [],
-    control: tick ? '86' : '90',
-  })) : []
-
-  // El padrón de la oleada, **con casta**: es de donde el tablero saca la silueta de cada bicho.
-  // Con `?boveda` sale una reina, que es la única forma de mirar si se distingue del tanque.
-  //
-  // Y en la arena normal salen las tres con rasgo junto a un tanque: es la comprobación que de
-  // verdad importa de las castas nuevas — a tamaño de casilla, en movimiento y con el suelo de la
-  // arena detrás, ¿se distingue un acechador de un acorazado? En la hoja de contactos siempre sí.
-  const CASTES = guarded
-    ? ['reina', 'milicia', 'milicia', 'soldado']
-    : ['bruto', 'velado', 'acorazado', 'nodriza']
-  const wave = playing ? {
-    frames,
-    enemies: [10, 11, 12, 13].map((id, i) => ({
-      id, health: id === 10 && guarded ? '120' : '24', caste: CASTES[i],
-    })),
-    loot: '0',
-  } : null
-
-  return (
-    <BattleScreen
-      siege={siege}
-      player={{ ...PLAYER, soldiers: troops }}
-      wave={wave}
-      busy={false}
-      error={null}
-      onPlace={() => {}}
-      onRecall={() => {}}
-      onWave={() => {}}
-      onAbandon={() => {}}
-      onLeave={() => {}}
-    />
-  )
-}
 
 /**
  * La colonia mínima de un tramo del tour: parcelas y jugador.
@@ -1348,7 +1143,6 @@ function Harness() {
             colony={world}
             busy={false}
             briefing={free ? BRIEFING : null}
-            onSiege={() => {}}
             // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
             // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
             onAssign={(cell, soldier, options) => {
@@ -1477,5 +1271,5 @@ function FightHarness() {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   params.has('pelea') ? <FightHarness />
-    : params.has('arena') ? <ArenaHarness /> : <Harness />,
+    : <Harness />,
 )

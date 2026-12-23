@@ -5,7 +5,7 @@ centre run out and the frontier hardens by itself. It depends only on the cell a
 on who is attacking, which keeps it honest when two players want the same ground.
 
 That number is the cell's difficulty in the abstract. What it actually means in a fight -
-how big the board is, how many attackers come, how strong they are - is siege.py.
+which trades it asks for and what goes wrong in it - is operations.py.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -232,10 +232,7 @@ def is_guarded(x, y, seed):
     Que hoy coincidan es una decisión de diseño y no una identidad — el día que haya jefes sin
     premio, o premios sin jefe, esto es el único sitio donde hay que decirlo.
 
-    Lo que cambia en una celda guardada son **dos cosas, y ninguna es la defensa**: la guarnición
-    (`bichos.GUARD`, que concentra la vida de la oleada en una reina) y la arena (`boards.BOVEDA`,
-    donde no se puede plantar a distancia 2 del camino). Ver `siege.plan_waves` para por qué la
-    defensa no se toca.
+    Lo que cambia en una celda guardada es la guarnición (`bichos.GUARD`), **no la defensa**.
     """
     return cache_key(x, y, seed) is not None
 

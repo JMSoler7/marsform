@@ -69,15 +69,9 @@ export default function LevelTable({
   const meta = isPost ? null : resourceMeta(resource)
   const money = resourceMeta('money')
   /*
-   * **Y en un taller, la columna es la del juego que se está jugando.**
-   *
-   * En el modo obra un autómata no dispara: cava. Su cifra es lo que rinde por segundo, que es la
-   * que la tarjeta de encima enseña —«rinde 1,4 por segundo»— y sale de la misma función
-   * (`workYield`). El daño solo se enseña donde significa algo, que es el asedio; y de paso eso
-   * arregla que la tabla del Zumbador y la de la Nevera salieran con veinte ceros, porque un
-   * autómata de apoyo no tiene daño ninguno.
+   * **En un taller, la columna es lo que rinde su máquina por segundo**, que es la cifra que la
+   * tarjeta de encima enseña y sale de la misma función (`workYield`).
    */
-  const digs = isPost && (config?.conquest?.mode ?? 'operations') === 'operations'
 
   return (
     <div className="ladder-block">
@@ -90,7 +84,7 @@ export default function LevelTable({
               <ResourceIcon resource="money" size={12} /> Cuesta
             </th>
             <th className="ladder-out">
-              {slots ? 'Plazas' : digs ? 'Rinde' : isPost ? 'Daño'
+              {slots ? 'Plazas' : isPost ? 'Rinde'
                 : <><ResourceIcon resource={resource} size={12} /> Produce</>}
             </th>
           </tr>
@@ -125,9 +119,8 @@ export default function LevelTable({
                   style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
                 >
                   {slots ? row.level
-                    : digs ? `${workYield(row.level, config)}/s`
-                      : isPost ? damage(row.power)
-                        : `${formatAmount(perHour(row.rate))}/h`}
+                    : isPost ? `${workYield(row.level, config)}/s`
+                      : `${formatAmount(perHour(row.rate))}/h`}
                 </td>
               </tr>
             )
@@ -137,8 +130,7 @@ export default function LevelTable({
       <p className="note">
         El precio de cada {isPost ? 'serie' : 'nivel'} es lo que cuesta llegar a{' '}
         {isPost ? 'ella' : 'él'}: la primera fila es lo que costó levantarlo.
-        {digs && ' Lo que rinde es por segundo, y su autómata rinde el doble en su fase.'}
-        {isPost && !digs && ' El daño es el del autómata en esa serie.'}
+        {isPost && ' Lo que rinde es por segundo, y su autómata rinde el doble en su fase.'}
       </p>
     </div>
   )

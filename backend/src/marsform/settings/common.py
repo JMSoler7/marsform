@@ -175,26 +175,7 @@ GAME_DEFENCE_SPREAD = Decimal(os.environ.get('GAME_DEFENCE_SPREAD', '0.3'))
 # Without the healing, one soldier at a time would eventually break anything.
 GAME_DEFENCE_RECOVERY = Decimal(os.environ.get('GAME_DEFENCE_RECOVERY', '300'))
 
-# The siege. Taking a cell means landing a foothold in it and holding the ground through
-# three waves of the local garrison, on a board derived from the cell's coordinates.
-#
-# Nobody dies and nothing explodes. Attackers that reach the foothold grind down your
-# control of the cell, every wave always plays out, and what you end up holding decides
-# whether the cell is yours. Below the threshold, the damage you dealt stays on the cell.
-#
-# PRESSURE turns the cell's defence into hit points you can actually shoot at, so the
-# number on the map remains the single measure of how hard a cell is.
-GAME_SIEGE_PRESSURE = Decimal(os.environ.get('GAME_SIEGE_PRESSURE', '14'))
-GAME_SIEGE_CONTROL = Decimal(os.environ.get('GAME_SIEGE_CONTROL', '100'))
-GAME_SIEGE_HOLD = Decimal(os.environ.get('GAME_SIEGE_HOLD', '50'))
-# What one attacker standing on the foothold costs per tick. Flat on purpose: tie it to the
-# attacker's own damage and a leak goes from an expensive mistake to instant defeat as soon
-# as attackers hit harder, which makes the far rings unwinnable rather than hard. Here a
-# leak always costs the same, and difficulty comes from how many of them get through.
-GAME_SIEGE_DRAIN = Decimal(os.environ.get('GAME_SIEGE_DRAIN', '1.5'))
-
-
-# Coins taken off a cell for every point of defence it had, when a siege wins it.
+# Coins taken off a cell for every point of defence it had, when it is taken.
 #
 # The opening was gated on money and nothing else: after a solar, a pozo and a huerto the
 # landing wallet is down to ~150 coins, and a banco costs 400. Every route to the rest -
@@ -219,29 +200,6 @@ GAME_XP_PER_DEFENCE = Decimal(os.environ.get('GAME_XP_PER_DEFENCE', '4'))
 GAME_XP_BUILD = int(os.environ.get('GAME_XP_BUILD', '15'))
 # Por nivel *nuevo*: subir un puesto a 5 da más que subirlo a 2, que es lo que cuesta.
 GAME_XP_UPGRADE = int(os.environ.get('GAME_XP_UPGRADE', '8'))
-
-# El presupuesto del asedio.
-#
-# Un asedio se juega con **dinero propio**, que empieza en función del nivel y muere con el
-# asedio. No es el dinero de la colonia a propósito: si lo fuera, cada intento competiría con
-# los edificios y dos derrotas seguidas dejarían al jugador sin nada que hacer. Así una derrota
-# sigue costando lo que costaba - tiempo - y el tablero deja de ser «pon todo lo que tengas».
-GAME_SIEGE_FUNDS_BASE = Decimal(os.environ.get('GAME_SIEGE_FUNDS_BASE', '120'))
-GAME_SIEGE_FUNDS_PER_LEVEL = Decimal(os.environ.get('GAME_SIEGE_FUNDS_PER_LEVEL', '45'))
-# Prima por cerrar una oleada, multiplicada por el número de oleada: aguantar la tercera paga
-# más que aguantar la primera, así que el dinero llega cuando el tablero se pone difícil.
-GAME_SIEGE_WAVE_BONUS = Decimal(os.environ.get('GAME_SIEGE_WAVE_BONUS', '20'))
-
-# Milisegundos que dura un tick de la grabación de una oleada.
-#
-# El cliente lo necesita para reproducir y el servidor para saber por dónde va el cabezal de
-# lectura cuando llega un despliegue en caliente, así que lo decide un solo sitio y viaja en
-# /config/. Si los dos lo tuvieran cableado, el bicho sería que las unidades aparecen en un tick
-# distinto del que el jugador vio, y no habría forma de notarlo mirando el código.
-GAME_SIEGE_TICK_MS = int(os.environ.get('GAME_SIEGE_TICK_MS', '110'))
-# Ticks de gracia antes de dar una grabación por vista. Cubre la latencia y una pestaña que se
-# quedó atrás; pasado eso, la oleada se liquida sola y el asedio no se puede quedar colgado.
-GAME_SIEGE_REPLAY_SLACK = int(os.environ.get('GAME_SIEGE_REPLAY_SLACK', '40'))
 
 
 # Las celdas de jefe: los nidos de verdad.
@@ -406,24 +364,6 @@ GAME_STARTING_CHASSIS = os.environ.get('GAME_STARTING_CHASSIS', 'raso')
 # presupuesto de arranque que gastar en los primeros edificios.
 GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 
-# ── Cómo se conquista: la obra o el asedio ───────────────────────────────────
-#
-# **Dos modelos de conquista, y solo uno encendido.**
-#
-# `operations` — el que se juega. Tomar una celda es una obra en el mapa: una brigada de máquinas
-# plantada en el sitio, cuatro fases, contratiempos, y el reloj corriendo. Ver `operations.py`.
-#
-# `siege` — el tower defence: la celda se toma en un tablero aparte, aguantando tres oleadas. Está
-# **entero y probado**, no se ha borrado ni una línea, y este interruptor lo devuelve. La razón de
-# que no sea el modo por omisión no es que estuviera mal: es que sacaba al jugador del mapa justo en
-# el momento de decidir, y el mapa es lo mejor que tiene el juego.
-#
-# Lo que el interruptor decide es **por qué puerta se entra**: `sieges/start/` contesta 409 en modo
-# obra y `operations/start/` contesta 409 en modo asedio. Todo lo demás de cada modelo sigue en pie,
-# así que cambiar la variable y recargar basta — no hay migración, ni datos que convertir, y una
-# partida a medias conserva lo que tenga abierto (una obra o un asedio) hasta que lo cierre.
-GAME_CONQUEST_MODE = os.environ.get('GAME_CONQUEST_MODE', 'operations')
-
 # ── La obra de conquista ─────────────────────────────────────────────────────
 #
 # Máquina-segundos de trabajo por punto de defensa de la celda. Es **el reloj de la conquista**, y
@@ -464,8 +404,8 @@ GAME_OPERATION_WORK = Decimal(os.environ.get('GAME_OPERATION_WORK', '60'))
 # de tutorial, y de cincuenta eran tres minutos y medio de barras. La apertura no es contenido — es
 # la clase de conducir — y lo que tiene que enseñar es el bucle, no la paciencia.
 #
-# Es la misma clase de regla que `siege.LEARNING_RINGS`, que da los dos primeros anillos siempre en
-# el mismo tablero: la apertura se trata aparte a propósito.
+# Es la misma clase de regla que la de las fases, que no aparecen hasta su anillo: la apertura se trata
+# aparte a propósito.
 #
 # Y tiene tope de celdas, que es el cinturón: sin él, una colonia que nunca construyera nada
 # conquistaría a este ritmo para siempre. Ocho es la cadena más el aterrizaje y algo de sitio.

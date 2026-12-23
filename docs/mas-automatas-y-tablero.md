@@ -1,5 +1,9 @@
 # Más autómatas, y un tablero que no se vea cuadriculado
 
+> **Nota (23/12/2026): el asedio se quitó del juego** (issue #7; lo decide `diseno.md` §2.2). El
+> tablero de batalla, el simulador de oleadas y `manage.py balance` que este documento describe ya no
+> existen: conquistar es la obra (`operations.py`). Lo de abajo queda como historia.
+
 > **Estado: los siete pasos están hechos.** Todo lo de la sección 4 está en el juego, incluido el
 > paso 7: los bichos se mueven en continuo, el alcance es un círculo y los autómatas se plantan donde
 > se pulse. Lo que se aprendió está en 4bis (pasos 1-6) y en 5.8 (paso 7).

@@ -92,7 +92,7 @@ export default function DebugStock({ config }) {
                   >
                     <span className="stock-name">
                       {row.name}
-                      {row.siege_only && <span className="stock-tag">solo asedio</span>}
+                      {row.retired && <span className="stock-tag">retirado</span>}
                       {row.buried && <span className="stock-tag is-buried">enterrado</span>}
                     </span>
                     <span className="stock-count">

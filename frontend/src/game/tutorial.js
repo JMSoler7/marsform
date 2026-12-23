@@ -117,7 +117,6 @@ export function remember(value) {
  */
 export function tutorialStep(state) {
   const { player, config, seen } = state
-  if ((config?.conquest?.mode ?? 'operations') !== 'operations') return null
   const read = seen ?? acked()
   if (read >= FINISHED) return null
 

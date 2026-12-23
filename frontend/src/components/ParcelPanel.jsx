@@ -1,5 +1,4 @@
 import AmountTags from './AmountTags'
-import BattlePanel from './BattlePanel'
 import OperationPanel from './OperationPanel'
 import ForgePanel from './ForgePanel'
 import Glyph from './Glyph'
@@ -10,7 +9,6 @@ import { canAfford, formatAmount, perHour, resourceMeta } from '../game/resource
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { operationAt, tradeName, workYield } from '../game/operations'
 import { useTicker } from '../hooks/useTicker'
-import { formatReach } from '../game/spot'
 import { arenaCell, arenaTier, cacheKey } from '../game/terrain'
 
 export default function ParcelPanel({
@@ -18,7 +16,7 @@ export default function ParcelPanel({
   // Las escaleras de niveles, por la tabla del edificio elegido. Van aparte del catálogo
   // porque el catálogo esconde los talleres. Ver `LevelTable` y `views.list_ladders`.
   ladders,
-  onSiege, onUpgrade, onCollect, onCollectAll, onClaim, onShowBuildings, onCancel, onRush,
+  onUpgrade, onCollect, onCollectAll, onClaim, onShowBuildings, onCancel, onRush,
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
@@ -63,14 +61,7 @@ export default function ParcelPanel({
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
 
-  /*
-   * El suelo libre se lleva el panel entero, y **cuál de los dos lo decide el servidor**.
-   *
-   * `config.conquest.mode` es el mismo interruptor que abre y cierra las puertas de la API (ver
-   * `GAME_CONQUEST_MODE`), así que el cliente no tiene una opinión propia sobre cómo se conquista:
-   * enseña el panel del modo que este servidor juega. Con eso, recuperar el tower defence es
-   * cambiar una variable de entorno y recargar — no hay una segunda decisión escondida aquí.
-   */
+  // El suelo libre se lleva el panel entero.
   if (isFree) {
     /*
      * **Y si la celda esconde algo, no hay obra que abrir: hay que bajar.**
@@ -92,38 +83,23 @@ export default function ParcelPanel({
         />
       )
     }
-    if ((config?.conquest?.mode ?? 'operations') === 'operations') {
-      return (
-        <>
-          <OperationPanel
-            selected={selected}
-            briefing={briefing}
-            operation={operationAt(player, selected.x, selected.y)}
-            player={player}
-            config={config}
-            busy={busy}
-            onOpen={() => onOpenWork?.(selected)}
-            // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
-            // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
-            // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
-            // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
-            // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
-            onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
-            onCrew={() => onCrew?.(selected)}
-            onAbandon={onAbandonWork}
-          />
-        </>
-      )
-    }
     return (
-      <BattlePanel
+      <OperationPanel
         selected={selected}
-        parcel={parcel}
+        briefing={briefing}
+        operation={operationAt(player, selected.x, selected.y)}
         player={player}
         config={config}
-        briefing={briefing}
         busy={busy}
-        onSiege={onSiege}
+        onOpen={() => onOpenWork?.(selected)}
+        // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
+        // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
+        // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
+        // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
+        // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
+        onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
+        onCrew={() => onCrew?.(selected)}
+        onAbandon={onAbandonWork}
       />
     )
   }
@@ -638,8 +614,7 @@ function BuildingPanel({
  * El autómata que está en esta parcela.
  *
  * Dos cifras, que son las dos que un nivel compra... o mejor dicho, la que compra: el daño.
- * No hay condición ni forma que mirar, porque un autómata no tiene vida - lo que se pierde en
- * un asedio es terreno.
+ * No hay condición ni forma que mirar, porque un autómata no tiene vida.
  */
 /**
  * Los talleres que tocan esta casilla: los dueños posibles de una cochera.
@@ -665,51 +640,33 @@ function SoldierStats({ soldier, next, config }) {
       <p className="note">Taller sin autómata. No debería pasar: vuelve a cargar la página.</p>
     )
   }
-  /*
-   * **Las dos cifras cambian con el modo de conquista.** En una obra un autómata no dispara ni tiene
-   * alcance: cava. Enseñar «2 por ronda · 2 casillas» en el modo obra es enseñar las estadísticas de
-   * un juego que no se está jugando — y encima es la tarjeta que el tour señala cuando toca subir el
-   * taller, así que es justo donde una cifra que no significa nada hace más daño.
-   */
-  const works = (config?.conquest?.mode ?? 'operations') === 'operations'
   const yields = (level) => workYield(level, config)
 
   return (
     <>
       <div className="stat">
-        <span className="stat-label">{works ? 'Rinde' : 'Dispara'}</span>
+        <span className="stat-label">Rinde</span>
         <span className="stat-value" style={{ color: '#FFB894' }}>
-          {works
-            ? `${yields(soldier.level)} por segundo`
-            : `${Number(soldier.power)} por ronda`}
-          {works
-            ? next && <span className="stat-next">→ {yields(next.level)}</span>
-            : next?.power && <span className="stat-next">→ {Number(next.power)}</span>}
+          {`${yields(soldier.level)} por segundo`}
+          {next && <span className="stat-next">→ {yields(next.level)}</span>}
         </span>
       </div>
       <div className="stat">
-        <span className="stat-label">{works ? 'Oficio' : 'Alcance'}</span>
-        <span className="stat-value">
-          {works ? tradeName(soldier.role) : `${formatReach(soldier.reach)} casillas`}
-        </span>
+        <span className="stat-label">Oficio</span>
+        <span className="stat-value">{tradeName(soldier.role)}</span>
       </div>
-      {works && (
-        <p className="note">
-          El doble en su fase, y sube con la serie. Las <strong>plazas</strong> son cuántas máquinas
-          puede tener fuera a la vez.
-          {Number(soldier.garage ?? 0) > 0 && (
-            <>
-              {' '}De ésas, <strong>{soldier.garage}</strong> {soldier.garage === 1 ? 'la da' : 'las dan'}{' '}
-              {soldier.garage === 1 ? 'una cochera' : 'sus cocheras'} — las que son{' '}
-              <strong>suyas</strong>: forman parte del taller, se ven unidas a él por una rampa y se
-              mudan con él.
-            </>
-          )}
-        </p>
-      )}
-      {soldier.deployed && !works && (
-        <p className="note">Está en el frente, colocado en un tablero de asedio.</p>
-      )}
+      <p className="note">
+        El doble en su fase, y sube con la serie. Las <strong>plazas</strong> son cuántas máquinas
+        puede tener fuera a la vez.
+        {Number(soldier.garage ?? 0) > 0 && (
+          <>
+            {' '}De ésas, <strong>{soldier.garage}</strong> {soldier.garage === 1 ? 'la da' : 'las dan'}{' '}
+            {soldier.garage === 1 ? 'una cochera' : 'sus cocheras'} — las que son{' '}
+            <strong>suyas</strong>: forman parte del taller, se ven unidas a él por una rampa y se
+            mudan con él.
+          </>
+        )}
+      </p>
     </>
   )
 }

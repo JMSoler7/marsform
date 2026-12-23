@@ -56,23 +56,9 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
-  const holdAt = Number(config?.siege?.hold_at ?? 50)
-  // Lo que cuesta cada rasgo, del servidor: es quien lo aplica. Copiar los porcentajes aquí sería
-  // dejar la ayuda mintiendo el día que se toque el balance. Ver `bichos.VEIL_SHARE`.
-  /*
-   * **Cómo se conquista en este servidor**, que decide media ayuda.
-   *
-   * El juego tiene dos modelos de conquista y solo uno encendido (ver `GAME_CONQUEST_MODE`), así que
-   * una ayuda que explique el que no se juega es peor que no tener ayuda: manda al jugador a buscar
-   * un botón que no existe. Las secciones del asedio —el dinero del asedio, el tablero, dónde
-   * plantar— solo salen en modo asedio, y la obra solo sale en modo obra.
-   */
-  const works = (config?.conquest?.mode ?? 'operations') === 'operations'
   const fronts = Number(config?.conquest?.fronts ?? 3)
-  const traits = config?.siege?.traits
-  const veil = Math.round(Number(traits?.veil_share ?? 0.35) * 100)
-  const plate = Math.round(Number(traits?.plate_resist ?? 0.4) * 100)
-  const brood = Number(traits?.brood_count ?? 2)
+  // Del servidor, que es quien lo aplica. Ver `bichos.BROOD_COUNT`.
+  const brood = Number(config?.conquest?.brood_count ?? 2)
 
   return (
     <>
@@ -155,7 +141,7 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
         </p>
         <p className="note">
           Para producir más tienes <strong>dos caminos</strong>, y cuestan cosas distintas: pon otro
-          edificio —eso cuesta una celda, o sea un asedio— o <strong>sube el que ya tienes</strong>,
+          edificio —eso cuesta una celda, o sea una obra— o <strong>sube el que ya tienes</strong>,
           que cuesta monedas y tiempo de cuadrilla. Los cuatro productores llegan al nivel 10, y
           cada nivel da menos por moneda que el anterior: la escalera es un pozo sin fondo a
           propósito, para que el dinero del saqueo siempre tenga dónde ir.
@@ -205,15 +191,8 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
         <p className="note">
           Lo que cuesta una celda <strong>se ve en ella</strong>: cuanto más grande es el nido y más
           devorado está el suelo, más defiende. Y para saberlo seguro, <strong>púlsala</strong>.
-          {works ? (
-            <> El informe te dice <strong>cuánto trabajo</strong> cuesta, qué máquinas te va a
-              pedir, a qué contratiempos es propensa y lo que paga.</>
-          ) : (
-            <> El informe te dice si es <strong style={{ color: '#7FD07F' }}>fácil</strong>,{' '}
-              <strong style={{ color: '#E8C15A' }}>media</strong> o{' '}
-              <strong style={{ color: '#FF9F7F' }}>difícil</strong> para el parque que tienes ahora,
-              te enseña el tablero donde se va a pelear y lo que paga.</>
-          )}
+          {' '}El informe te dice <strong>cuánto trabajo</strong> cuesta, qué máquinas te va a
+          pedir, a qué contratiempos es propensa y lo que paga.
         </p>
         <p className="note">
           Los <strong>nidos</strong> —montículos, torres de quitina, arcos y puestas— marcan las{' '}
@@ -227,19 +206,14 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
         </p>
         <p className="note">
           <strong>Tus autómatas no tienen vida.</strong> No los mandas a morir porque no hay
-          nadie dentro: {works
-            ? <>trabajan fuera y vuelven al taller enteras. Lo único que se pierde ahí fuera
-              es <strong>trabajo</strong>.</>
-            : <>se colocan, disparan y vuelven al taller. Lo único que se puede perder es el
-              terreno que controlas, así que perder un asedio solo cuesta tiempo.</>}
+          nadie dentro: trabajan fuera y vuelven al taller enteras. Lo único que se pierde ahí
+          fuera es <strong>trabajo</strong>.
         </p>
-        {works && (
-          <p className="note">
-            Y <strong>dentro del muro no pasa nada</strong>. La infestación no entra, no hay
-            incursiones y no hay nada que defender en casa: la ciudad es el sitio tranquilo, y el
-            riesgo está siempre en la obra.
-          </p>
-        )}
+        <p className="note">
+          Y <strong>dentro del muro no pasa nada</strong>. La infestación no entra, no hay
+          incursiones y no hay nada que defender en casa: la ciudad es el sitio tranquilo, y el
+          riesgo está siempre en la obra.
+        </p>
       </Section>
 
       <Section title="El parque de máquinas">
@@ -262,25 +236,17 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
         </p>
         <p className="note">
           <strong>Todo lo enterrado está guardado.</strong> Si ves un nido crecido junto a una
-          máquina medio hundida, esa celda no se pelea como las demás: se juega en{' '}
-          <strong>La Bóveda</strong> —tres brechas, y la roca forra los corredores, así que no hay
-          dónde ponerse cerca del camino— y en la última oleada sale una <strong>reina</strong>.
+          máquina medio hundida, ahí la obra es la más larga que vas a ver a esa distancia del
+          Núcleo.
         </p>
         <p className="note">
-          Y la reina <strong>no trae más vida</strong>: trae la de su oleada metida en un cuerpo.
-          Eso rompe la jugada que funciona en todo lo demás — repartir cobertura fina — porque
-          veinte máquinas disparando cada una a un bicho distinto no la matan. Ahí hay que{' '}
-          <strong>apilar fuego en un punto</strong> y aceptar que el resto pasa.
-        </p>
-        <p className="note">
-          <strong>El nivel del taller es la serie que fabrica</strong>: subirlo sube lo que pega su
-          máquina y, en ciertos niveles, cuántas pone en el tablero. Junto con los cuatro
+          <strong>El nivel del taller es la serie que fabrica</strong>: subirlo sube lo que rinde
+          su máquina y, en ciertos niveles, cuántas plazas tiene. Junto con los cuatro
           productores, es donde va el dinero de la colonia.
         </p>
         <p className="note">
           <strong>Hay seis chasis y cada uno hace algo distinto.</strong> En el mapa, cada taller
-          lleva su chapa encima: dice <em>qué hace</em> su máquina, que es lo que un número de
-          daño no cuenta — una Nevera y un Zumbador pegan los dos cero y hacen cosas opuestas.
+          lleva su chapa encima: dice <em>qué hace</em> su máquina.
         </p>
         <ul className="list">
           {CHASSIS.map(([role, name]) => (
@@ -315,18 +281,13 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
           defensa, así que la frontera dura sube más rápido— y, bastante más despacio,
           construyendo y mejorando.
         </p>
-        <p className="note">
-          Sirve para una cosa concreta: <strong>con cuánto dinero empiezas cada asedio</strong>.
-          Cada nivel da para algo menos de media unidad más sobre el tablero.
-        </p>
       </Section>
 
-      {works && (
       <Section title="La obra de conquista">
         <p className="note">
           Conquistar una celda es <strong>una obra en el sitio</strong>: mandas máquinas, trabajan
           con el reloj corriendo, y cuando el trabajo llega al final la celda es tuya. No hay
-          tablero aparte y no hay que estar delante: la obra avanza igual con la pestaña cerrada.
+          que estar delante: la obra avanza igual con la pestaña cerrada.
         </p>
         <p className="note">
           <strong>Cuatro fases, y cada una tiene su oficio.</strong> Prospección (ojos), brecha
@@ -353,172 +314,33 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
           encontrarte media obra hecha, volver tarde es empezar de cero.
         </p>
       </Section>
-      )}
-
-      {!works && (
-      <Section title="El dinero del asedio">
-        <p className="note">
-          Cada asedio tiene <strong>su propio dinero</strong>, que empieza según tu nivel y{' '}
-          <strong>muere con el asedio</strong>. No es el dinero de la colonia: perder no te cuesta
-          monedas, te cuesta tiempo, igual que antes.
-        </p>
-        <p className="note">
-          Plantar una unidad cuesta. <strong>No caben todas</strong>, y ahí está la decisión: ¿tres
-          tiradores, o un mortero y una criogénica? Retirar a alguien{' '}
-          <strong>antes</strong> de la oleada devuelve lo que costó, así que probar reparticiones
-          es gratis.
-        </p>
-        <p className="note">
-          Y se gana: <strong>cada bicho que cae paga</strong> —un tanque mucho más que un
-          saltador— y cerrar una oleada paga una prima, mayor cuanto más avanzada. Así que se
-          empieza con poco y las bajas financian el resto.
-        </p>
-        <p className="note">
-          <strong>Puedes plantar con la oleada corriendo.</strong> Cuesta lo mismo, pero llega
-          tarde: la unidad entra donde va la grabación y no hace nada de lo que ya ha pasado.
-          Guardarse dinero para reforzar por donde se rompa la línea es una jugada de verdad.
-        </p>
-      </Section>
-      )}
-
-      {!works && (
-      <Section title="El asedio">
-        <p className="note">
-          Atacar abre un <strong>tablero de batalla</strong> que es el interior del nido.
-          Plantas una cabeza de puente en el centro y la guarnición contraataca en 3 oleadas: si
-          al final aguantas más del {holdAt}% del terreno, la celda es tuya.
-        </p>
-        <p className="note">
-          <strong>No hay nada que destruir.</strong> Cada atacante que llega a tu cabeza de
-          puente te va quitando terreno mientras siga ahí, así que las fugas se pagan pero nunca
-          te echan de golpe. Todas las oleadas se juegan hasta el final.
-        </p>
-      </Section>
-      )}
-
-      {!works && (
-      <Section title="Dónde poner las máquinas">
-        <p className="note">
-          Elige una tropa en la bandeja y <strong>se te queda en el cursor</strong>. La casilla
-          bajo el ratón se pone <strong style={{ color: '#7FC96B' }}>verde</strong> si vale y{' '}
-          <strong style={{ color: '#FF9F7F' }}>roja</strong> si no, y la mancha grande es{' '}
-          <strong>hasta dónde llegaría desde ahí</strong>: es la respuesta a «¿desde aquí cubro el
-          camino?» antes de gastar. Un clic la deposita.
-        </p>
-        <p className="note">
-          Aquí está todo el juego. Los atacantes solo golpean lo que tienen{' '}
-          <strong>justo al lado</strong>, y un Trípode dispara a <strong>dos casillas</strong>.
-          Así que puesto a distancia 2 del camino dispara todo el rato y{' '}
-          <strong>no recibe ni un golpe</strong>. Uno pegado al camino se lleva la paliza.
-        </p>
-        <p className="note">
-          En el tablero no hay que adivinarlo: la <strong>franja rojiza</strong> es hasta dónde
-          llegan sus golpes. Coloca <strong>justo fuera</strong> de ella.
-        </p>
-        <p className="note">
-          <strong>Repártelos a lo largo del recorrido</strong> en vez de amontonarlos: a un
-          atacante bajo fuego durante todo el camino le da tiempo a morir mucho antes de llegar.
-        </p>
-        <p className="note">
-          Los montículos y las torres del nido no frenan a nadie, <strong>desvían por dónde
-          pasan</strong>. Y <strong>en el camino solo se planta el Rodillo</strong>: todo lo demás
-          lo cubre desde fuera. Por eso su alcance es de una casilla — ahí fuera no llegaría a
-          nada, y en medio del paso le pasan todos por el lado.
-        </p>
-        <p className="note">
-          Hay <strong>tres arenas</strong>, y cada celda tiene siempre la misma, así que se
-          aprenden. <strong>La Serpiente</strong> dobla el camino tres veces: los pasillos que
-          quedan entre pliegues cubren dos tramos a la vez.{' '}
-          <strong>Las Pinzas</strong> te ataca por dos lados que solo se juntan al final: no
-          puedes cubrir los dos de lejos, elige. <strong>El Desfiladero</strong> es un pasillo
-          corto con cuatro alcobas cerradas a los lados — desde ahí se dispara y no te alcanzan,
-          porque <strong>un muro te protege pero no frena tu disparo</strong>.
-        </p>
-        <p className="note">
-          Los dos primeros anillos son siempre La Serpiente: con una sola máquina no se pueden
-          cubrir dos frentes.
-        </p>
-      </Section>
-      )}
 
       <Section title="Los bichos">
         <p className="note">
-          Los tres tableros son fijos. Lo que cambia de una celda a otra es{' '}
-          <strong>la guarnición que sale de ellos</strong>, y una celda siempre trae la misma,
-          así que también se aprende.
-        </p>
-        <p className="note">
-          Cada casta se ve distinta a propósito, para que puedas leer la oleada sin abrir nada:
-        </p>
-        <ul className="list">
-          <li><strong>Guerrero</strong> — el bicho de siempre, sin nada raro.</li>
-          <li>
-            <strong>Saltador</strong> — pequeño y alado: la mitad de vida y{' '}
-            <strong>el doble de rápido</strong>. Pasa por delante de una torreta la mitad de
-            veces, así que cobertura fina y repartida no lo frena.
-          </li>
-          <li><strong>Guerrero blindado</strong> — más duro, mismo paso. Pide daño sostenido.</li>
-          <li>
-            <strong>Tanque</strong> — enorme y lento: se lleva la vida de cuatro guerreros, así
-            que cuando viene uno vienen menos cuerpos.
-          </li>
-          <li>
-            <strong>Escupidor</strong> — frágil, pero si llega a tu cabeza de puente se lleva{' '}
-            <strong>el triple de terreno</strong>. Contra estos, una fuga que aguantarías te
-            cuesta el asedio.
-          </li>
-        </ul>
-        <p className="note">
-          La dificultad del informe <strong>no miente</strong> aunque el enemigo cambie: la misma
-          defensa trae siempre la misma vida total que disparar. Lo que cambia es en cuántos
-          cuerpos viene, a qué velocidad y lo que cuesta que se cuele uno.
+          Cada celda tiene <strong>siempre los mismos bichos</strong>, así que se aprenden.
         </p>
         <p className="note">
           <strong>Y a partir del anillo 10 salen tres que no se contestan con más
-          daño.</strong> Éstas no piden un taller más alto: piden <em>otra máquina</em>. El
+          nivel.</strong> Éstas no piden un taller más alto: piden <em>otra máquina</em>. El
           informe te dice cuál antes de entrar.
         </p>
-        {works ? (
-          <ul className="list">
-            <li>
-              <strong>Acechador</strong> — desvaído, como el polvo. Donde hay acechadores{' '}
-              <strong>no se puede prospectar sin ojos</strong>: hace falta un Zumbador en la obra
-              o la fase no arranca.
-            </li>
-            <li>
-              <strong>Acorazado</strong> — gris y con placas. Su quitina forra la boca del nido,
-              así que <strong>hay que romper antes de entrar</strong>: sin una Oruga, la brecha no
-              avanza.
-            </li>
-            <li>
-              <strong>Nodriza</strong> — lleva {brood} crías a la vista en el abdomen. Donde crían,
-              los túneles vuelven a llenarse: <strong>la consolidación pide un Rodillo</strong> que
-              los selle, o la celda no queda tomada.
-            </li>
-          </ul>
-        ) : (
-          <ul className="list">
-            <li>
-              <strong>Acechador</strong> — desvaído, como el polvo. Un disparo que no venga
-              señalado le hace <strong>el {veil} %</strong>. Un <strong>Zumbador</strong> en el
-              tablero —donde sea, no hace falta que cubra a nadie— destapa la oleada entera; y le
-              da igual lo que <em>no apunta</em>: un <strong>Mortero</strong> o un{' '}
-              <strong>Rodillo</strong> le pegan entero.
-            </li>
-            <li>
-              <strong>Acorazado</strong> — gris y con placas. Se come{' '}
-              <strong>el {plate} % de cada bala</strong>, y nada de un estallido: mortero, cargas
-              de demolición y el peso del Rodillo pasan de largo.
-            </li>
-            <li>
-              <strong>Nodriza</strong> — lleva {brood} crías a la vista en el abdomen y{' '}
-              <strong>se abre en {brood} donde caiga</strong>. No trae vida de más — la mayor parte
-              de la suya <em>es</em> la de ellas — así que lo que decide es{' '}
-              <strong>dónde</strong> la mates: reventada en la entrada, las crías tienen todo el
-              camino por delante.
-            </li>
-          </ul>
-        )}
+        <ul className="list">
+          <li>
+            <strong>Acechador</strong> — desvaído, como el polvo. Donde hay acechadores{' '}
+            <strong>no se puede prospectar sin ojos</strong>: hace falta un Zumbador en la obra
+            o la fase no arranca.
+          </li>
+          <li>
+            <strong>Acorazado</strong> — gris y con placas. Su quitina forra la boca del nido,
+            así que <strong>hay que romper antes de entrar</strong>: sin una Oruga, la brecha no
+            avanza.
+          </li>
+          <li>
+            <strong>Nodriza</strong> — lleva {brood} crías a la vista en el abdomen. Donde crían,
+            los túneles vuelven a llenarse: <strong>la consolidación pide un Rodillo</strong> que
+            los selle, o la celda no queda tomada.
+          </li>
+        </ul>
       </Section>
 
       <Section title="El terreno">

@@ -1,12 +1,5 @@
 """El nivel del jugador: una sola cifra que resume cuánto ha jugado.
 
-Existe por una razón concreta, no por adorno: el asedio necesitaba un **presupuesto**, y un
-presupuesto necesita algo de lo que salir. Si saliera del dinero de la colonia, cada asedio
-competiría con los edificios y perder dos seguidos dejaría al jugador sin nada que hacer; si
-fuera fijo, el jugador veterano tendría exactamente las mismas opciones tácticas que el que
-acaba de aterrizar. Sale del nivel, así que jugar abre el abanico y una derrota no cuesta
-dinero de la colonia - cuesta tiempo, como antes.
-
 **El nivel no se almacena.** Se almacena la experiencia, y el nivel se deriva. Una cifra que se
 puede recalcular no puede desincronizarse de la otra, que es el tipo de error que aparece meses
 después y no hay forma de arreglar hacia atrás.
@@ -56,15 +49,3 @@ def progress(xp):
         return level, 0, 0
     floor = total_for(level)
     return level, xp - floor, step_cost(level)
-
-
-def siege_funds(level):
-    """Con cuánto dinero empieza un asedio alguien de este nivel.
-
-    Lineal en el nivel a propósito. Lo que abre el nivel es **cuántas piezas caben en el
-    tablero**, y eso es una suma, no un producto: con un presupuesto exponencial el veterano
-    llenaría el tablero de morteros y la colocación - que es el juego - dejaría de ser una
-    decisión. Así cada nivel compra aproximadamente media unidad más.
-    """
-    return (settings.GAME_SIEGE_FUNDS_BASE
-            + settings.GAME_SIEGE_FUNDS_PER_LEVEL * (max(1, level) - 1))

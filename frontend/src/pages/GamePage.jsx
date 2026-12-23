@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import BattleScreen from '../components/BattleScreen'
 import DebugToggle from '../components/DebugToggle'
 import DebugReset from '../components/DebugReset'
 import DebugSkip from '../components/DebugSkip'
@@ -35,8 +34,6 @@ import {
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
-// Lo que dura el despegue del asedio, emparejado con `siege-depart` de index.css.
-const LEAVE_MS = 260
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
@@ -72,10 +69,6 @@ export default function GamePage() {
   // The server describes the ground and the force for the selected cell; nothing here
   // predicts an outcome, because in a tower defence the placement decides it.
   const [briefing, setBriefing] = useState(null)
-  // A siege in progress, and the recording of its last wave.
-  const [siege, setSiege] = useState(null)
-  // Saliendo del asedio: se queda montado mientras corre la animación. Ver handleLeaveBattle.
-  const [leaving, setLeaving] = useState(false)
   // La batería que está eligiendo objetivo, o null. Vive aquí y no en el mapa porque la orden sale
   // del panel y se resuelve en el mapa: son dos componentes hermanos.
   const [aiming, setAiming] = useState(null)
@@ -90,7 +83,7 @@ export default function GamePage() {
    * La arena abierta, si el jugador ha bajado a una: `{ arena, robot }` tal y como lo manda
    * `views.open_arena`, con las coordenadas dentro.
    *
-   * Es una pantalla completa como el asedio, así que vive aquí y no en el panel: mientras hay una
+   * Es una pantalla completa, así que vive aquí y no en el panel: mientras hay una
    * arena en marcha el mapa no se dibuja, porque el jugador está **en** la celda.
    */
   const [arena, setArena] = useState(null)
@@ -111,7 +104,6 @@ export default function GamePage() {
    * puedan discrepar. Ver `SweepDialog` y `views.sweep_operations`.
    */
   const [proposal, setProposal] = useState(null)
-  const [wave, setWave] = useState(null)
   // El chasis recién desenterrado, esperando a que se vuelva al mapa para anunciarse. Ver más
   // abajo el efecto que lo detecta.
   const [discovery, setDiscovery] = useState(null)
@@ -134,8 +126,6 @@ export default function GamePage() {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
     api.get('/marsform/blueprints/ladders/').then((res) => setLadders(res.data))
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
-    // A siege outlives the tab it was started in, so pick up whatever is in progress.
-    api.get('/marsform/sieges/current/').then((res) => setSiege(res.data.siege)).catch(() => {})
   }, [loadMap])
 
   /** Ask the server what taking this cell involves. */
@@ -198,11 +188,9 @@ export default function GamePage() {
   /**
    * Detectar que la colonia sabe montar un chasis que antes no sabía.
    *
-   * Se mira **el parque, no la respuesta del asedio**, y a propósito. La noticia podría venir en la
-   * respuesta de `settle_wave`, que es donde se toma la celda, pero entonces cerrar la pestaña a
-   * mitad de oleada se la comería: el servidor liquida esa grabación en la siguiente petición que
-   * llegue, sea cual sea, y esa petición ya no es la del asedio. Comparando el parque contra lo que
-   * había, la noticia sale de cualquier sincronización que la traiga.
+   * Se mira **el parque**, y a propósito: una obra termina en la siguiente petición que llegue, sea
+   * cual sea. Comparando el parque contra lo que había, la noticia sale de cualquier sincronización
+   * que la traiga.
    *
    * Los talleres son únicos, así que un chasis nuevo en el parque es un chasis nuevo, punto. La
    * primera carga solo apunta lo que ya hay: si anunciara, cada refresco de página abriría el
@@ -286,7 +274,6 @@ export default function GamePage() {
    * nadie tenga que acordarse de avisarle.
    */
   const [taught, setTaught] = useState(() => acked())
-  const conquest = config?.conquest?.mode ?? 'operations'
   /*
    * El tour necesita ver **la partida entera**, no la celda seleccionada: en qué eslabón de la
    * cadena va sale de las parcelas y de lo construido, y qué hay que pulsar ahora sale de la
@@ -294,10 +281,8 @@ export default function GamePage() {
    * cinco.
    */
   const trades = new Set((player?.soldiers ?? []).map((soldier) => soldier.role))
-  const spot = conquest === 'operations'
-    ? suggestedCell(parcels, player, config,
-      (x, y) => cellLocked(x, y, config, player?.map_seed, trades))
-    : null
+  const spot = suggestedCell(parcels, player, config,
+    (x, y) => cellLocked(x, y, config, player?.map_seed, trades))
   const step = tutorialStep({
     player,
     config,
@@ -362,7 +347,7 @@ export default function GamePage() {
    * Empezar de nuevo. Lo único que borra lo que el jugador ha hecho.
    *
    * Después del reinicio **no queda nada válido en pantalla**: la selección apunta a una celda que
-   * ya no es suya, el informe describe un asedio que ya no existe y el mapa entero ha cambiado de
+   * ya no es suya, el informe describe una celda que ya no existe y el mapa entero ha cambiado de
    * dueño. Así que en vez de parchear estado pieza a pieza, se limpia todo lo que depende de la
    * partida y se vuelve a cargar el mapa desde el servidor — que es exactamente lo que hace abrir
    * el juego, y ya está probado.
@@ -376,8 +361,6 @@ export default function GamePage() {
     try {
       const res = await api.post('/marsform/player/reset/')
       syncPlayer(res.data.player)
-      setSiege(null)
-      setWave(null)
       setBriefing(null)
       setSelected(null)
       setAiming(null)
@@ -712,34 +695,6 @@ export default function GamePage() {
    * colocación la única consecuencia que tiene.
    */
 
-  /** Anything that changes a siege answers with its new state; this applies it. */
-  const applySiege = (data) => {
-    if (data.player) syncPlayer(data.player)
-    if (data.parcel) applyParcel(data.parcel)
-    // Red de seguridad: hoy todas las salidas del asedio pasan por el botón de volver — abandonar
-    // devuelve el asedio con su desenlace y la pantalla enseña la tarjeta antes de soltarlo — pero
-    // si alguna respuesta llega sin asedio con uno en pantalla, que se vaya con su animación y no
-    // de un fotograma a otro.
-    if (data.siege == null && siege) handleLeaveBattle()
-    else setSiege(data.siege ?? null)
-  }
-
-  const siegeAction = async (request, { keepWave = false } = {}) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await request()
-      if (!keepWave) setWave(null)
-      applySiege(res.data)
-      return res.data
-    } catch (e) {
-      setError(e.response?.data?.error || 'Ha ocurrido un error')
-      return null
-    } finally {
-      setBusy(false)
-    }
-  }
-
   /**
    * Las obras de conquista: abrir, repartir la brigada y levantarla.
    *
@@ -799,97 +754,6 @@ export default function GamePage() {
     if (data) loadBriefing(cell.x, cell.y)
   }
 
-  const handleSiege = async () => {
-    if (!selected) return
-    const { x, y } = selected
-    const data = await siegeAction(() => api.post('/marsform/sieges/start/', { x, y }))
-    if (data) setBriefing(null)
-  }
-
-  /**
-   * Plantar una unidad. `hot` es «con la oleada corriendo».
-   *
-   * En caliente el servidor **rehace la oleada** con el refuerzo apuntado en su tick y devuelve
-   * la grabación nueva, así que hay que conservarla y sustituirla; los ticks anteriores al
-   * refuerzo son idénticos, y el tablero sigue reproduciendo donde estaba. En frío no hay
-   * grabación que conservar: la anterior ya se ha visto.
-   */
-  const handlePlace = async (soldier, cell, hot = false) => {
-    const data = await siegeAction(
-      () => api.post('/marsform/sieges/deploy/', { soldier, ...cell }),
-      { keepWave: hot },
-    )
-    if (hot && data?.wave) setWave(data.wave)
-  }
-
-  /**
-   * La grabación se ha terminado de ver: que el servidor aplique lo que quedaba pendiente.
-   *
-   * El desenlace de una oleada no se aplica al resolverla, porque mientras se ve todavía puede
-   * entrar un refuerzo y cambiarlo — y capturar una celda no se puede deshacer. El servidor no
-   * depende de esta llamada (cualquier petición liquida una grabación caducada), pero es lo que
-   * hace que el jugador vea el resultado justo cuando termina de verlo pasar.
-   */
-  const handleSettle = async () => {
-    const data = await siegeAction(() => api.post('/marsform/sieges/settle/', {}),
-                                   { keepWave: true })
-    if (data?.loot != null) setWave((current) => (current ? { ...current, loot: data.loot } : current))
-  }
-
-  const handleRecall = (unit) =>
-    siegeAction(() => api.post('/marsform/sieges/recall/', { x: unit.x, y: unit.y }))
-
-  const handleWave = async () => {
-    const data = await siegeAction(() => api.post('/marsform/sieges/wave/', {}), { keepWave: true })
-    // The wave arrives as a recording; the battle screen plays it out.
-    if (data) setWave(data.wave)
-  }
-
-  const handleAbandon = () => siegeAction(() => api.post('/marsform/sieges/abandon/', {}))
-
-  /**
-   * Soltar la carga de demolición sobre una casilla del tablero.
-   *
-   * Se conserva la grabación, igual que con un refuerzo en caliente: el servidor devuelve la oleada
-   * rehecha desde el tick de la explosión y el tablero sigue reproduciendo donde estaba.
-   */
-  /** Poner o quitar una alambrada. Alterna, así que el mismo clic sirve para las dos cosas. */
-  const handleWire = (cell) => siegeAction(
-    () => api.post('/marsform/sieges/wire/', { x: cell.x, y: cell.y }),
-    { keepWave: true },
-  )
-
-  const handleCharge = async (cell) => {
-    const data = await siegeAction(
-      () => api.post('/marsform/sieges/charge/', { x: cell.x, y: cell.y }),
-      { keepWave: true },
-    )
-    if (data?.wave) setWave(data.wave)
-  }
-
-  /**
-   * Volver al mapa, con la animación de despegue por delante.
-   *
-   * El asedio se queda **montado** mientras la animación corre: desmontarlo y animarlo son cosas
-   * incompatibles, así que primero se marca como saliendo — eso le pone la clase que lo aparta y
-   * levanta la cortina de polvo — y solo cuando ha terminado se suelta el estado. Los 260 ms son
-   * los mismos que dura `siege-depart` en la hoja de estilos, y ese emparejamiento es la única
-   * cosa frágil de aquí: si cambia uno hay que cambiar el otro.
-   */
-  const handleLeaveBattle = () => {
-    if (leaving) return
-    setLeaving(true)
-    // Se pide ya, para que el mapa aparezca al día y no se vea un fotograma con el estado viejo.
-    refreshPlayer().catch(() => {})
-    loadMap().catch(() => {})
-    setTimeout(() => {
-      setSiege(null)
-      setWave(null)
-      setBriefing(null)
-      setLeaving(false)
-    }, LEAVE_MS)
-  }
-
   /**
    * Apuntar una batería a una celda, o mandar alto el fuego con `target` nulo.
    *
@@ -940,7 +804,7 @@ export default function GamePage() {
     const action = cellAction(parcel, { username: player.username, origin, x, y })
 
     setBriefing(null)
-    if (action === CELL.SIEGE) loadBriefing(x, y)
+    if (action === CELL.FREE) loadBriefing(x, y)
 
     /*
      * **Y la celda abre lo que hace falta**, que ahora son dos superficies distintas.
@@ -1017,9 +881,9 @@ export default function GamePage() {
     : null
 
   /*
-   * **La arena ocupa la pantalla entera**, igual que el asedio y por lo mismo: mientras se pelea, el
-   * jugador está en la celda y no en la colonia. Sale antes del mapa en el mismo `return` temprano
-   * que el asedio, así que no hay dos pantallas vivas a la vez ni un mapa dibujándose detrás.
+   * **La arena ocupa la pantalla entera**: mientras se pelea, el jugador está en la celda y no en
+   * la colonia. Sale antes del mapa en un `return` temprano, así que no hay un mapa dibujándose
+   * detrás.
    */
   if (arena) {
     return (
@@ -1029,28 +893,6 @@ export default function GamePage() {
         busy={busy}
         onSettle={settleArena}
         onLeave={() => setArena(null)}
-      />
-    )
-  }
-
-  if (siege) {
-    return (
-      <BattleScreen
-        siege={siege}
-        player={player}
-        config={config}
-        wave={wave}
-        busy={busy}
-        error={error}
-        onPlace={handlePlace}
-        onRecall={handleRecall}
-        onWave={handleWave}
-        onAbandon={handleAbandon}
-        onSettle={handleSettle}
-        onCharge={handleCharge}
-        onWire={handleWire}
-        onLeave={handleLeaveBattle}
-        leaving={leaving}
       />
     )
   }
@@ -1174,7 +1016,6 @@ export default function GamePage() {
             ladders={ladders}
             busy={busy}
             briefing={briefing}
-            onSiege={handleSiege}
             onOpenWork={handleOpenWork}
             onAssign={handleAssign}
             onCrew={handleCrew}
