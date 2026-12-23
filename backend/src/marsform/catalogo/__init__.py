@@ -1,0 +1,94 @@
+"""El catálogo de edificios y chasis: los ficheros JSON de esta carpeta y quien los carga.
+
+**El fichero manda sobre la base.** Cada carga hace `update_or_create` por `key`, así que lo que
+se haya cambiado a mano (en el admin, por ejemplo) en una fila del fichero se pierde. Lo que no
+está en el fichero no se toca ni se borra.
+
+Cada entrada lleva **todos** los campos del modelo, y `soldier_type` es la `key` del chasis. Un
+campo que faltase se quedaría con lo que hubiera en cada base, y dos partidas con el mismo
+fichero jugarían con cifras distintas.
+
+Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
+Ver `docs/diseno.md` §10.
+"""
+import json
+from pathlib import Path
+
+from django.core.exceptions import ValidationError
+from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
+
+from ..models import BuildingBlueprint, SoldierType
+
+DIRECTORIO = Path(__file__).resolve().parent
+CHASIS = 'chasis.json'
+EDIFICIOS = 'edificios.json'
+
+
+class CatalogoError(Exception):
+    """El catálogo está mal escrito. El mensaje dice en qué fichero, qué entrada y por qué."""
+
+
+def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
+    """Lleva los dos ficheros a la base, entero o nada. Devuelve (chasis, edificios) cargados."""
+    directorio = Path(directorio)
+    chasis = _leer(directorio / CHASIS, SoldierType)
+    edificios = _leer(directorio / EDIFICIOS, BuildingBlueprint)
+    tipos = SoldierType.objects.db_manager(using)
+    planos = BuildingBlueprint.objects.db_manager(using)
+
+    with transaction.atomic(using=using):
+        for fila in chasis:
+            _guardar(tipos, fila, CHASIS)
+
+        # Se sueltan antes de repartirlos: un chasis solo puede tener un taller, y sin esto pasarlo
+        # de un edificio a otro chocaría a media carga.
+        planos.filter(key__in=[fila['key'] for fila in edificios]).update(soldier_type=None)
+
+        for fila in edificios:
+            referencia = fila['soldier_type']
+            if referencia is not None:
+                donde = f'{EDIFICIOS}, «{fila["key"]}»'
+                tipo = tipos.filter(key=referencia).first()
+                if tipo is None:
+                    raise CatalogoError(f'{donde}: el chasis «{referencia}» no existe')
+                otro = planos.filter(soldier_type=tipo).first()
+                if otro is not None:
+                    raise CatalogoError(
+                        f'{donde}: el chasis «{referencia}» ya lo levanta «{otro.key}»')
+                fila = {**fila, 'soldier_type': tipo}
+            _guardar(planos, fila, EDIFICIOS)
+
+    return len(chasis), len(edificios)
+
+
+def _leer(ruta, modelo):
+    """Las entradas de un fichero, con sus campos comprobados contra los del modelo."""
+    try:
+        filas = json.loads(ruta.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise CatalogoError(f'No se puede leer {ruta}: {error}') from error
+    if not isinstance(filas, list) or not all(isinstance(fila, dict) for fila in filas):
+        raise CatalogoError(f'{ruta.name}: tiene que ser una lista de objetos')
+
+    campos = {campo.name for campo in modelo._meta.concrete_fields if not campo.primary_key}
+    vistas = set()
+    for numero, fila in enumerate(filas, start=1):
+        key = fila.get('key')
+        donde = f'{ruta.name}, «{key}»' if key else f'{ruta.name}, entrada {numero}'
+        if desconocidos := set(fila) - campos:
+            raise CatalogoError(f'{donde}: campo desconocido: {", ".join(sorted(desconocidos))}')
+        if faltan := campos - set(fila):
+            raise CatalogoError(f'{donde}: falta el campo: {", ".join(sorted(faltan))}')
+        if key in vistas:
+            raise CatalogoError(f'{donde}: la key está repetida')
+        vistas.add(key)
+    return filas
+
+
+def _guardar(filas, fila, fichero):
+    valores = dict(fila)
+    key = valores.pop('key')
+    try:
+        filas.update_or_create(key=key, defaults=valores)
+    except (TypeError, ValueError, ValidationError, DatabaseError) as error:
+        raise CatalogoError(f'{fichero}, «{key}»: valor no válido: {error}') from error
