@@ -1339,6 +1339,22 @@ button:disabled {
 
 .news-list .note { margin-top: 3px; }
 
+/* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
+.news-internal .news-name,
+.news-internal .note { opacity: 0.7; }
+
+.news-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 4px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+/* En la Ayuda: el historial entero, con su propio scroll para no empujar el resto. */
+.news-history { max-height: 320px; margin-bottom: 10px; }
+
 /* El aviso de versión nueva: arriba y en medio, por encima de la ventana de novedades. */
 .news-reload {
   position: fixed;

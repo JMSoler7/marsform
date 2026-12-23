@@ -1,6 +1,46 @@
 [
   {
     "fecha": "2026-12-23",
+    "titulo": "Motor puro (2): el avance de una obra de conquista",
+    "texto": "El cálculo de cómo avanza una obra se puede hacer ya sin base de datos. Las reglas y las cifras no cambian.",
+    "pr": 25,
+    "issue": 20,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "Las castas y las guarniciones a un fichero de datos",
+    "texto": "Los bichos, las guarniciones y la Guardia se describen ahora en un fichero de datos, así que añadir una casta ya no exige tocar código.",
+    "pr": 24,
+    "issue": 18,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "Motor puro (1): la economía de la colonia fuera de los modelos",
+    "texto": "Las reglas de la economía (producción, mantenimiento, capacidad) se pueden ejecutar sin base de datos, que es lo que necesita el simulador. No cambia ninguna cifra.",
+    "pr": 23,
+    "issue": 19,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "Aplanar las migraciones en un esquema inicial",
+    "texto": "Las 57 migraciones de la base de datos son ahora una sola. Las partidas y las cuentas se conservan.",
+    "pr": 22,
+    "issue": 17,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "El catálogo de edificios y chasis a ficheros de datos",
+    "texto": "Los edificios y los chasis están en ficheros de datos: añadir uno al catálogo ya no exige una migración.",
+    "pr": 21,
+    "issue": 15,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-23",
     "titulo": "Quitar la arena, el robot y la Fragua",
     "texto": "La arena, el robot y la Fragua se han retirado: las celdas con cofres o hallazgos se conquistan ahora con obra, el premio llega al terminarla, y si tenías la Fragua se te devuelve lo que costó.",
     "pr": 14,
@@ -19,6 +59,14 @@
     "texto": "El asedio se ha retirado del juego: la colonia ya no se defiende por oleadas, y lo que conquistas lo ganas con la obra.",
     "pr": 11,
     "issue": 7
+  },
+  {
+    "fecha": "2026-12-23",
+    "titulo": "Sacar de siege.py lo que usa la obra",
+    "texto": "Las castas y los rasgos de los bichos que usa la obra pasan a su propio módulo, para poder quitar el asedio sin romperla.",
+    "pr": 10,
+    "issue": 6,
+    "interno": true
   },
   {
     "fecha": "2026-12-23",

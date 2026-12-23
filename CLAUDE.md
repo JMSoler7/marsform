@@ -55,5 +55,13 @@ código, que saldrá en el registro de novedades del juego. Por ejemplo:
 NOVEDAD: La arena y el robot se han retirado; los cofres ahora aparecen al terminar la obra.
 ```
 
-Si el cambio no se nota jugando (una limpieza interna), escribe
-`NOVEDAD: (interno)` y no saldrá en el registro.
+Si el cambio no se nota jugando (una limpieza, un movimiento de código),
+escribe igualmente una frase breve de qué ha cambiado por dentro, sin jerga,
+marcada así:
+
+```
+NOVEDAD (interno): Las castas de los bichos se describen ahora en un fichero de datos.
+```
+
+Todo lo que se fusiona sale en el historial de versiones del juego: lo interno,
+con la marca «Por dentro».

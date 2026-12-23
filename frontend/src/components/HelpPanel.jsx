@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { NewsEntry, useNewsList } from './News'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import RoleBadge from './RoleBadge'
@@ -53,6 +54,7 @@ const DESCRIPTIONS = {
 }
 
 export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
+  const news = useNewsList()
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
@@ -63,11 +65,22 @@ export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
   return (
     <>
       {/* Arriba del todo: es lo único de la ayuda que cambia de un día para otro. */}
-      {onNews && (
-        <Section title="Novedades">
-          <button type="button" className="btn btn-block" onClick={onNews}>
-            Releer las novedades
-          </button>
+      {news.length > 0 && (
+        <Section title="Historial de versiones">
+          <p className="note">
+            Todo lo que ha cambiado en el juego, lo último primero. Lo marcado «Por dentro» no se
+            nota jugando.
+          </p>
+          <ul className="well news-list news-history">
+            {news.map((entry) => (
+              <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+            ))}
+          </ul>
+          {onNews && (
+            <button type="button" className="btn btn-block" onClick={onNews}>
+              Abrir en grande
+            </button>
+          )}
         </Section>
       )}
 

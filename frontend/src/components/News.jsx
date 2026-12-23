@@ -4,6 +4,9 @@ import { useEscape } from '../hooks/useEscape'
 import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/news'
 
 const NewsContext = createContext(null)
+// La lista entera, para el historial de la Ayuda. Por defecto vacía: el arnés de `mapcheck` monta
+// la consola sin el proveedor.
+const NewsListContext = createContext([])
 
 /** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
 const CHECK_EVERY_MS = 2 * 60 * 1000
@@ -94,6 +97,7 @@ export function NewsProvider({ children }) {
 
   return (
     <NewsContext.Provider value={reread}>
+     <NewsListContext.Provider value={news}>
       {children}
       {shown && <NewsNotice title={shown.title} entries={shown.entries} onClose={close} />}
       {reloading && (
@@ -101,12 +105,34 @@ export function NewsProvider({ children }) {
           Hay una versión nueva: recargando…
         </div>
       )}
+     </NewsListContext.Provider>
     </NewsContext.Provider>
   )
 }
 
 export function useNews() {
   return useContext(NewsContext)
+}
+
+export function useNewsList() {
+  return useContext(NewsListContext)
+}
+
+/**
+ * Una entrada del registro. Las internas (`interno`: no se notan jugando, pero el juego ha cambiado
+ * por dentro) llevan la marca y van más apagadas.
+ */
+export function NewsEntry({ entry }) {
+  return (
+    <li className={entry.interno ? 'news-internal' : undefined}>
+      <span className="stencil">
+        {formatDate(entry.fecha)}
+        {entry.interno && <span className="news-tag">Por dentro</span>}
+      </span>
+      <strong className="news-name">{entry.titulo}</strong>
+      {entry.texto && <p className="note">{entry.texto}</p>}
+    </li>
+  )
 }
 
 function NewsNotice({ title, entries, onClose }) {
@@ -127,11 +153,7 @@ function NewsNotice({ title, entries, onClose }) {
 
         <ul className="well news-list">
           {entries.map((entry) => (
-            <li key={`${entry.fecha} ${entry.titulo}`}>
-              <span className="stencil">{formatDate(entry.fecha)}</span>
-              <strong className="news-name">{entry.titulo}</strong>
-              <p className="note">{entry.texto}</p>
-            </li>
+            <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
           ))}
         </ul>
 
