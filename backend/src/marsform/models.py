@@ -8,21 +8,12 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
+from .motor import economia
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
 WHOLE = Decimal('1')
 RATE = Decimal('0.0001')
-
-# Upkeep charges round up, so that hammering the API cannot buy consumption for free
-# by having every charge truncate to zero. To stop that from over-charging ordinary
-# play, intervals shorter than this are left to accumulate into the next tick.
-MIN_TICK_SECONDS = Decimal('0.25')
-
-# How many depletion events a single tick steps through. Each resource can only run
-# dry once per tick, and a few extra passes cover silos hitting their cap along the
-# way; the final pass absorbs whatever interval is left regardless.
-MAX_TICK_PASSES = 8
 
 
 class Resource(models.TextChoices):
@@ -80,44 +71,6 @@ def scaled_amounts(raw, multiplier=Decimal('1'), precision=WHOLE):
         key: (Decimal(str(value)) * multiplier).quantize(precision, rounding=ROUND_HALF_UP)
         for key, value in (raw or {}).items()
     }
-
-
-def total_upkeep(parcels, pending=()):
-    """Per-second upkeep of a set of built parcels, keyed by resource.
-
-    Dos cosas que no son la suma a secas:
-
-    * **La depuradora.** Baja el consumo de sus vecinas, así que el consumo de una parcela
-      depende de lo que tenga al lado y no solo de lo que sea. Es el único multiplicador que la
-      economía de caudal admite, y es lo que hace que la forma de la ciudad importe.
-    * **Las obras.** Lo que va a consumir un edificio a medio construir se cobra desde el primer
-      minuto: ver `Parcel.pending_upkeep`. Llega en `pending` y no se recorre aquí porque una obra
-      no está en la lista de parcelas activas.
-    """
-    totals = {}
-    for parcel in parcels:
-        relief = support.upkeep_factor(parcel, parcels)
-        for resource, amount in parcel.blueprint.upkeep_at(parcel.level).items():
-            totals[resource] = totals.get(resource, Decimal('0')) + amount * relief
-    for extra in pending:
-        for resource, amount in extra.items():
-            totals[resource] = totals.get(resource, Decimal('0')) + Decimal(amount)
-    return {resource: amount for resource, amount in totals.items() if amount > 0}
-
-
-def total_production(parcels):
-    """Per-second output of a set of built parcels, keyed by resource.
-
-    Not every building is a producer - a soldier's post houses one soldier instead - so
-    anything without an output is skipped rather than counted as producing nothing.
-    """
-    totals = {}
-    for parcel in parcels:
-        resource = parcel.blueprint.produces
-        if not resource:
-            continue
-        totals[resource] = totals.get(resource, Decimal('0')) + parcel.blueprint.rate_at(parcel.level)
-    return totals
 
 
 class Player(models.Model):
@@ -407,193 +360,51 @@ class Player(models.Model):
             done.append(parcel)
         return done
 
-    def throughput(self, parcels=None):
-        """Lo que la colonia produce y lo que consume, por recurso y por segundo.
-
-        ### El cambio de modelo que hay detrás
-
-        Aquí vivían doscientas líneas de simulación de escasez: silos con existencias, un punto
-        fijo que iba apagando los edificios que se quedaban sin suministro, un horizonte de
-        agotamiento para partir el tick por donde algo se acababa. Todo eso resolvía un problema
-        que ya no existe.
-
-        **Energía, agua y comida han dejado de ser monedas y son capacidad.** No se acumulan y no
-        se gastan: se producen y se consumen a la vez, y lo único que importa de ellas es si la
-        producción cubre el consumo. Y como levantar o subir un edificio **exige no empeorar el
-        margen** — ver `can_support` — el déficit no puede salir de lo que el jugador construye.
-
-        Sí puede salir de lo que **encuentra**: un hallazgo enterrado se planta en la celda tomada
-        sin pasar por esa puerta, y con eso el margen sí puede quedar en rojo. Por eso el margen es
-        un número con signo y no un invariante, y por eso `can_support` compara antes con después
-        en vez de exigir un cero: desde el rojo se tiene que poder construir la placa que lo saca.
-
-        Así que no hay nada que simular. Producción y consumo son dos sumas, y esta función las
-        hace. Lo que se acumula es el dinero, y solo el dinero, en los bancos.
-        """
+    def _flow_inputs(self, parcels=None):
+        """Lo que el motor necesita para hacer las cuentas del caudal de esta colonia."""
         if parcels is None:
             parcels = self.active_parcels()
-        production = total_production(parcels)
-        # Lo que las obras van a consumir cuando terminen, cobrado ya. Ver `Parcel.pending_upkeep`:
-        # es lo que impide que dos obras aprobadas por separado dejen la colonia en déficit al
-        # terminar juntas.
-        pending = [parcel.pending_upkeep() for parcel in self.works()]
-        # **El reactor del módulo de aterrizaje.** Sin él, una colonia recién aterrizada estaría en
-        # déficit desde el primer segundo — el taller con el que llega consume energía y no hay nada
-        # que la produzca — y no podría construir nada. Es el suelo del que sale todo lo demás.
-        production[Resource.ENERGY.value] = (
-            production.get(Resource.ENERGY.value, ZERO) + settings.GAME_ORIGIN_POWER
-        )
-        # Y el pañol de piezas, por la misma razón: se aterriza con un Trípode montado y el
-        # Trípode come piezas. Ver `GAME_ORIGIN_PARTS`.
-        production[Resource.PARTS.value] = (
-            production.get(Resource.PARTS.value, ZERO) + settings.GAME_ORIGIN_PARTS
-        )
-        return {'production': production,
-                'consumption': total_upkeep(parcels, pending=pending)}
+        return parcels, {
+            # Lo que las obras van a consumir cuando terminen. Ver `Parcel.pending_upkeep`.
+            'pending': [parcel.pending_upkeep() for parcel in self.works()],
+            'origin_power': settings.GAME_ORIGIN_POWER,
+            'origin_parts': settings.GAME_ORIGIN_PARTS,
+        }
+
+    def throughput(self, parcels=None):
+        """Lo que la colonia produce y lo que consume. Ver `economia.throughput`."""
+        parcels, inputs = self._flow_inputs(parcels)
+        return economia.throughput(parcels, **inputs)
 
     def headroom(self, parcels=None, extra=None):
-        """Margen por recurso: lo que se produce menos lo que se consume.
-
-        `extra` es un consumo que todavía no existe — el del edificio que se quiere levantar — y se
-        resta como si ya estuviera, que es la pregunta que el jugador está haciendo al pulsar.
-        """
-        rates = self.throughput(parcels)
-        production = rates['production']
-        consumption = dict(rates['consumption'])
-        for resource, amount in (extra or {}).items():
-            consumption[resource] = consumption.get(resource, ZERO) + Decimal(amount)
-        return {
-            resource.value: (production.get(resource.value, ZERO)
-                             - consumption.get(resource.value, ZERO))
-            for resource in Resource
-            if resource.value != Resource.MONEY
-        }
+        """Margen por recurso. Ver `economia.headroom`."""
+        parcels, inputs = self._flow_inputs(parcels)
+        return economia.headroom(parcels, extra=extra, **inputs)
 
     def can_support(self, upkeep, parcels=None, credit=None):
-        """Si la colonia puede sostener este consumo, y qué recurso falta si no.
-
-        Devuelve `(puede, faltas)`, con `faltas` en unidades por segundo. `credit` es la producción
-        que el propio edificio va a aportar: un pozo consume luz y produce agua, así que al
-        preguntar si cabe hay que contar lo que trae además de lo que se lleva.
-
-        Es **la** regla nueva del juego, y sustituye a que las cosas se apaguen solas: en vez de
-        dejar construir y castigar después con una lámpara ámbar, no se deja construir. La misma
-        información — «no te da» — llega antes y sin castigo.
-
-        ### Por qué la pregunta es relativa y no absoluta
-
-        Esto miraba si el margen quedaba en negativo, a secas, y esa versión daba por hecho que el
-        margen **nunca** parte de negativo: si cada edificio pasó por aquí antes de existir, la
-        colonia no puede estar en déficit. Pero hay edificios que no pasan por aquí — los que se
-        encuentran enterrados por el mapa, que `views._settle_replay` planta en la celda que acabas
-        de tomar sin preguntar, porque un hallazgo es un premio y un premio no se rechaza. Un
-        recolector desenterrado se lleva 50 de energía a la hora y nadie le pidió permiso.
-
-        Con la regla absoluta, esa colonia quedaba **encallada**: en déficit de energía, y con la
-        puerta cerrada precisamente para la placa solar que lo arreglaría. Y peor, cerrada por
-        recursos que no vienen a cuento — una placa no toca la comida, pero si la comida estaba en
-        rojo el mensaje decía que faltaba comida y no dejaba construir.
-
-        Así que lo que se compara es **antes contra después**, recurso a recurso: solo estorba lo
-        que deja un recurso en negativo *y* peor de como estaba. Lo que no empeora — o lo que
-        mejora, aunque no llegue a sacarlo del rojo — pasa. La regla sigue diciendo lo mismo cuando
-        se parte de cero (que era el único caso que había), y además deja salir del agujero al que
-        cayó en él.
-        """
-        before = self.headroom(parcels)
-        after = dict(before)
-        for resource, amount in (upkeep or {}).items():
-            if resource != Resource.MONEY:
-                after[resource] = after.get(resource, ZERO) - Decimal(amount)
-        for resource, amount in (credit or {}).items():
-            if resource != Resource.MONEY:
-                after[resource] = after.get(resource, ZERO) + Decimal(amount)
-        missing = {
-            resource: -amount for resource, amount in after.items()
-            if amount < 0 and amount < before.get(resource, ZERO)
-        }
-        return not missing, missing
+        """Si la colonia puede sostener este consumo. Ver `economia.can_support`."""
+        return economia.can_support(self.headroom(parcels), upkeep, credit=credit)
 
     def advance(self, now, parcels=None):
-        """Poner la colonia al día: los bancos llenan su silo y la subvención acumula.
+        """Poner la colonia al día y guardar lo que haga falta. Ver `economia.advance`.
 
-        Y nada más. Antes esto pagaba el mantenimiento del almacén central, tiraba de los silos
-        cuando se quedaba corto y apagaba edificios uno a uno partiendo el intervalo por cada
-        agotamiento. Con los recursos convertidos en capacidad no hay nada que cobrar: el consumo
-        y la producción se cancelan en el momento, y lo único que se acumula es dinero.
-
-        Devuelve las parcelas cuyo estado ha cambiado, igual que antes.
+        Devuelve las parcelas cuyo `stored` ha cambiado: guardarlas es cosa de quien llama.
         """
         # Lo primero: cerrar las obras vencidas. Un banco que terminó hace media hora tiene que
         # estar produciendo antes de que se cuente lo que ha producido.
         self.finish_works(now)
 
-        elapsed = Decimal(str(max(0.0, (now - self.last_tick_at).total_seconds())))
-        if elapsed < MIN_TICK_SECONDS:
-            # Leave the clock where it is so this interval is not lost, just deferred.
+        if not economia.elapsed_seconds(self, now):
             return []
-        self.last_tick_at = now
-
-        self.stipend = min(
-            settings.GAME_STIPEND_CAP,
-            self.stipend + settings.GAME_STIPEND_RATE * elapsed,
-        ).quantize(CENTS, rounding=ROUND_DOWN)
-
         if parcels is None:
             parcels = self.active_parcels()
-
-        touched = []
-
-        # ── la munición de las baterías ───────────────────────────────────
-        #
-        # Cuesta monedas por hora **mientras disparan**, y ése es el freno de la artillería: sin un
-        # coste variable, la jugada óptima sería bombardear todas las celdas de la frontera todo el
-        # rato. Con él hay que decidir cuál merece el gasto.
-        #
-        # Y si no se puede pagar, **callan**. Es el estado de fallo correcto: se ve en el mapa —el
-        # objetivo deja de ablandarse— y se arregla con dinero, que es lo que faltaba. Dejarlas
-        # disparando a crédito sería regalar el efecto.
-        firing = [
-            parcel for parcel in parcels
-            if parcel.blueprint.key == support.BATTERY and parcel.firing
-        ]
-        if firing:
-            bill = (support.BATTERY_AMMO_PER_HOUR * len(firing) * elapsed
-                    / Decimal('3600')).quantize(CENTS, rounding=ROUND_DOWN)
-            if bill > self.money:
-                self.money = ZERO
-                for parcel in firing:
-                    parcel.cease()
-                    parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
-            elif bill > ZERO:
-                self.money -= bill
-
-        # ── las cargas de demolición ──────────────────────────────────────
-        #
-        # El silo fabrica una cada `MAGAZINE_HOURS` y guarda unas pocas. Se acumula en `stored`,
-        # igual que las monedas de un banco, porque es lo mismo: una tasa que llena un depósito con
-        # tope. Es el único sitio del juego donde algo que no es dinero se guarda, y se puede
-        # porque una carga no es un recurso — es un objeto, y se gasta de uno en uno.
-        for parcel in parcels:
-            if parcel.blueprint.key != support.MAGAZINE:
-                continue
-            made = elapsed / (support.MAGAZINE_HOURS * Decimal('3600'))
-            stock = min(Decimal(support.MAGAZINE_STOCK), parcel.stored + made)
-            if stock != parcel.stored:
-                parcel.stored = stock.quantize(CENTS, rounding=ROUND_DOWN)
-                touched.append(parcel)
-
-        for parcel in parcels:
-            if parcel.blueprint.produces != Resource.MONEY:
-                continue
-            capacity = parcel.silo_capacity(parcels)
-            filled = min(
-                capacity,
-                parcel.stored + parcel.blueprint.rate_at(parcel.level) * elapsed,
-            ).quantize(CENTS, rounding=ROUND_DOWN)
-            if filled != parcel.stored:
-                parcel.stored = filled
-                touched.append(parcel)
+        touched, silenced = economia.advance(
+            self, parcels, now,
+            stipend_rate=settings.GAME_STIPEND_RATE,
+            stipend_cap=settings.GAME_STIPEND_CAP,
+        )
+        for parcel in silenced:
+            parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
         return touched
 
 
@@ -971,15 +782,14 @@ class Parcel(models.Model):
     @property
     def firing(self):
         """Si esta batería está disparando a algo ahora mismo."""
-        return (self.aimed_at is not None
-                and self.target_x is not None and self.target_y is not None)
+        return economia.firing(self)
 
     def aim(self, x, y, now):
         self.target_x, self.target_y, self.aimed_at = x, y, now
 
     def cease(self):
-        """Alto el fuego. Se pierde el ablandamiento acumulado, que es todo el coste de mover."""
-        self.target_x, self.target_y, self.aimed_at = None, None, None
+        """Alto el fuego. Ver `economia.cease`."""
+        economia.cease(self)
 
     def suppression(self, now=None):
         """Cuánta defensa le está quitando al objetivo, de 0 a `BATTERY_CEILING`."""
@@ -990,14 +800,8 @@ class Parcel(models.Model):
         return support.suppression(hours)
 
     def silo_capacity(self, parcels=()):
-        """Lo que le cabe en el silo, contando el almacén que tenga al lado.
-
-        Solo los bancos tienen silo: en todo lo demás `base_capacity` es cero y esto devuelve cero
-        sin necesidad de saber de qué edificio se trata.
-        """
-        if self.blueprint_id is None or self.level < 1:
-            return ZERO
-        return self.blueprint.capacity_at(self.level) * support.capacity_factor(self, parcels)
+        """Lo que le cabe en el silo. Ver `economia.silo_capacity`."""
+        return economia.silo_capacity(self, parcels)
 
     def rush_price(self, now=None):
         """Lo que cuesta terminar la obra ahora mismo, en monedas.
