@@ -322,6 +322,13 @@ function Report({ work, briefing, busy, onOpen, owned, fronts, cap, short = [], 
         />
       </div>
 
+      {Number(briefing?.chest ?? 0) > 0 && (
+        <p className="note">
+          <strong>Aquí hay un cofre.</strong> Se abre al terminar la obra y trae{' '}
+          {formatAmount(briefing.chest)} monedas además del botín.
+        </p>
+      )}
+
       {briefing?.guarded && (
         <div className="alarm">
           <strong>Aquí hay algo enterrado, y lo guardan.</strong> El nido está crecido: esta celda

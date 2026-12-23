@@ -28,14 +28,9 @@
       out.textContent = `pulsado: ${target.className} · ${target.disabled ? 'APAGADO' : 'vivo'}\n`
       target.click()
       setTimeout(() => {
-        // Los dos buzones del arnés: la brigada apunta en `__assign` y el taller y la arena en
-        // `__forge`. Se imprimen los dos porque lo que hay que comprobar es **que algo llegó**, y
-        // saber en cuál de los dos cae es justo lo que la prueba no debería tener que saber.
+        // El buzón del arnés: la brigada apunta en `__assign`.
         const win = frame.contentWindow
-        out.textContent += 'pidió: ' + JSON.stringify({
-          assign: win.__assign ?? null,
-          forge: win.__forge ?? null,
-        })
+        out.textContent += 'pidió: ' + JSON.stringify({ assign: win.__assign ?? null })
       }, 200)
     }, 900)
   })
