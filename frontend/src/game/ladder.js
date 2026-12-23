@@ -4,7 +4,7 @@
  * El servidor manda los hitos como datos crudos — `{'5': {'slots': 2}}` — porque es lo que la
  * simulación de balance necesita leer y escribir. Aquí se traducen, y se traducen **una sola vez
  * para toda la interfaz**: la ficha del parque, el anuncio de un chasis nuevo y lo que venga
- * después tienen que llamar «dos autómatas en el asedio» a lo mismo, o el jugador acaba creyendo
+ * después tienen que llamar «dos autómatas fuera a la vez» a lo mismo, o el jugador acaba creyendo
  * que son dos cosas distintas.
  *
  * Algunas ganancias significan cosas distintas según el chasis. `cadence` en una Oruga es cada
@@ -27,7 +27,7 @@ export function milestoneLabel(key, value, role = 'shooter') {
   const n = Number(value)
   switch (key) {
     case 'slots':
-      return `${n} autómatas a la vez en el asedio`
+      return `${n} autómatas fuera a la vez`
     case 'targets':
       return `Ataca a ${n} bichos de golpe`
     case 'reach':

@@ -5,9 +5,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import arena
-from . import bichos
 from . import operations
-from . import siege as siege_engine
 from . import support
 from . import terrain
 from .models import CENTS, RATE, BuildingKind, Operation, Resource
@@ -309,9 +307,6 @@ def serialize_soldier_type(soldier_type):
         'role': soldier_type.role,
         'cadence': soldier_type.cadence,
         'splash': str(soldier_type.splash),
-        # Lo que cuesta plantarlo en un tablero. Va en la ficha de la tropa y en la de construir:
-        # es parte de lo que la unidad *es*, no un detalle del asedio.
-        'deploy_cost': str(soldier_type.deploy_cost),
         # La escalera de hitos, para que la ficha pueda enseñar **lo que viene**. Es la mitad de
         # la razón para subir un taller: un tramo de daño no se nota, «al nivel 5, dos autómatas»
         # sí, y sin verlo escrito el jugador no sabe que existe.
@@ -325,8 +320,7 @@ def serialize_soldier(soldier):
     `x` e `y` son los de su puesto, que es también su dirección: la bandeja de tropas los usa
     para decir quién es quién y el mapa para señalar su casilla.
 
-    Sin vida ni condición: un soldado es una torreta que se coloca y vuelve entera. Lo único
-    que se puede perder en un asedio es el control del terreno.
+    Sin vida ni condición: una máquina sale a la obra y vuelve entera.
     """
     abilities = soldier.abilities
     return {
@@ -344,13 +338,10 @@ def serialize_soldier(soldier):
         'cadence': int(abilities['cadence']),
         'splash': str(abilities['splash']),
         'targets': int(abilities['targets']),
-        'deploy_cost': str(soldier.soldier_type.deploy_cost),
         # Cuántas copias suyas caben fuera y cuántas hay ya fuera. Con talleres únicos esto es el
         # tamaño del ejército, así que es lo primero que la ficha tiene que decir.
         #
-        # `out` cuenta **las dos formas de estar fuera de casa**: plantada en un tablero de asedio o
-        # trabajando en una obra de conquista. Los dos modelos gastan la misma cosa —las plazas del
-        # taller— y la ficha tiene que decir si queda alguna, no de qué modo se gastó la anterior.
+        # `out` son las que están trabajando en una obra de conquista.
         'slots': soldier.slots,
         # Y **cuántas de esas plazas son de cochera**, porque el jugador tiene que poder auditarlo:
         # una cochera solo cuenta si está pegada al taller, y sin esta cifra la regla es invisible —
@@ -459,9 +450,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         'xp_into': into,
         # Cero significa «al tope»: la barra se pinta llena y no hay que inventar un infinito.
         'xp_next': needed,
-        # Con cuánto empezaría un asedio ahora mismo. Es la recompensa visible de subir de nivel,
-        # así que se enseña fuera del asedio y no solo dentro.
-        'siege_funds': str(player.siege_funds()),
         # **Lo único que se guarda son monedas.** Energía, agua y comida ya no son existencias:
         # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
@@ -477,12 +465,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         # **Las cuadrillas.** Cuántas obras puede llevar a la vez y cuántas lleva. Es una cifra de
         # estado de la partida, del orden de las monedas: decide lo que se puede empezar ahora.
         'crews': support.crews(parcels),
-        # Cargas de demolición fabricadas y sin gastar. Van con el jugador y no con la parcela
-        # porque se gastan en el asedio, que es otra pantalla: lo que el mando necesita saber es
-        # cuántas hay, no de qué silo salen.
-        'charges': int(sum(
-            (parcel.stored for parcel in parcels
-             if parcel.blueprint.key == support.MAGAZINE), Decimal('0'))),
         'crews_busy': len(works),
         'buildings': len(parcels),
         'parcels_owned': owned,
@@ -499,33 +481,6 @@ def serialize_player(player, parcels=None, soldiers=None):
                 outcome=Operation.ACTIVE).select_related('parcel')
         ],
         'fronts': settings.GAME_OPERATION_FRONTS,
-    }
-
-
-def serialize_unit(unit):
-    """A soldier standing on the battle board, as the canvas draws it.
-
-    `soldier` is which man this is, so the tray can grey out the one already placed and the
-    board can hand him back to the right post.
-    """
-    return {
-        'id': unit.pk,
-        'soldier': unit.soldier_id,
-        # En número y no en texto: el cliente multiplica estas dos por el tamaño de casilla para
-        # dibujar, y un Decimal serializado como cadena le llegaría como «8.500» — que en
-        # JavaScript multiplica bien y **suma mal**, que es la clase de fallo que aparece un mes
-        # después en una posición desplazada.
-        'x': float(unit.x),
-        'y': float(unit.y),
-        'level': unit.soldier.level,
-        'type': unit.soldier_type.key,
-        'role': unit.soldier_type.role,
-        'icon': unit.soldier_type.icon,
-        'power': str(unit.soldier.power()),
-        'reach': str(unit.soldier_type.reach),
-        # Desde qué tick de la oleada en curso está en el tablero. El canvas no lo dibuja antes:
-        # un refuerzo que entró en el tick 40 no puede aparecer disparando desde el 0.
-        'since': unit.since,
     }
 
 
@@ -622,88 +577,19 @@ def serialize_operation(operation, now=None):
     }
 
 
-def serialize_siege(siege):
-    """A siege as the battle screen needs it: the arena, the board state, what is next.
-
-    The frames of a wave are *not* in here - those come back from /sieges/wave/ once, to be
-    played out. This is the standing state, safe to re-fetch on a page load.
-    """
-    if siege is None:
-        return None
-
-    units = list(siege.units.select_related('soldier__parcel__blueprint__soldier_type'))
-    upcoming = siege.next_wave()
-
-    return {
-        'id': siege.pk,
-        'x': siege.parcel.x,
-        'y': siege.parcel.y,
-        'ring': siege.parcel.ring,
-        'board': siege.board,
-        'wave': siege.wave,
-        'total_waves': siege.total_waves,
-        'control': str(siege.control),
-        # El dinero de este asedio: lo que queda para plantar. Muere con el asedio.
-        'budget': str(siege.budget),
-        'hold_at': str(settings.GAME_SIEGE_HOLD),
-        'holding': siege.held,
-        'outcome': siege.outcome,
-        # El tope del terreno: con un búnker son 125 y no 100, así que la barra de la arena tiene
-        # que escalar con esto y no con la constante de la configuración.
-        'ceiling': str(siege.ceiling),
-        # Si la carga de este asedio está gastada. Una por asedio, así que es un sí o un no.
-        'charge_used': siege.charges_used >= 1,
-        # Las alambradas puestas para la oleada que viene, y lo que cuesta cada una. El precio
-        # viaja con el asedio y no cableado en el cliente: es el mismo dato que se va a cobrar.
-        'wires': [list(wire) for wire in siege.wires],
-        'wire_cost': str(support.WIRE_COST),
-        'active': siege.active,
-        'force': siege_engine.force_summary(siege.waves),
-        'next_wave': [
-            {
-                'id': enemy['id'],
-                'caste': enemy.get('caste', 'milicia'),
-                'health': enemy['health'],
-                'entry': enemy['entry'],
-                'delay': enemy['delay'],
-            }
-            for enemy in (upcoming or [])
-        ],
-        'units': [serialize_unit(unit) for unit in units],
-    }
-
-
-def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=None,
-                       colony=None):
-    """What the player sees before committing: the arena, and what is coming across it.
-
-    No projected outcome, on purpose. A tower defence cannot honestly promise a result
-    before the placement exists - what it can do is show the ground and the force, which is
-    what a plan is made from.
-    """
-    if soldiers is None:
-        soldiers = player.soldiers()
-
+def serialize_briefing(parcel, player, now=None, colony=None):
+    """Lo que se ve antes de abrir una obra en una celda: cuánto cuesta, qué pide y qué paga."""
     moment = now or timezone.now()
-    # El informe tiene que enseñar **la pelea que se va a jugar**, así que pregunta lo mismo que
-    # `start_siege`: si la celda esconde algo, el tablero es La Bóveda y la guarnición, la Guardia.
-    # Un informe que dibujara La Serpiente y luego pusiera al jugador en la Bóveda sería la peor
-    # clase de sorpresa — la que invalida el plan que acababa de hacer.
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
-    board = siege_engine.build_board(parcel.x, parcel.y, guarded)
-    # **Ablandada, si hay un cañón encima.** El informe tiene que decir la verdad de la pelea que se
-    # va a jugar, y la que se va a jugar es contra esta cifra: `start_siege` planifica la oleada con
-    # el mismo número. Un informe que enseñara la defensa a pelo mentiría justo cuando el jugador
-    # está decidiendo si el bombardeo ya ha durado bastante.
+    # **Ablandada, si hay un cañón encima**: la obra se abre contra esta misma cifra, y un informe
+    # que enseñara la defensa a pelo mentiría justo cuando el jugador está decidiendo si el
+    # bombardeo ya ha durado bastante.
     if colony is None:
         colony = player.active_parcels()
     softening = support.suppression_on(colony, parcel.x, parcel.y, moment)
     defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
-    waves = siege_engine.plan_waves(
-        defence, parcel.ring, board['entries'], parcel.x, parcel.y, guarded)
-    roster = bichos.pick_roster(parcel.x, parcel.y, parcel.ring, guarded)
-    # El trabajo que va a costar y las fases que tiene esta celda: las dos cifras del informe del
-    # modo obra, y las dos dependen de la colonia (la prisa) y del anillo (las fases).
+    # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
+    # (la prisa) y del anillo (las fases).
     work = (operations.work_total(defence)
             / operations.haste(colony, player.parcels.count())).quantize(CENTS)
     phases = operations.phases_for(parcel.x, parcel.y, guarded)
@@ -719,48 +605,15 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
         'softened': str(softening),
         # What the cell pays out if it falls. Shown before committing, because that is what
         # makes "which cell next" a decision rather than a formality: harder ground is
-        # worth more, and it is the same number whether you take it in one siege or three.
+        # worth more.
         'loot': str(parcel.loot()),
         # Si es un nido de jefe, y qué suelta de más. El premio está sin decidir y el gancho
         # devuelve None: ver terrain.boss_reward. Viaja ya para que el panel no tenga que
         # cambiar de forma el día que exista.
         'boss': parcel.is_boss,
-        # Si la defiende un jefe, para que el informe pueda decirlo antes de entrar. Es la
-        # información que más cambia la decisión: la misma cifra de dificultad se paga muy distinto
-        # en La Bóveda contra una reina.
+        # Si la celda esconde algo.
         'guarded': guarded,
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
-        'board': board,
-        # **Contra quién se pelea, con su nombre y su aviso.**
-        #
-        # Esto faltaba, y era el agujero que hacía injustas las cerraduras: desde que hay
-        # guarniciones que piden una herramienta concreta —el Velo pide un Zumbador o algo que no
-        # apunte, La Coraza pide estallidos— el informe tiene que decirlo *antes* de entrar. Un
-        # rasgo que se descubre a mitad de la primera oleada no es una decisión, es una emboscada.
-        #
-        # El texto lo escribe el servidor y no el cliente a propósito: la nota vive al lado de la
-        # bolsa de castas que describe, en `bichos.ROSTERS`, así que cambiar una guarnición cambia
-        # su aviso en el mismo sitio. Un diccionario de avisos en el navegador es un segundo sitio
-        # donde la verdad puede quedarse vieja.
-        'roster': {
-            'key': roster['key'],
-            'name': roster['name'],
-            'note': roster['note'],
-            # Los rasgos que trae de verdad esta pelea, en el orden en el que aparecen. Sale de las
-            # oleadas y no de la guarnición porque una bolsa mixta puede traer castas con rasgo y
-            # sin él, y lo que el aviso tiene que nombrar es lo que va a salir.
-            'traits': list(dict.fromkeys(
-                trait for wave in waves for enemy in wave for trait in enemy.get('traits', ())
-            )),
-        },
-        'force': siege_engine.force_summary(waves),
-        'total_waves': len(waves),
-        # **Lo que cuesta como obra**, para el otro modelo de conquista. Va en el mismo informe y no
-        # en uno propio a propósito: es la misma celda, y las dos lecturas —contra quién se pelea y
-        # cuánto trabajo cuesta— salen de los mismos rasgos. Ver `operations.py`.
-        #
-        # Viaja también en modo asedio, y no molesta: son cuatro líneas de JSON y evita que el
-        # cliente tenga dos formas distintas de pedir el informe de una celda según el modo.
         'work': {
             # **Con la prisa de la apertura ya puesta**, que es la misma que se le congelará a la
             # obra al abrirla. Sin dividirla aquí, el informe prometía cinco minutos para una celda
@@ -791,23 +644,7 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
                 for setback in operations.setbacks(parcel.x, parcel.y, guarded)
             ],
         },
-        # **Cuántas máquinas se pueden plantar, no cuántos talleres hay.** Con talleres únicos son
-        # dos cifras distintas: seis talleres de nivel 1 dan seis máquinas y dos de nivel 15 dan
-        # seis también, y lo que decide un asedio es lo segundo.
-        'soldiers': sum(soldier.slots for soldier in soldiers),
-        # Daño por tick de todo lo que cabe en un tablero. Lo que de verdad decide un asedio es
-        # dónde se ponen, pero esta es la única cifra que dice si el ejército ha crecido - y con
-        # la escalera de hitos crece de dos formas a la vez: cada máquina pega más y caben más.
-        'power': str(sum((soldier.power() * soldier.slots for soldier in soldiers), Decimal('0'))
-                     .quantize(Decimal('0.1'))),
-        'hold_at': str(settings.GAME_SIEGE_HOLD),
-        # Whether this cell touches the city's wall. Only the frontier can be attacked, so
+        # Whether this cell touches the city's wall. Only the frontier can be taken, so
         # the panel has to be able to say why the button is not there.
         'adjacent': player.touches_colony(parcel.x, parcel.y),
-        # A player can only be besieging one cell at a time, so the panel needs to know
-        # whether this one is blocked before offering the button.
-        'siege_elsewhere': (
-            None if active_siege is None
-            else {'x': active_siege.parcel.x, 'y': active_siege.parcel.y}
-        ),
     }

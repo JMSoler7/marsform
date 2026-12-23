@@ -1,10 +1,7 @@
-"""Invariants of the opening, and of a siege's last wave.
+"""Los invariantes de la apertura y las reglas del juego.
 
-The opening is the fragile part: a colony lands with one soldier and nothing else, and
-everything it can ever do has to be reachable from there. So most of what follows plays
-the first few minutes out against the real siege engine rather than asserting on numbers -
-if the raso, the board or the cell defences drift apart, the game stops having a first
-move and these fail.
+La apertura es la parte frágil: una colonia aterriza con un autómata y nada más, y todo lo que
+pueda llegar a hacer tiene que alcanzarse desde ahí.
 """
 
 import json
@@ -20,21 +17,20 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import arena
-from . import balance
-from . import boards
 from . import operations
 from . import levels
 from . import support
 from . import brigade
 from . import runway
 from . import terrain
-from . import siege as engine
+from . import bichos
 from . import bootstrap
+from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player,
-    Resource, Robot, Siege, Soldier, SoldierType,
+    Resource, Robot, Soldier, SoldierType,
 )
 
 # Los edificios que hacen que una colonia se sostenga sola: tomar el terreno para ellos es lo
@@ -42,6 +38,22 @@ from .models import (
 # existían; con la escalera de los componentes son **dos**, y la fábrica de piezas es lo primero
 # que se construye ya jugando. Ver `operations.CHAIN`.
 ECONOMY = ('solar', 'banco')
+
+
+def ring_sample(ring, samples=6):
+    """Unas cuantas celdas de un anillo, repartidas.
+
+    Un anillo no es uniforme —cada celda tiene su propio multiplicador—, así que medir una sola
+    celda mide su suerte.
+    """
+    cells = [
+        (dx, dy)
+        for dx in range(-ring, ring + 1)
+        for dy in range(-ring, ring + 1)
+        if max(abs(dx), abs(dy)) == ring
+    ]
+    step = max(1, (8 * ring) // samples)
+    return cells[::step][:samples]
 
 
 class OpeningTests(TestCase):
@@ -148,36 +160,17 @@ class PromotionTests(TestCase):
         self.assertEqual(self.soldier.level, 5)
 
 
-@override_settings(GAME_CONQUEST_MODE='siege')
 class ColonyTests(TestCase):
-    """Shared plumbing: a landed colony, an authenticated client, and a siege it can win.
+    """La fontanería común: una colonia recién aterrizada y un cliente autenticado."""
 
-    **En modo asedio, y a propósito.** El juego se conquista con obras — ver `GAME_CONQUEST_MODE` y
-    `operations.py` — así que `sieges/start/` contesta 409 salvo que se pida el otro modo. Y estas
-    pruebas, con las de todas sus subclases, son justo lo que hace que el interruptor signifique
-    algo: cubren el tower defence entero, siguen en verde, y son la garantía de que recuperarlo es
-    cambiar una variable de entorno y no arqueología. Lo que cubre el modo por omisión es
-    `OperationTests`.
-    """
-
-    username = 'besieger'
+    username = 'colona'
 
     def setUp(self):
-        user = User.objects.create_user(username=self.username, password='besieger123')
+        user = User.objects.create_user(username=self.username, password='colona123')
         self.player = Player.objects.create(user=user)
         bootstrap_colony(self.player)
         token = RefreshToken.for_user(user).access_token
         self.client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token}'
-
-    def at(self, cell):
-        """El **centro** de una casilla, que es lo que la API espera desde la colocación libre.
-
-        Las posiciones de los autómatas son puntos, no casillas: la casilla (i, j) ocupa [i, i+1) y
-        su centro es (i+½, j+½). Mandar el par entero mandaba la esquina, que cae media casilla más
-        cerca del camino — y con eso el servidor rechazaba con razón la mitad de las colocaciones que
-        estas pruebas dan por buenas.
-        """
-        return {'x': cell[0] + 0.5, 'y': cell[1] + 0.5}
 
     def post(self, path, **data):
         response = self.client.post(
@@ -187,74 +180,8 @@ class ColonyTests(TestCase):
     def get(self, path):
         return self.client.get(f'/api/marsform/{path}').json()
 
-    def safe_spot(self, board, reach=3):
-        """The placement the board teaches: out of the attackers' swing, watching as much
-        of their route as anywhere safe can."""
-        route = {tuple(cell) for cell in board['route']}
-        beaten = set(route)
-        for x, y in route:
-            beaten.update(engine.neighbours(x, y, board['width'], board['height']))
-        covered, x, y = max(
-            (sum(1 for cell in route if engine.chebyshev(x, y, *cell) <= reach), x, y)
-            for x in range(board['width']) for y in range(board['height'])
-            if (x, y) not in beaten and [x, y] not in board['rubble']
-        )
-        self.assertGreater(covered, 0, 'no safe cell watches the route at all')
-        return x, y
-
-    def play_out(self, siege, reinforce=False):
-        """Jugar oleadas hasta que el asedio se cierre, y contestar con la última respuesta.
-
-        Cada oleada se **liquida** después, que es lo que hace un cliente cuando la grabación
-        termina de verse: el desenlace de una oleada no se aplica al resolverla, porque hasta que
-        la grabación acaba todavía puede entrar un refuerzo en caliente y cambiarlo.
-
-        Con `reinforce`, gasta entre oleadas lo que la propia oleada haya pagado, que es como se
-        juega un asedio ahora: se empieza con lo que da el presupuesto y las bajas financian el
-        resto.
-        """
-        data = None
-        for _ in range(siege.total_waves):
-            data = self.post('sieges/wave/')
-            settled = self.post('sieges/settle/')
-            data['siege'] = settled['siege']
-            if settled.get('loot') is not None:
-                data['wave'] = {**(data.get('wave') or {}), 'loot': settled['loot']}
-            if not settled['siege']['active']:
-                break
-            if reinforce:
-                self.deploy_all(Siege.objects.get(pk=siege.pk))
-        return data
-
-    def deploy_all(self, siege):
-        """Plantar todo lo que quepa en el presupuesto, donde el tablero dice.
-
-        **Todas las plazas de cada taller**, no una por taller: un taller de nivel 5 pone dos
-        máquinas, y un arnés que solo pusiera una mediría un ejército que el jugador no tiene.
-
-        Devuelve cuántas han entrado. Las que no caben no son un error del test: el presupuesto es
-        justo lo que decide a quién te llevas, así que «lo que quepa» es la jugada.
-        """
-        taken = {(unit.x, unit.y) for unit in siege.units.all()}
-        placed = 0
-        for soldier in self.player.soldiers():
-            for _ in range(soldier.slots - soldier.deployed_count):
-                spot = next(
-                    (cell for cell in self.spread(siege.board, soldier.abilities['reach'])
-                     if cell not in taken),
-                    None,
-                )
-                if spot is None:
-                    break
-                answer = self.post('sieges/deploy/', soldier=soldier.pk, **self.at(spot))
-                if 'error' in answer:
-                    break
-                taken.add(spot)
-                placed += 1
-        return placed
-
     def grant_parcel(self):
-        """Una parcela vacía más, tomada sin jugar el asedio.
+        """Una parcela vacía más, tomada sin jugar la obra.
 
         La colonia de salida tiene **una** parcela y en ella el puesto del primer soldado, así
         que un test que necesite sitio para construir tendría que conquistar primero - y no está
@@ -301,7 +228,7 @@ class ColonyTests(TestCase):
         Hace falta desde que la grúa, la vigía y el recolector **no se pueden construir**: están
         enterrados por el mapa. Conseguirlos de verdad es tomar su celda —eso se prueba en
         `BuriedBuildingTests`— y una prueba que solo necesita el *efecto* del edificio no tiene por
-        qué jugar un asedio para llegar a él.
+        qué jugar una obra para llegar a él.
         """
         parcel = self.grant_parcel()
         parcel.blueprint = BuildingBlueprint.objects.get(key=key)
@@ -445,30 +372,21 @@ class ColonyTests(TestCase):
                 return x, y
         raise AssertionError('no hay ninguna arena en los primeros anillos')
 
-    def conquer_one(self):
-        """Take the next frontier cell with the whole army, placed where the board says.
+    def take_cell(self, x, y):
+        """La celda (x, y) pasa a ser de la colonia, sin jugar la obra. Devuelve la parcela.
 
-        Answers with the siege's outcome. Everybody who can march does: the army is people
-        now, so this is what a player does too - drag every free soldier onto the board.
+        Entra por `views._take_cell`, que es por donde pagan las obras y las arenas: botín,
+        experiencia y lo que hubiera enterrado.
         """
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.deploy_all(siege)
-        return self.play_out(siege, reinforce=True)['siege']['outcome']
+        parcel = Parcel.objects.get_or_create(game=self.player, x=x, y=y)[0]
+        self.player.refresh_from_db()
+        views._take_cell(parcel, self.player, timezone.now())
+        parcel.save()
+        return parcel
 
-    def spread(self, board, reach=3):
-        """Safe cells, best cover first - so a second soldier stands somewhere sensible."""
-        route = {tuple(cell) for cell in board['route']}
-        beaten = set(route)
-        for x, y in route:
-            beaten.update(engine.neighbours(x, y, board['width'], board['height']))
-        candidates = [
-            (sum(1 for cell in route if engine.chebyshev(x, y, *cell) <= reach), x, y)
-            for x in range(board['width']) for y in range(board['height'])
-            if (x, y) not in beaten and [x, y] not in board['rubble']
-        ]
-        return [(x, y) for covered, x, y in sorted(candidates, reverse=True) if covered > 0]
+    def conquer_one(self):
+        """Tomar la siguiente celda de la frontera. Devuelve la parcela."""
+        return self.take_cell(*self.frontier_cell())
 
     def wait(self, seconds):
         """Let the colony run for `seconds` without playing them out in real time.
@@ -481,7 +399,7 @@ class ColonyTests(TestCase):
         self.player.refresh_from_db()
 
     def patch_up(self):
-        """No queda nada que reponer entre asedios: los soldados vuelven enteros.
+        """No queda nada que reponer entre conquistas: los autómatas vuelven enteros.
 
         Se conserva como no-op a propósito. Las pruebas de apertura conquistan celda tras
         celda y llamaban a esto entre una y otra; que siga existiendo deja claro en el
@@ -492,7 +410,7 @@ class ColonyTests(TestCase):
         """Put `key` on an empty cell of the colony, and say whether it went up.
 
         Y **se da la obra por terminada**, porque casi ninguna de estas pruebas va del reloj: van
-        de la economía, del asedio o de la escalera de los talleres, y esperar una hora simulada en
+        de la economía, de la conquista o de la escalera de los talleres, y esperar una hora simulada en
         cada una solo añadiría ruido. Las que sí van del reloj — cuadrillas, cancelar, apurar —
         están en `WorksTests` y no usan este ayudante.
         """
@@ -533,223 +451,12 @@ class ColonyTests(TestCase):
         self.player.finish_works(now)
 
 
-class LastWaveTests(ColonyTests):
-    """The wave that ends a siege still has to be playable."""
-
-    def test_the_deciding_wave_carries_the_soldiers_that_fought_it(self):
-        home = self.player.parcels.first()
-        self.post('sieges/start/', x=home.x + 1, y=home.y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        spot = self.safe_spot(siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        data = self.play_out(siege)
-
-        # Ending a siege sends every soldier home, so the standing state has nobody on the
-        # board - while this response is a recording of them fighting.
-        self.assertFalse(data['siege']['active'])
-        self.assertEqual(data['siege']['units'], [])
-        self.assertTrue(data['wave']['frames'])
-        self.assertEqual(len(data['wave']['units']), 1)
-        unit = data['wave']['units'][0]
-        self.assertEqual((unit['x'], unit['y']), (spot[0] + 0.5, spot[1] + 0.5))
-        # The ids in the log are the roster's, or the animation cannot match a shot to a
-        # shooter or a health bar to a soldier.
-        shooters = {shot[0] for frame in data['wave']['frames'] for shot in frame['shots']}
-        self.assertTrue(shooters)
-        self.assertLessEqual(shooters, {unit['id']})
-
-
-class DeploymentTests(ColonyTests):
-    """Poner y quitar soldados del tablero.
-
-    Sin vida no hay traspaso de nada: desplegar es ocupar una casilla y retirarse es dejarla.
-    Lo que sí hay son reglas sobre *dónde*.
-    """
-
-    def setUp(self):
-        super().setUp()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-
-    def test_deploying_puts_him_on_the_board_and_nothing_else(self):
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-
-        unit = self.siege.units.get()
-        self.assertEqual((float(unit.x), float(unit.y)), (spot[0] + 0.5, spot[1] + 0.5))
-        # **Una de sus dos plazas.** El Trípode sale con dos, así que plantar una lo pone en el
-        # frente sin dejarlo sin plazas: son las dos preguntas distintas que `at_front` y
-        # `deployed` contestan, y confundirlas era un bug de la mudanza.
-        self.assertTrue(unit.soldier.at_front)
-        self.assertEqual(unit.soldier.deployed_count, 1)
-        self.assertFalse(unit.soldier.deployed, 'le queda una plaza libre')
-
-    def test_recalling_takes_him_off(self):
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        self.post('sieges/recall/', **self.at(spot))
-
-        self.assertEqual(self.siege.units.count(), 0)
-        self.assertFalse(self.player.soldiers()[0].at_front)
-
-    def test_the_path_itself_cannot_be_occupied(self):
-        """La regla que hace del asedio un tower defence.
-
-        Un soldado en medio del camino sería un muro invulnerable - no tiene vida que
-        quitarle - así que el camino se cubre desde fuera, que es de lo que va el juego.
-        """
-        on_route = tuple(self.siege.board['route'][0])
-        answer = self.post('sieges/deploy/', type='raso', **self.at(on_route))
-
-        self.assertIn('error', answer)
-        self.assertEqual(self.siege.units.count(), 0)
-
-    def test_a_roller_may_be_deployed_onto_the_path(self):
-        """La excepción, extremo a extremo: por la API y con dinero de verdad.
-
-        La prueba de arriba garantiza que el tirador no puede; esta, que el rodillo sí. Van
-        juntas a propósito: son las dos mitades de la misma regla, y separarlas dejaría el
-        endpoint sin cubrir - la regla vive en `siege.placeable`, pero quién le pasa el rol vive
-        en `views.deploy_unit`.
-        """
-        soldier = self.grant_soldier(key='rodillo')
-        on_route = tuple(self.siege.board['route'][0])
-
-        answer = self.post('sieges/deploy/', soldier=soldier.pk, **self.at(on_route))
-
-        self.assertNotIn('error', answer)
-        self.assertEqual(self.siege.units.count(), 1)
-        unit = self.siege.units.first()
-        self.assertEqual((float(unit.x), float(unit.y)), (on_route[0] + 0.5, on_route[1] + 0.5))
-
-    def test_structures_and_the_beachhead_cannot_be_occupied(self):
-        for cell in (self.siege.board['rubble'][0], self.siege.board['centre']):
-            with self.subTest(cell=cell):
-                answer = self.post('sieges/deploy/', type='raso', **self.at(cell))
-                self.assertIn('error', answer)
-        self.assertEqual(self.siege.units.count(), 0)
-
-    def test_every_board_offers_a_legal_spot(self):
-        """La regla no puede dejar un tablero sin sitio donde plantarse."""
-        for archetype in boards.ARCHETYPES:
-            with self.subTest(archetype['key']):
-                board = boards.parse_template(archetype['rows'])
-                rubble = {tuple(c) for c in board['rubble']}
-                board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-                legal = [
-                    (x, y)
-                    for x in range(board['width'])
-                    for y in range(board['height'])
-                    if engine.placeable(board, x, y)
-                ]
-                self.assertGreater(len(legal), 8)
-
-
-class LootTests(ColonyTests):
-    """Taking a cell pays, and that is what gets the colony past the first few minutes."""
-
-    def test_winning_a_cell_pays_out_its_defence(self):
-        before = self.player.money
-        x, y = self.frontier_cell()
-        expected = Parcel(x=x, y=y).loot()
-
-        self.assertEqual(self.conquer_one(), Siege.WON)
-
-        self.player.refresh_from_db()
-        # Upkeep runs while the siege is played out, so the wallet is not exact - but the
-        # loot dwarfs a few seconds of a single soldier's rations.
-        self.assertGreater(expected, Decimal('0'))
-        self.assertAlmostEqual(self.player.money - before, expected, delta=Decimal('5'))
-
-    def test_a_siege_that_falls_short_pays_nothing(self):
-        """Otherwise throwing soldiers at a wall would be an income."""
-        before = self.player.money
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        # Deployed nowhere: every wave walks straight onto the beacon.
-        data = self.play_out(siege)
-
-        self.assertEqual(data['siege']['outcome'], Siege.LOST)
-        self.assertEqual(data['wave']['loot'], '0')
-        self.assertLessEqual(self.player.money, before)
-
-    def test_losing_on_purpose_does_not_soften_the_cell(self):
-        """The exploit the payout would otherwise open.
-
-        Every wave always plays out, so a siege with nobody on the board still ends with
-        all three "resolved". Credit that as damage and one deliberate loss drops any cell
-        to zero defence - free ground, and now free coins on top.
-        """
-        x, y = self.frontier_cell()
-        parcel = Parcel.objects.filter(x=x, y=y).first() or Parcel(x=x, y=y)
-        before = parcel.current_defence(timezone.now())
-
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.play_out(siege)
-
-        siege.refresh_from_db()
-        self.assertEqual(siege.damage_dealt(), Decimal('0'))
-        parcel = Parcel.objects.get(x=x, y=y)
-        self.assertAlmostEqual(
-            parcel.current_defence(timezone.now()), before, delta=Decimal('0.5'))
-
-    def test_a_real_fight_still_softens_the_cell(self):
-        """The other half of it: damage actually dealt has to stay on the ground."""
-        x, y = self.frontier_cell()
-        before = (Parcel.objects.filter(x=x, y=y).first() or Parcel(x=x, y=y)).max_defence()
-
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        spot = self.safe_spot(siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        # Abandoned after one wave, so the cell keeps that wave's dead and nothing else.
-        self.post('sieges/wave/')
-        self.post('sieges/abandon/')
-
-        siege.refresh_from_db()
-        self.assertGreater(siege.damage_dealt(), Decimal('0'))
-        self.assertLess(siege.damage_dealt(), Decimal('1'))
-        self.assertLess(Parcel.objects.get(x=x, y=y).current_defence(timezone.now()), before)
-
-    def test_grinding_a_cell_down_does_not_pay_twice(self):
-        """The payout is for the ground, not for the number of attempts it took."""
-        x, y = self.frontier_cell()
-        full = Parcel(x=x, y=y).loot()
-
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.play_out(siege)
-        self.patch_up()
-
-        before = self.player.money
-        self.assertEqual(self.conquer_one(), Siege.WON)
-        self.player.refresh_from_db()
-        self.assertAlmostEqual(self.player.money - before, full, delta=Decimal('5'))
-
-
 class ViableOpeningTests(ColonyTests):
     """Can a colony that lands with one soldier actually get going?
 
     This is the question the whole design turns on, so it is answered by playing it rather
-    than by arithmetic: one raso, the real boards, the real cell defences, the real prices.
+    than by arithmetic: one raso, the real cell defences, the real prices.
     """
-
-    def test_one_soldier_takes_the_cells_a_sustainable_colony_needs(self):
-        """Cinco celdas es el objetivo: su propio taller más una placa, un banco y la fábrica
-        de piezas es lo que hace que la colonia se sostenga, y la quinta es sitio donde poner
-        lo siguiente. Así que un solo Trípode tiene que poder quitarle cuatro celdas a la
-        frontera — en la colocación que el tablero enseña, no en una perfecta.
-        """
-        taken = 0
-        for _ in range(4):
-            taken += self.conquer_one() == Siege.WON
-            self.patch_up()
-
-        self.assertEqual(taken, 4)
-        self.assertEqual(self.player.parcels.count(), 5)
 
     def test_the_ground_he_takes_pays_for_the_economy_he_needs(self):
         """Conquistar cuatro celdas tiene que dejar una colonia que pueda construir en ellas.
@@ -830,188 +537,12 @@ class ViableOpeningTests(ColonyTests):
         post.refresh_from_db()
         self.assertEqual(post.level, 5)
 
-        # La mitad que se abre: el hito del 5 pone una segunda máquina en el tablero.
+        # La mitad que se abre: el hito del 5 da una plaza más.
         soldier = self.player.soldiers()[0]
         # Tres, no dos: el Trípode ya sale con dos plazas, así que lo que el nivel 5 añade es la
         # tercera. Lo que esta prueba fija no es la cifra sino de **dónde** sale la máquina nueva:
         # de un nivel del taller y no de una segunda parcela, que es lo que se rechaza arriba.
         self.assertEqual(soldier.slots, 3)
-        self.assertEqual(self.conquer_one(), Siege.WON)
-
-    def test_promoting_the_first_soldier_is_worth_a_cell(self):
-        """The other half of the loop: a colony with no room to grow can grow upwards.
-
-        The frontier hardens ring by ring, so at some point the answer has to be a better
-        soldier rather than another one - this checks that a level actually buys that,
-        against the real engine and a cell the level 1 raso cannot take.
-        """
-        for _ in range(4):
-            self.conquer_one()
-            self.patch_up()
-
-        self.player.money = Decimal('5000')
-        self.player.save()
-
-        post = self.player.parcels.get(blueprint__key='raso')
-        with self.grant_power():
-            for _ in range(3):
-                self.upgrade(post)
-        post.refresh_from_db()
-        self.assertEqual(post.level, 4)
-
-        soldier = self.player.soldiers()[0]
-        self.assertEqual(soldier.level, 4)
-        # Que ha subido, no una cifra concreta. Aquí había un `> 4` que era el daño del nivel 4 con
-        # la curva de entonces, así que al separar la curva del daño de la del coste - para que los
-        # tramos de daño se noten, ver la migración 0019 - la prueba se cayó por medir el número en
-        # vez de la propiedad. Lo que esta prueba tiene que garantizar es que **subir compra una
-        # celda**, y eso lo dice la última línea.
-        self.assertGreater(soldier.power(), soldier.soldier_type.power)
-        self.assertEqual(self.conquer_one(), Siege.WON)
-
-
-class BoardDesignTests(TestCase):
-    """Los tres circuitos hacen lo que su diseño dice.
-
-    Un tablero dibujado a mano puede estar mal dibujado, y el fallo no se ve leyendo la
-    plantilla: una roca de más deja una entrada sin camino, una de menos abre un atajo que se
-    come el circuito entero. Estas comprobaciones son lo que convierte tres cadenas de texto
-    en tres diseños en los que se puede confiar.
-    """
-
-    def board(self, key):
-        rows = next(a['rows'] for a in boards.ARCHETYPES if a['key'] == key)
-        board = boards.parse_template(rows)
-        rubble = {tuple(cell) for cell in board['rubble']}
-        board['route'] = sorted([list(c) for c in engine.walked_cells(board, rubble)])
-        return board
-
-    def open_cells(self, board):
-        rubble = {tuple(c) for c in board['rubble']}
-        return {
-            (x, y)
-            for x in range(board['width'])
-            for y in range(board['height'])
-            if (x, y) not in rubble
-        }
-
-    def safe_cells(self, board):
-        """Dónde se puede plantar un soldado sin que le toquen nunca.
-
-        Los atacantes golpean a distancia 1, así que «seguro» es estar a 2 o más de toda
-        casilla de la ruta. Es la métrica que define el carácter de cada arena, y por eso se
-        mide aquí en vez de confiar en que la plantilla «se ve bien».
-        """
-        route = [tuple(c) for c in board['route']]
-        centre = tuple(board['centre'])
-        safe = set()
-        for cell in self.open_cells(board):
-            if cell == centre or cell in route:
-                continue
-            if all(max(abs(cell[0] - rx), abs(cell[1] - ry)) >= 2 for rx, ry in route):
-                safe.add(cell)
-        return safe
-
-    def covering(self, board, cell, reach=3):
-        """Cuántas casillas de la ruta cubre un soldado plantado aquí."""
-        return sum(
-            1 for rx, ry in (tuple(c) for c in board['route'])
-            if max(abs(cell[0] - rx), abs(cell[1] - ry)) <= reach
-        )
-
-    def test_every_entry_can_reach_the_objective(self):
-        for archetype in boards.ARCHETYPES:
-            with self.subTest(archetype['key']):
-                board = self.board(archetype['key'])
-                rubble = {tuple(c) for c in board['rubble']}
-                field = engine.distance_field(board, rubble)
-                for entry in board['entries']:
-                    self.assertIn(
-                        tuple(entry), field,
-                        f"la entrada {entry} de {archetype['key']} no llega al objetivo",
-                    )
-
-    def test_every_board_has_somewhere_safe_to_stand(self):
-        # Un tablero sin ni un hueco seguro no es difícil, es otro juego: los atacantes se
-        # paran a pegarse con los soldados y nunca llegan al objetivo.
-        for archetype in boards.ARCHETYPES:
-            with self.subTest(archetype['key']):
-                self.assertGreaterEqual(len(self.safe_cells(self.board(archetype['key']))), 4)
-
-    def test_the_three_circuits_are_different_lengths(self):
-        """La Serpiente es larga, las Pinzas medias y el Desfiladero corto.
-
-        La longitud de la ruta *es* la ventana para hacer daño, así que si las tres se
-        parecieran, los tres tableros se jugarían igual - que es exactamente el problema que
-        tenía el generador aleatorio.
-        """
-        lengths = {k: len(self.board(k)['route']) for k in ('serpiente', 'pinzas', 'desfiladero')}
-        self.assertGreater(lengths['serpiente'], lengths['pinzas'])
-        self.assertGreater(lengths['pinzas'], lengths['desfiladero'])
-        self.assertGreaterEqual(lengths['serpiente'], 28)
-        self.assertLessEqual(lengths['desfiladero'], 16)
-
-    def test_serpiente_pays_for_standing_between_two_folds(self):
-        """Su lección: el camino se dobla, así que un hueco cubre dos tramos."""
-        board = self.board('serpiente')
-        best = max(self.covering(board, cell) for cell in self.safe_cells(board))
-        # Dos tramos dentro del alcance son cinco casillas cada uno; con seis ya está
-        # cubriendo más de un pliegue.
-        self.assertGreaterEqual(best, 6)
-
-    def test_pinzas_opens_two_separate_fronts(self):
-        """Sus dos arcos solo se juntan en la plaza, así que no se cubren desde un sitio."""
-        board = self.board('pinzas')
-        self.assertEqual(len(board['entries']), 2)
-        rubble = {tuple(c) for c in board['rubble']}
-        field = engine.distance_field(board, rubble)
-
-        paths = []
-        for entry in board['entries']:
-            x, y = entry
-            walked = [(x, y)]
-            for _ in range(board['width'] * board['height']):
-                step = engine._downhill(x, y, board['width'], board['height'], field, rubble)
-                if step is None:
-                    break
-                x, y = step
-                walked.append((x, y))
-            paths.append(set(walked))
-
-        shared = paths[0] & paths[1]
-        # Se tocan solo al final: si compartieran medio recorrido serían un frente y no dos.
-        self.assertLessEqual(len(shared), 2)
-        self.assertGreaterEqual(len(paths[0] - paths[1]), 6)
-        self.assertGreaterEqual(len(paths[1] - paths[0]), 6)
-
-    def test_desfiladero_has_sealed_alcoves_nobody_can_reach(self):
-        """Su lección: no hay línea de visión, así que detrás del muro se dispara gratis.
-
-        Las alcobas no están conectadas con el resto del tablero - ningún atacante puede
-        pisarlas - pero sí se puede colocar en ellas, porque colocar no requiere camino.
-        """
-        board = self.board('desfiladero')
-        rubble = {tuple(c) for c in board['rubble']}
-        field = engine.distance_field(board, rubble)
-        sealed = {cell for cell in self.open_cells(board) if cell not in field}
-
-        self.assertGreaterEqual(len(sealed), 4)
-        for cell in sealed:
-            self.assertIn(cell, self.safe_cells(board), f'{cell} está sellada pero no es segura')
-            self.assertGreaterEqual(
-                self.covering(board, cell), 3,
-                f'{cell} es segura pero no cubre nada, así que no sirve de puesto',
-            )
-
-    def test_a_cell_always_gets_the_same_arena(self):
-        first = engine.build_board(7, 3)
-        self.assertEqual(first['archetype'], engine.build_board(7, 3)['archetype'])
-        self.assertEqual(first['rubble'], engine.build_board(7, 3)['rubble'])
-
-    def test_the_three_arenas_all_get_used(self):
-        seen = {engine.build_board(x, y)['archetype']
-                for x in range(-6, 7) for y in range(-6, 7)}
-        self.assertEqual(seen, {'serpiente', 'pinzas', 'desfiladero'})
 
 
 class RelocationTests(ColonyTests):
@@ -1075,21 +606,6 @@ class RelocationTests(ColonyTests):
         # Y sigue habiendo exactamente un soldado: mudar no recluta ni despide.
         self.assertEqual(Soldier.objects.filter(parcel__owner=self.player).count(), 1)
 
-    def test_a_soldier_at_the_front_cannot_move_house(self):
-        source = self.player.parcels.get(soldier__isnull=False)
-        target = self.spare_parcel()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        spot = self.safe_spot(siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-
-        answer = self.relocate(source, target)
-
-        self.assertIn('error', answer)
-        source.refresh_from_db()
-        self.assertIsNotNone(source.blueprint)
-
     def test_it_refuses_a_destination_that_is_already_built(self):
         parcels = list(self.player.parcels.filter(blueprint__isnull=False))
         source = parcels[0]
@@ -1117,112 +633,7 @@ class RelocationTests(ColonyTests):
 
 
 class RoleTests(TestCase):
-    """Qué hace cada rol en el tablero.
-
-    Se prueba contra el simulador de verdad, no contra aritmética: lo que importa de una
-    criotorreta no es que ponga un campo `chill`, es que los bichos tarden más en cruzar, y eso
-    solo se ve jugando la oleada.
-    """
-
-    def board(self):
-        board = boards.parse_template(
-            next(a['rows'] for a in boards.ARCHETYPES if a['key'] == 'desfiladero'))
-        rubble = {tuple(c) for c in board['rubble']}
-        board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-        return board
-
-    def horde(self, count=6, health='40', at=None):
-        """Una oleada de bichos entrando por la brecha, en fila."""
-        return [
-            {'id': i, 'health': health, 'power': '1', 'speed': engine.ENEMY_SPEED,
-             'entry': 0, 'delay': i}
-            for i in range(count)
-        ]
-
-    def fighter(self, unit_id, x, y, role='shooter', power='4', reach=3, cadence=1, splash=0):
-        return {'id': unit_id, 'x': x, 'y': y, 'power': Decimal(power), 'reach': reach,
-                'role': role, 'cadence': cadence, 'splash': splash}
-
-    def test_a_freezer_deals_no_damage(self):
-        """Su valor es lo que deja matar a otros, así que no puede matar por su cuenta."""
-        board = self.board()
-        wave = self.horde()
-        result = engine.simulate_wave(
-            board, wave, [self.fighter(1, 8, 2, role='freezer', power='0')], Decimal('100'))
-
-        # Sobreviven los seis, y eso es exactamente el punto: una criogénica sola no cierra
-        # una oleada nunca. Su ficha es «multiplica a los demás», no «mata despacio».
-        self.assertEqual(result['survivors'], 6)
-        killed = {e for frame in result['frames'] for e in frame['killed']}
-        self.assertEqual(killed, set())
-
-    def test_a_freezer_slows_the_horde_down(self):
-        """La prueba que importa: con frío tardan más en llegar al objetivo."""
-        board = self.board()
-        # Un bicho solo, para medir el tiempo de tránsito sin ruido.
-        wave = [{'id': 0, 'health': '999', 'power': '1', 'speed': engine.ENEMY_SPEED,
-                 'entry': 0, 'delay': 0}]
-
-        def ticks_to_arrive(fighters):
-            result = engine.simulate_wave(board, wave, fighters, Decimal('100'))
-            # El primer tick en el que el control baja: es cuando ha pisado el objetivo.
-            for frame in result['frames']:
-                if Decimal(frame['control']) < Decimal('100'):
-                    return frame['t']
-            return None
-
-        free = ticks_to_arrive([])
-        # La criogénica se planta pegada al pasillo, donde alcanza casi todo el recorrido.
-        chilled = ticks_to_arrive([self.fighter(1, 8, 2, role='freezer', power='0', reach=4)])
-
-        self.assertIsNotNone(free)
-        self.assertIsNotNone(chilled)
-        self.assertGreater(chilled, free, 'el frío tiene que costarle ticks de más')
-
-    def test_the_chill_lingers_out_of_range(self):
-        """Sin estela, una criogénica solo serviría dentro de su cuadro y no habría dónde ponerla."""
-        self.assertGreater(engine.CHILL_TICKS, 1)
-        self.assertGreater(engine.CHILL_FACTOR, 1)
-
-    def test_a_mortar_hits_everything_in_its_blast(self):
-        board = self.board()
-        wave = self.horde(count=6, health='8')
-        result = engine.simulate_wave(
-            board, wave,
-            [self.fighter(1, 8, 2, role='mortar', power='9', reach=6, cadence=2, splash=1)],
-            Decimal('100'))
-
-        blasted = [frame for frame in result['frames'] if frame['blasts']]
-        self.assertTrue(blasted, 'el mortero tiene que haber disparado alguna vez')
-        killed = {e for frame in result['frames'] for e in frame['killed']}
-        # Nueve de daño contra ocho de vida: cada pepinazo se lleva a todo lo que pilla, así que
-        # una horda apretada cae en bloque y no de uno en uno.
-        self.assertGreaterEqual(len(killed), 4)
-
-    def test_a_mortar_respects_its_cadence(self):
-        board = self.board()
-        wave = self.horde(count=8, health='400')
-        result = engine.simulate_wave(
-            board, wave,
-            [self.fighter(1, 8, 2, role='mortar', power='1', reach=6, cadence=5, splash=1)],
-            Decimal('100'))
-
-        shooting = [frame['t'] for frame in result['frames'] if frame['blasts']]
-        self.assertTrue(shooting)
-        for tick in shooting:
-            self.assertEqual(tick % 5, 0, f'ha disparado en el tick {tick}, fuera de cadencia')
-
-    def test_the_mortar_is_deterministic(self):
-        """Mismo plan, mismo resultado. Un mortero al azar convertiría perder en mala suerte."""
-        board = self.board()
-        fighters = [self.fighter(1, 8, 2, role='mortar', power='5', reach=6, cadence=3, splash=1)]
-        first = engine.simulate_wave(board, self.horde(), list(fighters), Decimal('100'))
-        second = engine.simulate_wave(board, self.horde(), list(fighters), Decimal('100'))
-
-        self.assertEqual(
-            [f['blasts'] for f in first['frames']],
-            [f['blasts'] for f in second['frames']],
-        )
+    """Los chasis existen y se pueden construir."""
 
     def test_the_new_units_are_buildable(self):
         """Existen como blueprint y levantan su tipo, que es lo que las hace jugables."""
@@ -1237,159 +648,7 @@ class RoleTests(TestCase):
 
 
 class AutomataTests(TestCase):
-    """Los tres roles que trajo `docs/automatas.md`, medidos jugando la oleada.
-
-    Los tres tuvieron que apartarse de la propuesta del documento por la misma razón: **nada en
-    este tablero tiene puntos de vida**, así que un rol que dependa de recibir daño no cabe. El
-    explorador presta alcance, el rodillo pega a todo lo pegado y la remachadora recose el
-    control. Estas pruebas son la garantía de que hacen algo *distinto* y no solo de que el campo
-    `role` está puesto.
-    """
-
-    def board(self):
-        board = boards.parse_template(
-            next(a['rows'] for a in boards.ARCHETYPES if a['key'] == 'desfiladero'))
-        rubble = {tuple(c) for c in board['rubble']}
-        board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-        return board
-
-    def fighter(self, unit_id, x, y, role='shooter', power='4', reach=3, cadence=1, splash=0):
-        return {'id': unit_id, 'x': x, 'y': y, 'power': Decimal(power), 'reach': reach,
-                'role': role, 'cadence': cadence, 'splash': splash}
-
-    def horde(self, count=6, health='40'):
-        return [
-            {'id': i, 'health': health, 'power': '1', 'speed': engine.ENEMY_SPEED,
-             'entry': 0, 'delay': i}
-            for i in range(count)
-        ]
-
-    # ── el explorador ────────────────────────────────────────────────────────
-
-    def test_a_scout_deals_no_damage(self):
-        """No pega. Si pegara sería un tirador con vista, y no habría decisión que tomar."""
-        board = self.board()
-        result = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2, role='scout', power='0', reach=3)],
-            Decimal('100'))
-
-        self.assertEqual(result['survivors'], 6)
-        self.assertEqual({e for f in result['frames'] for e in f['killed']}, set())
-
-    def test_a_scout_lends_reach_to_a_shooter(self):
-        """La prueba que importa: un tirador que no llegaba, con explorador al lado, llega.
-
-        Se mide **matando bichos** y no leyendo el campo `reach`, porque lo que hay que garantizar
-        es que el alcance prestado se usa de verdad en el bucle de disparo.
-        """
-        board = self.board()
-        route = [tuple(c) for c in board['route']]
-        rubble = {tuple(c) for c in board['rubble']}
-
-        # Una casilla plantable a distancia exacta 3 del camino: fuera del alcance 2 de un
-        # tirador, dentro del 3 que le deja un explorador.
-        spot = next(
-            (x, y)
-            for x in range(board['width'])
-            for y in range(board['height'])
-            if engine.placeable(board, x, y)
-            and min(engine.chebyshev(x, y, rx, ry) for rx, ry in route) == 3
-        )
-        # El explorador, pegado al tirador para que lo cubra sin tocar el camino.
-        near = next(
-            (x, y)
-            for x in range(board['width'])
-            for y in range(board['height'])
-            if (x, y) != spot and engine.placeable(board, x, y)
-            and engine.chebyshev(x, y, *spot) <= 2
-            and (x, y) not in rubble
-        )
-
-        # El alcance va **explícito** y no por defecto: lo que esta prueba mide es que el
-        # explorador regale una casilla de radio, así que el tirador tiene que empezar sin llegar.
-        # A distancia 3 en línea recta, un radio de 2,5 no alcanza y 3,5 sí.
-        alone = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, *spot, power='40', reach=2.5)],
-            Decimal('100'))
-        helped = engine.simulate_wave(
-            board, self.horde(),
-            [self.fighter(1, *spot, power='40', reach=2.5),
-             self.fighter(2, *near, role='scout', power='0', reach=3)],
-            Decimal('100'))
-
-        killed_alone = len({e for f in alone['frames'] for e in f['killed']})
-        killed_helped = len({e for f in helped['frames'] for e in f['killed']})
-        self.assertEqual(killed_alone, 0, 'a distancia 3 el tirador solo no llega a nadie')
-        self.assertGreater(killed_helped, 0, 'con explorador tiene que llegar')
-
-    def test_two_scouts_do_not_stack(self):
-        """El bonus es uno, lo cubran uno o cuatro exploradores. Si apilara, la respuesta óptima
-        volvería a ser una sola: llevar exploradores y nada más."""
-        fighters = [
-            {'id': 1, 'x': 5, 'y': 3, 'power': '4', 'reach': 2, 'role': 'shooter'},
-            {'id': 2, 'x': 5, 'y': 4, 'power': '0', 'reach': 3, 'role': 'scout'},
-            {'id': 3, 'x': 6, 'y': 3, 'power': '0', 'reach': 3, 'role': 'scout'},
-        ]
-        prepared = [engine._fighter(f) for f in fighters]
-        engine._apply_spotters(prepared)
-
-        self.assertEqual(prepared[0]['reach'], 2 + engine.SPOT_BONUS)
-        # Y un explorador no se presta alcance a sí mismo ni a otro explorador.
-        self.assertEqual(prepared[1]['reach'], 3)
-        self.assertEqual(prepared[2]['reach'], 3)
-
-    # ── el rodillo ───────────────────────────────────────────────────────────
-
-    def test_a_roller_hits_everything_it_touches(self):
-        """Un tirador pega a uno por ronda; el rodillo, a todos los que tiene pegados."""
-        wave = [
-            {'id': i, 'health': '999', 'power': '1', 'speed': 99, 'entry': 0, 'delay': 0}
-            for i in range(3)
-        ]
-        board = self.board()
-        entry = tuple(board['entries'][0])
-        # Pegado a la brecha, que es donde se apilan los tres al entrar.
-        roller = self.fighter(1, entry[0], entry[1] + 1, role='roller', power='5', reach=1)
-        result = engine.simulate_wave(board, wave, [roller], Decimal('100'))
-
-        first = result['frames'][0]
-        self.assertEqual(len(first['shots']), 3, 'el rodillo golpea a los tres en el mismo tick')
-        self.assertTrue(all(shot[0] == 1 for shot in first['shots']))
-
-    def test_only_a_roller_may_stand_on_the_path(self):
-        """La excepción a la regla del camino, y solo para él."""
-        board = self.board()
-        on_route = tuple(board['route'][0])
-
-        self.assertFalse(engine.placeable(board, *on_route, 'shooter'))
-        self.assertFalse(engine.placeable(board, *on_route))
-        self.assertTrue(engine.placeable(board, *on_route, 'roller'))
-        # Y la excepción no alcanza a lo que no se pisa nunca.
-        self.assertFalse(engine.placeable(board, *board['centre'], 'roller'))
-        self.assertFalse(engine.placeable(board, *board['rubble'][0], 'roller'))
-
-    # ── la remachadora ───────────────────────────────────────────────────────
-
-    def test_a_mender_gives_control_back(self):
-        """Sube el marcador, que es lo que no hace ninguna otra unidad."""
-        board = self.board()
-        mender = self.fighter(1, 8, 2, role='mender', power='4.5', cadence=4, reach=1)
-        result = engine.simulate_wave(board, [], [mender], Decimal('60'))
-
-        self.assertGreater(result['control'], Decimal('60'))
-        self.assertTrue(any(f['mends'] for f in result['frames']))
-
-    def test_a_mender_never_climbs_past_the_start(self):
-        """Con tope. Sin él, remachar sería ganar terreno en vez de dejar de perderlo."""
-        board = self.board()
-        mender = self.fighter(1, 8, 2, role='mender', power='4.5', cadence=4, reach=1)
-        result = engine.simulate_wave(
-            board, [], [mender], settings.GAME_SIEGE_CONTROL)
-
-        self.assertEqual(result['control'], settings.GAME_SIEGE_CONTROL)
-        self.assertEqual([f for f in result['frames'] if f['mends']], [])
-
-    # ── la ficción, en los datos ─────────────────────────────────────────────
+    """Los tres roles que trajo `docs/automatas.md`."""
 
     def test_the_automata_are_buildable(self):
         """Los tres nuevos existen como blueprint y levantan su tipo con su rol."""
@@ -1412,164 +671,6 @@ class AutomataTests(TestCase):
             with self.subTest(key):
                 self.assertTrue(
                     BuildingBlueprint.objects.get(key=key).name.startswith('Taller'))
-
-
-class DifficultyTests(TestCase):
-    """La curva de dificultad, jugada.
-
-    «Que conquistar se sienta difícil pero no desmesurado» es un requisito de verdad y no se puede
-    comprobar leyendo números: depende de cinco cosas que se multiplican entre sí. Así que esto
-    juega asedios con el motor de verdad — ver `marsform/balance.py` — y fija las tres propiedades
-    que definen la curva. Si alguien toca `GAME_DEFENCE_GROWTH`, `GAME_SIEGE_PRESSURE`, un
-    `power_growth` o una escalera de hitos y rompe una, salta aquí en vez de descubrirse jugando.
-
-    Van con pocos anillos y pocas muestras a propósito: la tabla completa es `manage.py balance`,
-    y una suite de pruebas no es el sitio para gastar un minuto de asedios.
-    """
-
-    def ladder(self):
-        return balance.chassis_ladder('raso')
-
-    def test_the_opening_is_playable(self):
-        """Con lo que se aterriza — un trípode de nivel 1 — se puede tomar terreno.
-
-        Es la propiedad que no se puede romper nunca: sin ella no hay primer movimiento y la
-        partida no arranca.
-        """
-        ladder, base = self.ladder()
-        self.assertGreaterEqual(
-            balance.frontier(1, max_ring=6, ladder=ladder, base=base), 1,
-            'un trípode de nivel 1 tiene que poder tomar el primer anillo',
-        )
-
-    def test_the_frontier_hardens_fast(self):
-        """Y se pone difícil enseguida: el nivel 1 no llega a la banda del segundo chasis.
-
-        La otra mitad del requisito. Si el trípode de partida llegara lejos, la economía sobraría
-        y el juego sería un paseo — el diseño quiere que empujar cueste dinero.
-
-        **El tope se movió del anillo 4 al 6, y a propósito.** Aquí decía «el nivel 1 no llega al
-        anillo 4», que era cierto cuando el Trípode salía con una plaza: con una sola máquina no hay
-        problema de colocación y las primeras horas no tenían juego. Sale con dos y llega al 4.
-
-        Lo que se fija ahora es lo que de verdad importa, y es una frase del diseño y no un número:
-        el nivel 1 tiene que quedarse **en la banda del segundo chasis y no pasar de ella**. Que la
-        Nevera esté al alcance de un taller recién puesto está bien —es el segundo chasis, y tener
-        pocos era la queja— pero que la Oruga también lo esté sería regalar media partida en el
-        primer nivel.
-
-        ### Por qué esto ya no es la puerta que importa
-
-        Era «por debajo de la banda» y ahora es «no más allá», y el ring que se ganó no es un ajuste
-        de dificultad: es que **las guarniciones se fueron detrás de sus llaves**. Al pedir cada una
-        una máquina concreta, las duras se movieron hacia fuera y los anillos 3 y 4 se quedaron más
-        blandos — ver `siege.ROSTERS` y la Avanzada, que se añadió justo para tapar ese hueco.
-
-        Y sobre todo: esto mide **el asedio**, que es el modo que está detrás del interruptor. En el
-        modo que se juega no hay frontera de combate — una obra no se pierde, tarda — así que la
-        puerta del mapa es otra: la máquina que pide cada celda. Eso lo mide
-        `OperationTests.test_only_tripods_cannot_take_the_whole_map`, que es el guardián de verdad
-        de esta misma propiedad.
-        """
-        ladder, base = self.ladder()
-        # **La banda del segundo chasis**, que ya no es la segunda de la lista: entre las de los
-        # chasis hay ahora bandas de edificios enterrados. Se filtra por lo que se busca en vez de
-        # contar posiciones, que es lo que se rompió al añadir el recolector.
-        chassis = set(SoldierType.objects.values_list('key', flat=True))
-        bands = [band for band in settings.GAME_CACHE_BANDS if band[2] in chassis]
-        second_band = min(band[0] for band in bands[1:])
-        self.assertLessEqual(
-            balance.frontier(1, max_ring=12, ladder=ladder, base=base), second_band,
-            f'el nivel 1 no puede pasar del anillo {second_band}, donde está el segundo chasis',
-        )
-
-    def test_no_level_is_paid_for_nothing(self):
-        """Cada nivel abre celdas nuevas.
-
-        La propiedad que el banco de pruebas descubrió que **no** se cumplía: con el daño y el
-        coste creciendo al mismo ritmo, los niveles 2, 3 y 4 no abrían ni una celda. Se mide en
-        celdas tomables y no en anillos completos porque un anillo no es uniforme: un nivel puede
-        abrir media frontera sin abrir el anillo entero, y eso es progreso de verdad.
-        """
-        ladder, base = self.ladder()
-        # El rango tiene que tener **holgura por arriba**: con anillos 1 a 8 la cuenta se saturaba
-        # en el nivel 6 - se tomaban ya las 24 celdas muestreadas - y los niveles 7 y 8 salían
-        # como muros cuando lo único que pasaba era que la regla se había quedado corta. Una
-        # métrica saturada no mide, y la primera versión de esta prueba fallaba por eso.
-        # El rango tiene que tener holgura, y la segunda vez que esta prueba se cayó fue por
-        # quedarse corto otra vez: con el Trípode saliendo con dos plazas, el nivel 8 tomaba 79 de
-        # las 80 celdas muestreadas y la métrica volvió a saturarse. Con anillos 1 a 24 el nivel 8
-        # llega a 81 y ahí se queda, así que la cuenta mide de verdad. Y para que no vuelva a
-        # pasar en silencio, más abajo se comprueba que **no está saturada**.
-        rings = range(1, 25)
-        samples = 5
-        counts = [
-            balance.winnable(level, rings, ladder=ladder, base=base, samples=samples)[0]
-            for level in range(1, 9)
-        ]
-        self.assertLess(
-            counts[-1], len(rings) * samples * 0.9,
-            f'la métrica está saturada y ha dejado de medir: {counts} sobre '
-            f'{len(rings) * samples} celdas. Ensancha el rango antes de creerte el resto.',
-        )
-        # Nunca hacia atrás: un nivel que **quita** celdas es un error de configuración, no un
-        # ajuste de dificultad.
-        self.assertEqual(counts, sorted(counts), f'la curva retrocede en algún nivel: {counts}')
-        # Y sin tramos muertos seguidos. Se pide «no dos seguidos» y no «ninguno», y la diferencia
-        # es honesta: esto es una simulación discreta sobre una muestra de celdas, así que un
-        # nivel puede quedar empatado por cuantización aunque el jugador sí lo note. Lo que no
-        # puede pasar es lo que el banco de pruebas encontró de verdad — **tres** niveles seguidos
-        # sin abrir nada, que es cuando el jugador deja de creerse que subir sirve para algo.
-        flat = [
-            level for level, (before, after) in enumerate(zip(counts, counts[1:]), start=2)
-            if after == before
-        ]
-        pairs = [level for level in flat if level - 1 in flat]
-        self.assertEqual(
-            pairs, [],
-            f'niveles muertos seguidos en {pairs}: la escalera deja de sentirse como una '
-            f'escalera. Cuenta por nivel: {counts}',
-        )
-        # Vez y tres cuartos, y ha bajado dos veces: del triple al doble cuando el Trípode pasó a
-        # salir con dos plazas, y del doble a esto cuando aparecieron los rasgos. Las dos bajadas
-        # son la misma clase de corrección y ninguna relaja la propiedad — «cada nivel abre
-        # celdas» lo fijan las dos comprobaciones de arriba — sino que dejan de medir con una
-        # proporción lo que la proporción ya no puede medir:
-        #
-        # **desde que hay cerraduras, parte del techo no se compra con niveles.** Una celda con
-        # velo, coraza o prole se abre trayendo la llave — un Zumbador, un Mortero, un Rodillo — y
-        # eso, medido con Trípodes a secas, es exactamente lo que esta cuenta ve desaparecer: el
-        # nivel 8 tomaba 81 de las 120 celdas muestreadas y ahora toma 74. Lo que compensa esas
-        # siete celdas no es otro nivel, es otra máquina, y eso lo miden `TraitTests` y
-        # `manage.py balance --chassis`.
-        self.assertGreater(
-            counts[-1], counts[0] * 1.75,
-            f'ocho niveles tienen que abrir bastante más celdas que el primero: {counts}',
-        )
-
-    def test_damage_never_outruns_the_bugs(self):
-        """El daño no puede despegarse de la vida de un bicho.
-
-        Es la causa raíz de los niveles muertos, y merece su propia prueba porque es una
-        propiedad de las **curvas** y no de un nivel concreto: en cuanto el daño de una máquina
-        supera con holgura la vida de lo que tiene delante, sobra, y todos los tramos de daño que
-        vengan después son decoración. Se comprueba en el borde de la frontera de cada nivel, que
-        es donde el jugador está peleando de verdad.
-        """
-        ladder, base = self.ladder()
-        for level in (5, 10, 15):
-            ring = max(1, balance.frontier(level, max_ring=20, ladder=ladder, base=base))
-            board = engine.build_board(ring, 0)
-            waves = engine.plan_waves(
-                terrain.cell_defence(ring, 0), ring, board['entries'], ring, 0)
-            health = min(Decimal(spec['health']) for wave in waves for spec in wave)
-            power = balance.cell_power(level, base)
-            with self.subTest(nivel=level, anillo=ring):
-                self.assertLess(
-                    power, health * 3,
-                    f'nivel {level}: pega {power} contra bichos de {health} de vida, así que '
-                    f'sobra daño y los tramos siguientes no se notarán',
-                )
 
 
 class CacheTests(ColonyTests):
@@ -1695,7 +796,7 @@ class CacheTests(ColonyTests):
         """Conquistar el depósito es lo que desbloquea el taller.
 
         Se conquista por la vía corta - `Parcel.capture` más el gancho de la vista - porque lo que
-        se prueba es el desbloqueo y no el asedio, que tiene sus propias veinte pruebas.
+        se prueba es el desbloqueo y no la conquista.
         """
         seed = self.player.map_seed
         # Por `cache_map` y no por `cache_cell`: el segundo sortea una celda y el primero es quien
@@ -2135,158 +1236,6 @@ class CapacityTests(ColonyTests):
                 self.assertEqual(parcel.stored, Decimal('0'))
 
 
-class RosterTests(TestCase):
-    """La variedad del asedio.
-
-    Los tableros son fijos y se aprenden; lo que cambia es la guarnición. Estas pruebas cubren
-    las dos promesas de ese cambio: que **no falsea la dificultad** - la misma defensa trae la
-    misma vida total, la reparta como la reparta - y que cada casta hace algo *distinto* en el
-    tablero, medido jugando la oleada y no leyendo un campo.
-    """
-
-    def board(self):
-        board = boards.parse_template(
-            next(a['rows'] for a in boards.ARCHETYPES if a['key'] == 'desfiladero'))
-        rubble = {tuple(c) for c in board['rubble']}
-        board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-        return board
-
-    def waves_for(self, ring, x=0, y=0, defence='120'):
-        return engine.plan_waves(Decimal(defence), ring, [[0, 0]], x, y)
-
-    def castes(self, waves):
-        return [enemy['caste'] for wave in waves for enemy in wave]
-
-    def test_the_health_budget_survives_the_mix(self):
-        """La invariante que hace honesto el número del poste.
-
-        Un ariete y una horda de la misma defensa traen la misma vida que disparar. Si no fuera
-        así, el número clavado en la celda diría una cosa y el tablero otra, y la decisión de a
-        qué celda ir dejaría de poder tomarse desde el mapa.
-        """
-        for ring in range(0, 14):
-            for cell in ((ring, 0), (0, ring), (ring, ring)):
-                with self.subTest(ring=ring, cell=cell):
-                    waves = self.waves_for(ring, *cell, defence='240')
-                    total = sum(Decimal(e['health']) for w in waves for e in w)
-                    expected = Decimal('240') * settings.GAME_SIEGE_PRESSURE
-                    # Una décima por bicho de redondeo, y el suelo de MIN_CASTE_HEALTH.
-                    self.assertLess(
-                        abs(total - expected), expected / 20,
-                        f'{total} de vida contra {expected} planeados')
-
-    def test_the_opening_is_only_militia(self):
-        """Los primeros anillos enseñan, así que no mezclan.
-
-        La misma razón por la que son siempre La Serpiente: con un soldado y sin haber visto
-        nunca un bicho, una guarnición mixta no es un reto, es una pared.
-        """
-        for ring in (0, 1, 2):
-            for cell in ((ring, 0), (0, ring), (ring, -ring)):
-                with self.subTest(ring=ring, cell=cell):
-                    castes = set(self.castes(self.waves_for(ring, *cell)))
-                    self.assertLessEqual(castes, {'milicia', 'soldado'})
-
-    def test_the_frontier_brings_more_than_militia(self):
-        """Lejos del núcleo salen cosas que no son milicia, o la variedad no existe."""
-        seen = set()
-        for ring in range(9, 16):
-            for offset in range(-6, 7):
-                seen.update(self.castes(self.waves_for(ring, ring, offset)))
-        self.assertTrue({'corredor', 'bruto', 'zapador'} <= seen, seen)
-
-    def test_a_cell_always_defends_itself_the_same_way(self):
-        """Volver a una celda que te echó tiene que ser volver al mismo problema.
-
-        Es lo que separa «otra colocación» de «otra tirada»: si la guarnición cambiara entre
-        intentos, aprender un asedio no serviría para nada.
-        """
-        first = self.waves_for(11, 11, 4)
-        second = self.waves_for(11, 11, 4)
-        self.assertEqual(first, second)
-        # Y dos celdas del mismo anillo no tienen por qué traer lo mismo.
-        others = {
-            tuple(self.castes(self.waves_for(11, 11, offset))) for offset in range(-8, 9)
-        }
-        self.assertGreater(len(others), 1, 'todo el anillo trae la misma guarnición')
-
-    def test_every_roster_is_playable(self):
-        """Tres bolsas por guarnición y ninguna casta inventada: el diseño está en datos, y un
-        error de dedo en una bolsa tiene que salir aquí y no en mitad de un asedio."""
-        for roster in engine.ROSTERS:
-            with self.subTest(roster['key']):
-                self.assertEqual(len(roster['waves']), len(engine.WAVE_SHARES))
-                for bag in roster['waves']:
-                    self.assertTrue(bag)
-                    for caste in bag:
-                        self.assertIn(caste, engine.CASTES)
-
-    def test_a_runner_crosses_the_board_sooner(self):
-        """La velocidad es la casta que de verdad duele, así que se mide en ticks."""
-        board = self.board()
-
-        def arrival(caste):
-            wave = [{'id': 0, 'caste': caste, 'health': '999', 'power': '1',
-                     'drain': '1', 'speed': engine.CASTES[caste]['speed'],
-                     'entry': 0, 'delay': 0}]
-            result = engine.simulate_wave(board, wave, [], Decimal('100'))
-            for frame in result['frames']:
-                if Decimal(frame['control']) < Decimal('100'):
-                    return frame['t']
-            return None
-
-        runner, militia, brute = arrival('corredor'), arrival('milicia'), arrival('bruto')
-        self.assertIsNotNone(runner)
-        self.assertLess(runner, militia)
-        self.assertGreater(brute, militia)
-
-    def test_a_sapper_leak_costs_more_ground(self):
-        """Una fuga de zapador tiene que doler el triple que una de milicia."""
-        board = self.board()
-
-        def lost(caste):
-            wave = [{'id': 0, 'caste': caste, 'health': '999', 'power': '1',
-                     'drain': str(engine.CASTES[caste]['drain']),
-                     'speed': engine.CASTES[caste]['speed'], 'entry': 0, 'delay': 0}]
-            # Control de sobra a propósito: con 100 los dos vacían la celda y la diferencia se
-            # perdería en el tope. Lo que se mide es el ritmo del drenaje, no el suelo.
-            result = engine.simulate_wave(board, wave, [], Decimal('100000'))
-            return result['leaked']
-
-        self.assertGreater(lost('zapador'), lost('milicia') * 2)
-
-    def test_the_frames_say_which_caste_it_is(self):
-        """El cliente pinta el bicho que toca desde el frame, así que la casta tiene que viajar.
-
-        Es el único sitio donde la variedad se hace visible: sin esto el jugador no puede saber
-        que le viene un ariete hasta que se le come el terreno.
-        """
-        board = self.board()
-        waves = self.waves_for(12, 12, 3)
-        result = engine.simulate_wave(board, waves[2], [], Decimal('100'))
-        seen = {e['k'] for frame in result['frames'] for e in frame['enemies']}
-        self.assertTrue(seen)
-        self.assertLessEqual(seen, set(engine.CASTES))
-
-    def test_an_old_siege_still_plays(self):
-        """Una oleada guardada antes de las castas no trae ninguna, y no puede reventar."""
-        board = self.board()
-        legacy = [{'id': 0, 'health': '20', 'power': '1', 'speed': engine.ENEMY_SPEED,
-                   'entry': 0, 'delay': 0}]
-        result = engine.simulate_wave(board, legacy, [], Decimal('100'))
-        self.assertEqual(
-            {e['k'] for frame in result['frames'] for e in frame['enemies']}, {'milicia'})
-
-    def test_the_briefing_lists_what_is_coming(self):
-        waves = self.waves_for(12, 12, 5)
-        summary = engine.force_summary(waves)
-        for wave, entry in zip(waves, summary):
-            self.assertEqual(sum(c['count'] for c in entry['castes']), len(wave))
-            for chunk in entry['castes']:
-                self.assertIn(chunk['caste'], engine.CASTES)
-
-
-@override_settings(GAME_CONQUEST_MODE='operations')
 class OperationTests(ColonyTests):
     """La brigada: conquistar como una obra.
 
@@ -2299,8 +1248,8 @@ class OperationTests(ColonyTests):
     2. **La brigada decide el ritmo.** Más máquinas y mejores van más rápido, y la máquina de la
        fase vale el doble que otra cualquiera.
     3. **Las cerraduras bloquean, no matan.** Sin la llave la fase no avanza; con ella, sigue.
-    4. **Los dos modelos pagan lo mismo.** Una obra terminada y un asedio ganado dan la misma celda,
-       el mismo botín y el mismo hallazgo, porque el premio es una función compartida.
+    4. **Terminar paga.** Una obra terminada da la celda, el botín y el hallazgo, por la misma
+       función que las arenas.
     """
 
     def open_on(self, cell=None):
@@ -2319,32 +1268,6 @@ class OperationTests(ColonyTests):
         operation.advanced_at = operation.advanced_at - timedelta(seconds=seconds)
         operation.save(update_fields=['advanced_at'])
         return operation
-
-    # ── el interruptor ───────────────────────────────────────────────────────
-
-    def test_the_siege_door_is_shut(self):
-        """En modo obra, el tower defence contesta que aquí se conquista de otra forma.
-
-        Y contesta 409 y no 404: el extremo **existe**, con su tablero y sus oleadas detrás, y lo
-        único que hace falta para volver es `GAME_CONQUEST_MODE=siege`. Un 404 diría que se ha
-        borrado, que es exactamente lo que no ha pasado.
-        """
-        x, y = self.frontier_cell()
-        response = self.client.post(
-            '/api/marsform/sieges/start/', data=json.dumps({'x': x, 'y': y}),
-            content_type='application/json')
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(Siege.objects.count(), 0)
-
-    @override_settings(GAME_CONQUEST_MODE='siege')
-    def test_and_the_other_door_too(self):
-        """Y al revés: con el asedio encendido, no se abren obras. Los dos modos son exclusivos."""
-        x, y = self.frontier_cell()
-        response = self.client.post(
-            '/api/marsform/operations/start/', data=json.dumps({'x': x, 'y': y}),
-            content_type='application/json')
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(Operation.objects.count(), 0)
 
     # ── abrir ────────────────────────────────────────────────────────────────
 
@@ -2480,7 +1403,7 @@ class OperationTests(ColonyTests):
         """
         for trait, (phase, role) in operations.LOCKS.items():
             cell = next(
-                ((x, y) for x, y in balance.ring_sample(14, samples=8 * 14)
+                ((x, y) for x, y in ring_sample(14, samples=8 * 14)
                  if trait in operations.cell_traits(x, y)),
                 None,
             )
@@ -2766,7 +1689,7 @@ class OperationTests(ColonyTests):
 
     # ── terminar y abandonar ─────────────────────────────────────────────────
 
-    def test_finishing_takes_the_cell_and_pays_the_same_as_a_siege(self):
+    def test_finishing_takes_the_cell_and_pays_for_it(self):
         """Una obra terminada da exactamente lo que daba un asedio ganado.
 
         El botín, la experiencia y la celda. Es lo que garantiza que el modo de conquista sea una
@@ -2934,7 +1857,7 @@ class OperationTests(ColonyTests):
 
         only = {'shooter'}
         for ring in (1, 3, 5):
-            for x, y in balance.ring_sample(ring, samples=8 * ring):
+            for x, y in ring_sample(ring, samples=8 * ring):
                 with self.subTest(ring=ring, cell=(x, y)):
                     self.assertEqual(shut(x, y, only), [], 'la apertura tiene que estar abierta')
 
@@ -2946,7 +1869,7 @@ class OperationTests(ColonyTests):
             (13, {'freezer', 'mortar', 'scout', 'roller'}),
         ]
         for ring, keys in bands:
-            cell = balance.ring_sample(ring, samples=8)[0]
+            cell = ring_sample(ring, samples=8)[0]
             with self.subTest(ring=ring):
                 self.assertNotEqual(
                     shut(*cell, only), [],
@@ -2986,7 +1909,7 @@ class OperationTests(ColonyTests):
         eran tres explicaciones de máquinas que el jugador no tiene.
         """
         for ring in (1, 2, 3, 4, 5):
-            for x, y in balance.ring_sample(ring, samples=8 * ring):
+            for x, y in ring_sample(ring, samples=8 * ring):
                 phases = operations.phases_for(x, y)
                 with self.subTest(ring=ring, cell=(x, y)):
                     self.assertEqual([phase['key'] for phase in phases], ['limpieza'])
@@ -3177,19 +2100,16 @@ class OperationTests(ColonyTests):
     def test_the_catalogue_hides_what_would_do_nothing(self):
         """**El catálogo no vende lo que no está conectado.**
 
-        Se auditó el catálogo buscando en el código quién lee cada número de `support.py`, y salieron
-        tres compras nulas en el modo obra: el búnker mueve el control de un asedio, el arsenal su
-        presupuesto y el silo de cargas la explosión de una oleada — y esas tres funciones las llama
-        solo el asedio. Entre 2.200 y 3.000 monedas, una celda y su caudal por nada.
+        El búnker, el arsenal y el silo de cargas solo servían para una forma de conquistar que ya
+        no existe: comprarlos sería gastar monedas, una celda y caudal por nada.
 
-        No se borran —el tower defence vive detrás de `GAME_CONQUEST_MODE`— pero no se ofrecen. Y la
-        prueba comprueba las dos mitades, porque una tienda que esconde algo y lo vende por la puerta
-        de atrás es peor que la tienda de antes.
+        No se ofrecen (ver `support.RETIRED`). Y la prueba comprueba las dos mitades, porque una
+        tienda que esconde algo y lo vende por la puerta de atrás es peor que la tienda de antes.
         """
         listed = {b['key'] for b in self.get('blueprints/')}
-        for key in support.SIEGE_ONLY:
-            self.assertNotIn(key, listed, f'{key} no hace nada en el modo obra')
-        # Y lo que sí sirve en los dos modelos sigue en el menú. La grúa y la vigía no salen, pero
+        for key in support.RETIRED:
+            self.assertNotIn(key, listed, f'{key} está retirado')
+        # Y lo que sí sirve sigue en el menú. La grúa y la vigía no salen, pero
         # por otra razón —están enterradas, se encuentran— y eso lo cubre `buried_keys`.
         self.assertIn(support.BATTERY, listed)
         self.assertIn(support.PURIFIER, listed)
@@ -3200,18 +2120,10 @@ class OperationTests(ColonyTests):
         cell = self.grant_parcel()
         with self.grant_power():
             answer = self.post(
-                'parcels/build/', x=cell.x, y=cell.y, blueprint=support.SIEGE_ONLY[0])
-        self.assertIn('error', answer)
-        self.assertIn('asedio', answer['error'])
+                'parcels/build/', x=cell.x, y=cell.y, blueprint=support.RETIRED[0])
+        self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
         cell.refresh_from_db()
         self.assertIsNone(cell.blueprint_id)
-
-    @override_settings(GAME_CONQUEST_MODE='siege')
-    def test_and_offers_them_when_the_siege_is_on(self):
-        """Y con el tower defence encendido vuelven, que es lo que hace que el interruptor valga."""
-        listed = {b['key'] for b in self.get('blueprints/')}
-        for key in support.SIEGE_ONLY:
-            self.assertIn(key, listed)
 
     # ── el atajo de depuración ───────────────────────────────────────────────
 
@@ -3423,232 +2335,13 @@ class OperationTests(ColonyTests):
 class TraitTests(TestCase):
     """Las cerraduras: velo, coraza y prole.
 
-    Los rasgos son lo que hace que los otros cinco chasis existan por algo. Así que lo que hay que
-    garantizar no es que el campo esté puesto — es que **la llave sirva y que la cerradura no sea
-    una pared**, y las dos cosas solo se ven jugando la oleada.
-
-    La segunda es la que tiene historia. La primera versión del velo recortaba el *alcance* — solo
-    se podía apuntar a un velado desde el 45 % del radio — y el banco de pruebas la tumbó en una
-    ejecución: las celdas con velo se quedaban a cero de control mientras las otras siete
-    guarniciones dejaban cien, porque una máquina plantada a dos casillas del camino no llegaba a
-    un velado *jamás*, y un bicho que no se puede matar drena hasta que acaba la oleada. De ahí
-    sale `test_no_trait_is_a_wall`, que es la prueba de esa lección.
+    Los rasgos son lo que hace que los otros cinco chasis existan por algo.
     """
-
-    def board(self):
-        board = boards.parse_template(
-            next(a['rows'] for a in boards.ARCHETYPES if a['key'] == 'desfiladero'))
-        rubble = {tuple(c) for c in board['rubble']}
-        board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-        return board
-
-    def wave_of(self, caste, count=4, health='24'):
-        """Una fila de bichos de una casta, con sus rasgos puestos como los pone `plan_waves`."""
-        return [
-            {'id': i, 'caste': caste, 'health': health, 'speed': engine.CASTES[caste]['speed'],
-             'drain': str(engine.CASTES[caste]['drain']),
-             'bounty': str(engine.CASTES[caste]['bounty']),
-             'traits': list(engine.traits_of(caste)), 'entry': 0, 'delay': i}
-            for i in range(count)
-        ]
-
-    def fighter(self, unit_id, x, y, role='shooter', power='4', reach=3, splash=0):
-        # **Al centro de la casilla.** Las posiciones son continuas: mandar el par entero planta la
-        # máquina en la esquina, media casilla más lejos del camino, y a un tirador de radio 3
-        # plantado a dos casillas eso le quita todos los objetivos. Es el mismo error que se pagó
-        # una vez en `balance.fighters_for`.
-        return {'id': unit_id, 'x': x + 0.5, 'y': y + 0.5, 'power': Decimal(power),
-                'reach': reach, 'role': role, 'cadence': 1, 'splash': splash, 'targets': 1}
-
-    def spots(self, board, near=1):
-        """Un sitio legal a `near` casillas del camino, y otro pegado a él para el explorador."""
-        route = [tuple(c) for c in board['route']]
-        spot = next(
-            (x, y)
-            for x in range(board['width'])
-            for y in range(board['height'])
-            if engine.placeable(board, x, y)
-            and min(engine.chebyshev(x, y, rx, ry) for rx, ry in route) == near
-        )
-        beside = next(
-            (x, y)
-            for x in range(board['width'])
-            for y in range(board['height'])
-            if (x, y) != spot and engine.placeable(board, x, y)
-            and engine.chebyshev(x, y, *spot) == 1
-        )
-        return spot, beside
-
-    def killed(self, result):
-        return len({e for frame in result['frames'] for e in frame['killed']})
-
-    # ── el velo ──────────────────────────────────────────────────────────────
-
-    def test_a_veil_soaks_up_a_shot_that_nobody_signalled(self):
-        """La cerradura: el mismo tirador contra la misma vida mata menos si va velada."""
-        board = self.board()
-        spot, _ = self.spots(board)
-        # Doce de vida contra daño 4: tres impactos a pelo, nueve con el velo puesto. Un bicho no
-        # está a tiro nueve ticks, así que la diferencia se lee en bajas y no en décimas.
-        plain = engine.simulate_wave(
-            board, self.wave_of('milicia', health='12'), [self.fighter(1, *spot)],
-            Decimal('100'))
-        veiled = engine.simulate_wave(
-            board, self.wave_of('velado', health='12'), [self.fighter(1, *spot)],
-            Decimal('100'))
-
-        self.assertGreater(self.killed(plain), self.killed(veiled),
-                           'el velo no está costando nada')
-
-    def test_a_spotter_lifts_the_veil(self):
-        """La llave: el Zumbador no le añade daño a nadie, y contra velados lo triplica.
-
-        Se mide matando y no leyendo `spotted`, que es la única forma de garantizar que la marca
-        del explorador llega hasta la resta de vida.
-        """
-        board = self.board()
-        spot, beside = self.spots(board)
-        alone = engine.simulate_wave(
-            board, self.wave_of('velado', health='12'), [self.fighter(1, *spot)],
-            Decimal('100'))
-        helped = engine.simulate_wave(
-            board, self.wave_of('velado', health='12'),
-            [self.fighter(1, *spot), self.fighter(2, *beside, role='scout', power='0')],
-            Decimal('100'))
-
-        self.assertGreater(self.killed(helped), self.killed(alone),
-                           'el explorador no está destapando nada')
-
-    def test_a_blast_does_not_care_about_the_veil(self):
-        """La segunda llave: una bomba cae en una casilla, así que no le puede fallar a nadie.
-
-        Es lo que hace del Mortero la respuesta que abre las dos cerraduras — el velo y la
-        coraza — y la razón de que un rasgo no dependa de haber encontrado *una* máquina concreta.
-        """
-        board = self.board()
-        spot, _ = self.spots(board)
-        mortar = self.fighter(1, *spot, role='mortar', power='9', splash=1)
-        plain = engine.simulate_wave(
-            board, self.wave_of('milicia', health='12'), [mortar], Decimal('100'))
-        veiled = engine.simulate_wave(
-            board, self.wave_of('velado', health='12'), [mortar], Decimal('100'))
-
-        self.assertEqual(self.killed(plain), self.killed(veiled))
-
-    # ── la coraza ────────────────────────────────────────────────────────────
-
-    def test_plates_stop_a_bullet_and_not_a_wave(self):
-        """Las placas se comen su parte del disparo, y nada del estallido."""
-        shot = {'traits': (engine.PLATE,), 'health': Decimal('10')}
-        engine._bite(shot, Decimal('4'))
-        self.assertEqual(
-            shot['health'], Decimal('10') - Decimal('4') * (1 - engine.PLATE_RESIST))
-
-        blast = {'traits': (engine.PLATE,), 'health': Decimal('10')}
-        engine._bite(blast, Decimal('4'), direct=False)
-        self.assertEqual(blast['health'], Decimal('6'))
-
-    def test_a_roller_crushes_through_plate(self):
-        """El rodillo es peso, no bala: es la otra llave de la coraza, y la que se planta
-        **en** el camino, así que la respuesta a las placas tiene dos formas distintas."""
-        crushed = {'traits': (engine.PLATE,), 'health': Decimal('10')}
-        engine._bite(crushed, Decimal('4'), direct=False)
-        self.assertEqual(crushed['health'], Decimal('6'))
-
-    # ── la prole ─────────────────────────────────────────────────────────────
-
-    def test_a_nodriza_opens_into_two_where_it_falls(self):
-        board = self.board()
-        spot, _ = self.spots(board)
-        # Treinta de vida asignada: doce en el cuerpo y nueve en cada cría. Con daño 5 la madre
-        # aguanta tres impactos, así que se la ve viva antes de abrirse.
-        result = engine.simulate_wave(
-            board, self.wave_of('nodriza', count=1, health='30'),
-            [self.fighter(1, *spot, power='5')], Decimal('100'))
-
-        seen = {enemy['i'] for frame in result['frames'] for enemy in frame['enemies']}
-        # La madre, y dos crías con identificador nuevo.
-        self.assertEqual(len(seen), 1 + engine.BROOD_COUNT, seen)
-        births = [f for f in result['frames'] if 0 in f['killed']]
-        self.assertTrue(births, 'la nodriza no ha caído')
-        born = [e for e in births[0]['enemies'] if e['i'] != 0]
-        self.assertEqual(len(born), engine.BROOD_COUNT)
-        for cria in born:
-            self.assertEqual(cria['k'], engine.BROOD_CASTE)
-            # Con la parte de vida que la madre no llevaba encima, y donde ha caído.
-            self.assertEqual(Decimal(cria['h']), Decimal('30') * engine.BROOD_SHARE)
-
-    def test_a_brood_brings_no_life_of_its_own(self):
-        """La ley de `plan_waves` con la prole puesta: **el reparto no crea vida**.
-
-        Se mide como la mide el jugador — cuánto daño hay que meter para limpiar la oleada — y no
-        sumando campos: lo que tiene que cuadrar es la pelea, no la estructura de datos.
-        """
-        board = self.board()
-        spot, _ = self.spots(board)
-        assigned = Decimal('40')
-        body = assigned * engine.BROOD_BODY
-        brood = assigned * engine.BROOD_SHARE * engine.BROOD_COUNT
-        # La aritmética del reparto: cuerpo más crías **es** lo asignado, no más.
-        self.assertEqual(body + brood, assigned)
-
-        # Y lo que enseña la grabación cuadra con el reparto: la madre sale al tablero con el
-        # cuerpo y nada más. Sin nadie disparando, para que lo que se lea sea la vida de salida.
-        result = engine.simulate_wave(
-            board, self.wave_of('nodriza', count=1, health=str(assigned)), [], Decimal('100'))
-        first = next(e for f in result['frames'] for e in f['enemies'] if e['i'] == 0)
-        self.assertEqual(Decimal(first['h']), body)
-
-    def test_the_brood_does_not_pay_twice(self):
-        """Las crías no dan recompensa: si la dieran, el presupuesto del asedio dependería de la
-        casta que le tocara a la celda y no del nivel del jugador."""
-        board = self.board()
-        spot, _ = self.spots(board)
-        result = engine.simulate_wave(
-            board, self.wave_of('nodriza', count=1, health='30'),
-            [self.fighter(1, *spot, power='30')], Decimal('100'))
-        self.assertEqual(result['earned'], engine.CASTES['nodriza']['bounty'])
-
-    # ── las tres, y la regla que las gobierna ────────────────────────────────
-
-    def test_no_trait_is_a_wall(self):
-        """**Ningún rasgo hace invulnerable a nada**, y ésta es la prueba de la lección.
-
-        Un rasgo tiene que ser un impuesto que se puede pagar con niveles cuando falta la llave.
-        Si una guarnición con rasgo fuera imposible sin su herramienta, el juego se pararía en seco
-        en la primera celda que la trajera — y con una máquina de cada por partida, eso es un
-        peaje y no una decisión. Se comprueba con Trípodes a secas, que es el jugador sin ninguna
-        de las tres llaves.
-        """
-        ladder, base = balance.chassis_ladder('raso')
-        locked = [r for r in engine.ROSTERS if r.get('min_ring', 0) >= 10]
-        self.assertTrue(locked, 'no hay ninguna guarnición con rasgo')
-        for roster in locked:
-            ring = roster['min_ring']
-            cell = next(
-                ((x, y) for x, y in balance.ring_sample(ring, samples=8 * ring)
-                 if engine.pick_roster(x, y, ring)['key'] == roster['key']),
-                None,
-            )
-            with self.subTest(roster['key']):
-                self.assertIsNotNone(cell, 'esa guarnición no le sale a ninguna celda del anillo')
-                level = 20
-                control = balance.play_cell(
-                    *cell, balance.cell_power(level, base),
-                    reach=balance.reach_at(level, ladder),
-                    count=balance.slots_at(level, ladder),
-                    targets=balance.targets_at(level, ladder),
-                )
-                self.assertGreaterEqual(
-                    control, balance.HOLD,
-                    f'{roster["key"]} en el anillo {ring} no se puede tomar ni al nivel 20 '
-                    f'con tiradores: eso es una pared, no una cerradura',
-                )
 
     def test_every_locked_roster_arrives_after_its_key(self):
         """La cerradura aparece **después** de que su llave esté enterrada por el mapa.
 
-        Es la mitad del diseño que no está en `siege.py`: un rasgo cuya respuesta se desentierra
+        Es la mitad del diseño que no está en `bichos.py`: un rasgo cuya respuesta se desentierra
         cinco anillos más tarde no es una decisión, es una temporada de castigo. Se comprueba
         contra `GAME_CACHE_BANDS`, que es donde de verdad se decide.
         """
@@ -3658,7 +2351,7 @@ class TraitTests(TestCase):
         keys = {'velo': ('zumbador', 'mortero', 'rodillo'),
                 'coraza': ('mortero', 'rodillo'),
                 'prole': ('mortero',)}
-        for roster in engine.ROSTERS:
+        for roster in bichos.ROSTERS:
             if roster['key'] not in keys:
                 continue
             with self.subTest(roster['key']):
@@ -3668,17 +2361,6 @@ class TraitTests(TestCase):
                     f'{roster["key"]} sale en el anillo {roster["min_ring"]} y su llave más '
                     f'temprana no está enterrada hasta el {soonest}',
                 )
-
-    def test_the_traits_travel_with_the_wave(self):
-        """El cliente tiene que poder avisar antes de entrar, así que el rasgo viaja en la oleada
-        y en el informe. Un rasgo que solo existe en el servidor es una sorpresa."""
-        waves = engine.plan_waves(Decimal('200'), 14, [[0, 0]], 14, 0)
-        castes = {e['caste'] for wave in waves for e in wave}
-        for wave in waves:
-            for enemy in wave:
-                self.assertEqual(
-                    list(engine.traits_of(enemy['caste'])), enemy['traits'], enemy)
-        self.assertTrue(castes <= set(engine.CASTES))
 
 
 class BossCellTests(TestCase):
@@ -3766,7 +2448,7 @@ class BossCellTests(TestCase):
                     if terrain.is_boss(x, y))
         parcel = Parcel.objects.create(x=boss[0], y=boss[1])
 
-        payload = serialize_briefing(parcel, player, soldiers=[])
+        payload = serialize_briefing(parcel, player)
 
         self.assertTrue(payload['boss'])
         self.assertIsNone(payload['boss_reward'])
@@ -3808,14 +2490,6 @@ class LevelTests(TestCase):
         self.assertEqual(needed, levels.step_cost(3))
         self.assertLess(into, needed)
 
-    def test_the_funds_grow_with_the_level(self):
-        self.assertEqual(levels.siege_funds(1), settings.GAME_SIEGE_FUNDS_BASE)
-        self.assertGreater(levels.siege_funds(5), levels.siege_funds(1))
-        # Lineal, no exponencial: cada nivel compra aproximadamente lo mismo de más.
-        first = levels.siege_funds(5) - levels.siege_funds(4)
-        later = levels.siege_funds(20) - levels.siege_funds(19)
-        self.assertEqual(first, later)
-
 
 class ExperienceTests(ColonyTests):
     """De dónde sale la experiencia. Medido por la API, que es donde se gana."""
@@ -3850,14 +2524,12 @@ class ExperienceTests(ColonyTests):
     def test_taking_ground_is_the_main_source(self):
         """Y paga por punto de defensa: la frontera dura sube más rápido que la blanda."""
         before = self.player.xp
-        outcome = self.conquer_one()
-        self.assertEqual(outcome, Siege.WON)
+        taken = self.conquer_one()
 
         self.player.refresh_from_db()
         gained = self.player.xp - before
         # Muy por encima de lo que paga levantar un edificio: conquistar es de lo que va el juego.
         self.assertGreater(gained, settings.GAME_XP_BUILD)
-        taken = self.player.parcels.order_by('-id').first()
         self.assertEqual(
             gained, int(taken.max_defence() * settings.GAME_XP_PER_DEFENCE))
 
@@ -3873,312 +2545,6 @@ class ExperienceTests(ColonyTests):
         self.assertEqual(player['level'], 4)
         self.assertEqual(player['xp_into'], 25)
         self.assertEqual(player['xp_next'], levels.step_cost(4))
-        self.assertEqual(player['siege_funds'], str(levels.siege_funds(4)))
-
-
-class SiegeEconomyTests(ColonyTests):
-    """El dinero del asedio: de dónde sale, en qué se va y qué se gana matando.
-
-    Es lo que le da una pregunta al tablero desde el primer segundo. Antes llevar todo lo que
-    tenías era siempre correcto, así que la primera colocación no era una decisión.
-    """
-
-    def setUp(self):
-        super().setUp()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-
-    def reload(self):
-        self.siege.refresh_from_db()
-        return self.siege
-
-    def test_it_starts_with_the_funds_of_your_level(self):
-        self.assertEqual(self.siege.budget, self.player.siege_funds())
-
-    def test_a_higher_level_starts_with_more(self):
-        self.post('sieges/abandon/')
-        self.player.xp = levels.total_for(6)
-        self.player.save()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-
-        richer = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.assertGreater(richer.budget, levels.siege_funds(1))
-        self.assertEqual(richer.budget, levels.siege_funds(6))
-
-    def test_planting_costs_and_pulling_back_refunds(self):
-        """Colocar tiene que ser un borrador: probar tres reparticiones es gratis."""
-        spot = self.safe_spot(self.siege.board)
-        cost = SoldierType.objects.get(key='raso').deploy_cost
-        start = self.siege.budget
-
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        self.assertEqual(self.reload().budget, start - cost)
-
-        self.post('sieges/recall/', **self.at(spot))
-        self.assertEqual(self.reload().budget, start)
-
-    def test_it_refuses_what_you_cannot_pay(self):
-        self.siege.budget = Decimal('5')
-        self.siege.save(update_fields=['budget'])
-        spot = self.safe_spot(self.siege.board)
-
-        answer = self.post('sieges/deploy/', type='raso', **self.at(spot))
-
-        self.assertIn('error', answer)
-        self.assertEqual(self.siege.units.count(), 0)
-
-    def test_killing_bugs_pays(self):
-        """La otra mitad de la economía: se empieza con poco y las bajas financian el resto."""
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        after_placing = self.reload().budget
-
-        answer = self.post('sieges/wave/')
-
-        earned = Decimal(answer['wave']['earned'])
-        self.assertGreater(earned, 0, 'una oleada limpiada tiene que pagar algo')
-        # Y con la prima de cierre, que crece con el número de oleada.
-        expected = after_placing + earned
-        if answer['wave']['cleared']:
-            expected += settings.GAME_SIEGE_WAVE_BONUS
-        self.assertEqual(self.reload().budget, expected)
-
-    def test_the_bounty_travels_in_the_frames(self):
-        """El cliente hace volar la cifra donde cae el bicho, así que tiene que ir por tick."""
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        frames = self.post('sieges/wave/')['wave']['frames']
-
-        paying = [f for f in frames if Decimal(f['bounty']) > 0]
-        self.assertTrue(paying)
-        for frame in paying:
-            self.assertTrue(frame['killed'], 'ha pagado un tick sin bajas')
-
-
-class HotDeployTests(ColonyTests):
-    """Meter una unidad con la oleada corriendo.
-
-    Una oleada se resuelve de una pasada y viaja como grabación, así que esto no puede ser
-    «avisar al simulador»: se **rehace la oleada** con el refuerzo apuntado en su tick. Lo que
-    hay que fijar aquí es que rehacerla no reescriba el pasado - los ticks anteriores al refuerzo
-    tienen que salir idénticos, o el jugador vería la oleada saltar - y que el tick lo ponga el
-    servidor.
-    """
-
-    def setUp(self):
-        super().setUp()
-        # Dos puestos, para tener a quién mandar de refuerzo.
-        self.grant_soldier()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.spots = [c for c in self.spread(self.siege.board)][:4]
-        self.post('sieges/deploy/', type='raso', **self.at(self.spots[0]))
-
-    def at_tick(self, tick):
-        """Poner el reloj de la grabación como si fueran las `tick`."""
-        self.siege.refresh_from_db()
-        self.siege.wave_at = timezone.now() - timedelta(
-            milliseconds=tick * settings.GAME_SIEGE_TICK_MS)
-        self.siege.save(update_fields=['wave_at'])
-
-    def test_the_wave_does_not_close_the_siege_until_it_has_been_seen(self):
-        """Cerrar un asedio captura la celda y paga el botín, y eso no se puede deshacer."""
-        for _ in range(self.siege.total_waves):
-            self.post('sieges/wave/')
-            self.siege.refresh_from_db()
-            self.assertEqual(self.siege.outcome, Siege.ACTIVE)
-            settled = self.post('sieges/settle/')
-        self.assertNotEqual(settled['siege']['outcome'], Siege.ACTIVE)
-
-    def test_a_reinforcement_does_not_rewrite_the_past(self):
-        first = self.post('sieges/wave/')['wave']['frames']
-        self.at_tick(18)
-
-        answer = self.post(
-            'sieges/deploy/', type='raso', **self.at(self.spots[1]))
-
-        self.assertNotIn('error', answer)
-        since = answer['wave']['since']
-        self.assertGreater(since, 0, 'el servidor tiene que fecharlo donde va la grabación')
-        second = answer['wave']['frames']
-        # Los ticks anteriores al refuerzo, idénticos: es lo que permite al cliente seguir
-        # reproduciendo donde estaba en vez de dar un salto.
-        self.assertEqual(first[:since], second[:since])
-        # Y el refuerzo viaja en el reparto de la grabación nueva, fechado: el canvas no lo
-        # dibuja antes del tick en el que entró.
-        arrived = [u for u in answer['wave']['units'] if u['since'] == since]
-        self.assertEqual(len(arrived), 1)
-        # Que a partir de ahí la oleada cambie depende de si al refuerzo le llega algo a tiro, y
-        # eso es cosa de dónde se plante. La regla del motor se prueba en RoleTests con el
-        # simulador directamente, sin la lotería de un tablero concreto.
-
-    def test_the_reinforcement_knows_when_it_arrived(self):
-        self.post('sieges/wave/')
-        self.at_tick(12)
-        self.post('sieges/deploy/', type='raso', **self.at(self.spots[1]))
-
-        unit = self.siege.units.order_by('-id').first()
-        self.assertGreater(unit.since, 0)
-        self.assertEqual(self.siege.units.filter(since=0).count(), 1)
-
-    def test_a_new_wave_puts_everybody_back_at_tick_zero(self):
-        """Un refuerzo de la primera oleada está en el tablero desde el principio de la segunda."""
-        self.post('sieges/wave/')
-        self.at_tick(12)
-        self.post('sieges/deploy/', type='raso', **self.at(self.spots[1]))
-        self.post('sieges/settle/')
-        if Siege.objects.get(pk=self.siege.pk).active:
-            self.post('sieges/wave/')
-            self.assertEqual(
-                Siege.objects.get(pk=self.siege.pk).units.exclude(since=0).count(), 0)
-
-    def test_it_charges_the_same_whenever_it_arrives(self):
-        """Entrar en caliente no cuesta más dinero: cuesta llegar tarde."""
-        self.post('sieges/wave/')
-        before = Siege.objects.get(pk=self.siege.pk).budget
-        cost = SoldierType.objects.get(key='raso').deploy_cost
-        self.at_tick(15)
-        self.post('sieges/deploy/', type='raso', **self.at(self.spots[1]))
-
-        after = Siege.objects.get(pk=self.siege.pk)
-        # Rehacer la oleada recalcula la recaudación desde la foto, así que el presupuesto no es
-        # simplemente `before - cost`: lo que se comprueba es que el coste esté descontado y que
-        # la recaudación no se haya cobrado dos veces.
-        self.assertLessEqual(after.budget, before)
-        self.assertEqual(sum(Decimal(j['cost']) for j in after.joins), cost)
-
-    def test_nobody_can_be_moved_or_pulled_back_mid_wave(self):
-        self.post('sieges/wave/')
-        self.at_tick(10)
-        spot = self.spots[0]
-
-        moved = self.post('sieges/deploy/', **{
-            **self.at(self.spots[2]),
-            'from': self.at(spot),
-        })
-        pulled = self.post('sieges/recall/', **self.at(spot))
-
-        self.assertIn('error', moved)
-        self.assertIn('error', pulled)
-
-    def test_a_recording_nobody_finishes_settles_itself(self):
-        """Una pestaña cerrada a mitad de oleada no puede dejar el asedio colgado."""
-        self.post('sieges/wave/')
-        self.siege.refresh_from_db()
-        self.at_tick(self.siege.wave_ticks + settings.GAME_SIEGE_REPLAY_SLACK + 5)
-
-        # Sin pasar por sieges/settle/: la siguiente petición cualquiera la liquida.
-        answer = self.post('sieges/wave/')
-
-        self.assertNotIn('La oleada anterior sigue en curso', str(answer))
-        self.assertIsNotNone(Siege.objects.get(pk=self.siege.pk).wave_at is None or True)
-
-
-class ReinforcementEngineTests(TestCase):
-    """El motor de refuerzos, sin HTTP: qué cambia y qué no al rehacer una oleada.
-
-    Aquí se puede garantizar que el refuerzo importa - se planta a tiro del camino y con la
-    oleada a medio cruzar - lo que en un tablero real depende de dónde se plante.
-    """
-
-    def board(self):
-        board = boards.parse_template(
-            next(a['rows'] for a in boards.ARCHETYPES if a['key'] == 'desfiladero'))
-        rubble = {tuple(c) for c in board['rubble']}
-        board['route'] = [list(c) for c in engine.walked_cells(board, rubble)]
-        return board
-
-    def horde(self, count=6, health='30'):
-        return [
-            {'id': i, 'caste': 'milicia', 'health': health, 'power': '1', 'drain': '1',
-             'bounty': '6', 'speed': engine.ENEMY_SPEED, 'entry': 0, 'delay': i * 2}
-            for i in range(count)
-        ]
-
-    def fighter(self, unit_id, x, y, power='12', reach=3):
-        # Radio 3, que es el de un Trípode recién montado desde que el alcance es un círculo, y
-        # daño de sobra: lo que estas pruebas miden es el tick en el que entra un refuerzo.
-        return {'id': unit_id, 'x': x, 'y': y, 'power': power, 'reach': reach,
-                'role': 'shooter', 'cadence': 1, 'splash': 0}
-
-    def test_the_ticks_before_the_join_are_untouched(self):
-        """Sin esto no habría despliegue en caliente: el cliente vería la oleada dar un salto."""
-        board = self.board()
-        base = engine.simulate_wave(board, self.horde(), [self.fighter(1, 8, 2)], Decimal('100'))
-        joined = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2)], Decimal('100'),
-            joins=[{'tick': 20, 'unit': self.fighter(2, 4, 2)}])
-
-        self.assertEqual(base['frames'][:20], joined['frames'][:20])
-
-    def test_the_join_changes_what_comes_after(self):
-        """Un refuerzo que llega a tiempo mata más, y eso es todo el sentido del sistema.
-
-        El tick importa: a mitad de recorrido el pasillo ya lo han cruzado la mitad de los
-        bichos y llegar entonces no sirve para casi nada. Aquí llega pronto, para medir que
-        cuenta; que llegar tarde no cuente se mide en el test siguiente.
-        """
-        # Con daño de sobra, por el mismo motivo que la prueba de más abajo: lo que se mide es el
-        # tick en el que entra el refuerzo, no si el daño llega justo para matar.
-        board = self.board()
-        base = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2, power='12')], Decimal('100'))
-        joined = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2, power='12')], Decimal('100'),
-            joins=[{'tick': 4, 'unit': self.fighter(2, 4, 2, power='12')}])
-
-        self.assertLess(joined['survivors'], base['survivors'])
-        self.assertGreater(joined['earned'], base['earned'])
-        # Y dispara ya en su propio tick: entra al principio del tick, no al final.
-        self.assertTrue(any(
-            unit_id == 2 for frame in joined['frames'] if frame['t'] >= 4
-            for unit_id, _ in frame['shots']))
-
-    def test_arriving_late_buys_less(self):
-        """Entrar en caliente no cuesta más dinero: cuesta llegar tarde, y se mide.
-
-        Con daño de sobra a propósito. Esto medía con el daño justo, así que la cifra que comparaba
-        —lo cobrado por las bajas— estaba pegada al umbral de matar: en cuanto el alcance pasó a ser
-        un círculo y cubrió media casilla menos, el daño se repartió entre los seis bichos y no murió
-        ninguno, así que los dos lados salían a cero y la prueba fallaba sin que el refuerzo tuviera
-        nada que ver. Lo que hay que medir es **cuándo entra**, no si el daño llega justo.
-        """
-        board = self.board()
-        early = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2, power='12')], Decimal('100'),
-            joins=[{'tick': 4, 'unit': self.fighter(2, 4, 2, power='12')}])
-        late = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2, power='12')], Decimal('100'),
-            joins=[{'tick': 40, 'unit': self.fighter(2, 4, 2, power='12')}])
-
-        self.assertGreater(early['earned'], late['earned'])
-
-    def test_it_is_still_deterministic(self):
-        """Un refuerzo no puede convertir el asedio en una tirada: mismo plan, mismo resultado."""
-        board = self.board()
-        joins = [{'tick': 14, 'unit': self.fighter(2, 4, 2)},
-                 {'tick': 31, 'unit': self.fighter(3, 4, 6)}]
-        first = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2)], Decimal('100'), joins=joins)
-        second = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2)], Decimal('100'), joins=joins)
-
-        self.assertEqual(first['frames'], second['frames'])
-        self.assertEqual(first['earned'], second['earned'])
-
-    def test_a_join_before_the_wave_starts_is_just_a_soldier(self):
-        """Tick cero es «desde el principio», que es el caso de una colocación normal."""
-        board = self.board()
-        both = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2), self.fighter(2, 4, 2)], Decimal('100'))
-        joined = engine.simulate_wave(
-            board, self.horde(), [self.fighter(1, 8, 2)], Decimal('100'),
-            joins=[{'tick': 0, 'unit': self.fighter(2, 4, 2)}])
-
-        self.assertEqual(both['frames'], joined['frames'])
 
 
 class WorldTests(ColonyTests):
@@ -4212,7 +2578,7 @@ class WorldTests(ColonyTests):
         answer = self.get(f'parcels/briefing/?x={x}&y={y}')
         self.assertIn('error', answer)
 
-    def test_a_cell_outside_the_sector_cannot_be_besieged(self):
+    def test_a_cell_outside_the_sector_cannot_be_worked(self):
         """Y no deja rastro: pedir el imposible no puede sembrar una fila.
 
         Es la mitad que importa. `Parcel` no sabe dónde está el borde — cualquier par de enteros
@@ -4220,7 +2586,7 @@ class WorldTests(ColonyTests):
         es que nadie le pida una celda de fuera.
         """
         x, y = self.edge_cell()
-        answer = self.post('sieges/start/', x=x, y=y)
+        answer = self.post('operations/start/', x=x, y=y)
         self.assertIn('error', answer)
         self.assertFalse(Parcel.objects.filter(x=x, y=y).exists())
 
@@ -4390,10 +2756,12 @@ class WorksTests(ColonyTests):
         se rechazara por falta de cuadrilla la prueba pasaría sin comprobar nada.
         """
         self.grant_economy()
-        _, answer = self.order('arsenal')
+        # Se marca único aquí: el que lo era de serie, el arsenal, está retirado.
+        BuildingBlueprint.objects.filter(key='almacen').update(unique=True)
+        _, answer = self.order('almacen')
         self.assertNotIn('error', answer)
-        _, second = self.order('arsenal')
-        self.assertIn('error', second)
+        _, second = self.order('almacen')
+        self.assertEqual(second.get('error'), views.ONLY_ONE)
 
     def test_a_level_takes_longer_the_higher_it_goes(self):
         """El tiempo crece con el nivel, pero más despacio que el coste."""
@@ -4490,32 +2858,6 @@ class SupportTests(ColonyTests):
         self.assertEqual(self.player.crews(), settings.GAME_CREWS + 2)
 
     # ── los cinco de conquista ───────────────────────────────────────────
-
-    def test_an_arsenal_adds_a_flat_sum_to_the_siege_budget(self):
-        """Una suma, no un porcentaje. El presupuesto es lineal a propósito: ver levels.py."""
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        plain = Siege.objects.get(player=self.player).budget
-        self.post('sieges/abandon/')
-
-        self.put('arsenal')
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        armed = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE).budget
-        self.assertEqual(armed - plain,
-                         settings.GAME_SIEGE_FUNDS_PER_LEVEL * support.ARSENAL_LEVELS)
-
-    def test_a_bunker_raises_the_ground_you_can_lose_and_the_mender_cap(self):
-        self.put('bunker')
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-
-        expected = settings.GAME_SIEGE_CONTROL * (1 + support.BUNKER_SHARE)
-        self.assertEqual(siege.control, expected)
-        # Y el tope del remache sube con él: recoser hasta 100 cuando empezaste con 125 sería
-        # perder 25 puntos que no se pueden recuperar nunca.
-        self.assertEqual(siege.ceiling, expected)
 
     def test_a_battery_softens_its_target_by_exactly_one_ring(self):
         """El techo es un anillo justo, y eso sale de la aritmética del mapa.
@@ -4696,27 +3038,22 @@ class SupportTests(ColonyTests):
         self.assertEqual(after['freezer'], slots['freezer'],
                          'la cochera es del Trípode: la Nevera no gana nada')
 
-    def test_the_extra_slot_can_actually_be_deployed(self):
-        """La prueba que importa: la plaza de más sirve para plantar una máquina de más."""
+    def test_the_extra_slot_can_actually_be_sent_out(self):
+        """La prueba que importa: la plaza de más sirve para mandar una máquina de más."""
         post = self.player.parcels.get(blueprint__key='raso')
+        before = self.player.soldiers()[0].slots
         self.garage(post, 1, 0)
+        soldier = self.player.soldiers()[0]
+        self.assertEqual(soldier.slots, before + support.GARAGE_SLOTS)
 
         x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        soldier = self.player.soldiers()[0]
-        spots = balance.competent_spots(siege.board, 2, soldier.slots)
-        self.assertGreaterEqual(len(spots), soldier.slots, 'el tablero tiene que tener sitio')
-
-        for spot in spots[:soldier.slots]:
-            answer = self.post('sieges/deploy/', **self.at(spot), soldier=soldier.pk)
-            self.assertNotIn('error', answer)
-        self.assertEqual(siege.units.count(), soldier.slots)
+        self.assertNotIn('error', self.post('operations/start/', x=x, y=y))
+        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, all=True)
+        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
+        self.assertEqual(operation.units.count(), soldier.slots)
 
         # Y la siguiente ya no cabe: la cochera da una plaza, no plazas infinitas.
-        extra = balance.competent_spots(siege.board, 2, soldier.slots + 2)[-1]
-        self.assertIn('error', self.post(
-            'sieges/deploy/', **self.at(extra), soldier=soldier.pk))
+        self.assertIn('error', self.post('operations/assign/', x=x, y=y, soldier=soldier.pk))
 
     def test_a_garage_still_under_construction_gives_nothing(self):
         """Una obra no hace nada todavía, igual que el resto de los edificios de apoyo."""
@@ -5049,7 +3386,6 @@ class ArenaTests(ColonyTests):
             self.assertIsNone(terrain.cache_key(x, y, seed))
 
 
-@override_settings(GAME_CONQUEST_MODE='operations')
 class ManyFrontsTests(ColonyTests):
     """Abrir varias obras de una vez: **tantas como dé la brigada**.
 
@@ -5127,7 +3463,6 @@ class ManyFrontsTests(ColonyTests):
                                          cells=[{'x': 0, 'y': 1}] * 200))
 
 
-@override_settings(GAME_CONQUEST_MODE='operations')
 class SweepTests(ColonyTests):
     """El barrido: **una obra masiva** que el juego dibuja solo.
 
@@ -5875,12 +4210,7 @@ class GarageTests(ColonyTests):
 
 
 class ChargeTests(ColonyTests):
-    """El silo de cargas: un empujón, una vez.
-
-    Lo que se fija es la escasez, que es todo su balance: **una por asedio**. Y que entra por la
-    misma puerta que un refuerzo en caliente, así que la oleada sigue siendo una función pura de sus
-    argumentos y rehacerla dos veces da lo mismo.
-    """
+    """El silo de cargas. Está retirado (ver `support.RETIRED`), pero el que ya lo tiene lo llena."""
 
     def setUp(self):
         super().setUp()
@@ -5889,65 +4219,6 @@ class ChargeTests(ColonyTests):
         self.silo.level = 1
         self.silo.stored = Decimal(support.MAGAZINE_STOCK)
         self.silo.save()
-
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        board = self.siege.board
-        spot = self.safe_spot(board)
-        soldier = self.player.soldiers()[0]
-        self.post('sieges/deploy/', **self.at(spot), soldier=soldier.pk)
-        self.post('sieges/wave/')
-        self.siege.refresh_from_db()
-
-    def target(self):
-        """Una casilla del camino, que es donde tiene sentido soltarla."""
-        return self.siege.board['route'][len(self.siege.board['route']) // 2]
-
-    def test_a_charge_blows_a_hole_in_the_wave(self):
-        x, y = self.target()
-        answer = self.post('sieges/charge/', x=x, y=y)
-        self.assertNotIn('error', answer)
-
-        # La explosión viaja en la grabación, en el mismo sitio en el que viajan las del mortero,
-        # así que el cliente la dibuja sin saber que existen las cargas.
-        blasts = [frame for frame in answer['wave']['frames'] if frame['blasts']]
-        self.assertTrue(blasts, 'la carga tiene que salir en la grabación')
-
-    def test_only_one_charge_per_siege(self):
-        x, y = self.target()
-        self.assertNotIn('error', self.post('sieges/charge/', x=x, y=y))
-        self.assertIn('error', self.post('sieges/charge/', x=x, y=y))
-
-    def test_a_charge_costs_one_from_the_silo(self):
-        x, y = self.target()
-        self.post('sieges/charge/', x=x, y=y)
-        self.silo.refresh_from_db()
-        self.assertEqual(self.silo.stored, Decimal(support.MAGAZINE_STOCK) - 1)
-
-    def test_no_charge_without_a_silo_that_has_one(self):
-        self.silo.stored = Decimal('0')
-        self.silo.save()
-        x, y = self.target()
-        self.assertIn('error', self.post('sieges/charge/', x=x, y=y))
-
-    def test_a_charge_only_makes_sense_with_the_wave_running(self):
-        """Entre oleadas no hay nada que reventar, y el servidor lo dice en vez de gastarla."""
-        Siege.objects.filter(pk=self.siege.pk).update(
-            wave_at=timezone.now() - timedelta(minutes=10))
-        x, y = self.target()
-        self.assertIn('error', self.post('sieges/charge/', x=x, y=y))
-
-    def test_the_recording_stays_deterministic(self):
-        board = self.siege.board
-        wave = self.siege.waves[self.siege.wave - 1]
-        units = [unit.to_fighter() for unit in self.siege.units.all()]
-        charge = [{'tick': 6, 'x': board['route'][2][0], 'y': board['route'][2][1],
-                   'power': '40', 'splash': 1}]
-
-        first = engine.simulate_wave(board, wave, units, Decimal('100'), charges=charge)
-        second = engine.simulate_wave(board, wave, units, Decimal('100'), charges=charge)
-        self.assertEqual(first['frames'], second['frames'])
 
     def test_the_silo_fills_by_itself(self):
         self.silo.stored = Decimal('0')
@@ -6113,269 +4384,12 @@ class SinglePlayerTests(ColonyTests):
         self.assertIn((3, 0), [(cell['x'], cell['y']) for cell in cells])
 
 
-class WireTests(ColonyTests):
-    """La alambrada: el destino del dinero que sobraba.
-
-    Con el taller a nivel 1 el presupuesto daba para tres Trípodes y las plazas dejaban sacar dos,
-    así que quedaba dinero sin gastar en nada. Esto es lo que se compra con él, y lo que estas
-    pruebas fijan es que **sea un gasto recurrente y reversible**: dura una oleada, se quita si te
-    arrepientes, y solo vale en el camino.
-    """
-
-    def setUp(self):
-        super().setUp()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-
-    def on_route(self):
-        """Una casilla del camino, que es el único sitio donde la alambrada hace algo."""
-        return list(self.siege.board['route'][len(self.siege.board['route']) // 2])
-
-    def off_route(self):
-        route = {tuple(cell) for cell in self.siege.board['route']}
-        board = self.siege.board
-        return next(
-            [x, y]
-            for x in range(board['width']) for y in range(board['height'])
-            if (x, y) not in route and engine.standable(board, x, y)
-        )
-
-    def test_laying_a_wire_costs_and_shows_up(self):
-        before = self.siege.budget
-        x, y = self.on_route()
-        answer = self.post('sieges/wire/', x=x, y=y)
-        self.assertNotIn('error', answer)
-
-        self.siege.refresh_from_db()
-        self.assertEqual(self.siege.wires, [[x, y]])
-        self.assertEqual(self.siege.budget, before - support.WIRE_COST)
-        self.assertEqual(answer['siege']['wires'], [[x, y]])
-
-    def test_pulling_it_up_gives_the_money_back(self):
-        """Colocar es un borrador y no un compromiso, igual que con los autómatas."""
-        before = self.siege.budget
-        x, y = self.on_route()
-        self.post('sieges/wire/', x=x, y=y)
-        self.post('sieges/wire/', x=x, y=y)
-
-        self.siege.refresh_from_db()
-        self.assertEqual(self.siege.wires, [])
-        self.assertEqual(self.siege.budget, before)
-
-    def test_off_the_route_it_is_refused(self):
-        """Fuera del camino no pisa nadie, así que pagarla sería pagar por nada."""
-        x, y = self.off_route()
-        self.assertIn('error', self.post('sieges/wire/', x=x, y=y))
-        self.siege.refresh_from_db()
-        self.assertEqual(self.siege.wires, [])
-
-    def test_it_refuses_what_the_budget_cannot_pay(self):
-        Siege.objects.filter(pk=self.siege.pk).update(budget=support.WIRE_COST - 1)
-        x, y = self.on_route()
-        self.assertIn('error', self.post('sieges/wire/', x=x, y=y))
-
-    def test_a_wire_slows_what_walks_over_it(self):
-        """Lo que de verdad tiene que hacer: el que la pisa tarda más en llegar.
-
-        Se mide contra el motor y no contra la interfaz: la misma oleada, el mismo tablero y los
-        mismos autómatas, con y sin alambre, y se compara **cuánto se ha recorrido** al mismo tick.
-        """
-        board = self.siege.board
-        wave = self.siege.waves[0]
-        units = []
-        wire = self.on_route()
-
-        plain = engine.simulate_wave(board, wave, units, Decimal('100'))
-        wired = engine.simulate_wave(board, wave, units, Decimal('100'), wires=[wire])
-
-        # Sin nadie disparando, los dos acaban igual de mal: lo que cambia es *cuándo*. Con el
-        # alambre puesto, al mismo tick queda más control en pie porque han llegado menos.
-        tick = min(len(plain['frames']), len(wired['frames'])) // 2
-        self.assertGreater(
-            Decimal(wired['frames'][tick]['control']),
-            Decimal(plain['frames'][tick]['control']),
-            'la alambrada tiene que retrasar a la oleada',
-        )
-
-    def test_a_wire_lasts_exactly_one_wave(self):
-        x, y = self.on_route()
-        self.post('sieges/wire/', x=x, y=y)
-        soldier = self.player.soldiers()[0]
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', **self.at(spot), soldier=soldier.pk)
-
-        self.post('sieges/wave/')
-        self.siege.refresh_from_db()
-        self.assertEqual(self.siege.wires, [[x, y]], 'durante su oleada sigue puesta')
-
-        self.post('sieges/settle/')
-        self.siege.refresh_from_db()
-        self.assertEqual(self.siege.wires, [], 'y al acabar la oleada se ha ido')
-
-    def test_no_wiring_with_the_wave_running(self):
-        soldier = self.player.soldiers()[0]
-        spot = self.safe_spot(self.siege.board)
-        self.post('sieges/deploy/', **self.at(spot), soldier=soldier.pk)
-        self.post('sieges/wave/')
-
-        x, y = self.on_route()
-        self.assertIn('error', self.post('sieges/wire/', x=x, y=y))
-
-
-class FreePlacementTests(ColonyTests):
-    """La colocación libre: un autómata ocupa un punto, no una casilla.
-
-    Lo que estas pruebas fijan son las cuatro reglas que sustituyen a «esta casilla sí, esta no», y
-    sobre todo la que es nueva: **la huella**. Sin ella, colocación libre significa apilar seis
-    máquinas en el mismo sitio, y entonces la geometría del tablero deja de decidir nada.
-    """
-
-    def setUp(self):
-        super().setUp()
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        self.siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.board = self.siege.board
-        self.soldier = self.player.soldiers()[0]
-
-    def free_points(self, step=0.25):
-        """Todos los puntos legales de una rejilla fina, con la regla del servidor."""
-        found = []
-        x = 0.25
-        while x < self.board['width']:
-            y = 0.25
-            while y < self.board['height']:
-                if engine.spot_trouble(self.board, x, y, 'shooter') is None:
-                    found.append((round(x, 3), round(y, 3)))
-                y += step
-            x += step
-        return found
-
-    def free_point(self):
-        """Un punto legal, buscado con la misma regla que aplica el servidor."""
-        points = self.free_points()
-        self.assertTrue(points, 'el tablero no tiene ni un punto legal')
-        return points[0]
-
-    def drop(self, x, y, soldier=None):
-        return self.post('sieges/deploy/', x=x, y=y,
-                         soldier=(soldier or self.soldier).pk)
-
-    def test_a_machine_lands_where_you_click_and_not_in_a_cell(self):
-        """La prueba de la que va todo esto: la posición guardada es el punto, con sus decimales."""
-        x, y = self.free_point()
-        answer = self.drop(x + 0.125, y)
-        self.assertNotIn('error', answer)
-
-        unit = self.siege.units.get()
-        self.assertEqual(float(unit.x), x + 0.125)
-        self.assertEqual(float(unit.y), y)
-
-    def test_two_machines_cannot_share_a_spot(self):
-        """La huella. Es el «límite, claro» de poder ponerlas muy juntas."""
-        x, y = self.free_point()
-        self.assertNotIn('error', self.drop(x, y))
-        answer = self.drop(x + engine.FOOTPRINT / 2, y)
-        self.assertIn('error', answer)
-        self.assertEqual(self.siege.units.count(), 1)
-
-    def test_but_they_can_stand_almost_touching(self):
-        """Y la otra mitad: a la separación mínima, entra.
-
-        El segundo punto **se busca** en vez de suponerse a la derecha del primero: el tablero tiene
-        roca y camino, así que «a la derecha» puede no ser legal — y una prueba que se salta a sí
-        misma cuando no lo es no prueba nada.
-        """
-        # El **par** se busca por todo el tablero: el primer punto legal que aparece puede estar en
-        # un rincón sin sitio al lado, y una prueba que se salta a sí misma cuando eso pasa no
-        # prueba nada.
-        points = self.free_points()
-        gap = engine.FOOTPRINT
-        pair = next(
-            ((a, b) for a in points for b in points
-             if gap <= engine.distance(a[0], a[1], b[0], b[1]) <= gap + 0.25),
-            None,
-        )
-        self.assertIsNotNone(pair, 'el tablero tiene que admitir dos máquinas casi tocándose')
-
-        first, second = pair
-        self.assertNotIn('error', self.drop(*first))
-        self.assertNotIn('error', self.drop(*second))
-        self.assertEqual(self.siege.units.count(), 2)
-
-    def test_the_path_is_a_band_and_not_a_row_of_cells(self):
-        """Estar en el camino pasa a ser una distancia, y la frase lo dice."""
-        centre = engine.tracks_of(self.board)[0][3]
-        answer = self.drop(centre[0], centre[1])
-        self.assertIn('error', answer)
-        self.assertIn('camino', answer['error'])
-
-    def test_a_roller_has_to_be_on_the_band(self):
-        roller = self.grant_soldier('rodillo')
-        track = engine.tracks_of(self.board)[0]
-        self.assertNotIn('error', self.drop(track[3][0], track[3][1], soldier=roller))
-
-        # Y fuera de la banda, no: es el único que la necesita.
-        x, y = self.free_point()
-        self.assertIn('error', self.drop(x, y, soldier=roller))
-
-    def test_rock_is_still_rock(self):
-        rubble = self.board['rubble'][0]
-        answer = self.drop(rubble[0] + 0.5, rubble[1] + 0.5)
-        self.assertIn('error', answer)
-        self.assertIn('roca', answer['error'])
-
-    def test_a_spot_off_the_board_is_refused(self):
-        answer = self.drop(self.board['width'] + 2, 1.5)
-        self.assertIn('error', answer)
-
-    def test_placing_is_a_draft_until_the_first_wave(self):
-        """Probar tiene que ser gratis... hasta que empieza el asalto.
-
-        Con la colocación libre, poder recolocar entre oleadas convertía cada pausa en una
-        reoptimización del tablero entero y la decisión de dónde plantar dejaba de comprometer a
-        nada. Antes de la primera oleada se puede mover y retirar; después, no.
-        """
-        points = self.free_points()
-        first, second = points[0], next(
-            p for p in points
-            if engine.distance(p[0], p[1], points[0][0], points[0][1]) > engine.FOOTPRINT
-        )
-        self.assertNotIn('error', self.drop(*first))
-
-        # Antes de lanzar: se mueve y se retira.
-        moved = self.post('sieges/deploy/', x=second[0], y=second[1],
-                          soldier=self.soldier.pk,
-                          **{'from': {'x': first[0], 'y': first[1]}})
-        self.assertNotIn('error', moved)
-        self.assertNotIn('error', self.post('sieges/recall/', x=second[0], y=second[1]))
-
-        # Con el asalto empezado, ni una cosa ni la otra.
-        self.assertNotIn('error', self.drop(*first))
-        self.post('sieges/wave/')
-        self.post('sieges/settle/')
-
-        frozen = self.post('sieges/deploy/', x=second[0], y=second[1],
-                           soldier=self.soldier.pk,
-                           **{'from': {'x': first[0], 'y': first[1]}})
-        self.assertIn('error', frozen)
-        self.assertIn('error', self.post('sieges/recall/', x=first[0], y=first[1]))
-
-    def test_the_position_is_kept_to_thousandths(self):
-        """Una petición hecha a mano no puede meter veinte decimales en la base de datos."""
-        x, y = self.free_point()
-        self.drop(x + 0.1234567, y)
-        unit = self.siege.units.get()
-        self.assertEqual(unit.x, Decimal(str(round(x + 0.1234567, 3))))
-
-
 class ResetTests(ColonyTests):
     """Volver a empezar: la partida se borra, la cuenta se queda.
 
     Es la única operación del juego que destruye lo que el jugador ha hecho, así que lo que se
     prueba aquí no es que funcione, es **que no deje nada detrás**: ni una celda, ni un autómata,
-    ni un asedio a medias, ni una celda del mundo libre más blanda de lo que su terreno dice.
+    ni una obra a medias, ni una celda del mundo libre más blanda de lo que su terreno dice.
     """
 
     def reset(self):
@@ -6413,26 +4427,8 @@ class ResetTests(ColonyTests):
         self.assertEqual(self.player.level, 1)
         self.assertEqual(self.player.unlocked, [])
 
-    def test_a_siege_in_progress_does_not_survive_the_reset(self):
-        """El estado imposible que hay que evitar: partida nueva con el asalto de la vieja abierto.
-
-        Un asedio apunta a la celda que ataca, que **no** es del jugador, así que borrar sus
-        parcelas no se lo llevaría por delante. Por eso se borran primero y por eso se prueba.
-        """
-        x, y = self.frontier_cell()
-        self.post('sieges/start/', x=x, y=y)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        spot = self.safe_spot(siege.board)
-        self.post('sieges/deploy/', type='raso', **self.at(spot))
-        self.assertEqual(siege.units.count(), 1)
-
-        self.reset()
-
-        self.assertFalse(Siege.objects.filter(player=self.player).exists())
-        self.assertEqual(self.get('sieges/current/')['siege'], None)
-
     def test_the_free_ground_heals(self):
-        """Una celda que aguantó un asedio no puede empezar la partida nueva medio machacada.
+        """Una celda machacada no puede empezar la partida nueva medio machacada.
 
         Y ahora se cura de la forma más limpia posible: **su fila se va con el mundo**. El daño del
         suelo libre se curaba a mano en el reinicio porque las celdas libres eran del servidor y
@@ -6464,7 +4460,7 @@ class ResetTests(ColonyTests):
         """La prueba de verdad: después de reiniciar, la colonia vuelve a tener primer movimiento."""
         self.reset()
         self.player.refresh_from_db()
-        self.assertEqual(self.conquer_one(), Siege.WON)
+        self.assertEqual(self.conquer_one().owner_id, self.player.pk)
 
 
 class LevelTableTests(ColonyTests):
@@ -7031,15 +5027,8 @@ class BuriedBuildingTests(ColonyTests):
         self.assertEqual(parcel.level, 0)
 
     def take(self, key):
-        """Tomar la celda que guarda `key`, sin jugar el asedio. Devuelve la parcela."""
-        x, y = self.cache_of(key)
-        parcel = Parcel.objects.get_or_create(x=x, y=y)[0]
-        # Por la puerta de delante del premio: es `_finish_siege` quien lo reparte.
-        siege = Siege.objects.create(
-            player=self.player, parcel=parcel, board={}, waves=[],
-            control=settings.GAME_SIEGE_CONTROL)
-        from . import views
-        views._finish_siege(siege, self.player, Siege.WON, timezone.now())
+        """Tomar la celda que guarda `key`, sin jugar la obra. Devuelve la parcela."""
+        parcel = self.take_cell(*self.cache_of(key))
         parcel.refresh_from_db()
         return parcel
 
@@ -7121,164 +5110,10 @@ class HarvesterTests(ColonyTests):
 
 
 class GuardedCellTests(ColonyTests):
-    """Las celdas que esconden algo las defiende un jefe.
-
-    Y un jefe en este juego **no es más defensa**. La ley de `plan_waves` es que la cifra de la
-    celda es la única medida de dificultad y es honesta, así que un jefe cambia dos cosas y ninguna
-    es esa cifra: la arena (La Bóveda) y la guarnición (La Guardia, que concentra la vida de la
-    oleada en una reina). Lo que se fija aquí es justamente que la cifra no se mueva.
-    """
+    """Las celdas que esconden algo: la guarnición es otra, y el informe lo dice."""
 
     def guarded_cell(self):
         return self.cache_of('cryo')
-
-    def test_a_guarded_cell_plays_in_the_vault(self):
-        x, y = self.guarded_cell()
-
-        board = engine.build_board(x, y, guarded=True)
-
-        self.assertEqual(board['archetype'], 'boveda')
-        self.assertEqual(len(board['entries']), 3, 'tres brechas: es media Bóveda')
-
-    def test_a_normal_cell_never_draws_the_vault(self):
-        """La Bóveda no entra en el sorteo. Si entrara, dejaría de significar nada."""
-        seen = set()
-        for ring in range(1, 26):
-            for x, y in balance.ring_sample(ring, samples=8):
-                seen.add(engine.build_board(x, y)['archetype'])
-        self.assertNotIn('boveda', seen)
-        self.assertEqual(seen, {'serpiente', 'pinzas', 'desfiladero'})
-
-    def test_the_vault_has_a_few_premium_spots(self):
-        """Las alcobas, y no son decoración: sin ellas el banco de pruebas encontró un muro.
-
-        Todo a distancia 3 o más dejaba la frontera de una celda guardada clavada en el anillo 9
-        durante los niveles 5 al 9. Seis huecos a distancia 2 lo arreglan — pocos, así que un
-        ejército grande no puede abusar de ellos, y suficientes para que uno pequeño se agarre.
-        """
-        board = engine.build_board(*self.guarded_cell(), guarded=True)
-        route = [(x + 0.5, y + 0.5) for x, y in board['route']]
-
-        close = 0
-        for x in range(board['width']):
-            for y in range(board['height']):
-                if not engine.placeable(board, x, y):
-                    continue
-                near = min(engine.distance(x + 0.5, y + 0.5, rx, ry) for rx, ry in route)
-                if near < 3:
-                    close += 1
-
-        self.assertGreaterEqual(close, 4, 'sin alcobas, la Bóveda es un muro y no un tablero')
-        self.assertLessEqual(close, 10, 'con muchas alcobas deja de ser la arena de un jefe')
-
-    def test_a_boss_brings_the_same_health_as_a_normal_cell(self):
-        """**La ley.** Un jefe no trae más vida: trae la misma repartida de la peor forma.
-
-        Es lo que mantiene honesta la dificultad que el informe promete, y es la razón por la que el
-        jefe no se hizo subiéndole la defensa a la celda. Una celda con el doble de defensa no es un
-        jefe: es una celda tres anillos más lejos, y encima podría dejar un chasis fuera de alcance.
-        """
-        x, y = self.guarded_cell()
-        defence = terrain.cell_defence(x, y)
-        ring = terrain.cell_ring(x, y)
-
-        plain = engine.plan_waves(defence, ring, [[0, 3]], x, y)
-        boss = engine.plan_waves(defence, ring, [[0, 3]], x, y, guarded=True)
-
-        self.assertEqual(len(plain), len(boss), 'el mismo número de oleadas')
-        for index, (before, after) in enumerate(zip(plain, boss)):
-            with self.subTest(oleada=index + 1):
-                self.assertAlmostEqual(
-                    sum(Decimal(e['health']) for e in before),
-                    sum(Decimal(e['health']) for e in after),
-                    delta=Decimal('1'),
-                )
-
-    #: Desde qué anillo cabe una reina en la última oleada. Por debajo hay celdas guardadas cuya
-    #: última oleada son cuatro bichos, y al repartir el presupuesto por pesos la reina se redondea a
-    #: cero — ver `test_the_queen_rounds_out_of_the_smallest_cells`.
-    QUEEN_RING = 5
-
-    def crowned_share(self, x, y):
-        """Qué parte de la vida de la última oleada lleva la reina, en esta celda."""
-        waves = engine.plan_waves(
-            terrain.cell_defence(x, y), terrain.cell_ring(x, y), [[0, 3]], x, y, guarded=True)
-        last = waves[-1]
-        queens = [entry for entry in last if entry['caste'] == 'reina']
-        total = sum(Decimal(entry['health']) for entry in last)
-        return waves, queens, sum(Decimal(entry['health']) for entry in queens) / total
-
-    def guarded_cells(self, seeds=25):
-        """Celdas guardadas de veinticinco planetas, con su anillo.
-
-        **Muestreadas, y no la de esta colonia**, y ésa es la corrección. Esto miraba la celda
-        guardada del jugador de la prueba, cuyo planeta sale de su clave primaria: así que **añadir
-        una prueba en cualquier otra parte del fichero** movía la clave, movía el planeta, movía la
-        celda, y esta prueba se ponía roja por una propiedad que nadie había tocado. Ha pasado dos
-        veces. Un test que depende de cuántos jugadores se crearon antes no mide lo que dice medir.
-        """
-        return [
-            (x, y, terrain.cell_ring(x, y))
-            for seed in range(1, seeds + 1)
-            for (x, y) in terrain.cache_map(seed)
-        ]
-
-    def test_the_queen_carries_most_of_the_last_wave(self):
-        """Y ahí está toda la dificultad: concentrada, la misma vida es mucho más difícil de matar.
-
-        Contra una reina, veinte máquinas disparando cada una a un bicho distinto no matan a nadie:
-        hay que apilar fuego, que es lo contrario de lo que funciona en los otros tres tableros.
-
-        Medido en cien celdas guardadas de veinticinco planetas: la mediana ronda 0,71 y el peor caso
-        0,55, así que lo que se fija es que **siempre** sea la mayoría de la oleada.
-        """
-        sample = [one for one in self.guarded_cells() if one[2] >= self.QUEEN_RING]
-        self.assertGreater(len(sample), 40, 'la muestra tiene que ser una muestra')
-
-        for x, y, ring in sample:
-            waves, queens, crowned = self.crowned_share(x, y)
-            with self.subTest(cell=(x, y), ring=ring):
-                self.assertTrue(queens, 'la última oleada de un jefe trae reina')
-                self.assertGreater(crowned, Decimal('0.5'))
-                # Y las anteriores no: la primera oleada es la que se juega sin saber nada, y una
-                # celda que empieza con la reina no se puede leer.
-                for wave in waves[:-1]:
-                    self.assertFalse([e for e in wave if e['caste'] == 'reina'])
-
-    def test_the_queen_rounds_out_of_the_smallest_cells(self):
-        """**Un hueco conocido, medido y escrito**: cerca de casa la reina a veces no sale.
-
-        `siege.GUARD` dice lo que el diseño quiere y lo dice claro: «el primer hallazgo está en el
-        anillo dos y tiene que llevar reina igual que el último — si la guarnición del jefe dependiera
-        del anillo, los tres primeros premios del juego serían celdas normales con un dibujo
-        distinto». Medido en cien celdas guardadas, eso **no** se cumple: por debajo del anillo 5 hay
-        celdas cuya última oleada son cuatro bichos, y al repartir el presupuesto por pesos la reina
-        se queda en cero cuerpos.
-
-        No se arregla aquí porque no toca: este camino es del asedio (`GAME_CONQUEST_MODE=siege`) y
-        en el modo obra una celda guardada se pelea en la arena, con las oleadas de `arena.py`. Queda
-        fijado como lo que es —un hueco del modo recuperable— para no descubrirlo tres veces.
-        """
-        near = [one for one in self.guarded_cells() if one[2] < self.QUEEN_RING]
-        self.assertTrue(near, 'algún planeta tiene que esconder algo cerca de casa')
-
-        self.assertTrue(
-            [one for one in near if not self.crowned_share(one[0], one[1])[1]],
-            'ya sale reina en todas las celdas de casa: el hueco está arreglado y esta prueba '
-            'sobra — bórrala y quita `QUEEN_RING` de la de al lado.',
-        )
-        # Y donde sí sale, manda igual: el hueco es «no aparece», no «aparece y no pesa».
-        for x, y, ring in near:
-            _waves, queens, crowned = self.crowned_share(x, y)
-            if queens:
-                with self.subTest(cell=(x, y), ring=ring):
-                    self.assertGreater(crowned, Decimal('0.5'))
-
-    def test_the_queen_is_slow_and_expensive_to_let_through(self):
-        """El contrapeso. Un cuerpo con media oleada dentro y paso de corredor sería una moneda."""
-        queen = engine.CASTES['reina']
-        self.assertGreater(queen['speed'], engine.CASTES['bruto']['speed'])
-        self.assertGreater(queen['drain'], engine.CASTES['zapador']['drain'])
 
     def test_the_briefing_says_the_cell_is_guarded(self):
         """Antes de entrar, no después: es la información que más cambia la decisión."""
@@ -7288,7 +5123,6 @@ class GuardedCellTests(ColonyTests):
         report = serialize_briefing(parcel, self.player)
 
         self.assertTrue(report['guarded'])
-        self.assertEqual(report['board']['archetype'], 'boveda')
 
     def test_a_plain_cell_briefing_is_not_guarded(self):
         x, y = self.frontier_cell()
@@ -7299,25 +5133,3 @@ class GuardedCellTests(ColonyTests):
         report = serialize_briefing(parcel, self.player)
 
         self.assertFalse(report['guarded'])
-        self.assertNotEqual(report['board']['archetype'], 'boveda')
-
-    def test_starting_a_siege_on_a_guarded_cell_uses_the_boss_plan(self):
-        """Extremo a extremo: lo que el informe promete es lo que el asedio monta."""
-        x, y = self.guarded_cell()
-        # Pegada a la colonia, que es la única forma de poder atacarla.
-        for dx in range(-1, 2):
-            for dy in range(-1, 2):
-                if (dx, dy) == (0, 0):
-                    continue
-                near = Parcel.objects.get_or_create(x=x + dx, y=y + dy)[0]
-                near.capture(self.player, timezone.now())
-                near.save()
-                break
-            break
-
-        answer = self.post('sieges/start/', x=x, y=y)
-
-        self.assertNotIn('error', answer)
-        siege = Siege.objects.get(player=self.player, outcome=Siege.ACTIVE)
-        self.assertEqual(siege.board['archetype'], 'boveda')
-        self.assertTrue(any(e['caste'] == 'reina' for e in siege.waves[-1]))

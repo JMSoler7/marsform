@@ -78,16 +78,13 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         {/*
           El nivel, primero de la fila.
           
-          Va aquí y no en la consola por lo que *hace*: decide con cuánto dinero empieza cada
-          asedio, así que es una cifra del estado de la partida, del mismo orden que la energía
-          o el agua. Y el galón con la barra dice las dos cosas que hay que saber de un nivel -
+          Es una cifra del estado de la partida, del mismo orden que la energía o el agua. Y el galón con la barra dice las dos cosas que hay que saber de un nivel -
           en cuál estás y cuánto falta - sin ningún número que haya que leer.
         */}
         <div
           className="well hud-level"
           title={needed > 0
             ? `Nivel ${level} · ${into} / ${needed} de experiencia`
-            + ` · el próximo asedio empieza con ${Number(player?.siege_funds ?? 0).toFixed(0)}`
             : `Nivel ${level}, el máximo`}
         >
           <span className="hud-level-badge">{level}</span>

@@ -12,20 +12,7 @@ urlpatterns = [
     path('blueprints/ladders/', views.list_ladders, name='ladders'),
     path('soldiers/', views.list_soldier_types, name='soldier-types'),
     path('parcels/briefing/', views.get_briefing, name='briefing'),
-    path('sieges/current/', views.get_siege, name='siege'),
-    path('sieges/start/', views.start_siege, name='siege-start'),
-    path('sieges/deploy/', views.deploy_unit, name='siege-deploy'),
-    path('sieges/recall/', views.recall_unit, name='siege-recall'),
-    path('sieges/wave/', views.run_wave, name='siege-wave'),
-    path('sieges/settle/', views.settle_wave, name='siege-settle'),
-    path('sieges/wire/', views.lay_wire, name='siege-wire'),
-    path('sieges/charge/', views.drop_charge, name='siege-charge'),
-    path('sieges/abandon/', views.abandon_siege, name='siege-abandon'),
     # ── las obras de conquista ────────────────────────────────────────────────
-    #
-    # El otro modelo, y el que se juega: ver `GAME_CONQUEST_MODE`. Los dos juegos de extremos
-    # conviven a propósito — el que no toca contesta 409 con una frase que dice qué se juega aquí —
-    # porque recuperar el asedio tiene que ser cambiar una variable y no revertir un borrado.
     path('operations/start/', views.start_operation, name='operation-start'),
     path('operations/assign/', views.assign_machine, name='operation-assign'),
     # Llenar la obra con todo lo que le sirva, de una vez.

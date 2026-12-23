@@ -2,7 +2,6 @@ import Glyph from './Glyph'
 import BrigadePanel from './BrigadePanel'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
-import { formatReach } from '../game/spot'
 import { livePhase, tradeName } from '../game/operations'
 import { convoy } from '../game/convoy'
 
@@ -36,8 +35,7 @@ export default function ArmyPanel({
   player, config, colony, origin, soldierTypes, onShowSoldier,
 }) {
   const soldiers = player?.soldiers ?? []
-  const works = (config?.conquest?.mode ?? 'operations') === 'operations'
-  const fronts = works ? (player?.operations ?? []) : []
+  const fronts = player?.operations ?? []
   // Lo que queda por desenterrar. Ver `game/convoy.js`: es lo que le da un destino a la conquista.
   const lost = convoy({ config, player, parcels: colony, origin })
     .filter((one) => (soldierTypes ?? []).some((type) => type.key === one.key))
@@ -58,7 +56,7 @@ export default function ArmyPanel({
         tiene seis chasis y dinero de sobra: no «qué tengo» —eso lo ve abajo— sino «qué compro». Ver
         `BrigadePanel`, que lo pide al servidor porque la cuenta es de la obra y no del inventario.
       */}
-      {works && <BrigadePanel />}
+      <BrigadePanel />
       {/*
         Los frentes abiertos, antes del parque.
         
@@ -176,26 +174,9 @@ export default function ArmyPanel({
               <span className="unit-level">{soldier.level}</span>
             </span>
 
-            {/*
-              Las dos cifras de la ficha **cambian con el modo de conquista**, y no es cosmético: en
-              una obra un autómata no dispara ni tiene alcance, cava. Enseñar «4 por ronda ·
-              2 casillas» en el modo obra sería enseñar las estadísticas de un juego que no se está
-              jugando, que es la forma más barata de que un jugador tome una decisión mala.
-            */}
             <span className="troop-stats">
-              {works ? (
-                <>
-                  <span><Glyph name="build" size={11} /> rinde {yieldOf(soldier, config)}</span>
-                  <span><Glyph name="target" size={11} /> {tradeName(soldier.role)}</span>
-                </>
-              ) : (
-                <>
-                  <span><Glyph name="sword" size={11} /> {Number(soldier.power)} por ronda</span>
-                  <span>
-                    <Glyph name="reach" size={11} /> {formatReach(soldier.reach)} casillas
-                  </span>
-                </>
-              )}
+              <span><Glyph name="build" size={11} /> rinde {yieldOf(soldier, config)}</span>
+              <span><Glyph name="target" size={11} /> {tradeName(soldier.role)}</span>
             </span>
 
             <span className="unit-foot">

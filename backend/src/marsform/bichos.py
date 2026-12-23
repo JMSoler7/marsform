@@ -1,7 +1,7 @@
 """Los bichos: las castas, sus rasgos, las guarniciones y cuál defiende cada celda.
 
-Vivían en `siege.py`, pero no son solo del asedio: la obra (`operations.py`) lee de aquí qué le va a
-pedir cada celda. El asedio también importa de aquí, así que hay una sola copia.
+Vivían con el tower defence, que ya no existe. Las usa la obra (`operations.py`): de aquí sale qué le
+va a pedir cada celda. Las cifras de combate (oleadas, velocidad, recompensa) son de aquella época.
 """
 
 from decimal import Decimal
@@ -32,11 +32,7 @@ ENEMY_SPEED = 2
 #
 # Las claves son las mismas que las del arte del cliente (render/fighters.js: CASTES), que es
 # lo que hace que el jugador pueda *ver* lo que viene sin leer un tooltip.
-# `bounty` es lo que paga matarlo, en monedas del presupuesto del asedio - ver
-# GAME_SIEGE_FUNDS_BASE. Va en cifras absolutas y no derivado de la vida a propósito: la vida de
-# una oleada se reparte según la defensa de la celda, así que derivarlo haría que el mismo bicho
-# pagara el triple en el anillo 12 y el presupuesto creciera con el anillo en vez de con el
-# nivel. Aquí un tanque paga como un tanque en cualquier parte del mapa.
+# `bounty` era lo que pagaba matarlo en el asedio, que ya no existe.
 # ---------------------------------------------------------------- los rasgos
 
 # **Una casta con rasgo es una cerradura, y el rasgo dice qué llave la abre.**

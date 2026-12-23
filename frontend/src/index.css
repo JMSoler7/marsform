@@ -308,7 +308,7 @@ button:disabled {
 
 /* El nivel del jugador: galón y barra de experiencia.
 
-   Primero de la fila porque es lo que decide con cuánto dinero empieza cada asedio, así que es
+   Primero de la fila porque es
    una cifra del estado de la partida y no un adorno de perfil. Sin números a la vista: el galón
    dice en cuál estás y la barra cuánto falta, que es todo lo que hay que saber de un nivel. */
 .hud-level {
@@ -494,48 +494,6 @@ button:disabled {
   font-weight: 700;
   color: var(--paper);
 }
-
-/* ── medidor: lo usa el control del terreno en la pantalla de asedio ── */
-
-.gauge {
-  padding: 5px 8px 6px;
-}
-
-.gauge-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.gauge-val {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--paper);
-}
-
-.gauge-val.ok { color: #8fe0a0; }
-.gauge-val.crit { color: #ff9f7f; }
-
-.gauge-track {
-  height: 6px;
-  margin-top: 4px;
-  border-radius: 3px;
-  background: #2a1c12;
-  overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.gauge-fill {
-  height: 100%;
-  background: linear-gradient(#f0c060, #d08a2a);
-  transition: width var(--normal) var(--ease-out);
-}
-
-.gauge-fill.ok { background: linear-gradient(#8fe0a0, #3f9a58); }
-.gauge-fill.crit { background: linear-gradient(#ff9f7f, #c4432e); }
 
 /* ── botones del HUD ─────────────────────────────────────── */
 
@@ -999,44 +957,6 @@ button:disabled {
   margin-top: 7px;
 }
 
-/* Miniatura del tablero de asedio en el panel de la parcela. */
-/* La foto del tablero, en el informe de una celda.
- *
- * Aquí estaban `.board-preview` —una rejilla de `<i>` de colores— y `.legend`, que explicaba los
- * cuatro colores. Las dos se han ido: el tablero se dibuja ahora con el pincel de la arena, así que
- * no hay código de colores que explicar. El marco se queda, porque es lo que dice que eso de dentro
- * es un sitio y no una ilustración. */
-.board-shot {
-  display: flex;
-  justify-content: center;
-  padding: 3px;
-  background: #150f0e;
-  border-radius: 3px;
-  border: 2px solid var(--hud-edge);
-  overflow: hidden;
-}
-
-.board-shot canvas {
-  display: block;
-  border-radius: 1px;
-}
-
-/* Los tres peldaños de la dificultad. Van delante de la palabra, así que la escala se ve antes de
-   leerla — y de un panel a otro la posición de la barra dice lo mismo sin releer. */
-.scale {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-right: 5px;
-}
-
-.scale i {
-  width: 4px;
-  height: 11px;
-  border-radius: 1px;
-  display: block;
-}
-
 /* Una ficha que no se puede construir todavía. Se queda en el menú y en gris, porque saber qué
    hay ahí fuera es la mitad de la razón para empujar en una dirección; se va la saturación y el
    arrastre, que es lo que dice «esto no, todavía». */
@@ -1100,28 +1020,7 @@ button:disabled {
   }
 }
 
-/* ── la arena del asedio ─────────────────────────────────── */
-
-.arena-shell {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-  /* Mismo suelo que el mundo: entrar en un asedio no debe sentirse como salir del juego. */
-  background:
-    radial-gradient(circle at 50% 42%, rgba(201, 122, 74, 0.28), transparent 62%),
-    #150f0e;
-}
-
-.arena-canvas {
-  display: block;
-}
-
-/* Con una unidad en la mano el puntero se esconde: el icono que la sigue *es* el cursor, y con
-   la flecha del sistema encima parecen dos cosas. La cruz aparece al soltar. */
-.arena-canvas.is-carrying { cursor: none; }
-
-/* ── el dock: la consola y la barra de asedio, colapsables ── */
+/* ── el dock: la consola, colapsable ── */
 
 /* El asa va *dentro* del dock y sobresale por la izquierda, así que al colapsar el conjunto
    entero se desliza a la derecha y el asa queda pegada al borde. Un asa fuera del elemento
@@ -1176,56 +1075,6 @@ button:disabled {
   flex: 0 0 auto;
 }
 
-/* ── la pantalla de asedio ────────────────────────────────── */
-
-/* ── entrar y salir del asedio ─────────────────────────────────────────────
- *
- * Lo que pasa en la ficción es un **descenso**: se aterriza una cabeza de puente en la celda, y al
- * acabar se despega. Así que entrar es el mundo viniendo hacia ti tras una cortina de polvo, y
- * salir es alejarse de él.
- *
- * Cortas — 340 ms entrando y 260 saliendo — porque es una transición que se ve muchas veces por
- * partida, y una animación bonita que se repite doscientas veces deja de ser bonita y pasa a ser
- * una espera. La regla de `prefers-reduced-motion` de más abajo las apaga las dos.
- */
-@keyframes siege-arrive {
-  from { opacity: 0; transform: scale(1.09); }
-  to { opacity: 1; transform: none; }
-}
-
-@keyframes siege-depart {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: scale(1.05); }
-}
-
-/* La cortina de polvo. Del color del regolito, no negra: un fundido a negro dice «cambio de
-   escena» y esto no es una escena nueva, es el mismo planeta más de cerca. */
-@keyframes dust-settle {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes dust-rise {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.dust-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 55%, rgba(232, 196, 150, 0.5), transparent 62%),
-    #c08a5c;
-  /* Invisible de base, y la animación la trae con `both`. Al revés — opaca de base — cualquier
-     entorno que no ejecutara la animación dejaría una cortina permanente encima del asedio. */
-  opacity: 0;
-  animation: dust-settle 420ms ease-out both;
-}
-
-.dust-veil.is-rising { animation: dust-rise 260ms ease-in both; }
-
 /* Y el mapa, al volver, se asienta: viene de un poco más lejos. */
 @keyframes map-settle {
   from { opacity: 0; transform: scale(0.975); }
@@ -1233,209 +1082,6 @@ button:disabled {
 }
 
 .game-shell { animation: map-settle 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-.battle-shell {
-  animation: siege-arrive 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  overflow: hidden;
-  background: #150f0e;
-}
-
-.battle-error {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  margin: 0;
-  padding: 8px 14px;
-  background: #3a1f1a;
-  border: 2px solid var(--crit);
-  border-radius: 4px;
-  color: #ffb8a3;
-  font-size: 12px;
-}
-
-/* El resultado, sobre la arena: es el único momento en el que algo tapa el tablero. */
-.arena-outcome {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: rgba(21, 15, 14, 0.72);
-  animation: fade-in var(--normal) var(--ease-out);
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.arena-outcome-card {
-  padding: 22px 26px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-width: 260px;
-}
-
-.arena-outcome-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 750;
-  color: var(--paper);
-}
-
-.arena-outcome-loot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--amber);
-}
-
-/* ── la barra lateral del asedio ──────────────────────────── */
-
-.tray {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 8px;
-  width: var(--dock-panel);
-  flex: 0 0 auto;
-}
-
-/* Los fondos del asedio. Arriba de la bandeja y no en una esquina: es la cifra que decide cada
-   colocación, así que tiene que estar donde se elige a quién plantar. */
-.tray-funds {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 9px;
-  flex-shrink: 0;
-}
-
-.tray-coins {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 15px;
-  color: #f0c24b;
-}
-
-/* Los mandos del asedio, **en columna**.
- *
- * Eran una fila, y con los mandos de la reproducción — ×2, fin, automático — dentro se salían del
- * panel: la bandeja mide poco más de trescientos píxeles y cinco controles en horizontal no caben.
- * En columna además queda la jerarquía a la vista: la decisión grande arriba, los mandos del vídeo
- * en medio y el abandono al final, lejos de lo que se pulsa cada oleada. */
-.tray-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.tray-actions > .btn { width: 100%; justify-content: center; }
-
-.tray-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: #b08256 #2a1c12;
-}
-
-.tray-list::-webkit-scrollbar { width: 10px; }
-.tray-list::-webkit-scrollbar-track { background: #2a1c12; border-radius: 5px; }
-.tray-list::-webkit-scrollbar-thumb {
-  background: linear-gradient(#b08256, #8a6242);
-  border: 2px solid #2a1c12;
-  border-radius: 5px;
-}
-
-.troop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  background: rgba(26, 18, 15, 0.85);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
-  color: var(--paper);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
-}
-
-.troop:hover:not(:disabled) { border-color: #b08256; transform: translateX(-2px); }
-
-.troop.is-picked {
-  border-color: var(--green-new);
-  box-shadow: inset 0 0 0 1px rgba(127, 201, 107, 0.35);
-}
-
-.troop.is-placed { opacity: 0.45; cursor: default; }
-
-/* Sin fondos para plantarlo. Se apaga pero **no se esconde**: la ficha tiene que seguir diciendo
-   quién es y lo que cuesta, porque el jugador puede estar a una oleada de poder pagarlo. */
-.troop.is-broke { opacity: 0.5; cursor: not-allowed; }
-.troop.is-broke .troop-cost { color: #ff9f7f; }
-
-.troop-tail {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.troop-cost {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  color: #f0c24b;
-}
-
-.troop-art {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  border: 2px solid var(--hud-edge);
-  background: rgba(0, 0, 0, 0.32);
-}
-
-.troop-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-
-.troop-name {
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.1;
-}
 
 .troop-stats {
   display: flex;
@@ -1448,14 +1094,6 @@ button:disabled {
 }
 
 .troop-stats span { display: inline-flex; align-items: center; gap: 3px; }
-
-.troop-level {
-  flex: 0 0 auto;
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 700;
-  color: #ffb894;
-}
 
 /* ── fichas de unidad del ejército ────────────────────────── */
 
@@ -1483,53 +1121,8 @@ button:disabled {
 
 .unit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 
-/* Los controles de la reproducción: velocidad y salto en una fila, y el automático debajo. Van
-   juntos y pequeños porque son mandos del vídeo y no decisiones de la partida — el botón grande
-   sigue siendo el de la oleada. */
-.tray-speed {
-  display: flex;
-  gap: 6px;
-}
-
-.tray-speed .btn { flex: 1; justify-content: center; }
-
-/* El ×2 encendido: el mismo ámbar que el resto de los avisos, para que se lea de un vistazo que
-   la reproducción no va a tiempo real. */
-.tray-speed .btn.is-on {
-  border-color: rgba(224, 163, 58, 0.7);
-  color: var(--amber, #e0a33a);
-  background: rgba(224, 163, 58, 0.14);
-}
-
-/* La herramienta de depuración. En violeta y con la letra en minúscula: no es una jugada, y tiene
-   que verse que no lo es incluso de reojo. */
-.tray-debug {
-  border-color: rgba(179, 156, 255, 0.5);
-  color: #b39cff;
-  background: rgba(179, 156, 255, 0.08);
-  text-transform: none;
-  letter-spacing: 0.02em;
-}
-
-.tray-debug.is-on {
-  border-color: #b39cff;
-  background: rgba(179, 156, 255, 0.2);
-}
-
-.tray-auto {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 2px 0;
-  cursor: pointer;
-  user-select: none;
-}
-
-.tray-auto input { accent-color: var(--amber, #e0a33a); cursor: pointer; }
-
-/* Las plazas de un taller, en la bandeja y en la ficha del parque. En monoespaciada porque es un
+/* Las plazas de un taller, en la ficha del parque. En monoespaciada porque es un
    contador y los contadores no bailan de ancho al cambiar de cifra. */
-.troop-slots,
 .unit-slots {
   margin-left: 6px;
   font-family: var(--mono);
@@ -1567,9 +1160,6 @@ button:disabled {
 }
 
 .build-card.is-ready:hover { transform: translateY(-2px); }
-
-/* Saliendo: el asedio se aparta y la cortina sube por encima. */
-.battle-shell.is-leaving { animation: siege-depart 260ms ease-in both; }
 
 /* ── el anuncio de un chasis recuperado ────────────────────────────────────
  *
@@ -1793,19 +1383,6 @@ button:disabled {
    un error de la colonia como faltar caudal, es una espera. */
 .hud-crews.is-busy .res-fig { color: var(--amber); }
 
-/* La carga de demolición, en la bandeja del asedio. En ocre de peligro, que es el color que el
-   mapa usa para todo lo que explota, y encendido mientras espera casilla. */
-.tray-charge {
-  background: linear-gradient(#e8c48c, #c99a5e 45%, #ac7c46);
-  color: var(--ink);
-}
-
-.tray-charge.is-on {
-  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
-  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 0 0 2px rgba(217, 169, 74, 0.5),
-    0 3px 0 #6b4a2c;
-}
-
 /* Sin animaciones. Lo usa el arnés de capturas con `?still`: el navegador headless congela el
    reloj de CSS y las animaciones se quedan en su primer fotograma, que en las que empiezan
    transparentes u opacas significa una captura en blanco. */
@@ -1822,7 +1399,7 @@ button:disabled {
  * En la esquina de abajo a la izquierda, justo encima de la placa del nombre. Es la única esquina
  * libre: arriba está la fila de recursos, a la derecha la consola y sus mandos de mapa.
  *
- * En violeta como el resolutor del asedio, que es el otro mando de depuración del juego: son la
+ * En violeta, como los mandos de depuración del juego: son la
  * misma clase de cosa y tienen que verse como la misma clase de cosa. Y en minúsculas, que es lo
  * que los separa de los mandos de verdad.
  */
@@ -1897,19 +1474,6 @@ button:disabled {
   color: var(--ink);
   border-color: var(--hud-edge);
   font-weight: 700;
-}
-
-/* La alambrada, en la bandeja del asedio. Del gris del acero y no del ocre de la carga: son dos
-   compras distintas y no tienen que confundirse — una prepara y la otra revienta. */
-.tray-wire {
-  background: linear-gradient(#c8c6c2, #9c978e 45%, #7a766f);
-  color: var(--ink);
-}
-
-.tray-wire.is-on {
-  background: linear-gradient(#e2e0dc, #b6b1a8 45%, #8e8a82);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 2px rgba(200, 198, 194, 0.55),
-    0 3px 0 #55524d;
 }
 
 /* ═══════════════════════════ la obra de conquista ═══════════════════════════
