@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-23",
+    "titulo": "Quitar la arena, el robot y la Fragua",
+    "texto": "La arena, el robot y la Fragua se han retirado: las celdas con cofres o hallazgos se conquistan ahora con obra, el premio llega al terminarla, y si tenías la Fragua se te devuelve lo que costó.",
+    "pr": 14,
+    "issue": 8
+  },
+  {
+    "fecha": "2026-12-23",
     "titulo": "Las novedades sin login, y recargar el juego cuando hay versión nueva",
     "texto": "Las novedades se ven ya antes de iniciar sesión, y si el juego cambia mientras lo tienes abierto, la página se recarga sola para enseñártelas.",
     "pr": 13,
