@@ -79,7 +79,9 @@ if (skew) {
 if (params.has('instant')) setInstant(true)
 
 const CONFIG = {
-  defence: { base: '5', growth: '1.25', spread: '0.3', recovery_seconds: '300' },
+  // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45): de aquí sale el
+  // mapa de calor, así que un crecimiento viejo aquí pinta un mapa que el juego no tiene.
+  defence: { base: '5', growth: '1.45', spread: '0.3', recovery_seconds: '300' },
   siege: { control: '100', hold_at: '50', drain: '1.5', pressure: '14', hold_per_power: '3.5',
     track_half: 0.5, footprint: 0.8, snap: 0.125,
     // Lo que cuesta cada rasgo, como lo manda el servidor: es de donde la ayuda saca los
@@ -139,10 +141,10 @@ const CONFIG = {
   // obra instantánea en la esquina del mapa.
   debug: { tools: true },
   support: { watchtower_sight: 7 },
-  // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer cincuenta anillos. En la
-  // partida de verdad el radio es 50 y el borde solo se ve al final.
+  // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
+  // recalibrado a radio 20 el borde ya se ve jugando, así que el valor por omisión es el de verdad.
   world: (() => {
-    const radius = Number(params.get('edge') ?? 50)
+    const radius = Number(params.get('edge') ?? 20)
     return { radius, cells: (2 * radius + 1) ** 2 }
   })(),
 }
@@ -358,6 +360,9 @@ const OUTPUT_GROWTH = {}
   ['opticas', 10, 650, 460, 1.8, 0.0111, null],
   ['hidraulica', 10, 800, 560, 1.8, 0.0111, null],
   ['remaches', 10, 950, 670, 1.8, 0.0111, null],
+  // La cochera: cinco niveles a ×3, y su tercera columna son plazas y no caudal. Ver
+  // `0054_las_cocheras_se_amplian`.
+  ['cochera', 5, 2200, 2200, 3, 0, null],
   ['zumbador', 20, 280, 350, 1.35, 0, 0],
   ['raso', 20, 320, 420, 1.35, 0, 2],
   ['cryo', 20, 400, 500, 1.35, 0, 0],
@@ -784,7 +789,7 @@ const BLUEPRINTS = [
   { key: 'almacen', name: 'Almacén', kind: 'support', produces: null, description: 'Dobla el silo de los bancos que tenga pegados.', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
   { key: 'depuradora', name: 'Depuradora', kind: 'support', produces: null, description: 'Baja un 20 % el consumo de los edificios que tenga pegados.', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', kind: 'support', produces: null, description: 'Bombardea una celda enemiga y la ablanda un anillo entero.', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
-  { key: 'cochera', name: 'Cochera', kind: 'support', produces: null, description: 'Pegada a un taller, le da una plaza más.', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'cochera', name: 'Cochera', kind: 'support', produces: null, description: 'Pegada a un taller, cada nivel le da una plaza más.', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
 ]
 
 /* ── ?arena : el tablero de asedio, con la Serpiente o con la Bóveda ──── */

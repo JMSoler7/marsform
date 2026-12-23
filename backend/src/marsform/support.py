@@ -115,19 +115,24 @@ WATCHTOWER_SIGHT = 7
 # ── la batería ───────────────────────────────────────────────────────────────
 #
 # La importante, y la que más cuidado necesita. Apunta a una celda enemiga y la ablanda mientras
-# dispara. El techo es **un anillo exacto**, y eso no es una casualidad de calibrado: la defensa
-# crece 1,25 por anillo, así que `1 / 1,25 = 0,8` y quitar el 20 % es retroceder la celda un anillo
-# justo. Dos anillos serían el 36 % y tres el 49 %.
+# dispara. El techo es **un anillo exacto**, y eso no es una casualidad de calibrado: la defensa crece
+# ×1,45 por anillo, así que `1 / 1,45 = 0,69` y quitar el 31 % es retroceder la celda un anillo justo.
+# Dos anillos serían el 52 % y tres el 67 %.
+#
+# El número estuvo en 0,20 mientras la defensa crecía a 1,25, y **lo movió una prueba**: al recalibrar
+# el sector (radio 20, ×1,45) `test_a_battery_softens_its_target_by_exactly_one_ring` se puso roja, que
+# es exactamente su trabajo. Lo que no cambia es el significado — un anillo, ni dos — y por eso el
+# número se deriva de la curva en vez de elegirse.
 #
 # Un anillo y no dos, y aquí está la razón de fondo: `GAME_DEFENCE_SPREAD` es 0,3, así que dentro
 # de un mismo anillo hay celdas un 30 % más caras que otras — y las celdas que de verdad quieres,
 # las que tienen una máquina enterrada, están en coordenadas fijas. Puede tocarte la peor de su
 # banda. Con el techo en un anillo, **la batería convierte la peor celda de un anillo en una
 # normal**; con dos, movería la frontera, y la frontera es el juego.
-BATTERY_CEILING = Decimal('0.20')
+BATTERY_CEILING = Decimal('0.31')
 # Cuánto ablanda por hora. Cuatro horas para el efecto completo: es una jugada que se deja puesta y
 # se vuelve, lo cual además contesta a «¿qué hago mientras la cuadrilla construye?».
-BATTERY_PER_HOUR = Decimal('0.05')
+BATTERY_PER_HOUR = (BATTERY_CEILING / 4).quantize(Decimal('0.0001'))
 # Hasta dónde llega, en celdas. Dos: tiene que estar **cerca** del objetivo, así que cuando la
 # frontera avanza se queda detrás de las líneas y hay que mudarla. Ése es el freno bueno — la
 # batería no es poder, es poder en una dirección.
@@ -185,6 +190,25 @@ MAGAZINE_SPLASH = 1
 # anillo**, del 52 al 53. El sector acaba en el 50, así que había margen; apilando, el margen lo pone
 # el tope de frentes y no la aritmética del asedio.
 GARAGE_SLOTS = 1
+
+# ── y por qué se amplían ─────────────────────────────────────────────────────
+#
+# Porque el tope de una colonia madura dejó de ser una decisión y pasó a ser una pared. Medida la
+# partida que lo pidió: **los seis talleres con sus ocho cocheras cada uno**, 58 plazas, y una renta
+# de 201.871 monedas a la hora contra una cochera de 2.200 — cuatro segundos de renta. La geometría
+# era el único freno, y un freno que no se puede empujar con nada no es una elección.
+#
+# Lo que compran las plazas de más es **alcance y no anchura**, y eso es lo que hace que ampliarlas
+# sea sano: con esa brigada, una celda del anillo 40 tarda 5,6 h y una del 50, 39 h; doblando las
+# plazas, 2,8 h y 19,5 h. El tope de frentes sigue limitando cuántas obras hay a la vez, así que las
+# plazas no multiplican el número de celdas: acortan la que estás haciendo.
+#
+# El precio va a **×3 por nivel** (2.200 · 6.600 · 19.800 · 59.400 · 178.200) y no a la curva de los
+# productores (×1,8), porque con ×1,8 el nivel 5 costaría 23.000 —siete minutos de esa renta— y esto
+# tiene que ser un sumidero de verdad: llenar un taller de ocho cocheras al tope son 2,1 M, siete
+# horas de renta. Y el caudal sube con el nivel (ver `output_growth` del plano), así que las plazas
+# también se pagan con lo que de verdad escasea.
+GARAGE_LEVELS = 5
 
 # ── la alambrada ─────────────────────────────────────────────────────────────
 #
@@ -298,7 +322,11 @@ def garage_bonus(parcel, parcels):
     if parcel is None or parcel.pk is None:
         return 0
     return GARAGE_SLOTS * sum(
-        1 for other in _standing(parcels, GARAGE) if other.attached_to_id == parcel.pk
+        # **El nivel, no la unidad.** Una cochera de nivel 3 da tres plazas: la ampliación es la
+        # única forma de comprar plazas cuando las ocho casillas de alrededor ya están puestas, que
+        # es donde acaba toda colonia madura. Ver `0054_las_cocheras_se_amplian`.
+        other.level for other in _standing(parcels, GARAGE)
+        if other.attached_to_id == parcel.pk
     )
 
 

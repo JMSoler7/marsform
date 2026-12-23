@@ -150,12 +150,26 @@ DATABASES = {
 # expanding. GAME_DEFENCE_SPREAD gives every cell its own multiplier on its ring, so a
 # ring has soft spots worth looking for instead of being a uniform wall.
 GAME_DEFENCE_BASE = Decimal(os.environ.get('GAME_DEFENCE_BASE', '5'))
-# Gentle on purpose. The old exponential curve was built for an instant resolution where
-# army size answered difficulty one-for-one; a tower defence bounds what a player can bring
-# by the board's geometry - how many safe cells there are and how much route they watch -
-# so difficulty that compounds at 45% a ring hits a wall no army can pass. Growing ways in
-# and board size carry most of the escalation now, and this number carries the rest.
-GAME_DEFENCE_GROWTH = Decimal(os.environ.get('GAME_DEFENCE_GROWTH', '1.25'))
+# **×1,45 por anillo, y el sector cerrado en 20.** Las dos cifras se calibraron juntas y por eso están
+# comentadas juntas: ver el bloque del sector, más abajo.
+#
+# Estuvo en 1,25 mientras la conquista era un tower defence, y con razón: lo que un jugador puede
+# llevar a un tablero lo limita la geometría del tablero, así que una dificultad que compone al 45 %
+# por anillo daba un muro que ningún ejército pasaba. Con la conquista convertida en **obra**, el
+# límite dejó de ser geométrico y pasó a ser aritmético: más plazas y más serie son más trabajo por
+# segundo, sin tope de tablero. Y entonces 1,25 era demasiado plano.
+#
+# Medido con `manage.py runway` —una partida entera de un jugador racional en un cuarto de segundo—:
+#
+# ```
+#   radio 50, ×1,25    12.205 h para el mapa entero, el 71 % en los últimos cinco anillos
+#   radio 20, ×1,45         74 h, y la apertura idéntica
+# ```
+#
+# Y el hallazgo que hace posible calibrar las dos a la vez: **la apertura no se mueve**. En el anillo
+# 5 la exponencial todavía no ha empezado, así que de 1,15 a 1,45 el arranque pasa de 1,9 h a 1,7 h.
+# Se puede encarecer la celda profunda cuanto haga falta sin tocar la primera hora de juego.
+GAME_DEFENCE_GROWTH = Decimal(os.environ.get('GAME_DEFENCE_GROWTH', '1.45'))
 GAME_DEFENCE_SPREAD = Decimal(os.environ.get('GAME_DEFENCE_SPREAD', '0.3'))
 # A failed assault leaves its damage behind and the cell heals back over this long.
 # Without the healing, one soldier at a time would eventually break anything.
@@ -563,27 +577,37 @@ GAME_RELOCATE_SHARE = Decimal(os.environ.get('GAME_RELOCATE_SHARE', '0.25'))
 
 # ── El sector ────────────────────────────────────────────────────────────────
 #
-# **El mundo se acaba.** Radio 50 en distancia de Chebyshev: 101 × 101, 10.201 celdas, 10.200
-# conquistables. No es una cifra elegida por gusto, es donde el juego de verdad termina — medido
-# con los seis chasis al nivel 20 y el presupuesto de un jugador veterano:
+# **El mundo se acaba, y ahora es pequeño.** Radio 20 en distancia de Chebyshev: 41 × 41, 1.681
+# celdas, 1.680 conquistables.
+#
+# Estuvo en 50 —10.201 celdas— y esa cifra se midió cuando la conquista era un asedio: era el anillo
+# donde un ejército máximo empezaba a perder. Con la conquista convertida en obra, se volvió a medir
+# con `manage.py runway`, que juega una partida entera de un jugador racional, y lo que salió fue esto:
 #
 # ```
-#   anillo 45   las cuatro celdas de la muestra, ganadas sin perder control
-#   anillo 50   ganadas, pero dos de cuatro con el terreno mordido
-#   anillo 55   dos de cuatro perdidas
-#   anillo 60   las cuatro perdidas
+#   radio 50, ×1,25     12.205 h de juego continuo para el mapa entero
+#                       de las cuales 8.637 h (71 %) en los cinco últimos anillos
+#   radio 20, ×1,45         74 h, apertura idéntica, celdas cuatro veces más caras al final
 # ```
 #
-# Poner el borde más lejos sería poner en el mapa celdas que **nadie podrá tomar nunca**, que es
-# exactamente la sensación que un mundo finito viene a quitar. Y ponerlo más cerca sería regalar el
-# final. Así que el último anillo es el último anillo: cae con todo maximizado y con los edificios
-# de conquista puestos, y no antes.
+# Doce mil horas son quinientos ocho días sin dormir. El sector no era grande: **era decorado**. Y la
+# causa no es sólo el tamaño — es que la brigada tiene techo y la defensa no lo tenía. Seis talleres ×
+# (1 + ocho cocheras × cinco niveles) son 246 plazas como máximo absoluto, así que pasado cierto
+# anillo ninguna colonia posible acaba una celda en un rato razonable.
+#
+# **Y 20 es el suelo, no un gusto.** Por debajo, el mapa se come sus propias mecánicas: las fases
+# aparecen por anillo —consolidación en el 13, apuntalado en el 17— y las bandas del convoy llegan al
+# 19 (ver `GAME_CACHE_BANDS`). Un sector de radio 15 nunca pediría apuntalado, así que la Remachadora
+# que desentierras no serviría para nada. Radio 20 es el mínimo que conserva las seis fases, el
+# convoy entero y los cinco tramos de arena.
+#
+# La sensación de terraformar sale de que **cada celda cueste**, no de que haya diez mil.
 #
 # Como beneficio lateral, la simulación deja de mentir. Más allá del anillo 60 la vida de una
 # oleada es tan grande que la pelea la decide `MAX_WAVE_TICKS` y no el combate: los bichos no se
 # pueden matar pero tampoco llegan, así que el asedio «se gana» por agotamiento del reloj. Con el
 # sector cerrado en 50, ese régimen sin sentido no existe.
-GAME_WORLD_RADIUS = int(os.environ.get('GAME_WORLD_RADIUS', '50'))
+GAME_WORLD_RADIUS = int(os.environ.get('GAME_WORLD_RADIUS', '20'))
 
 GAME_ORIGIN = (0, 0)
 GAME_ORIGIN_NAME = 'Núcleo de la Colonia'

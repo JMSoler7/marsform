@@ -45,6 +45,9 @@ urlpatterns = [
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),
+    # El cuello de botella de la brigada: qué oficio se come la obra y qué lo arregla. Ver
+    # `views.get_brigade`.
+    path('brigade/', views.get_brigade, name='brigade'),
     # Las tres ranuras de partida: cuáles hay, en cuál entro, y borrar una. Ver `models.Player`.
     path('games/', views.list_games, name='games'),
     path('games/select/', views.select_game, name='game-select'),

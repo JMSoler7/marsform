@@ -1084,3 +1084,103 @@ y lo que rinde su autómata, por 8,6 —porque el precio es geométrico (×1,35)
 **lineal** (+0,4 por serie)—. Es la conversación que la sección 13 dejó abierta a propósito para los
 talleres, y ahora está a la vista del jugador antes de gastar. Queda anotada aquí, sin tocar nada:
 medir la escalera del taller contra los anillos es lo que hace `manage.py balance`.
+
+## 15. El reloj de una partida, y el tamaño del mapa
+
+> «Un test (que sea orientativo) que permita saber cuánto le llevaría a un jugador que está conectado
+> todo el rato y tomando decisiones racionales en asumir cada hito… quizás podemos mantener los
+> parámetros de tiempo constantes calibrando conjuntamente grandaria del mapa con dificultad por
+> celdas.»
+
+`runway.py` juega una partida entera en **0,24 segundos**. No es una partida: es un modelo con
+anillos en vez de celdas —de cada anillo se sabe cuántas celdas tiene, qué trabajo pide su celda
+mediana y qué botín paga, porque las tres cosas salen de las coordenadas— y un jugador que siempre
+hace la mejor compra. El jugador simulado **sigue el consejo del panel de la brigada**, que es lo que
+hace esto honesto: si el panel recomendara otra cosa que la que el simulador juega, uno de los dos
+estaría mal.
+
+`manage.py runway` lo enseña anillo a anillo; `manage.py runway --grid` saca la rejilla.
+
+### Lo que dice del sector de hoy
+
+| hito | horas de juego continuo |
+|---|---|
+| Anillo 1 | 0,2 h |
+| Los seis chasis en la mano | **6,6 h** |
+| Anillo 20 | 12 h |
+| **El mapa entero (radio 50)** | **12.205 h** |
+| …de las cuales, los últimos 5 anillos | 8.637 h (**71 %**) |
+
+Dos lecturas, y las dos importan:
+
+1. **La caja de herramientas entera cabe en un día.** A las 6,6 h están los seis chasis, y con ellos
+   las seis fases. El juego se «aprende» rapidísimo.
+2. **El mapa es mucho más grande que el juego.** Doce mil horas son quinientos ocho días sin dormir,
+   y el 71 % está en los cinco últimos anillos. La causa no es el tamaño solo: **la brigada tiene
+   techo y la defensa no**. Seis talleres × (1 + ocho cocheras × cinco niveles) son 246 plazas, y a
+   partir de cierto anillo ninguna colonia posible acaba una celda en un rato razonable.
+
+### La rejilla: tamaño contra dificultad
+
+Horas para completar el mapa, con la defensa creciendo a ×g por anillo:
+
+| radio | celdas | ×1,15 | ×1,25 (hoy) | ×1,35 | ×1,45 |
+|---|---|---|---|---|---|
+| 15 | 961 | 5 | 6 | 9 | 14 |
+| 20 | 1.681 | 7 | 12 | 26 | **74** |
+| 25 | 2.601 | 10 | 27 | 116 | 527 |
+| 30 | 3.721 | 16 | **86** | 606 | 4.078 |
+| 50 | 10.201 | 303 | **12.205** | 418.697 | 11,7 M |
+
+Y el hallazgo que hace posible la calibración: **la apertura no se mueve**. En el anillo 5 la
+exponencial todavía no ha empezado, así que empinar la curva de ×1,15 a ×1,45 deja el arranque
+exactamente igual (1,9 h contra 1,7 h) y sólo mueve el final. Lo único que se retrasa es el último
+chasis (de 4,9 h a 17,7 h), que es un efecto deseable: el convoy tarda más en completarse.
+
+### El suelo del tamaño: 20
+
+Por debajo del radio 20 el mapa **se come sus propias mecánicas**. Las fases aparecen por anillo
+—apuntalado en el 17, prospección en el 10, consolidación en el 13— y las bandas de hallazgos llegan
+al 19. Un sector de radio 15 nunca pide apuntalado, así que la Remachadora que desentierras no sirve
+para nada. Radio 20 es el mínimo que conserva las seis fases y el convoy entero.
+
+### Lo que se hizo: radio 20 y defensa a ×1,45
+
+**73,9 horas para el mapa entero**, medidas. Es la combinación que contesta a «volver a la esencia de
+un mapa mucho más pequeño y celdas mucho más difíciles de conquistar»: un sector de 1.681 celdas —una
+sexta parte del anterior— con celdas cuatro veces más caras al final, una partida que **se puede
+terminar**, y una apertura idéntica. La sensación de terraformar sale de que cada celda cueste, no de
+que haya diez mil.
+
+El arco que queda, anillo a anillo:
+
+| tramo | horas | qué pasa ahí |
+|---|---|---|
+| Anillos 1–10 | 4,7 h | la apertura y el convoy: cinco de los seis chasis |
+| Anillos 11–15 | 9,2 h más | el juego medio; la brigada crece hasta 205 plazas |
+| Anillos 16–20 | **60 h** | el juego tardío: de 1,8 min por celda a 8 min |
+
+### Los tres números que se movieron con él
+
+Un cambio de escala del mapa arrastra todo lo que está indexado por anillo, y hubo que mover tres
+cosas —dos a mano y una porque una prueba se puso roja:
+
+* **`arena.TIER_RING`: 8 → 4.** Los tramos de la arena tienen que repartirse por el mapa que hay. Con
+  8 anillos por tramo y un sector de 20, sólo tres de los seis tramos eran alcanzables: la mitad de la
+  escalada de la arena, inaccesible sin que nada lo dijera.
+* **`support.BATTERY_CEILING`: 0,20 → 0,31.** El techo de la batería es «un anillo exacto», y un
+  anillo dejó de ser el 20 % al empinar la curva: `1/1,45 = 0,69`. Lo cazó
+  `test_a_battery_softens_its_target_by_exactly_one_ring`, que existe justo para eso.
+* **El tope de la ventana del mapa**, que tenía un 50 escrito a mano donde debía leer el radio del
+  sector.
+
+Y tres que **no** hicieron falta, porque ya cabían: las bandas del convoy (llegan al 19), los anillos
+de las seis fases (la última aparece en el 17) y las guarniciones del asedio (la última en el 14).
+Que encajen no es suerte: es la señal de que el contenido del juego siempre estuvo en los primeros
+veinte anillos y los otros treinta eran mapa vacío.
+
+### Las alternativas que quedaron sobre la mesa
+
+**Radio 25 a ×1,35** son 116 h (partida larga, celdas duras) y **radio 30 a ×1,25** son 86 h (el mapa
+grande recortado, con la dificultad de antes intacta). Las dos se pueden probar sin tocar código:
+`manage.py runway --radius 25 --growth 1.35`.

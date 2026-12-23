@@ -23,6 +23,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource, Robot,
     Siege, SiegeUnit, Soldier, SoldierType,
 )
+from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
     serialize_parcel, serialize_player, serialize_robot, serialize_siege, serialize_soldier_type,
@@ -453,6 +454,74 @@ def get_overview(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
+def get_brigade(request):
+    """**El cuello de botella de la brigada**: qué oficio se come tu obra y qué lo arregla.
+
+    > «Para que el usuario tenga idea de cómo está de balanceado y tal su partida… ¿se te ocurre
+    > alguna manera de que pueda ver qué es lo más sensato invertir?»
+
+    ### Por qué ésta y no una tabla de amortización
+
+    La versión obvia —ordenar las compras por lo que tardan en pagarse— se midió antes de escribir
+    nada, y sale **aburrida**: en la colonia que preguntó, levantar otro banco se amortiza en 0,97 h y
+    todas las subidas de banco en 1,67 h. Siempre gana «otro banco». Eso ya se sabe, está escrito en
+    la sección 13 de `docs/edificios-y-obra.md`, y no es una decisión.
+
+    La decisión de verdad aparece al **partir la obra de tu frontera por oficios**, porque cada fase
+    la trabaja su oficio y nadie más (ver `operations.machine_yield`, que devuelve cero fuera de su
+    fase). En esa misma colonia: la Remachadora iba por serie 6 con el Trípode en 14, y se comía el
+    19 % de cada obra profunda. Nada en la pantalla lo decía.
+
+    ### Qué se manda
+
+    Una fila por oficio de la celda de referencia, con lo que aporta y **lo que costaría mejorarlo**:
+
+    * `share` y `hours` — cuánto de la obra es suyo. Es el orden en el que hay que mirar.
+    * `garage` — lo que cuesta la siguiente cochera de ese taller y los segundos que ahorra.
+    * `level_up` — lo mismo para el siguiente nivel del taller.
+    * `per_coin` — segundos ahorrados por cada mil monedas, que es lo único que permite comparar dos
+      compras de precio distinto. De aquí sale el titular del panel.
+
+    Y la referencia es **el anillo siguiente al que has alcanzado**, con la celda de defensa mediana
+    de ese anillo: la obra que vas a hacer, no una hipotética. Con la celda más blanda el panel
+    aconsejaría sobre un caso que no vuelve a repetirse.
+    """
+    player = _active_player(request.user)
+    if player is None:
+        return Response({'error': NO_GAME}, status=400)
+    now, active, soldiers = _tick(player)
+
+    ring = _reference_ring(player, active)
+    cell = _median_cell(ring)
+    return Response(brigade.report(player, soldiers, cell, ring))
+
+
+def _reference_ring(player, parcels):
+    """El anillo de la obra que viene: el siguiente al más lejano que ya es tuyo.
+
+    Con tope en el borde del sector, y suelo en 1 para una colonia recién aterrizada.
+    """
+    reached = max(
+        (terrain.cell_ring(parcel.x, parcel.y) for parcel in parcels if parcel.owner_id),
+        default=0,
+    )
+    return max(1, min(int(settings.GAME_WORLD_RADIUS), reached + 1))
+
+
+def _median_cell(ring):
+    """La celda de defensa **mediana** de un anillo, que es la que representa al anillo.
+
+    No la más blanda: aconsejar sobre la celda con más suerte del anillo es aconsejar sobre algo que
+    pasa una vez. Ver `terrain.cell_variation`, que es lo que hace que dos celdas del mismo anillo no
+    cuesten lo mismo. La cuenta vive en `brigade` porque el informe la usa cincuenta veces para medir
+    el alcance, y dos medianas distintas darían dos consejos distintos.
+    """
+    return brigade.median_cell(ring)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
 def get_stock(request):
     """**Cuántos edificios tengo de cada clase, y cuántos hay.**
 
@@ -614,7 +683,10 @@ def get_map(request):
     now, active, _ = _tick(player)
     cx = int(request.query_params.get('cx', 0))
     cy = int(request.query_params.get('cy', 0))
-    radius = min(int(request.query_params.get('radius', 15)), 50)
+    # El tope de la ventana es **el sector**, no una cifra suelta: aquí había un 50 escrito a mano,
+    # que era el radio del mundo de entonces, y al recortar el sector a 20 se quedó pidiendo dos veces
+    # y media más celdas de las que existen. La consulta las filtraba igual, pero el número mentía.
+    radius = min(int(request.query_params.get('radius', 15)), settings.GAME_WORLD_RADIUS)
 
     # Recortada al sector. La ventana que pide el cliente puede asomar por fuera del mundo — pasa
     # siempre que se pasea por el borde — y devolver filas de ahí sería devolver celdas que no

@@ -2989,3 +2989,71 @@ button:disabled {
 }
 
 .build-card-tag.is-armed { color: #9FE6FF; }
+
+/* ── el consejo de la brigada, en el parque ──────────────────────────────────
+ *
+ * Qué oficio se come la obra y qué compra vale la pena. Ver `BrigadePanel`.
+ */
+.brigade-advice { margin-bottom: 0; }
+
+/* El titular: la conclusión del informe, y por eso es lo único de esta tarjeta que se lee grande. */
+.advice-head {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--paper);
+}
+
+.advice-head .res-icon { vertical-align: -2px; margin: 0 2px 0 4px; }
+.advice-gain { color: var(--ok); font-weight: 700; }
+
+.brigade-table {
+  width: 100%;
+  margin-top: 9px;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-dim);
+}
+
+.brigade-table th {
+  padding: 0 0 4px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.brigade-table th:first-child,
+.brigade-table th:last-child { text-align: left; }
+
+.brigade-table td {
+  padding: 4px 0;
+  border-top: 1px solid rgba(230, 201, 164, 0.07);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.brigade-table td:first-child,
+.brigade-table td.brigade-buy { text-align: left; }
+
+/* La fila del titular, marcada: es la misma recomendación dicha en su sitio. */
+.brigade-table tr.is-top td { color: var(--paper); }
+.brigade-table tr.is-top td:first-child { box-shadow: inset 2px 0 0 var(--ok); padding-left: 6px; }
+
+.brigade-trade-cell { line-height: 1.25; }
+.brigade-phase {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.brigade-buy { padding-left: 8px !important; }
+.brigade-cost { display: block; font-size: 9.5px; color: var(--paper-faint); }
+
+/* «Obra» y «Mejor compra» pegadas en la cabecera: la columna del consejo empieza más adentro. */
+.brigade-table th:last-child { padding-left: 8px; }

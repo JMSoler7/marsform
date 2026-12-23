@@ -41,8 +41,12 @@ import { workYield } from '../game/operations'
  * de un taller es la máquina que vive dentro. Ver `blueprint_levels`, que manda `power` cuando el
  * plano tiene chasis.
  *
- * No se dibuja para los edificios de un solo nivel —los diez de apoyo y La Fragua—: una tabla de una
- * fila con el precio que ya pagaste no es una tabla, es ruido con líneas.
+ * No se dibuja para los edificios de un solo nivel —los de apoyo y La Fragua—: una tabla de una fila
+ * con el precio que ya pagaste no es una tabla, es ruido con líneas.
+ *
+ * Y en **la cochera**, que es el único de apoyo con escalera (ver `0054_las_cocheras_se_amplian`), la
+ * tercera columna son **plazas**: no produce ningún caudal, y una columna de ceros al lado de precios
+ * de seis cifras diría que ampliarla no sirve de nada.
  */
 /**
  * El daño, con un decimal mientras la cifra es pequeña.
@@ -57,7 +61,9 @@ function damage(value) {
   return power.toLocaleString('es-ES', { maximumFractionDigits: power < 10 ? 1 : 0 })
 }
 
-export default function LevelTable({ rows, level, wallet, isPost, resource, config }) {
+export default function LevelTable({
+  rows, level, wallet, isPost, resource, config, slots = false,
+}) {
   if (!rows || rows.length <= 1) return null
 
   const meta = isPost ? null : resourceMeta(resource)
@@ -84,7 +90,7 @@ export default function LevelTable({ rows, level, wallet, isPost, resource, conf
               <ResourceIcon resource="money" size={12} /> Cuesta
             </th>
             <th className="ladder-out">
-              {digs ? 'Rinde' : isPost ? 'Daño'
+              {slots ? 'Plazas' : digs ? 'Rinde' : isPost ? 'Daño'
                 : <><ResourceIcon resource={resource} size={12} /> Produce</>}
             </th>
           </tr>
@@ -118,9 +124,10 @@ export default function LevelTable({ rows, level, wallet, isPost, resource, conf
                   className="ladder-out"
                   style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
                 >
-                  {digs ? `${workYield(row.level, config)}/s`
-                    : isPost ? damage(row.power)
-                      : `${formatAmount(perHour(row.rate))}/h`}
+                  {slots ? row.level
+                    : digs ? `${workYield(row.level, config)}/s`
+                      : isPost ? damage(row.power)
+                        : `${formatAmount(perHour(row.rate))}/h`}
                 </td>
               </tr>
             )

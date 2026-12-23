@@ -460,8 +460,12 @@ function BuildingPanel({
         <div className="garage-note">
           {host ? (
             <p className="note">
-              Forma parte del <strong>{host.name ?? 'taller'}</strong>: le da una plaza y se muda con
-              él.
+              Forma parte del <strong>{host.name ?? 'taller'}</strong>: le da{' '}
+              {/* **Las plazas de su nivel**, no «una plaza». Desde que se amplían, una cochera de
+                  nivel 3 vale tres máquinas más a la vez, y decir «una» donde el juego cuenta tres
+                  es la clase de texto que hace que nadie se crea el panel. */}
+              <strong>{parcel.level} plaza{parcel.level === 1 ? '' : 's'}</strong> y se muda con él.
+              {parcel.next_upgrade_cost && ' Ampliarla da una más.'}
             </p>
           ) : (
             <p className="alarm">
@@ -522,7 +526,7 @@ function BuildingPanel({
             </span>
           </div>
         </>
-      ) : (
+      ) : parcel.resource ? (
         <div className="stat">
           <span className="stat-label">Produce</span>
           <span className="stat-value" style={{ color: output.color }}>
@@ -530,7 +534,7 @@ function BuildingPanel({
             {next && <span className="stat-next">→ {formatAmount(perHour(next.rate))}/h</span>}
           </span>
         </div>
-      )}
+      ) : null}
 
       {/* Por hora, como los indicadores de arriba: son las mismas cifras y hay que poder
           compararlas sin multiplicar nada. */}
@@ -623,6 +627,8 @@ function BuildingPanel({
         isPost={isPost}
         resource={parcel.resource}
         config={config}
+        // La cochera: su escalera se lee en plazas, que es lo único que compra.
+        slots={parcel.blueprint === 'cochera'}
       />
     </div>
   )

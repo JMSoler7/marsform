@@ -1,4 +1,5 @@
 import Glyph from './Glyph'
+import BrigadePanel from './BrigadePanel'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import { formatReach } from '../game/spot'
@@ -52,6 +53,12 @@ export default function ArmyPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/*
+        **Dónde invertir**, antes que nada. Es lo que el jugador viene a preguntar al parque cuando ya
+        tiene seis chasis y dinero de sobra: no «qué tengo» —eso lo ve abajo— sino «qué compro». Ver
+        `BrigadePanel`, que lo pide al servidor porque la cuenta es de la obra y no del inventario.
+      */}
+      {works && <BrigadePanel />}
       {/*
         Los frentes abiertos, antes del parque.
         

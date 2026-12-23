@@ -790,3 +790,78 @@ queda intacto todo lo que ya funcionaba —el progreso, las fases, los contratie
 reloj por fase— y lo único nuevo es que se dibujan con un solo cerco, cuentan como un frente y llevan
 una chapa en el panel. La alternativa era reescribir el progreso, la captura y el reparto para un
 modelo multicelda: doce filas con una etiqueta no cuestan nada, un modelo nuevo cuesta el resto.
+
+## 13. Dónde invertir: el cuello de botella de la brigada
+
+> «Para que el usuario tenga idea de cómo está de balanceado y tal su partida… ¿se te ocurre alguna
+> manera de que pueda ver qué es lo más sensato invertir?»
+
+Se probó primero la respuesta obvia —una tabla de amortización— y **sale aburrida**: medida la colonia
+que preguntó, levantar otro banco se paga en 0,97 h y todas las subidas de banco en 1,67 h. Gana
+siempre «otro banco». Eso ya está escrito en la sección 13 de `edificios-y-obra.md` y una pantalla que
+repite lo que ya sabes no es una pantalla.
+
+La decisión de verdad aparece al **partir la obra por oficios**, porque cada fase la trabaja su oficio
+y nadie más (`operations.machine_yield` devuelve cero fuera de su fase). En esa colonia:
+
+| fase | chasis | serie | de la obra |
+|---|---|---|---|
+| Limpieza | Trípode | 14 | 31 % |
+| Brecha | Oruga | 10 | 23 % |
+| Apuntalado | **Remachadora** | **6** | 12 % |
+| Prospección | Zumbador | 10 | 12 % |
+| Enfriado | Nevera | 12 | 12 % |
+| Consolidación | Rodillo | 8 | 12 % |
+
+La Remachadora iba por serie 6 con el Trípode en 14, y subirla costaba 3.148 monedas para −2,4 % de
+**cada** obra: 2,2 segundos ahorrados por cada mil monedas, cinco veces más que la siguiente opción.
+Nada en la pantalla lo decía.
+
+### Las tres cifras del panel
+
+1. **El alcance** — el primer anillo cuya obra pasa de una hora, o el anillo donde te falta un chasis.
+   Es «¿cómo voy?» en una línea, y en esa colonia era el 32 con la frontera en el 21.
+2. **El reparto por oficios** — la tabla de arriba, ordenada por lo que se lleva cada uno.
+3. **Las dos compras de cada oficio** —una plaza o una serie— con lo que ahorran, y un titular con la
+   mejor de todas.
+
+### Las dos unidades, y por qué hacen falta las dos
+
+* **Segundos por mil monedas**, porque dos compras de precio distinto sólo se comparan con una regla
+  de tres. De aquí sale el titular.
+* **El ahorro en porcentaje de la obra**, porque en la frontera de una colonia madura una obra dura
+  cinco minutos: «ahorra 7 segundos» suena a nada y «se come el 8 % de cada obra» es lo mismo dicho en
+  una unidad que no depende de dónde estés.
+
+Y ninguna cifra se inventa: el ahorro se calcula **volviendo a pedir la obra** con la compra hecha y
+restando. Es la misma función que le dice al jugador cuánto le queda, así que el panel no puede
+prometer un ahorro que la obra no vaya a dar. Ver `brigade.py`.
+
+## 14. Las cocheras se amplían
+
+> «Quizás deberíamos poder ampliar las cocheras (exponencialmente supongo)?»
+
+El tope de plazas de una colonia madura había dejado de ser una decisión: medida la partida que lo
+pidió, **los seis talleres tenían sus ocho cocheras** —el tope que pone la geometría—, 58 plazas, y una
+renta de 201.871 monedas a la hora contra una cochera de 2.200, o sea cuatro segundos de renta. Un
+freno que no se puede empujar con nada no es una elección, es el final de una escalera.
+
+Cinco niveles, una plaza cada uno, **a ×3 el precio**: 2.200 · 6.600 · 19.800 · 59.400 · 178.200. El
+último nivel de una cochera es casi una hora de renta y llenar un taller son 2,1 M. La curva de los
+productores (×1,8) daría un nivel 5 a 23.000 —siete minutos de esa renta— y no sería un sumidero de
+nada. Y el consumo sube con el nivel: las plazas se pagan también con lo que de verdad escasea.
+
+### Por qué es sano
+
+Porque **las plazas compran alcance y no anchura**. Con esa brigada, una celda del anillo 40 pide 5,6 h
+y una del 50, 39 h; doblando las plazas, 2,8 h y 19,5 h. El tope de frentes sigue limitando cuántas
+obras hay abiertas a la vez, así que más plazas no multiplican las celdas conquistadas: acortan la que
+estás haciendo.
+
+### Y lo que rompe, a propósito
+
+La migración 0043 y su prueba fijaban que los de apoyo **no suben**, «porque sus números están
+calibrados contra cosas concretas… una escalera ahí no es una mejora, es mover la frontera por la
+puerta de atrás». La calibración de la cochera era «el tope son las ocho casillas de alrededor», y en
+una colonia madura esas ocho están puestas. Mover esa frontera es lo que se quería; la prueba se queda
+para los otros nueve edificios de apoyo, y el freno que queda es el tope de frentes y el caudal.

@@ -1435,11 +1435,15 @@ class Soldier(models.Model):
             # Y se pregunta por **las que son suyas** (`attached_to`), no por las que tiene al lado.
             # Aquí había un cuadrado de 3×3 alrededor del taller, y con él una cochera puesta entre
             # dos talleres salía en las dos cuentas: una compra, dos plazas.
-            self._extra_slots = support.GARAGE_SLOTS * Parcel.objects.filter(
+            #
+            # Y **la suma de sus niveles**, no cuántas hay: desde que se amplían, una cochera de
+            # nivel 3 vale tres plazas. Ver `support.garage_bonus`, que hace la misma cuenta con las
+            # parcelas ya cargadas.
+            self._extra_slots = support.GARAGE_SLOTS * (Parcel.objects.filter(
                 attached_to=self.parcel,
                 blueprint__key=support.GARAGE,
                 level__gte=1,
-            ).count()
+            ).aggregate(models.Sum('level'))['level__sum'] or 0)
         return self._extra_slots
 
     @extra_slots.setter

@@ -92,6 +92,24 @@
      * que la ficha se queda marcada; que los edificios se levanten de verdad se mira en la base de
      * datos después, que es el único sitio donde eso es un hecho.
      */
+    /*
+     * `?boton=<selector>` pulsa un botón de la interfaz y para: es la forma de fotografiar una
+     * pantalla que se abre con un mando y no con un gesto sobre el mapa —el mapamundi, el inventario
+     * de depuración— dentro del juego de verdad.
+     */
+    if (params.has('boton')) {
+      // Varios separados por `;`, en orden y con un respiro entre ellos: abrir una pantalla y pulsar
+      // algo **dentro** son dos clics, y el segundo no existe hasta que el primero ha pintado.
+      const chain = params.get('boton').split(';')
+      chain.forEach((selector, i) => setTimeout(() => {
+        const target = frame.contentDocument.querySelector(selector)
+        if (!target) { log('no encuentro: ' + selector); return }
+        target.click()
+        log('pulsado: ' + selector)
+      }, 400 * i))
+      return
+    }
+
     if (params.has('arma')) {
       const card = frame.contentDocument.querySelector(`[data-coach="build-${params.get('arma')}"]`)
       if (!card) { log('no encuentro la ficha'); return }

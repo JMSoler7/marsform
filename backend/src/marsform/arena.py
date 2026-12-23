@@ -109,9 +109,14 @@ LEVEL_CAP = 20
 
 # ── la pelea ─────────────────────────────────────────────────────────────────
 #
-# Cuántos anillos hace un tramo de dificultad. **Es la constante de la escalada**, y hoy está muy
-# suave: lo que se está probando es si la arena se juega bien, no si la curva aprieta.
-TIER_RING = 8
+# Cuántos anillos hace un tramo de dificultad. **Es la constante de la escalada.**
+#
+# Y va **atada al radio del sector**: los tramos tienen que repartirse por el mapa que hay. Con el
+# sector en 50 esto era 8 —seis tramos en cincuenta anillos— y al recortar el sector a 20 se quedaba
+# en tres tramos alcanzables de seis, o sea la mitad de la escalada de la arena inaccesible sin que
+# nada lo dijera. Cuatro anillos por tramo devuelve los cinco tramos al mapa: el primero en casa y el
+# último en el borde. Si el radio se vuelve a mover, esto se mueve con él.
+TIER_RING = 4
 TIER_CAP = 6
 WAVE_HEALTH = Decimal('1.35')
 WAVE_DAMAGE = Decimal('1.22')
