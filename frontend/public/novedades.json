@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-23",
+    "titulo": "Las novedades sin login, y recargar el juego cuando hay versión nueva",
+    "texto": "Las novedades se ven ya antes de iniciar sesión, y si el juego cambia mientras lo tienes abierto, la página se recarga sola para enseñártelas.",
+    "pr": 13,
+    "issue": 5
+  },
+  {
+    "fecha": "2026-12-23",
     "titulo": "Quitar el modo asedio (tower defense)",
     "texto": "El asedio se ha retirado del juego: la colonia ya no se defiende por oleadas, y lo que conquistas lo ganas con la obra.",
     "pr": 11,
