@@ -233,7 +233,7 @@ def is_guarded(x, y, seed):
     premio, o premios sin jefe, esto es el único sitio donde hay que decirlo.
 
     Lo que cambia en una celda guardada son **dos cosas, y ninguna es la defensa**: la guarnición
-    (`siege.GUARD`, que concentra la vida de la oleada en una reina) y la arena (`boards.BOVEDA`,
+    (`bichos.GUARD`, que concentra la vida de la oleada en una reina) y la arena (`boards.BOVEDA`,
     donde no se puede plantar a distancia 2 del camino). Ver `siege.plan_waves` para por qué la
     defensa no se toca.
     """

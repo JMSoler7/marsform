@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import arena as arena_engine
+from . import bichos
 from . import operations as works_engine
 from . import siege as siege_engine
 from . import support
@@ -777,7 +778,7 @@ def get_config(request):
                 {'key': roster['key'], 'name': roster['name'],
                  'min_ring': roster['min_ring'],
                  'forces': works_engine.roster_forces(roster)}
-                for roster in siege_engine.ROSTERS
+                for roster in bichos.ROSTERS
             ],
             'work': str(settings.GAME_OPERATION_WORK),
             'fronts': settings.GAME_OPERATION_FRONTS,
@@ -849,12 +850,12 @@ def get_config(request):
             # **Lo que cuesta cada rasgo.** Viaja porque la ayuda lo explica con cifras — «le hace
             # el 35 %», «se come el 40 % de cada bala» — y una cifra copiada en el navegador es una
             # cifra que se queda vieja el día que se toque el balance. Aquí sale del mismo sitio
-            # que la aplica: ver `siege.VEIL_SHARE`, `PLATE_RESIST` y `BROOD_SHARE`.
+            # que la aplica: ver `bichos.VEIL_SHARE`, `PLATE_RESIST` y `BROOD_SHARE`.
             'traits': {
-                'veil_share': str(siege_engine.VEIL_SHARE),
-                'plate_resist': str(siege_engine.PLATE_RESIST),
-                'brood_count': siege_engine.BROOD_COUNT,
-                'brood_share': str(siege_engine.BROOD_SHARE),
+                'veil_share': str(bichos.VEIL_SHARE),
+                'plate_resist': str(bichos.PLATE_RESIST),
+                'brood_count': bichos.BROOD_COUNT,
+                'brood_share': str(bichos.BROOD_SHARE),
             },
         },
         # El nivel del jugador: la curva, para que la barra de experiencia sepa dibujarse y el

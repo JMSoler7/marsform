@@ -58,7 +58,7 @@ export default function HelpPanel({ config, onReset, onGames, busy }) {
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
   const holdAt = Number(config?.siege?.hold_at ?? 50)
   // Lo que cuesta cada rasgo, del servidor: es quien lo aplica. Copiar los porcentajes aquí sería
-  // dejar la ayuda mintiendo el día que se toque el balance. Ver `siege.VEIL_SHARE`.
+  // dejar la ayuda mintiendo el día que se toque el balance. Ver `bichos.VEIL_SHARE`.
   /*
    * **Cómo se conquista en este servidor**, que decide media ayuda.
    *

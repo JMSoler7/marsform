@@ -114,7 +114,7 @@ const CONFIG = {
     work: '60', fronts: 3, yield_step: '0.4', verb_factor: '2', setback: '0.25',
     // La escalera de fases y las guarniciones, **en el mismo orden que las tuplas del servidor**: el
     // sorteo de la celda es por índice, así que reordenarlas aquí marcaría el mapa con las llaves de
-    // otras celdas. Si se mueven en `operations.PHASES` o `siege.ROSTERS`, se mueven aquí.
+    // otras celdas. Si se mueven en `operations.PHASES` o `bichos.ROSTERS`, se mueven aquí.
     // Con su **peso**, como lo manda el servidor: es lo que reparte el trabajo de una celda entre
     // sus fases, y de ahí sale el mapa de calor. Sin él, las capturas del calor mentirían.
     phases: [

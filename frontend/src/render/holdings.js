@@ -280,7 +280,7 @@ export function drawHolding(ctx, x, y, tile, tier, damage = 1) {
  * **La celda está cerrada**: pide una máquina que la colonia no tiene.
  *
  * La marca que convierte «lo descubres al pulsar» en «se ve el mapa». Desde que cada guarnición pide
- * un chasis —ver `siege.ROSTERS`— hay zonas que no se pueden tomar hasta encontrar cierta máquina, y
+ * un chasis —ver `bichos.ROSTERS`— hay zonas que no se pueden tomar hasta encontrar cierta máquina, y
  * eso solo es una decisión si se ve **antes** de ir: si no, es una sorpresa por celda.
  *
  * Y se dibuja como lo que es: **la chapa de la máquina que falta**, la misma que el mapa le pone a

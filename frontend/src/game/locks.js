@@ -90,7 +90,7 @@ function pick(x, y, config, seed) {
 /**
  * Las fases que fuerza la guarnición de esta celda, sorteada con el hash del servidor.
  *
- * El sorteo es el mismo que `siege.pick_roster`: las guarniciones cuyo `min_ring` alcanza este
+ * El sorteo es el mismo que `bichos.pick_roster`: las guarniciones cuyo `min_ring` alcanza este
  * anillo, y entre ésas la que diga `cell_hash(x + 907, y + 907·7) % cuántas`. El orden de la lista
  * **es** parte del cálculo, y por eso viaja en orden.
  */

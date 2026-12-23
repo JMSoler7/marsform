@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import arena
+from . import bichos
 from . import operations
 from . import siege as siege_engine
 from . import support
@@ -700,7 +701,7 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
     defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
     waves = siege_engine.plan_waves(
         defence, parcel.ring, board['entries'], parcel.x, parcel.y, guarded)
-    roster = siege_engine.pick_roster(parcel.x, parcel.y, parcel.ring, guarded)
+    roster = bichos.pick_roster(parcel.x, parcel.y, parcel.ring, guarded)
     # El trabajo que va a costar y las fases que tiene esta celda: las dos cifras del informe del
     # modo obra, y las dos dependen de la colonia (la prisa) y del anillo (las fases).
     work = (operations.work_total(defence)
@@ -738,7 +739,7 @@ def serialize_briefing(parcel, player, soldiers=None, now=None, active_siege=Non
         # rasgo que se descubre a mitad de la primera oleada no es una decisión, es una emboscada.
         #
         # El texto lo escribe el servidor y no el cliente a propósito: la nota vive al lado de la
-        # bolsa de castas que describe, en `siege.ROSTERS`, así que cambiar una guarnición cambia
+        # bolsa de castas que describe, en `bichos.ROSTERS`, así que cambiar una guarnición cambia
         # su aviso en el mismo sitio. Un diccionario de avisos en el navegador es un segundo sitio
         # donde la verdad puede quedarse vieja.
         'roster': {
