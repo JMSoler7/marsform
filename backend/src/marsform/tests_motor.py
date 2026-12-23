@@ -1,0 +1,206 @@
+"""El motor: colonias montadas en memoria, sin base de datos (`SimpleTestCase`)."""
+import ast
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+from . import support
+from .models import Resource
+from .motor import economia
+
+AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
+UNA_HORA = AHORA + timedelta(hours=1)
+
+SIN_ORIGEN = {'origin_power': Decimal('0'), 'origin_parts': Decimal('0')}
+
+
+@dataclass
+class Plano:
+    """Un plano de prueba: las cifras no crecen con el nivel, que aquí no se prueba."""
+
+    key: str
+    produces: str = None
+    rate: Decimal = Decimal('0')
+    capacity: Decimal = Decimal('0')
+    upkeep: dict = field(default_factory=dict)
+
+    def rate_at(self, level):
+        return self.rate
+
+    def capacity_at(self, level):
+        return self.capacity
+
+    def upkeep_at(self, level):
+        return self.upkeep
+
+
+@dataclass
+class Parcela:
+    x: int
+    y: int
+    blueprint: Plano
+    level: int = 1
+    stored: Decimal = Decimal('0')
+    target_x: int = None
+    target_y: int = None
+    aimed_at: datetime = None
+
+    @property
+    def blueprint_id(self):
+        return self.blueprint.key
+
+
+@dataclass
+class Colonia:
+    money: Decimal = Decimal('0')
+    stipend: Decimal = Decimal('0')
+    last_tick_at: datetime = AHORA
+
+
+PLACA = Plano('solar', produces='energy', rate=Decimal('2'))
+TALLER = Plano('taller', upkeep={'energy': Decimal('1')})
+DEPURADORA = Plano(support.PURIFIER, upkeep={'energy': Decimal('0.5')})
+BANCO = Plano('banco', produces='money', rate=Decimal('0.2'), capacity=Decimal('500'))
+ALMACEN = Plano(support.STORE)
+BATERIA = Plano(support.BATTERY)
+
+
+def avanzar(colonia, parcelas, ahora=UNA_HORA):
+    return economia.advance(
+        colonia, parcelas, ahora, stipend_rate=Decimal('0.1'), stipend_cap=Decimal('200'))
+
+
+class CaudalTests(SimpleTestCase):
+
+    def test_la_depuradora_alivia_a_la_vecina_y_no_a_la_lejana(self):
+        colonia = [
+            Parcela(0, 0, PLACA),
+            Parcela(1, 1, TALLER),
+            Parcela(2, 2, DEPURADORA),
+            Parcela(9, 9, TALLER),
+        ]
+        rates = economia.throughput(
+            colonia, origin_power=Decimal('3'), origin_parts=Decimal('1'))
+        self.assertEqual(rates['production'], {'energy': Decimal('5'), 'parts': Decimal('1')})
+        # El vecino paga 0,8; el lejano, 1; y la depuradora, lo suyo entero.
+        self.assertEqual(rates['consumption'], {'energy': Decimal('2.3')})
+
+    def test_una_obra_se_cobra_antes_de_terminar(self):
+        margen = economia.headroom(
+            [Parcela(0, 0, PLACA)], pending=[{'energy': Decimal('0.5')}], **SIN_ORIGEN)
+        self.assertEqual(margen['energy'], Decimal('1.5'))
+
+    def test_desde_el_rojo_se_puede_salir_pero_no_hundirse(self):
+        margen = economia.headroom([Parcela(0, 0, TALLER)], **SIN_ORIGEN)
+        self.assertEqual(margen['energy'], Decimal('-1'))
+
+        # Una placa mejora el margen aunque no llegue a sacarlo del rojo.
+        self.assertEqual(
+            economia.can_support(margen, {}, credit={'energy': Decimal('0.5')}), (True, {}))
+        # Lo que no toca el recurso en rojo tampoco estorba.
+        self.assertEqual(
+            economia.can_support(margen, {}, credit={'parts': Decimal('1')}), (True, {}))
+        # Y lo que lo empeora, no pasa.
+        self.assertEqual(
+            economia.can_support(margen, {'energy': Decimal('0.5')}),
+            (False, {'energy': Decimal('1.5')}))
+
+    def test_los_recursos_del_motor_son_los_del_modelo(self):
+        self.assertEqual(
+            {economia.MONEY, *economia.FLOWS}, {resource.value for resource in Resource})
+        self.assertEqual(
+            list(economia.FLOWS), [r.value for r in Resource if r != Resource.MONEY])
+
+
+class RelojTests(SimpleTestCase):
+
+    def test_el_banco_llena_su_silo_hasta_el_techo(self):
+        banco = Parcela(0, 0, BANCO)
+        colonia = Colonia()
+        self.assertEqual(avanzar(colonia, [banco]), ([banco], []))
+        # En una hora daría 720; caben 500.
+        self.assertEqual(banco.stored, Decimal('500'))
+        self.assertEqual(colonia.stipend, Decimal('200'))
+        self.assertEqual(colonia.last_tick_at, UNA_HORA)
+
+    def test_con_un_almacen_al_lado_el_techo_sube(self):
+        banco = Parcela(0, 0, BANCO)
+        parcelas = [banco, Parcela(1, 0, ALMACEN)]
+        avanzar(Colonia(), parcelas)
+        self.assertEqual(banco.stored, Decimal('720'))
+        avanzar(Colonia(last_tick_at=UNA_HORA), parcelas, UNA_HORA + timedelta(hours=1))
+        self.assertEqual(banco.stored, Decimal('500') * support.STORE_FACTOR)
+
+    def test_la_bateria_cobra_su_municion(self):
+        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
+        colonia = Colonia(money=Decimal('1000'))
+        self.assertEqual(avanzar(colonia, [bateria]), ([], []))
+        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO_PER_HOUR)
+        self.assertTrue(economia.firing(bateria))
+
+    def test_sin_dinero_la_bateria_calla(self):
+        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
+        colonia = Colonia(money=Decimal('10'))
+        self.assertEqual(avanzar(colonia, [bateria]), ([], [bateria]))
+        self.assertEqual(colonia.money, Decimal('0'))
+        self.assertEqual(
+            (bateria.target_x, bateria.target_y, bateria.aimed_at), (None, None, None))
+
+    def test_el_silo_de_cargas_fabrica_hasta_su_tope(self):
+        silo = Parcela(0, 0, Plano(support.MAGAZINE))
+        avanzar(Colonia(), [silo])
+        self.assertEqual(silo.stored, Decimal('0.25'))
+        avanzar(Colonia(), [silo], AHORA + timedelta(days=2))
+        self.assertEqual(silo.stored, Decimal(support.MAGAZINE_STOCK))
+
+    def test_un_intervalo_demasiado_corto_se_aplaza(self):
+        banco = Parcela(0, 0, BANCO)
+        colonia = Colonia()
+        self.assertEqual(
+            avanzar(colonia, [banco], AHORA + timedelta(milliseconds=100)), ([], []))
+        self.assertEqual(colonia.last_tick_at, AHORA)
+        self.assertEqual(banco.stored, Decimal('0'))
+
+
+class MotorPuroTests(SimpleTestCase):
+
+    PROHIBIDOS = ('django.db', 'marsform.models')
+
+    def importados(self, ruta, raiz):
+        """Los nombres completos de lo que importa este fichero, con los relativos resueltos."""
+        paquete = ['marsform', *ruta.relative_to(raiz).parts[:-1]]
+        for nodo in ast.walk(ast.parse(ruta.read_text(encoding='utf-8'))):
+            if isinstance(nodo, ast.Import):
+                yield from (alias.name for alias in nodo.names)
+            elif isinstance(nodo, ast.ImportFrom):
+                base = paquete[:len(paquete) - nodo.level + 1] if nodo.level else []
+                modulo = '.'.join(base + ([nodo.module] if nodo.module else []))
+                yield modulo
+                # `from django import db` y `from .. import models` importan un módulo.
+                yield from (f'{modulo}.{alias.name}' for alias in nodo.names)
+
+    def test_el_motor_no_toca_la_base_de_datos(self):
+        """Ni directamente ni a través de los módulos de `marsform` que use."""
+        raiz = Path(__file__).resolve().parent
+        pendientes = sorted((raiz / 'motor').rglob('*.py'))
+        self.assertTrue(pendientes)
+        vistos = set()
+        while pendientes:
+            ruta = pendientes.pop()
+            if ruta in vistos:
+                continue
+            vistos.add(ruta)
+            for nombre in self.importados(ruta, raiz):
+                for prohibido in self.PROHIBIDOS:
+                    self.assertFalse(
+                        nombre == prohibido or nombre.startswith(prohibido + '.'),
+                        f'{ruta.name} importa {nombre}')
+                partes = nombre.split('.')
+                if partes[0] == 'marsform' and len(partes) > 1:
+                    modulo = raiz.joinpath(*partes[1:]).with_suffix('.py')
+                    if modulo.exists():
+                        pendientes.append(modulo)
+        self.assertIn(raiz / 'support.py', vistos)
