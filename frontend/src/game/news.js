@@ -6,17 +6,25 @@
 
 const SEEN_KEY = 'marsform:novedades-vistas'
 
-/** La lista publicada. Si no carga o no es lo que se espera, vacía: el juego entra igual. */
+/**
+ * La lista publicada, o `null` si no carga o no es una lista: el juego sigue igual y se vuelve a
+ * pedir más tarde. No es lo mismo que una lista vacía, que sí es una respuesta.
+ */
 export async function loadNews() {
   try {
-    // Sin caché a ciegas: el fichero cambia de una noche a otra y la dirección no.
-    const res = await fetch('/novedades.json', { cache: 'no-cache' })
-    if (!res.ok) return []
+    // Sin caché: el fichero cambia de una noche a otra y la dirección no.
+    const res = await fetch('/novedades.json', { cache: 'no-store' })
+    if (!res.ok) return null
     const list = await res.json()
-    return Array.isArray(list) ? list.filter((entry) => entry?.fecha && entry?.titulo) : []
+    return Array.isArray(list) ? list.filter((entry) => entry?.fecha && entry?.titulo) : null
   } catch {
-    return []
+    return null
   }
+}
+
+/** Si dos entradas son la misma novedad. Se miran la fecha y el título, como en la marca de visto. */
+export function sameEntry(a, b) {
+  return a?.fecha === b?.fecha && a?.titulo === b?.titulo
 }
 
 /**
@@ -28,7 +36,7 @@ export async function loadNews() {
  */
 export function unseenNews(list, seen) {
   if (!seen) return list.slice(0, 1)
-  const at = list.findIndex((entry) => entry.fecha === seen.fecha && entry.titulo === seen.titulo)
+  const at = list.findIndex((entry) => sameEntry(entry, seen))
   if (at >= 0) return list.slice(0, at)
   return list.filter((entry) => entry.fecha > seen.fecha)
 }
