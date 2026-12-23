@@ -240,6 +240,9 @@ TRADES = {
     'mender': 'remaches',
 }
 
+# Aquí y no en `bichos`, que no puede ver `LOCKS` ni `TRADES`: falla al arrancar igual.
+bichos.comprobar_cerraduras(bichos.CASTES, bichos.ROSTERS + (bichos.GUARD,), LOCKS, TRADES)
+
 
 def trade_name(role):
     """El nombre del oficio, o el propio rol si es uno que todavía no tiene nombre."""

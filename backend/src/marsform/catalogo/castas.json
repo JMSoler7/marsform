@@ -1,0 +1,135 @@
+{
+  "castas": [
+    {"key": "milicia", "traits": []},
+    {"key": "corredor", "traits": []},
+    {"key": "soldado", "traits": []},
+    {"key": "bruto", "traits": []},
+    {"key": "zapador", "traits": []},
+    {"key": "reina", "traits": []},
+    {"key": "velado", "traits": ["velo"]},
+    {"key": "acorazado", "traits": ["coraza"]},
+    {"key": "nodriza", "traits": ["prole"]}
+  ],
+  "guarniciones": [
+    {
+      "key": "horda",
+      "name": "Horda",
+      "min_ring": 0,
+      "needs": null,
+      "note": "Milicia y nada más. Es la que enseña el tablero.",
+      "waves": [
+        ["milicia"],
+        ["milicia"],
+        ["milicia", "milicia", "soldado"]
+      ]
+    },
+    {
+      "key": "avanzada",
+      "name": "Avanzada",
+      "min_ring": 3,
+      "needs": null,
+      "note": "Guerreros blindados, y un tanque en la última. Nada raro: solo más aguante del que un taller recién puesto puede batir.",
+      "waves": [
+        ["milicia", "soldado"],
+        ["soldado", "milicia"],
+        ["soldado", "soldado", "bruto"]
+      ]
+    },
+    {
+      "key": "enjambre",
+      "name": "Enjambre",
+      "min_ring": 5,
+      "needs": "freezer",
+      "note": "Corredores: van el doble de rápido, y no hay forma de barrerlos sin frío que los frene. Pide una Nevera.",
+      "waves": [
+        ["corredor", "milicia"],
+        ["corredor", "corredor", "milicia"],
+        ["corredor", "corredor", "corredor", "soldado"]
+      ]
+    },
+    {
+      "key": "falange",
+      "name": "Falange",
+      "min_ring": 7,
+      "needs": "mortar",
+      "note": "Cuerpos duros y quitina gruesa tapando la boca del nido. Sin algo que rompa, no se entra. Pide una Oruga.",
+      "waves": [
+        ["soldado", "milicia"],
+        ["soldado", "soldado", "milicia"],
+        ["soldado", "soldado", "bruto"]
+      ]
+    },
+    {
+      "key": "zapa",
+      "name": "Zapa",
+      "min_ring": 9,
+      "needs": "scout",
+      "note": "Zapadores: cavan por debajo y no se ven venir. Sin ojos, la brigada trabaja a ciegas y no acaba. Pide un Zumbador.",
+      "waves": [
+        ["zapador", "corredor"],
+        ["zapador", "corredor", "corredor"],
+        ["zapador", "zapador", "corredor", "soldado"]
+      ]
+    },
+    {
+      "key": "ariete",
+      "name": "Ariete",
+      "min_ring": 12,
+      "needs": "roller",
+      "note": "Brutos: cuerpos enormes que hay que aplastar, y túneles anchos que hay que sellar. Pide un Rodillo.",
+      "waves": [
+        ["bruto", "soldado"],
+        ["bruto", "soldado", "corredor"],
+        ["bruto", "bruto", "soldado"]
+      ]
+    },
+    {
+      "key": "velo",
+      "name": "El Velo",
+      "min_ring": 10,
+      "needs": null,
+      "note": "Velados: no se les puede apuntar de lejos. Pide un Zumbador que los señale, o algo que no apunte — un Mortero o un Rodillo.",
+      "waves": [
+        ["velado", "milicia"],
+        ["velado", "velado", "milicia"],
+        ["velado", "velado", "soldado", "corredor"]
+      ]
+    },
+    {
+      "key": "coraza",
+      "name": "La Coraza",
+      "min_ring": 12,
+      "needs": null,
+      "note": "Placas: la mitad de cada disparo se queda en el blindaje. Los estallidos y el Rodillo pasan de largo.",
+      "waves": [
+        ["acorazado", "milicia"],
+        ["acorazado", "soldado"],
+        ["acorazado", "acorazado", "soldado"]
+      ]
+    },
+    {
+      "key": "prole",
+      "name": "La Prole",
+      "min_ring": 14,
+      "needs": null,
+      "note": "Nodrizas: cada una se abre en dos crías donde caiga. Mátalas lejos del objetivo, y mejor con algo que pegue a varios a la vez.",
+      "waves": [
+        ["nodriza", "milicia"],
+        ["nodriza", "corredor", "milicia"],
+        ["nodriza", "nodriza", "corredor"]
+      ]
+    }
+  ],
+  "guardia": {
+    "key": "guardia",
+    "name": "La Guardia",
+    "min_ring": 0,
+    "needs": null,
+    "note": "Escolta, presión, y una reina que trae la mitad de la oleada en un cuerpo.",
+    "waves": [
+      ["milicia", "soldado"],
+      ["soldado", "corredor", "corredor"],
+      ["reina", "milicia", "milicia", "milicia", "milicia", "milicia"]
+    ]
+  }
+}
