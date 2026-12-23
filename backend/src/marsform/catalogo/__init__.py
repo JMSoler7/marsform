@@ -10,6 +10,9 @@ fichero jugarían con cifras distintas.
 
 Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
 Ver `docs/diseno.md` §10.
+
+Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a la base: lo lee
+`bichos.py` al arrancar, con las mismas comprobaciones de campos y claves.
 """
 import json
 from pathlib import Path
@@ -17,7 +20,7 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
 
-from ..models import BuildingBlueprint, SoldierType
+# Los modelos se importan dentro de `cargar`: `models` importa `bichos`, que importa este módulo.
 
 DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'
@@ -30,6 +33,8 @@ class CatalogoError(Exception):
 
 def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
     """Lleva los dos ficheros a la base, entero o nada. Devuelve (chasis, edificios) cargados."""
+    from ..models import BuildingBlueprint, SoldierType
+
     directorio = Path(directorio)
     chasis = _leer(directorio / CHASIS, SoldierType)
     edificios = _leer(directorio / EDIFICIOS, BuildingBlueprint)
@@ -63,18 +68,26 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
 
 def _leer(ruta, modelo):
     """Las entradas de un fichero, con sus campos comprobados contra los del modelo."""
+    campos = {campo.name for campo in modelo._meta.concrete_fields if not campo.primary_key}
+    return comprobar_entradas(leer_json(ruta), campos, ruta.name)
+
+
+def leer_json(ruta):
     try:
-        filas = json.loads(ruta.read_text(encoding='utf-8'))
+        return json.loads(ruta.read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         raise CatalogoError(f'No se puede leer {ruta}: {error}') from error
-    if not isinstance(filas, list) or not all(isinstance(fila, dict) for fila in filas):
-        raise CatalogoError(f'{ruta.name}: tiene que ser una lista de objetos')
 
-    campos = {campo.name for campo in modelo._meta.concrete_fields if not campo.primary_key}
+
+def comprobar_entradas(filas, campos, fichero):
+    """Que sea una lista de objetos con justo esos campos y sin claves repetidas."""
+    if not isinstance(filas, list) or not all(isinstance(fila, dict) for fila in filas):
+        raise CatalogoError(f'{fichero}: tiene que ser una lista de objetos')
+
     vistas = set()
     for numero, fila in enumerate(filas, start=1):
         key = fila.get('key')
-        donde = f'{ruta.name}, «{key}»' if key else f'{ruta.name}, entrada {numero}'
+        donde = f'{fichero}, «{key}»' if key else f'{fichero}, entrada {numero}'
         if desconocidos := set(fila) - campos:
             raise CatalogoError(f'{donde}: campo desconocido: {", ".join(sorted(desconocidos))}')
         if faltan := campos - set(fila):
