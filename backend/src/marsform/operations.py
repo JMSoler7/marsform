@@ -20,7 +20,7 @@ El asedio no se ha borrado: vive detrás de `GAME_CONQUEST_MODE`. Ver el final d
 Cada fase tiene un **verbo**, que es el rol que la hace bien: la máquina de ese rol rinde el doble
 en esa fase. Y algunas fases tienen además un **requisito**, que no es lo mismo: sin la máquina que
 pide, la fase **no avanza**. Los requisitos no se inventan aquí — salen de los rasgos que la celda
-ya tenía en `siege.ROSTERS`, así que la cerradura del velo sigue siendo la del velo:
+ya tenía en `bichos.ROSTERS`, así que la cerradura del velo sigue siendo la del velo:
 
 | rasgo de la celda | fase que bloquea | llave |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.conf import settings
 
-from . import siege as engine
+from . import bichos
 from . import terrain
 
 ZERO = Decimal('0')
@@ -111,11 +111,11 @@ PHASES = (
 PHASE_KEYS = tuple(phase['key'] for phase in PHASES)
 
 # La fase que bloquea cada rasgo, y con qué rol se desbloquea. Las claves de los rasgos son las de
-# `siege`: se leen de allí y no se copian, porque quien decide qué trae una celda es la guarnición.
+# `bichos`: se leen de allí y no se copian, porque quien decide qué trae una celda es la guarnición.
 LOCKS = {
-    engine.VEIL: ('prospeccion', 'scout'),
-    engine.PLATE: ('brecha', 'mortar'),
-    engine.BROOD: ('consolidacion', 'roller'),
+    bichos.VEIL: ('prospeccion', 'scout'),
+    bichos.PLATE: ('brecha', 'mortar'),
+    bichos.BROOD: ('consolidacion', 'roller'),
 }
 
 # Aquí estaba `ESCORT`, el requisito de escolta en la limpieza. Se ha ido porque ya no es una
@@ -157,21 +157,21 @@ SETBACKS = (
 def cell_traits(x, y, guarded=False):
     """Los rasgos que trae esta celda, leídos de su guarnición.
 
-    De `siege.pick_roster` y no de una tabla nueva: **es la misma celda**. Lo que en el asedio era
+    De `bichos.pick_roster` y no de una tabla nueva: **es la misma celda**. Lo que en el asedio era
     «esta oleada trae velados» aquí es «esta celda no se puede prospectar sin ojos», y las dos
     lecturas tienen que salir del mismo sitio o el mapa contaría dos cosas distintas del mismo
     terreno.
     """
-    roster = engine.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
+    roster = bichos.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
     return tuple(dict.fromkeys(
         trait for caste in {c for bag in roster['waves'] for c in bag}
-        for trait in engine.traits_of(caste)
+        for trait in bichos.traits_of(caste)
     ))
 
 
 def roster_of(x, y, guarded=False):
     """La guarnición de la celda, para que el informe pueda nombrarla igual que antes."""
-    return engine.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
+    return bichos.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
 
 
 def roster_forces(roster):
@@ -182,7 +182,7 @@ def roster_forces(roster):
     """
     forced = []
     for caste in dict.fromkeys(c for bag in roster['waves'] for c in bag):
-        for trait in engine.traits_of(caste):
+        for trait in bichos.traits_of(caste):
             if trait in LOCKS and LOCKS[trait][0] not in forced:
                 forced.append(LOCKS[trait][0])
     return forced
@@ -192,7 +192,7 @@ def roster_needs(roster):
     """Todos los roles que pide una guarnición, sin contar la escolta.
 
     Dos fuentes en una lista: **su llave** —la máquina sin la que su nido no se vacía, ver
-    `siege.ROSTERS`— y **las cerraduras de sus rasgos**, que son las de las castas que trae. Se
+    `bichos.ROSTERS`— y **las cerraduras de sus rasgos**, que son las de las castas que trae. Se
     juntan aquí porque quien pregunta «¿qué me va a pedir esta celda?» no distingue entre las dos, y
     porque el cliente necesita la lista entera para poder marcar el mapa: es lo único de esto que
     viaja en `/config/`.
@@ -201,7 +201,7 @@ def roster_needs(roster):
     if roster.get('needs'):
         needs.append(roster['needs'])
     for caste in dict.fromkeys(c for bag in roster['waves'] for c in bag):
-        for trait in engine.traits_of(caste):
+        for trait in bichos.traits_of(caste):
             if trait in LOCKS and LOCKS[trait][1] not in needs:
                 needs.append(LOCKS[trait][1])
     return needs
@@ -300,9 +300,9 @@ def setbacks(x, y, guarded=False):
     # un `IndexError`, pero una celda sin fases no existe y esto no debería pasar nunca.
     pool = [one for one in SETBACKS if one['needs'] in roles] or list(SETBACKS)
     for index, phase in enumerate(phases):
-        pick = engine._cell_pick(x, y, 3001 + index * 13, len(pool))
+        pick = bichos._cell_pick(x, y, 3001 + index * 13, len(pool))
         setback = pool[pick]
-        at = Decimal('0.3') + Decimal(engine._cell_pick(x, y, 3101 + index * 7, 5)) / 10
+        at = Decimal('0.3') + Decimal(bichos._cell_pick(x, y, 3101 + index * 7, 5)) / 10
         plan.append({
             'phase': phase['key'],
             'key': setback['key'],

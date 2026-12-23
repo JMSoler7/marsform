@@ -326,7 +326,7 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # Ahora las dos mitades de esa pinza se han movido a la vez:
 #
 # * **Las cerraduras.** Tres guarniciones piden herramienta y no nivel: El Velo en el anillo 10, La
-#   Coraza en el 12, La Prole en el 14 (ver `siege.ROSTERS`).
+#   Coraza en el 12, La Prole en el 14 (ver `bichos.ROSTERS`).
 # * **Las llaves, antes.** El Mortero al 5-7, el Zumbador al 7-9, el Rodillo al 10-12 y la
 #   Remachadora al 14-16. Cada llave queda enterrada **antes** de que aparezca la cerradura que
 #   abre, que es la diferencia entre una decisión y un peaje; lo comprueba
