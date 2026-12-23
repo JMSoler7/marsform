@@ -47,6 +47,11 @@ Tres cosas, y las tres son de reparto y no de reflejos:
    iba —la misma regla que un asedio perdido, `Parcel.record_assault`— y desde ahí se regenera. Ir
    y volver funciona; ir y volver *tarde*, no.
 
+### La configuración
+
+Las funciones que dependen de una cifra reciben `ajustes`: un objeto con las `GAME_*`. Si no llega,
+son los de Django; el motor (`motor/obra.py`) lo pasa siempre.
+
 ### Lo que NO hace
 
 No ataca la colonia. La sensación de estar dentro del muro es que **dentro no pasa nada**: el
@@ -276,7 +281,7 @@ def requirements(x, y, guarded=False):
     return {phase['key']: [phase['role']] for phase in phases_for(x, y, guarded)}
 
 
-def setbacks(x, y, guarded=False):
+def setbacks(x, y, guarded=False, ajustes=settings):
     """Los contratiempos de esta celda: uno por fase, con su punto de la fase.
 
     Deterministas por celda, como todo lo demás del planeta, y por dos razones. Una: el informe
@@ -309,7 +314,7 @@ def setbacks(x, y, guarded=False):
             'key': setback['key'],
             'needs': setback['needs'],
             'at': str(at),
-            'extra': str(settings.GAME_OPERATION_SETBACK),
+            'extra': str(ajustes.GAME_OPERATION_SETBACK),
             'done': False,
             'paid': False,
         })
@@ -449,7 +454,7 @@ def free_ground(cell, owned, takeable=None):
     return cell not in owned and (takeable is None or takeable(cell))
 
 
-def work_total(defence):
+def work_total(defence, ajustes=settings):
     """Cuánto trabajo cuesta la celda, en **máquina-segundos**.
 
     Proporcional a su defensa, que sigue siendo la única medida de lo dura que es una celda: la
@@ -457,7 +462,7 @@ def work_total(defence):
     de idioma. Una máquina de nivel 1 rinde 1 por segundo, así que esto son también «segundos de
     una máquina sola».
     """
-    return (Decimal(defence) * settings.GAME_OPERATION_WORK).quantize(CENTS)
+    return (Decimal(defence) * ajustes.GAME_OPERATION_WORK).quantize(CENTS)
 
 
 # La cadena: los **tres** que hacen que una colonia se sostenga sola, en el orden en el que se
@@ -476,7 +481,7 @@ def work_total(defence):
 CHAIN = ('solar', 'banco', 'piezas')
 
 
-def learning(parcels, owned):
+def learning(parcels, owned, ajustes=settings):
     """Si la colonia está todavía **en el tutorial**: le falta un eslabón de la cadena.
 
     Es el tramo de la apertura donde todo va con prisa, y se define por lo que hay en pie y no por
@@ -492,10 +497,10 @@ def learning(parcels, owned):
         parcel.blueprint.key for parcel in parcels
         if parcel.blueprint_id and parcel.level >= 1
     }
-    return bool(set(CHAIN) - standing) and owned <= settings.GAME_OPERATION_OPENING
+    return bool(set(CHAIN) - standing) and owned <= ajustes.GAME_OPERATION_OPENING
 
 
-def haste(parcels, owned):
+def haste(parcels, owned, ajustes=settings):
     """Por cuánto se divide el trabajo de una obra. Ver `GAME_OPERATION_HASTE` y `..._RAMP`.
 
     Uno es «sin prisa», el estado normal de una partida. Lo que hay antes son **dos tramos**:
@@ -511,15 +516,15 @@ def haste(parcels, owned):
        verdad —ir a desenterrar la primera máquina, unas cinco o seis celdas— y se apaga cuando ya
        hay colonia.
     """
-    if learning(parcels, owned):
-        return settings.GAME_OPERATION_HASTE
-    for limit, divisor in settings.GAME_OPERATION_RAMP:
+    if learning(parcels, owned, ajustes):
+        return ajustes.GAME_OPERATION_HASTE
+    for limit, divisor in ajustes.GAME_OPERATION_RAMP:
         if owned <= limit:
             return divisor
     return Decimal('1')
 
 
-def opening_build(seconds, parcels, owned):
+def opening_build(seconds, parcels, owned, ajustes=settings):
     """Lo que tarda una obra de construcción **en la apertura**: cero.
 
     La prisa de la apertura no puede ser solo de la conquista, y la cuenta lo dice: el tour del
@@ -548,10 +553,10 @@ def opening_build(seconds, parcels, owned):
     primeras celdas convertiría las dos frases en una mentira a plazos. Se pregunta por `learning`
     y no por el divisor, que es lo que hace la diferencia.
     """
-    return 0 if learning(parcels, owned) else int(seconds)
+    return 0 if learning(parcels, owned, ajustes) else int(seconds)
 
 
-def opening_upgrade(seconds, owned, post, level):
+def opening_upgrade(seconds, owned, post, level, ajustes=settings):
     """Lo que tarda **el ascenso que el tour pide**: cero.
 
     El último paso del tutorial es subir el taller del Trípode, y ese ascenso es una obra de nueve
@@ -570,7 +575,7 @@ def opening_upgrade(seconds, owned, post, level):
     Lo que **no** cambia es el precio. La prisa de la apertura siempre ha sido de reloj y nunca de
     cartera: lo que se acorta es la espera de aprender, no lo que cuesta aprender.
     """
-    if post and int(level) == 1 and owned <= settings.GAME_OPERATION_OPENING:
+    if post and int(level) == 1 and owned <= ajustes.GAME_OPERATION_OPENING:
         return 0
     return int(seconds)
 
@@ -609,7 +614,7 @@ def phase_spec(key):
     return next(phase for phase in PHASES if phase['key'] == key)
 
 
-def machine_yield(role, level, phase_key):
+def machine_yield(role, level, phase_key, ajustes=settings):
     """Lo que rinde una máquina en esta fase, por segundo. **Cero si no es la suya.**
 
     Cada fase la trabaja su oficio y nadie más: una Nevera no vacía un nido y un Trípode no enfría un
@@ -632,16 +637,17 @@ def machine_yield(role, level, phase_key):
     """
     if phase_spec(phase_key)['role'] != role:
         return ZERO
-    base = Decimal('1') + (Decimal(level) - 1) * settings.GAME_OPERATION_YIELD_STEP
-    return (base * settings.GAME_OPERATION_VERB_FACTOR).quantize(CENTS)
+    base = Decimal('1') + (Decimal(level) - 1) * ajustes.GAME_OPERATION_YIELD_STEP
+    return (base * ajustes.GAME_OPERATION_VERB_FACTOR).quantize(CENTS)
 
 
-def brigade_rate(roles, phase_key):
+def brigade_rate(roles, phase_key, ajustes=settings):
     """Lo que rinde la brigada entera en esta fase. `roles` es `[(rol, nivel)]`."""
-    return sum((machine_yield(role, level, phase_key) for role, level in roles), ZERO)
+    return sum(
+        (machine_yield(role, level, phase_key, ajustes) for role, level in roles), ZERO)
 
 
-def eta(progress, total, roles, needs, phases=PHASES):
+def eta(progress, total, roles, needs, phases=PHASES, ajustes=settings):
     """Segundos que le quedan a la obra con esta brigada, o `None` si está bloqueada.
 
     Se recorre tramo a tramo porque **el ritmo cambia con la fase**: la misma brigada rinde otra
@@ -654,7 +660,7 @@ def eta(progress, total, roles, needs, phases=PHASES):
     for key, start, end in bands(total, phases):
         if end <= progress:
             continue
-        rate = brigade_rate(roles, key)
+        rate = brigade_rate(roles, key, ajustes)
         if missing(needs, key, have):
             return None
         if rate <= 0:
