@@ -655,7 +655,7 @@ class BuildingBlueprint(models.Model):
     #
     # O sea: una trampa que además empeoraba con la altura. Ahora un nivel se paga en dos horas **a
     # cualquier altura**, contra la hora que tarda un edificio nuevo. Ver
-    # `migrations/0050_la_escalera_paga_lo_que_cuesta` y `docs/edificios-y-obra.md`.
+    # `docs/edificios-y-obra.md`.
     #
     # Los talleres lo llevan igual a su `level_growth`, así que para ellos esto no cambia nada: su
     # segunda curva es `power_growth`, que vive en el chasis.
@@ -1331,9 +1331,9 @@ class Soldier(models.Model):
         """Lo que sabe hacer ahora mismo, según el nivel de su taller.
 
         Vacío si su parcela ya no es un taller. Es un estado que existe de verdad — una fila que
-        se quedó huérfana porque el edificio se arrasó o se sustituyó, que es justo lo que limpia
-        la migración 0012 — y contestar con una excepción a «cuántas plazas tienes» convertiría
-        una inconsistencia de datos en un error 500 al pintar el mapa.
+        se quedó huérfana porque el edificio se arrasó o se sustituyó — y contestar con una excepción
+        a «cuántas plazas tienes» convertiría una inconsistencia de datos en un error 500 al pintar el
+        mapa.
         """
         kind = self.soldier_type
         if kind is None:

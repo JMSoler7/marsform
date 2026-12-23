@@ -20,7 +20,7 @@ import { workYield } from '../game/operations'
  * Del servidor, calculadas con la **misma función que cobra**: `serializers.blueprint_levels`, que
  * llama a `cost_at` y `rate_at` del plano. Aquí no se multiplica nada. La pantalla tiene las curvas
  * a mano y habría sido más corto elevarlas en JS, pero entonces la tabla y el botón de subir serían
- * dos aritméticas distintas, y el día que una migración mueva una curva —ya ha pasado— la tabla
+ * dos aritméticas distintas, y el día que el catálogo mueva una curva —ya ha pasado— la tabla
  * seguiría prometiendo el precio viejo.
  *
  * Llegan por su propia puerta (`views.list_ladders`) y no con el catálogo de construir, porque el
@@ -44,7 +44,7 @@ import { workYield } from '../game/operations'
  * No se dibuja para los edificios de un solo nivel —casi todos los de apoyo—: una tabla de una fila
  * con el precio que ya pagaste no es una tabla, es ruido con líneas.
  *
- * Y en **la cochera**, que es el único de apoyo con escalera (ver `0054_las_cocheras_se_amplian`), la
+ * Y en **la cochera**, que es el único de apoyo con escalera, la
  * tercera columna son **plazas**: no produce ningún caudal, y una columna de ceros al lado de precios
  * de seis cifras diría que ampliarla no sirve de nada.
  */

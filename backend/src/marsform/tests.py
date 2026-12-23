@@ -4,7 +4,6 @@ La apertura es la parte frágil: una colonia aterriza con un autómata y nada m�
 pueda llegar a hacer tiene que alcanzarse desde ahí.
 """
 
-import importlib
 import json
 import time
 import uuid
@@ -12,7 +11,6 @@ from unittest import mock
 from datetime import timedelta
 from decimal import Decimal
 
-from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -657,7 +655,7 @@ class AutomataTests(TestCase):
 
     def test_the_old_units_answer_to_their_new_names(self):
         """El renombrado de la fase 1. La clave no se toca — `raso` está en el bootstrap y en
-        tres migraciones — pero lo que el jugador lee ya no habla de personas."""
+        el catálogo — pero lo que el jugador lee ya no habla de personas."""
         self.assertEqual(SoldierType.objects.get(key='raso').name, 'Trípode')
         self.assertEqual(SoldierType.objects.get(key='cryo').name, 'Nevera')
         self.assertEqual(SoldierType.objects.get(key='mortero').name, 'Oruga')
@@ -1144,7 +1142,7 @@ class CapacityTests(ColonyTests):
         caminos al mismo sitio y uno es más fácil, el otro deja de jugarse». Incluso avisaba de que
         bastaba con que alguien le devolviera `max_level` a un productor en una migración.
 
-        Eso es justo lo que hizo `0033_escalera_de_productores`, a la vista y con la cuenta hecha:
+        Eso es justo lo que hizo la escalera de productores, a la vista y con la cuenta hecha:
         sin escalera, el único sumidero que escalaba con la partida era la de los talleres, y el
         botín —que crece un 25 % por anillo— dejaba de tener dónde caer a las pocas horas.
 
@@ -1161,11 +1159,11 @@ class CapacityTests(ColonyTests):
         caudal, y esa cifra era el problema disfrazado de prueba: con cinco veces de diferencia, el
         jugador que hace la cuenta una vez no vuelve a subir un productor nunca, y el dinero se le
         acumula sin destino. Ahora es **el doble** — sigue siendo el camino caro en monedas, ya no es
-        una trampa. Ver `migrations/0050_la_escalera_paga_lo_que_cuesta`.
+        una trampa.
         """
         solar = BuildingBlueprint.objects.get(key='solar')
         top = solar.max_level
-        self.assertGreater(top, 1, 'los productores tienen escalera desde la 0033')
+        self.assertGreater(top, 1, 'los productores tienen escalera')
 
         # Subir una placa al tope, contra poner tantas placas nuevas como haga falta para producir
         # lo mismo. Las dos llegan al mismo caudal.
@@ -3210,33 +3208,6 @@ class FootprintTests(ColonyTests):
         self.assertIn('error', self.build_big(*self.square(8, 8)))
 
 
-class ForgeRemovalTests(ColonyTests):
-    """La migración que quita La Fragua de las partidas que ya la tenían."""
-
-    def test_the_forge_is_razed_and_refunded(self):
-        forge = BuildingBlueprint.objects.create(
-            key='fragua', name='La Fragua', kind=BuildingKind.SUPPORT, produces=None, footprint=2,
-            base_capacity=0, base_rate=0, base_build_cost={'money': '3200'})
-        built = Parcel.objects.create(
-            game=self.player, owner=self.player, x=4, y=4, blueprint=forge, level=1)
-        yard = Parcel.objects.create(
-            game=self.player, owner=self.player, x=5, y=4, attached_to=built)
-        self.player.refresh_from_db()
-        before = self.player.money
-
-        migration = importlib.import_module('marsform.migrations.0056_fuera_la_fragua')
-        migration.raze_forge(apps, None)
-
-        self.player.refresh_from_db()
-        built.refresh_from_db()
-        yard.refresh_from_db()
-        self.assertEqual(self.player.money, before + 3200)
-        self.assertIsNone(built.blueprint_id)
-        self.assertEqual(built.level, 0)
-        self.assertIsNone(yard.attached_to_id)
-        self.assertFalse(BuildingBlueprint.objects.filter(key='fragua').exists())
-
-
 class ManyFrontsTests(ColonyTests):
     """Abrir varias obras de una vez: **tantas como dé la brigada**.
 
@@ -4591,7 +4562,7 @@ class RunwayTests(TestCase):
 class ProducerLadderTests(ColonyTests):
     """Los productores suben de nivel, y el trato tiene que seguir siendo un trato.
 
-    La escalera existe para que el botín tenga dónde caer — ver `0033_escalera_de_productores` —
+    La escalera existe para que el botín tenga dónde caer —
     así que lo que se fija aquí no es que se pueda subir, es la forma de las tres curvas: la
     salida crece, el consumo crece **igual** que la salida, y el precio crece **más deprisa** que
     las dos. Si alguna de las tres se desalinea, la escalera deja de ser un sumidero y pasa a ser
@@ -4731,13 +4702,13 @@ class ProducerLadderTests(ColonyTests):
         self.assertEqual(parcel.level, top)
 
     def test_a_support_building_still_has_a_single_level(self):
-        """El invariante que la migración documenta: los de apoyo no suben. **Menos la cochera.**
+        """El invariante del catálogo: los de apoyo no suben. **Menos la cochera.**
 
         Sus números están calibrados contra cosas concretas —el techo de la batería es un anillo
         exacto— así que una escalera ahí no es una mejora, es mover la frontera por la puerta de
         atrás.
 
-        La cochera salió de esta lista con los ojos abiertos en `0054_las_cocheras_se_amplian`: su
+        La cochera salió de esta lista con los ojos abiertos al hacerse ampliable: su
         calibración era «el tope son las ocho casillas de alrededor», y en una colonia madura esas
         ocho están puestas, así que el tope había dejado de ser una decisión y era una pared. Mover
         **esa** frontera es lo que se quería; el freno que queda es el tope de frentes y el caudal.
@@ -4750,7 +4721,7 @@ class ProducerLadderTests(ColonyTests):
             self.assertEqual(blueprint.base_upgrade_cost, {}, key)
 
     def test_the_workshops_did_not_move(self):
-        """La regresión de la migración: el paso de datos tenía que ser un no-op para los talleres.
+        """La regresión de separar las curvas: tenía que ser un no-op para los talleres.
 
         Su curva de salida se separó de la del precio para los productores, y si de paso hubiera
         movido la de los talleres, toda la curva de dificultad medida cambiaría sin que nadie lo

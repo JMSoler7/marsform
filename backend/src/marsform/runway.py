@@ -207,8 +207,8 @@ def _yield(role, level, phase):
 def _prices():
     """Los precios que el simulador necesita, leídos una vez del catálogo.
 
-    Del catálogo y no a mano: si mañana una migración mueve el precio de una cochera, este reloj se
-    mueve con ella. Es la diferencia entre una medición y una cifra copiada.
+    Del catálogo y no a mano: si mañana el catálogo mueve el precio de una cochera, este reloj se
+    mueve con él. Es la diferencia entre una medición y una cifra copiada.
     """
     bank, solar, garage = _blueprint('banco'), _blueprint('solar'), _blueprint('cochera')
     shops = {role: _blueprint(key) for role, key in SHOP_OF.items()}

@@ -8,7 +8,7 @@ Y ahora eso los distingue: los productores **sí** subieron de nivel, para que e
 caer. Estos se quedaron en uno, y no por simetría — cada número de aquí abajo tiene su invariante
 escrito al lado, y subirlos rompería justo eso: el techo de la batería es un anillo exacto, el
 la cochera se midió contra el borde del sector y
-la cuadrilla única es el reloj del juego. Ver `0033_escalera_de_productores`.
+la cuadrilla única es el reloj del juego.
 
 ### Por qué están todos aquí y no repartidos
 
@@ -269,7 +269,7 @@ def garage_bonus(parcel, parcels):
     return GARAGE_SLOTS * sum(
         # **El nivel, no la unidad.** Una cochera de nivel 3 da tres plazas: la ampliación es la
         # única forma de comprar plazas cuando las ocho casillas de alrededor ya están puestas, que
-        # es donde acaba toda colonia madura. Ver `0054_las_cocheras_se_amplian`.
+        # es donde acaba toda colonia madura.
         other.level for other in _standing(parcels, GARAGE)
         if other.attached_to_id == parcel.pk
     )
