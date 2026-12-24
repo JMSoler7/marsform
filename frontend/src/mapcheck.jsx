@@ -41,6 +41,7 @@ import { CELL, cellAction, opensCatalogue, opensDetail } from './game/selection'
 import Coach from './components/Coach'
 import { cellLocked } from './game/locks'
 import { suggestedCell, tutorialStep } from './game/tutorial'
+import { spritesReady } from './game/sprites'
 import './index.css'
 
 const now = Date.now()
@@ -872,6 +873,17 @@ function Harness() {
     for (let i = 0; i < steps; i++) button?.click()
   }, [])
   const [texts, setTexts] = React.useState([])
+
+  // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
+  // sprites y las letras cargados, la propuesta montada si se pide, y dos fotogramas de margen.
+  React.useEffect(() => {
+    if (params.has('propuesta') && !late) return
+    Promise.all([spritesReady, document.fonts.ready]).then(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.dataset.listo = '1'
+      }))
+    })
+  }, [late])
 
   const spawn = (x, y) => {
     const id = Math.random()
