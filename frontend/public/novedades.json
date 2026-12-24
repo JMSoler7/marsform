@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Niebla (3): la niebla en el mapa y el botón de reconocer",
+    "texto": "Lo que no has reconocido aparece ahora cubierto de polvo en el mapa; toca una celda vecina para mandar al explorador y verás cuánto le falta para volver.",
+    "pr": 110,
+    "issue": 81
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Niebla (2): el explorador, que reconoce una celda desde la consola",
     "texto": "En las partidas nuevas, Marte empieza cubierto de niebla: manda un explorador para reconocer cada celda antes de conquistarla; tarda de 1 a 4 horas y te avisará al volver.",
     "pr": 109,
