@@ -433,7 +433,7 @@ class Partida:
         self._pagar(precio)
         construccion.levantar(
             parcela, plano, activas=self.activas(), celdas=len(self.parcelas), now=self.now,
-            ajustes=settings)
+            ajustes=settings, estado=self.planeta)
         self._cambio()
         return True
 
@@ -450,7 +450,8 @@ class Partida:
             return False
         self._pagar(precio)
         construccion.subir(
-            parcela, celdas=len(self.parcelas), now=self.now, ajustes=settings)
+            parcela, celdas=len(self.parcelas), now=self.now, ajustes=settings,
+            estado=self.planeta)
         self._cambio()
         return True
 
@@ -592,6 +593,7 @@ class Partida:
             mirar_celda=lambda: apertura.Celda(False, False, self.defensa(x, y)),
             now=self.now,
             ajustes=settings,
+            estado=self.planeta,
         )
 
     def abrir_obras(self):

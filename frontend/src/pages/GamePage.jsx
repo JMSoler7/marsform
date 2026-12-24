@@ -125,11 +125,11 @@ export default function GamePage() {
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
   }, [loadMap])
 
-  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia, así que se
-  // vuelve a pedir cuando esta gana celdas.
+  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia y con los
+  // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.
   useEffect(() => {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
-  }, [player?.parcels_owned])
+  }, [player?.parcels_owned, player?.planeta?.umbrales?.length])
 
   /** Ask the server what taking this cell involves. */
   const loadBriefing = useCallback(async (x, y) => {

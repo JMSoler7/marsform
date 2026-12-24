@@ -14,7 +14,8 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from .. import operations, support, terrain
-from . import toma
+from . import obra as obra_motor
+from . import planeta, toma
 
 # ── los motivos para no abrir, en el orden en el que se miran ─────────────────
 
@@ -48,7 +49,7 @@ class Obra:
     haste: Decimal
     setbacks: list
     advanced_at: datetime
-    # El trabajo entero, si la obra se abrió cuando ya duran horas. `None`: sale de `defence`.
+    # El trabajo entero, si no sale solo de `defence` y `haste`: ver `obra.trabajo_al_abrir`.
     trabajo: Decimal = None
     progress: Decimal = Decimal('0')
     lost: Decimal = Decimal('0')
@@ -106,14 +107,14 @@ def cuadrilla(oficios, maquinas, libres=None):
 
 
 def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, now, ajustes,
-          barrido=False, area=None):
+          barrido=False, area=None, estado=None):
     """Abrir una obra en (x, y). Devuelve una `Apertura` o un `Rechazo`.
 
     `maquinas` son las de la colonia; `frentes`, cuántos tiene abiertos (un barrido cuenta como
     uno); `colonia`, el conjunto de `(x, y)` que ya tiene; `parcelas`, las que tienen algo
     construido, y `semilla`, la de su mapa. `barrido` dice si la celda es parte de un barrido, que no
     gasta el tope de frentes, y `area`, las celdas de ese barrido ya abiertas, por las que se puede
-    llegar a la muralla.
+    llegar a la muralla. `estado` es el del planeta, que puede acortar la obra.
 
     `mirar_celda()` devuelve la `Celda`. Es una función porque solo se llama si la celda es
     alcanzable: la vista crea y bloquea su fila ahí, y no antes.
@@ -142,19 +143,23 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
     # bombardeo decide algo: menos que batir. El botín no baja, que se mide contra la defensa
     # completa.
     defensa = support.softened(celda.defensa, parcelas, x, y, now)
+    prisa = operations.haste(parcelas, len(colonia), ajustes=ajustes)
     return Apertura(
         obra=Obra(
             x=x,
             y=y,
             guardada=guardada,
             defence=defensa,
-            # Con la colonia ya grande, las horas que dura, congeladas como lo demás.
-            trabajo=operations.trabajo_de_horas(x, y, defensa, len(colonia), ajustes=ajustes),
+            # Con la colonia ya grande, las horas que dura, y lo que las acorte el planeta,
+            # congelado como lo demás.
+            trabajo=obra_motor.trabajo_al_abrir(
+                x, y, defensa, len(colonia), prisa=prisa,
+                factor=planeta.factor_obras(estado), ajustes=ajustes),
             # La prisa de la apertura, congelada aquí con la defensa: las primeras obras de una
             # colonia van mucho más rápido, y el descuento se apaga cuando la cadena está montada.
             # Es lo que hace que la primera conquista de una partida se pueda ver terminar. Ver
             # `GAME_OPERATION_HASTE`.
-            haste=operations.haste(parcelas, len(colonia), ajustes=ajustes),
+            haste=prisa,
             # Los contratiempos de la celda, con sus fases. **Con `guardada`**, que es lo que
             # decide cuántas fases tiene: una celda con hallazgo la defiende La Guardia, que no
             # trae rasgos, y sin pasarlo el plan de contratiempos hablaba de fases que esta obra

@@ -237,7 +237,7 @@ class PlanetaDeLaPartidaTests(TestCase):
     def test_la_api_da_el_tope_de_etapa(self):
         planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
         self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
-        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2])
+        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1])
 
         self.placa_que_terraforma(level=1)
         self.retrasar(HORA)
@@ -403,7 +403,7 @@ class TerraformadoresTests(TestCase):
 
     def test_la_api_dice_lo_que_pide_cada_umbral(self):
         respuesta = self.client.get('/api/marsform/player/').json()
-        self.assertEqual(respuesta['planeta']['metas'], [{
+        self.assertEqual(respuesta['planeta']['metas'][0], {
             'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False, 'tope_de_etapa': 2,
-            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'],
-        }])
+            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
+        })

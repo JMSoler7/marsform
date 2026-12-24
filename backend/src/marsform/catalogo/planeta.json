@@ -7,6 +7,8 @@
   ],
   "tope_de_etapa": 1,
   "umbrales": [
-    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}, "tope_de_etapa": 2}
+    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}, "tope_de_etapa": 2},
+    {"key": "aire_denso", "name": "Aire denso", "minimos": {"presion": "18"},
+     "efecto": {"duracion_obras": "0.8"}}
   ]
 }
