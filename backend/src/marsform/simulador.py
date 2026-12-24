@@ -20,6 +20,10 @@ Estas reglas siguen en `models.py` y `views.py`, y no se copian:
 * **Las cocheras** (`views._garage_host`): no se construyen.
 * **Saber construir** (`Player.knows`): por eso el jugador se limita a las fábricas de sus chasis.
 
+Sin las dos primeras, la brigada tiene muchas menos plazas que en el juego (donde el Trípode ya
+aterriza con dos) y los tiempos salen **mucho más largos** que los de verdad, sobre todo en los
+anillos de fuera: no sirven todavía para equilibrar ni se comparan con los de `runway.py`.
+
 Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es aquí pasar el saldo a
 la cartera.
 """
