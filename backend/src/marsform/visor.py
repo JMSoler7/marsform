@@ -38,6 +38,11 @@ def leer(partida, parcelas_activas, automatas):
             for key in planeta.PARAMETROS
         },
         'umbrales': [umbral['key'] for umbral in planeta.cruzados(mundo)],
+        # Lo que pide cada umbral, para que el visor pueda forzar parámetros sin copiar la regla.
+        'minimos': {
+            umbral['key']: {key: str(minimo) for key, minimo in umbral['minimos'].items()}
+            for umbral in planeta.CATALOGO['umbrales']
+        },
         'celdas': _celdas(partida, obras),
         'maquinas': _maquinas(automatas, obras),
     }

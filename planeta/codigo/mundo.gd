@@ -15,6 +15,12 @@ const PASO := LADO / TRAMOS
 const ALTO_MURO := 2.8
 const GRUESO_MURO := 0.8
 const HUECO_PORTON := 4.4
+## Los cráteres: como mucho uno por cada bloque de tantas celdas de lado.
+const CELDAS_POR_CRATER := 6
+const HONDO := 2.2
+const LABIO := 1.2
+## Cuánto del cráter cubre el agua con los cráteres llenos. Por debajo de los ojos del autómata.
+const HASTA_DONDE_LLENA := 0.7
 
 var radio := 20
 var celdas := {}
@@ -22,6 +28,10 @@ var colonia := {}
 ## El portón: la celda de dentro y hacia dónde sale.
 var porton_celda := Vector2i.ZERO
 var porton_lado := Vector2i(0, 1)
+## Cómo está el planeta (clima.gd); hay que darlo antes de `construir`.
+var clima: RefCounted
+## Cada cráter: `centro` (Vector2 en x, z), `radio` y `base`, la altura del terreno que lo rodea.
+var crateres: Array[Dictionary] = []
 
 var _puntos := 0
 var _alturas := PackedFloat32Array()
@@ -45,11 +55,13 @@ func construir(partida: Dictionary) -> void:
 	_manchas.frequency = 0.05
 
 	_elegir_porton()
+	_abrir_crateres()
 	_suelo()
 	_muralla()
 	_colonia_por_dentro()
 	_nucleo()
 	_piedras_y_yacimientos()
+	_llenar_crateres()
 
 
 func centro(celda: Vector2i) -> Vector3:
@@ -101,8 +113,64 @@ func _altura_en_bruto(x: float, z: float) -> float:
 	# De la niebla no se sabe ni el relieve.
 	if celdas[aqui]["estado"] == "niebla":
 		return 0.0
+	var alto := _relieve_en(x, z)
+	for crater in crateres:
+		var t: float = Vector2(x, z).distance_to(crater["centro"]) / crater["radio"]
+		if t < 1.7:
+			var cuenco := -HONDO * maxf(1.0 - t * t, 0.0) + LABIO * exp(-pow((t - 1.1) / 0.2, 2.0))
+			alto = lerpf(crater["base"] + cuenco, alto, smoothstep(1.2, 1.7, t))
+	return cuanto * alto
+
+
+func _relieve_en(x: float, z: float) -> float:
 	var ruido := _relieve.get_noise_2d(x, z)
-	return cuanto * (ruido * 5.0 + maxf(ruido - 0.2, 0.0) * 14.0)
+	return ruido * 5.0 + maxf(ruido - 0.2, 0.0) * 14.0
+
+
+## Salen de las coordenadas, como el relieve. Ninguno llega a la colonia ni a la niebla.
+func _abrir_crateres() -> void:
+	var bloque := CELDAS_POR_CRATER * LADO
+	var cuantos := ceili(borde() / bloque)
+	var azar := RandomNumberGenerator.new()
+	for j in range(-cuantos, cuantos):
+		for i in range(-cuantos, cuantos):
+			azar.seed = hash(Vector2i(i, j)) + 7
+			var medio := Vector2(i + 0.5, j + 0.5) * bloque + Vector2(
+				azar.randf_range(-10.0, 10.0), azar.randf_range(-10.0, 10.0))
+			var radio_crater := azar.randf_range(10.0, 15.0)
+			if _cabe_un_crater(medio, radio_crater * 1.7):
+				crateres.append(
+					{"centro": medio, "radio": radio_crater, "base": _relieve_en(medio.x, medio.y)})
+
+
+func _cabe_un_crater(medio: Vector2, alcance: float) -> bool:
+	if maxf(absf(medio.x), absf(medio.y)) + alcance > borde():
+		return false
+	for donde: Vector2i in celdas:
+		if colonia.has(donde) or celdas[donde]["estado"] == "niebla":
+			# Un lado de más: es lo que tarda el suelo en dejar de estar explanado.
+			if (Vector2(donde) * LADO).distance_to(medio) < alcance + LADO * 1.7:
+				return false
+	return true
+
+
+## El agua de cada cráter: un disco que el propio cuenco recorta. Helada si no puede ser líquida.
+func _llenar_crateres() -> void:
+	if clima.llenado <= 0.0:
+		return
+	for crater in crateres:
+		var disco := CylinderMesh.new()
+		disco.top_radius = crater["radio"]
+		disco.bottom_radius = crater["radio"]
+		disco.height = 0.02
+		disco.radial_segments = 32
+		disco.rings = 0
+		var nivel: float = crater["base"] - HONDO + HONDO * HASTA_DONDE_LLENA * clima.llenado
+		var nodo := MeshInstance3D.new()
+		nodo.mesh = disco
+		nodo.material_override = clima.material_del_agua()
+		nodo.position = Vector3(crater["centro"].x, nivel, crater["centro"].y)
+		add_child(nodo)
 
 
 func _suelo() -> void:
@@ -172,8 +240,15 @@ func _color_del_suelo(punto: Vector3) -> Color:
 			color = F.DUNA
 		elif mancha < -0.25:
 			color = F.OXIDO
-		if celda.get("yacimiento", "") == "hielo" and mancha > -0.1:
-			color = F.HIELO_CLARO if mancha > 0.2 else F.HIELO
+		# El fondo y el labio de los cráteres, para que se lean también secos.
+		for crater in crateres:
+			var t: float = Vector2(punto.x, punto.z).distance_to(crater["centro"]) / crater["radio"]
+			if t < 0.85:
+				color = F.OXIDO_OSCURO
+			elif t < 1.3:
+				color = F.DUNA
+		if celda.get("yacimiento", "") == "hielo":
+			color = clima.suelo_helado(mancha, color)
 	# Un grano distinto en cada cara, que es lo que hace que se lean las facetas.
 	var grano := fposmod(sin(punto.x * 12.9898 + punto.z * 78.233) * 43758.5453, 1.0)
 	return color.darkened(grano * 0.08)
@@ -197,6 +272,23 @@ func _elegir_porton() -> void:
 		if nota > mejor:
 			mejor = nota
 			porton_celda = donde
+
+
+## El cráter que mejor se enseña: cerca de la colonia y de un yacimiento de hielo de fuera.
+func crater_a_la_vista() -> Dictionary:
+	var mejor := {}
+	var nota_mejor := INF
+	for crater in crateres:
+		var medio: Vector2 = crater["centro"]
+		var hielo := borde()
+		for donde: Vector2i in celdas:
+			if not colonia.has(donde) and celdas[donde].get("yacimiento", "") == "hielo":
+				hielo = minf(hielo, (Vector2(donde) * LADO).distance_to(medio))
+		var nota := medio.length() + hielo * 2.0
+		if nota < nota_mejor:
+			nota_mejor = nota
+			mejor = crater
+	return mejor
 
 
 ## Dónde empieza el autómata: la celda libre de la colonia más cercana al Núcleo, con sitio
@@ -304,7 +396,8 @@ func _colonia_por_dentro() -> void:
 				sitio + Vector3(donde_cae.x, talla * 0.5, donde_cae.y)))
 		if etapa >= 4 and not celda.has("edificio") and not celda.has("patio_de") \
 				and celda["estado"] != "nucleo":
-			F.cilindro(self, sitio, 2.6, 0.06, F.AGUA, -1.0, 9)
+			var charca := F.cilindro(self, sitio, 2.6, 0.06, F.AGUA, -1.0, 9)
+			charca.material_override = clima.material_del_agua()
 	F.sembrar(self, F.pedrusco(7), matas, F.VERDE_NUEVO)
 
 
@@ -368,7 +461,8 @@ func _piedras_y_yacimientos() -> void:
 		for i in (4 if dentro else 9):
 			var talla := azar.randf_range(0.3, 0.8) * (0.7 if dentro else 1.0)
 			match clase:
-				"hielo":
+				"hielo" when clima.deshielo < 0.95:
+					talla *= 1.0 - clima.deshielo
 					hielo.append(_posado(
 						donde, azar, Vector3(talla * 0.6, talla * 2.4, talla * 0.6), reparto, esquina))
 				"metales":
