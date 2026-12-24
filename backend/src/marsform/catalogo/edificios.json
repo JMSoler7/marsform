@@ -566,7 +566,7 @@
     "level_growth": "1.600",
     "output_growth": "1.600",
     "upkeep_growth": null,
-    "aporte_planeta": {"presion": "0.05"},
+    "aporte_planeta": {"presion": "0.2"},
     "unique": false,
     "build_seconds": 180,
     "footprint": 1,

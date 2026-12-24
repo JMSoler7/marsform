@@ -14,6 +14,15 @@ barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún tall
 obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas que sobran le sirven
 para tener otro frente, no para acelerar el que ya tiene.
 
+Antes que todo eso, terraforma: quiere `TERRAFORMADORES` edificios de cada plano que sube un
+parámetro del planeta, primero los que pide algún umbral pendiente, y los sube si el plano deja. Si
+no le llega para uno, no ahorra: sigue con lo demás.
+
+### El planeta
+
+Avanza con las reglas de `motor/planeta.py`, y cada umbral cruzado es un hito (con el margen de un
+paso del reloj). Cuando ya están cruzados todos se deja de contar, que con la colonia grande es caro.
+
 ### El jugador por sesiones
 
 Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: cobra los silos
@@ -54,7 +63,7 @@ from django.conf import settings
 
 from . import bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import apertura, construccion, economia, obra, planos, talleres, toma
+from .motor import apertura, construccion, economia, obra, planeta, planos, talleres, toma
 
 ZERO = Decimal('0')
 
@@ -66,6 +75,9 @@ PASO_MAXIMO = 600
 
 #: El plano que se levanta cuando no hay ningún taller que subir ya mismo.
 BANCO = 'banco'
+
+#: Cuántos edificios de cada plano que terraforma quiere tener el jugador.
+TERRAFORMADORES = 1
 
 
 @dataclass
@@ -134,6 +146,14 @@ class Cartera:
     stipend: Decimal = ZERO
 
 
+class Planeta:
+    """El estado que pide `motor.planeta`: un valor por parámetro y hasta cuándo está contado."""
+
+    def __init__(self, avanzado_en):
+        self.__dict__.update(planeta.iniciales())
+        self.avanzado_en = avanzado_en
+
+
 @dataclass
 class Resultado:
     """Lo que ha pasado en una partida. Los tiempos, en segundos desde el aterrizaje."""
@@ -143,6 +163,8 @@ class Resultado:
     # Cuándo quedó entero cada anillo, y cuándo se encontró cada chasis.
     anillos: dict = field(default_factory=dict)
     chasis: dict = field(default_factory=dict)
+    # Cuándo se cruzó cada umbral del planeta, por `key`.
+    umbrales: dict = field(default_factory=dict)
     celdas: int = 0
     completada: bool = False
     segundos: int = 0
@@ -201,6 +223,7 @@ class Partida:
         self.radio = radio
         self.now = INICIO
         self.planos = planos.leer()
+        self.planeta = Planeta(INICIO)
         chasis = {
             fila['key']: Chasis(
                 fila['role'], fila['reach'], fila['cadence'], fila['splash'], fila['milestones'])
@@ -422,8 +445,30 @@ class Partida:
         opciones.sort(key=lambda o: (-o[0], o[1]))
         return [parcela for _, _, parcela in opciones]
 
+    def _pendientes(self):
+        """Los umbrales del planeta que todavía no se han cruzado."""
+        return [u for u in planeta.CATALOGO['umbrales'] if u['key'] not in self.resultado.umbrales]
+
+    def _terraformar(self):
+        """Levantar o subir un edificio que terraforma. Devuelve si se ha empezado algo."""
+        pedidos = {key for umbral in self._pendientes() for key in umbral['minimos']}
+        terraformadores = sorted(
+            (p for p in self.planos.values() if p.aporte_planeta),
+            key=lambda p: (pedidos.isdisjoint(p.aporte_planeta), p.key))
+        for plano in terraformadores:
+            en_pie = [
+                p for p in self.parcelas.values()
+                if p.blueprint is not None and p.blueprint.key == plano.key]
+            if len(en_pie) < TERRAFORMADORES and self._levantar(plano):
+                return True
+            if any(self._subir(p) for p in en_pie if p.level >= 1):
+                return True
+        return False
+
     def _comprar_una(self):
-        """Una compra, por orden: el cuello de botella y, si no, otro banco."""
+        """Una compra, por orden: terraformar, el cuello de botella y, si no, otro banco."""
+        if self._terraformar():
+            return True
         for parcela in self._cuellos():
             if self.cartera.money >= parcela.blueprint.cost_at(parcela.level)[economia.MONEY]:
                 if self._subir(parcela):
@@ -586,6 +631,8 @@ class Partida:
     def avanzar(self, segundos):
         """Poner la colonia al día, en el mismo orden que el juego: obras, conquistas y caja."""
         self.now += timedelta(seconds=segundos)
+        # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
+        self._avanzar_planeta()
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
                 construccion.terminar(parcela)
@@ -606,6 +653,16 @@ class Partida:
             self._caja_conectado()
         else:
             self._caja_ausente(segundos)
+
+    def _avanzar_planeta(self):
+        if not self._pendientes():
+            return
+        aportes = planeta.aportes(
+            [p for p in self.parcelas.values() if p.blueprint is not None],
+            self.planeta.avanzado_en, self.now,
+            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        for umbral in planeta.avanzar(self.planeta, aportes, self.now):
+            self.resultado.umbrales.setdefault(umbral['key'], self._segundos())
 
     def _producir(self, parcelas):
         economia.advance(
@@ -681,8 +738,10 @@ class Partida:
         """Dejar correr el reloj sin jugador, hasta `hora` o hasta que el mapa quede entero."""
         while self.now < hora and not self._entera():
             queda = int((hora - self.now).total_seconds())
+            # Nunca más de un paso, aunque no haya nada en marcha: el planeta sigue subiendo y el
+            # umbral se apunta al final del paso en que se cruza.
             paso = self.paso()
-            self.avanzar(queda if paso is None else min(paso, queda))
+            self.avanzar(min(PASO_MAXIMO if paso is None else paso, queda))
 
     def _esperar_no_sirve(self):
         """Sin nada en marcha, si por más sesiones que pasen no se va a poder empezar nada."""
@@ -757,6 +816,12 @@ def resumir(resultados):
         'radio': radio,
         'partidas': len(resultados),
         'semillas': [r.semilla for r in resultados],
+        'umbrales': {
+            umbral['key']: _cifras(
+                [r.umbrales[umbral['key']] / 3600
+                 for r in resultados if umbral['key'] in r.umbrales])
+            for umbral in planeta.CATALOGO['umbrales']
+        },
         'anillos': {
             str(anillo): _cifras(
                 [r.anillos[anillo] / 3600 for r in resultados if anillo in r.anillos])
