@@ -41,7 +41,7 @@ import { drawYacimiento } from '../render/yacimiento'
 import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
-import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
+import { LOCKED_COLOUR, cellHeat, colonyPace, heatBand, heatBands } from '../game/heat'
 import { drawWallCell } from '../render/wall'
 
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
@@ -1093,7 +1093,7 @@ export default function MapCanvas({
           const read = cellHeat(x, y, {
             config: s.config, player: s.player, seed, pace, origin: s.origin,
           })
-          const colour = read.seconds == null ? LOCKED_COLOUR : heatBand(read.seconds).color
+          const colour = read.seconds == null ? LOCKED_COLOUR : heatBand(read.seconds, heatBands(s.player, s.config)).color
           ctx.fillStyle = colour
           ctx.globalAlpha = read.seconds == null ? 0.3 : 0.2
           ctx.fillRect(x * tile, y * tile, tile, tile)
@@ -1353,7 +1353,9 @@ export default function MapCanvas({
       })
       targetFrame(
         ctx, s.hover.x, s.hover.y, tile,
-        read.seconds == null ? '#B9A8C4' : heatBand(read.seconds).color,
+        read.seconds == null
+          ? '#B9A8C4'
+          : heatBand(read.seconds, heatBands(s.player, s.config)).color,
       )
     }
 
@@ -1665,7 +1667,7 @@ export default function MapCanvas({
       */}
       {heat && !relocating && (
         <p className="map-hint map-legend">
-          {BANDS.map((band) => (
+          {heatBands(player, config).map((band) => (
             <span key={band.key}>
               <i style={{ background: band.color }} />
               {band.label}

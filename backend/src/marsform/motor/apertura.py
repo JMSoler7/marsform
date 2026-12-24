@@ -48,6 +48,8 @@ class Obra:
     haste: Decimal
     setbacks: list
     advanced_at: datetime
+    # El trabajo entero, si la obra se abrió cuando ya duran horas. `None`: sale de `defence`.
+    trabajo: Decimal = None
     progress: Decimal = Decimal('0')
     lost: Decimal = Decimal('0')
 
@@ -136,15 +138,18 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
     if faltan:
         return Rechazo(SIN_CUADRILLA, tuple(faltan))
 
+    # Ablandada por la batería, si hay una machacando la celda. Es el único sitio donde el
+    # bombardeo decide algo: menos que batir. El botín no baja, que se mide contra la defensa
+    # completa.
+    defensa = support.softened(celda.defensa, parcelas, x, y, now)
     return Apertura(
         obra=Obra(
             x=x,
             y=y,
             guardada=guardada,
-            # Ablandada por la batería, si hay una machacando la celda. Es el único sitio donde el
-            # bombardeo decide algo: menos que batir. El botín no baja, que se mide contra la
-            # defensa completa.
-            defence=support.softened(celda.defensa, parcelas, x, y, now),
+            defence=defensa,
+            # Con la colonia ya grande, las horas que dura, congeladas como lo demás.
+            trabajo=operations.trabajo_de_horas(x, y, defensa, len(colonia), ajustes=ajustes),
             # La prisa de la apertura, congelada aquí con la defensa: las primeras obras de una
             # colonia van mucho más rápido, y el descuento se apaga cuando la cadena está montada.
             # Es lo que hace que la primera conquista de una partida se pueda ver terminar. Ver

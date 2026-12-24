@@ -49,6 +49,7 @@ export default function OperationPanel({
       <Report
         work={briefing?.work} briefing={briefing} busy={busy} onOpen={onOpen} owned={owned}
         fronts={(player?.operations ?? []).length}
+        pace={Number(config?.conquest?.verb_factor ?? 2)}
         cap={Number(player?.fronts ?? config?.conquest?.fronts ?? 3)}
         short={crewShort(briefing?.work, machines)}
         floor={workFloor(selected, player, config)}
@@ -252,7 +253,9 @@ export default function OperationPanel({
  * la dificultad **es tiempo**, y el tiempo lo dice el trabajo total contra la brigada que vayas a
  * mandar. Dos escalas para la misma pregunta obligan a traducir entre ellas.
  */
-function Report({ work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {} }) {
+function Report({
+  work, briefing, busy, onOpen, owned, fronts, cap, pace, short = [], floor = {},
+}) {
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
   const defence = Number(briefing?.defence ?? 0)
@@ -279,13 +282,13 @@ function Report({ work, briefing, busy, onOpen, owned, fronts, cap, short = [], 
           El trabajo, **en tiempo y no en máquina-segundos**. La unidad honesta era la otra —el
           trabajo no es tiempo hasta que se sabe cuántas máquinas van— pero «1.200
           máquina-segundos» no es una cifra con la que nadie decida nada. En tiempo de una máquina
-          sola sí: es el techo, y mandar dos lo parte por la mitad.
+          de serie 1 de cada oficio sí: es el techo, y mandar dos de cada lo parte por la mitad.
         */}
         <div className="stat">
           <span className="stat-label">Trabajo</span>
-          <span className="stat-value" title="Lo que tarda una máquina de serie 1, ella sola">
-            {formatLeft(Number(work.total))}
-            <span className="stat-next">con una máquina</span>
+          <span className="stat-value" title="Con una máquina de serie 1 de cada oficio que pide">
+            {formatLeft(Number(work.total) / pace)}
+            <span className="stat-next">con una de cada</span>
           </span>
         </div>
         {/*

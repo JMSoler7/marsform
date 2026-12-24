@@ -26,6 +26,7 @@ class Obra:
     setbacks: list
     defence: Decimal = Decimal('100')
     haste: Decimal = Decimal('1')
+    trabajo: Decimal = None
     progress: Decimal = Decimal('0')
     lost: Decimal = Decimal('0')
     advanced_at: datetime = AHORA

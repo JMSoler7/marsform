@@ -1186,6 +1186,9 @@ class Operation(models.Model):
     # Por cuánto se dividió el trabajo por ser una colonia joven, congelado al abrir. Ver
     # `GAME_OPERATION_HASTE`: una obra no puede acelerarse a mitad porque hayas terminado otra.
     haste = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('1'))
+    trabajo = models.DecimalField(
+        max_digits=20, decimal_places=2, null=True, blank=True,
+        help_text='El trabajo entero, apuntado al abrirla cuando las obras ya duran horas')
     # Máquina-segundos hechos. Es el único estado que avanza.
     progress = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'))
     # Trabajo perdido en contratiempos, para que el parte pueda decirlo. No entra en las cuentas:

@@ -4,9 +4,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.test import SimpleTestCase
 
-from . import operations
+from . import operations, terrain
 from .motor import apertura, obra, toma
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
@@ -20,6 +21,7 @@ AJUSTES = SimpleNamespace(
     GAME_OPERATION_HASTE=Decimal('12'),
     GAME_OPERATION_OPENING=4,
     GAME_OPERATION_RAMP=(),
+    GAME_OPERATION_SHORT_CELLS=12,
     GAME_CONQUEST_LOOT=Decimal('40'),
     GAME_BOSS_LOOT=Decimal('3'),
     GAME_CHEST_LOOT=Decimal('2'),
@@ -129,6 +131,68 @@ class CuadrillaTests(SimpleTestCase):
     def test_salta_el_taller_lleno_y_coge_el_siguiente(self):
         lleno, libre = Maquina(1, 'shooter', busy_count=1), Maquina(2, 'shooter')
         self.assertEqual(apertura.cuadrilla(['shooter'], [lleno, libre]), ([libre], []))
+
+
+class DuracionesTests(SimpleTestCase):
+    """Cuánto tarda una máquina de nivel 1 de cada oficio, con los ajustes del juego."""
+
+    HORA = 3600
+
+    def abierta(self, x, y, celdas, defensa=None):
+        """Abrir (x, y) desde una colonia de `celdas` celdas que la toca."""
+        colonia = {(x - 1, y)} | {(-100, i) for i in range(celdas - 1)}
+        maquinas = [Maquina(pk, rol) for pk, rol in enumerate(operations.roles_needed(x, y), 1)]
+        defensa = terrain.cell_defence(x, y) if defensa is None else defensa
+        return apertura.abrir(
+            x, y, maquinas=maquinas, frentes=0, colonia=colonia, parcelas=[], semilla=0,
+            mirar_celda=mirar(defensa=defensa), now=AHORA, ajustes=settings).obra
+
+    def segundos(self, una):
+        brigada = [(rol, 1) for rol in operations.roles_needed(una.x, una.y)]
+        return obra.eta(una, brigada, ajustes=settings)
+
+    def anillo(self, anillo, celdas):
+        return [
+            self.segundos(self.abierta(*terrain.ring_cell(anillo, paso), celdas))
+            for paso in range(8 * anillo)]
+
+    def test_con_13_celdas_la_mas_cercana_ronda_la_hora(self):
+        # Con trece celdas, el anillo 1 está lleno y lo más cercano es el 2.
+        for segundos in self.anillo(2, 13):
+            self.assertGreaterEqual(segundos, self.HORA)
+            self.assertLessEqual(segundos, 1.75 * self.HORA)
+
+    def test_en_el_anillo_20_rondan_las_ocho_horas(self):
+        tiempos = self.anillo(20, 13)
+        self.assertEqual(max(tiempos), 8 * self.HORA)
+        self.assertGreaterEqual(min(tiempos), 7.5 * self.HORA)
+
+    def test_crece_con_la_distancia_y_no_se_sale_de_1_a_8_horas(self):
+        medias = []
+        for anillo in range(1, 21):
+            tiempos = self.anillo(anillo, 13)
+            self.assertGreaterEqual(min(tiempos), self.HORA)
+            self.assertLessEqual(max(tiempos), 8 * self.HORA)
+            medias.append(sum(tiempos) / len(tiempos))
+        self.assertEqual(medias, sorted(set(medias)))
+
+    def test_subir_el_taller_la_acorta(self):
+        una = self.abierta(5, 0, 13)
+        brigada = [(rol, 2) for rol in operations.roles_needed(5, 0)]
+        self.assertLess(obra.eta(una, brigada, ajustes=settings), self.segundos(una))
+
+    def test_lo_ya_derribado_se_descuenta(self):
+        entera = self.abierta(5, 0, 13)
+        media = self.abierta(5, 0, 13, defensa=terrain.cell_defence(5, 0) / 2)
+        self.assertAlmostEqual(self.segundos(media), self.segundos(entera) / 2, delta=1)
+
+    def test_hasta_12_celdas_como_siempre(self):
+        for celdas in (1, 12):
+            una = self.abierta(2, 0, celdas)
+            self.assertIsNone(una.trabajo)
+            self.assertEqual(
+                obra.total(una, ajustes=settings),
+                (operations.work_total(una.defence) / una.haste).quantize(Decimal('0.01')))
 
 
 class AperturaTests(SimpleTestCase):

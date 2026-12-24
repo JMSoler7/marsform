@@ -42,6 +42,39 @@ export const BANDS = [
   { max: Infinity, key: 'lenta', color: '#A83E28', label: 'mucho' },
 ]
 
+/** Los mismos colores cuando las obras ya duran horas. Ver `longWorks`. */
+export const LONG_BANDS = [
+  { max: 3600, key: 'rapida', color: '#3E9E5A', label: 'menos de una hora' },
+  { max: 2 * 3600, key: 'media', color: '#A8A02E', label: 'una o dos horas' },
+  { max: 4 * 3600, key: 'larga', color: '#C07A1E', label: 'de dos a cuatro horas' },
+  { max: Infinity, key: 'lenta', color: '#A83E28', label: 'más de cuatro horas' },
+]
+
+/** Si la colonia ya es tan grande que conquistar dura horas. */
+function longWorks(player, config) {
+  const long = config?.conquest?.long
+  return long != null && Number(player?.parcels_owned ?? 0) > Number(long.cells)
+}
+
+/** La escala que toca: la de minutos o la de horas. */
+export function heatBands(player, config) {
+  return longWorks(player, config) ? LONG_BANDS : BANDS
+}
+
+/**
+ * El trabajo de una celda entera, en máquina-segundos. Espejo de `operations.work_total` y, con la
+ * colonia ya grande, de `operations.trabajo_de_horas`.
+ */
+function cellWork(x, y, { config, player, origin }) {
+  const defence = cellDefence(x, y, config, origin)
+  if (!longWorks(player, config)) return Number(config?.conquest?.work ?? 60) * defence
+  const { min_seconds: min, max_seconds: max } = config.conquest.long
+  const ring = 1 + Math.log(defence / Number(config.defence.base))
+    / Math.log(Number(config.defence.growth))
+  const far = Math.min(1, Math.max(0, (ring - 1) / Math.max(1, Number(config.world.radius) - 1)))
+  return (min + (max - min) * far) * Number(config.conquest.verb_factor ?? 2)
+}
+
 /**
  * El color de una celda que pide algo que no tienes. Ni verde ni rojo: **apagada**.
  *
@@ -82,7 +115,7 @@ export function cellHeat(x, y, { config, player, seed, pace, origin }) {
   const phases = cellPhases(x, y, config, seed)
   if (phases.length === 0) return { seconds: null, missing: [] }
   const rates = pace ?? colonyPace(player, config)
-  const work = Number(config?.conquest?.work ?? 60) * cellDefence(x, y, config, origin)
+  const work = cellWork(x, y, { config, player, origin })
   const total = phases.reduce((sum, phase) => sum + Number(phase.weight ?? 1), 0) || 1
 
   const missing = []
@@ -98,6 +131,6 @@ export function cellHeat(x, y, { config, player, seed, pace, origin }) {
 }
 
 /** El tramo de color que le toca a una estimación. */
-export function heatBand(seconds) {
-  return BANDS.find((band) => seconds <= band.max) ?? BANDS[BANDS.length - 1]
+export function heatBand(seconds, bands = BANDS) {
+  return bands.find((band) => seconds <= band.max) ?? bands[bands.length - 1]
 }

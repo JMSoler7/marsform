@@ -508,7 +508,9 @@ class Partida:
             return []
         prueba = apertura.Obra(
             x=x, y=y, guardada=guardada, defence=terrain.cell_defence(x, y), haste=Decimal('1'),
-            setbacks=[], advanced_at=self.now)
+            setbacks=[], advanced_at=self.now,
+            trabajo=operations.trabajo_de_horas(
+                x, y, terrain.cell_defence(x, y), len(self.parcelas)))
         brigada = [(rol, m.parcela.level) for rol, m in por_oficio.items()]
         ahora = obra.eta(prueba, brigada, ajustes=settings)
         opciones = []

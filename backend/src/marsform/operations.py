@@ -59,6 +59,7 @@ peligro está en la obra, fuera, y lo único que se pierde ahí es trabajo. Un m
 que llegaran a la ciudad existe como idea y está descartado a propósito.
 """
 
+import math
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.conf import settings
@@ -463,6 +464,32 @@ def work_total(defence, ajustes=settings):
     una máquina sola».
     """
     return (Decimal(defence) * ajustes.GAME_OPERATION_WORK).quantize(CENTS)
+
+
+def trabajo_de_horas(x, y, defensa, celdas, ajustes=settings):
+    """El trabajo de (x, y) en una colonia de `celdas` celdas cuando las obras ya duran horas.
+
+    `None` hasta `GAME_OPERATION_SHORT_CELLS`: ahí vale `work_total` con su prisa. Con más, lo que
+    cuenta es cuánto tarda **una máquina de nivel 1 de cada oficio** que la celda pide: de
+    `GAME_OPERATION_MIN_SECONDS` en el anillo 1 a `..._MAX_SECONDS` en el borde del sector. Como las
+    fases se trabajan una detrás de otra y cada una la hace su oficio, el número de fases no cambia
+    ese tiempo, y subir los talleres o mandar más máquinas lo acorta.
+
+    La distancia se lee de la defensa entera de la celda, así que las blandas de un anillo tardan
+    algo menos y las duras algo más, sin salirse nunca de los dos extremos. `defensa` es la que
+    queda: lo ya derribado y lo que ablanda la batería se descuentan en proporción.
+    """
+    if celdas <= ajustes.GAME_OPERATION_SHORT_CELLS:
+        return None
+    entera = terrain.cell_defence(x, y)
+    anillo = 1 + (math.log(entera / ajustes.GAME_DEFENCE_BASE)
+                  / math.log(ajustes.GAME_DEFENCE_GROWTH))
+    lejos = min(1.0, max(0.0, (anillo - 1) / max(1, ajustes.GAME_WORLD_RADIUS - 1)))
+    minimo = ajustes.GAME_OPERATION_MIN_SECONDS
+    segundos = minimo + (ajustes.GAME_OPERATION_MAX_SECONDS - minimo) * Decimal(str(lejos))
+    # Lo que rinde una máquina de nivel 1 en su fase es el factor del oficio. Ver `machine_yield`.
+    trabajo = segundos * ajustes.GAME_OPERATION_VERB_FACTOR
+    return (trabajo * Decimal(defensa) / entera).quantize(CENTS)
 
 
 # La cadena: los **tres** que hacen que una colonia se sostenga sola, en el orden en el que se

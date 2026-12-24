@@ -638,8 +638,11 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
     # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
     # (la prisa) y del anillo (las fases).
-    work = (operations.work_total(defence)
-            / operations.haste(colony, player.parcels.count())).quantize(CENTS)
+    celdas = player.parcels.count()
+    work = operations.trabajo_de_horas(parcel.x, parcel.y, defence, celdas)
+    if work is None:
+        work = (operations.work_total(defence)
+                / operations.haste(colony, celdas)).quantize(CENTS)
     phases = operations.phases_for(parcel.x, parcel.y, guarded)
 
     return {
