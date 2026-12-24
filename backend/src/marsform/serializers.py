@@ -408,6 +408,8 @@ def serialize_game(slot, player, parcels=None):
 def serialize_planet(world):
     """Los parámetros del planeta, lo que suben ahora y los umbrales.
 
+    `la_suben`, en cada parámetro, son los edificios que lo suben; los que piden un umbral aún sin
+    cruzar llevan en `pide` su nombre.
     `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
     """
@@ -416,9 +418,22 @@ def serialize_planet(world):
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
         verdes=world.partida.verdes())
     reached = planeta.cruzados(world)
+    pending = {
+        umbral['key']: umbral['name']
+        for umbral in planeta.CATALOGO['umbrales'] if umbral not in reached
+    }
     unlocks = {}
-    for blueprint in BuildingBlueprint.objects.exclude(pide_umbral=''):
-        unlocks.setdefault(blueprint.pide_umbral, []).append(blueprint.name)
+    sources = {key: [] for key in planeta.PARAMETROS}
+    for blueprint in BuildingBlueprint.objects.order_by('order', 'key'):
+        if blueprint.pide_umbral:
+            unlocks.setdefault(blueprint.pide_umbral, []).append(blueprint.name)
+        for key, amount in blueprint.aporte_planeta.items():
+            if Decimal(amount) <= 0:
+                continue
+            source = {'key': blueprint.key, 'name': blueprint.name}
+            if blueprint.pide_umbral in pending:
+                source['pide'] = pending[blueprint.pide_umbral]
+            sources[key].append(source)
     return {
         'parametros': [
             {
@@ -429,6 +444,7 @@ def serialize_planet(world):
                 'valor': str(getattr(world, parametro['key']).quantize(
                     Decimal('0.0001'), rounding=ROUND_FLOOR)),
                 'por_hora': str(per_hour[parametro['key']].quantize(Decimal('0.0001'))),
+                'la_suben': sources[parametro['key']],
             }
             for parametro in planeta.CATALOGO['parametros']
         ],

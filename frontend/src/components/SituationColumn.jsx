@@ -14,7 +14,9 @@ import PopulationPanel from './PopulationPanel'
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
-export default function SituationColumn({ player, narrow = false, open = false, onToggle }) {
+export default function SituationColumn({
+  player, narrow = false, open = false, onToggle, onShowSources,
+}) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
   const shown = !narrow || open
@@ -62,7 +64,7 @@ export default function SituationColumn({ player, narrow = false, open = false, 
 
           <PopulationPanel population={player?.poblacion} />
 
-          <PlanetPanel planet={player?.planeta} />
+          <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
         </div>
       )}
     </aside>

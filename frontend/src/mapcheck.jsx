@@ -19,6 +19,7 @@
  *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra
  *   ?agua     el panel del planeta con el agua líquida ya conseguida
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
+ *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -556,15 +557,21 @@ const PLAYER = {
   // El planeta, como lo manda `serialize_planet`.
   planeta: (() => {
     const water = params.has('agua')
-    const param = (key, name, unidad, valor, rate) => ({
-      key, name, unidad, valor, por_hora: rate,
+    const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
+    const param = (key, name, unidad, valor, rate, la_suben) => ({
+      key, name, unidad, valor, por_hora: rate, la_suben,
     })
+    // `?parado`: una colonia sin terraformadores.
+    const rising = (rate) => (params.has('parado') ? '0.0000' : rate)
     return {
       parametros: [
-        param('temperatura', 'Temperatura', '°C', '-57.6000', '0.1000'),
-        param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', '0.0500'),
-        param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000'),
-        param('agua', 'Agua', 'km³', '0.0000', '0.0000'),
+        param('temperatura', 'Temperatura', '°C', '-57.6000', rising('0.1000'),
+          [source('calefactor')]),
+        param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', rising('0.0500'),
+          [source('extractor')]),
+        param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000',
+          [source('invernadero', !water && 'Agua líquida')]),
+        param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),
       ],
       tope_de_etapa: water ? 2 : 1,
       metas: [{
@@ -1177,6 +1184,11 @@ function Harness() {
             narrow={narrow}
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
+            onShowSources={() => {
+              setSection(SECTIONS.OTHER)
+              setDockOpen(true)
+              if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
+            }}
           />
           {marked.length === 0 && !lesson && !(narrow && (popup || dockOpen)) && (
             <FranjaAhora

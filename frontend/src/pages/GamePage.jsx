@@ -890,6 +890,19 @@ export default function GamePage() {
     }
   }
 
+  /** Del panel del planeta al catálogo donde están los edificios que lo suben. */
+  const handleShowSources = () => {
+    setError(null)
+    setArmed(null)
+    setSection(SECTIONS.OTHER)
+    setDockOpen(true)
+    // En estrecho no caben a la vez: se apartan la columna de situación y la ficha de la celda.
+    if (narrow) {
+      setSituationOpen(false)
+      if (popup) setSelected(null)
+    }
+  }
+
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args), selected)
 
   /*
@@ -1048,6 +1061,7 @@ export default function GamePage() {
             narrow={narrow}
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
+            onShowSources={handleShowSources}
           />
           {/* Qué se puede hacer ahora. Se quita cuando otra cosa necesita ese sitio: el tutorial,
               la cola de marcadas, el barrido y, en estrecho, la ficha y la consola. */}
