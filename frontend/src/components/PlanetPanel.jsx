@@ -1,4 +1,4 @@
-import { formatPlanet, timeToGoal } from '../game/terraform'
+import { STAGE_NAMES, formatPlanet, timeToGoal } from '../game/terraform'
 
 /**
  * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
@@ -10,6 +10,9 @@ import { formatPlanet, timeToGoal } from '../game/terraform'
 export default function PlanetPanel({ planet }) {
   if (!planet) return null
   const params = new Map(planet.parametros.map((param) => [param.key, param]))
+  const cap = planet.tope_de_etapa
+  // El primer umbral sin cruzar que deja llegar más lejos que hoy.
+  const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
 
   return (
     <div className="hud-planet-row">
@@ -26,6 +29,14 @@ export default function PlanetPanel({ planet }) {
             </div>
           ))}
         </dl>
+        <p className="hud-planet-goal">
+          <span>Las celdas llegan hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
+          <span>
+            {raise
+              ? `Sube a ${STAGE_NAMES[raise.tope_de_etapa]} con: ${raise.name.toLowerCase()}`
+              : 'Ningún umbral conocido la sube más'}
+          </span>
+        </p>
         {planet.metas.map((goal) => (goal.conseguido ? (
           <p key={goal.key} className="hud-planet-goal is-done">
             ✓ {goal.name}: conseguido
