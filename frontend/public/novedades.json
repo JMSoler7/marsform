@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Pantalla principal (1): la columna de situación",
+    "texto": "Tus reservas y el estado de Marte están ahora en una columna propia a la izquierda, que en el móvil puedes plegar para ver el mapa.",
+    "pr": 106,
+    "issue": 77
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Etapas de las celdas (1): el planeta pone el tope",
     "texto": "Ahora Marte pone el límite: sin agua líquida tus celdas no pasan de explanada y con ella llegan a suelo húmedo, así que algunas que veías verdes lo estarán menos.",
     "pr": 105,
