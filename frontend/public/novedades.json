@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Móvil: la consola no puede tapar el mapa y el tutorial tiene que poderse seguir con el dedo",
+    "texto": "En el móvil el mapa ya se ve al entrar y el tutorial se puede seguir tocando: primero la celda y después el edificio.",
+    "pr": 100,
+    "issue": 71
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "La ✕ del tutorial no lo cierra hasta recargar la página",
     "texto": "La ✕ del tutorial ahora lo cierra al momento, sin tener que recargar la página.",
     "pr": 99,
