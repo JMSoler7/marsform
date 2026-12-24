@@ -458,6 +458,47 @@ button:disabled {
 
 .res.is-missing .res-fig { color: #ff9f7f; }
 
+/* Las reservas: cantidad en grande y el techo al lado. Llena, en ámbar. */
+/* Las tres juntas en su línea: que no se partan según lo ancha que sea la primera fila. */
+.hud-bar > .hud-reserves {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-reserve {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 10px;
+}
+
+.hud-reserve-figs {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.hud-reserve-figs .res-fig { font-size: 15px; }
+
+.hud-reserve-cap {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--paper-faint);
+}
+
+.hud-reserve.is-full {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 8px -2px var(--amber);
+}
+
+.hud-reserve.is-full .stencil,
+.hud-reserve.is-full .res-fig { color: var(--amber); }
+
 .hud-harvest {
   display: flex;
   align-items: center;

@@ -193,6 +193,7 @@ const OBRAS = [
   [-1, 2, 'almacen', 1, false], [0, 2, 'bunker', 1, false], [1, 2, 'cargas', 1, false],
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
+  [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -303,6 +304,7 @@ const NAMES = {
   bunker: 'Búnker', vigia: 'Torre de vigía', cargas: 'Silo de cargas',
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
+  perforadora: 'Perforadora', acopio: 'Nave de acopio',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -523,6 +525,14 @@ const PLAYER = {
       }],
     }
   })(),
+  // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
+  reservas: [
+    ['hielo', 'Hielo', '1000', '25', true],
+    ['metales', 'Metales', '340', '25', false],
+    ['minerales', 'Minerales', '0', '0', false],
+  ].map(([key, name, cantidad, rate, llena]) => ({
+    key, name, unidad: 't', cantidad, techo: '1000', por_hora: rate, llena,
+  })),
   // Las cuadrillas: dos, una ocupada, para ver el indicador en su estado normal.
   crews: 2,
   // `?sincuadrilla` deja las dos ocupadas: es el catálogo cuando no se puede construir nada, que
@@ -730,6 +740,8 @@ const BLUEPRINTS = [
   { key: 'cochera', name: 'Cochera', kind: 'support', produces: null, description: 'Pegada a un taller, cada nivel le da una plaza más.', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
   { key: 'calefactor', name: 'Calefactor', kind: 'support', produces: null, description: 'Devuelve calor al aire de Marte. Sube la temperatura del planeta.', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', kind: 'support', produces: null, description: 'Libera el gas atrapado en el subsuelo. Sube la presión del planeta.', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'perforadora', name: 'Perforadora', kind: 'support', produces: null, description: 'Solo sobre un yacimiento: saca de él y lo guarda.', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'acopio', name: 'Nave de acopio', kind: 'support', produces: null, description: 'Caben 800 t más de cada reserva.', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */

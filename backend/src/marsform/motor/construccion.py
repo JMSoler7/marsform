@@ -50,6 +50,7 @@ NIVEL_MAXIMO = 'nivel_maximo'
 SIN_DINERO = 'sin_dinero'
 SIN_CAUDAL = 'sin_caudal'
 SIN_OBRA = 'sin_obra'
+SIN_YACIMIENTO = 'sin_yacimiento'
 
 
 class Rechazo(NamedTuple):
@@ -156,11 +157,17 @@ def sin_cuadrilla(activas, obras):
     return len(obras) >= support.crews(activas)
 
 
-def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False):
+def cabe_en(plano, yacimiento):
+    """Si el suelo vale para este plano: una perforadora pide un yacimiento debajo."""
+    return not plano.extrae_por_hora or yacimiento is not None
+
+
+def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, yacimiento=None):
     """Si en esta parcela se puede levantar este plano, sin mirar todavía el precio.
 
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
     construirlo (ver `Player.knows`). `instantanea` es la obra de depuración, que no usa cuadrilla.
+    `yacimiento` es la clase que hay bajo la parcela (ver `terrain.yacimiento`), o `None`.
 
     Devuelve un `Rechazo`, o `None` si se puede.
     """
@@ -173,6 +180,8 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False):
         return Rechazo(SUELO_CUBIERTO)
     if plano is None:
         return Rechazo(PLANO_DESCONOCIDO)
+    if not cabe_en(plano, yacimiento):
+        return Rechazo(SIN_YACIMIENTO)
     if plano.unique and tiene_ya([*activas, *obras], plano):
         return Rechazo(YA_HAY_UNO)
     if not instantanea and sin_cuadrilla(activas, obras):

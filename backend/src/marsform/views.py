@@ -22,7 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, planeta, reparto, talleres, toma
+from .motor import apertura, construccion, planeta, reparto, reservas, talleres, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -37,6 +37,7 @@ NO_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta
            'tener otra.')
 ALREADY_WORKING = 'Aquí ya hay una obra en marcha'
 ONLY_ONE = 'La colonia solo puede tener uno de estos'
+NO_DEPOSIT = 'Aquí no hay yacimiento: la perforadora solo se pone encima de uno'
 BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue tomando su celda'
 # Lo que se contesta a quien pide una fábrica cuyo chasis todavía no ha desenterrado. Nombra la
 # causa y el remedio, porque las dos están en el mapa.
@@ -169,10 +170,15 @@ def _tick(player):
 
 
 def _advance_planet(player, now):
-    """Poner al día el planeta de la partida y guardarlo. Ver `motor.planeta`."""
+    """Poner al día el planeta y las reservas de la partida y guardarlos."""
     world = Planeta.de(player)
+    parcels = Planeta.parcelas_de(player)
+    # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
+    reservas.avanzar(
+        world, parcels, world.avanzado_en, now, semilla=player.map_seed,
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
     contributions = planeta.aportes(
-        Planeta.parcelas_de(player), world.avanzado_en, now,
+        parcels, world.avanzado_en, now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
     planeta.avanzar(world, contributions, now)
     world.save()
@@ -888,6 +894,7 @@ def _construction_refused(rejected):
             construccion.NIVEL_MAXIMO: 'Nivel máximo alcanzado',
             construccion.SIN_DINERO: INSUFFICIENT_RESOURCES,
             construccion.SIN_OBRA: NO_WORK,
+            construccion.SIN_YACIMIENTO: NO_DEPOSIT,
         }[rejected.motivo]
     return Response({'error': message}, status=400)
 
@@ -1662,6 +1669,7 @@ def build_on_parcel(request):
         obras=player.works(),
         sabe=blueprint is not None and player.knows(blueprint),
         instantanea=instant,
+        yacimiento=terrain.yacimiento(x, y, player.map_seed),
     )
     if rejected:
         return _construction_refused(rejected)
@@ -1910,6 +1918,10 @@ def relocate_building(request):
     # no está para llevárselo, y el destino con obra ya está ocupado aunque todavía no se vea.
     if source.working or target.working:
         return Response({'error': ALREADY_WORKING}, status=400)
+
+    # Una perforadora solo se muda a otro yacimiento, y allí saca de la clase que haya.
+    if not construccion.cabe_en(source.blueprint, terrain.yacimiento(tx, ty, player.map_seed)):
+        return Response({'error': NO_DEPOSIT}, status=400)
 
     # Solo se muda el autómata de un **taller**. Una fila de autómata colgando de una parcela que
     # ya no lo es está huérfana, y llevársela con el huerto sería mudar una máquina a un

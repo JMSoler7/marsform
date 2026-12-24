@@ -856,6 +856,84 @@ function extractor(ctx, cx, base, u, g) {
   ctx.stroke()
 }
 
+/* ─────────────────────────────── la perforadora ─────────────────────────────── */
+
+/**
+ * Una torre de sondeo: un mástil fino en celosía, con la broca clavada en el suelo por el centro.
+ *
+ * La silueta es **una aguja alta y vertical**: la grúa tiene brazo y el caballito balancín.
+ */
+function perforadora(ctx, cx, base, u, g) {
+  const h = 56 * u * g
+  contactShadow(ctx, cx, base + 3 * u, 32 * u, 11 * u)
+
+  plate(ctx, cx - 24 * u, base - 8 * u, 48 * u, 9 * u, 2 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.7, 2.5 * u))
+
+  // El mástil: dos patas que se cierran arriba.
+  poly(ctx, [
+    [cx - 17 * u, base - 8 * u],
+    [cx - 4 * u, base - h],
+    [cx + 4 * u, base - h],
+    [cx + 17 * u, base - 8 * u],
+    [cx + 10 * u, base - 8 * u],
+    [cx, base - h * 0.82],
+    [cx - 10 * u, base - 8 * u],
+  ])
+  ctx.fillStyle = STEEL
+  ctx.fill()
+  ink(ctx, Math.max(1.6, 2.4 * u))
+
+  // La sarta, del remate al suelo, con el motor a media altura.
+  plate(ctx, cx - 2.5 * u, base - h * 0.82, 5 * u, h * 0.82 - 4 * u, 1 * u, DARK, STEEL,
+    Math.max(1.2, 1.8 * u))
+  plate(ctx, cx - 8 * u, base - h * 0.56, 16 * u, 12 * u, 2 * u, HAZARD, HAZARD_HI,
+    Math.max(1.6, 2.4 * u))
+  plate(ctx, cx - 6 * u, base - h - 5 * u, 12 * u, 6 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.4, 2 * u))
+
+  // Lo que ya ha sacado, en un montón al lado.
+  poly(ctx, [
+    [cx + 16 * u, base + 1 * u],
+    [cx + 25 * u, base - 12 * u * g],
+    [cx + 34 * u, base + 1 * u],
+  ])
+  ctx.fillStyle = P.metal
+  ctx.fill()
+  ink(ctx, Math.max(1.4, 2 * u))
+}
+
+/* ─────────────────────────────── la nave de acopio ─────────────────────────────── */
+
+/**
+ * Una nave de techo redondo con un portón grande. La silueta es **una bóveda**, baja y ancha.
+ */
+function acopio(ctx, cx, base, u, g) {
+  const w = 60 * u * g
+  const h = 36 * u * g
+  contactShadow(ctx, cx, base + 3 * u, w * 0.62, 11 * u)
+
+  ctx.beginPath()
+  ctx.moveTo(cx - w / 2, base)
+  ctx.lineTo(cx - w / 2, base - h * 0.45)
+  ctx.quadraticCurveTo(cx - w / 2, base - h, cx, base - h)
+  ctx.quadraticCurveTo(cx + w / 2, base - h, cx + w / 2, base - h * 0.45)
+  ctx.lineTo(cx + w / 2, base)
+  ctx.closePath()
+  ctx.fillStyle = STEEL
+  ctx.fill()
+  ink(ctx, Math.max(1.8, 2.6 * u))
+
+  // Las costillas de la bóveda y el portón.
+  for (const side of [-1, 1]) {
+    plate(ctx, cx + side * w * 0.33 - 2 * u, base - h * 0.86, 4 * u, h * 0.86, 1.5 * u,
+      DARK, STEEL, Math.max(1.3, 1.9 * u))
+  }
+  plate(ctx, cx - w * 0.2, base - h * 0.62, w * 0.4, h * 0.62, 2 * u, DARK, STEEL,
+    Math.max(1.6, 2.4 * u))
+  stripes(ctx, cx - w * 0.2, base - h * 0.62, w * 0.4, 5 * u, 6 * u)
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -870,4 +948,6 @@ export const WORK_PAINTERS = {
   cochera,
   calefactor,
   extractor,
+  perforadora,
+  acopio,
 }

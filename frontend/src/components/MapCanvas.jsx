@@ -64,6 +64,8 @@ const ZOOM_EASE = 14
  * que la une a su taller; lo que hace la cochera lo decide el servidor (`support.garage_bonus`).
  */
 const GARAGE = 'cochera'
+/** La perforadora, que solo cabe sobre un yacimiento. Quien lo decide es el servidor. */
+const DRILL = 'perforadora'
 
 const CHUNK_BUDGET = 60
 
@@ -309,6 +311,7 @@ export default function MapCanvas({
     // Una cochera no se separa de su taller: el bloque es un edificio y media mudanza lo partiría.
     const host = relocating?.host
     if (host && Math.max(Math.abs(host.x - x), Math.abs(host.y - y)) !== 1) return false
+    if (relocating?.kind === DRILL && !yacimiento(x, y, config, player?.map_seed)) return false
     const leaving = new Set(
       relocating
         ? blockAt(relocating.x, relocating.y).map((cell) => cellKey(cell.x, cell.y))
@@ -322,7 +325,7 @@ export default function MapCanvas({
       if (parcel?.building) return false
       return (parcel?.level ?? 0) < 1 || leaving.has(key)
     })
-  }, [owned, parcels, isOrigin, relocating, blockAt])
+  }, [owned, parcels, isOrigin, relocating, blockAt, config, player?.map_seed])
 
   /**
    * **Las casillas que ocupa lo que hay en esta celda**: una, o el cuadrado de un edificio grande.
@@ -369,6 +372,7 @@ export default function MapCanvas({
       if (!parcel || parcel.owner !== username || parcel.level >= 1) return false
       if (parcel.covered || parcel.building) return false
       if (blueprint === GARAGE && !workshopTouching(cell.x, cell.y)) return false
+      if (blueprint === DRILL && !yacimiento(cell.x, cell.y, config, player?.map_seed)) return false
       return true
     })
   }

@@ -32,7 +32,7 @@ export default function Yacimiento({ cell, config, seed }) {
       </div>
       <div style={{ minWidth: 0 }}>
         <p className="card-title">Yacimiento de {nombre.toLowerCase()}</p>
-        <p className="card-sub">Bajo esta parcela. Todavía no se extrae.</p>
+        <p className="card-sub">Bajo esta parcela. Se extrae con una perforadora.</p>
       </div>
     </div>
   )
