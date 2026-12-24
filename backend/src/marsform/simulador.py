@@ -12,6 +12,13 @@ comprar el cuello de botella de la obra, otro banco y conquistar lo más cercano
 barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún taller que subir, y solo
 levanta las fábricas de los chasis que tiene.
 
+### El rato sin decisiones
+
+El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, mirado con las
+reglas del motor y no con lo que decide el jugador simulado: un almacén que nunca compraría también
+es una decisión. Cancelar y acelerar no cuentan. Como las máquinas solo se liberan cuando el reloj
+da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` segundos tarde.
+
 ### Lo que no se simula
 
 Estas reglas siguen en `models.py` y `views.py`, y no se copian:
@@ -24,9 +31,11 @@ Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es 
 la cartera.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_UP, Decimal
+from statistics import median
 
 from django.conf import settings
 
@@ -116,6 +125,38 @@ class Resultado:
     segundos: int = 0
     # Qué se acabó teniendo en pie: `{plano: [niveles]}`.
     edificios: dict = field(default_factory=dict)
+    # El rato sin decisiones: en total, y su tramo seguido más largo.
+    sin_decisiones: int = 0
+    tramo_sin_decisiones: int = 0
+
+    @property
+    def anillo_atascado(self):
+        """El primer anillo sin completar de una partida atascada, o `None`."""
+        if self.completada:
+            return None
+        return next(a for a in range(1, self.radio + 1) if a not in self.anillos)
+
+
+@dataclass
+class Silencios:
+    """La cuenta del rato sin decisiones, intervalo a intervalo."""
+
+    total: int = 0
+    mas_largo: int = 0
+    seguido: int = 0
+
+    def decision(self):
+        """Ahora mismo hay algo que decidir: se acaba el tramo."""
+        self.seguido = 0
+
+    def pasa(self, duracion, espera):
+        """Pasan `duracion` segundos, y la primera decisión llega a los `espera` (o `None`)."""
+        sin = duracion if espera is None else min(duracion, espera)
+        self.total += sin
+        self.seguido += sin
+        self.mas_largo = max(self.mas_largo, self.seguido)
+        if sin < duracion:
+            self.decision()
 
 
 class Partida:
@@ -145,10 +186,13 @@ class Partida:
         self.frontera = set()
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio)
+        self.silencios = Silencios()
         # Lo que aporta al margen un edificio de cada tipo y nivel.
         self._aportes = {}
         # La defensa de cada celda, que no cambia y se pregunta a cada paso.
         self._defensas = {}
+        # Los oficios que pide cada celda, que tampoco cambian.
+        self._oficios = {}
         self._cambio()
 
         x, y = bootstrap.find_landing_cell()
@@ -165,6 +209,8 @@ class Partida:
         self._activas = None
         self._obras = None
         self._margen = None
+        # `False` es «sin calcular»: `None` ya quiere decir que no se puede levantar ni subir.
+        self._minimo = False
 
     def activas(self):
         if self._activas is None:
@@ -357,6 +403,20 @@ class Partida:
         while self._comprar_una():
             pass
 
+    def _abrir(self, x, y):
+        """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
+        return apertura.abrir(
+            x, y,
+            maquinas=self.maquinas,
+            frentes=len(self.frentes),
+            colonia=self.parcelas.keys(),
+            parcelas=self.activas(),
+            semilla=self.semilla,
+            mirar_celda=lambda: apertura.Celda(False, False, self.defensa(x, y)),
+            now=self.now,
+            ajustes=settings,
+        )
+
     def abrir_obras(self):
         """Abrir todas las obras sueltas que la brigada pueda llevar, lo más cercano primero."""
         abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
@@ -366,21 +426,89 @@ class Partida:
                 return
             if (x, y) in abiertas:
                 continue
-            resultado = apertura.abrir(
-                x, y,
-                maquinas=self.maquinas,
-                frentes=len(self.frentes),
-                colonia=self.parcelas.keys(),
-                parcelas=self.activas(),
-                semilla=self.semilla,
-                mirar_celda=lambda: apertura.Celda(False, False, terrain.cell_defence(x, y)),
-                now=self.now,
-                ajustes=settings,
-            )
+            resultado = self._abrir(x, y)
             if isinstance(resultado, apertura.Apertura):
                 for maquina in resultado.cuadrilla:
                     maquina.busy_count += 1
                 self.frentes.append(Frente(resultado.obra, list(resultado.cuadrilla)))
+
+    # ── lo que el jugador puede decidir ───────────────────────────────────
+
+    def espera_de_decision(self):
+        """Segundos hasta que el jugador puede levantar, subir o abrir algo.
+
+        Cero si ya puede. `None` si esperando no basta: hace falta que termine una obra. Entre dos
+        pasos del reloj solo cambia el dinero, así que la espera es la de juntar lo que cuesta lo
+        más barato de lo que no tiene otro impedimento.
+        """
+        if self._minimo is False:
+            self._minimo = self._coste_minimo()
+        coste = self._minimo
+        if coste is not None and coste <= self.cartera.money:
+            return 0
+        if self._puede_abrir():
+            return 0
+        if coste is None:
+            return None
+        falta = coste - self.cartera.money
+        caudal = settings.GAME_STIPEND_RATE + sum(
+            (p.blueprint.rate_at(p.level) for p in self.activas()
+             if p.blueprint.produces == economia.MONEY), ZERO)
+        if caudal <= ZERO:
+            return None
+        return int((falta / caudal).to_integral_value(rounding=ROUND_UP))
+
+    def _puede_abrir(self):
+        libres = {m.soldier_type.role for m in self.maquinas if m.busy_count < m.slots}
+        if len(self.frentes) >= settings.GAME_OPERATION_FRONTS or not libres:
+            return False
+        abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
+        # Solo se pregunta al motor por las celdas cuyos oficios están libres: es mucho más barato.
+        return any(
+            isinstance(self._abrir(x, y), apertura.Apertura)
+            for x, y in self.frontera
+            if (x, y) not in abiertas and libres.issuperset(self._pide(x, y)))
+
+    def _pide(self, x, y):
+        if (x, y) not in self._oficios:
+            self._oficios[(x, y)] = operations.roles_needed(
+                x, y, terrain.is_guarded(x, y, self.semilla))
+        return self._oficios[(x, y)]
+
+    def _coste_minimo(self):
+        """Las monedas de lo más barato que se podría levantar o subir teniéndolas, o `None`."""
+        activas, obras = self.activas(), self.obras()
+        if construccion.sin_cuadrilla(activas, obras):
+            return None
+        # Sin límite de dinero: aquí solo interesa si las demás reglas dejan.
+        sobrado = Decimal('Infinity')
+        precios = []
+
+        # Para las reglas, todas las celdas libres son iguales, y también todos los edificios del
+        # mismo tipo y nivel: basta con preguntar por uno. La cochera queda fuera: además tiene
+        # que tocar un taller, y es más cara y consume más que un almacén, así que nunca es lo
+        # único ni lo más barato que se puede levantar.
+        libre = next(self.libres(), None)
+        if libre is not None:
+            for plano in self.planos.values():
+                if plano.key == support.GARAGE or construccion.puede_levantar(
+                        libre, plano, activas=activas, obras=obras,
+                        sabe=self._se_puede_fabricar(plano.produces)):
+                    continue
+                precios.append(construccion.precio_de_levantar(
+                    plano, monedas=sobrado, margen=self.margen()))
+
+        iguales = {
+            (p.blueprint.key, p.level): p for p in activas if not construccion.en_marcha(p)}
+        for parcela in iguales.values():
+            if not construccion.puede_subir(parcela, activas=activas, obras=obras):
+                precios.append(construccion.precio_de_subir(
+                    parcela, monedas=sobrado, margen=self.margen()))
+
+        return min(
+            (Decimal(p.coste.get(economia.MONEY, 0))
+             for p in precios if isinstance(p, construccion.Precio)),
+            default=None)
 
     # ── el reloj ──────────────────────────────────────────────────────────
 
@@ -451,17 +579,23 @@ class Partida:
         """Jugar hasta tomar todas las celdas, o hasta que no quede nada que hacer."""
         total = (2 * self.radio + 1) ** 2 - 1
         while len(self.parcelas) < total:
+            # Se mira antes de que el jugador gaste: si algo se podía, el tramo se corta.
+            if self.espera_de_decision() == 0:
+                self.silencios.decision()
             self.comprar()
             self.abrir_obras()
             segundos = self.paso()
             if segundos is None:
                 break
+            self.silencios.pasa(segundos, self.espera_de_decision())
             self.avanzar(segundos)
 
         resultado = self.resultado
         resultado.celdas = len(self.parcelas)
         resultado.completada = resultado.celdas == total
         resultado.segundos = self._segundos()
+        resultado.sin_decisiones = self.silencios.total
+        resultado.tramo_sin_decisiones = self.silencios.mas_largo
         for parcela in sorted(self.activas(), key=lambda p: (p.blueprint.key, p.level)):
             resultado.edificios.setdefault(parcela.blueprint.key, []).append(parcela.level)
         return resultado
@@ -470,3 +604,58 @@ class Partida:
 def simular(semilla, radio):
     """Una partida entera. La misma semilla y el mismo radio dan el mismo resultado."""
     return Partida(semilla, radio).jugar()
+
+
+# ── muchas partidas ───────────────────────────────────────────────────────
+
+
+def _cifras(valores):
+    """Mediana, mínimo y máximo, y de cuántas partidas salen."""
+    cifras = {'partidas': len(valores), 'mediana': None, 'minimo': None, 'maximo': None}
+    if valores:
+        cifras.update(
+            mediana=round(median(valores), 4),
+            minimo=round(min(valores), 4),
+            maximo=round(max(valores), 4))
+    return cifras
+
+
+def resumir(resultados):
+    """El resumen de varias partidas del mismo radio, listo para pasarlo a JSON.
+
+    Los tiempos van en horas. Cada hito resume solo las partidas que llegaron a él (`partidas`).
+    """
+    radio = resultados[0].radio
+    # Todos los chasis que se pueden encontrar, salgan o no: así dos resúmenes se comparan.
+    chasis = [
+        fila['key']
+        for fila in catalogo.leer_json(catalogo.DIRECTORIO / catalogo.CHASIS)
+        if fila['key'] != settings.GAME_STARTING_CHASSIS
+    ]
+    atascadas = [r for r in resultados if not r.completada]
+    por_anillo = Counter(r.anillo_atascado for r in atascadas)
+    return {
+        'radio': radio,
+        'partidas': len(resultados),
+        'semillas': [r.semilla for r in resultados],
+        'anillos': {
+            str(anillo): _cifras(
+                [r.anillos[anillo] / 3600 for r in resultados if anillo in r.anillos])
+            for anillo in range(1, radio + 1)
+        },
+        'chasis': {
+            clave: _cifras([r.chasis[clave] / 3600 for r in resultados if clave in r.chasis])
+            for clave in chasis
+        },
+        'sin_decisiones': {
+            'tramo_mas_largo_horas': _cifras(
+                [r.tramo_sin_decisiones / 3600 for r in resultados]),
+            'porcentaje_del_tiempo': _cifras(
+                [100 * r.sin_decisiones / r.segundos if r.segundos else 0 for r in resultados]),
+        },
+        'atascadas': {
+            'total': len(atascadas),
+            'por_anillo': {str(anillo): n for anillo, n in sorted(por_anillo.items())},
+            'semillas': [r.semilla for r in atascadas],
+        },
+    }
