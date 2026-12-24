@@ -12,43 +12,45 @@ export default function PlanetPanel({ planet }) {
   const params = new Map(planet.parametros.map((param) => [param.key, param]))
 
   return (
-    <section className="well hud-planet" aria-label="El planeta">
-      <span className="stencil">Marte</span>
-      <dl className="hud-planet-params">
-        {planet.parametros.map((param) => (
-          <div key={param.key}>
-            <dt>{param.name}</dt>
-            <dd>{formatPlanet(param.valor)} {param.unidad}</dd>
-            <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
-              +{formatPlanet(param.por_hora)}/h
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {planet.metas.map((goal) => (goal.conseguido ? (
-        <p key={goal.key} className="hud-planet-goal is-done">
-          ✓ {goal.name}: conseguido
-          {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
-        </p>
-      ) : (
-        <p key={goal.key} className="hud-planet-goal">
-          <b>{goal.name}</b>
-          {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
-          {Object.entries(goal.minimos).map(([key, minimum]) => {
-            const param = params.get(key)
-            const missing = Math.max(0, Number(minimum) - Number(param.valor))
-            // Lo que ya llega a su mínimo no tiene nada que contar.
-            if (!missing) return null
-            const wait = timeToGoal(missing, Number(param.por_hora))
-            return (
-              <span key={key}>
-                faltan {formatPlanet(missing)} {param.unidad} de {param.name.toLowerCase()}
-                {wait ? ` · ${wait}` : ' · ahora no sube'}
-              </span>
-            )
-          })}
-        </p>
-      )))}
-    </section>
+    <div className="hud-planet-row">
+      <section className="well hud-planet" aria-label="El planeta">
+        <span className="stencil">Marte</span>
+        <dl className="hud-planet-params">
+          {planet.parametros.map((param) => (
+            <div key={param.key}>
+              <dt>{param.name}</dt>
+              <dd>{formatPlanet(param.valor)} {param.unidad}</dd>
+              <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
+                +{formatPlanet(param.por_hora)}/h
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {planet.metas.map((goal) => (goal.conseguido ? (
+          <p key={goal.key} className="hud-planet-goal is-done">
+            ✓ {goal.name}: conseguido
+            {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
+          </p>
+        ) : (
+          <p key={goal.key} className="hud-planet-goal">
+            <b>{goal.name}</b>
+            {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
+            {Object.entries(goal.minimos).map(([key, minimum]) => {
+              const param = params.get(key)
+              const missing = Math.max(0, Number(minimum) - Number(param.valor))
+              // Lo que ya llega a su mínimo no tiene nada que contar.
+              if (!missing) return null
+              const wait = timeToGoal(missing, Number(param.por_hora))
+              return (
+                <span key={key}>
+                  faltan {formatPlanet(missing)} {param.unidad} de {param.name.toLowerCase()}
+                  {wait ? ` · ${wait}` : ' · ahora no sube'}
+                </span>
+              )
+            })}
+          </p>
+        )))}
+      </section>
+    </div>
   )
 }
