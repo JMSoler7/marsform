@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Móvil: la ficha de la celda sale desde abajo y deja ver los recursos",
+    "texto": "En el móvil, la ficha de la celda sale ahora desde abajo, así que puedes ver tus recursos y la celda elegida antes de decidir.",
+    "pr": 122,
+    "issue": 121
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Población (3): cada tanda de colonos suma una cuadrilla de obra",
     "texto": "Cada 15 colonos que lleguen forman una cuadrilla más, para que puedas llevar otra obra de construcción a la vez.",
     "pr": 115,
