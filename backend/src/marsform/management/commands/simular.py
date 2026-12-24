@@ -12,11 +12,12 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from marsform import simulador
+from marsform.motor import planeta
 
 
 class Command(BaseCommand):
-    help = ('Juega partidas en memoria y dice cuándo se alcanza cada anillo y cada chasis, '
-            'cuánto rato se pasa sin decisiones y cuántas se atascan.')
+    help = ('Juega partidas en memoria y dice cuándo se alcanza cada anillo, chasis y umbral del '
+            'planeta, cuánto rato se pasa sin decisiones y cuántas se atascan.')
 
     def add_arguments(self, parser):
         parser.add_argument('--semilla', type=int, default=1,
@@ -57,6 +58,7 @@ class Command(BaseCommand):
             f'\nUna partida: semilla {partida.semilla}, radio {partida.radio}'))
         hitos = [(s, f'anillo {anillo}') for anillo, s in partida.anillos.items()]
         hitos += [(s, f'chasis {clave}') for clave, s in partida.chasis.items()]
+        hitos += [(s, self._umbral(clave)) for clave, s in partida.umbrales.items()]
         for segundos, nombre in sorted(hitos):
             self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h')
         if partida.completada:
@@ -67,6 +69,9 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 f'  atascada en el anillo {partida.anillo_atascado} con {partida.celdas} celdas '
                 f'a las {partida.segundos / 3600:.2f} h'))
+        for umbral in planeta.CATALOGO['umbrales']:
+            if umbral['key'] not in partida.umbrales:
+                self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
         if partida.cada is not None:
             porcentaje = 100 * partida.sesiones_sin_decision / partida.sesiones
             self.stdout.write(
@@ -88,6 +93,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_HEADING(f'\n{cuales}, radio {resumen["radio"]}'))
 
         self._cabecera('horas hasta cada hito')
+        for clave, cifras in resumen['umbrales'].items():
+            self._fila(self._umbral(clave), cifras, resumen['partidas'])
         for anillo, cifras in resumen['anillos'].items():
             self._fila(f'anillo {anillo}', cifras, resumen['partidas'])
         for clave, cifras in resumen['chasis'].items():
@@ -113,6 +120,10 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f'    en el anillo {anillo}: {cuantas}'))
         if atascadas['semillas']:
             self.stdout.write(f'    semillas: {", ".join(map(str, atascadas["semillas"]))}')
+
+    def _umbral(self, clave):
+        return next(
+            u['name'] for u in planeta.CATALOGO['umbrales'] if u['key'] == clave).lower()
 
     def _cabecera(self, titulo):
         self.stdout.write(f'\n  {titulo:<24} {"mediana":>9} {"mínimo":>9} {"máximo":>9}')

@@ -136,7 +136,7 @@ class SesionesTests(SimpleTestCase):
 
         self.assertEqual(
             set(resumen),
-            {'radio', 'partidas', 'semillas', 'anillos', 'chasis', 'atascadas', 'cada_horas',
+            {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
              'sesiones'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
@@ -159,6 +159,27 @@ class SesionesTests(SimpleTestCase):
                 call_command('simular', radio=3, cada=cada, stdout=StringIO())
 
 
+class AguaLiquidaTests(SimpleTestCase):
+
+    def test_llega_entre_el_dia_1_y_el_2_al_que_vuelve_cada_8_horas(self):
+        # El objetivo del dueño (`docs/diseno.md` §10). Con radio 3 basta: en las primeras 48 horas
+        # la colonia todavía no ha salido de los dos primeros anillos.
+        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+
+        resumen = simulador.resumir(partidas)
+
+        cifras = resumen['umbrales']['agua_liquida']
+        self.assertEqual(cifras['partidas'], len(partidas))
+        self.assertGreaterEqual(cifras['mediana'], 24)
+        self.assertLessEqual(cifras['mediana'], 48)
+
+    def test_la_salida_de_texto_dice_el_hito(self):
+        for opciones in ({}, {'partidas': 2}):
+            salida = StringIO()
+            call_command('simular', radio=3, cada=8.0, stdout=salida, **opciones)
+            self.assertIn('agua líquida', salida.getvalue())
+
+
 class ResumenTests(SimpleTestCase):
 
     def test_la_forma_del_json(self):
@@ -168,7 +189,7 @@ class ResumenTests(SimpleTestCase):
 
         self.assertEqual(
             set(resumen),
-            {'radio', 'partidas', 'semillas', 'anillos', 'chasis', 'sin_decisiones',
+            {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
              'atascadas'})
         self.assertEqual((resumen['radio'], resumen['partidas']), (3, 3))
         self.assertEqual(resumen['semillas'], [1, 2, 3])
