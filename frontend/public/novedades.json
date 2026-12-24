@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "El segundo umbral: con más atmósfera los autómatas trabajan más rápido",
+    "texto": "Cuando Marte junte bastante atmósfera, los autómatas trabajarán más rápido: las obras que empieces a partir de entonces durarán un 20 % menos.",
+    "pr": 107,
+    "issue": 76
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Pantalla principal (1): la columna de situación",
     "texto": "Tus reservas y el estado de Marte están ahora en una columna propia a la izquierda, que en el móvil puedes plegar para ver el mapa.",
     "pr": 106,
