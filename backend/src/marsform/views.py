@@ -171,11 +171,8 @@ def _tick(player):
 def _advance_planet(player, now):
     """Poner al día el planeta de la partida y guardarlo. Ver `motor.planeta`."""
     world = Planeta.de(player)
-    parcels = list(player.parcels.filter(
-        Q(level__gte=1) | Q(ready_at__isnull=False), blueprint__isnull=False,
-    ).select_related('blueprint'))
     contributions = planeta.aportes(
-        parcels, world.avanzado_en, now,
+        Planeta.parcelas_de(player), world.avanzado_en, now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
     planeta.avanzar(world, contributions, now)
     world.save()

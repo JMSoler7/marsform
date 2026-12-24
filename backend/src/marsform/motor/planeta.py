@@ -95,6 +95,21 @@ def avanzar(estado, aportes, now):
     return cruzados(estado)
 
 
+def ritmo(parcelas, now, *, origin_power, origin_parts):
+    """Lo que sube cada parámetro **por hora** en este momento, con las mismas reglas que `aportes`.
+
+    Salen todos los parámetros, también los que no tienen ninguna fuente.
+    """
+    total = dict.fromkeys(PARAMETROS, ZERO)
+    for aporte in aportes(
+            parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts):
+        if aporte.silenciado:
+            continue
+        for key, cantidad in aporte.por_hora.items():
+            total[key] += cantidad
+    return total
+
+
 class _EnPie(NamedTuple):
     """Una parcela tal como estaba durante un tramo: la economía solo mira esto."""
 

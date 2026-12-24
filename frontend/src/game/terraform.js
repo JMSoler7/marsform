@@ -53,3 +53,16 @@ export function terraformStage(parcel, owned, x, y) {
  * del verde.
  */
 export const ORIGIN_STAGE = 3
+
+/** Una cifra del planeta: hasta dos decimales, con coma. */
+export function formatPlanet(value) {
+  return Number(value).toLocaleString('es-ES', { maximumFractionDigits: 2 })
+}
+
+/** Cuánto se tarda en subir `missing` a `perHour`, o `null` si no sube. */
+export function timeToGoal(missing, perHour) {
+  if (!(perHour > 0)) return null
+  const hours = Math.ceil(missing / perHour)
+  if (hours < 24) return `unas ${hours} h`
+  return `unos ${Math.floor(hours / 24)} d ${hours % 24} h`
+}

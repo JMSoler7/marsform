@@ -748,7 +748,115 @@ function cochera(ctx, cx, base, u, g) {
     Math.max(1.2, 1.8 * u))
 }
 
-/** Los nueve, por su clave de plano. Se registran en `buildings.js`. */
+/* ─────────────────────────────── el calefactor ─────────────────────────────── */
+
+/**
+ * Un radiador: una fila de aletas altas sobre un zócalo, con el hueco entre ellas al rojo.
+ *
+ * La silueta es **un peine**, con el contorno de arriba dentado, y no hay otra en el mapa: lo demás
+ * alto es una sola pieza. El rojo entre aletas es lo que dice «calor» sin ningún icono.
+ */
+function calefactor(ctx, cx, base, u, g) {
+  const w = 52 * u * g
+  const h = 46 * u * g
+  contactShadow(ctx, cx, base + 3 * u, w * 0.64, 11 * u)
+
+  plate(ctx, cx - w / 2 - 4 * u, base - 11 * u, w + 8 * u, 12 * u, 2 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.7, 2.5 * u))
+
+  // La resistencia, detrás de las aletas: solo asoma por los huecos.
+  plate(ctx, cx - w / 2 + 3 * u, base - h * 0.78, w - 6 * u, h * 0.78 - 11 * u, 2 * u,
+    '#A8432A', '#E07A3C', Math.max(1.4, 2 * u))
+
+  const fin = w / 8.2
+  for (let i = 0; i < 5; i++) {
+    const x = cx - w / 2 + i * ((w - fin) / 4)
+    plate(ctx, x, base - h, fin, h - 9 * u, fin * 0.45, STEEL, STEEL_HI,
+      Math.max(1.5, 2.2 * u))
+  }
+
+  // El colector que las une, con sus pernos.
+  plate(ctx, cx - w / 2 - 2 * u, base - h * 0.42, w + 4 * u, 7 * u, 2 * u, DARK, STEEL,
+    Math.max(1.4, 2 * u))
+  bolt(ctx, cx - w * 0.3, base - h * 0.42 + 3.5 * u, 1.5 * u)
+  bolt(ctx, cx + w * 0.3, base - h * 0.42 + 3.5 * u, 1.5 * u)
+  stripes(ctx, cx - w / 2, base - 7 * u, w, 5 * u, 7 * u)
+}
+
+/* ─────────────────────────────── el extractor de gas ─────────────────────────────── */
+
+/**
+ * Un caballito de bombeo: caballete en A, balancín inclinado con su cabeza curva y un depósito.
+ *
+ * La silueta es **una barra en balancín sobre un triángulo**. La grúa también tiene brazo, pero
+ * horizontal y en lo alto de una torre; este es bajo, va torcido y baja hasta el pozo.
+ */
+function extractor(ctx, cx, base, u, g) {
+  const h = 44 * u * g
+  contactShadow(ctx, cx, base + 3 * u, 36 * u, 11 * u)
+
+  // El depósito de gas, a la derecha: una esfera con su zuncho.
+  const tx = cx + 23 * u
+  ctx.beginPath()
+  ctx.arc(tx, base - 14 * u, 13 * u * g, 0, Math.PI * 2)
+  ctx.fillStyle = P.metal
+  ctx.fill()
+  ink(ctx, Math.max(1.8, 2.6 * u))
+  ctx.beginPath()
+  ctx.arc(tx - 4 * u, base - 18 * u, 5 * u * g, 0, Math.PI * 2)
+  ctx.fillStyle = P.metalHi
+  ctx.fill()
+  stripes(ctx, tx - 12 * u, base - 14 * u, 24 * u, 5 * u, 6 * u)
+
+  // La boca del pozo, a la izquierda, y el tubo que va al depósito.
+  plate(ctx, cx - 28 * u, base - 4 * u, 46 * u, 5 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.3, 1.9 * u))
+  plate(ctx, cx - 29 * u, base - 13 * u, 10 * u, 13 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.5, 2.2 * u))
+
+  // El caballete en A.
+  poly(ctx, [
+    [cx - 14 * u, base],
+    [cx - 4 * u, base - h],
+    [cx + 6 * u, base],
+    [cx + 1 * u, base],
+    [cx - 4 * u, base - h * 0.62],
+    [cx - 9 * u, base],
+  ])
+  ctx.fillStyle = STEEL
+  ctx.fill()
+  ink(ctx, Math.max(1.6, 2.4 * u))
+
+  // El balancín, con la cabeza curva sobre el pozo y el contrapeso al otro lado.
+  ctx.save()
+  ctx.translate(cx - 4 * u, base - h)
+  ctx.rotate(0.24)
+  plate(ctx, -20 * u, -4 * u, 38 * u * g, 8 * u, 1.5 * u, HAZARD, HAZARD_HI,
+    Math.max(1.7, 2.5 * u))
+  poly(ctx, [
+    [-18 * u, -9 * u],
+    [-27 * u, -5 * u],
+    [-28 * u, 9 * u],
+    [-21 * u, 12 * u],
+    [-18 * u, 4 * u],
+  ])
+  ctx.fillStyle = HAZARD
+  ctx.fill()
+  ink(ctx, Math.max(1.6, 2.4 * u))
+  plate(ctx, 13 * u, -6 * u, 11 * u, 14 * u, 2 * u, DARK, STEEL, Math.max(1.5, 2.2 * u))
+  ctx.restore()
+  bolt(ctx, cx - 4 * u, base - h, 2.2 * u)
+
+  // El vástago, de la cabeza a la boca del pozo.
+  ctx.strokeStyle = P.ink
+  ctx.lineWidth = Math.max(1.2, 1.7 * u)
+  ctx.beginPath()
+  ctx.moveTo(cx - 26 * u, base - h + 2 * u)
+  ctx.lineTo(cx - 24 * u, base - 13 * u)
+  ctx.stroke()
+}
+
+/** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
   grua,
@@ -760,4 +868,6 @@ export const WORK_PAINTERS = {
   cargas,
   bateria,
   cochera,
+  calefactor,
+  extractor,
 }

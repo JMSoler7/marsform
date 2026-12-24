@@ -1,0 +1,52 @@
+import { formatPlanet, timeToGoal } from '../game/terraform'
+
+/**
+ * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
+ *
+ * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
+ * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
+ * extrapolarlas entre medias.
+ */
+export default function PlanetPanel({ planet }) {
+  if (!planet) return null
+  const params = new Map(planet.parametros.map((param) => [param.key, param]))
+
+  return (
+    <div className="hud-planet-row">
+      <section className="well hud-planet" aria-label="El planeta">
+        <span className="stencil">Marte</span>
+        <dl className="hud-planet-params">
+          {planet.parametros.map((param) => (
+            <div key={param.key}>
+              <dt>{param.name}</dt>
+              <dd>{formatPlanet(param.valor)} {param.unidad}</dd>
+              <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
+                +{formatPlanet(param.por_hora)}/h
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {planet.metas.map((goal) => (goal.conseguido ? (
+          <p key={goal.key} className="hud-planet-goal is-done">✓ {goal.name}: conseguido</p>
+        ) : (
+          <p key={goal.key} className="hud-planet-goal">
+            <b>{goal.name}</b>
+            {Object.entries(goal.minimos).map(([key, minimum]) => {
+              const param = params.get(key)
+              const missing = Math.max(0, Number(minimum) - Number(param.valor))
+              // Lo que ya llega a su mínimo no tiene nada que contar.
+              if (!missing) return null
+              const wait = timeToGoal(missing, Number(param.por_hora))
+              return (
+                <span key={key}>
+                  faltan {formatPlanet(missing)} {param.unidad} de {param.name.toLowerCase()}
+                  {wait ? ` · ${wait}` : ' · ahora no sube'}
+                </span>
+              )
+            })}
+          </p>
+        )))}
+      </section>
+    </div>
+  )
+}

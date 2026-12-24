@@ -27,7 +27,7 @@ def estado(**valores):
 
 
 def plano(key, **aporte):
-    """Un plano del catálogo al que se le da un aporte, que hoy no tiene ninguno."""
+    """Un plano del catálogo al que se le pone este aporte."""
     return replace(planos.leer()[key], aporte_planeta=aporte)
 
 
@@ -243,3 +243,85 @@ class PlanetaDeLaPartidaTests(TestCase):
         mundo = Planeta.objects.get(partida=self.player)
         for key, inicial in planeta.iniciales().items():
             self.assertEqual(getattr(mundo, key), inicial)
+
+
+@override_settings(GAME_DEBUG_TOOLS=True)
+class TerraformadoresTests(TestCase):
+    """El calefactor y el extractor, tal como vienen en el catálogo."""
+
+    CASOS = (('calefactor', 'temperatura'), ('extractor', 'presion'))
+
+    setUp = PlanetaDeLaPartidaTests.setUp
+    post = PlanetaDeLaPartidaTests.post
+
+    def solar_vacio(self):
+        """Una partida nueva con dinero y un solar propio sin construir en (5, 5)."""
+        self.post('player/reset/')
+        Player.objects.filter(pk=self.player.pk).update(money=5000)
+        Parcel.objects.create(game=self.player, owner=self.player, x=5, y=5)
+
+    def construir(self, key):
+        return self.client.post(
+            '/api/marsform/parcels/build/', data=json.dumps({'x': 5, 'y': 5, 'blueprint': key}),
+            content_type='application/json')
+
+    def parametros(self, respuesta):
+        return {p['key']: p for p in respuesta['planeta']['parametros']}
+
+    def test_cada_uno_sube_su_parametro_y_no_los_otros(self):
+        for key, parametro in self.CASOS:
+            with self.subTest(key):
+                self.solar_vacio()
+                Parcel.objects.create(
+                    game=self.player, owner=self.player, x=6, y=5, level=1,
+                    blueprint=BuildingBlueprint.objects.get(key='solar'))
+                respuesta = self.construir(key)
+                self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+                # Primero, que termine la obra; después, una hora de trabajo.
+                antes = self.parametros(
+                    self.post('player/skip-clock/', seconds=3600)['player'])
+                despues = self.parametros(
+                    self.post('player/skip-clock/', seconds=3600)['player'])
+
+                sube = Decimal(BuildingBlueprint.objects.get(key=key).aporte_planeta[parametro])
+                self.assertGreater(sube, 0)
+                for otro in planeta.PARAMETROS:
+                    esperado = sube if otro == parametro else Decimal('0')
+                    self.assertEqual(Decimal(despues[otro]['por_hora']), esperado, otro)
+                    self.assertAlmostEqual(
+                        float(Decimal(despues[otro]['valor']) - Decimal(antes[otro]['valor'])),
+                        float(esperado), delta=0.001, msg=otro)
+
+    @override_settings(GAME_ORIGIN_POWER=Decimal('0'))
+    def test_sin_energia_no_se_puede_levantar(self):
+        for key, _ in self.CASOS:
+            with self.subTest(key):
+                self.solar_vacio()
+
+                respuesta = self.construir(key)
+
+                self.assertEqual(respuesta.status_code, 400)
+                self.assertIn('No te da la producción', respuesta.json()['error'])
+
+    @override_settings(GAME_ORIGIN_POWER=Decimal('0'))
+    def test_el_que_se_queda_sin_energia_no_aporta(self):
+        for key, parametro in self.CASOS:
+            with self.subTest(key):
+                self.post('player/reset/')
+                Parcel.objects.create(
+                    game=self.player, owner=self.player, x=5, y=5, level=1,
+                    blueprint=BuildingBlueprint.objects.get(key=key))
+
+                respuesta = self.post('player/skip-clock/', seconds=3600)['player']
+
+                valor = self.parametros(respuesta)[parametro]
+                self.assertEqual(Decimal(valor['por_hora']), 0)
+                self.assertEqual(Decimal(valor['valor']), planeta.iniciales()[parametro])
+
+    def test_la_api_dice_lo_que_pide_cada_umbral(self):
+        respuesta = self.client.get('/api/marsform/player/').json()
+        self.assertEqual(respuesta['planeta']['metas'], [{
+            'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False,
+            'minimos': {'presion': '6'},
+        }])

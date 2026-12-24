@@ -387,6 +387,13 @@ class Planeta(models.Model):
         """El planeta de esta partida; si todavía no lo tiene, con los valores iniciales."""
         return cls.objects.get_or_create(partida=partida, defaults=planeta.iniciales())[0]
 
+    @staticmethod
+    def parcelas_de(partida):
+        """Las parcelas que miran `planeta.aportes` y `planeta.ritmo`: terminadas y en obra."""
+        return list(partida.parcels.filter(
+            models.Q(level__gte=1) | models.Q(ready_at__isnull=False), blueprint__isnull=False,
+        ).select_related('blueprint'))
+
 
 class BuildingKind(models.TextChoices):
     """What a building is for. Producers fill a silo; a soldier's post *is* a soldier.

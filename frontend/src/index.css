@@ -478,6 +478,56 @@ button:disabled {
   gap: 4px;
 }
 
+/* ── el planeta: debajo de la fila de recursos ────────────── */
+
+/* La fila ocupa todo el ancho: sin esto, el hueco junto al panel no dejaría arrastrar el mapa. */
+.hud-layer > .hud-bar {
+  pointer-events: none;
+}
+
+.hud-bar > * {
+  pointer-events: auto;
+}
+
+.hud-bar > .hud-planet-row {
+  flex-basis: 100%;
+  display: flex;
+  pointer-events: none;
+}
+
+.hud-planet {
+  pointer-events: auto;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
+}
+
+.hud-planet-params {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  column-gap: 12px;
+  margin: 3px 0 0;
+}
+
+.hud-planet-params > div { display: contents; }
+.hud-planet-params dt { color: var(--paper-dim); }
+.hud-planet-params dd { margin: 0; text-align: right; }
+.hud-planet-params dd + dd { color: var(--paper-faint); }
+.hud-planet-params dd.is-rising { color: var(--green-new); }
+
+.hud-planet-goal {
+  display: flex;
+  flex-direction: column;
+  margin: 5px 0 0;
+  padding-top: 4px;
+  border-top: 1px solid rgba(230, 201, 164, 0.24);
+}
+
+.hud-planet-goal span { color: var(--paper-dim); }
+.hud-planet-goal.is-done { color: var(--green-new); font-weight: 700; }
+
 .hud-user {
   position: absolute;
   bottom: 14px;

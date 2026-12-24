@@ -13,7 +13,8 @@
  *             a la vista alrededor de un recinto ancho
  *   ?perf     el contador de fotograma (también con la tecla `p`)
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
- *   ?obras    uno de cada edificio de apoyo, para comprobar las nueve siluetas nuevas
+ *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
+ *   ?agua     el panel del planeta con el agua líquida ya conseguida
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -182,6 +183,7 @@ const OBRAS = [
   [-1, 1, 'grua', 1, false], [0, 1, 'vigia', 1, false], [1, 1, 'bateria', 1, false],
   [-1, 2, 'almacen', 1, false], [0, 2, 'bunker', 1, false], [1, 2, 'cargas', 1, false],
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
+  [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -291,6 +293,7 @@ const NAMES = {
   grua: 'Grúa', almacen: 'Almacén', depuradora: 'Depuradora', arsenal: 'Arsenal',
   bunker: 'Búnker', vigia: 'Torre de vigía', cargas: 'Silo de cargas',
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
+  calefactor: 'Calefactor', extractor: 'Extractor de gas',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -493,6 +496,24 @@ const PLAYER = {
   xp_into: 190,
   xp_next: 840,
   money: '1840',
+  // El planeta, como lo manda `serialize_planet`.
+  planeta: (() => {
+    const water = params.has('agua')
+    const param = (key, name, unidad, valor, rate) => ({
+      key, name, unidad, valor, por_hora: rate,
+    })
+    return {
+      parametros: [
+        param('temperatura', 'Temperatura', '°C', '-57.6000', '0.1000'),
+        param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', '0.0500'),
+        param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000'),
+        param('agua', 'Agua', 'km³', '0.0000', '0.0000'),
+      ],
+      metas: [{
+        key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
+      }],
+    }
+  })(),
   // Las cuadrillas: dos, una ocupada, para ver el indicador en su estado normal.
   crews: 2,
   // `?sincuadrilla` deja las dos ocupadas: es el catálogo cuando no se puede construir nada, que
@@ -698,6 +719,8 @@ const BLUEPRINTS = [
   { key: 'depuradora', name: 'Depuradora', kind: 'support', produces: null, description: 'Baja un 20 % el consumo de los edificios que tenga pegados.', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', kind: 'support', produces: null, description: 'Bombardea una celda enemiga y la ablanda un anillo entero.', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
   { key: 'cochera', name: 'Cochera', kind: 'support', produces: null, description: 'Pegada a un taller, cada nivel le da una plaza más.', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
+  { key: 'calefactor', name: 'Calefactor', kind: 'support', produces: null, description: 'Devuelve calor al aire de Marte. Sube la temperatura del planeta.', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'extractor', name: 'Extractor de gas', kind: 'support', produces: null, description: 'Libera el gas atrapado en el subsuelo. Sube la presión del planeta.', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */

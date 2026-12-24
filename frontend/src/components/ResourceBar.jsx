@@ -2,6 +2,7 @@ import { liveMoney } from '../game/economy'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
+import PlanetPanel from './PlanetPanel'
 import ResourceIcon from './ResourceIcon'
 
 /**
@@ -186,6 +187,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
           que se llena, y tenerlos juntos y cerca del Núcleo pasa a valer algo. Es la primera
           decisión de urbanismo que el juego tiene.
         */}
+
+        {/* El planeta, en su propia línea: así queda debajo de la fila aunque ésta se parta. */}
+        <PlanetPanel planet={player?.planeta} />
       </div>
 
       {/*
