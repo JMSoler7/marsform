@@ -393,7 +393,8 @@ def serialize_game(slot, player, parcels=None):
 def serialize_planet(world):
     """Los parámetros del planeta, lo que suben ahora y los umbrales.
 
-    `umbrales` son los ya cruzados; `metas`, todos, con lo que piden.
+    `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
+    llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
     """
     per_hour = planeta.ritmo(
         Planeta.parcelas_de(world.partida), timezone.now(),
@@ -418,11 +419,13 @@ def serialize_planet(world):
         'umbrales': [
             {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
         ],
+        'tope_de_etapa': planeta.tope_de_etapa(reached),
         'metas': [
             {
                 'key': umbral['key'],
                 'name': umbral['name'],
                 'conseguido': umbral in reached,
+                'tope_de_etapa': umbral['tope_de_etapa'],
                 'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
                 # Los nombres de los edificios que se pueden levantar al cruzarlo.
                 'desbloquea': unlocks.get(umbral['key'], []),

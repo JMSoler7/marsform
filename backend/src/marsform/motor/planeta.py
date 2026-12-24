@@ -8,7 +8,8 @@ Las cifras (provisionales) están en `catalogo/planeta.json`. Ver `docs/diseno.m
 * **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `blueprint_id` y `blueprint`.
 * **El plano:** lo que pide `economia.py`, más `aporte_planeta` y `output_growth`.
 
-Un umbral no se guarda: está cruzado si los valores llegan hoy a todos sus mínimos.
+Un umbral no se guarda: está cruzado si los valores llegan hoy a todos sus mínimos. Cada uno dice
+también hasta qué etapa deja llegar a las celdas (`tope_de_etapa`).
 """
 
 import json
@@ -65,6 +66,15 @@ def cruzados(estado):
         umbral for umbral in CATALOGO['umbrales']
         if all(getattr(estado, key) >= minimo for key, minimo in umbral['minimos'].items())
     ]
+
+
+def tope_de_etapa(umbrales):
+    """Hasta qué etapa pueden llegar las celdas con estos `umbrales` cruzados (`diseno.md` §3).
+
+    Las entradas son las de `cruzados`. Manda el que más deje; sin ninguno, el de partida.
+    """
+    return max(
+        [CATALOGO['tope_de_etapa']] + [umbral['tope_de_etapa'] for umbral in umbrales])
 
 
 def avanzar(estado, aportes, now):

@@ -179,7 +179,9 @@ export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
         <p className="note">
           Dentro de tu muralla el suelo <strong>cambia</strong>. Tomar una celda la nivela,
           construir la humedece, subir de nivel le saca líquenes, y rodearla de ciudad la pone
-          verde con agua superficial. Fuera de la muralla no crece nada.
+          verde con agua superficial. Fuera de la muralla no crece nada. Pero <strong>el planeta pone
+          el tope</strong>: sin agua líquida ninguna celda pasa de explanada, y con ella, de suelo
+          húmedo.
         </p>
         <p className="note">
           Así que el mapa es el marcador de tu partida: una mancha verde creciendo en un

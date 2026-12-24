@@ -46,8 +46,8 @@ es ilustrativa: hoy no la hay):
   "minimos": {"agua_liquida": {"presion": "6"}},
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
-    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 3},
-    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 2,
+    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 1},
+    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 1,
      "edificio": {"clave": "raso", "nivel": 1, "en_obra": false, "lado": 1}},
     {"x": 7, "y": 7, "estado": "niebla"}
   ],
@@ -90,7 +90,7 @@ aplica **no viaja**: no llega como `null`.
 | --- | --- | --- |
 | `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
 | `yacimiento` | si lo hay y la celda no está en `niebla` | `hielo`, `metales` o `minerales` |
-| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web |
+| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web, con el tope que pone el planeta: 1 sin agua líquida y 2 con ella |
 | `edificio` | si hay uno | `clave` del plano, `nivel`, `en_obra` y `lado` (casillas de lado) |
 | `patio_de` | en las casillas que cubre un edificio grande | `[x, y]` de la casilla que lleva el edificio |
 

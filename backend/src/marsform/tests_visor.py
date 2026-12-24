@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain, visor
-from .models import BuildingBlueprint, Operation, OperationUnit, Parcel, Player, Soldier
+from .models import BuildingBlueprint, Operation, OperationUnit, Parcel, Planeta, Player, Soldier
 from .motor import planeta, terraformacion
 
 URL = '/api/marsform/planeta/'
@@ -17,17 +17,17 @@ URL = '/api/marsform/planeta/'
 class EtapaDeTerraformacionTests(SimpleTestCase):
 
     def test_una_celda_ajena_es_regolito(self):
-        self.assertEqual(terraformacion.etapa(1, 0, 5, set()), 0)
+        self.assertEqual(terraformacion.etapa(1, 0, 5, set(), 4), 0)
 
     def test_el_nivel_sube_la_etapa(self):
         propias = {(1, 0)}
         self.assertEqual(
-            [terraformacion.etapa(1, 0, nivel, propias) for nivel in (0, 1, 3)], [1, 2, 3])
+            [terraformacion.etapa(1, 0, nivel, propias, 4) for nivel in (0, 1, 3)], [1, 2, 3])
 
     def test_rodeada_de_ciudad_gana_una_etapa_con_tope_en_cuatro(self):
         propias = {(x, y) for x in range(3) for y in range(3)}
-        self.assertEqual(terraformacion.etapa(1, 1, 0, propias), 2)
-        self.assertEqual(terraformacion.etapa(1, 1, 9, propias), 4)
+        self.assertEqual(terraformacion.etapa(1, 1, 0, propias, 4), 2)
+        self.assertEqual(terraformacion.etapa(1, 1, 9, propias, 4), 4)
 
 
 class VisorTests(TestCase):
@@ -69,7 +69,7 @@ class VisorTests(TestCase):
         self.assertEqual(len(datos['celdas']), terrain.world_cells())
 
         celdas = self.celdas(datos)
-        self.assertEqual(celdas[(0, 0)], {'x': 0, 'y': 0, 'estado': 'nucleo', 'etapa': 3})
+        self.assertEqual(celdas[(0, 0)], {'x': 0, 'y': 0, 'estado': 'nucleo', 'etapa': 1})
         propias = set(self.player.parcels.values_list('x', 'y'))
         self.assertTrue(propias)
         self.assertEqual(
@@ -84,6 +84,19 @@ class VisorTests(TestCase):
                 set(maquina),
                 {'automata', 'chasis', 'oficio', 'nivel', 'en', 'x', 'y', 'taller'})
             self.assertEqual(maquina['en'], 'taller')
+
+    def test_el_planeta_pone_el_tope_a_las_celdas_y_al_nucleo(self):
+        Parcel.objects.filter(game=self.player).update(level=3)
+        propia = self.player.parcels.values_list('x', 'y')[0]
+
+        celdas = self.celdas()
+        self.assertEqual((celdas[propia]['etapa'], celdas[(0, 0)]['etapa']), (1, 1))
+
+        mundo = Planeta.de(self.player)
+        mundo.presion = 6
+        mundo.save()
+        celdas = self.celdas()
+        self.assertEqual((celdas[propia]['etapa'], celdas[(0, 0)]['etapa']), (2, 2))
 
     def test_una_celda_en_la_niebla_solo_dice_que_existe(self):
         propia = self.player.parcels.values_list('x', 'y')[0]

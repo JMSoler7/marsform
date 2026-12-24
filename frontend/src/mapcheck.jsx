@@ -522,8 +522,10 @@ const PLAYER = {
         param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000'),
         param('agua', 'Agua', 'km³', '0.0000', '0.0000'),
       ],
+      tope_de_etapa: water ? 2 : 1,
       metas: [{
         key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
+        tope_de_etapa: 2, desbloquea: [],
       }],
     }
   })(),

@@ -5,7 +5,8 @@
     {"key": "oxigeno", "name": "Oxígeno", "unidad": "kPa", "inicial": "0"},
     {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
   ],
+  "tope_de_etapa": 1,
   "umbrales": [
-    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}}
+    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}, "tope_de_etapa": 2}
   ]
 }
