@@ -17,6 +17,32 @@ export const RESOURCES = {
   fluid: { key: 'fluid', label: 'Hidráulica', glyph: 'piston', color: '#8fa6c9' },
   rivets: { key: 'rivets', label: 'Remaches', glyph: 'rivet', color: '#d98a4a' },
   money: { key: 'money', label: 'Monedas', glyph: 'coins', color: '#fdcb6e' },
+  // **Las reservas**, que como el dinero se guardan y se gastan. Los colores son los de su
+  // yacimiento en el mapa.
+  hielo: { key: 'hielo', label: 'Hielo', glyph: 'ice', color: '#8fb8c4', unit: 't' },
+  metales: { key: 'metales', label: 'Metales', glyph: 'ore', color: '#c3c4cc', unit: 't' },
+  minerales: { key: 'minerales', label: 'Minerales', glyph: 'crystal', color: '#c9a0cf', unit: 't' },
+}
+
+/** Con lo que se pagan los precios: las monedas y lo que hay de cada reserva. */
+export function walletOf(player) {
+  return {
+    money: Number(player?.money ?? 0),
+    ...Object.fromEntries(
+      (player?.reservas ?? []).map((reserve) => [reserve.key, Number(reserve.cantidad)])),
+  }
+}
+
+/** Qué falta para pagar un precio, en una frase («12 t de metales»). Vacía si alcanza. */
+export function missingText(cost, wallet) {
+  return costEntries(cost, wallet)
+    .filter((entry) => !entry.enough)
+    .map((entry) => {
+      const missing = Math.ceil(Number(entry.amount) - Number(wallet?.[entry.key] ?? 0))
+      const unit = entry.unit ? `${entry.unit} ` : ''
+      return `${missing.toLocaleString('es-ES')} ${unit}de ${entry.label.toLowerCase()}`
+    })
+    .join(' y ')
 }
 
 /**

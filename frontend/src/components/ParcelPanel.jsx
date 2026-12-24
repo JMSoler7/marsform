@@ -5,7 +5,9 @@ import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import Yacimiento from './Yacimiento'
 import { liveHarvest, liveStipend, liveMoney, livePending } from '../game/economy'
-import { canAfford, formatAmount, perHour, resourceMeta } from '../game/resources'
+import {
+  canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
+} from '../game/resources'
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { operationAt, tradeName, workYield } from '../game/operations'
 import { useTicker } from '../hooks/useTicker'
@@ -24,9 +26,9 @@ export default function ParcelPanel({
   useTicker(500)
 
   const origin = config?.origin
-  // El monedero, que ahora solo tiene monedas. Se sigue pasando como diccionario porque quien
-  // mira un precio no tiene por qué saber cuáles se pueden pagar.
-  const balances = { money: liveMoney(player) }
+  // El monedero: las monedas y las reservas. Va como diccionario porque quien mira un precio no
+  // tiene por qué saber cuáles se pueden pagar.
+  const balances = { ...walletOf(player), money: liveMoney(player) }
 
   if (!selected) {
     return (
@@ -193,7 +195,7 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
       <button type="button" className="btn btn-block" disabled={busy} onClick={onCancel}>
         Cancelar la obra
       </button>
-      <p className="note">Al cancelar se devuelve el dinero entero. Lo que se pierde es el rato.</p>
+      <p className="note">Al cancelar se devuelve entero lo pagado. Lo que se pierde es el rato.</p>
     </div>
   )
 }
@@ -497,6 +499,9 @@ function BuildingPanel({
           {isPost ? 'Ascender a' : 'Nivel'} {parcel.level + 1}
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
         </button>
+      )}
+      {parcel.next_upgrade_cost && !canAfford(balances, parcel.next_upgrade_cost) && (
+        <p className="note">Te faltan: {missingText(parcel.next_upgrade_cost, balances)}.</p>
       )}
 
       {/* Y **abajo**, la escalera entera: nivel, coste y producción. Va la última porque es

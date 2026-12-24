@@ -1,5 +1,5 @@
 import ResourceIcon from './ResourceIcon'
-import { costEntries, formatAmount, perHour } from '../game/resources'
+import { costEntries, formatAmount, missingText, perHour } from '../game/resources'
 
 /**
  * Una fila de {recurso: cantidad}. Los costes se ponen rojos cuando el jugador no puede pagar; los
@@ -16,13 +16,15 @@ export default function AmountTags({ amounts, wallet, perHour: rate = false, mut
   return (
     <span className="tags">
       {entries.map((entry) => {
-        const short = !rate && !entry.enough
+        // Sin monedero no hay con qué comparar: la cifra va en su color.
+        const short = !rate && !!wallet && !entry.enough
         return (
           <span
             key={entry.key}
             className={`tag${muted ? ' is-muted' : short ? ' is-short' : ''}`}
             style={{ '--res': entry.color }}
-            title={entry.label}
+            title={short ? `Te faltan: ${missingText({ [entry.key]: entry.amount }, wallet)}`
+              : entry.label}
           >
             <ResourceIcon resource={entry.key} size={14} />
             {rate ? `${formatAmount(perHour(entry.amount))}/h` : formatAmount(entry.amount)}

@@ -3,6 +3,7 @@ import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
 import { GROUP } from '../game/catalogue'
+import { walletOf } from '../game/resources'
 
 export const SECTIONS = {
   RESOURCES: GROUP.RESOURCES,
@@ -106,7 +107,7 @@ export default function SidePanel({
           <BuildingsPanel
             blueprints={blueprints}
             group={section}
-            wallet={{ money: Number(player?.money ?? 0) }}
+            wallet={walletOf(player)}
             headroom={player?.headroom}
             target={buildTarget}
             busy={busy}

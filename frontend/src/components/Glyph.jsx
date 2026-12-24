@@ -34,6 +34,11 @@ const SOLID = {
     + 'M12 16.4c0-2.9-2.3-5.2-5.2-5.2 0 2.9 2.3 5.2 5.2 5.2Z',
   coins: 'M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm0 3.6a5.6 5.6 0 1 1 0 11.2 '
     + '5.6 5.6 0 0 1 0-11.2Z',
+  // Las tres reservas, con la forma de su yacimiento en el mapa (ver `render/yacimiento.js`):
+  // placas angulosas, nódulos redondos y prismas de pie.
+  ice: 'M3 14l4-5 6 1 2 6-7 3-5-5Z M14 7l4-3 4 4-2 5-5-1-1-5Z',
+  ore: 'M8 9a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z M16.5 5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+  crystal: 'M9 3l3.5 5v13h-7V8L9 3Z M17 9l3 4v8h-6v-8l3-4Z',
 }
 
 const PATHS = {

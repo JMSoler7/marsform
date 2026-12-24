@@ -18,6 +18,9 @@ WHOLE = Decimal('1')
 RATE = Decimal('0.0001')
 
 FICHERO = Path(__file__).resolve().parent.parent / 'catalogo' / 'edificios.json'
+# El primer nivel cuya subida pide reservas: hasta ahí, solo monedas, para no tocar la apertura.
+PRECIOS_DESDE_NIVEL = json.loads(
+    (FICHERO.parent / 'reservas.json').read_text(encoding='utf-8'))['precios_desde_nivel']
 
 
 def scaled_amounts(raw, multiplier=Decimal('1'), precision=WHOLE):
@@ -76,10 +79,17 @@ def techo_at(plano, level):
 
 
 def cost_at(plano, current_level):
-    """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
+    """Cost to go from current_level to current_level + 1 (0 means the initial build).
+
+    Al subir, lo que no son monedas (las reservas) solo se pide desde `PRECIOS_DESDE_NIVEL`. Lo que
+    pida levantar el edificio se pide siempre.
+    """
     if current_level < 1:
         return scaled_amounts(plano.base_build_cost)
-    return scaled_amounts(plano.base_upgrade_cost, plano.level_growth ** current_level)
+    coste = scaled_amounts(plano.base_upgrade_cost, plano.level_growth ** current_level)
+    if current_level + 1 < PRECIOS_DESDE_NIVEL:
+        return {clave: cantidad for clave, cantidad in coste.items() if clave == 'money'}
+    return coste
 
 
 def build_time(plano, current_level, *, crecimiento):
