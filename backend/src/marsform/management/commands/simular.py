@@ -3,8 +3,10 @@
     manage.py simular --semilla 7 --radio 8            # una partida, hito a hito
     manage.py simular --partidas 100 --radio 8         # cien semillas, resumidas
     manage.py simular --partidas 100 --radio 8 --json  # lo mismo, para comparar
+    manage.py simular --partidas 100 --radio 8 --cada 8  # un jugador que vuelve cada 8 horas
 """
 import json
+import math
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -23,6 +25,9 @@ class Command(BaseCommand):
                             help='Jugar tantas semillas seguidas y resumirlas.')
         parser.add_argument('--radio', type=int, default=settings.GAME_WORLD_RADIUS,
                             help='El radio del sector.')
+        parser.add_argument('--cada', type=float, metavar='HORAS',
+                            help='El jugador solo actúa cada tantas horas. Sin esto, está '
+                                 'conectado todo el rato.')
         parser.add_argument('--json', action='store_true', help='El resumen, en JSON.')
 
     def handle(self, *args, **options):
@@ -31,13 +36,17 @@ class Command(BaseCommand):
             raise CommandError(f'El radio va de 1 a {settings.GAME_WORLD_RADIUS}.')
         if partidas is not None and partidas < 1:
             raise CommandError('Hace falta al menos una partida.')
+        cada = options['cada']
+        if cada is not None and not (math.isfinite(cada) and cada * 3600 >= 1):
+            raise CommandError('Entre sesiones tiene que pasar al menos un segundo.')
 
         if partidas is None and not options['json']:
-            self._una(simulador.simular(semilla, radio))
+            self._una(simulador.simular(semilla, radio, cada))
             return
 
         resumen = simulador.resumir([
-            simulador.simular(s, radio) for s in range(semilla, semilla + (partidas or 1))])
+            simulador.simular(s, radio, cada)
+            for s in range(semilla, semilla + (partidas or 1))])
         if options['json']:
             self.stdout.write(json.dumps(resumen, indent=2, ensure_ascii=False))
         else:
@@ -58,6 +67,15 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 f'  atascada en el anillo {partida.anillo_atascado} con {partida.celdas} celdas '
                 f'a las {partida.segundos / 3600:.2f} h'))
+        if partida.cada is not None:
+            porcentaje = 100 * partida.sesiones_sin_decision / partida.sesiones
+            self.stdout.write(
+                f'  sesiones: {partida.sesiones}, una cada {partida.cada:g} h; '
+                f'sin nada que decidir al llegar, el {porcentaje:.1f} %')
+            self.stdout.write(
+                f'  monedas perdidas: {partida.perdido_silos:.0f} por silos llenos y '
+                f'{partida.perdido_subvencion:.0f} por la subvención llena')
+            return
         porcentaje = 100 * partida.sin_decisiones / partida.segundos if partida.segundos else 0
         self.stdout.write(
             f'  sin decisiones: el {porcentaje:.1f} % del tiempo; '
@@ -75,10 +93,19 @@ class Command(BaseCommand):
         for clave, cifras in resumen['chasis'].items():
             self._fila(f'chasis {clave}', cifras, resumen['partidas'])
 
-        self._cabecera('rato sin decisiones')
-        rato = resumen['sin_decisiones']
-        self._fila('tramo más largo (h)', rato['tramo_mas_largo_horas'], resumen['partidas'])
-        self._fila('% del tiempo', rato['porcentaje_del_tiempo'], resumen['partidas'])
+        if 'sesiones' in resumen:
+            self._cabecera(f'sesiones, una cada {resumen["cada_horas"]:g} h')
+            for nombre, clave in (
+                    ('número', 'numero'),
+                    ('% sin decisiones', 'porcentaje_sin_decisiones'),
+                    ('perdido en silos', 'monedas_perdidas_silos'),
+                    ('perdido en subvención', 'monedas_perdidas_subvencion')):
+                self._fila(nombre, resumen['sesiones'][clave], resumen['partidas'])
+        else:
+            self._cabecera('rato sin decisiones')
+            rato = resumen['sin_decisiones']
+            self._fila('tramo más largo (h)', rato['tramo_mas_largo_horas'], resumen['partidas'])
+            self._fila('% del tiempo', rato['porcentaje_del_tiempo'], resumen['partidas'])
 
         atascadas = resumen['atascadas']
         self.stdout.write(f'\n  partidas atascadas: {atascadas["total"]}')

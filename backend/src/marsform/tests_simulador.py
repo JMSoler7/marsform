@@ -1,9 +1,11 @@
 """El simulador: partidas pequeñas enteras, sin base de datos (`SimpleTestCase`)."""
 import json
+from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 
-from django.core.management import call_command
+from django.conf import settings
+from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
 from . import simulador
@@ -73,6 +75,88 @@ class SinDecisionesTests(SimpleTestCase):
         partida = simulador.Partida(semilla=1, radio=2)
         partida.cartera.money = Decimal('0')
         self.assertEqual(partida.espera_de_decision(), 0)
+
+
+class SesionesTests(SimpleTestCase):
+
+    def test_la_misma_semilla_y_el_mismo_intervalo_dan_el_mismo_resultado(self):
+        self.assertEqual(
+            simulador.simular(semilla=7, radio=4, cada=2),
+            simulador.simular(semilla=7, radio=4, cada=2))
+
+    def test_una_partida_pequena_por_sesiones_se_completa(self):
+        partida = simulador.simular(semilla=1, radio=4, cada=2)
+        self.assertTrue(partida.completada)
+        self.assertEqual(partida.celdas, 9 * 9 - 1)
+        self.assertEqual(sorted(partida.anillos), [1, 2, 3, 4])
+        # La del aterrizaje y una cada dos horas, hasta que cae la última celda.
+        self.assertEqual(partida.sesiones, -(-partida.segundos // 7200))
+
+    def test_con_un_intervalo_largo_se_pierden_monedas_por_silo_lleno(self):
+        partida = simulador.simular(semilla=1, radio=4, cada=8)
+        self.assertGreater(partida.perdido_silos, 0)
+        self.assertGreater(partida.perdido_subvencion, 0)
+
+    def test_entre_sesiones_los_silos_y_la_subvencion_se_quedan_en_su_tope(self):
+        partida = simulador.Partida(semilla=1, radio=2, cada=8)
+        banco = partida._anexionar(1, 1)
+        banco.blueprint, banco.level = partida.planos[simulador.BANCO], 1
+        partida._cambio()
+        monedas = partida.cartera.money
+
+        partida._correr_hasta(partida.now + timedelta(hours=8))
+
+        tope = banco.blueprint.capacity_at(1)
+        self.assertEqual(partida.cartera.money, monedas)
+        self.assertEqual(banco.stored, tope)
+        self.assertEqual(partida.cartera.stipend, settings.GAME_STIPEND_CAP)
+        self.assertEqual(
+            partida.perdido_silos, banco.blueprint.rate_at(1) * 8 * 3600 - tope)
+        partida.cobrar()
+        self.assertEqual(partida.cartera.money, monedas + tope + settings.GAME_STIPEND_CAP)
+
+    @override_settings(GAME_OPERATION_FRONTS=0)
+    def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self):
+        # Sin frentes no se conquista, y sin celdas libres solo cabe subir el taller. Cuando ya no
+        # sube más, esperar no arregla nada.
+        partida = simulador.Partida(semilla=1, radio=2, cada=8)
+        taller = partida.maquinas[0].parcela
+        taller.level = taller.blueprint.max_level
+        partida._cambio()
+
+        resultado = partida.jugar()
+
+        self.assertFalse(resultado.completada)
+        self.assertEqual((resultado.sesiones, resultado.sesiones_sin_decision), (1, 1))
+
+    def test_la_forma_del_json_por_sesiones(self):
+        salida = StringIO()
+        call_command('simular', partidas=2, radio=3, cada=2.0, json=True, stdout=salida)
+        resumen = json.loads(salida.getvalue())
+
+        self.assertEqual(
+            set(resumen),
+            {'radio', 'partidas', 'semillas', 'anillos', 'chasis', 'atascadas', 'cada_horas',
+             'sesiones'})
+        self.assertEqual(resumen['cada_horas'], 2)
+        self.assertEqual(
+            set(resumen['sesiones']),
+            {'numero', 'porcentaje_sin_decisiones', 'monedas_perdidas_silos',
+             'monedas_perdidas_subvencion'})
+        for cifras in resumen['sesiones'].values():
+            self.assertEqual(set(cifras), {'partidas', 'mediana', 'minimo', 'maximo'})
+
+    def test_la_salida_de_texto_por_sesiones(self):
+        for opciones in ({}, {'partidas': 2}):
+            salida = StringIO()
+            call_command('simular', radio=3, cada=2.0, stdout=salida, **opciones)
+            self.assertIn('sesiones', salida.getvalue())
+            self.assertNotIn('rato sin decisiones', salida.getvalue())
+
+    def test_un_intervalo_que_no_avanza_se_rechaza(self):
+        for cada in (0, -1, float('nan'), float('inf')):
+            with self.assertRaises(CommandError):
+                call_command('simular', radio=3, cada=cada, stdout=StringIO())
 
 
 class ResumenTests(SimpleTestCase):

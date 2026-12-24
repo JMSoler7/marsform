@@ -7,13 +7,27 @@ cobrar y guardar, que en el juego hacen las vistas.
 
 ### El jugador
 
-Uno solo, conectado todo el rato, con el orden de decisiones de `runway.py`: sostener el caudal,
-comprar el cuello de botella de la obra, otro banco y conquistar lo más cercano. Obras sueltas, sin
+Hay dos políticas, y las dos deciden lo mismo y en el mismo orden; cambia **cuándo** pueden hacerlo.
+La de siempre está conectada todo el rato, con el orden de decisiones de `runway.py`: sostener el
+caudal, comprar el cuello de botella de la obra, otro banco y conquistar lo más cercano. Obras sueltas, sin
 barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún taller que subir. A cada
 obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas que sobran le sirven
 para tener otro frente, no para acelerar el que ya tiene.
 
-### El rato sin decisiones
+### El jugador por sesiones
+
+Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: cobra los silos
+y la subvención, compra, abre obras y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
+—terminan las construcciones, avanzan las conquistas y el botín entra solo, como en el juego—, pero
+no se decide ni se cobra nada: los silos y la subvención se llenan hasta su tope y **lo que ya no
+cabe se cuenta como perdido**. Cada banco produce desde que termina su obra (con el margen de un
+paso del reloj). En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
+había nada que decidir al llegar, ya cobrado.
+
+La partida se atasca si en una sesión no empieza nada, no queda nada en marcha y esperar no lo
+arregla: ahorrar de una sesión a otra no es estar atascado.
+
+### El rato sin decisiones (jugador conectado)
 
 El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, mirado con las
 reglas del motor y no con lo que decide el jugador simulado: un almacén que nunca compraría también
@@ -27,7 +41,7 @@ da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` seg
   mandan a un frente que ya está en marcha.
 
 Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es aquí pasar el saldo a
-la cartera.
+la cartera. El jugador conectado cobra a cada paso del reloj.
 """
 
 from collections import Counter
@@ -137,6 +151,14 @@ class Resultado:
     # El rato sin decisiones: en total, y su tramo seguido más largo.
     sin_decisiones: int = 0
     tramo_sin_decisiones: int = 0
+    # Solo con el jugador por sesiones: cada cuántas horas vuelve (`None` si está conectado todo el
+    # rato), cuántas sesiones ha habido, en cuántas no había nada que decidir y las monedas que no
+    # cupieron en los silos y en la subvención.
+    cada: float = None
+    sesiones: int = 0
+    sesiones_sin_decision: int = 0
+    perdido_silos: float = 0
+    perdido_subvencion: float = 0
 
     @property
     def anillo_atascado(self):
@@ -171,7 +193,10 @@ class Silencios:
 class Partida:
     """La colonia simulada."""
 
-    def __init__(self, semilla, radio):
+    def __init__(self, semilla, radio, cada=None):
+        self.cada = cada
+        self.perdido_silos = ZERO
+        self.perdido_subvencion = ZERO
         self.semilla = semilla
         self.radio = radio
         self.now = INICIO
@@ -195,7 +220,7 @@ class Partida:
         # Las celdas libres que tocan la colonia.
         self.frontera = set()
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
-        self.resultado = Resultado(semilla, radio)
+        self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
         # Lo que aporta al margen un edificio de cada tipo y nivel.
         self._aportes = {}
@@ -407,8 +432,11 @@ class Partida:
         return por_subir and self._levantar(self.planos[BANCO])
 
     def comprar(self):
+        """Comprar todo lo que la política quiera. Devuelve cuántas compras han sido."""
+        compras = 0
         while self._comprar_una():
-            pass
+            compras += 1
+        return compras
 
     def _abrir(self, x, y):
         """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
@@ -458,12 +486,17 @@ class Partida:
         if coste is None:
             return None
         falta = coste - self.cartera.money
-        caudal = settings.GAME_STIPEND_RATE + sum(
-            (p.blueprint.rate_at(p.level) for p in self.activas()
-             if p.blueprint.produces == economia.MONEY), ZERO)
+        caudal = self._caudal_de_monedas()
         if caudal <= ZERO:
             return None
         return int((falta / caudal).to_integral_value(rounding=ROUND_UP))
+
+    def _bancos(self):
+        return [p for p in self.activas() if p.blueprint.produces == economia.MONEY]
+
+    def _caudal_de_monedas(self):
+        return settings.GAME_STIPEND_RATE + sum(
+            (p.blueprint.rate_at(p.level) for p in self._bancos()), ZERO)
 
     def _puede_abrir(self):
         libres = {m.soldier_type.role for m in self.maquinas if m.busy_count < m.slots}
@@ -569,22 +602,55 @@ class Partida:
             for indice in reversed(sobran):
                 frente.maquinas.pop(indice).busy_count -= 1
 
+        if self.cada is None:
+            self._caja_conectado()
+        else:
+            self._caja_ausente(segundos)
+
+    def _producir(self, parcelas):
+        economia.advance(
+            self.cartera, parcelas, self.now,
+            stipend_rate=settings.GAME_STIPEND_RATE, stipend_cap=settings.GAME_STIPEND_CAP)
+
+    def _caja_conectado(self):
+        """El jugador está delante: lo producido va a la cartera a cada paso."""
         # Los bancos son todos iguales (nivel 1, sin almacén) y se vacían antes de llenarse: basta
         # con pedirle a la economía lo que da uno y multiplicar.
-        bancos = [p for p in self.activas() if p.blueprint.produces == economia.MONEY]
-        economia.advance(
-            self.cartera, bancos[:1], self.now,
-            stipend_rate=settings.GAME_STIPEND_RATE, stipend_cap=settings.GAME_STIPEND_CAP)
+        bancos = self._bancos()
+        self._producir(bancos[:1])
         if bancos:
             self.cartera.money += bancos[0].stored * len(bancos)
             bancos[0].stored = ZERO
         self.cartera.money += self.cartera.stipend
         self.cartera.stipend = ZERO
 
-    def jugar(self):
-        """Jugar hasta tomar todas las celdas, o hasta que no quede nada que hacer."""
-        total = (2 * self.radio + 1) ** 2 - 1
-        while len(self.parcelas) < total:
+    def _caja_ausente(self, segundos):
+        """Nadie cobra: cada silo y la subvención se llenan hasta su tope, y el resto se pierde."""
+        bancos = self._bancos()
+        # Lo único que cambia lo que cabe en un silo es tener un almacén al lado.
+        almacenes = [p for p in self.activas() if p.blueprint.key == support.STORE]
+        for banco in bancos:
+            llegaria = banco.stored + banco.blueprint.rate_at(banco.level) * segundos
+            self.perdido_silos += max(ZERO, llegaria - economia.silo_capacity(banco, almacenes))
+        llegaria = self.cartera.stipend + settings.GAME_STIPEND_RATE * segundos
+        self.perdido_subvencion += max(ZERO, llegaria - settings.GAME_STIPEND_CAP)
+        self._producir(bancos + almacenes)
+
+    def cobrar(self):
+        """Pasar a la cartera los silos y la subvención."""
+        for banco in self._bancos():
+            self.cartera.money += banco.stored
+            banco.stored = ZERO
+        self.cartera.money += self.cartera.stipend
+        self.cartera.stipend = ZERO
+
+    # ── las dos políticas ─────────────────────────────────────────────────
+
+    def _entera(self):
+        return len(self.parcelas) == (2 * self.radio + 1) ** 2 - 1
+
+    def _jugar_conectado(self):
+        while not self._entera():
             # Se mira antes de que el jugador gaste: si algo se podía, el tramo se corta.
             if self.espera_de_decision() == 0:
                 self.silencios.decision()
@@ -596,20 +662,64 @@ class Partida:
             self.silencios.pasa(segundos, self.espera_de_decision())
             self.avanzar(segundos)
 
+    def _jugar_por_sesiones(self):
+        intervalo = timedelta(seconds=round(self.cada * 3600))
+        sesion = self.now
+        while not self._entera():
+            self.cobrar()
+            self.resultado.sesiones += 1
+            if self.espera_de_decision() != 0:
+                self.resultado.sesiones_sin_decision += 1
+            compras = self.comprar()
+            self.abrir_obras()
+            if not compras and self.paso() is None and self._esperar_no_sirve():
+                break
+            sesion += intervalo
+            self._correr_hasta(sesion)
+
+    def _correr_hasta(self, hora):
+        """Dejar correr el reloj sin jugador, hasta `hora` o hasta que el mapa quede entero."""
+        while self.now < hora and not self._entera():
+            queda = int((hora - self.now).total_seconds())
+            paso = self.paso()
+            self.avanzar(queda if paso is None else min(paso, queda))
+
+    def _esperar_no_sirve(self):
+        """Sin nada en marcha, si por más sesiones que pasen no se va a poder empezar nada."""
+        if self.espera_de_decision() is None or self._caudal_de_monedas() <= ZERO:
+            return True
+        # Con dinero para pagar cualquier precio, tener más no cambia lo que hace el jugador.
+        precios = [p.cost_at(0) for p in self.planos.values()]
+        precios += [p.blueprint.cost_at(p.level) for p in self.activas()]
+        return self.cartera.money >= max(
+            Decimal(precio.get(economia.MONEY, 0)) for precio in precios)
+
+    def jugar(self):
+        """Jugar hasta tomar todas las celdas, o hasta que no quede nada que hacer."""
+        if self.cada is None:
+            self._jugar_conectado()
+        else:
+            self._jugar_por_sesiones()
+
         resultado = self.resultado
         resultado.celdas = len(self.parcelas)
-        resultado.completada = resultado.celdas == total
+        resultado.completada = self._entera()
         resultado.segundos = self._segundos()
         resultado.sin_decisiones = self.silencios.total
         resultado.tramo_sin_decisiones = self.silencios.mas_largo
+        resultado.perdido_silos = round(float(self.perdido_silos), 2)
+        resultado.perdido_subvencion = round(float(self.perdido_subvencion), 2)
         for parcela in sorted(self.activas(), key=lambda p: (p.blueprint.key, p.level)):
             resultado.edificios.setdefault(parcela.blueprint.key, []).append(parcela.level)
         return resultado
 
 
-def simular(semilla, radio):
-    """Una partida entera. La misma semilla y el mismo radio dan el mismo resultado."""
-    return Partida(semilla, radio).jugar()
+def simular(semilla, radio, cada=None):
+    """Una partida entera. Con los mismos argumentos, el mismo resultado.
+
+    `cada` son las horas entre sesiones; sin él, el jugador está conectado todo el rato.
+    """
+    return Partida(semilla, radio, cada).jugar()
 
 
 # ── muchas partidas ───────────────────────────────────────────────────────
@@ -627,7 +737,10 @@ def _cifras(valores):
 
 
 def resumir(resultados):
-    """El resumen de varias partidas del mismo radio, listo para pasarlo a JSON.
+    """El resumen de varias partidas del mismo radio y la misma política, listo para pasarlo a JSON.
+
+    Por sesiones, `sin_decisiones` (que mide tiempo conectado) deja sitio a `cada_horas` y
+    `sesiones`.
 
     Los tiempos van en horas. Cada hito resume solo las partidas que llegaron a él (`partidas`).
     """
@@ -640,7 +753,7 @@ def resumir(resultados):
     ]
     atascadas = [r for r in resultados if not r.completada]
     por_anillo = Counter(r.anillo_atascado for r in atascadas)
-    return {
+    resumen = {
         'radio': radio,
         'partidas': len(resultados),
         'semillas': [r.semilla for r in resultados],
@@ -665,3 +778,14 @@ def resumir(resultados):
             'semillas': [r.semilla for r in atascadas],
         },
     }
+    if resultados[0].cada is not None:
+        del resumen['sin_decisiones']
+        resumen['cada_horas'] = resultados[0].cada
+        resumen['sesiones'] = {
+            'numero': _cifras([r.sesiones for r in resultados]),
+            'porcentaje_sin_decisiones': _cifras(
+                [100 * r.sesiones_sin_decision / r.sesiones for r in resultados]),
+            'monedas_perdidas_silos': _cifras([r.perdido_silos for r in resultados]),
+            'monedas_perdidas_subvencion': _cifras([r.perdido_subvencion for r in resultados]),
+        }
+    return resumen
