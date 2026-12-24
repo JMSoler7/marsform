@@ -79,6 +79,10 @@ class Command(BaseCommand):
             else:
                 cantidades = 'sin llegar'
             self.stdout.write(f'  {f"reservas a las {horas} h":<22} {cantidades}')
+        self.stdout.write(
+            f'  explorador: {partida.exploraciones} salidas, '
+            f'{partida.segundos_reconociendo / 3600:.2f} h fuera; '
+            f'{partida.segundos_solo_explorando / 3600:.2f} h sin ninguna obra abierta')
         if partida.cada is not None:
             porcentaje = 100 * partida.sesiones_sin_decision / partida.sesiones
             self.stdout.write(
@@ -117,6 +121,12 @@ class Command(BaseCommand):
         for horas, clases in resumen['reservas'].items():
             for clase, cifras in clases.items():
                 self._fila(f'{clase} a las {horas} h', cifras, resumen['partidas'])
+
+        self._cabecera('reconocer')
+        for nombre, clave in (
+                ('salidas', 'salidas'), ('horas de explorador', 'horas'),
+                ('horas sin obra abierta', 'horas_solo_explorando')):
+            self._fila(nombre, resumen['reconocer'][clave], resumen['partidas'])
 
         if 'sesiones' in resumen:
             self._cabecera(f'sesiones, una cada {resumen["cada_horas"]:g} h')

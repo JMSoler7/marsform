@@ -4,6 +4,8 @@ import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import Yacimiento from './Yacimiento'
+import ScoutPanel from './ScoutPanel'
+import { inFog, knownCells } from '../game/scouting'
 import { liveHarvest, liveStipend, liveMoney, livePending } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
@@ -21,7 +23,7 @@ export default function ParcelPanel({
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
-  onAttach,
+  onAttach, onScout,
 }) {
   useTicker(500)
 
@@ -47,6 +49,16 @@ export default function ParcelPanel({
     return (
       <OriginPanel
         origin={origin} config={config} player={player} busy={busy} onClaim={onClaim}
+      />
+    )
+  }
+
+  const known = knownCells(player)
+  if (inFog(known, selected.x, selected.y)) {
+    return (
+      <ScoutPanel
+        selected={selected} known={known} parcels={colony} player={player} config={config}
+        busy={busy} onScout={onScout}
       />
     )
   }

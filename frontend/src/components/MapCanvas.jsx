@@ -22,6 +22,7 @@ import {
 
 import { drawFog, drawVignette } from '../render/fog'
 import { paintBeyond } from '../render/sector'
+import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
 import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
 import {
   GLOW, aimLine, aimRange, areaOutline, cellGlow, dropIndicator, floatingText, queueMark,
@@ -153,19 +154,21 @@ export default function MapCanvas({
   // memo aparte: una torre no insinúa, ve, así que su radio entra igual en la capa cercana y en
   // la lejana y no hay nada que compartir entre las dos.
   const watchSight = Number(config?.support?.watchtower_sight ?? 0)
+  // Con la niebla del servidor se ve lo reconocido y nada más: ni vigías ni bruma que insinúe.
+  const known = useMemo(() => knownCells(player), [player?.niebla])
   const seen = useMemo(() => (
-    owned.size > 0
+    known ?? (owned.size > 0
       ? watchtowerVision(parcels, username, watchSight, seenCells(owned, SIGHT))
-      : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT)
-  ), [owned, origin.x, origin.y, parcels, username, watchSight])
+      : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT))
+  ), [known, owned, origin.x, origin.y, parcels, username, watchSight])
   // Un solo anillo más, no dos: con un margen ancho la bruma cercana cubría toda la
   // pantalla a media opacidad y lavaba el mapa entero en vez de leerse como tormenta. La
   // caída tiene que ser corta - visible, insinuado, opaco - en tres celdas.
   const seenWide = useMemo(() => (
-    owned.size > 0
+    known ?? (owned.size > 0
       ? watchtowerVision(parcels, username, watchSight + 1, seenCells(owned, SIGHT + 1))
-      : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT + 1)
-  ), [owned, origin.x, origin.y, parcels, username, watchSight])
+      : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT + 1))
+  ), [known, owned, origin.x, origin.y, parcels, username, watchSight])
 
   const isOrigin = useCallback(
     (x, y) => x === origin.x && y === origin.y, [origin.x, origin.y],
@@ -396,7 +399,7 @@ export default function MapCanvas({
 
   scene.current = {
     parcels, username, player, config, selected, floatingTexts, origin,
-    owned, enclosed, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
+    owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     heat,
     spotlight,
     marks,
@@ -735,6 +738,7 @@ export default function MapCanvas({
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         if (s.isOrigin(x, y) || s.parcels.get(cellKey(x, y))?.owner) continue
+        if (inFog(s.known, x, y)) continue
         const cache = cacheKey(x, y, s.config, seed)
         if (!cache) continue
         const role = WORKSHOP_ROLE[cache]
@@ -1196,7 +1200,8 @@ export default function MapCanvas({
      * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
      * edificio de 2×2 se marcara con una elipse descolgada en su esquina.
      */
-    if (s.selected && s.isVisible(s.selected.x, s.selected.y)) {
+    if (s.selected && (s.isVisible(s.selected.x, s.selected.y)
+      || inFog(s.known, s.selected.x, s.selected.y))) {
       selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
     }
 
@@ -1230,6 +1235,15 @@ export default function MapCanvas({
     // En reposo no se dibuja nada de esto. El mapa es paisaje.
     ctx.save()
     ctx.translate(offsetX, offsetY)
+
+    // Los exploradores que están fuera, y dónde se puede mandar otro.
+    ;(s.player?.niebla?.exploradores ?? []).forEach((trip) => {
+      queueMark(ctx, trip.x, trip.y, tile, '?')
+    })
+    if (s.hover && !s.relocating && canScout(s.known, s.hover.x, s.hover.y)
+      && !scoutAt(s.player, s.hover.x, s.hover.y)) {
+      targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
+    }
 
     /*
      * Aquí se marcaban **todas** las casillas propias vacías con una elipse de tiza mientras el
@@ -1582,7 +1596,9 @@ export default function MapCanvas({
       return
     }
     if (drag.current.moved) return
-    if (!isVisible(cell.x, cell.y)) return
+    // De la niebla solo se pulsa lo que se puede reconocer o a donde ya va un explorador.
+    if (!isVisible(cell.x, cell.y) && !canScout(known, cell.x, cell.y)
+      && !scoutAt(player, cell.x, cell.y)) return
     // Fuera del sector no hay celda que seleccionar. El servidor también lo rechaza, pero abrir
     // un panel para que conteste «ahí no hay nada» sería enseñar un error que se podía evitar.
     if (!inWorld(cell.x, cell.y, config, origin)) return

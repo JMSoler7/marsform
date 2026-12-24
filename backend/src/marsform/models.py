@@ -275,10 +275,13 @@ class Player(models.Model):
         """
         if not self.con_niebla:
             return lambda x, y: False
-        reconocidas = set(
-            self.cells.filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
+        reconocidas = self.reconocidas()
         return lambda x, y: niebla.en_la_niebla(
             x, y, reconocidas=reconocidas, ajustes=settings)
+
+    def reconocidas(self):
+        """Las celdas reconocidas o conquistadas, como `(x, y)`. Sin las visibles al empezar."""
+        return set(self.cells.filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
 
     def knows(self, blueprint):
         """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
@@ -1146,9 +1149,10 @@ class Soldier(models.Model):
     @property
     def busy_count(self):
         """Cuántas plazas suyas están fuera de casa: una máquina en un frente no puede estar en otro,
-        y eso es justo la decisión que el modelo de la brigada viene a crear.
+        y eso es justo la decisión que el modelo de la brigada viene a crear. Un explorador que no
+        ha vuelto también ocupa la suya.
         """
-        return self.assigned_count
+        return self.assigned_count + self.exploraciones.filter(returned_at__isnull=True).count()
 
     @property
     def deployed(self):
@@ -1377,6 +1381,29 @@ class OperationUnit(models.Model):
 
     def __str__(self):
         return f'{self.soldier} en {self.operation}'
+
+
+class Exploracion(models.Model):
+    """Un explorador mandado a una celda en la niebla. Ver `motor.niebla`.
+
+    Mientras `returned_at` es nulo está fuera y ocupa una plaza de su máquina. La fila se queda
+    después para contarlo en «mientras no estabas», hasta que el jugador la da por vista.
+    """
+
+    player = models.ForeignKey(Player, related_name='exploraciones', on_delete=models.CASCADE)
+    parcel = models.ForeignKey('Parcel', related_name='exploraciones', on_delete=models.CASCADE)
+    soldier = models.ForeignKey(
+        Soldier, null=True, blank=True, related_name='exploraciones', on_delete=models.SET_NULL)
+    started_at = models.DateTimeField()
+    ready_at = models.DateTimeField()
+    returned_at = models.DateTimeField(null=True, blank=True)
+    seen = models.BooleanField(default=False, help_text='Si el jugador ya sabe que ha vuelto')
+
+    class Meta:
+        ordering = ('ready_at', 'id')
+
+    def __str__(self):
+        return f'Explorador en ({self.parcel.x},{self.parcel.y}) de {self.player}'
 
 
 @receiver(models.signals.pre_delete, sender=Player)

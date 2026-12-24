@@ -1,7 +1,7 @@
-"""La niebla (`docs/diseno.md` §13).
+"""La niebla y el explorador (`docs/diseno.md` §13)."""
+from datetime import timedelta
+from types import SimpleNamespace
 
-`GAME_NIEBLA` viene apagada hasta que haya explorador: las pruebas de partida la encienden.
-"""
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
-from .models import Operation, Parcel, Player
+from .models import Exploracion, Operation, Parcel, Player
 from .motor import apertura, niebla
 
 API = '/api/marsform/'
@@ -44,6 +44,54 @@ class MotorTests(SimpleTestCase):
             mirar_celda=mirar_celda, now=timezone.now(), ajustes=settings, en_niebla=True)
 
         self.assertEqual(resultado, apertura.Rechazo(apertura.EN_LA_NIEBLA))
+
+    def reconocer(self, x, y, **cambios):
+        datos = dict(
+            reconocidas=set(), en_camino=set(), colonia={(0, 1)},
+            maquinas=[SimpleNamespace(slots=1, busy_count=0)], now=timezone.now(),
+            ajustes=settings)
+        datos.update(cambios)
+        return niebla.reconocer(x, y, **datos)
+
+    def test_tarda_de_una_a_cuatro_horas_segun_la_distancia_a_la_muralla(self):
+        horas = [
+            niebla.segundos_de_reconocimiento(x, 0, colonia={(0, 1)}, ajustes=settings) / 3600
+            for x in (1, 2, 3, 4, 9)]
+        self.assertEqual(horas, [1, 2, 3, 4, 4])
+        self.assertEqual(
+            niebla.segundos_de_reconocimiento(9, 0, colonia={(8, 0)}, ajustes=settings), 3600)
+
+    def test_el_explorador_va_en_la_maquina_con_mas_plazas_libres(self):
+        llena = SimpleNamespace(slots=2, busy_count=2)
+        justa = SimpleNamespace(slots=1, busy_count=0)
+        holgada = SimpleNamespace(slots=2, busy_count=0)
+        ahora = timezone.now()
+
+        salida = self.reconocer(2, 0, maquinas=[llena, justa, holgada], now=ahora)
+
+        self.assertIs(salida.maquina, holgada)
+        self.assertEqual(salida.vuelve_en, ahora + timedelta(hours=2))
+
+    def test_cuando_no_sale(self):
+        ocupada = SimpleNamespace(slots=1, busy_count=1)
+        for motivo, celda, cambios in (
+                (niebla.YA_CONOCIDA, (1, 0), {}),
+                (niebla.YA_EN_CAMINO, (2, 0), {'en_camino': {(2, 0)}}),
+                (niebla.LEJOS, (5, 0), {}),
+                (niebla.SIN_MAQUINAS, (2, 0), {'maquinas': []}),
+                (niebla.SIN_PLAZA, (2, 0), {'maquinas': [ocupada]})):
+            self.assertEqual(self.reconocer(*celda, **cambios), niebla.Rechazo(motivo))
+
+    def test_el_simulador_mide_las_horas_de_explorador(self):
+        partida = simulador.Partida(semilla=1, radio=4)
+        resultado = partida.jugar()
+
+        self.assertTrue(resultado.completada)
+        self.assertGreater(resultado.exploraciones, 0)
+        # En la simulación siempre se reconoce pegado a la muralla: una hora por salida.
+        self.assertEqual(resultado.segundos_reconociendo, resultado.exploraciones * 3600)
+        resumen = simulador.resumir([resultado])
+        self.assertEqual(resumen['reconocer']['horas']['mediana'], resultado.exploraciones)
 
     def test_el_simulador_reconoce_antes_de_conquistar(self):
         partida = simulador.Partida(semilla=1, radio=4)
@@ -110,6 +158,86 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.player.refresh_from_db()
         self.assertTrue(self.player.niebla()(5, 5))
+
+
+@override_settings(GAME_NIEBLA=True, GAME_NIEBLA_VECINAS=0)
+class ExploradorApiTests(TestCase):
+
+    setUp = ApiTests.setUp
+
+    def mandar(self, x=0, y=2):
+        return self.client.post(API + 'parcels/scout/', {'x': x, 'y': y})
+
+    def jugador(self):
+        response = self.client.get(API + 'player/')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def adelantar(self, delta):
+        for viaje in Exploracion.objects.all():
+            Exploracion.objects.filter(pk=viaje.pk).update(ready_at=viaje.ready_at - delta)
+
+    def plazas_fuera(self):
+        return sum(maquina['out'] for maquina in self.jugador()['soldiers'])
+
+    def test_mientras_dura_la_maquina_esta_ocupada(self):
+        response = self.mandar()
+        self.assertEqual(response.status_code, 201, response.content)
+
+        fuera = response.json()['player']['niebla']['exploradores']
+        self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
+        self.assertAlmostEqual(fuera[0]['left'], 3600, delta=5)
+        self.assertEqual(self.plazas_fuera(), 1)
+        self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])
+
+    def test_sin_plaza_libre_no_se_abre_obra_ni_sale_otro(self):
+        plazas = sum(maquina['slots'] for maquina in self.jugador()['soldiers'])
+        for x in range(plazas):
+            self.assertEqual(self.mandar(x - 1, 2).status_code, 201)
+
+        response = self.mandar(1, 0)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('libre', response.json()['error'])
+        Parcel.objects.create(game=self.player, x=1, y=1, reconocida=True)
+        response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_al_volver_la_celda_queda_reconocida_y_se_cuenta(self):
+        self.mandar()
+        self.adelantar(timedelta(hours=1, seconds=1))
+
+        estado = self.jugador()['niebla']
+
+        self.assertIn([0, 2], estado['conocidas'])
+        self.assertEqual(estado['exploradores'], [])
+        self.assertEqual([(v['x'], v['y']) for v in estado['vueltas']], [(0, 2)])
+        self.assertEqual(self.plazas_fuera(), 0)
+        response = self.client.post(API + 'operations/start/', {'x': 0, 'y': 2})
+        self.assertEqual(response.status_code, 201, response.content)
+
+        response = self.client.post(
+            API + 'parcels/scout/seen/', {'ids': [estado['vueltas'][0]['id']]},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['player']['niebla']['vueltas'], [])
+
+    def test_antes_de_la_hora_sigue_en_la_niebla(self):
+        self.mandar()
+        self.adelantar(timedelta(minutes=59))
+        self.assertTrue(Player.objects.get(pk=self.player.pk).niebla()(0, 2))
+        self.assertEqual(len(self.jugador()['niebla']['exploradores']), 1)
+
+    def test_no_sale_a_donde_no_puede(self):
+        self.mandar()
+        for celda in ((0, 2), (0, 1), (6, 6), (0, 0), (99, 0)):
+            response = self.mandar(*celda)
+            self.assertEqual(response.status_code, 400, (celda, response.content))
+        self.assertEqual(Exploracion.objects.count(), 1)
+
+    def test_reiniciar_olvida_a_los_exploradores(self):
+        self.mandar()
+        self.client.post(API + 'player/reset/')
+        self.assertFalse(Exploracion.objects.exists())
 
 
 class MigracionTests(TransactionTestCase):

@@ -19,6 +19,12 @@ parámetro del planeta, primero los que pide algún umbral pendiente, y los sube
 que piden un umbral los levanta cuando ya está cruzado. Si
 no le llega para uno, no ahorra: sigue con lo demás.
 
+### La niebla
+
+Solo se conquista lo reconocido. Con las plazas que sobran después de abrir obras, el jugador manda
+exploradores hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se
+apuntan las salidas, las horas que suman y el rato sin ninguna obra abierta por estar explorando.
+
 ### Las reservas
 
 Después de terraformar, y con algún banco ya en pie, si la subida de algún taller pide una reserva
@@ -52,7 +58,8 @@ arregla: ahorrar de una sesión a otra no es estar atascado.
 
 ### El rato sin decisiones (jugador conectado)
 
-El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, mirado con las
+El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, ni mandar un
+explorador, mirado con las
 reglas del motor y no con lo que decide el jugador simulado: un almacén que nunca compraría también
 es una decisión. Cancelar y acelerar no cuentan. Como las máquinas solo se liberan cuando el reloj
 da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` segundos tarde.
@@ -98,6 +105,9 @@ TERRAFORMADORES = 1
 #: Los planos de las reservas: el que las saca y el que les sube el techo.
 PERFORADORA = 'perforadora'
 ACOPIO = 'acopio'
+
+#: Cuántas celdas de la frontera reconocidas y sin obra quiere tener el jugador por delante.
+RECONOCIDAS_DE_MARGEN = 4
 
 #: Las horas de partida a las que se apunta lo que hay de cada reserva.
 MARCAS_RESERVAS = (24, 72, 168)
@@ -213,6 +223,11 @@ class Resultado:
     # llenó un almacén por primera vez (`None` si nunca).
     sesiones_almacen_lleno: int = 0
     primer_almacen_lleno: int = None
+    # El explorador: cuántas salidas, lo que suman sus viajes y el rato en el que no había ninguna
+    # obra de conquista abierta mientras había alguno fuera.
+    exploraciones: int = 0
+    segundos_reconociendo: int = 0
+    segundos_solo_explorando: int = 0
 
     @property
     def anillo_atascado(self):
@@ -276,6 +291,8 @@ class Partida:
         self.frontera = set()
         # Las celdas reconocidas o conquistadas. Ver `motor.niebla`.
         self.reconocidas = set()
+        # Los exploradores que están fuera: `(celda, máquina, cuándo vuelve)`.
+        self.exploradores = []
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -586,12 +603,7 @@ class Partida:
         return compras
 
     def _abrir(self, x, y):
-        """Lo que dice el motor si se abre (x, y) ahora. No abre nada, pero antes la reconoce.
-
-        El reconocimiento es inmediato: el explorador y lo que tarda todavía no existen.
-        """
-        if niebla.se_puede_reconocer(x, y, reconocidas=self.reconocidas, ajustes=settings):
-            self.reconocidas.add((x, y))
+        """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
         return apertura.abrir(
             x, y,
             maquinas=self.maquinas,
@@ -621,6 +633,50 @@ class Partida:
                     maquina.busy_count += 1
                 self.frentes.append(Frente(resultado.obra, list(resultado.cuadrilla)))
 
+    # ── el explorador ─────────────────────────────────────────────────────
+
+    def _salida(self, x, y):
+        """Lo que dice el motor si se manda un explorador a (x, y) ahora. No lo manda."""
+        return niebla.reconocer(
+            x, y, reconocidas=self.reconocidas,
+            en_camino={celda for celda, _, _ in self.exploradores},
+            colonia=self.parcelas.keys(), maquinas=self.maquinas, now=self.now, ajustes=settings)
+
+    def _en_la_niebla(self, x, y):
+        return niebla.en_la_niebla(x, y, reconocidas=self.reconocidas, ajustes=settings)
+
+    def explorar(self):
+        """Mandar exploradores con las plazas que sobran después de abrir obras.
+
+        Solo mientras queden menos de `RECONOCIDAS_DE_MARGEN` celdas de la frontera reconocidas, sin
+        obra y con chasis para ellas, contando las que ya están de camino.
+        """
+        abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
+        oficios = {m.soldier_type.role for m in self.maquinas}
+        margen = len(self.exploradores) + sum(
+            1 for celda in self.frontera
+            if celda not in abiertas and not self._en_la_niebla(*celda)
+            and oficios.issuperset(self._pide(*celda)))
+        for x, y in self.objetivos():
+            if margen >= RECONOCIDAS_DE_MARGEN:
+                return
+            salida = self._salida(x, y)
+            if isinstance(salida, niebla.Salida):
+                salida.maquina.busy_count += 1
+                self.exploradores.append(((x, y), salida.maquina, salida.vuelve_en))
+                self.resultado.exploraciones += 1
+                self.resultado.segundos_reconociendo += int(
+                    (salida.vuelve_en - self.now).total_seconds())
+                margen += 1
+
+    def _volver_exploradores(self):
+        for salida in list(self.exploradores):
+            celda, maquina, vuelve_en = salida
+            if vuelve_en <= self.now:
+                self.exploradores.remove(salida)
+                maquina.busy_count -= 1
+                self.reconocidas.add(celda)
+
     # ── lo que el jugador puede decidir ───────────────────────────────────
 
     def espera_de_decision(self):
@@ -639,7 +695,7 @@ class Partida:
                 return 0
             if espera is not None:
                 esperas.append(espera)
-        if self._puede_abrir():
+        if self._puede_abrir() or self._puede_explorar():
             return 0
         return min(esperas, default=None)
 
@@ -676,6 +732,9 @@ class Partida:
             isinstance(self._abrir(x, y), apertura.Apertura)
             for x, y in self.frontera
             if (x, y) not in abiertas and libres.issuperset(self._pide(x, y)))
+
+    def _puede_explorar(self):
+        return any(isinstance(self._salida(x, y), niebla.Salida) for x, y in self.frontera)
 
     def _pide(self, x, y):
         if (x, y) not in self._oficios:
@@ -742,6 +801,7 @@ class Partida:
     def paso(self):
         """Cuántos segundos faltan para lo siguiente que pasa, o `None` si no va a pasar nada."""
         esperas = [construccion.segundos_restantes(p, self.now) for p in self.obras()]
+        esperas += [int((vuelve - self.now).total_seconds()) for _, _, vuelve in self.exploradores]
         for frente in self.frentes:
             queda = obra.eta(frente.obra, frente.brigada(), ajustes=settings)
             if queda is not None:
@@ -752,7 +812,10 @@ class Partida:
 
     def avanzar(self, segundos):
         """Poner la colonia al día, en el mismo orden que el juego: obras, conquistas y caja."""
+        if self.exploradores and not self.frentes:
+            self.resultado.segundos_solo_explorando += segundos
         self.now += timedelta(seconds=segundos)
+        self._volver_exploradores()
         # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
         self._avanzar_planeta()
         for parcela in list(self.obras()):
@@ -867,6 +930,7 @@ class Partida:
                 self.silencios.decision()
             self.comprar()
             self.abrir_obras()
+            self.explorar()
             segundos = self.paso()
             if segundos is None:
                 break
@@ -886,6 +950,7 @@ class Partida:
                 self.resultado.sesiones_sin_decision += 1
             compras = self.comprar()
             self.abrir_obras()
+            self.explorar()
             if not compras and self.paso() is None and self._esperar_no_sirve():
                 break
             sesion += intervalo
@@ -1006,6 +1071,12 @@ def resumir(resultados):
                 [r.tramo_sin_decisiones / 3600 for r in resultados]),
             'porcentaje_del_tiempo': _cifras(
                 [100 * r.sin_decisiones / r.segundos if r.segundos else 0 for r in resultados]),
+        },
+        'reconocer': {
+            'salidas': _cifras([r.exploraciones for r in resultados]),
+            'horas': _cifras([r.segundos_reconociendo / 3600 for r in resultados]),
+            'horas_solo_explorando': _cifras(
+                [r.segundos_solo_explorando / 3600 for r in resultados]),
         },
         'atascadas': {
             'total': len(atascadas),

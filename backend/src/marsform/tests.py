@@ -1228,6 +1228,8 @@ class CapacityTests(ColonyTests):
                 self.assertEqual(parcel.stored, Decimal('0'))
 
 
+# Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
+@override_settings(GAME_NIEBLA=False)
 class OperationTests(ColonyTests):
     """La brigada: conquistar como una obra.
 
@@ -3286,6 +3288,8 @@ class ManyFrontsTests(ColonyTests):
                                          cells=[{'x': 0, 'y': 1}] * 200))
 
 
+# Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
+@override_settings(GAME_NIEBLA=False)
 class SweepTests(ColonyTests):
     """El barrido: **una obra masiva** que el juego dibuja solo.
 
