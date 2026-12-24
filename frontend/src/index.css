@@ -740,6 +740,10 @@ button:disabled {
   line-height: 1.45;
 }
 
+.console-planet {
+  flex-shrink: 0;
+}
+
 .console-body {
   flex: 1;
   min-height: 0;

@@ -41,6 +41,8 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      # El planeta a pie, ya exportado: se sirve en /planeta/ (ver frontend/vite-planeta.js).
+      - ./planeta:/planeta:ro
     ports:
       - "5174:5173"
     depends_on:

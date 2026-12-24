@@ -18,6 +18,13 @@ Devuelve **la partida que la cuenta está jugando**. Antes de contestar pone la 
 las demás lecturas: las obras vencidas salen ya terminadas. Una ranura sin aterrizar no tiene celdas
 conquistadas ni máquinas; aterrizar es cosa de la web (`/api/marsform/games/select/`).
 
+## Quién la lee
+
+El visor de `planeta/`, que se exporta con `planeta/scripts/exporta.sh` y se sirve con el juego en
+`/planeta/` (`frontend/vite-planeta.js`). En el navegador usa el token que guarda la consola. Para
+mirarlo sin navegador, `manage.py volcar_planeta usuario partida.json` escribe esta misma respuesta en
+un fichero y `planeta/scripts/captura.sh` la pinta.
+
 ## Un ejemplo
 
 Una partida recién creada. De las 1.681 celdas solo se enseñan cuatro (la última, en la niebla,

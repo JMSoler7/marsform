@@ -23,6 +23,10 @@ logs:
 init: up django-init
 	$(COMPOSE) stop
 
+# El visor 3D, a planeta/dist/ (se sirve en /planeta/). Necesita GODOT y sus plantillas web.
+planeta:
+	bash planeta/scripts/exporta.sh
+
 django-migrate:
 	$(DJANGO_ADMIN) migrate
 django-create-superuser:
