@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Terraformación (1): los cuatro parámetros de Marte en el motor y en la partida",
+    "texto": "Cada partida guarda ya la temperatura, la presión, el oxígeno y el agua de su Marte, aunque todavía ningún edificio los cambia.",
+    "pr": 52,
+    "issue": 49,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Motor puro (7): el reparto de máquinas entre obras y el plan de un barrido",
     "texto": "Las reglas para repartir las máquinas entre obras y barridos se pueden probar ahora sin servidor, y el ensayo de un barrido las calcula igual que el barrido real.",
     "pr": 48,
