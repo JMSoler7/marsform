@@ -15,6 +15,9 @@ tarda `HORAS_ENTRE_NAVES` en llegar; al aterrizar bajan como mucho los que caben
 cabe nadie, la nave no deja a nadie. No se guarda nada más que cuántos colonos hay y cuándo llega la
 próxima nave.
 
+Cada `COLONOS_POR_CUADRILLA` colonos llegados forman una cuadrilla de obra más; la tripulación
+inicial no cuenta (ver `support.crews`).
+
 Las cifras (provisionales) están en `catalogo/poblacion.json`.
 """
 
@@ -32,6 +35,7 @@ TRIPULACION_INICIAL = _CIFRAS['tripulacion_inicial']
 PLAZAS_POR_MODULO = _CIFRAS['plazas_por_modulo']
 COLONOS_POR_NAVE = _CIFRAS['colonos_por_nave']
 HORAS_ENTRE_NAVES = _CIFRAS['horas_entre_naves']
+COLONOS_POR_CUADRILLA = _CIFRAS['colonos_por_cuadrilla']
 
 # La clave del plano del módulo de vivienda en `edificios.json`.
 VIVIENDA = 'vivienda'
@@ -70,6 +74,16 @@ def faltas(colonos, *, plazas, comida):
         clave for clave, tope in ((FALTAN_PLAZAS, plazas), (FALTA_COMIDA, comida))
         if tope <= colonos
     ]
+
+
+def cuadrillas(colonos):
+    """Las cuadrillas de obra que ponen los colonos llegados."""
+    return colonos // COLONOS_POR_CUADRILLA
+
+
+def para_otra_cuadrilla(colonos):
+    """Cuántos colonos faltan para la siguiente cuadrilla."""
+    return COLONOS_POR_CUADRILLA - colonos % COLONOS_POR_CUADRILLA
 
 
 class Llegada(NamedTuple):

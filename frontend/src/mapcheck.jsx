@@ -567,6 +567,7 @@ const PLAYER = {
   poblacion: {
     personas: 13, tripulacion: 11, colonos: 2, plazas: 6, plazas_libres: 4,
     plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
+    cuadrillas: 0, para_otra_cuadrilla: 13,
     proxima_nave: null,
     segundos_para_la_nave: params.has('comida') ? 27000 : null,
     faltas: params.has('comida') ? [] : ['comida'],

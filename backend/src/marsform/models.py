@@ -343,11 +343,12 @@ class Player(models.Model):
     def crews(self, parcels=None):
         """Cuántas obras puede llevar a la vez esta colonia.
 
-        Una, más una por grúa. La cuadrilla única es lo que hace que subir un taller y poner un
+        Una, más una por grúa y las que forman los colonos. La cuadrilla única es lo que hace que subir un taller y poner un
         banco compitan por el mismo reloj, y ésa es la tensión que el tiempo de obra viene a crear;
         ver el bloque de la obra en `settings/common.py`.
         """
-        return support.crews(self.active_parcels() if parcels is None else parcels)
+        return support.crews(
+            self.active_parcels() if parcels is None else parcels, self.colonos)
 
     def finish_works(self, now):
         """Cerrar las obras que ya han vencido. Devuelve las parcelas que han cambiado.
