@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Terraformación (3): el simulador mide cuándo llega el agua líquida y se ajusta al día 1 o 2",
+    "texto": "El extractor de gas sube ahora la presión cuatro veces más deprisa, para que el agua líquida pueda llegar en tus primeros dos días en Marte.",
+    "pr": 57,
+    "issue": 51
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Terraformación (2): el calefactor, el extractor de gas y el panel del planeta",
     "texto": "Ya puedes construir calefactores y extractores de gas para calentar Marte y darle presión, y un panel nuevo te dice cuánto falta para que haya agua líquida.",
     "pr": 56,
