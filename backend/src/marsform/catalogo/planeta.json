@@ -11,6 +11,8 @@
     {"key": "aire_denso", "name": "Aire denso", "minimos": {"presion": "18"},
      "efecto": {"duracion_obras": "0.8"}},
     {"key": "primeras_plantas", "name": "Primeras plantas",
-     "minimos": {"temperatura": "-46", "agua": "14"}, "tope_de_etapa": 4}
+     "minimos": {"temperatura": "-46", "agua": "14"}, "tope_de_etapa": 4},
+    {"key": "aire_respirable", "name": "Aire respirable",
+     "minimos": {"oxigeno": "40", "presion": "90"}, "sale_de_la_muralla": true}
   ]
 }

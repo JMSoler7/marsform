@@ -49,6 +49,12 @@ del planeta que deje llegar a la etapa verde no hay comida y no llega nadie.
 Avanza con las reglas de `motor/planeta.py`, y cada umbral cruzado es un hito (con el margen de un
 paso del reloj). Cuando ya están cruzados todos se deja de contar, que con la colonia grande es caro.
 
+### Cuánto dura
+
+La partida acaba al tomar todo el mapa, o cuando no queda nada que hacer. Los hitos del planeta se
+cuentan en semanas, así que con `dias` no acaba antes de ese día: el reloj sigue, el planeta sube con
+lo que haya en pie y el jugador sigue haciendo lo que pueda.
+
 ### El jugador por sesiones
 
 Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: cobra los silos
@@ -274,8 +280,9 @@ class Silencios:
 class Partida:
     """La colonia simulada."""
 
-    def __init__(self, semilla, radio, cada=None):
+    def __init__(self, semilla, radio, cada=None, dias=None):
         self.cada = cada
+        self.hasta = None if dias is None else INICIO + timedelta(days=dias)
         self.perdido_silos = ZERO
         self.perdido_subvencion = ZERO
         self.semilla = semilla
@@ -1000,8 +1007,15 @@ class Partida:
     def _entera(self):
         return len(self.parcelas) == (2 * self.radio + 1) ** 2 - 1
 
+    def _por_delante(self):
+        """Si todavía no ha llegado el día hasta el que hay que jugar."""
+        return self.hasta is not None and self.now < self.hasta
+
+    def _sigue(self):
+        return not self._entera() or self._por_delante()
+
     def _jugar_conectado(self):
-        while not self._entera():
+        while self._sigue():
             # Se mira antes de que el jugador gaste: si algo se podía, el tramo se corta.
             if self.espera_de_decision() == 0:
                 self.silencios.decision()
@@ -1010,14 +1024,16 @@ class Partida:
             self.explorar()
             segundos = self.paso()
             if segundos is None:
-                break
+                if not self._por_delante():
+                    break
+                segundos = PASO_MAXIMO
             self.silencios.pasa(segundos, self.espera_de_decision())
             self.avanzar(segundos)
 
     def _jugar_por_sesiones(self):
         intervalo = timedelta(seconds=round(self.cada * 3600))
         sesion = self.now
-        while not self._entera():
+        while self._sigue():
             self.cobrar()
             self.resultado.sesiones += 1
             # Antes de comprar, que es lo que vacía los almacenes.
@@ -1028,14 +1044,15 @@ class Partida:
             compras = self.comprar()
             self.abrir_obras()
             self.explorar()
-            if not compras and self.paso() is None and self._esperar_no_sirve():
+            if (not compras and not self._por_delante() and self.paso() is None
+                    and self._esperar_no_sirve()):
                 break
             sesion += intervalo
             self._correr_hasta(sesion)
 
     def _correr_hasta(self, hora):
-        """Dejar correr el reloj sin jugador, hasta `hora` o hasta que el mapa quede entero."""
-        while self.now < hora and not self._entera():
+        """Dejar correr el reloj sin jugador, hasta `hora` o hasta que la partida acabe."""
+        while self.now < hora and self._sigue():
             queda = int((hora - self.now).total_seconds())
             # Nunca más de un paso, aunque no haya nada en marcha: el planeta sigue subiendo y el
             # umbral se apunta al final del paso en que se cruza.
@@ -1077,12 +1094,13 @@ class Partida:
         return resultado
 
 
-def simular(semilla, radio, cada=None):
+def simular(semilla, radio, cada=None, dias=None):
     """Una partida entera. Con los mismos argumentos, el mismo resultado.
 
-    `cada` son las horas entre sesiones; sin él, el jugador está conectado todo el rato.
+    `cada` son las horas entre sesiones; sin él, el jugador está conectado todo el rato. Con `dias`,
+    la partida no acaba antes de ese día.
     """
-    return Partida(semilla, radio, cada).jugar()
+    return Partida(semilla, radio, cada, dias).jugar()
 
 
 # ── muchas partidas ───────────────────────────────────────────────────────

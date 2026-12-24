@@ -8,6 +8,7 @@ import DebugSkip from '../components/DebugSkip'
 import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import ColonyReport, { useColonyReport } from '../components/ColonyReport'
+import WallNotice from '../components/WallNotice'
 import { useColonyNews, useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -967,6 +968,13 @@ export default function GamePage() {
 
       {/* El parte de la colonia. Espera también al anuncio de chasis: una ventana cada vez. */}
       <ColonyReport report={discovery ? null : colonyReport.report} onClose={colonyReport.close} />
+
+      {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
+      <WallNotice
+        planet={player?.planeta}
+        seed={player?.map_seed}
+        waiting={Boolean(discovery || colonyReport.report)}
+      />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
           de la capa del HUD por lo mismo que el cartel de hallazgo — no es un panel, es una capa

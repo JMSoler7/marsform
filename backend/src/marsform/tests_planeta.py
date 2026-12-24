@@ -134,6 +134,18 @@ class MotorDelPlanetaTests(SimpleTestCase):
             [umbral['key'] for umbral in planeta.cruzados(ambos)], ['primeras_plantas'])
         self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(ambos)), 4)
 
+    def test_el_aire_respirable_pide_oxigeno_y_presion(self):
+        minimos = next(
+            u['minimos'] for u in planeta.CATALOGO['umbrales'] if u['key'] == 'aire_respirable')
+        self.assertEqual(set(minimos), {'oxigeno', 'presion'})
+
+        def respirable(**valores):
+            return 'aire_respirable' in [u['key'] for u in planeta.cruzados(estado(**valores))]
+
+        self.assertFalse(respirable(oxigeno=minimos['oxigeno']))
+        self.assertFalse(respirable(presion=minimos['presion']))
+        self.assertTrue(respirable(**minimos))
+
     def test_los_umbrales_hablan_de_parametros_que_existen(self):
         self.assertEqual(planeta.PARAMETROS, ('temperatura', 'presion', 'oxigeno', 'agua'))
         for umbral in planeta.CATALOGO['umbrales']:
@@ -247,7 +259,7 @@ class PlanetaDeLaPartidaTests(TestCase):
     def test_la_api_da_el_tope_de_etapa(self):
         planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
         self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
-        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1, 4])
+        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1, 4, 1])
 
         self.placa_que_terraforma(level=1)
         self.retrasar(HORA)

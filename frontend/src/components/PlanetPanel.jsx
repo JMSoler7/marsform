@@ -45,12 +45,14 @@ export default function PlanetPanel({ planet }) {
         {planet.metas.map((goal) => (goal.conseguido ? (
           <p key={goal.key} className="hud-planet-goal is-done">
             ✓ {goal.name}: conseguido
+            {goal.sale_de_la_muralla && <span>Las personas ya pueden salir de la muralla</span>}
             {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
             {shorterWorks(goal) > 0 && <span>Las obras nuevas duran un {shorterWorks(goal)} % menos</span>}
           </p>
         ) : (
           <p key={goal.key} className="hud-planet-goal">
             <b>{goal.name}</b>
+            {goal.sale_de_la_muralla && <span>Con él, las personas podrán salir de la muralla</span>}
             {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
             {shorterWorks(goal) > 0 && <span>Las obras durarán un {shorterWorks(goal)} % menos</span>}
             {Object.entries(goal.minimos).map(([key, minimum]) => {

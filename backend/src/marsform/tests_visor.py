@@ -71,6 +71,7 @@ class VisorTests(TestCase):
             datos['minimos'], {
                 'agua_liquida': {'presion': '6'}, 'aire_denso': {'presion': '18'},
                 'primeras_plantas': {'temperatura': '-46', 'agua': '14'},
+                'aire_respirable': {'oxigeno': '40', 'presion': '90'},
             })
         self.assertEqual(len(datos['celdas']), terrain.world_cells())
 
