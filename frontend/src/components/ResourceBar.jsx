@@ -15,7 +15,7 @@ import ResourceIcon from './ResourceIcon'
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
  * significaría nada. Lo que decide si puedes construir es si te sobra caudal.
  *
- * La comida sale aparte, y solo cuando hay alguna celda verde.
+ * La comida sale aparte, y solo cuando hay alguna celda verde o colonos que la coman.
  *
  * **Y no salen los siete.** La escalera de los componentes tiene seis escalones y una colonia recién
  * aterrizada solo conoce el primero, así que la fila enseña la electricidad y **los componentes que
@@ -71,7 +71,7 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
   const crews = Number(player?.crews ?? 0)
   const busyCrews = Number(player?.crews_busy ?? 0)
 
-  // La comida, que dan las celdas verdes. Sin ninguna, no hay pozo.
+  // La comida, que dan las celdas verdes y comen los colonos. Sin ni una cosa ni otra, no hay pozo.
   const foodGain = Number(player?.comida?.produccion ?? 0)
   const foodDrain = Number(player?.comida?.consumo ?? 0)
   const food = resourceMeta('comida')
@@ -152,7 +152,7 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         {/*
           La comida. No se pulsa como los caudales: no hay edificios que señalar en el mapa.
         */}
-        {foodGain > 0 && (
+        {(foodGain > 0 || foodDrain > 0) && (
           <div
             className={`well res${foodGain < foodDrain ? ' is-missing' : ''}`}
             style={{ '--res': food.color }}

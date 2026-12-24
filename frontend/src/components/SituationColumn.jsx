@@ -1,10 +1,11 @@
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 import PlanetPanel from './PlanetPanel'
+import PopulationPanel from './PopulationPanel'
 
 /**
- * La columna de situación: lo que se acumula mientras no estás — las reservas con su techo — y cómo
- * va el planeta. La fila de arriba se queda con lo que decide si puedes empezar algo ahora.
+ * La columna de situación: lo que se acumula mientras no estás — las reservas con su techo —, la
+ * gente de la colonia y cómo va el planeta. La fila de arriba se queda con lo que decide si puedes empezar algo ahora.
  *
  * Va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se parte.
  *
@@ -58,6 +59,8 @@ export default function SituationColumn({ player, narrow = false, open = false, 
               </span>
             </div>
           ))}
+
+          <PopulationPanel population={player?.poblacion} />
 
           <PlanetPanel planet={player?.planeta} />
         </div>

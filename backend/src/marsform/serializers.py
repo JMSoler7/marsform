@@ -485,15 +485,37 @@ def serialize_stages(player):
 
 
 def serialize_food(player):
-    """La comida: las raciones que dan las celdas verdes y las que se consumen. Ver
-    `motor.poblacion`.
-
-    Es caudal, así que no hay cifra guardada. Nadie la consume todavía.
+    """La comida: las raciones que dan las celdas verdes y las que se comen los colonos. Ver
+    `motor.poblacion`. Es caudal, así que no hay cifra guardada.
     """
     return {
         'produccion': poblacion.comida_producida(player.niveles(), player.tope_de_etapa()),
-        'consumo': 0,
+        'consumo': player.colonos,
         'por_celda_verde': poblacion.RACIONES_POR_CELDA_VERDE,
+    }
+
+
+def serialize_population(player, parcels, food):
+    """Cuánta gente hay, cuántas plazas quedan y la próxima nave o lo que falta para que salga.
+
+    `parcels` son las terminadas y `food`, lo que da `serialize_food`.
+    """
+    beds = poblacion.plazas(len(poblacion.altas(parcels)))
+    return {
+        'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
+        'tripulacion': poblacion.TRIPULACION_INICIAL,
+        'colonos': player.colonos,
+        'plazas': beds,
+        'plazas_libres': max(0, beds - player.colonos),
+        'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
+        'colonos_por_nave': poblacion.COLONOS_POR_NAVE,
+        'horas_entre_naves': poblacion.HORAS_ENTRE_NAVES,
+        'proxima_nave': player.proxima_nave.isoformat() if player.proxima_nave else None,
+        # Los segundos, contados aquí: el reloj del navegador puede no estar en hora.
+        'segundos_para_la_nave': (
+            max(0, int((player.proxima_nave - timezone.now()).total_seconds()))
+            if player.proxima_nave else None),
+        'faltas': poblacion.faltas(player.colonos, plazas=beds, comida=food['produccion']),
     }
 
 
@@ -522,6 +544,7 @@ def serialize_player(player, parcels=None, soldiers=None):
 
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
+    food = serialize_food(player)
 
     return {
         # Los chasis que esta colonia ya sabe montar. El mapa lo usa para **dejar de dibujar**
@@ -536,7 +559,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         'planeta': serialize_planet(world),
         'etapas': serialize_stages(player),
         'reservas': serialize_reserves(world),
-        'comida': serialize_food(player),
+        'comida': food,
+        'poblacion': serialize_population(player, parcels, food),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,

@@ -665,5 +665,27 @@
     "footprint": 1,
     "max_level": 1,
     "order": 107
+  },
+  {
+    "key": "vivienda",
+    "name": "Módulo de vivienda",
+    "icon": "🏗️",
+    "description": "Seis plazas para quien venga de la Tierra. Las naves solo salen si hay plazas libres y comida de celdas verdes. Consume luz.",
+    "kind": "support",
+    "produces": null,
+    "soldier_type": null,
+    "base_build_cost": {"money": "1200"},
+    "base_upgrade_cost": {},
+    "base_upkeep": {"energy": "0.0139"},
+    "base_capacity": "0.00",
+    "base_rate": "0.0000",
+    "level_growth": "1.600",
+    "output_growth": "1.600",
+    "upkeep_growth": null,
+    "unique": false,
+    "build_seconds": 180,
+    "footprint": 1,
+    "max_level": 1,
+    "order": 109
   }
 ]

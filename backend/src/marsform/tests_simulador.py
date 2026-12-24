@@ -137,7 +137,7 @@ class SesionesTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
-             'reservas', 'sesiones', 'reconocer'})
+             'reservas', 'sesiones', 'reconocer', 'poblacion'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['sesiones']),
@@ -281,7 +281,7 @@ class ResumenTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
-             'atascadas', 'reservas', 'reconocer'})
+             'atascadas', 'reservas', 'reconocer', 'poblacion'})
         self.assertEqual(list(resumen['reservas']), ['24', '72', '168'])
         self.assertEqual(list(resumen['reservas']['24']), ['hielo', 'metales', 'minerales'])
         self.assertEqual((resumen['radio'], resumen['partidas']), (3, 3))

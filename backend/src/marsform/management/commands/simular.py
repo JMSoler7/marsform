@@ -79,6 +79,9 @@ class Command(BaseCommand):
             else:
                 cantidades = 'sin llegar'
             self.stdout.write(f'  {f"reservas a las {horas} h":<22} {cantidades}')
+        primero = ('no llega nadie' if partida.primer_colono is None
+                   else f'el primero a las {partida.primer_colono / 3600:.2f} h')
+        self.stdout.write(f'  colonos: {partida.colonos} al final; {primero}')
         self.stdout.write(
             f'  explorador: {partida.exploraciones} salidas, '
             f'{partida.segundos_reconociendo / 3600:.2f} h fuera; '
@@ -121,6 +124,12 @@ class Command(BaseCommand):
         for horas, clases in resumen['reservas'].items():
             for clase, cifras in clases.items():
                 self._fila(f'{clase} a las {horas} h', cifras, resumen['partidas'])
+
+        self._cabecera('población')
+        for nombre, clave in (
+                ('primer colono (h)', 'primer_colono_horas'),
+                ('colonos al final', 'colonos_al_final')):
+            self._fila(nombre, resumen['poblacion'][clave], resumen['partidas'])
 
         self._cabecera('reconocer')
         for nombre, clave in (

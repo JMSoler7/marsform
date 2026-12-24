@@ -24,8 +24,8 @@ from .models import (
     BuildingBlueprint, BuildingKind, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, niebla, obra, parte, planeta, reparto, reservas,
-                    talleres, toma)
+from .motor import (apertura, construccion, niebla, obra, parte, planeta, poblacion, reparto,
+                    reservas, talleres, toma)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -168,6 +168,8 @@ def _tick(player):
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
     _advance_planet(player, now, verdes)
+    # Las naves, igual: antes de cerrar las obras, y desde el último tick, que `player.advance` mueve.
+    _advance_population(player, now, verdes)
     player.finish_works(now)
     # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado captura su
     # celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo las parcelas
@@ -191,6 +193,15 @@ def _finish_explorations(player, now):
         Parcel.objects.filter(pk=trip.parcel_id).update(reconocida=True)
         trip.returned_at = trip.ready_at
         trip.save(update_fields=['returned_at'])
+
+
+def _advance_population(player, now, verdes):
+    """Poner al día los colonos y la próxima nave. No guarda: lo hace quien llama."""
+    after = poblacion.avanzar(
+        player.colonos, player.proxima_nave, player.last_tick_at, now,
+        altas=poblacion.altas(Planeta.parcelas_de(player)),
+        comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
+    player.colonos, player.proxima_nave = after.colonos, after.proxima_nave
 
 
 def _advance_planet(player, now, verdes):
@@ -2480,7 +2491,9 @@ def skip_clock(request):
 
     # El reloj de la colonia: la subvención y los silos.
     player.last_tick_at = player.last_tick_at - jump
-    player.save(update_fields=['last_tick_at'])
+    if player.proxima_nave is not None:
+        player.proxima_nave = player.proxima_nave - jump
+    player.save(update_fields=['last_tick_at', 'proxima_nave'])
 
     # El del planeta.
     world = Planeta.de(player)
@@ -2676,6 +2689,8 @@ def reset_game(request):
     player.stipend = fields.get_field('stipend').default
     player.unlocked = []
     player.xp = 0
+    player.colonos = 0
+    player.proxima_nave = None
     player.last_tick_at = timezone.now()
     player.save()
 
