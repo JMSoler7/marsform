@@ -41,6 +41,7 @@ import { drawYacimiento } from '../render/yacimiento'
 import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
+import { useNarrow } from '../hooks/useNarrow'
 import { LOCKED_COLOUR, cellHeat, colonyPace, heatBand, heatBands } from '../game/heat'
 import { drawWallCell } from '../render/wall'
 
@@ -284,6 +285,45 @@ export default function MapCanvas({
     cam.current.vx = 0
     cam.current.vy = 0
   }, [focus])
+
+  /*
+   * En estrecho la ficha de la celda es una hoja inferior. Si la celda elegida queda debajo (o
+   * detrás de los recursos), el mapa sube o baja lo justo para dejarla en medio del hueco.
+   *
+   * Se vigila el tamaño de la hoja porque crece cuando llega el informe de la celda. En cuanto el
+   * jugador arrastra el mapa, manda él: la hoja ya no lo mueve.
+   */
+  const narrow = useNarrow()
+  const panned = useRef(false)
+  useEffect(() => {
+    panned.current = false
+    const sheet = document.querySelector('.parcel-pop')
+    if (!narrow || !selected || !sheet) return undefined
+    const reveal = () => {
+      if (panned.current) return
+      const c = cam.current
+      const tile = BASE_TILE * c.zoomTarget
+      const cells = scene.current.footprintOf(selected.x, selected.y)
+      const first = Math.min(...cells.map((cell) => cell.y))
+      const height = (Math.max(...cells.map((cell) => cell.y)) + 1 - first) * tile
+      // El contenedor y no el lienzo: en el primer montaje el lienzo aún no tiene su tamaño.
+      const box = containerRef.current.getBoundingClientRect()
+      // El hueco: por debajo de los recursos y del botón de situación, por encima de la hoja.
+      const above = document.querySelector('.situation-head') ?? document.querySelector('.hud-bar')
+      const top = (above ? above.getBoundingClientRect().bottom - box.top : 0) + 6
+      const bottom = sheet.getBoundingClientRect().top - box.top - 6
+      // Se mide contra el destino de la cámara, por si ya va de camino.
+      const at = box.height / 2 + (first - (c.goY ?? c.y)) * tile
+      if (at >= top && at + height <= bottom) return
+      c.goX = c.goX ?? c.x
+      c.goY = first + (box.height / 2 - (top + bottom - height) / 2) / tile
+      c.vx = 0
+      c.vy = 0
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(sheet)
+    return () => observer.disconnect()
+  }, [narrow, selected?.x, selected?.y, focus, size.w, size.h])
 
   // Recentrar cuando cambia el origen que manda la configuración.
   useEffect(() => {
@@ -1518,6 +1558,7 @@ export default function MapCanvas({
     const dy = e.clientY - d.sy
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
       d.moved = true
+      panned.current = true
       // Mover es panear, no levantar: el pulsado se cancela en cuanto la mano se va.
       cancelPress()
     }

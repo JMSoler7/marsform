@@ -371,7 +371,7 @@ function Report({
         // y solo necesita saber *dónde está*, no quién es. Ver `Coach.jsx`.
         <button
           type="button"
-          className="btn btn-go btn-block"
+          className="btn btn-go btn-block pop-principal"
           disabled={busy || short.length > 0}
           onClick={onOpen}
           data-coach="open"

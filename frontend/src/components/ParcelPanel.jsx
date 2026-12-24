@@ -80,6 +80,7 @@ export default function ParcelPanel({
   if (isFree) {
     return (
       <>
+        <p className="card-title">Celda libre ({selected.x}, {selected.y})</p>
         {deposit}
         <OperationPanel
           selected={selected}
@@ -102,8 +103,8 @@ export default function ParcelPanel({
     )
   }
 
-  // Sin coordenadas en ningún sitio: la celda está resaltada en el mapa justo al lado, así
-  // que escribir (x, y) otra vez solo ocupa la línea que podría llevar el edificio.
+  // Sin coordenadas en una celda tuya: está resaltada en el mapa, así que escribir (x, y) otra
+  // vez solo ocupa la línea que podría llevar el edificio.
   return (
     <>
       {deposit}
@@ -658,7 +659,7 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
         </div>
         <button
           type="button"
-          className={`btn btn-block${stipend >= 1 ? ' btn-go' : ''}`}
+          className={`btn btn-block pop-principal${stipend >= 1 ? ' btn-go' : ''}`}
           disabled={busy || stipend < 1}
           onClick={onClaim}
         >
