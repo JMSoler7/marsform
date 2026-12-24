@@ -40,7 +40,8 @@ que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca n
 
 Si las celdas verdes dan comida para alguien más de los que caben en las viviendas, levanta otro
 módulo, después de terraformar y uno cada vez. Las naves siguen las reglas de `motor/poblacion.py`;
-de cada partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Sin ningún umbral
+de cada partida se apunta cuándo llega el primer colono y cuántos hay al acabar.
+Los colonos ponen cuadrillas de obra, y el jugador las usa como las demás. Sin ningún umbral
 del planeta que deje llegar a la etapa verde no hay comida y no llega nadie.
 
 ### El planeta
@@ -465,7 +466,8 @@ class Partida:
         parcela = self._solar_para(plano, clase)
         if parcela is None or construccion.puede_levantar(
                 parcela, plano, activas=self.activas(), obras=self.obras(),
-                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta):
+                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta,
+                colonos=self.colonos):
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen(),
@@ -483,7 +485,8 @@ class Partida:
 
     def _subir(self, parcela, vistos=()):
         """Subir un nivel. Devuelve si se ha empezado algo."""
-        if construccion.puede_subir(parcela, activas=self.activas(), obras=self.obras()):
+        if construccion.puede_subir(
+                parcela, activas=self.activas(), obras=self.obras(), colonos=self.colonos):
             return False
         precio = construccion.precio_de_subir(
             parcela, monedas=self.cartera.money, margen=self.margen(),
@@ -787,7 +790,7 @@ class Partida:
     def _precios_posibles(self):
         """Los precios de lo que se podría levantar o subir teniendo con qué pagarlo."""
         activas, obras = self.activas(), self.obras()
-        if construccion.sin_cuadrilla(activas, obras):
+        if construccion.sin_cuadrilla(activas, obras, self.colonos):
             return []
         # Sin límite de dinero ni de reservas: aquí solo interesa si las demás reglas dejan.
         sobrado = Decimal('Infinity')
@@ -803,7 +806,8 @@ class Partida:
             libre = self._solar_para(plano)
             if libre is None or plano.key == support.GARAGE or construccion.puede_levantar(
                     libre, plano, activas=activas, obras=obras, sabe=self._sabe(plano),
-                    yacimiento=self.yacimiento(libre), estado=self.planeta):
+                    yacimiento=self.yacimiento(libre), estado=self.planeta,
+                    colonos=self.colonos):
                 continue
             precios.append(construccion.precio_de_levantar(
                 plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra))
@@ -811,7 +815,8 @@ class Partida:
         iguales = {
             (p.blueprint.key, p.level): p for p in activas if not construccion.en_marcha(p)}
         for parcela in iguales.values():
-            if not construccion.puede_subir(parcela, activas=activas, obras=obras):
+            if not construccion.puede_subir(
+                    parcela, activas=activas, obras=obras, colonos=self.colonos):
                 precios.append(construccion.precio_de_subir(
                     parcela, monedas=sobrado, margen=self.margen(), existencias=de_sobra))
 
@@ -892,6 +897,9 @@ class Partida:
             self.colonos, self.proxima_nave, antes, self.now,
             altas=poblacion.altas(self.parcelas.values()),
             comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
+        # Una cuadrilla más cambia lo que se puede decidir.
+        if poblacion.cuadrillas(despues.colonos) != poblacion.cuadrillas(self.colonos):
+            self._cambio()
         self.colonos, self.proxima_nave = despues.colonos, despues.proxima_nave
         if despues.llegadas and self.resultado.primer_colono is None:
             self.resultado.primer_colono = int(

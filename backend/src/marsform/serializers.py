@@ -509,6 +509,9 @@ def serialize_population(player, parcels, food):
         'plazas_libres': max(0, beds - player.colonos),
         'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
         'colonos_por_nave': poblacion.COLONOS_POR_NAVE,
+        # Las cuadrillas que pone la gente (ya contadas en `crews`) y lo que falta para otra.
+        'cuadrillas': poblacion.cuadrillas(player.colonos),
+        'para_otra_cuadrilla': poblacion.para_otra_cuadrilla(player.colonos),
         'horas_entre_naves': poblacion.HORAS_ENTRE_NAVES,
         'proxima_nave': player.proxima_nave.isoformat() if player.proxima_nave else None,
         # Los segundos, contados aquí: el reloj del navegador puede no estar en hora.
@@ -582,7 +585,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'pending': str(pending.quantize(Decimal('0.01'))),
         # **Las cuadrillas.** Cuántas obras puede llevar a la vez y cuántas lleva. Es una cifra de
         # estado de la partida, del orden de las monedas: decide lo que se puede empezar ahora.
-        'crews': support.crews(parcels),
+        'crews': support.crews(parcels, player.colonos),
         'crews_busy': len(works),
         'buildings': len(parcels),
         'parcels_owned': owned,

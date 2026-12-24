@@ -32,6 +32,8 @@ from decimal import Decimal
 
 from django.conf import settings
 
+from .motor import poblacion
+
 ZERO = Decimal('0')
 
 # ── quién es quién ───────────────────────────────────────────────────────────
@@ -209,9 +211,11 @@ def _standing(parcels, key):
     ]
 
 
-def crews(parcels):
-    """Cuántas obras puede llevar la colonia a la vez."""
-    return settings.GAME_CREWS + CREW_EACH * len(_standing(parcels, CREW))
+def crews(parcels, colonos):
+    """Cuántas obras puede llevar la colonia a la vez: las de base, las de las grúas y las de los
+    `colonos` llegados."""
+    return (settings.GAME_CREWS + CREW_EACH * len(_standing(parcels, CREW))
+            + poblacion.cuadrillas(colonos))
 
 
 def adjacent(parcels, x, y, key):

@@ -70,6 +70,14 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
   // Las cuadrillas, que son el reloj de la colonia.
   const crews = Number(player?.crews ?? 0)
   const busyCrews = Number(player?.crews_busy ?? 0)
+  // Cuántas ponen los colonos y cuántas personas faltan para otra.
+  const peopleCrews = Number(player?.poblacion?.cuadrillas ?? 0)
+  const missingPeople = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
+  const fromPeople = missingPeople > 0
+    ? ` · ${peopleCrews} ${peopleCrews === 1 ? 'viene' : 'vienen'} de la gente; `
+      + `${missingPeople === 1 ? 'falta 1 persona' : `faltan ${missingPeople} personas`} `
+      + 'para la siguiente'
+    : ''
 
   // La comida, que dan las celdas verdes y comen los colonos. Sin ni una cosa ni otra, no hay pozo.
   const foodGain = Number(player?.comida?.produccion ?? 0)
@@ -175,9 +183,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         {crews > 0 && (
           <div
             className={`well res hud-crews${busyCrews >= crews ? ' is-busy' : ''}`}
-            title={busyCrews >= crews
-              ? 'Todas tus cuadrillas están ocupadas. Una grúa añade otra.'
-              : `${crews - busyCrews} de ${crews} cuadrillas libres`}
+            title={(busyCrews >= crews
+              ? 'Todas tus cuadrillas están ocupadas. Una grúa añade otra'
+              : `${crews - busyCrews} de ${crews} cuadrillas libres`) + fromPeople}
           >
             <Glyph name="build" size={16} />
             <Gauge used={busyCrews} total={crews} spare={crews - busyCrews} />

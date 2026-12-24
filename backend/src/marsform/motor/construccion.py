@@ -13,7 +13,8 @@ vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAM
 * **El plano:** lo que pide `planos.py`, y además `key`, `kind`, `produces`, `unique`, `max_level`
   y los métodos `rate_at`, `upkeep_at` y `cost_at`.
 
-`activas` son las parcelas **terminadas** de la colonia y `obras`, las que tienen una obra en marcha.
+`activas` son las parcelas **terminadas** de la colonia, `obras`, las que tienen una obra en marcha, y
+`colonos`, los que han llegado en las naves (ponen cuadrillas, ver `support.crews`).
 
 Levantar y subir se preguntan en dos pasos, porque entre medias la vista hace cosas suyas (elegir el
 taller de una cochera, buscar el hueco de un edificio grande, cobrar el silo): primero
@@ -167,9 +168,9 @@ def tiene_ya(parcelas, plano):
     )
 
 
-def sin_cuadrilla(activas, obras):
+def sin_cuadrilla(activas, obras, colonos):
     """Si todas las cuadrillas están ocupadas."""
-    return len(obras) >= support.crews(activas)
+    return len(obras) >= support.crews(activas, colonos)
 
 
 def cabe_en(plano, yacimiento):
@@ -191,7 +192,7 @@ def falta_umbral(plano, estado):
 
 
 def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, yacimiento=None,
-                   estado=None):
+                   estado=None, colonos=0):
     """Si en esta parcela se puede levantar este plano, sin mirar todavía el precio.
 
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
@@ -216,7 +217,7 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
         return Rechazo(SIN_UMBRAL, umbral=umbral)
     if plano.unique and tiene_ya([*activas, *obras], plano):
         return Rechazo(YA_HAY_UNO)
-    if not instantanea and sin_cuadrilla(activas, obras):
+    if not instantanea and sin_cuadrilla(activas, obras, colonos):
         return Rechazo(SIN_CUADRILLA)
     # Un taller no se construye: se encuentra. Y lo mismo lo que está enterrado.
     if plano.kind == TALLER_KIND:
@@ -267,7 +268,7 @@ def precio_de_levantar(plano, *, monedas, margen, existencias=None):
     )
 
 
-def puede_subir(parcela, *, activas, obras, instantanea=False):
+def puede_subir(parcela, *, activas, obras, instantanea=False, colonos=0):
     """Si este edificio puede subir de nivel, sin mirar todavía el precio."""
     if parcela.level < 1 or parcela.blueprint_id is None:
         return Rechazo(SIN_CONSTRUCCION)
@@ -275,7 +276,7 @@ def puede_subir(parcela, *, activas, obras, instantanea=False):
         return Rechazo(NIVEL_MAXIMO)
     if en_marcha(parcela):
         return Rechazo(OBRA_EN_MARCHA)
-    if not instantanea and sin_cuadrilla(activas, obras):
+    if not instantanea and sin_cuadrilla(activas, obras, colonos):
         return Rechazo(SIN_CUADRILLA)
     return None
 

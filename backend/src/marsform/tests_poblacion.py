@@ -2,14 +2,16 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import simulador
+from . import simulador, support
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import poblacion
+from .motor import construccion, planos, poblacion
+from .tests_motor import ParcelaDeObra
 from .tests_verde import con_umbral_verde
 
 RACIONES = poblacion.RACIONES_POR_CELDA_VERDE
@@ -198,6 +200,30 @@ class ApiNavesTests(TestCase):
         datos = self.consultar()['poblacion']
         self.assertEqual((datos['colonos'], datos['proxima_nave']), (PLAZAS, None))
 
+    def test_los_colonos_dan_una_cuadrilla_mas_para_construir(self):
+        Player.objects.filter(pk=self.player.pk).update(colonos=15)
+        datos = self.consultar()
+        self.assertEqual(datos['crews'], settings.GAME_CREWS + 1)
+        self.assertEqual(
+            (datos['poblacion']['cuadrillas'], datos['poblacion']['para_otra_cuadrilla']), (1, 15))
+
+        def construir(x, y):
+            return self.client.post(
+                '/api/marsform/parcels/build/', {'x': x, 'y': y, 'blueprint': 'solar'},
+                content_type='application/json', **self.auth)
+
+        # Tantas obras como cuadrillas de base, más la de los colonos; la siguiente, no.
+        Parcel.objects.filter(game=self.player, x__in=(4, 5), y__in=(5, 6)).update(
+            level=0, blueprint=None)
+        Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
+        libres = [(4, 5), (5, 5), (4, 6), (5, 6)]
+        for x, y in libres[:settings.GAME_CREWS + 1]:
+            respuesta = construir(x, y)
+            self.assertEqual(respuesta.status_code, 200, respuesta.json())
+        respuesta = construir(*libres[settings.GAME_CREWS + 1])
+        self.assertEqual(respuesta.status_code, 400, respuesta.json())
+        self.assertEqual(len(self.player.works()), settings.GAME_CREWS + 1)
+
     def test_un_modulo_terminado_en_la_ausencia_cuenta_desde_que_se_termino(self):
         self.consultar()
         self.pasan(30)
@@ -206,6 +232,45 @@ class ApiNavesTests(TestCase):
         datos = self.consultar()['poblacion']
         self.assertEqual(datos['colonos'], NAVE)
         self.assertIsNotNone(datos['proxima_nave'])
+
+
+class CuadrillasDeColonosTests(SimpleTestCase):
+
+    def setUp(self):
+        self.planos = planos.leer()
+
+    def gruas(self, cuantas):
+        return [ParcelaDeObra(x, 0, self.planos[support.CREW], level=1) for x in range(cuantas)]
+
+    def test_una_cuadrilla_por_cada_quince_sumada_a_las_de_las_gruas(self):
+        for gruas in (0, 2):
+            for colonos, extra in ((0, 0), (14, 0), (15, 1), (29, 1), (30, 2)):
+                with self.subTest(gruas=gruas, colonos=colonos):
+                    self.assertEqual(
+                        support.crews(self.gruas(gruas), colonos),
+                        settings.GAME_CREWS + gruas + extra)
+
+    def test_lo_que_falta_para_la_siguiente(self):
+        self.assertEqual(
+            [poblacion.para_otra_cuadrilla(n) for n in (0, 14, 15, 29, 30)], [15, 1, 15, 1, 15])
+
+    def test_el_motor_deja_abrir_la_obra_de_mas_y_rechaza_la_siguiente(self):
+        solar = self.planos['solar']
+        en_pie = ParcelaDeObra(9, 9, solar, level=1)
+        obras = [ParcelaDeObra(x, 1) for x in range(settings.GAME_CREWS)]
+
+        def motivos(colonos):
+            levantar = construccion.puede_levantar(
+                ParcelaDeObra(0, 2), solar, activas=[en_pie], obras=obras, sabe=True,
+                colonos=colonos)
+            subir = construccion.puede_subir(
+                en_pie, activas=[en_pie], obras=obras, colonos=colonos)
+            return [r and r.motivo for r in (levantar, subir)]
+
+        self.assertEqual(motivos(14), [construccion.SIN_CUADRILLA] * 2)
+        self.assertEqual(motivos(15), [None, None])
+        obras.append(ParcelaDeObra(5, 1))
+        self.assertEqual(motivos(15), [construccion.SIN_CUADRILLA] * 2)
 
 
 class SimuladorPoblacionTests(SimpleTestCase):

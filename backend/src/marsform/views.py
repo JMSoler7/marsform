@@ -1899,6 +1899,7 @@ def build_on_parcel(request):
         instantanea=instant,
         yacimiento=terrain.yacimiento(x, y, player.map_seed),
         estado=Planeta.de(player),
+        colonos=player.colonos,
     )
     if rejected:
         return _construction_refused(rejected)
@@ -2314,7 +2315,8 @@ def upgrade_parcel(request):
 
     instant = _instant(request)
     rejected = construccion.puede_subir(
-        parcel, activas=active, obras=player.works(), instantanea=instant)
+        parcel, activas=active, obras=player.works(), instantanea=instant,
+        colonos=player.colonos)
     if rejected:
         return _construction_refused(rejected)
 
