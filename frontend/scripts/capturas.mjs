@@ -38,6 +38,10 @@ const PAGINAS = [
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
+  // La franja de abajo: con cosas que hacer, sin ninguna y con la ficha abierta.
+  { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
+  { nombre: 'ahora-nada', url: 'mapcheck.html?still&ahora=nada&dock=closed&sel=no', lista: marcada },
+  { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&dock=closed', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },

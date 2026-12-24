@@ -8,7 +8,7 @@
  *   ?tab=…    la sección de la consola, en castellano: recursos | piezas | otros | parque | ayuda
  *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
  *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
- *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`)
+ *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
  *   ?mano=k   una ficha cogida: el modo de plantar a clics, con su marca en el catálogo
  *   ?fresh    una colonia recién aterrizada, con una sola parcela
  *   ?big      una colonia grande: el caso malo de rendimiento, con cientos de celdas libres
@@ -16,6 +16,7 @@
  *   ?perf     el contador de fotograma (también con la tecla `p`)
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
+ *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra
  *   ?agua     el panel del planeta con el agua líquida ya conseguida
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
@@ -41,6 +42,7 @@ import { setInstant } from './game/debug'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
+import FranjaAhora from './components/FranjaAhora'
 import { useNarrow } from './hooks/useNarrow'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
@@ -522,8 +524,23 @@ const FOG = (() => {
   }
 })()
 
+// `?ahora`: lo que manda `serialize_now`.
+const NOW = params.get('ahora') === 'nada'
+  ? { opciones: [], proximo: { segundos: 4500, tipo: 'obra', x: 1, y: 1 } }
+  : {
+    opciones: [
+      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
+      { tipo: 'subir', x: 0, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 2, reservas: [] },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, reservas: [] },
+      { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
+      { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
+    ],
+    proximo: null,
+  }
+
 const PLAYER = {
   username: ME,
+  ahora: params.has('ahora') ? NOW : null,
   niebla: params.has('niebla') ? FOG : null,
   // La semilla decide dónde cayó cada máquina perdida. Con la 1, el servidor las pone en
   // (-3,3) cryo · (6,8) mortero · (-12,-6) zumbador: es la comprobación de que las dos mitades
@@ -897,6 +914,7 @@ function Harness() {
   const [selected, setSelected] = React.useState(() => {
     const raw = params.get('sel')
     if (!raw) return { x: 1, y: 1 }
+    if (raw === 'no') return null
     const [x, y] = raw.split(',').map(Number)
     return { x, y }
   })
@@ -1056,6 +1074,10 @@ function Harness() {
     ? suggestedCell(world, shown, CONFIG,
       (x, y) => cellLocked(x, y, CONFIG, shown.map_seed, new Set(['shooter']))) : null)
 
+  const popup = !!selected && opensDetail(cellAction(world.get(key), {
+    username: ME, origin: CONFIG.origin, x: selected.x, y: selected.y,
+  }))
+
   return (
     <div className="game-shell" style={{ '--dock-w': dockOpen ? '348px' : '48px' }}>
       <MapCanvas
@@ -1155,6 +1177,13 @@ function Harness() {
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
           />
+          {marked.length === 0 && !lesson && !(narrow && (popup || dockOpen)) && (
+            <FranjaAhora
+              player={shown}
+              onGo={(option) => { if (option.x != null) setSelected({ x: option.x, y: option.y }) }}
+              beside={popup}
+            />
+          )}
         </div>
 
         <div className="hud-debug-tray">
@@ -1165,9 +1194,7 @@ function Harness() {
         </div>
         {/* La celda elegida, en su popup, igual que en el juego: es donde se mira que la ventana
             se aparte de la consola y que dentro esté todo lo que había en la pestaña. */}
-        {selected && opensDetail(cellAction(world.get(key), {
-          username: ME, origin: CONFIG.origin, x: selected.x, y: selected.y,
-        })) && (
+        {popup && (
           <ParcelPopup
             onClose={() => setSelected(null)}
             selected={selected}

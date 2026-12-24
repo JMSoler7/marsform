@@ -23,6 +23,7 @@ import {
   CELL, cellAction, claimsOnClick, collectsOnClick, harvestsOnClick, opensCatalogue, opensDetail,
 } from '../game/selection'
 import MarkQueue from '../components/MarkQueue'
+import FranjaAhora from '../components/FranjaAhora'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
@@ -857,6 +858,37 @@ export default function GamePage() {
     if (narrow) setDockOpen(false)
   }
 
+  /**
+   * Pulsar una entrada de la franja de abajo: llevar a donde se hace. No es un clic en el mapa, así
+   * que no cobra nada de paso.
+   */
+  const handleGoNow = (option) => {
+    setError(null)
+    setArmed(null)
+    // Un almacén lleno: lo que hay que abrir es el catálogo, en la nave de acopio.
+    if (option.x == null) {
+      const blueprint = blueprints.find((one) => one.key === option.plano)
+      setSection(blueprint ? groupOf(blueprint) : SECTIONS.OTHER)
+      setSelected(null)
+      setDockOpen(true)
+      return
+    }
+    const { x, y } = option
+    const action = cellAction(parcels.get(`${x},${y}`), { username: player.username, origin, x, y })
+    setSelected({ x, y })
+    setFocus({ x, y, at: Date.now() })
+    setBriefing(null)
+    if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
+    if (opensCatalogue(action)) {
+      const blueprint = blueprints.find((one) => one.key === option.plano)
+      setSection(blueprint ? groupOf(blueprint) : buildSection)
+      setDockOpen(true)
+    } else {
+      // La ficha de la celda se abre sola; con la consola abierta taparía la celda recién centrada.
+      setDockOpen(false)
+    }
+  }
+
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args), selected)
 
   /*
@@ -1009,6 +1041,11 @@ export default function GamePage() {
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
           />
+          {/* Qué se puede hacer ahora. Se quita cuando otra cosa necesita ese sitio: el tutorial,
+              la cola de marcadas, el barrido y, en estrecho, la ficha y la consola. */}
+          {!step && marks.length === 0 && !proposal && !(narrow && (popup || dockOpen)) && (
+            <FranjaAhora player={player} onGo={handleGoNow} beside={popup} />
+          )}
         </div>
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
             la capa del HUD, con la consola, porque las dos comparten la columna de la derecha y una

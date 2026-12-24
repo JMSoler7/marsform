@@ -1082,25 +1082,14 @@ def _footprint(player, parcel, side):
     hacia abajo desde la casilla que se pulsa: una convención, y la misma que dibuja el cliente al
     arrastrar la ficha.
 
-    Lo que exige de cada una es lo mismo que de un destino de mudanza —tuya, vacía, sin obra y sin
-    ser el Núcleo— más una condición nueva: **que no sea ya el patio de otro edificio**. Una celda
-    cubierta parece vacía en la base de datos y no lo está.
+    Qué se le exige a cada una está en `motor.construccion.huella`.
     """
-    wanted = [(parcel.x + dx, parcel.y + dy)
-              for dx in range(side) for dy in range(side)
-              if not (dx == 0 and dy == 0)]
-    trouble = NO_ROOM_FOR_FOOTPRINT.format(side=side)
-    query = Q()
-    for cx, cy in wanted:
-        query |= Q(x=cx, y=cy)
-    rows = {(cell.x, cell.y): cell
-            for cell in player.parcels.filter(query).select_related('blueprint')}
-    ground = []
-    for cell in wanted:
-        row = rows.get(cell)
-        if row is None or is_origin(*cell) or row.level >= 1 or row.working or row.covered:
-            raise ValueError(trouble)
-        ground.append(row)
+    around = player.parcels.filter(
+        x__range=(parcel.x, parcel.x + side - 1), y__range=(parcel.y, parcel.y + side - 1),
+    ).select_related('blueprint')
+    ground = construccion.huella(parcel, side, around, tuple(settings.GAME_ORIGIN))
+    if ground is None:
+        raise ValueError(NO_ROOM_FOR_FOOTPRINT.format(side=side))
     return ground
 
 
