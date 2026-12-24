@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Motor puro (5): las obras de construcción y las cifras de los planos",
+    "texto": "Las reglas para construir y mejorar edificios pueden probarse ahora sin servidor ni base de datos.",
+    "pr": 35,
+    "issue": 29,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Motor puro (4): abrir una obra de conquista",
     "texto": "Las reglas para abrir una obra de conquista se pueden probar ahora sin servidor, y en el juego funcionan igual que antes.",
     "pr": 34,
