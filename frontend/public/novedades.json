@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Planeta a pie (3): tus celdas como terreno, y caminar con el autómata",
+    "texto": "Ya puedes bajar al planeta desde la consola y recorrer tu colonia a pie, en 3D, con los ojos de un autómata.",
+    "pr": 96,
+    "issue": 84
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Planeta a pie (2): el proyecto Godot, exportado a web, con capturas sin interfaz",
     "texto": "Se han preparado los primeros archivos para ver el planeta en 3D, todavía sin probar.",
     "pr": 92,
