@@ -31,3 +31,6 @@ ROWS.forEach((castes, row) => {
     ctx.fillText(kind, x, y + 156)
   })
 })
+
+// La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`).
+document.documentElement.dataset.listo = '1'

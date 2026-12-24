@@ -1,0 +1,148 @@
+/**
+ * Las capturas de las páginas de prueba: un PNG por página y tamaño en `frontend/capturas/`.
+ *
+ *   npm --prefix frontend run capturas
+ *
+ * Las páginas de prueba no forman parte de `vite build`, así que aquí se compilan aparte, en una
+ * carpeta temporal, y se sirven con `vite preview`. El `dist` del juego no se toca.
+ *
+ * El navegador no se instala desde aquí: Playwright usa el de `PLAYWRIGHT_BROWSERS_PATH`.
+ *
+ * Quedan fuera `token.html` y `click.html`, que necesitan el backend y un usuario.
+ */
+
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+
+const RAIZ = fileURLToPath(new URL('..', import.meta.url))
+const SALIDA = join(RAIZ, 'capturas')
+const ESPERA_MS = 15000
+
+/**
+ * Qué se fotografía y cómo se sabe que ha terminado de pintar: `lista` corre dentro de la página.
+ * Para mirar otra combinación de la query, basta con añadir una línea con otro `nombre`.
+ */
+const marcada = () => document.documentElement.dataset.listo === '1'
+const PAGINAS = [
+  { nombre: 'mapcheck', url: 'mapcheck.html?still', lista: marcada },
+  { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
+  // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
+  // escriben otra cosa, se agota la espera y sale como error.
+  {
+    nombre: 'probe',
+    url: 'probe.html?on=still%26apertura%26plazas%26sel=2,1&click=.brigade-word.btn-go',
+    lista: () => document.getElementById('out').textContent.includes('pidió:'),
+  },
+  {
+    nombre: 'probe-lift',
+    url: 'probe-lift.html?on=still&hold',
+    lista: () => document.getElementById('out').textContent.includes('en el aire'),
+  },
+]
+
+const TAMANOS = [
+  { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
+  { nombre: 'movil', opciones: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+]
+
+function puertoLibre() {
+  return new Promise((resolve, reject) => {
+    const sonda = createServer()
+    sonda.on('error', reject)
+    sonda.listen(0, '127.0.0.1', () => {
+      const { port } = sonda.address()
+      sonda.close(() => resolve(port))
+    })
+  })
+}
+
+/** Compila las páginas de prueba en `outDir` y las sirve. */
+async function servir(outDir) {
+  // `index.html` entra aunque no se fotografíe: es a lo que `preview` contesta cuando se pide un
+  // sprite que todavía no existe (ver `game/sprites.js`), como pasa en el juego.
+  const entradas = ['index.html', ...PAGINAS.map((p) => p.url.split('?')[0])]
+  await build({
+    root: RAIZ,
+    logLevel: 'warn',
+    build: {
+      outDir,
+      emptyOutDir: true,
+      rollupOptions: { input: entradas.map((fichero) => join(RAIZ, fichero)) },
+    },
+  })
+  return preview({
+    root: RAIZ,
+    logLevel: 'warn',
+    build: { outDir },
+    preview: { host: '127.0.0.1', port: await puertoLibre(), strictPort: true },
+  })
+}
+
+async function capturar(navegador, base, pagina, tamano) {
+  const errores = []
+  const contexto = await navegador.newContext(tamano.opciones)
+  try {
+    const page = await contexto.newPage()
+    // Los eventos de la página incluyen los de sus `iframe`, que es donde juegan las sondas.
+    page.on('console', (m) => { if (m.type() === 'error') errores.push(`consola: ${m.text()}`) })
+    page.on('pageerror', (e) => errores.push(`excepción: ${e.message}`))
+    page.on('requestfailed', (r) => errores.push(`red: ${r.url()} · ${r.failure()?.errorText}`))
+    page.on('response', (r) => { if (r.status() >= 400) errores.push(`red: ${r.url()} · ${r.status()}`) })
+
+    try {
+      await page.goto(new URL(pagina.url, base).href, {
+        waitUntil: 'networkidle', timeout: ESPERA_MS,
+      })
+      await page.waitForFunction(pagina.lista, null, { timeout: ESPERA_MS })
+      // Dos fotogramas para que lo último que ha cambiado llegue a la pantalla.
+      await page.evaluate(() => new Promise((ok) => {
+        requestAnimationFrame(() => requestAnimationFrame(ok))
+      }))
+    } catch (error) {
+      errores.push(`espera: ${error.message.split('\n')[0]}`)
+    }
+
+    // Aunque haya fallado, la captura se guarda: es la mejor pista de qué ha pasado.
+    const fichero = `${pagina.nombre}-${tamano.nombre}.png`
+    await page.screenshot({ path: join(SALIDA, fichero), fullPage: true })
+    return {
+      pagina: pagina.nombre,
+      tamano: tamano.nombre,
+      fichero,
+      ...(errores.length > 0 && { errores }),
+    }
+  } finally {
+    await contexto.close()
+  }
+}
+
+await rm(SALIDA, { recursive: true, force: true })
+await mkdir(SALIDA, { recursive: true })
+const compilado = await mkdtemp(join(tmpdir(), 'marsform-capturas-'))
+let servidor
+let navegador
+try {
+  servidor = await servir(compilado)
+  navegador = await chromium.launch()
+  const base = servidor.resolvedUrls.local[0]
+  const indice = []
+  for (const pagina of PAGINAS) {
+    for (const tamano of TAMANOS) {
+      const entrada = await capturar(navegador, base, pagina, tamano)
+      indice.push(entrada)
+      console.log(`${entrada.errores ? '✗' : '✓'} ${entrada.fichero}`)
+      entrada.errores?.forEach((error) => console.error(`    ${error}`))
+    }
+  }
+  await writeFile(join(SALIDA, 'indice.json'), `${JSON.stringify(indice, null, 2)}\n`)
+  if (indice.some((entrada) => entrada.errores)) process.exitCode = 1
+} finally {
+  await navegador?.close()
+  await new Promise((ok) => (servidor ? servidor.httpServer.close(ok) : ok()))
+  await rm(compilado, { recursive: true, force: true })
+}
