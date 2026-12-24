@@ -40,6 +40,7 @@ import DebugClock from './components/DebugClock'
 import { setInstant } from './game/debug'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
+import ColonyReport from './components/ColonyReport'
 import { useNarrow } from './hooks/useNarrow'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
@@ -1225,8 +1226,23 @@ function Harness() {
         />
       </div>
       <Coach step={lesson} mapRect={hintBox} onAck={() => {}} onDismiss={() => {}} />
+      <ColonyReport report={params.has('parte') ? REPORT : null} onClose={() => {}} />
     </div>
   )
+}
+
+// `?parte` enseña el parte de la colonia, como lo manda `views.get_report`.
+const REPORT = {
+  segundos: 9 * 3600 + 20 * 60,
+  obras: [
+    { x: 0, y: 2, nombre: 'Placa solar', nivel: 2 },
+    { x: 1, y: 1, nombre: 'Banco', nivel: 1 },
+  ],
+  celdas: [{ x: 1, y: 1 }, { x: -1, y: 2 }],
+  reservas: [{ key: 'hielo', name: 'Hielo', unidad: 't', subida: '225' }],
+  planeta: [{ key: 'presion', name: 'Presión', unidad: 'kPa', subida: '0.45' }],
+  llenos: ['Hielo'],
+  cuadrillas_libres: 1,
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Harness />)

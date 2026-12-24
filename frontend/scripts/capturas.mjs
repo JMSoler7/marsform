@@ -34,6 +34,8 @@ const PAGINAS = [
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
   { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
   { nombre: 'niebla-reconocida', url: 'mapcheck.html?still&niebla&dock=closed&sel=-1,-2', lista: marcada },
+  // El parte de la colonia al volver.
+  { nombre: 'parte', url: 'mapcheck.html?still&parte&dock=closed', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.

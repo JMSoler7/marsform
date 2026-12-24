@@ -22,14 +22,14 @@ from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
     BuildingBlueprint, BuildingKind, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
-    Soldier, SoldierType,
+    Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, niebla, obra, planeta, reparto, reservas, talleres,
-                    toma)
+from .motor import (apertura, construccion, niebla, obra, parte, planeta, reparto, reservas,
+                    talleres, toma)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
-    serialize_parcel, serialize_player, serialize_soldier_type,
+    serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
 )
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
@@ -383,6 +383,77 @@ def get_player(request):
             parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
     _, parcels, soldiers = _tick(player)
     return Response(serialize_player(player, parcels, soldiers))
+
+
+def _foto(player, parcels):
+    """La colonia tal como está, para compararla en la próxima visita. Ver `motor.parte`."""
+    world = Planeta.de(player)
+    return parte.foto(
+        celdas=player.cells_held(),
+        edificios=[(p.x, p.y, p.blueprint.key, p.level) for p in parcels],
+        reservas=player.reserves(),
+        planeta={key: getattr(world, key) for key in planeta.PARAMETROS},
+    )
+
+
+def _guardar_foto(player, parcels, now):
+    Visita.objects.update_or_create(
+        partida=player, defaults={'foto': _foto(player, parcels), 'tomada_en': now})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def get_report(request):
+    """**El parte de la colonia**: qué ha cambiado desde la última visita, o nulo.
+
+    No renueva la foto: eso pasa al cerrarlo (`close_report`). Solo la toma si todavía no hay
+    ninguna, así que una partida nueva no enseña un parte.
+    """
+    player = _player_for_update(request.user)
+    now, active, _ = _tick(player)
+    visit = Visita.objects.filter(partida=player).first()
+    if visit is None:
+        if not needs_bootstrap(player):
+            _guardar_foto(player, active, now)
+        return Response({'parte': None})
+
+    seconds = int((now - visit.tomada_en).total_seconds())
+    report = parte.parte(
+        visit.foto, _foto(player, active), segundos=seconds,
+        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, enterrados=terrain.buried_keys())
+    if report is None:
+        return Response({'parte': None})
+
+    names = dict(BuildingBlueprint.objects.values_list('key', 'name'))
+    for work in report['obras']:
+        work['nombre'] = names[work['plano']]
+    report['reservas'] = [
+        {'key': clase['key'], 'name': clase['name'], 'unidad': reservas.CATALOGO['unidad'],
+         'subida': str(report['reservas'][clase['key']])}
+        for clase in terrain.YACIMIENTOS['clases'] if clase['key'] in report['reservas']
+    ]
+    report['planeta'] = [
+        {'key': one['key'], 'name': one['name'], 'unidad': one['unidad'],
+         'subida': str(report['planeta'][one['key']])}
+        for one in planeta.CATALOGO['parametros'] if one['key'] in report['planeta']
+    ]
+    report['segundos'] = seconds
+    report['llenos'] = [
+        one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
+    report['cuadrillas_libres'] = max(0, player.crews(active) - len(player.works()))
+    return Response({'parte': report})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def close_report(request):
+    """El jugador ha cerrado el parte: la foto pasa a ser la de ahora."""
+    player = _player_for_update(request.user)
+    now, active, _ = _tick(player)
+    _guardar_foto(player, active, now)
+    return Response({})
 
 
 @api_view(['GET'])
@@ -742,6 +813,9 @@ def get_config(request):
         # **El sector, y su tamaño.** El cliente lo necesita para dos cosas distintas: para no
         # dibujar mundo donde no hay mundo, y para poder decir «has conquistado 312 de 10.200»,
         # que es la frase que convierte una partida sin final en una campaña.
+        # Cuánto tiene que haber pasado para que haya parte: el cliente lo usa para saber cuándo
+        # volver a pedirlo al recuperar la pestaña.
+        'report_seconds': settings.GAME_PARTE_SEGUNDOS,
         'world': {
             'radius': settings.GAME_WORLD_RADIUS,
             'cells': terrain.world_cells(),
@@ -2413,6 +2487,10 @@ def skip_clock(request):
     world.avanzado_en = world.avanzado_en - jump
     world.save(update_fields=['avanzado_en'])
 
+    # La foto de la última visita, para que el parte vea pasar el mismo tiempo.
+    for visit in Visita.objects.filter(partida=player):
+        Visita.objects.filter(pk=visit.pk).update(tomada_en=visit.tomada_en - jump)
+
     # Las obras de construcción y el bombardeo de las baterías, celda a celda. `conquered_at` no se
     # toca: es historia, no un reloj que cuente nada.
     for parcel in player.parcels.all():
@@ -2588,6 +2666,8 @@ def reset_game(request):
     player.cells.all().delete()
     # El planeta vuelve a sus valores de salida: se borra y se crea de nuevo al leerlo.
     Planeta.objects.filter(partida=player).delete()
+    # Y la foto de la última visita: una partida recién empezada no tiene parte que dar.
+    Visita.objects.filter(partida=player).delete()
 
     # Los valores de salida se leen del modelo, no se copian aquí: son la definición de «cuenta
     # nueva», y dos sitios que dicen con cuánto dinero se empieza acaban discrepando.

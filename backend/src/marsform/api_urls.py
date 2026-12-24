@@ -5,6 +5,9 @@ from . import views
 urlpatterns = [
     path('player/', views.get_player, name='player'),
     path('map/', views.get_map, name='map'),
+    # El parte de la colonia al volver, y darlo por leído. Ver `motor.parte`.
+    path('parte/', views.get_report, name='report'),
+    path('parte/cerrar/', views.close_report, name='report-close'),
     path('config/', views.get_config, name='config'),
     path('blueprints/', views.list_blueprints, name='blueprints'),
     # La escalera de niveles de cada edificación, para la tabla del panel de la parcela. Va
