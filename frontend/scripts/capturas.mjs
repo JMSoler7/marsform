@@ -34,6 +34,10 @@ const PAGINAS = [
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
   { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
   { nombre: 'niebla-reconocida', url: 'mapcheck.html?still&niebla&dock=closed&sel=-1,-2', lista: marcada },
+  // La ficha de la celda: libre encima de la muralla, libre debajo y el Núcleo.
+  { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
+  { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
+  { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&dock=closed', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },

@@ -2454,7 +2454,9 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 /* ── móvil ──────────────────────────────────────────────────────────────────
  * La consola deja siempre fuera sitio para el asa (26 px, más su hueco y los márgenes), y la
- * ventana de la celda ocupa el ancho entero, por encima de la consola.
+ * ficha de la celda es una hoja inferior a todo el ancho, por encima de la consola: arriba quedan
+ * las monedas, las piezas y las cuadrillas, y en medio la celda (ver `MapCanvas`, que aparta el
+ * mapa si la celda cae debajo de la hoja).
  */
 @media (max-width: 700px) {
   :root { --dock-panel: min(348px, calc(100vw - 58px)); }
@@ -2465,8 +2467,18 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   .parcel-pop {
     left: 8px;
     right: 8px;
+    bottom: 8px;
+    top: auto;
     width: auto;
+    max-height: 50dvh;
     z-index: 5;
+  }
+
+  /* El botón principal se queda a la vista aunque la ficha no quepa entera. */
+  .pop-body .pop-principal {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
   }
 }
 
