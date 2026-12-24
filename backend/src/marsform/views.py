@@ -22,6 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
+from .motor import toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -236,7 +237,7 @@ def _recycle(player, operation, freed, now):
 
     Y si nadie la necesita, no se hace nada: queda libre de verdad y el jugador la manda donde quiera.
     Que es la otra mitad de la frase, y la que evita que un barrido secuestre la brigada hasta el
-    final.
+    final. Adónde va cada una lo decide `motor.toma.reciclar`.
 
     Fuera de un barrido no hace nada: una obra suelta no tiene con quién compartir.
     """
@@ -246,23 +247,18 @@ def _recycle(player, operation, freed, now):
                   .exclude(pk=operation.pk).select_related('parcel'))
     if not others:
         return 0
-    # De dentro hacia fuera, como todo reparto de un barrido: las celdas de la muralla desbloquean
-    # a las de detrás. Y las que esperan no cuentan: su trabajo ya está hecho.
-    others.sort(key=lambda other: (other.parcel.ring, other.parcel.x, other.parcel.y))
-    moved = 0
-    for soldier in freed:
-        kind = soldier.soldier_type
-        if kind is None:
-            continue
-        for other in others:
-            if other.waiting:
-                continue
-            if kind.role not in set(other.roles_left()):
-                continue
-            OperationUnit.objects.create(operation=other, soldier=soldier, joined_at=now)
-            moved += 1
-            break
-    return moved
+    roles = [soldier.soldier_type.role if soldier.soldier_type else None for soldier in freed]
+    fronts = [
+        toma.Frente(
+            other.parcel.x, other.parcel.y, other.parcel.ring, other.waiting,
+            () if other.waiting else tuple(other.roles_left()))
+        for other in others
+    ]
+    moves = toma.reciclar(roles, fronts)
+    for machine, front in moves:
+        OperationUnit.objects.create(
+            operation=others[front], soldier=freed[machine], joined_at=now)
+    return len(moves)
 
 
 def _settle_waiting(player, now):
@@ -272,26 +268,23 @@ def _settle_waiting(player, now):
     la muralla, y la colonia es un solo recinto: no se puede anexionar un trozo suelto. Así que la
     obra se queda hecha, esperando, y esto la cierra en cuanto tiene por dónde entrar.
 
-    En bucle porque cada anexión abre camino a la siguiente: con un área en fila, la primera vuelta
-    coge la que toca la ciudad y la última coge la punta. Termina siempre — cada vuelta cierra al
-    menos una o para.
+    Cuáles entran y en qué orden lo decide `motor.toma.anexionables`; aquí se cierran.
     """
+    waiting = list(player.operations.filter(
+        outcome=Operation.ACTIVE, waiting=True).select_related('parcel'))
+    if not waiting:
+        return []
+    cells = [(one.parcel.x, one.parcel.y) for one in waiting]
     taken = []
-    moved = True
-    while moved:
-        moved = False
-        for operation in player.operations.filter(
-                outcome=Operation.ACTIVE, waiting=True).select_related('parcel'):
-            if not player.touches_colony(operation.parcel.x, operation.parcel.y):
-                continue
-            operation.outcome = Operation.WON
-            operation.finished_at = now
-            operation.waiting = False
-            operation.save()
-            _take_cell(operation.parcel, player, now)
-            operation.parcel.save()
-            taken.append(operation.parcel)
-            moved = True
+    for index in toma.anexionables(cells, player.cells_held()):
+        operation = waiting[index]
+        operation.outcome = Operation.WON
+        operation.finished_at = now
+        operation.waiting = False
+        operation.save()
+        _take_cell(operation.parcel, player, now)
+        operation.parcel.save()
+        taken.append(operation.parcel)
     return taken
 
 
@@ -1008,42 +1001,33 @@ def _take_cell(parcel, player, now):
     y lo que estuviera enterrado en ella —un cofre o un hallazgo del convoy—, y esas reglas no
     pueden tener dos versiones.
     """
-    # Se lee antes de `capture`, que borra la defensa de la celda — y el botín se mide contra ella.
-    loot = parcel.loot()
-    parcel.capture(player, now)
-    player.earn(Resource.MONEY.value, loot)
-    # Y si la celda escondía un cofre, se abre ahora. En las demás es cero.
-    player.earn(Resource.MONEY.value, parcel.chest_value(player.map_seed))
-    # Y experiencia, por punto de defensa: empujar hacia la frontera dura sube de nivel más
-    # rápido que repetir una celda blanda, igual que paga más botín. Es la fuente principal,
-    # porque tomar terreno es de lo que va el juego.
-    player.award_xp(parcel.max_defence() * settings.GAME_XP_PER_DEFENCE)
-    # Lo que hubiera enterrado en la celda. Es el premio que hace que empujar en una dirección
-    # concreta signifique algo: el mapa dice dónde cayó cada cosa y tomar esa celda es conseguirla.
-    #
-    # Y **se levanta aquí, en la celda que acabas de tomar**, no se desbloquea en el menú. Es la
-    # diferencia entre encontrar algo y comprarlo: lo que hay ahí es la máquina, así que lo que
-    # aparece es su taller, montado a su alrededor. Si estorba donde está, se muda como cualquier
-    # otro edificio.
-    #
-    # Dos premios distintos por el mismo camino. Un **chasis** pasa por `learn`, porque la colonia
-    # aprende a montarlo y de eso hay uno solo; un **edificio** no, porque hay tres grúas y tres
-    # vigías repartidas y aprender no viene al caso — lo que se gana es el edificio que está ahí
-    # plantado, y se ganan tantos como celdas se tomen.
     found = terrain.cache_key(parcel.x, parcel.y, player.map_seed)
     blueprint = (BuildingBlueprint.objects.filter(key=found).first()
                  if found else None)
-    if blueprint is not None:
-        if blueprint.kind == BuildingKind.SOLDIER:
-            if player.learn(found):
-                parcel.blueprint = blueprint
-                parcel.level = 1
-                Soldier.objects.create(parcel=parcel)
-        else:
-            parcel.blueprint = blueprint
-            parcel.level = 1
+    # Qué paga la celda y qué pasa con lo enterrado lo decide `motor.toma.tomar`. Se pregunta
+    # antes de `capture`, que borra la defensa de la celda.
+    prize = toma.tomar(
+        parcel.max_defence(),
+        anillo=parcel.ring,
+        jefe=parcel.is_boss,
+        hay_cofre=terrain.has_chest(parcel.x, parcel.y, player.map_seed),
+        enterrado=(toma.Enterrado(found, blueprint.kind == BuildingKind.SOLDIER)
+                   if blueprint is not None else None),
+        conocidos=player.unlocked,
+        ajustes=settings,
+    )
+    parcel.capture(player, now)
+    player.earn(Resource.MONEY.value, prize.botin)
+    player.earn(Resource.MONEY.value, prize.cofre)
+    player.award_xp(prize.experiencia)
+    if prize.levanta:
+        parcel.blueprint = blueprint
+        parcel.level = 1
+        if prize.aprende:
+            player.learn(prize.aprende)
+            Soldier.objects.create(parcel=parcel)
     player.save()
-    return loot
+    return prize.botin
 
 
 @api_view(['GET'])

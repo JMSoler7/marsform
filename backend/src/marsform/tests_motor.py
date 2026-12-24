@@ -204,3 +204,4 @@ class MotorPuroTests(SimpleTestCase):
                     if modulo.exists():
                         pendientes.append(modulo)
         self.assertIn(raiz / 'support.py', vistos)
+        self.assertIn(raiz / 'motor' / 'toma.py', vistos)

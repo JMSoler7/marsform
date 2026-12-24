@@ -8,7 +8,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import economia, obra
+from .motor import economia, obra, toma
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -310,19 +310,13 @@ class Player(models.Model):
     def touches_colony(self, x, y):
         """Whether (x, y) is next to ground this colony already holds, diagonals included.
 
-        The colony is one walled city, and a wall only means something if it encloses a
-        single connected thing: a cell taken on the far side of the map would be a second
-        city the first one's wall could never reach. So the frontier is the only place
-        expansion can happen, one cell at a time.
-
-        A colony holding nothing is exempt. It is the one state this rule must not create -
-        no land means no frontier means no legal move ever again.
+        La regla está en `motor.toma.toca_colonia`.
         """
-        if not self.parcels.exists():
-            return True
-        return self.parcels.filter(
-            x__gte=x - 1, x__lte=x + 1, y__gte=y - 1, y__lte=y + 1,
-        ).exclude(x=x, y=y).exists()
+        return toma.toca_colonia(x, y, self.cells_held())
+
+    def cells_held(self):
+        """Las celdas que la colonia tiene, como conjunto de `(x, y)`."""
+        return set(self.parcels.values_list('x', 'y'))
 
     def active_parcels(self):
         return list(
@@ -830,21 +824,13 @@ class Parcel(models.Model):
         attempts it took. Grinding a cell down over three sieges pays exactly what taking
         it in one does.
         """
-        payout = self.max_defence() * settings.GAME_CONQUEST_LOOT
-        if self.is_boss:
-            payout *= settings.GAME_BOSS_LOOT
-        return payout.quantize(WHOLE, rounding=ROUND_DOWN)
+        return toma.botin(self.max_defence(), jefe=self.is_boss, ajustes=settings)
 
     def chest_value(self, seed):
-        """Las monedas del cofre enterrado aquí, además del botín. Cero si no hay cofre.
-
-        Crece con el tramo —un escalón cada `GAME_CHEST_TIER_RING` anillos, con tope— encima de lo
-        que ya crece el botín de la celda: un cofre lejano tiene que merecer el viaje.
-        """
-        if not terrain.has_chest(self.x, self.y, seed):
-            return ZERO
-        tier = min(settings.GAME_CHEST_TIER_CAP, 1 + self.ring // settings.GAME_CHEST_TIER_RING)
-        return (self.loot() * settings.GAME_CHEST_LOOT * tier).quantize(WHOLE)
+        """Las monedas del cofre enterrado aquí, además del botín. Ver `motor.toma.cofre`."""
+        return toma.cofre(
+            self.loot(), anillo=self.ring, hay_cofre=terrain.has_chest(self.x, self.y, seed),
+            ajustes=settings)
 
     def current_defence(self, now=None):
         """Defence right now, healing back towards full since the last assault.
