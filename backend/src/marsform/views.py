@@ -22,7 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import toma
+from .motor import apertura, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -1430,11 +1430,6 @@ def _open_fronts(player):
     return loose + batches
 
 
-def _touches_any(x, y, cells):
-    """Si (x, y) toca alguna de esas celdas **por un lado**. Sin diagonales: ver `sweep_cells`."""
-    return any(cell in cells for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
-
-
 def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None):
     """Abrir una obra en (x, y). Devuelve `(obra, None)` o `(None, motivo)`.
 
@@ -1442,70 +1437,60 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
     código**. Devuelve el motivo como texto en vez de una respuesta HTTP porque quien abre muchas no
     puede contestar 400 a la primera que falle: necesita el motivo para ponerlo en la lista y seguir.
     """
-    if not soldiers:
-        return None, NO_SOLDIERS
     open_fronts = _open_fronts(player)
-    if batch is None and open_fronts >= settings.GAME_OPERATION_FRONTS:
-        return None, TOO_MANY_FRONTS.format(n=open_fronts)
-    # **La vecindad, o el área del barrido.** Una obra suelta tiene que tocar la ciudad; una celda de
-    # un barrido puede estar dentro del área y llegar a la muralla a través de las otras. Ver
-    # `sweep_operations`, que es quien pasa `reach`.
-    if not player.touches_colony(x, y) and not (reach and _touches_any(x, y, reach)):
-        return None, NOT_ADJACENT
+    parcel = None
 
-    _cell(player, x, y)
-    # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
-    # dos obras que arrancaran a la vez en la misma celda partirían las dos de ella intacta.
-    parcel = Parcel.objects.select_for_update().get(game=player, x=x, y=y)
-    if parcel.owner_id is not None:
-        return None, ALREADY_TAKEN
-    if _operation_at(player, x, y) is not None:
-        return None, OPERATION_HERE
-
-    # La cuadrilla, antes de crear nada: si no hay una de cada oficio, no hay obra. Se cuentan las
-    # plazas a mano y no con `busy_count` porque las que se van reservando en este bucle todavía no
-    # existen en la base de datos — y dos oficios que salieran del mismo taller se contarían dos
-    # veces la misma plaza.
-    crew, missing = [], []
-    spare = {soldier.pk: soldier.slots - soldier.busy_count for soldier in soldiers}
-    for role in works_engine.roles_needed(x, y, terrain.is_guarded(x, y, player.map_seed)):
-        machine = next(
-            (s for s in soldiers
-             if s.soldier_type and s.soldier_type.role == role and spare.get(s.pk, 0) > 0),
-            None,
+    def look_at_cell():
+        nonlocal parcel
+        _cell(player, x, y)
+        # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
+        # dos obras que arrancaran a la vez en la misma celda partirían las dos de ella intacta.
+        parcel = Parcel.objects.select_for_update().get(game=player, x=x, y=y)
+        return apertura.Celda(
+            tomada=parcel.owner_id is not None,
+            con_obra=_operation_at(player, x, y) is not None,
+            defensa=parcel.current_defence(now),
         )
-        if machine is None:
-            missing.append(role)
-            continue
-        spare[machine.pk] -= 1
-        crew.append(machine)
-    if missing:
-        trades = ', '.join(works_engine.trade_name(role) for role in missing)
-        return None, NO_CREW.format(trades=trades, each=trades)
+
+    # Si se puede, con qué cuadrilla y qué se congela lo decide `motor.apertura.abrir`.
+    result = apertura.abrir(
+        x, y,
+        maquinas=soldiers,
+        frentes=open_fronts,
+        colonia=player.cells_held(),
+        parcelas=active,
+        semilla=player.map_seed,
+        mirar_celda=look_at_cell,
+        now=now,
+        ajustes=settings,
+        barrido=batch is not None,
+        area=reach,
+    )
+    if isinstance(result, apertura.Rechazo):
+        if result.motivo == apertura.SIN_CUADRILLA:
+            trades = ', '.join(works_engine.trade_name(role) for role in result.faltan)
+            return None, NO_CREW.format(trades=trades, each=trades)
+        return None, {
+            apertura.SIN_MAQUINAS: NO_SOLDIERS,
+            apertura.DEMASIADOS_FRENTES: TOO_MANY_FRONTS.format(n=open_fronts),
+            apertura.NO_ADYACENTE: NOT_ADJACENT,
+            apertura.CELDA_TOMADA: ALREADY_TAKEN,
+            apertura.OBRA_ABIERTA: OPERATION_HERE,
+        }[result.motivo]
 
     operation = Operation.objects.create(
         player=player,
         parcel=parcel,
         batch=batch,
-        # Ablandada por la batería, si hay una machacando la celda. Es el único sitio donde el
-        # bombardeo decide algo: menos
-        # que batir. El botín no baja, que se mide contra la defensa completa.
-        defence=support.softened(parcel.current_defence(now), active, x, y, now),
-        # Los contratiempos de la celda, con sus fases. **Con `guarded`**, que es lo que decide
-        # cuántas fases tiene: una celda con hallazgo la defiende La Guardia, que no trae rasgos, y
-        # sin pasarlo el plan de contratiempos hablaba de fases que esta obra no tiene.
-        setbacks=works_engine.setbacks(
-            x, y, terrain.is_guarded(x, y, player.map_seed)),
-        # La prisa de la apertura, congelada aquí con la defensa: las primeras obras de una colonia
-        # van mucho más rápido, y el descuento se apaga cuando la cadena está montada. Es lo que
-        # hace que la primera conquista de una partida se pueda ver terminar. Ver
-        # `GAME_OPERATION_HASTE`.
-        haste=works_engine.haste(active, player.parcels.count()),
-        advanced_at=now,
+        defence=result.obra.defence,
+        setbacks=result.obra.setbacks,
+        haste=result.obra.haste,
+        advanced_at=result.obra.advanced_at,
         started_at=now,
     )
     OperationUnit.objects.bulk_create([
-        OperationUnit(operation=operation, soldier=machine, joined_at=now) for machine in crew
+        OperationUnit(operation=operation, soldier=machine, joined_at=now)
+        for machine in result.cuadrilla
     ])
     operation.refresh_from_db()
     return operation, None
