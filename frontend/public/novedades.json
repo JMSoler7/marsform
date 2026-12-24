@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Ficha de celda: «Con todo» no cuenta la prisa de la apertura y sale más lento que una sola máquina",
+    "texto": "En las primeras celdas, «Con todo» ya dice lo que de verdad vas a tardar si mandas todas tus máquinas libres.",
+    "pr": 134,
+    "issue": 132
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Fichas de construcción: que digan qué hace cada edificio y qué le falta",
     "texto": "Las fichas de la pestaña Otros ahora explican qué hace cada edificio, y cuando no puedes construir uno por falta de producción te dicen qué te falta.",
     "pr": 133,
