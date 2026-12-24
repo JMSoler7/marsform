@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Niebla (2): el explorador, que reconoce una celda desde la consola",
+    "texto": "En las partidas nuevas, Marte empieza cubierto de niebla: manda un explorador para reconocer cada celda antes de conquistarla; tarda de 1 a 4 horas y te avisará al volver.",
+    "pr": 109,
+    "issue": 80
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Niebla (1): el estado de reconocimiento de cada celda, en el motor",
     "texto": "El juego ya sabe distinguir las celdas reconocidas de las ocultas en la niebla, aunque la niebla no se activará hasta que haya explorador.",
     "pr": 108,
