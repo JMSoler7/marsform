@@ -607,7 +607,8 @@ const PLAYER = {
   // esta ciudad de prueba tiene fábrica de piezas y de refrigerante. Ver `ResourceBar`.
   production: { energy: '180.0', parts: '80.0', coolant: '40.0' },
   consumption: { energy: '96.0', parts: '35.0', coolant: '10.0' },
-  headroom: { energy: '84.0', parts: '45.0', coolant: '30.0' },
+  // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
+  headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
   stipend: '42', buildings: CITY.length,
   fronts: 3,
   /*

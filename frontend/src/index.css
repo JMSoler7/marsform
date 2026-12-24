@@ -1070,6 +1070,39 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   margin-bottom: 7px;
 }
 
+/* Los que no producen: a todo lo ancho, con el dibujo a la izquierda y lo que hacen a la derecha. */
+.build-card.is-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 9px;
+  align-content: start;
+}
+
+.build-card.is-wide > * { grid-column: 2; }
+
+.build-card.is-wide > .build-card-art {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: start;
+  width: 56px;
+  margin: 0;
+}
+
+.build-card.is-wide .build-card-rates {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.build-card-desc {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--paper-dim);
+}
+
 .build-card-name {
   margin: 0 0 5px;
   font-size: 12px;
@@ -1102,21 +1135,24 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   margin-top: 7px;
 }
 
-/* Una ficha que no se puede construir todavía. Se queda en el menú y en gris, porque saber qué
-   hay ahí fuera es la mitad de la razón para empujar en una dirección; se va la saturación y el
-   arrastre, que es lo que dice «esto no, todavía». */
+/* Una ficha que no se puede construir todavía. Se queda en el menú, porque saber qué hay ahí fuera
+   es la mitad de la razón para empujar en una dirección. Se atenúan el dibujo y el precio, no la
+   ficha entera: lo que hace el edificio y lo que le falta hay que poder leerlos. */
 .build-card.is-locked,
-.build-card.is-built {
+.build-card.is-built { cursor: default; }
+
+.build-card:is(.is-locked, .is-built) :is(.build-card-art, .build-card-cost) {
   opacity: 0.5;
-  cursor: default;
   filter: saturate(0.35);
 }
 
 .build-card.is-locked:hover,
 .build-card.is-built:hover { transform: none; }
 
-/* El motivo, en una palabra, pegado al nombre. */
+/* El motivo, en pocas palabras, pegado al nombre. Si no cabe a su lado, baja entero; solo se parte
+   si es más largo que la ficha. */
 .build-card-tag {
+  display: inline-block;
   margin-left: 6px;
   padding: 1px 5px;
   border-radius: 3px;
@@ -1128,6 +1164,9 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--amber, #e0a33a);
   vertical-align: middle;
 }
+
+/* En media columna las letras van más juntas, para que «falta luz y piezas» quepa en una línea. */
+.build-card:not(.is-wide) .build-card-tag { letter-spacing: 0.02em; }
 
 /* La línea de función de un taller en su ficha de construcción: chapa y una frase corta. Va
    antes de las cifras porque un taller se elige por lo que hace y no por lo que pega. */
