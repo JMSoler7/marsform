@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Terraformación (4): el condensador, que sube el agua del planeta",
+    "texto": "Ya puedes construir condensadores, que van subiendo el agua de Marte mientras tengan luz.",
+    "pr": 64,
+    "issue": 62
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Reservas (3): construir y subir de nivel gasta reservas",
     "texto": "Las obras más avanzadas ya cuestan hielo, metales y minerales además de monedas, así que toca poner perforadoras; los primeros niveles siguen pagándose solo con monedas.",
     "pr": 60,
