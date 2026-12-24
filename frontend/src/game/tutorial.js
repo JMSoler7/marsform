@@ -165,7 +165,7 @@ export function tutorialStep(state) {
  * oscuras.
  */
 function takeStep(state, step, read, link) {
-  const { player, selected, parcel, briefing, section } = state
+  const { player, selected, parcel, briefing, narrow } = state
   const first = step === 0
   const front = (player?.operations ?? [])[0] ?? null
 
@@ -181,6 +181,14 @@ function takeStep(state, step, read, link) {
       (most, soldier) => Math.max(most, Number(soldier.slots ?? 1)), 1,
     )
     if ((front.machines ?? []).length < Math.min(slots, 2)) {
+      // En estrecho la ventana de la celda no convive con el mapa: si está cerrada, primero hay que
+      // volver a abrirla, o el paso señalaría un mando que no está en pantalla.
+      if (narrow && !(selected?.x === front.x && selected?.y === front.y)) {
+        return {
+          key: 'send:cell', target: 'map', at: there,
+          title: 'Manda la brigada', text: 'Toca la obra marcada.',
+        }
+      }
       return {
         key: 'send',
         target: '[data-coach="assign"]',
@@ -203,7 +211,8 @@ function takeStep(state, step, read, link) {
        * queja que este tour viene a arreglar. Iluminando la consola se puede mirar la barra, mandar
        * la otra plaza del Trípode o leer lo que pide cada fase; lo que no se puede es irse.
        */
-      target: '.dock',
+      // En estrecho no hay foco: la consola está plegada, y la obra se mira en la ventana de la celda.
+      target: narrow ? null : '.dock',
       at: there,
       title: first ? 'Ya está trabajando' : 'En marcha',
       text: first
@@ -258,8 +267,24 @@ function takeStep(state, step, read, link) {
  * clics y partirlo en tres tarjetas sería contar tres veces lo mismo. El aro se mueve solo.
  */
 function buildStep(link, state, empty, step) {
-  const { section, blueprints } = state
+  const { section, blueprints, selected, narrow, dockOpen } = state
   const first = step === 0
+  const card = (blueprints ?? []).find((one) => one.key === link.key)
+  /*
+   * **En estrecho no se arrastra: se toca la celda y después la ficha.** Con el dedo no hay arrastre,
+   * y la consola abierta tapa el mapa, así que las dos cosas no se pueden señalar a la vez: primero
+   * la celda, y cuando está elegida —que es cuando la consola se abre— la ficha.
+   */
+  const chosen = dockOpen && selected?.x === empty.x && selected?.y === empty.y
+  if (narrow && !chosen) {
+    return {
+      key: `build:${link.key}:cell`,
+      target: 'map',
+      at: { x: empty.x, y: empty.y },
+      title: first ? 'La celda ya es tuya' : `Ahora ${link.article} ${link.name}`,
+      text: 'Toca la celda marcada.',
+    }
+  }
   /*
    * **En qué sección del catálogo vive esta ficha**, que desde que el menú tiene tres ya no es una
    * sola pestaña: la placa y el banco están en Recursos y la fábrica de piezas en Piezas.
@@ -268,7 +293,7 @@ function buildStep(link, state, empty, step) {
    * de la regla dejaría al tour señalando la pestaña equivocada el día que la regla cambie, y un
    * tour que señala donde no está es peor que ningún tour.
    */
-  const home = groupOf((blueprints ?? []).find((one) => one.key === link.key))
+  const home = groupOf(card)
   if (section !== home) {
     return {
       key: `build:${link.key}:tab`,
@@ -278,6 +303,16 @@ function buildStep(link, state, empty, step) {
       text: first
         ? 'El nido está limpio y el suelo nivelado: ahí se puede construir. Abre el catálogo.'
         : `${cap(link.name)}: ${link.why}. Está en esta sección del catálogo.`,
+    }
+  }
+  if (narrow) {
+    const pronoun = link.article === 'un' ? 'lo' : 'la'
+    return {
+      key: `build:${link.key}:tap`,
+      target: `[data-coach="build-${link.key}"]`,
+      at: { x: empty.x, y: empty.y },
+      title: cap(link.name),
+      text: `Toca ${card?.name ?? cap(link.name)} para levantar${pronoun} aquí.`,
     }
   }
   /*

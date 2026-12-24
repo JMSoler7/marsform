@@ -13,6 +13,7 @@ import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
+import { useNarrow } from '../hooks/useNarrow'
 import { groupOf } from '../game/catalogue'
 import Coach from '../components/Coach'
 import { formatAmount, resourceMeta } from '../game/resources'
@@ -50,7 +51,9 @@ export default function GamePage() {
   // La sección del menú de construcción: recursos por defecto, que es la que se abre veinte veces
   // por partida. Ver `catalogue.js`.
   const [section, setSection] = useState(SECTIONS.RESOURCES)
-  const [dockOpen, setDockOpen] = useState(true)
+  // En el móvil la consola tapa el mapa entero, así que allí se empieza con ella plegada.
+  const narrow = useNarrow()
+  const [dockOpen, setDockOpen] = useState(() => !narrow)
   /*
    * **La ficha que se queda en la mano.**
    *
@@ -293,10 +296,21 @@ export default function GamePage() {
     briefing,
     hint: spot,
     seen: taught,
+    narrow,
+    dockOpen,
   })
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const teach = (value) => { remember(value); setTaught(value) }
+  /*
+   * Y en estrecho, **un paso que señala el mapa lo despeja**: la consola y la ventana de la celda
+   * lo tapan, y la máscara no deja cerrarlas a mano.
+   */
+  useEffect(() => {
+    if (!narrow || step?.target !== 'map') return
+    setDockOpen(false)
+    setSelected(null)
+  }, [narrow, step?.key, step?.target, selectedKey])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -473,6 +487,7 @@ export default function GamePage() {
       () => api.post('/marsform/parcels/build/', { x, y, blueprint }), { x, y },
     )
     if (ok && !sticky) setArmed(null)
+    if (ok && !sticky && narrow) setDockOpen(false)
     return ok
   }
 
@@ -784,6 +799,8 @@ export default function GamePage() {
   const handleShowSoldier = (x, y) => {
     setSelected({ x, y })
     setFocus({ x, y, at: Date.now() })
+    // En estrecho la ventana de la celda y la consola ocupan el mismo sitio: se queda la ventana.
+    if (narrow) setDockOpen(false)
   }
 
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args), selected)
@@ -824,7 +841,9 @@ export default function GamePage() {
       className="game-shell"
       // --dock-w es lo que la consola le quita al mapa. Al colapsar baja a lo que mide el
       // asa, y los controles del mapa se recolocan solos sin saber nada de la consola.
-      style={{ '--dock-w': dockOpen ? '348px' : '48px' }}
+      style={{
+        '--dock-w': dockOpen ? (narrow ? 'min(348px, calc(100vw - 58px))' : '348px') : '48px',
+      }}
     >
       <MapCanvas
         spotlight={spotlight}

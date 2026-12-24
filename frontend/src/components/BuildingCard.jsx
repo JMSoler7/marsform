@@ -5,6 +5,7 @@ import ResourceIcon from './ResourceIcon'
 import { canAfford, formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
+import { useNarrow } from '../hooks/useNarrow'
 
 /**
  * Una ficha del menú de construcción: icono, nombre, lo que da, lo que come y lo que cuesta.
@@ -20,6 +21,7 @@ export default function BuildingCard({
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
+  const narrow = useNarrow()
   // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
   // el suyo, y sin ella el más corto, con un «desde» delante.
   const byRing = blueprint.build_seconds_by_ring
@@ -93,7 +95,10 @@ export default function BuildingCard({
             ? 'Todas tus cuadrillas están ocupadas. Espera a que acabe la obra que tienes en '
               + 'marcha, acelérala con dinero o cancélala — y una grúa te da otra cuadrilla.'
             : !target
-              ? 'Arrástralo sobre una parcela tuya vacía, o selecciona una y vuelve a pulsar. Con '
+              ? narrow
+                // Con el dedo no hay ni arrastre ni Ctrl.
+                ? 'Toca primero una parcela tuya vacía y después la ficha.'
+                : 'Arrástralo sobre una parcela tuya vacía, o selecciona una y vuelve a pulsar. Con '
                 + 'Ctrl se queda en la mano y se planta con un clic.'
               : null
 
