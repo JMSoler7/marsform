@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Población (1): la comida, un flujo que dan las celdas verdes",
+    "texto": "Las celdas verdes darán comida para tu gente y la verás en la barra de arriba; de momento Marte todavía no permite que ninguna llegue a verde.",
+    "pr": 113,
+    "issue": 93
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Pantalla principal (2): el parte de la colonia al volver",
     "texto": "Al volver tras un rato, el parte de la colonia te cuenta las obras terminadas, las celdas conquistadas, cuánto han subido las reservas y Marte, y qué te queda por decidir.",
     "pr": 112,
