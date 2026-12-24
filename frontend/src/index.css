@@ -2402,6 +2402,21 @@ button:disabled {
   .parcel-pop { animation: none; }
 }
 
+/* ── móvil ──────────────────────────────────────────────────────────────────
+ * La consola deja siempre fuera sitio para el asa (26 px, más su hueco y los márgenes), y la
+ * ventana de la celda ocupa el ancho entero, por encima de la consola.
+ */
+@media (max-width: 700px) {
+  :root { --dock-panel: min(348px, calc(100vw - 58px)); }
+
+  .parcel-pop {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    z-index: 5;
+  }
+}
+
 /* El pozo de dentro es el que hace scroll, igual que en la consola: min-height 0 es lo que se lo
    permite en un flex. */
 .pop-body {
