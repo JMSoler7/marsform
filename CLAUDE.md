@@ -41,6 +41,19 @@ python backend/manage.py makemigrations --check --dry-run marsform      # no fal
 npm --prefix frontend run build                                         # el frontend compila
 ```
 
+Si tocas `planeta/` (el 3D en Godot), además:
+
+```bash
+bash planeta/scripts/exporta.sh                    # la exportación web sale entera
+bash planeta/scripts/captura.sh /tmp/planeta.png   # y MIRA la captura con Read
+```
+
+Godot está en el `PATH` como `godot` (4.8). Para renderizar sin monitor, `amb-pantalla
+godot --path planeta --rendering-driver opengl3 --write-movie /tmp/x.png --quit-after 5`;
+`--headless` no pinta nada. Escribe las órdenes sin variables (`godot`, no `$GODOT`): con una
+variable dentro, el torno deniega la orden. Los scripts se lanzan con `bash ruta`, así no hace
+falta que tengan permiso de ejecución.
+
 Si un test falla y no es por tu cambio, dilo en el resumen; no lo «arregles»
 cambiando lo que comprueba. Un test que fija una regla del juego solo se
 cambia si la issue cambia esa regla.
