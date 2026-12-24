@@ -291,15 +291,29 @@ button:disabled {
   color: #e6c9a4;
 }
 
-/* ── HUD: una fila arriba, sobre el mapa ──────────────────── */
+/* ── HUD: una fila arriba y la columna debajo, sobre el mapa ─ */
+
+/* Se detiene antes del dock, que ocupa el borde derecho (al colapsarlo, `--dock-w` baja y la fila se
+   estira sola), y por abajo antes de la placa del nombre. En flujo y no cada cosa en su sitio fijo:
+   la fila se parte según el ancho y la columna tiene que empezar donde acabe. */
+.hud-left {
+  position: absolute;
+  inset: 0;
+  padding: 14px calc(var(--dock-w) + 24px) 60px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* El contenedor ocupa toda la pantalla: sin esto no se podría arrastrar el mapa. */
+.hud-layer > .hud-left { pointer-events: none; }
+.hud-left > * { pointer-events: auto; }
+.hud-left > .hud-bar { pointer-events: none; }
+.hud-bar > * { pointer-events: auto; }
 
 .hud-bar {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  /* Se detiene antes del dock, que ocupa el borde derecho. Al colapsarlo, `--dock-w` baja y
-     la fila se estira sola. */
-  right: calc(var(--dock-w) + 24px);
+  align-self: stretch;
   display: flex;
   align-items: stretch;
   gap: 6px;
@@ -459,17 +473,7 @@ button:disabled {
 .res.is-missing .res-fig { color: #ff9f7f; }
 
 /* Las reservas: cantidad en grande y el techo al lado. Llena, en ámbar. */
-/* Las tres juntas en su línea: que no se partan según lo ancha que sea la primera fila. */
-.hud-bar > .hud-reserves {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  pointer-events: none;
-}
-
 .hud-reserve {
-  pointer-events: auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -519,25 +523,61 @@ button:disabled {
   gap: 4px;
 }
 
-/* ── el planeta: debajo de la fila de recursos ────────────── */
+/* ── la columna de situación: reservas y planeta ──────────── */
 
-/* La fila ocupa todo el ancho: sin esto, el hueco junto al panel no dejaría arrastrar el mapa. */
-.hud-layer > .hud-bar {
-  pointer-events: none;
-}
-
-.hud-bar > * {
-  pointer-events: auto;
-}
-
-.hud-bar > .hud-planet-row {
-  flex-basis: 100%;
+.situation {
   display: flex;
-  pointer-events: none;
+  flex-direction: column;
+  width: 236px;
+  max-width: 100%;
+  min-height: 0;
 }
+
+.situation-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 16px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+button.situation-head {
+  min-height: 36px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button.situation-head svg { transition: transform var(--fast) var(--ease-out); }
+button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
+
+.situation-alert {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--amber);
+  font-size: 9px;
+}
+
+/* En pantallas bajas hace scroll por dentro en vez de salirse. */
+.situation-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+
+.situation-body > * { flex-shrink: 0; }
 
 .hud-planet {
-  pointer-events: auto;
   padding: 6px 10px;
   font-family: var(--mono);
   font-size: 11px;
@@ -2408,6 +2448,9 @@ button:disabled {
  */
 @media (max-width: 700px) {
   :root { --dock-panel: min(348px, calc(100vw - 58px)); }
+
+  /* Plegada ocupa lo que su botón. */
+  .situation:has([aria-expanded="false"]) { width: auto; }
 
   .parcel-pop {
     left: 8px;

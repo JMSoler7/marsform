@@ -2,14 +2,14 @@ import { liveMoney } from '../game/economy'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
-import PlanetPanel from './PlanetPanel'
 import ResourceIcon from './ResourceIcon'
 
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
  * Los caudales — lo que necesito contra lo que genero, por hora — y las monedas. Nada más:
- * cobrar ya no se hace desde aquí, se hace pulsando el banco.
+ * cobrar ya no se hace desde aquí, se hace pulsando el banco. Las reservas y el planeta van aparte,
+ * en `SituationColumn`.
  *
  * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
@@ -177,32 +177,6 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         </button>
 
         {/*
-          Las reservas: lo que se acumula, se ve en grande y con su techo. Las cifras son las de la
-          última sincronización. Una llena se marca en ámbar: ya no entra más.
-        */}
-        <div className="hud-reserves">
-          {(player?.reservas ?? []).map((reserve) => (
-            <div
-              key={reserve.key}
-              className={`well hud-reserve${reserve.llena ? ' is-full' : ''}`}
-              title={`${reserve.name}: ${formatAmount(reserve.cantidad)} de `
-                + `${formatAmount(reserve.techo)} ${reserve.unidad}`
-                + (reserve.llena
-                  ? ' · almacén lleno: una nave de acopio sube el techo'
-                  : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)}
-            >
-              <span className="stencil">{reserve.name}{reserve.llena ? ' · lleno' : ''}</span>
-              <span className="hud-reserve-figs">
-                <b className="res-fig">{formatAmount(reserve.cantidad)}</b>
-                <span className="hud-reserve-cap">
-                  / {formatAmount(reserve.techo)} {reserve.unidad}
-                </span>
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/*
           Aquí estaban el contador de cosecha y el botón de «Recolectar todo». Se han ido, y no por
           simplificar: **cobrar es ir al banco**.
           
@@ -212,9 +186,6 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
           que se llena, y tenerlos juntos y cerca del Núcleo pasa a valer algo. Es la primera
           decisión de urbanismo que el juego tiene.
         */}
-
-        {/* El planeta, en su propia línea: así queda debajo de la fila aunque ésta se parta. */}
-        <PlanetPanel planet={player?.planeta} />
       </div>
 
       {/*
