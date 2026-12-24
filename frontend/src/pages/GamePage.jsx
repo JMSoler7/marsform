@@ -867,7 +867,9 @@ export default function GamePage() {
         step={step}
         mapRect={hintRect}
         onAck={teach}
-        onDismiss={() => teach('off')}
+        // En disco se guarda `off`, pero en memoria tiene que ser un número: el paso compara con
+        // `>=`, y `'off'` no es mayor que nada. Solo `acked()` lo traduce, y eso es al recargar.
+        onDismiss={() => { remember('off'); setTaught(TUTORIAL_FINISHED) }}
       />
 
       {/* La bandeja de depuración, **fuera de la capa del HUD y por encima del tour**: saltarse el
