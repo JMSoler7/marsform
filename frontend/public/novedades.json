@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Las capturas automáticas de las páginas de prueba, con Playwright",
+    "texto": "Queda preparado, aunque todavía sin probar con un navegador, un sistema para fotografiar solas las páginas de prueba del juego.",
+    "pr": 39,
+    "issue": 32,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "El simulador (2): muchas partidas y las primeras métricas",
     "texto": "El simulador ya juega muchas partidas seguidas y dice cuánto se tarda en cada avance, cuánto rato se pasa sin nada que decidir y cuántas se quedan atascadas.",
     "pr": 38,
