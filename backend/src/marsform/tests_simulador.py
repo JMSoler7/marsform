@@ -238,6 +238,21 @@ class AguaLiquidaTests(SimpleTestCase):
             self.assertIn('agua líquida', salida.getvalue())
 
 
+class PrimerasPlantasTests(SimpleTestCase):
+
+    def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):
+        # El objetivo del dueño (issue #116), y después, los primeros colonos.
+        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+
+        resumen = simulador.resumir(partidas)
+
+        cifras = resumen['umbrales']['primeras_plantas']
+        self.assertEqual(cifras['partidas'], len(partidas))
+        self.assertGreaterEqual(cifras['mediana'], 120)
+        self.assertLessEqual(cifras['mediana'], 192)
+        self.assertGreater(resumen['poblacion']['colonos_al_final']['maximo'], 0)
+
+
 class InvernaderoTests(SimpleTestCase):
 
     def invernaderos(self, partida):

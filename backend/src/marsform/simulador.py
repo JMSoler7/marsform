@@ -15,9 +15,9 @@ obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas q
 para tener otro frente, no para acelerar el que ya tiene.
 
 Antes que todo eso, terraforma: quiere `TERRAFORMADORES` edificios de cada plano que sube un
-parámetro del planeta, primero los que pide algún umbral pendiente, y los sube si el plano deja. Los
-que piden un umbral los levanta cuando ya está cruzado. Si
-no le llega para uno, no ahorra: sigue con lo demás.
+parámetro del planeta, primero los que pide el umbral pendiente que va antes en el catálogo, y los
+sube si el plano deja. Los que piden un umbral los levanta cuando ya está cruzado. Si no le llega para
+uno, no ahorra: sigue con lo demás.
 
 ### La niebla
 
@@ -595,10 +595,17 @@ class Partida:
 
     def _terraformar(self):
         """Levantar o subir un edificio que terraforma. Devuelve si se ha empezado algo."""
-        pedidos = {key for umbral in self._pendientes() for key in umbral['minimos']}
+        pendientes = self._pendientes()
+
+        def turno(plano):
+            return next(
+                (i for i, umbral in enumerate(pendientes)
+                 if not umbral['minimos'].keys().isdisjoint(plano.aporte_planeta)),
+                len(pendientes))
+
         terraformadores = sorted(
             (p for p in self.planos.values() if p.aporte_planeta),
-            key=lambda p: (pedidos.isdisjoint(p.aporte_planeta), p.key))
+            key=lambda p: (turno(p), p.key))
         for plano in terraformadores:
             en_pie = [
                 p for p in self.parcelas.values()

@@ -124,6 +124,16 @@ class MotorDelPlanetaTests(SimpleTestCase):
         mundo = estado(presion=Decimal('6'))
         self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(mundo)), 2)
 
+    def test_las_primeras_plantas_piden_temperatura_y_agua_y_dejan_llegar_a_verde(self):
+        solo_calor = estado(temperatura=Decimal('-46'))
+        solo_agua = estado(agua=Decimal('14'))
+        for mundo in (solo_calor, solo_agua):
+            self.assertEqual(planeta.cruzados(mundo), [])
+        ambos = estado(temperatura=Decimal('-46'), agua=Decimal('14'))
+        self.assertEqual(
+            [umbral['key'] for umbral in planeta.cruzados(ambos)], ['primeras_plantas'])
+        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(ambos)), 4)
+
     def test_los_umbrales_hablan_de_parametros_que_existen(self):
         self.assertEqual(planeta.PARAMETROS, ('temperatura', 'presion', 'oxigeno', 'agua'))
         for umbral in planeta.CATALOGO['umbrales']:
@@ -237,7 +247,7 @@ class PlanetaDeLaPartidaTests(TestCase):
     def test_la_api_da_el_tope_de_etapa(self):
         planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
         self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
-        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1])
+        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1, 4])
 
         self.placa_que_terraforma(level=1)
         self.retrasar(HORA)
