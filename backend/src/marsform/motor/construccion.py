@@ -8,8 +8,8 @@ vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAM
 
 ### Qué tienen que tener los objetos
 
-* **La parcela:** `level`, `pending_level`, `ready_at`, `blueprint`, `blueprint_id`, `attached_to`
-  y `attached_to_id`.
+* **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `obra_segundos`, `blueprint`,
+  `blueprint_id`, `attached_to` y `attached_to_id`.
 * **El plano:** lo que pide `planos.py`, y además `key`, `kind`, `produces`, `unique`, `max_level`
   y los métodos `rate_at`, `upkeep_at` y `cost_at`.
 
@@ -88,6 +88,7 @@ def segundos_restantes(parcela, now):
 def empezar(parcela, nivel, now, segundos):
     """Poner una obra en marcha hacia `nivel`."""
     parcela.pending_level = nivel
+    parcela.obra_segundos = int(segundos)
     parcela.ready_at = now + timedelta(seconds=int(segundos))
 
 
@@ -100,6 +101,16 @@ def terminar(parcela):
     parcela.level = max(parcela.level, parcela.pending_level)
     parcela.pending_level = 0
     parcela.ready_at = None
+
+
+def duracion_total(parcela, *, ajustes):
+    """Lo que dura entera la obra en marcha.
+
+    Es lo que se apuntó al empezarla: las celdas de la colonia cambian mientras tanto, así que no
+    se puede volver a calcular. Las obras empezadas antes de apuntarlo tenían los tiempos cortos.
+    """
+    return parcela.obra_segundos or planos.build_time(
+        parcela.blueprint, parcela.level, crecimiento=ajustes.GAME_BUILD_GROWTH)
 
 
 def consumo_pendiente(parcela):
@@ -135,8 +146,7 @@ def precio_de_acelerar(parcela, now, *, ajustes):
     quedan = segundos_restantes(parcela, now)
     if not quedan or parcela.blueprint_id is None:
         return ZERO
-    total = max(1, planos.build_time(
-        parcela.blueprint, parcela.level, crecimiento=ajustes.GAME_BUILD_GROWTH))
+    total = max(1, duracion_total(parcela, ajustes=ajustes))
     monedas = Decimal(parcela.blueprint.cost_at(parcela.level).get(economia.MONEY, ZERO))
     parte = Decimal(quedan) / Decimal(total)
     return (monedas * parte * ajustes.GAME_RUSH_FACTOR).quantize(WHOLE, rounding=ROUND_UP)
@@ -302,7 +312,9 @@ def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantane
     # La pertenencia se decide al comprar, no al terminar.
     parcela.attached_to = anfitrion
     segundos = operations.opening_build(
-        planos.build_time(plano, 0, crecimiento=ajustes.GAME_BUILD_GROWTH),
+        planos.tiempo_de_obra(
+            plano, 0, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
+            ajustes=ajustes),
         activas, celdas, ajustes)
     if instantanea or segundos <= 0:
         parcela.level = 1
@@ -318,7 +330,9 @@ def subir(parcela, *, celdas, now, instantanea=False, ajustes):
     """
     plano = parcela.blueprint
     segundos = operations.opening_upgrade(
-        planos.build_time(plano, parcela.level, crecimiento=ajustes.GAME_BUILD_GROWTH),
+        planos.tiempo_de_obra(
+            plano, parcela.level, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
+            ajustes=ajustes),
         celdas, plano.kind == TALLER_KIND, parcela.level, ajustes)
     if instantanea or segundos <= 0:
         parcela.level += 1

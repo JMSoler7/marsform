@@ -102,6 +102,23 @@ def build_time(plano, current_level, *, crecimiento):
     return int(plano.build_seconds * (crecimiento ** current_level))
 
 
+def tiempo_de_obra(plano, current_level, *, anillo, celdas, ajustes):
+    """Segundos que tarda de verdad la obra en una colonia de `celdas` celdas.
+
+    Hasta `GAME_BUILD_SHORT_CELLS`, lo que da `build_time`. Con más, de `GAME_BUILD_MIN_SECONDS` a
+    `GAME_BUILD_MAX_SECONDS` según el nivel al que se sube y el `anillo` de la parcela. Las obras
+    instantáneas de la apertura se deciden aparte (`operations.opening_build`).
+    """
+    if celdas <= ajustes.GAME_BUILD_SHORT_CELLS:
+        return build_time(plano, current_level, crecimiento=ajustes.GAME_BUILD_GROWTH)
+    segundos = (
+        ajustes.GAME_BUILD_MIN_SECONDS
+        + current_level * ajustes.GAME_BUILD_SECONDS_PER_LEVEL
+        + max(0, anillo - 1) * ajustes.GAME_BUILD_SECONDS_PER_RING
+    )
+    return min(segundos, ajustes.GAME_BUILD_MAX_SECONDS)
+
+
 @dataclass(frozen=True)
 class Plano:
     """Un plano del catálogo, sin base de datos."""

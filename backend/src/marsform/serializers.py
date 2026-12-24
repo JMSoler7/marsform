@@ -9,7 +9,7 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
-from .motor import planeta, reservas
+from .motor import construccion, planeta, planos, reservas
 
 
 def serialize_amounts(amounts):
@@ -89,7 +89,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         data['building'] = {
             'to': parcel.pending_level,
             'left': parcel.build_left(moment),
-            'total': parcel.blueprint.build_time(parcel.level) if parcel.blueprint_id else 0,
+            'total': (construccion.duracion_total(parcel, ajustes=settings)
+                      if parcel.blueprint_id else 0),
             # Lo que cuesta terminarla ahora. **Lo calcula el servidor**, aunque el cliente tenga
             # todos los datos para hacerlo: si lo calculara él serían dos fórmulas que hay que
             # mantener iguales, y el día que discreparan el botón enseñaría un precio y el
@@ -250,6 +251,9 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
     y se desbloquean tomando el depósito donde está su chasis, y de los que ya tiene solo cabe
     uno. Sin `player` — el catálogo público — se describe la pieza y nada más.
     """
+    def tiempo(anillo):
+        return planos.tiempo_de_obra(blueprint, 0, anillo=anillo, celdas=owned, ajustes=settings)
+
     data = {
         'key': blueprint.key,
         'name': blueprint.name,
@@ -278,10 +282,15 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
         # una ficha que promete otra cosa que el reloj es la peor clase de mentira — la que el
         # jugador descubre justo cuando estaba aprendiendo. Ver `operations.opening_build`.
         'build_seconds': (
-            operations.opening_build(blueprint.build_seconds, colony, owned)
+            operations.opening_build(tiempo(1), colony, owned)
             if colony is not None else blueprint.build_seconds
         ),
     }
+    # Pasadas las celdas de los tiempos cortos la duración depende de dónde se ponga, y la ficha no
+    # lo sabe: van las de todos los anillos, y `build_seconds` es la del primero, la más corta.
+    if colony is not None and owned > settings.GAME_BUILD_SHORT_CELLS:
+        data['build_seconds_by_ring'] = {
+            anillo: tiempo(anillo) for anillo in range(1, settings.GAME_WORLD_RADIUS + 1)}
     if player is not None:
         data['locked'] = not player.knows(blueprint)
         # Una obra a medias cuenta como tenido: si no, el menú ofrecería un segundo arsenal

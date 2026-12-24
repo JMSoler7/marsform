@@ -103,6 +103,7 @@ class Parcela:
     level: int = 0
     pending_level: int = 0
     ready_at: datetime = None
+    obra_segundos: int = 0
     attached_to: object = None
     attached_to_id: int = None
     stored: Decimal = ZERO
