@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import construccion, economia, obra, planos, toma
+from .motor import construccion, economia, obra, planos, talleres, toma
 from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
@@ -42,18 +42,6 @@ class Resource(models.TextChoices):
     FLUID = 'fluid', 'Hidráulica'
     RIVETS = 'rivets', 'Remaches'
     MONEY = 'money', 'Monedas'
-
-
-def _chassis_of_factory(key):
-    """El chasis que desbloquea esta fábrica, o `None` si no es una fábrica.
-
-    Se lee de `GAME_COMPONENT_LADDER` y no de una columna: la tabla ya dice quién consume qué, y
-    dos sitios que dicen lo mismo acaban discrepando el día que se añade un chasis.
-    """
-    for chassis, _resource, factory in settings.GAME_COMPONENT_LADDER:
-        if factory == key:
-            return chassis
-    return None
 
 
 def component_of(chassis):
@@ -252,28 +240,8 @@ class Player(models.Model):
         return int(self.pk or 0)
 
     def knows(self, blueprint):
-        """Si esta colonia puede construir este blueprint.
-
-        Lo que **no** está en `unlocked` está bloqueado, salvo lo que nace desbloqueado: los
-        productores y el taller de partida. Es al revés de como suele hacerse - marcar lo
-        bloqueado - y es a propósito: así un chasis nuevo entra bloqueado por defecto, y
-        olvidarse de tocar esta función no regala nada.
-
-        **Y con los talleres van sus fábricas.** La fábrica de un componente no sirve para nada
-        sin el chasis que lo consume, así que ofrecerla antes sería vender un edificio que no
-        hace nada, y regalar además la mitad de la sorpresa del hallazgo. La tabla es
-        `GAME_COMPONENT_LADDER`: la fábrica de piezas nace abierta porque su chasis es el de
-        aterrizaje, y las demás llegan con su máquina.
-        """
-        chassis = _chassis_of_factory(blueprint.key)
-        if chassis is not None:
-            return (chassis == settings.GAME_STARTING_CHASSIS
-                    or chassis in (self.unlocked or []))
-        if blueprint.kind != BuildingKind.SOLDIER:
-            return True
-        if blueprint.key == settings.GAME_STARTING_CHASSIS:
-            return True
-        return blueprint.key in (self.unlocked or [])
+        """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
+        return talleres.sabe(blueprint, self.unlocked, ajustes=settings)
 
     def learn(self, key):
         """Apunta un chasis como desbloqueado. Devuelve si era nuevo."""
@@ -964,40 +932,8 @@ class SoldierType(models.Model):
         return self.name
 
     def abilities_at(self, level):
-        """Qué sabe hacer este chasis en este nivel.
-
-        Las columnas dan el punto de partida y los hitos lo pisan, en orden de nivel. Lo que
-        devuelve es lo único que el motor de asedio lee de una unidad además de su daño:
-
-        | clave | qué significa |
-        | --- | --- |
-        | `slots` | cuántas copias de este autómata caben en un tablero |
-        | `targets` | a cuántos bichos pega a la vez el que dispara |
-        | `reach` | alcance en casillas — radio de observación en el explorador |
-        | `cadence` | ticks entre acciones |
-        | `splash` | radio de la explosión del mortero |
-        | `spot` | cuánto alcance regala el explorador |
-        | `chill_factor` | por cuánto multiplica la nevera el tiempo de cruzar |
-        | `chill_ticks` | cuántos ticks dura su frío al salir del alcance |
-
-        Las cuatro últimas solo aparecen si un hito las pone; el motor tiene su propio valor por
-        defecto para cada una, así que un chasis que no las mencione se comporta como siempre.
-        """
-        out = {
-            'slots': 1,
-            'targets': 1,
-            # Los radios van en Decimal, no en entero: el alcance es un círculo. Los hitos que los
-            # pisan traen su valor como texto en el JSON, así que se normalizan al leerlos.
-            'reach': Decimal(self.reach),
-            'cadence': max(1, self.cadence),
-            'splash': Decimal(self.splash),
-        }
-        for at, gains in sorted((int(k), v) for k, v in (self.milestones or {}).items()):
-            if at <= level:
-                out.update(gains)
-        for key in ('reach', 'splash'):
-            out[key] = Decimal(str(out[key]))
-        return out
+        """Qué sabe hacer este chasis en este nivel. Ver `motor.talleres.abilities_at`."""
+        return talleres.abilities_at(self, level)
 
     def ladder(self):
         """La escalera ordenada, para que la interfaz pueda enseñar lo que viene."""

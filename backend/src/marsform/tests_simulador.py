@@ -23,6 +23,15 @@ class SimuladorTests(SimpleTestCase):
             simulador.simular(semilla=7, radio=5), simulador.simular(semilla=7, radio=5))
 
 
+class PlazasTests(SimpleTestCase):
+
+    def test_las_plazas_suben_con_el_nivel_del_taller(self):
+        tripode = simulador.Partida(semilla=1, radio=2).maquinas[0]
+        self.assertEqual((tripode.parcela.level, tripode.slots), (1, 2))
+        tripode.parcela.level = 3
+        self.assertEqual(tripode.slots, 3)
+
+
 class SinDecisionesTests(SimpleTestCase):
 
     def test_la_cuenta_de_los_tramos(self):

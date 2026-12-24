@@ -22,7 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, toma
+from .motor import apertura, construccion, talleres, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -890,20 +890,6 @@ def _cell(player, x, y):
     return Parcel.objects.get_or_create(game=player, x=x, y=y)[0]
 
 
-def _touching_workshops(parcel, parcels):
-    """Los talleres terminados que tocan esta casilla, diagonales incluidas.
-
-    Los candidatos a los que una cochera puede pertenecer. Adyacencia y no radio, como todo lo que
-    mide `support`: lo que se busca es que haya que pensar la manzana.
-    """
-    return [
-        other for other in parcels
-        if other.blueprint_id and other.blueprint.kind == BuildingKind.SOLDIER
-        and other.level >= 1 and other.pk != parcel.pk
-        and max(abs(other.x - parcel.x), abs(other.y - parcel.y)) == 1
-    ]
-
-
 def _footprint(player, parcel, side):
     """Las **otras** celdas que ocuparía un edificio de `side`×`side` plantado en esta esquina.
 
@@ -936,32 +922,23 @@ def _footprint(player, parcel, side):
 def _garage_host(parcel, choice, parcels):
     """A qué taller se adhiere una cochera puesta en esta casilla, o `ValueError` con el motivo.
 
-    Con `choice` —unas coordenadas— manda el jugador, y lo único que se comprueba es que ese taller
-    esté de verdad ahí al lado. Sin él se elige **el que menos cocheras tenga**, que es la respuesta
-    útil por defecto: quien pone una cochera en la esquina entre dos talleres normalmente la quiere
-    para el que va corto. Desempata la coordenada, que es lo único estable.
-
-    Y se puede cambiar después desde su ficha (`attach_garage`), así que ninguna elección de aquí
-    deja a nadie atrapado — que es lo que permite no interrumpir la construcción con una pregunta.
+    La elección está en `motor.talleres.anfitrion_de_cochera`; aquí se leen las coordenadas de la
+    petición y se escribe la frase de error. Unas coordenadas mal escritas solo se protestan si
+    hay algún taller al lado: sin ninguno, lo que falta es el taller.
     """
-    hosts = _touching_workshops(parcel, parcels)
-    if not hosts:
-        raise ValueError(GARAGE_NEEDS_HOST)
-    if choice:
+    picked = None
+    if choice and talleres.talleres_al_lado(parcel, parcels):
         try:
-            cx, cy = int(choice.get('x')), int(choice.get('y'))
+            picked = int(choice.get('x')), int(choice.get('y'))
         except (AttributeError, TypeError, ValueError):
             raise ValueError('Faltan coordenadas del taller')
-        picked = next((host for host in hosts if (host.x, host.y) == (cx, cy)), None)
-        if picked is None:
-            raise ValueError(GARAGE_NOT_TOUCHING)
-        return picked
-    taken = Counter(
-        Parcel.objects
-        .filter(attached_to__in=hosts, blueprint__key=support.GARAGE, level__gte=1)
-        .values_list('attached_to_id', flat=True)
-    )
-    return min(hosts, key=lambda host: (taken[host.pk], host.x, host.y))
+    host = talleres.anfitrion_de_cochera(parcel, parcels, picked)
+    if isinstance(host, talleres.Rechazo):
+        raise ValueError({
+            talleres.SIN_TALLER: GARAGE_NEEDS_HOST,
+            talleres.NO_TOCA: GARAGE_NOT_TOUCHING,
+        }[host.motivo])
+    return host
 
 
 def _target_coords(request, source=None):

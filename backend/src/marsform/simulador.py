@@ -9,8 +9,9 @@ cobrar y guardar, que en el juego hacen las vistas.
 
 Uno solo, conectado todo el rato, con el orden de decisiones de `runway.py`: sostener el caudal,
 comprar el cuello de botella de la obra, otro banco y conquistar lo más cercano. Obras sueltas, sin
-barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún taller que subir, y solo
-levanta las fábricas de los chasis que tiene.
+barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún taller que subir. A cada
+obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas que sobran le sirven
+para tener otro frente, no para acelerar el que ya tiene.
 
 ### El rato sin decisiones
 
@@ -21,11 +22,9 @@ da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` seg
 
 ### Lo que no se simula
 
-Estas reglas siguen en `models.py` y `views.py`, y no se copian:
-
-* **Las plazas que da el nivel de un taller** (`SoldierType.abilities_at`): cada taller tiene una.
-* **Las cocheras** (`views._garage_host`): no se construyen.
-* **Saber construir** (`Player.knows`): por eso el jugador se limita a las fábricas de sus chasis.
+* **Las cocheras**: el jugador no las construye, así que las plazas son solo las del chasis.
+* **Reforzar una obra abierta** (`operations/assign/` y `operations/crew/`): las plazas libres no se
+  mandan a un frente que ya está en marcha.
 
 Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es aquí pasar el saldo a
 la cartera.
@@ -41,7 +40,7 @@ from django.conf import settings
 
 from . import bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import apertura, construccion, economia, obra, planos, toma
+from .motor import apertura, construccion, economia, obra, planos, talleres, toma
 
 ZERO = Decimal('0')
 
@@ -79,18 +78,28 @@ class Parcela:
 
 @dataclass(frozen=True)
 class Chasis:
+    """Lo que el motor le pide a un chasis."""
+
     role: str
+    reach: str
+    cadence: int
+    splash: str
+    milestones: dict
 
 
 @dataclass
 class Maquina:
-    """Un taller y su autómata. Una sola plaza: ver «Lo que no se simula»."""
+    """Un taller y su autómata."""
 
     pk: int
     soldier_type: Chasis
     parcela: Parcela
     busy_count: int = 0
-    slots: int = 1
+
+    @property
+    def slots(self):
+        """Las plazas que dan los hitos de su chasis al nivel del taller."""
+        return talleres.abilities_at(self.soldier_type, self.parcela.level)['slots']
 
 
 @dataclass
@@ -168,7 +177,8 @@ class Partida:
         self.now = INICIO
         self.planos = planos.leer()
         chasis = {
-            fila['key']: Chasis(fila['role'])
+            fila['key']: Chasis(
+                fila['role'], fila['reach'], fila['cadence'], fila['splash'], fila['milestones'])
             for fila in catalogo.leer_json(catalogo.DIRECTORIO / catalogo.CHASIS)
         }
         # Qué chasis monta cada taller.
@@ -298,7 +308,8 @@ class Partida:
         """
         parcela = next(self.libres(), None)
         if parcela is None or construccion.puede_levantar(
-                parcela, plano, activas=self.activas(), obras=self.obras(), sabe=True):
+                parcela, plano, activas=self.activas(), obras=self.obras(),
+                sabe=self._sabe(plano)):
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen())
@@ -332,11 +343,11 @@ class Partida:
     def _sostener(self, faltas, vistos):
         """Más producción de lo que falta: otra fuente o, sin sitio, subir una."""
         for recurso in sorted(faltas):
-            if recurso in vistos or not self._se_puede_fabricar(recurso):
+            if recurso in vistos:
                 continue
             fuente = next(
                 (p for p in self.planos.values() if p.produces == recurso), None)
-            if fuente is None:
+            if fuente is None or not self._sabe(fuente):
                 continue
             camino = (*vistos, recurso)
             if next(self.libres(), None) is not None:
@@ -351,12 +362,8 @@ class Partida:
                 return True
         return False
 
-    def _se_puede_fabricar(self, recurso):
-        """La electricidad siempre; un componente, solo si se tiene su chasis."""
-        return all(
-            chasis in self.conocidos
-            for chasis, componente, _ in settings.GAME_COMPONENT_LADDER
-            if componente == recurso)
+    def _sabe(self, plano):
+        return talleres.sabe(plano, self.conocidos, ajustes=settings)
 
     # ── el jugador ────────────────────────────────────────────────────────
 
@@ -492,8 +499,7 @@ class Partida:
         if libre is not None:
             for plano in self.planos.values():
                 if plano.key == support.GARAGE or construccion.puede_levantar(
-                        libre, plano, activas=activas, obras=obras,
-                        sabe=self._se_puede_fabricar(plano.produces)):
+                        libre, plano, activas=activas, obras=obras, sabe=self._sabe(plano)):
                     continue
                 precios.append(construccion.precio_de_levantar(
                     plano, monedas=sobrado, margen=self.margen()))
