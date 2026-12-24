@@ -448,6 +448,8 @@ def serialize_planet(world):
                 'desbloquea': unlocks.get(umbral['key'], []),
                 # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_obras`.
                 'efecto': {key: str(valor) for key, valor in umbral['efecto'].items()},
+                # Solo en el gran hito: al cruzarlo, las personas pueden salir de la muralla.
+                **({'sale_de_la_muralla': True} if umbral.get('sale_de_la_muralla') else {}),
             }
             for umbral in planeta.CATALOGO['umbrales']
         ],

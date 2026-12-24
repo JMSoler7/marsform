@@ -4,6 +4,7 @@
     manage.py simular --partidas 100 --radio 8         # cien semillas, resumidas
     manage.py simular --partidas 100 --radio 8 --json  # lo mismo, para comparar
     manage.py simular --partidas 100 --radio 8 --cada 8  # un jugador que vuelve cada 8 horas
+    manage.py simular --radio 8 --dias 28              # sin acabar antes del día 28
 """
 import json
 import math
@@ -29,6 +30,9 @@ class Command(BaseCommand):
         parser.add_argument('--cada', type=float, metavar='HORAS',
                             help='El jugador solo actúa cada tantas horas. Sin esto, está '
                                  'conectado todo el rato.')
+        parser.add_argument('--dias', type=float,
+                            help='La partida no acaba antes de este día, aunque el mapa ya esté '
+                                 'entero: para ver los umbrales que tardan semanas.')
         parser.add_argument('--json', action='store_true', help='El resumen, en JSON.')
 
     def handle(self, *args, **options):
@@ -41,12 +45,16 @@ class Command(BaseCommand):
         if cada is not None and not (math.isfinite(cada) and cada * 3600 >= 1):
             raise CommandError('Entre sesiones tiene que pasar al menos un segundo.')
 
+        dias = options['dias']
+        if dias is not None and not (math.isfinite(dias) and 0 < dias <= 365):
+            raise CommandError('Los días van de más de 0 a 365.')
+
         if partidas is None and not options['json']:
-            self._una(simulador.simular(semilla, radio, cada))
+            self._una(simulador.simular(semilla, radio, cada, dias))
             return
 
         resumen = simulador.resumir([
-            simulador.simular(s, radio, cada)
+            simulador.simular(s, radio, cada, dias)
             for s in range(semilla, semilla + (partidas or 1))])
         if options['json']:
             self.stdout.write(json.dumps(resumen, indent=2, ensure_ascii=False))
@@ -59,11 +67,16 @@ class Command(BaseCommand):
         hitos = [(s, f'anillo {anillo}') for anillo, s in partida.anillos.items()]
         hitos += [(s, f'chasis {clave}') for clave, s in partida.chasis.items()]
         hitos += [(s, self._umbral(clave)) for clave, s in partida.umbrales.items()]
+        dias = {self._umbral(clave) for clave in partida.umbrales}
         for segundos, nombre in sorted(hitos):
-            self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h')
+            # Los umbrales, además, en días contados desde el aterrizaje (el primero es el 0).
+            dia = f'  (día {segundos / 86400:.1f})' if nombre in dias else ''
+            self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h{dia}')
         if partida.completada:
+            # Con `--dias` la partida sigue después, y la hora final ya no es la del mapa entero.
+            entero = max(partida.anillos.values())
             self.stdout.write(
-                f'  {"el mapa entero":<20} {partida.segundos / 3600:8.2f} h  '
+                f'  {"el mapa entero":<20} {entero / 3600:8.2f} h  '
                 f'({partida.celdas} celdas)')
         else:
             self.stdout.write(self.style.WARNING(
@@ -115,6 +128,11 @@ class Command(BaseCommand):
         self._cabecera('horas hasta cada hito')
         for clave, cifras in resumen['umbrales'].items():
             self._fila(self._umbral(clave), cifras, resumen['partidas'])
+        for clave, cifras in resumen['umbrales'].items():
+            if cifras['partidas']:
+                dias = {k: cifras[k] / 24 for k in ('mediana', 'minimo', 'maximo')}
+                self._fila(
+                    f'{self._umbral(clave)}, día', {**cifras, **dias}, resumen['partidas'])
         for anillo, cifras in resumen['anillos'].items():
             self._fila(f'anillo {anillo}', cifras, resumen['partidas'])
         for clave, cifras in resumen['chasis'].items():

@@ -12,6 +12,9 @@ Un umbral no se guarda: está cruzado si los valores llegan hoy a todos sus mín
 hasta qué etapa deja llegar a las celdas (`tope_de_etapa`) y traer un `efecto`; el único que hay es
 `duracion_obras`, por lo que se multiplica lo que dura una obra que se empiece con él cruzado
 (construir, subir de nivel y conquistar). Las ya empezadas no cambian.
+
+El que lleva `sale_de_la_muralla` es el gran hito (`docs/diseno.md` §3): con él cruzado las personas
+pueden salir. De momento solo se avisa.
 """
 
 import json

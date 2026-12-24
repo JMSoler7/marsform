@@ -253,6 +253,33 @@ class PrimerasPlantasTests(SimpleTestCase):
         self.assertGreater(resumen['poblacion']['colonos_al_final']['maximo'], 0)
 
 
+class AireRespirableTests(SimpleTestCase):
+
+    def test_llega_entre_el_dia_15_y_el_28_al_que_vuelve_cada_8_horas(self):
+        # El objetivo del dueño (issue #118): entre la tercera y la cuarta semana. Con radio 3 el
+        # mapa se acaba hacia el día 10, así que hay que pedir que la partida siga.
+        partida = simulador.simular(semilla=1, radio=3, cada=8, dias=28)
+
+        dia = partida.umbrales['aire_respirable'] / 86400
+        self.assertGreaterEqual(dia, 15)
+        self.assertLessEqual(dia, 28)
+
+    def test_sin_dias_la_partida_acaba_con_el_mapa_y_con_ellos_sigue_hasta_ese_dia(self):
+        for cada in (None, 8):
+            corta = simulador.simular(semilla=1, radio=1, cada=cada)
+            larga = simulador.simular(semilla=1, radio=1, cada=cada, dias=5)
+            self.assertLess(corta.segundos, 5 * 86400)
+            # Acaba en el primer paso del reloj que llega al día pedido.
+            self.assertGreaterEqual(larga.segundos, 5 * 86400)
+            self.assertLess(larga.segundos, 5 * 86400 + simulador.PASO_MAXIMO)
+
+    def test_el_informe_dice_en_que_dia_se_cruza(self):
+        for opciones in ({}, {'partidas': 2}):
+            salida = StringIO()
+            call_command('simular', radio=3, cada=8.0, dias=28.0, stdout=salida, **opciones)
+            self.assertRegex(salida.getvalue(), r'aire respirable.*día +\d')
+
+
 class InvernaderoTests(SimpleTestCase):
 
     def invernaderos(self, partida):
