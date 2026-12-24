@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Fichas de construcción: que digan qué hace cada edificio y qué le falta",
+    "texto": "Las fichas de la pestaña Otros ahora explican qué hace cada edificio, y cuando no puedes construir uno por falta de producción te dicen qué te falta.",
+    "pr": 133,
+    "issue": 130
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "El gran hito (1): el umbral del aire respirable, con oxígeno y presión",
     "texto": "Marte tiene un gran hito nuevo, el aire respirable: cuando haya oxígeno y presión suficientes, se te avisará de que las personas ya pueden salir de la muralla.",
     "pr": 129,
