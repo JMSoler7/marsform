@@ -1,0 +1,108 @@
+# La API del planeta: lo que lee el visor 3D
+
+El 3D no tiene estado propio: pinta la partida que lee de aquí (`diseno.md` §14). El código está en
+`backend/src/marsform/visor.py`; quien cambie el formato cambia también este documento.
+
+## La petición
+
+```
+GET /api/marsform/planeta/
+Authorization: Bearer <token de acceso>
+```
+
+El token es el mismo de la web (`POST /api/auth/token/`, y `POST /api/auth/token/refresh/` cuando
+caduca).
+Sin él contesta `401`. Solo admite `GET`.
+
+Devuelve **la partida que la cuenta está jugando**. Antes de contestar pone la colonia al día, como
+las demás lecturas: las obras vencidas salen ya terminadas. Una ranura sin aterrizar no tiene celdas
+conquistadas ni máquinas; aterrizar es cosa de la web (`/api/marsform/games/select/`).
+
+## Un ejemplo
+
+Una partida recién creada. De las 1.681 celdas solo se enseñan cuatro (la última, en la niebla,
+es ilustrativa: hoy no la hay):
+
+```json
+{
+  "radio": 20,
+  "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
+  "umbrales": [],
+  "celdas": [
+    {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
+    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 3},
+    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 2,
+     "edificio": {"clave": "raso", "nivel": 1, "en_obra": false, "lado": 1}},
+    {"x": 7, "y": 7, "estado": "niebla"}
+  ],
+  "maquinas": [
+    {"automata": 1, "chasis": "raso", "oficio": "shooter", "nivel": 1,
+     "en": "taller", "x": 0, "y": 1, "taller": [0, 1]},
+    {"automata": 1, "chasis": "raso", "oficio": "shooter", "nivel": 1,
+     "en": "taller", "x": 0, "y": 1, "taller": [0, 1]}
+  ]
+}
+```
+
+## El formato
+
+Las cifras con decimales viajan como **cadenas**, como en el resto de la API. Un campo que no
+aplica **no viaja**: no llega como `null`.
+
+| campo | qué es |
+| --- | --- |
+| `radio` | El sector va de `-radio` a `radio` en `x` y en `y` |
+| `marte` | Los cuatro parámetros: `temperatura` (°C), `presion` (kPa), `oxigeno` (kPa) y `agua` (km³). Las unidades y los valores de salida están en `catalogo/planeta.json` |
+| `umbrales` | Las claves de los umbrales ya cruzados (hoy solo existe `agua_liquida`) |
+| `celdas` | **Todas** las celdas del sector, por filas: primero `y`, dentro `x` |
+| `maquinas` | Una entrada por máquina |
+
+### Las celdas
+
+`x` crece hacia el este e `y` hacia el sur, como en el mapa web. El Núcleo está en `(0, 0)`.
+
+| `estado` | qué es |
+| --- | --- |
+| `niebla` | Solo se sabe que existe: trae `x`, `y`, `estado` y nada más. **Hoy no sale ninguna** (ver abajo) |
+| `reconocida` | Se sabe qué hay, y no es tuya |
+| `en_conquista` | No es tuya todavía: hay una obra de conquista abierta |
+| `conquistada` | Es de la colonia |
+| `nucleo` | El módulo de aterrizaje. No se conquista |
+
+| campo | cuándo viaja | qué es |
+| --- | --- | --- |
+| `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
+| `yacimiento` | si lo hay y la celda no está en `niebla` | `hielo`, `metales` o `minerales` |
+| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web |
+| `edificio` | si hay uno | `clave` del plano, `nivel`, `en_obra` y `lado` (casillas de lado) |
+| `patio_de` | en las casillas que cubre un edificio grande | `[x, y]` de la casilla que lleva el edificio |
+
+Un edificio de `lado` 2 está en su casilla de arriba a la izquierda y cubre hacia el este y el sur.
+`nivel` 0 con `en_obra` es un edificio que se está levantando o mudando; con `nivel` mayor que 0 y
+`en_obra`, está subiendo de nivel y sigue en pie.
+
+No hay un tipo de terreno (dunas, basalto, hielo): el servidor no lo tiene, y el paisaje que dibuja
+la web es decorativo. El visor genera el relieve por su cuenta.
+
+### Las máquinas
+
+| campo | qué es |
+| --- | --- |
+| `automata` | Identificador del autómata. **Se repite**: un taller puede tener varias máquinas iguales, y salen una a una |
+| `chasis` | La clave del chasis (`raso`...) |
+| `oficio` | Su oficio, con la clave interna (`shooter`, `scout`...) |
+| `nivel` | El de su taller |
+| `en` | `taller` (en casa) u `obra` (en una obra de conquista) |
+| `x`, `y` | La celda donde está |
+| `taller` | `[x, y]` de su taller |
+
+## La niebla
+
+`diseno.md` §13 todavía no está construida: el velo que enseña el mapa web es solo dibujo, y esta API
+contesta todo el sector. Cuando exista, las celdas ocultas se declaran en
+`visor.celdas_en_la_niebla`. El visor tiene que tratar `niebla` desde el principio.
+
+## Tamaño
+
+Unos 100 KB sin comprimir en una partida nueva, casi todo celdas. Está pensada para pedirse al
+entrar y de vez en cuando, no en cada fotograma.

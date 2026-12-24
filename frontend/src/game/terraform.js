@@ -8,6 +8,9 @@
  *
  * Las cinco etapas son 0 regolito crudo, 1 explanada, 2 suelo húmedo, 3 líquenes y
  * 4 verde con agua.
+ *
+ * El servidor tiene una gemela para el visor 3D, `motor/terraformacion.py`: si cambia una, cambia
+ * la otra.
  */
 
 import { cellKey } from './city'

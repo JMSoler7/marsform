@@ -27,6 +27,8 @@ urlpatterns = [
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),
+    # Lo que lee el visor 3D, de solo lectura. Ver `docs/planeta-api.md`.
+    path('planeta/', views.get_planet, name='planet'),
     # El cuello de botella de la brigada: qué oficio se come la obra y qué lo arregla. Ver
     # `views.get_brigade`.
     path('brigade/', views.get_brigade, name='brigade'),
