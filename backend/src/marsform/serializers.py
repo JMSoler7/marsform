@@ -1,4 +1,6 @@
+import math
 from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
+from typing import NamedTuple
 
 from django.conf import settings
 from django.db.models import Q
@@ -8,9 +10,10 @@ from . import operations
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Parcel, Planeta, Resource)
 from .motor import (
-    construccion, niebla, obra, planeta, planos, poblacion, reservas, terraformacion, toma)
+    ahora, construccion, niebla, obra, planeta, planos, poblacion, reparto, reservas,
+    terraformacion, toma)
 
 
 def serialize_amounts(amounts):
@@ -548,6 +551,9 @@ def serialize_player(player, parcels=None, soldiers=None):
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
     food = serialize_food(player)
+    reserves = serialize_reserves(world)
+    operations_open = list(player.operations.filter(
+        outcome=Operation.ACTIVE).select_related('parcel'))
 
     return {
         # Los chasis que esta colonia ya sabe montar. El mapa lo usa para **dejar de dibujar**
@@ -561,7 +567,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'username': player.user.username,
         'planeta': serialize_planet(world),
         'etapas': serialize_stages(player),
-        'reservas': serialize_reserves(world),
+        'reservas': reserves,
         'comida': food,
         'poblacion': serialize_population(player, parcels, food),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
@@ -596,13 +602,86 @@ def serialize_player(player, parcels=None, soldiers=None):
         # decisión de plomería que más plumbing ahorra: cada acción del juego ya devuelve el
         # jugador y el cliente ya lo sincroniza, así que las obras se refrescan solas sin un
         # segundo cargador, un segundo intervalo y un segundo estado que pueden discrepar.
-        'operations': [
-            serialize_operation(operation)
-            for operation in player.operations.filter(
-                outcome=Operation.ACTIVE).select_related('parcel')
-        ],
+        'operations': [serialize_operation(operation) for operation in operations_open],
         'fronts': settings.GAME_OPERATION_FRONTS,
         'niebla': serialize_fog(player),
+        'ahora': serialize_now(
+            player, parcels=parcels, soldiers=soldiers, works=works,
+            operations_open=operations_open, world=world, reserves=reserves),
+    }
+
+
+class _Machine(NamedTuple):
+    """Un taller con sus plazas ya contadas: preguntarlas cuesta dos consultas cada vez."""
+
+    pk: int
+    soldier_type: object
+    slots: int
+    busy_count: int
+
+
+def serialize_now(player, *, parcels, soldiers, works, operations_open, world, reserves):
+    """Lo que se puede hacer ahora y lo próximo que acaba. Ver `motor.ahora`."""
+    now = timezone.now()
+    mine = list(player.parcels.select_related('blueprint__soldier_type'))
+    free_ground = {
+        (p.x, p.y): p for p in Parcel.objects.filter(game=player, owner__isnull=True)}
+    trips = list(player.exploraciones.filter(returned_at__isnull=True).select_related('parcel'))
+    colony = ahora.Colonia(
+        parcelas=mine,
+        activas=parcels,
+        obras=works,
+        maquinas=[_Machine(s.pk, s.soldier_type, s.slots, s.busy_count) for s in soldiers],
+        frentes=reparto.frentes(operation.batch for operation in operations_open),
+        colonos=player.colonos,
+        monedas=player.money,
+        margen=player.headroom(parcels),
+        existencias={clase: getattr(world, clase) for clase in reservas.CLASES},
+        semilla=player.map_seed,
+        estado=world,
+        en_obra={(o.parcel.x, o.parcel.y) for o in operations_open},
+        reconocidas=player.reconocidas() if player.con_niebla else None,
+        explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
+        llenas=[one['name'] for one in reserves if one['llena']],
+    )
+
+    def defence(x, y):
+        cell = free_ground.get((x, y))
+        return cell.current_defence(now) if cell else terrain.cell_defence(x, y)
+
+    hidden = (
+        (lambda x, y: niebla.en_la_niebla(x, y, reconocidas=colony.reconocidas, ajustes=settings))
+        if player.con_niebla else (lambda x, y: False))
+    blueprints = list(BuildingBlueprint.objects.all())
+    names = {blueprint.key: blueprint.name for blueprint in blueprints}
+    options = ahora.opciones(
+        colony,
+        planos=blueprints,
+        sabe=player.knows,
+        yacimiento_en=lambda x, y: terrain.yacimiento(x, y, player.map_seed),
+        en_niebla=hidden,
+        defensa_en=defence,
+        now=now,
+        ajustes=settings,
+    )
+
+    def left(until):
+        return max(0, math.ceil((until - now).total_seconds()))
+
+    pending = [ahora.Pendiente(left(p.ready_at), 'obra', p.x, p.y) for p in works]
+    pending += [
+        ahora.Pendiente(left(t.ready_at), 'explorador', t.parcel.x, t.parcel.y) for t in trips]
+    for operation in operations_open:
+        eta = None if operation.waiting else operation.eta(operation.machines())
+        if eta is not None:
+            pending.append(ahora.Pendiente(
+                math.ceil(eta), 'conquista', operation.parcel.x, operation.parcel.y))
+    upcoming = ahora.proximo(pending)
+
+    return {
+        'opciones': [
+            {**option._asdict(), 'nombre': names.get(option.plano)} for option in options],
+        'proximo': upcoming._asdict() if upcoming else None,
     }
 
 

@@ -231,6 +231,29 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
     return None
 
 
+def huella(parcela, lado, parcelas, origen):
+    """Las **otras** celdas que ocuparía un edificio de `lado`×`lado` con la esquina en `parcela`, o
+    `None` si no cabe.
+
+    `parcelas` son las de la colonia, y `origen`, la celda del Núcleo. Crece hacia la derecha y
+    hacia abajo. Cada celda tiene que ser de la colonia, estar vacía y sin obra, no ser el Núcleo y
+    no ser ya el patio de otro edificio.
+    """
+    filas = {(celda.x, celda.y): celda for celda in parcelas}
+    suelo = []
+    for dx in range(lado):
+        for dy in range(lado):
+            if dx == 0 and dy == 0:
+                continue
+            cual = (parcela.x + dx, parcela.y + dy)
+            fila = filas.get(cual)
+            if (fila is None or cual == origen or fila.level >= 1 or en_marcha(fila)
+                    or (fila.attached_to_id is not None and fila.blueprint_id is None)):
+                return None
+            suelo.append(fila)
+    return suelo
+
+
 def reservas_que_faltan(coste, existencias):
     """Cuánto falta de cada reserva para pagar `coste`. Vacío si alcanza."""
     faltas = {}
