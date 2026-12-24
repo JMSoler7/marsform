@@ -379,7 +379,14 @@ def serialize_game(slot, player, parcels=None):
 
 
 def serialize_planet(world):
-    """Los parámetros del planeta y los umbrales que ya se han cruzado."""
+    """Los parámetros del planeta, lo que suben ahora y los umbrales.
+
+    `umbrales` son los ya cruzados; `metas`, todos, con lo que piden.
+    """
+    per_hour = planeta.ritmo(
+        Planeta.parcelas_de(world.partida), timezone.now(),
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+    reached = planeta.cruzados(world)
     return {
         'parametros': [
             {
@@ -389,11 +396,21 @@ def serialize_planet(world):
                 # Hacia abajo: que no se lea como alcanzado un mínimo al que todavía no se llega.
                 'valor': str(getattr(world, parametro['key']).quantize(
                     Decimal('0.0001'), rounding=ROUND_FLOOR)),
+                'por_hora': str(per_hour[parametro['key']].quantize(Decimal('0.0001'))),
             }
             for parametro in planeta.CATALOGO['parametros']
         ],
         'umbrales': [
-            {'key': umbral['key'], 'name': umbral['name']} for umbral in planeta.cruzados(world)
+            {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
+        ],
+        'metas': [
+            {
+                'key': umbral['key'],
+                'name': umbral['name'],
+                'conseguido': umbral in reached,
+                'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
+            }
+            for umbral in planeta.CATALOGO['umbrales']
         ],
     }
 

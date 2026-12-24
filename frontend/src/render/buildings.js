@@ -709,8 +709,8 @@ const PAINTERS = {
   // comida. Su arte sigue en el historial de git, que
   // es donde tiene que estar el arte de un edificio que ya no existe.
   ...FACTORY_PAINTERS,
-  // Los diez que no producen — recolector, grúa, almacén, depuradora, arsenal, búnker, vigía, silo
-  // de cargas, batería y cochera — viven en su propio módulo: son diez siluetas y mezclarlas aquí
+  // Los doce que no producen — recolector, grúa, almacén, depuradora, arsenal, búnker, vigía, silo
+  // de cargas, batería, cochera, calefactor y extractor — viven en su propio módulo: son doce siluetas y mezclarlas aquí
   // haría de este archivo una lista de mil líneas donde no se encuentra nada. Ver `works.js`.
   ...WORK_PAINTERS,
   ...Object.fromEntries(Object.entries(WORKSHOP_ROLE).map(([key, role]) => [
