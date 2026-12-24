@@ -641,5 +641,29 @@
     "footprint": 1,
     "max_level": 1,
     "order": 105
+  },
+  {
+    "key": "invernadero",
+    "name": "Invernadero de algas",
+    "icon": "🏗️",
+    "description": "Tubos de algas en agua templada. Sube el oxígeno del planeta poco a poco, mientras tenga luz. Necesita agua líquida.",
+    "kind": "support",
+    "produces": null,
+    "soldier_type": null,
+    "base_build_cost": {"money": "1100"},
+    "base_upgrade_cost": {},
+    "base_upkeep": {"energy": "0.0139"},
+    "base_capacity": "0.00",
+    "base_rate": "0.0000",
+    "level_growth": "1.600",
+    "output_growth": "1.600",
+    "upkeep_growth": null,
+    "aporte_planeta": {"oxigeno": "0.1"},
+    "pide_umbral": "agua_liquida",
+    "unique": false,
+    "build_seconds": 180,
+    "footprint": 1,
+    "max_level": 1,
+    "order": 107
   }
 ]

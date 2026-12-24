@@ -27,10 +27,14 @@ export default function PlanetPanel({ planet }) {
           ))}
         </dl>
         {planet.metas.map((goal) => (goal.conseguido ? (
-          <p key={goal.key} className="hud-planet-goal is-done">✓ {goal.name}: conseguido</p>
+          <p key={goal.key} className="hud-planet-goal is-done">
+            ✓ {goal.name}: conseguido
+            {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
+          </p>
         ) : (
           <p key={goal.key} className="hud-planet-goal">
             <b>{goal.name}</b>
+            {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
             {Object.entries(goal.minimos).map(([key, minimum]) => {
               const param = params.get(key)
               const missing = Math.max(0, Number(minimum) - Number(param.valor))

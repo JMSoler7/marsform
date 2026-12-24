@@ -14,7 +14,7 @@ import { formatLeft } from '../game/clock'
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
-  onBuild, onArm, onBlocked,
+  onBuild, onArm, onBlocked, goals,
 }) {
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
@@ -23,6 +23,10 @@ export default function BuildingCard({
   // en su lugar es **lo que hacen**, que está en la descripción, y lo que tardan.
   const makes = !!blueprint.produces
   const taken = blueprint.built
+  // El umbral del planeta que pide y todavía no está cruzado, o nada. Sale del planeta que llega
+  // con cada sincronización, así que la ficha se desbloquea sola al cruzarlo.
+  const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
+  const needs = sealed ? `Necesita ${sealed.name.toLowerCase()}` : null
   /*
    * Aquí vivía `known`, el estado de «esto todavía no lo sabes construir»: la ficha salía atenuada,
    * con la chapa «sin descubrir», y el clic contestaba que su máquina estaba enterrada ahí fuera.
@@ -52,7 +56,7 @@ export default function BuildingCard({
   // Y la tercera condición: que haya cuadrilla libre. Es la que convierte el tiempo de obra en una
   // decisión — con una sola cuadrilla, empezar esto es no empezar lo otro.
   const free = crewsFree > 0
-  const ready = !!target && affordable && supported && free && !taken && !busy
+  const ready = !!target && !sealed && affordable && supported && free && !taken && !busy
 
   /*
    * **Por qué no se puede, en una frase.**
@@ -66,7 +70,8 @@ export default function BuildingCard({
    * Así que un clic en una ficha que no está lista contesta con esto. El orden importa: se dice lo
    * que hay que arreglar primero, no todo lo que falla.
    */
-  const reason = taken ? `La colonia solo puede tener un ${blueprint.name.toLowerCase()}.`
+  const reason = needs ? `${needs}.`
+    : taken ? `La colonia solo puede tener un ${blueprint.name.toLowerCase()}.`
     : !supported
         ? 'No te da la producción: te falta '
           + short.map(([key]) => resourceMeta(key).label.toLowerCase()).join(' y ')
@@ -86,6 +91,7 @@ export default function BuildingCard({
 
   const tooltip = [
     blueprint.description,
+    needs ? `${needs}.` : null,
     makes
       ? `Produce ${formatAmount(perHour(blueprint.rate_lvl1))} de `
         + `${output.label.toLowerCase()} a la hora.`
@@ -109,7 +115,7 @@ export default function BuildingCard({
   return (
     <div
       className={`build-card${ready ? ' is-ready' : ''}`
-        + `${!supported || taken || !free ? ' is-locked' : ''}`
+        + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
         + `${armed ? ' is-armed' : ''}`}
       title={tooltip}
       // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
@@ -189,7 +195,8 @@ export default function BuildingCard({
         {blueprint.name}
         {/* El motivo por el que no se puede, en una palabra. «Sin caudal» y no «bloqueado»: lo que
             falta es producción, y decir cuál se dice justo debajo. */}
-        {armed ? <span className="build-card-tag is-armed">en mano</span>
+        {needs ? <span className="build-card-tag">{needs}</span>
+          : armed ? <span className="build-card-tag is-armed">en mano</span>
           : taken ? <span className="build-card-tag">ya tienes uno</span>
             : !supported ? <span className="build-card-tag">sin caudal</span>
               : !free ? <span className="build-card-tag">sin cuadrilla</span>

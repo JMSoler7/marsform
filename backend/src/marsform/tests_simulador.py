@@ -180,6 +180,39 @@ class AguaLiquidaTests(SimpleTestCase):
             self.assertIn('agua líquida', salida.getvalue())
 
 
+class InvernaderoTests(SimpleTestCase):
+
+    def invernaderos(self, partida):
+        return [
+            p for p in partida.parcelas.values()
+            if p.blueprint is not None and p.blueprint.key == 'invernadero']
+
+    def test_lo_construye_solo_despues_de_cruzar_el_umbral(self):
+        partida = simulador.Partida(semilla=1, radio=2)
+        for celda in ((1, 1), (-1, 1), (1, -1), (-1, -1), (0, 2), (2, 0)):
+            partida._anexionar(*celda)
+        solar = partida._anexionar(2, 2)
+        solar.blueprint, solar.level = partida.planos['solar'], 1
+        partida._cambio()
+
+        def terraformar():
+            # Con dinero de sobra y la cuadrilla libre cada vez.
+            for _ in range(20):
+                partida.cartera.money = Decimal('100000')
+                if not partida._terraformar():
+                    return
+                for parcela in list(partida.obras()):
+                    simulador.construccion.terminar(parcela)
+                partida._cambio()
+
+        terraformar()
+        self.assertEqual(self.invernaderos(partida), [])
+
+        partida.planeta.presion = Decimal('6')
+        terraformar()
+        self.assertEqual(len(self.invernaderos(partida)), 1)
+
+
 class ResumenTests(SimpleTestCase):
 
     def test_la_forma_del_json(self):
