@@ -618,5 +618,28 @@
     "footprint": 1,
     "max_level": 1,
     "order": 108
+  },
+  {
+    "key": "condensador",
+    "name": "Condensador",
+    "icon": "🏗️",
+    "description": "Saca la humedad del aire y la junta. Sube el agua del planeta poco a poco, mientras tenga luz.",
+    "kind": "support",
+    "produces": null,
+    "soldier_type": null,
+    "base_build_cost": {"money": "1000"},
+    "base_upgrade_cost": {},
+    "base_upkeep": {"energy": "0.0139"},
+    "base_capacity": "0.00",
+    "base_rate": "0.0000",
+    "level_growth": "1.600",
+    "output_growth": "1.600",
+    "upkeep_growth": null,
+    "aporte_planeta": {"agua": "0.1"},
+    "unique": false,
+    "build_seconds": 180,
+    "footprint": 1,
+    "max_level": 1,
+    "order": 105
   }
 ]

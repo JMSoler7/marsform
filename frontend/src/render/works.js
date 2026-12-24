@@ -934,6 +934,64 @@ function acopio(ctx, cx, base, u, g) {
   stripes(ctx, cx - w * 0.2, base - h * 0.62, w * 0.4, 5 * u, 6 * u)
 }
 
+/* ─────────────────────────────── el condensador ─────────────────────────────── */
+
+/**
+ * Una torre de refrigeración: ancha abajo, estrecha en la cintura y abierta arriba, con un depósito
+ * de agua al pie.
+ *
+ * La silueta es **una torre acinturada**: las otras cosas altas son mástiles, agujas o aletas rectas,
+ * y ninguna tiene los dos costados curvados hacia dentro.
+ */
+function condensador(ctx, cx, base, u, g) {
+  const w = 40 * u * g
+  const h = 48 * u * g
+  const tower = cx - 7 * u
+  contactShadow(ctx, cx, base + 3 * u, 36 * u, 11 * u)
+
+  plate(ctx, cx - 30 * u, base - 6 * u, 62 * u, 7 * u, 2 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.7, 2.5 * u))
+
+  // El cuerpo, con la luz por la izquierda.
+  const body = () => {
+    ctx.beginPath()
+    ctx.moveTo(tower - w / 2, base - 5 * u)
+    ctx.quadraticCurveTo(tower - w * 0.18, base - h * 0.62, tower - w * 0.36, base - h)
+    ctx.lineTo(tower + w * 0.36, base - h)
+    ctx.quadraticCurveTo(tower + w * 0.18, base - h * 0.62, tower + w / 2, base - 5 * u)
+    ctx.closePath()
+  }
+  body()
+  ctx.fillStyle = STEEL
+  ctx.fill()
+  ctx.save()
+  body()
+  ctx.clip()
+  ctx.fillStyle = STEEL_HI
+  ctx.fillRect(tower - w / 2, base - h, w * 0.34, h)
+  // La escarcha del remate, que es lo que dice que ahí arriba hace frío.
+  ctx.fillStyle = '#C9DDE0'
+  ctx.fillRect(tower - w / 2, base - h, w, 8 * u)
+  ctx.restore()
+  body()
+  ink(ctx, Math.max(1.8, 2.6 * u))
+
+  // La boca.
+  ctx.beginPath()
+  ctx.ellipse(tower, base - h, w * 0.36, 4 * u, 0, 0, Math.PI * 2)
+  ctx.fillStyle = DARK
+  ctx.fill()
+  ink(ctx, Math.max(1.6, 2.4 * u))
+
+  // El tubo y el depósito donde cae lo condensado, con su nivel a la vista.
+  plate(ctx, tower + w * 0.3, base - 13 * u, cx + 20 * u - tower - w * 0.3, 5 * u, 1.5 * u,
+    DARK, STEEL, Math.max(1.3, 1.9 * u))
+  plate(ctx, cx + 16 * u, base - 24 * u * g, 15 * u, 24 * u * g - 4 * u, 3 * u, P.metal, P.metalHi,
+    Math.max(1.6, 2.4 * u))
+  plate(ctx, cx + 21 * u, base - 18 * u * g, 5 * u, 18 * u * g - 8 * u, 1.5 * u, P.water, '#6FB3C2',
+    Math.max(1.1, 1.6 * u))
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -950,4 +1008,5 @@ export const WORK_PAINTERS = {
   extractor,
   perforadora,
   acopio,
+  condensador,
 }

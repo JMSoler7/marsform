@@ -247,9 +247,9 @@ class PlanetaDeLaPartidaTests(TestCase):
 
 @override_settings(GAME_DEBUG_TOOLS=True)
 class TerraformadoresTests(TestCase):
-    """El calefactor y el extractor, tal como vienen en el catálogo."""
+    """El calefactor, el extractor y el condensador, tal como vienen en el catálogo."""
 
-    CASOS = (('calefactor', 'temperatura'), ('extractor', 'presion'))
+    CASOS = (('calefactor', 'temperatura'), ('extractor', 'presion'), ('condensador', 'agua'))
 
     setUp = PlanetaDeLaPartidaTests.setUp
     post = PlanetaDeLaPartidaTests.post
