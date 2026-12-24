@@ -27,6 +27,9 @@ perforadora sobre un yacimiento de esa clase (una por clase); y si pide más de 
 nave de acopio. No las busca de antemano. Lo que no perfora lo pone, mientras puede, fuera de los
 yacimientos.
 
+De cada partida se apunta lo que hay de cada reserva al cumplirse las `MARCAS_RESERVAS`, antes de
+que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca no la tiene.
+
 ### El planeta
 
 Avanza con las reglas de `motor/planeta.py`, y cada umbral cruzado es un hito (con el margen de un
@@ -40,7 +43,9 @@ y la subvención, compra, abre obras y se va (`docs/diseno.md` §9). Entre sesio
 no se decide ni se cobra nada: los silos y la subvención se llenan hasta su tope y **lo que ya no
 cabe se cuenta como perdido**. Cada banco produce desde que termina su obra (con el margen de un
 paso del reloj). En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
-había nada que decidir al llegar, ya cobrado.
+había nada que decidir al llegar, ya cobrado. También en cuántas se llega con alguna reserva en el
+techo, mirado antes de comprar, y cuándo se llena un almacén por primera vez (con el margen de un
+paso del reloj).
 
 La partida se atasca si en una sesión no empieza nada, no queda nada en marcha y esperar no lo
 arregla: ahorrar de una sesión a otra no es estar atascado.
@@ -67,6 +72,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_UP, Decimal
 from statistics import median
+from types import SimpleNamespace
 
 from django.conf import settings
 
@@ -91,6 +97,9 @@ TERRAFORMADORES = 1
 #: Los planos de las reservas: el que las saca y el que les sube el techo.
 PERFORADORA = 'perforadora'
 ACOPIO = 'acopio'
+
+#: Las horas de partida a las que se apunta lo que hay de cada reserva.
+MARCAS_RESERVAS = (24, 72, 168)
 
 
 @dataclass
@@ -181,6 +190,8 @@ class Resultado:
     chasis: dict = field(default_factory=dict)
     # Cuándo se cruzó cada umbral del planeta, por `key`.
     umbrales: dict = field(default_factory=dict)
+    # Lo que había de cada reserva en cada marca alcanzada: `{horas: {clase: cantidad}}`.
+    reservas: dict = field(default_factory=dict)
     celdas: int = 0
     completada: bool = False
     segundos: int = 0
@@ -197,6 +208,10 @@ class Resultado:
     sesiones_sin_decision: int = 0
     perdido_silos: float = 0
     perdido_subvencion: float = 0
+    # También solo por sesiones: en cuántas se llegó con alguna reserva en el techo, y cuándo se
+    # llenó un almacén por primera vez (`None` si nunca).
+    sesiones_almacen_lleno: int = 0
+    primer_almacen_lleno: int = None
 
     @property
     def anillo_atascado(self):
@@ -748,9 +763,12 @@ class Partida:
             self._caja_conectado()
         else:
             self._caja_ausente(segundos)
+            if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
+                self.resultado.primer_almacen_lleno = self._segundos()
 
     def _avanzar_planeta(self):
         parcelas = [p for p in self.parcelas.values() if p.blueprint is not None]
+        self._apuntar_reservas(parcelas)
         # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
         reservas.avanzar(
             self.planeta, parcelas, self.planeta.avanzado_en, self.now, semilla=self.semilla,
@@ -766,6 +784,27 @@ class Partida:
                 self.resultado.umbrales[umbral['key']] = self._segundos()
                 # Lo que se desbloquea cambia lo que se puede decidir.
                 self._precios = None
+
+    def _apuntar_reservas(self, parcelas):
+        """Apuntar las reservas de las marcas que caen en el paso que se está dando.
+
+        Se calculan sobre una copia: partir el paso en la marca cambiaría la partida.
+        """
+        for horas in MARCAS_RESERVAS:
+            marca = INICIO + timedelta(hours=horas)
+            if not self.planeta.avanzado_en < marca <= self.now:
+                continue
+            copia = SimpleNamespace(**self._existencias())
+            reservas.avanzar(
+                copia, parcelas, self.planeta.avanzado_en, marca, semilla=self.semilla,
+                origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+            self.resultado.reservas[horas] = {
+                clase: float(getattr(copia, clase)) for clase in reservas.CLASES}
+
+    def _almacen_lleno(self):
+        """Si alguna reserva está en el techo."""
+        techo, _ = self.situacion()
+        return any(cantidad >= techo for cantidad in self._existencias().values())
 
     def _producir(self, parcelas):
         economia.advance(
@@ -828,6 +867,9 @@ class Partida:
         while not self._entera():
             self.cobrar()
             self.resultado.sesiones += 1
+            # Antes de comprar, que es lo que vacía los almacenes.
+            if self._almacen_lleno():
+                self.resultado.sesiones_almacen_lleno += 1
             if self.espera_de_decision() != 0:
                 self.resultado.sesiones_sin_decision += 1
             compras = self.comprar()
@@ -908,7 +950,8 @@ def resumir(resultados):
     Por sesiones, `sin_decisiones` (que mide tiempo conectado) deja sitio a `cada_horas` y
     `sesiones`.
 
-    Los tiempos van en horas. Cada hito resume solo las partidas que llegaron a él (`partidas`).
+    Los tiempos van en horas. Cada hito resume solo las partidas que llegaron a él (`partidas`), y
+    lo mismo cada marca de `reservas` y la primera vez que se llena un almacén.
     """
     radio = resultados[0].radio
     # Todos los chasis que se pueden encontrar, salgan o no: así dos resúmenes se comparan.
@@ -938,6 +981,14 @@ def resumir(resultados):
             clave: _cifras([r.chasis[clave] / 3600 for r in resultados if clave in r.chasis])
             for clave in chasis
         },
+        'reservas': {
+            str(horas): {
+                clase: _cifras(
+                    [r.reservas[horas][clase] for r in resultados if horas in r.reservas])
+                for clase in reservas.CLASES
+            }
+            for horas in MARCAS_RESERVAS
+        },
         'sin_decisiones': {
             'tramo_mas_largo_horas': _cifras(
                 [r.tramo_sin_decisiones / 3600 for r in resultados]),
@@ -959,5 +1010,9 @@ def resumir(resultados):
                 [100 * r.sesiones_sin_decision / r.sesiones for r in resultados]),
             'monedas_perdidas_silos': _cifras([r.perdido_silos for r in resultados]),
             'monedas_perdidas_subvencion': _cifras([r.perdido_subvencion for r in resultados]),
+            'con_almacen_lleno': _cifras([r.sesiones_almacen_lleno for r in resultados]),
+            'primer_almacen_lleno_horas': _cifras(
+                [r.primer_almacen_lleno / 3600
+                 for r in resultados if r.primer_almacen_lleno is not None]),
         }
     return resumen
