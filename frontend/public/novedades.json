@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Panel de Marte: decir qué edificio sube cada parámetro y llevar a él",
+    "texto": "El panel de Marte ahora dice qué edificio sube la temperatura, la presión, el oxígeno y el agua cuando están parados, y al tocarlo se abre la consola donde construirlo.",
+    "pr": 135,
+    "issue": 131
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Ficha de celda: «Con todo» no cuenta la prisa de la apertura y sale más lento que una sola máquina",
     "texto": "En las primeras celdas, «Con todo» ya dice lo que de verdad vas a tardar si mandas todas tus máquinas libres.",
     "pr": 134,
