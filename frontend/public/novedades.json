@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "El simulador (4): la curva de las reservas y los almacenes llenos",
+    "texto": "El simulador de partidas ahora mide cuánto hielo, metales y minerales se acumulan y cuándo se llenan los almacenes.",
+    "pr": 98,
+    "issue": 70,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Planeta a pie (4): el cielo, el hielo y el agua según los parámetros de Marte",
     "texto": "Al bajar al planeta, Marte ya cambia con tu partida: el cielo se vuelve azul, el hielo se funde y los cráteres se llenan de agua y de algas.",
     "pr": 97,
