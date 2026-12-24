@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "El simulador (3): un jugador que vuelve cada cierto número de horas",
+    "texto": "Ahora se puede simular a alguien que entra en la colonia cada pocas horas y medir cuánto dinero se pierde mientras no está.",
+    "pr": 47,
+    "issue": 41,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Motor puro (6): las plazas de cada taller, saber construir y el taller de una cochera",
     "texto": "Las plazas de los talleres, lo que la colonia sabe construir y el reparto de cocheras se pueden probar ya sin servidor, y las partidas simuladas cuentan las plazas reales de cada taller.",
     "pr": 46,
