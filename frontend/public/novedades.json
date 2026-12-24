@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Primeras plantas: el umbral que deja llegar las celdas a verde",
+    "texto": "Con suficiente calor y agua brotan las primeras plantas en Marte: tus celdas mejor rodeadas pueden volverse verdes, dar comida y atraer a los primeros colonos.",
+    "pr": 126,
+    "issue": 117
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Móvil: la ficha de la celda sale desde abajo y deja ver los recursos",
     "texto": "En el móvil, la ficha de la celda sale ahora desde abajo, así que puedes ver tus recursos y la celda elegida antes de decidir.",
     "pr": 122,
