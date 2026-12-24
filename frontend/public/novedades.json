@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Planeta a pie (4): el cielo, el hielo y el agua según los parámetros de Marte",
+    "texto": "Al bajar al planeta, Marte ya cambia con tu partida: el cielo se vuelve azul, el hielo se funde y los cráteres se llenan de agua y de algas.",
+    "pr": 97,
+    "issue": 85
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Planeta a pie (3): tus celdas como terreno, y caminar con el autómata",
     "texto": "Ya puedes bajar al planeta desde la consola y recorrer tu colonia a pie, en 3D, con los ojos de un autómata.",
     "pr": 96,
