@@ -1,5 +1,13 @@
 [
   {
+    "fecha": "2026-12-24",
+    "titulo": "Motor puro (3): la toma de una celda y lo que pasa al cerrar una obra",
+    "texto": "Las reglas sobre lo que se gana al terminar una obra, qué celdas se anexionan y adónde van las máquinas libres están ahora separadas del resto del servidor, para poder simular partidas más adelante.",
+    "pr": 33,
+    "issue": 26,
+    "interno": true
+  },
+  {
     "fecha": "2026-12-23",
     "titulo": "Motor puro (2): el avance de una obra de conquista",
     "texto": "El cálculo de cómo avanza una obra se puede hacer ya sin base de datos. Las reglas y las cifras no cambian.",
