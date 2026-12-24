@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Pantalla principal (2): el parte de la colonia al volver",
+    "texto": "Al volver tras un rato, el parte de la colonia te cuenta las obras terminadas, las celdas conquistadas, cuánto han subido las reservas y Marte, y qué te queda por decidir.",
+    "pr": 112,
+    "issue": 89
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Etapas de las celdas (2): en una celda verde el edificio rinde más",
     "texto": "En una celda verde los edificios producirán un 25 % más sin consumir más, aunque Marte todavía no deja que ninguna celda llegue a verde.",
     "pr": 111,
