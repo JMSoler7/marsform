@@ -15,7 +15,8 @@ obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas q
 para tener otro frente, no para acelerar el que ya tiene.
 
 Antes que todo eso, terraforma: quiere `TERRAFORMADORES` edificios de cada plano que sube un
-parámetro del planeta, primero los que pide algún umbral pendiente, y los sube si el plano deja. Si
+parámetro del planeta, primero los que pide algún umbral pendiente, y los sube si el plano deja. Los
+que piden un umbral los levanta cuando ya está cruzado. Si
 no le llega para uno, no ahorra: sigue con lo demás.
 
 ### Las reservas
@@ -404,7 +405,7 @@ class Partida:
         parcela = self._solar_para(plano, clase)
         if parcela is None or construccion.puede_levantar(
                 parcela, plano, activas=self.activas(), obras=self.obras(),
-                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela)):
+                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta):
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen(),
@@ -671,7 +672,7 @@ class Partida:
             libre = self._solar_para(plano)
             if libre is None or plano.key == support.GARAGE or construccion.puede_levantar(
                     libre, plano, activas=activas, obras=obras, sabe=self._sabe(plano),
-                    yacimiento=self.yacimiento(libre)):
+                    yacimiento=self.yacimiento(libre), estado=self.planeta):
                 continue
             precios.append(construccion.precio_de_levantar(
                 plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra))
@@ -758,7 +759,10 @@ class Partida:
             parcelas, self.planeta.avanzado_en, self.now,
             origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
         for umbral in planeta.avanzar(self.planeta, aportes, self.now):
-            self.resultado.umbrales.setdefault(umbral['key'], self._segundos())
+            if umbral['key'] not in self.resultado.umbrales:
+                self.resultado.umbrales[umbral['key']] = self._segundos()
+                # Lo que se desbloquea cambia lo que se puede decidir.
+                self._precios = None
 
     def _producir(self, parcelas):
         economia.advance(

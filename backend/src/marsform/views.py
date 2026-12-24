@@ -887,6 +887,10 @@ def _construction_refused(rejected):
     """La respuesta a un `construccion.Rechazo`."""
     if rejected.motivo == construccion.SIN_CAUDAL:
         message = _no_capacity(rejected.faltas)
+    elif rejected.motivo == construccion.SIN_UMBRAL:
+        nombre = next(
+            u['name'] for u in planeta.CATALOGO['umbrales'] if u['key'] == rejected.umbral)
+        message = f'Necesita {nombre.lower()}'
     elif rejected.motivo == construccion.SIN_RESERVAS:
         message = _no_reserves(rejected.faltas)
     else:
@@ -1681,6 +1685,7 @@ def build_on_parcel(request):
         sabe=blueprint is not None and player.knows(blueprint),
         instantanea=instant,
         yacimiento=terrain.yacimiento(x, y, player.map_seed),
+        estado=Planeta.de(player),
     )
     if rejected:
         return _construction_refused(rejected)

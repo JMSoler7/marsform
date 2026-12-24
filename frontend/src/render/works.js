@@ -992,6 +992,43 @@ function condensador(ctx, cx, base, u, g) {
     Math.max(1.1, 1.6 * u))
 }
 
+/* ─────────────────────────────── el invernadero de algas ─────────────────────────────── */
+
+/**
+ * Un bastidor de tubos de vidrio llenos de algas: tres columnas de punta redonda, de distinta
+ * altura, unidas por arriba con una tubería.
+ *
+ * La silueta es **un peine de tubos**: es la única que se abre en varias columnas separadas, con
+ * suelo y cielo entre ellas. El verde va dentro del vidrio, que es lo que cultiva.
+ */
+function invernadero(ctx, cx, base, u, g) {
+  contactShadow(ctx, cx, base + 3 * u, 36 * u, 11 * u)
+  plate(ctx, cx - 30 * u, base - 8 * u, 60 * u, 9 * u, 2 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.7, 2.5 * u))
+
+  const tubes = [[-19, 36], [0, 46], [19, 40]]
+  // La tubería que los une, por detrás de las puntas.
+  plate(ctx, cx - 19 * u, base - 32 * u * g, 38 * u, 4 * u, 1.5 * u, DARK, STEEL,
+    Math.max(1.3, 1.9 * u))
+
+  for (const [dx, height] of tubes) {
+    const x = cx + dx * u
+    const h = height * u * g
+    plate(ctx, x - 6.5 * u, base - 8 * u - h, 13 * u, h, 6.5 * u, P.green, P.greenNew,
+      Math.max(1.6, 2.4 * u))
+    // Las burbujas, que dicen que ahí dentro hay agua.
+    ctx.fillStyle = P.iceHi
+    for (const [bx, by] of [[-1.5, 0.3], [2, 0.55], [-0.5, 0.75]]) {
+      ctx.beginPath()
+      ctx.arc(x + bx * u, base - 8 * u - h * by, 1.4 * u, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // El casquillo del pie.
+    plate(ctx, x - 8 * u, base - 12 * u, 16 * u, 6 * u, 1.5 * u, DARK, STEEL,
+      Math.max(1.3, 1.9 * u))
+  }
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -1009,4 +1046,5 @@ export const WORK_PAINTERS = {
   perforadora,
   acopio,
   condensador,
+  invernadero,
 }

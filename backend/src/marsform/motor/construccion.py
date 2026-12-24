@@ -25,7 +25,7 @@ from decimal import ROUND_UP, Decimal
 from typing import NamedTuple
 
 from .. import operations, support, terrain
-from . import economia, planos
+from . import economia, planeta, planos
 from .reservas import CLASES
 
 ZERO = Decimal('0')
@@ -53,6 +53,7 @@ SIN_RESERVAS = 'sin_reservas'
 SIN_CAUDAL = 'sin_caudal'
 SIN_OBRA = 'sin_obra'
 SIN_YACIMIENTO = 'sin_yacimiento'
+SIN_UMBRAL = 'sin_umbral'
 
 
 class Rechazo(NamedTuple):
@@ -61,6 +62,8 @@ class Rechazo(NamedTuple):
     motivo: str
     # Lo que falta de cada recurso: por segundo con `SIN_CAUDAL`, en cantidad con `SIN_RESERVAS`.
     faltas: dict = None
+    # Con `SIN_UMBRAL`, la `key` del umbral del planeta que falta cruzar.
+    umbral: str = None
 
 
 class Precio(NamedTuple):
@@ -164,12 +167,27 @@ def cabe_en(plano, yacimiento):
     return not plano.extrae_por_hora or yacimiento is not None
 
 
-def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, yacimiento=None):
+def falta_umbral(plano, estado):
+    """La `key` del umbral que este plano pide y el planeta no ha cruzado, o `None`.
+
+    `estado` es el del planeta (ver `motor.planeta`); sin él, ningún umbral está cruzado.
+    """
+    if not plano.pide_umbral:
+        return None
+    cruzados = planeta.cruzados(estado) if estado is not None else []
+    if any(umbral['key'] == plano.pide_umbral for umbral in cruzados):
+        return None
+    return plano.pide_umbral
+
+
+def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, yacimiento=None,
+                   estado=None):
     """Si en esta parcela se puede levantar este plano, sin mirar todavía el precio.
 
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
     construirlo (ver `Player.knows`). `instantanea` es la obra de depuración, que no usa cuadrilla.
     `yacimiento` es la clase que hay bajo la parcela (ver `terrain.yacimiento`), o `None`.
+    `estado` es el del planeta, para los planos que piden un umbral cruzado.
 
     Devuelve un `Rechazo`, o `None` si se puede.
     """
@@ -184,6 +202,8 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
         return Rechazo(PLANO_DESCONOCIDO)
     if not cabe_en(plano, yacimiento):
         return Rechazo(SIN_YACIMIENTO)
+    if umbral := falta_umbral(plano, estado):
+        return Rechazo(SIN_UMBRAL, umbral=umbral)
     if plano.unique and tiene_ya([*activas, *obras], plano):
         return Rechazo(YA_HAY_UNO)
     if not instantanea and sin_cuadrilla(activas, obras):

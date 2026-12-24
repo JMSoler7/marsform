@@ -16,7 +16,7 @@ import { GROUP_NOTE, inGroup } from '../game/catalogue'
  * que ya se sabe. La respuesta se da **sobre la casilla que señalas**, que es donde se pregunta.
  */
 export default function BuildingsPanel({
-  blueprints, group, wallet, headroom, target, busy, crewsFree, armed,
+  blueprints, group, wallet, headroom, target, busy, crewsFree, armed, goals,
   onBuild, onArm, onBlocked,
 }) {
   if (blueprints.length === 0) return <p className="note">Cargando…</p>
@@ -38,6 +38,7 @@ export default function BuildingsPanel({
             <BuildingCard
               key={blueprint.key}
               blueprint={blueprint}
+              goals={goals}
               wallet={wallet}
               headroom={headroom}
               target={target}

@@ -16,7 +16,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import catalogo
 from .bootstrap import bootstrap_colony
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import planeta, planos
+from .motor import construccion, planeta, planos
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 HORA = timedelta(hours=1)
@@ -123,6 +123,23 @@ class MotorDelPlanetaTests(SimpleTestCase):
             self.assertLessEqual(set(umbral['minimos']), set(planeta.PARAMETROS))
 
 
+class UmbralDelPlanoTests(SimpleTestCase):
+
+    def levantar(self, mundo):
+        return construccion.puede_levantar(
+            SimpleNamespace(level=0, ready_at=None, attached_to_id=None, blueprint_id=None),
+            planos.leer()['invernadero'], activas=[], obras=[], sabe=True, estado=mundo)
+
+    def test_sin_agua_liquida_se_rechaza(self):
+        for mundo in (None, estado(), estado(presion=Decimal('5.9999'))):
+            rechazo = self.levantar(mundo)
+            self.assertEqual(
+                (rechazo.motivo, rechazo.umbral), (construccion.SIN_UMBRAL, 'agua_liquida'))
+
+    def test_con_agua_liquida_se_levanta(self):
+        self.assertIsNone(self.levantar(estado(presion=Decimal('6'))))
+
+
 class AporteEnElCatalogoTests(TestCase):
 
     def cargar(self, **cambio):
@@ -143,6 +160,10 @@ class AporteEnElCatalogoTests(TestCase):
         self.assertEqual(
             self.cargar(aporte_planeta={'presion': '0.5'}).aporte_planeta, {'presion': '0.5'})
         self.assertEqual(self.cargar().aporte_planeta, {})
+
+    def test_un_umbral_que_no_existe(self):
+        with self.assertRaisesMessage(catalogo.CatalogoError, 'pide_umbral solo admite'):
+            self.cargar(pide_umbral='agua_liqida')
 
     def test_un_parametro_que_no_existe(self):
         with self.assertRaisesMessage(catalogo.CatalogoError, 'aporte_planeta solo admite'):
@@ -319,9 +340,52 @@ class TerraformadoresTests(TestCase):
                 self.assertEqual(Decimal(valor['por_hora']), 0)
                 self.assertEqual(Decimal(valor['valor']), planeta.iniciales()[parametro])
 
+    def agua_liquida(self):
+        mundo = Planeta.de(self.player)
+        mundo.presion = Decimal('6')
+        mundo.save()
+
+    def test_el_invernadero_sin_agua_liquida_se_rechaza_sin_cobrar(self):
+        self.solar_vacio()
+
+        respuesta = self.construir('invernadero')
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json()['error'], 'Necesita agua líquida')
+        self.assertIsNone(Parcel.objects.get(game=self.player, x=5, y=5).blueprint)
+        self.assertEqual(Player.objects.get(pk=self.player.pk).money, 5000)
+
+    def test_con_agua_liquida_el_invernadero_se_levanta_y_sube_el_oxigeno(self):
+        self.solar_vacio()
+        self.agua_liquida()
+        Parcel.objects.create(
+            game=self.player, owner=self.player, x=6, y=5, level=1,
+            blueprint=BuildingBlueprint.objects.get(key='solar'))
+
+        respuesta = self.construir('invernadero')
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        antes = self.parametros(self.post('player/skip-clock/', seconds=3600)['player'])
+        despues = self.parametros(self.post('player/skip-clock/', seconds=3600)['player'])
+        self.assertEqual(Decimal(despues['oxigeno']['por_hora']), Decimal('0.1'))
+        self.assertAlmostEqual(
+            float(Decimal(despues['oxigeno']['valor']) - Decimal(antes['oxigeno']['valor'])),
+            0.1, delta=0.001)
+
+    @override_settings(GAME_ORIGIN_POWER=Decimal('0'))
+    def test_un_invernadero_sin_luz_no_sube_el_oxigeno(self):
+        self.post('player/reset/')
+        Parcel.objects.create(
+            game=self.player, owner=self.player, x=5, y=5, level=1,
+            blueprint=BuildingBlueprint.objects.get(key='invernadero'))
+
+        respuesta = self.post('player/skip-clock/', seconds=3600)['player']
+
+        self.assertEqual(Decimal(self.parametros(respuesta)['oxigeno']['valor']), 0)
+
     def test_la_api_dice_lo_que_pide_cada_umbral(self):
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(respuesta['planeta']['metas'], [{
             'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False,
-            'minimos': {'presion': '6'},
+            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'],
         }])

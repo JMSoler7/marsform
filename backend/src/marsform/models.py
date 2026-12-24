@@ -526,6 +526,8 @@ class BuildingBlueprint(models.Model):
     # Lo que aporta a cada parámetro del planeta **por hora** en el nivel 1. Vacío: no terraforma.
     aporte_planeta = models.JSONField(
         default=dict, blank=True, help_text='{"presion": "0.5"}: cuánto sube cada hora')
+    # La `key` del umbral del planeta (`planeta.json`) sin el que no se puede levantar. Vacío: nada.
+    pide_umbral = models.CharField(max_length=40, blank=True, default='')
     # Lo que saca **por hora** del yacimiento que tiene debajo, en el nivel 1. Cero: no perfora.
     extrae_por_hora = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
     # Lo que sube el techo de cada reserva en el nivel 1. Cero: no es un almacén de reservas.

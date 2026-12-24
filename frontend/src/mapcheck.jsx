@@ -194,6 +194,7 @@ const OBRAS = [
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
   [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
+  [1, 5, 'invernadero', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -305,6 +306,7 @@ const NAMES = {
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
   perforadora: 'Perforadora', acopio: 'Nave de acopio', condensador: 'Condensador',
+  invernadero: 'Invernadero de algas',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -743,6 +745,7 @@ const BLUEPRINTS = [
   { key: 'perforadora', name: 'Perforadora', kind: 'support', produces: null, description: 'Solo sobre un yacimiento: saca de él y lo guarda.', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'acopio', name: 'Nave de acopio', kind: 'support', produces: null, description: 'Caben 800 t más de cada reserva.', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'condensador', name: 'Condensador', kind: 'support', produces: null, description: 'Saca la humedad del aire y la junta. Sube el agua del planeta.', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'invernadero', name: 'Invernadero de algas', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Tubos de algas en agua templada. Sube el oxígeno del planeta.', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */

@@ -30,7 +30,9 @@ DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'
 EDIFICIOS = 'edificios.json'
 # Los campos de un edificio que se pueden omitir, con lo que valen entonces.
-OPCIONALES = {'aporte_planeta': {}, 'extrae_por_hora': '0.00', 'sube_techo': '0.00'}
+OPCIONALES = {
+    'aporte_planeta': {}, 'extrae_por_hora': '0.00', 'sube_techo': '0.00', 'pide_umbral': '',
+}
 
 
 class CatalogoError(Exception):
@@ -64,6 +66,10 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: aporte_planeta solo admite '
                     f'{", ".join(planeta.PARAMETROS)}')
+            umbrales = [umbral['key'] for umbral in planeta.CATALOGO['umbrales']]
+            if fila['pide_umbral'] not in ('', *umbrales):
+                raise CatalogoError(
+                    f'{EDIFICIOS}, «{fila["key"]}»: pide_umbral solo admite {", ".join(umbrales)}')
             referencia = fila['soldier_type']
             if referencia is not None:
                 donde = f'{EDIFICIOS}, «{fila["key"]}»'

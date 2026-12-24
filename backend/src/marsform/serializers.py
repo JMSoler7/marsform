@@ -7,7 +7,8 @@ from django.utils import timezone
 from . import operations
 from . import support
 from . import terrain
-from .models import CENTS, RATE, BuildingKind, Operation, Planeta, Resource
+from .models import (
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
 from .motor import planeta, reservas
 
 
@@ -266,6 +267,8 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
         # rojo mientras se arrastra — con una sola casilla marcada, un edificio de 2×2 se suelta a
         # ciegas y el servidor contesta que no cabe.
         'footprint': blueprint.footprint,
+        # La `key` del umbral del planeta que pide, o vacío. Si está cruzado lo dice `metas`.
+        'pide_umbral': blueprint.pide_umbral,
         'unique': blueprint.unique,
         # Lo que tarda la obra. Va en la ficha de construir porque es la mitad de la decisión: un
         # banco de una hora y un almacén de cuarenta y cinco minutos compiten por la misma
@@ -387,6 +390,9 @@ def serialize_planet(world):
         Planeta.parcelas_de(world.partida), timezone.now(),
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
     reached = planeta.cruzados(world)
+    unlocks = {}
+    for blueprint in BuildingBlueprint.objects.exclude(pide_umbral=''):
+        unlocks.setdefault(blueprint.pide_umbral, []).append(blueprint.name)
     return {
         'parametros': [
             {
@@ -409,6 +415,8 @@ def serialize_planet(world):
                 'name': umbral['name'],
                 'conseguido': umbral in reached,
                 'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
+                # Los nombres de los edificios que se pueden levantar al cruzarlo.
+                'desbloquea': unlocks.get(umbral['key'], []),
             }
             for umbral in planeta.CATALOGO['umbrales']
         ],

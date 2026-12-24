@@ -116,6 +116,7 @@ export default function SidePanel({
             onBuild={onBuild}
             onArm={onArm}
             onBlocked={onBuildBlocked}
+            goals={player?.planeta?.metas}
           />
         )}
         {section === SECTIONS.ARMY && (
