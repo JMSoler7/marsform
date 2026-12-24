@@ -10,7 +10,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
 from .motor import (
-    construccion, niebla, obra, planeta, planos, reservas, terraformacion, toma)
+    construccion, niebla, obra, planeta, planos, poblacion, reservas, terraformacion, toma)
 
 
 def serialize_amounts(amounts):
@@ -484,6 +484,19 @@ def serialize_stages(player):
     return {f'{x},{y}': stage for (x, y), stage in stages.items()}
 
 
+def serialize_food(player):
+    """La comida: las raciones que dan las celdas verdes y las que se consumen. Ver
+    `motor.poblacion`.
+
+    Es caudal, así que no hay cifra guardada. Nadie la consume todavía.
+    """
+    return {
+        'produccion': poblacion.comida_producida(player.niveles(), player.tope_de_etapa()),
+        'consumo': 0,
+        'por_celda_verde': poblacion.RACIONES_POR_CELDA_VERDE,
+    }
+
+
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -523,6 +536,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'planeta': serialize_planet(world),
         'etapas': serialize_stages(player),
         'reservas': serialize_reserves(world),
+        'comida': serialize_food(player),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,

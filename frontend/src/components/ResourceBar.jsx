@@ -15,6 +15,8 @@ import ResourceIcon from './ResourceIcon'
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
  * significaría nada. Lo que decide si puedes construir es si te sobra caudal.
  *
+ * La comida sale aparte, y solo cuando hay alguna celda verde.
+ *
  * **Y no salen los siete.** La escalera de los componentes tiene seis escalones y una colonia recién
  * aterrizada solo conoce el primero, así que la fila enseña la electricidad y **los componentes que
  * esta colonia ya produce o consume**. Seis huecos a cero no informan de nada: son seis cosas que el
@@ -68,6 +70,11 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
   // Las cuadrillas, que son el reloj de la colonia.
   const crews = Number(player?.crews ?? 0)
   const busyCrews = Number(player?.crews_busy ?? 0)
+
+  // La comida, que dan las celdas verdes. Sin ninguna, no hay pozo.
+  const foodGain = Number(player?.comida?.produccion ?? 0)
+  const foodDrain = Number(player?.comida?.consumo ?? 0)
+  const food = resourceMeta('comida')
 
   const owned = Number(player?.parcels_owned ?? 0)
   const total = Number(config?.world?.cells ?? 0)
@@ -141,6 +148,22 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
             </button>
           )
         })}
+
+        {/*
+          La comida. No se pulsa como los caudales: no hay edificios que señalar en el mapa.
+        */}
+        {foodGain > 0 && (
+          <div
+            className={`well res${foodGain < foodDrain ? ' is-missing' : ''}`}
+            style={{ '--res': food.color }}
+            title={`${food.label}: la dan tus celdas verdes, ${player.comida.por_celda_verde} `
+              + `raciones cada una (una ración alimenta a una persona). Se consumen `
+              + `${formatAmount(foodDrain)} de ${formatAmount(foodGain)} · no se guarda`}
+          >
+            <ResourceIcon resource="comida" size={17} framed />
+            <Gauge used={foodDrain} total={foodGain} spare={foodGain - foodDrain} />
+          </div>
+        )}
 
         {/*
           Las cuadrillas: cuántas obras lleva la colonia de las que puede llevar.

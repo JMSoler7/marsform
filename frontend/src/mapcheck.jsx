@@ -561,6 +561,8 @@ const PLAYER = {
     [...parcels.values(), { x: 0, y: 0, owner: ME }]
       .filter((p) => p.owner === ME)
       .map((p) => [`${p.x},${p.y}`, params.has('agua') ? 2 : 1])),
+  // La comida, como la manda `serialize_food`: `?comida` pone dos celdas verdes.
+  comida: { produccion: params.has('comida') ? 8 : 0, consumo: 0, por_celda_verde: 4 },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [
     ['hielo', 'Hielo', '1000', '25', true],
