@@ -674,6 +674,8 @@ class Parcel(models.Model):
                                     help_text='Desde cuándo dispara a ese objetivo')
     pending_level = models.IntegerField(
         default=0, help_text='El nivel que tendrá al terminar la obra')
+    obra_segundos = models.PositiveIntegerField(
+        default=0, help_text='Lo que dura entera la obra, apuntado al empezarla')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es

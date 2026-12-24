@@ -4,6 +4,7 @@ import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
 import { canAfford, formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 import { formatLeft } from '../game/clock'
+import { cellRing } from '../game/terrain'
 
 /**
  * Una ficha del menú de construcción: icono, nombre, lo que da, lo que come y lo que cuesta.
@@ -19,6 +20,13 @@ export default function BuildingCard({
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
+  // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
+  // el suyo, y sin ella el más corto, con un «desde» delante.
+  const byRing = blueprint.build_seconds_by_ring
+  const exact = byRing && target ? byRing[cellRing(target.x, target.y)] : null
+  const duration = byRing && exact == null
+    ? `desde ${formatLeft(blueprint.build_seconds)}`
+    : formatLeft(exact ?? blueprint.build_seconds)
   // Los de apoyo no producen nada, así que su ficha no puede hablar de producción: lo que dicen
   // en su lugar es **lo que hacen**, que está en la descripción, y lo que tardan.
   const makes = !!blueprint.produces
@@ -100,7 +108,7 @@ export default function BuildingCard({
       ? 'No te da la producción: te falta '
         + short.map(([key]) => resourceMeta(key).label.toLowerCase()).join(' y ')
       : null,
-    `La obra tarda ${formatLeft(blueprint.build_seconds)}.`,
+    `La obra tarda ${duration}.`,
     taken ? 'Ya tienes uno, y la colonia solo puede tener uno.' : null,
     free ? null : 'Todas tus cuadrillas están ocupadas.',
     target
@@ -215,7 +223,7 @@ export default function BuildingCard({
           // apoyo, porque los dos compiten por la misma cuadrilla.
           <span className="build-card-time">
             <Glyph name="clock" size={12} />
-            {formatLeft(blueprint.build_seconds)}
+            {duration}
           </span>
         )}
         <span>
@@ -250,7 +258,7 @@ export default function BuildingCard({
         {makes && (
           <span className="build-card-time">
             <Glyph name="clock" size={12} />
-            {formatLeft(blueprint.build_seconds)}
+            {duration}
           </span>
         )}
       </div>

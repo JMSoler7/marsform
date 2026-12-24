@@ -115,10 +115,15 @@ export default function GamePage() {
   useEffect(() => {
     loadMap()
     api.get('/marsform/config/').then((res) => setConfig(res.data))
-    api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
     api.get('/marsform/blueprints/ladders/').then((res) => setLadders(res.data))
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
   }, [loadMap])
+
+  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia, así que se
+  // vuelve a pedir cuando esta gana celdas.
+  useEffect(() => {
+    api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
+  }, [player?.parcels_owned])
 
   /** Ask the server what taking this cell involves. */
   const loadBriefing = useCallback(async (x, y) => {

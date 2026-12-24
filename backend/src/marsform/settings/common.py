@@ -496,12 +496,27 @@ GAME_DEBUG_TOOLS = os.environ.get('GAME_DEBUG_TOOLS', '') == '1'
 # de que esa competencia se relaje — en vez de una comodidad.
 GAME_CREWS = int(os.environ.get('GAME_CREWS', '1'))
 
-# Cuánto crece el tiempo de obra por nivel de taller. Más suave que el coste (1,35) a propósito, y
+# Cuánto crece el tiempo de obra corto por nivel de taller. Más suave que el coste (1,35) a propósito, y
 # eso reparte la partida sin que las dos curvas se pisen: al principio manda el reloj — el dinero
 # del nivel 3 lo tienes antes de que la cuadrilla se libere — y al final manda el dinero, porque
 # 1,35 se despega de cualquier ingreso que se pueda montar. El tiempo cubre el tramo que el dinero
 # no frenaba.
 GAME_BUILD_GROWTH = Decimal(os.environ.get('GAME_BUILD_GROWTH', '1.22'))
+
+# **Pasadas las 12 celdas, las obras duran horas** (`docs/diseno.md` §9). Hasta esa cifra, los
+# segundos del plano crecidos a `GAME_BUILD_GROWTH`; de ahí en adelante el plano deja de contar y la
+# obra tarda según el nivel al que se sube y el anillo de la parcela: el mínimo, más un paso por cada
+# nivel por encima del 1 y otro por cada anillo por encima del 1, sin pasar del máximo.
+#
+#     banco nuevo en el anillo 2                    1 h 7 m
+#     taller a serie 5 en el anillo 3               2 h 15 m
+#     taller a serie 10 en el anillo 5              3 h 45 m
+#     taller a serie 20 en el anillo 20             8 h (el tope)
+GAME_BUILD_SHORT_CELLS = int(os.environ.get('GAME_BUILD_SHORT_CELLS', '12'))
+GAME_BUILD_MIN_SECONDS = int(os.environ.get('GAME_BUILD_MIN_SECONDS', str(1 * 3600)))
+GAME_BUILD_MAX_SECONDS = int(os.environ.get('GAME_BUILD_MAX_SECONDS', str(8 * 3600)))
+GAME_BUILD_SECONDS_PER_LEVEL = int(os.environ.get('GAME_BUILD_SECONDS_PER_LEVEL', str(15 * 60)))
+GAME_BUILD_SECONDS_PER_RING = int(os.environ.get('GAME_BUILD_SECONDS_PER_RING', str(450)))
 
 # Terminar una obra pagando. El precio es lo que queda de obra, en proporción de su coste en
 # monedas, multiplicado por esto: **a mal precio a propósito**. Es una salida de emergencia y un

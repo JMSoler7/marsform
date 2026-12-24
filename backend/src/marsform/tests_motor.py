@@ -62,6 +62,7 @@ class ParcelaDeObra:
     level: int = 0
     pending_level: int = 0
     ready_at: datetime = None
+    obra_segundos: int = 0
     attached_to: object = None
     attached_to_id = None
 
@@ -190,9 +191,9 @@ class ObrasDeConstruccionTests(SimpleTestCase):
     def setUp(self):
         self.solar = self.PLANOS['solar']
         self.piezas = self.PLANOS['piezas']
-        # Con más celdas que la última de la rampa y la cadena sin montar ya no hay apertura que
-        # valga: las obras tardan lo suyo.
-        self.celdas = 1000
+        # Más celdas que las de la apertura, así que las obras no son instantáneas, y no tantas como
+        # para que duren horas.
+        self.celdas = settings.GAME_BUILD_SHORT_CELLS
         self.margen = economia.headroom(
             [], origin_power=Decimal('1'), origin_parts=Decimal('1'))
 
@@ -320,6 +321,63 @@ class ObrasDeConstruccionTests(SimpleTestCase):
 
     def test_la_clase_de_los_talleres_es_la_del_modelo(self):
         self.assertEqual(construccion.TALLER_KIND, BuildingKind.SOLDIER.value)
+
+
+class TiemposDeObraTests(SimpleTestCase):
+
+    PLANOS = planos.leer()
+
+    def segundos(self, plano, desde, *, celdas, anillo=1):
+        return planos.tiempo_de_obra(
+            plano, desde, anillo=anillo, celdas=celdas, ajustes=settings)
+
+    def test_hasta_12_celdas_los_tiempos_de_siempre(self):
+        for plano in self.PLANOS.values():
+            for desde in range(plano.max_level):
+                for celdas in (1, 12):
+                    self.assertEqual(
+                        self.segundos(plano, desde, celdas=celdas, anillo=5),
+                        plano.build_time(desde, crecimiento=settings.GAME_BUILD_GROWTH))
+
+    def test_con_13_o_mas_entre_una_y_ocho_horas(self):
+        for plano in self.PLANOS.values():
+            for desde in range(plano.max_level):
+                for anillo in range(1, settings.GAME_WORLD_RADIUS + 1):
+                    segundos = self.segundos(plano, desde, celdas=13, anillo=anillo)
+                    self.assertGreaterEqual(segundos, 3600)
+                    self.assertLessEqual(segundos, 8 * 3600)
+
+    def test_crecen_con_el_nivel_y_con_el_anillo(self):
+        taller = self.PLANOS['raso']
+        por_nivel = [self.segundos(taller, desde, celdas=13, anillo=3) for desde in range(20)]
+        por_anillo = [self.segundos(taller, 4, celdas=13, anillo=a) for a in range(1, 21)]
+        for tiempos in (por_nivel, por_anillo):
+            self.assertEqual(tiempos, sorted(set(tiempos)))
+
+    def test_levantar_y_subir_usan_el_anillo_de_la_parcela(self):
+        solar = self.PLANOS['solar']
+        parcela = ParcelaDeObra(3, -2)
+        construccion.levantar(
+            parcela, solar, activas=[], celdas=13, now=AHORA, ajustes=settings)
+        segundos = self.segundos(solar, 0, celdas=13, anillo=3)
+        self.assertEqual(parcela.ready_at, AHORA + timedelta(seconds=segundos))
+        construccion.terminar(parcela)
+
+        construccion.subir(parcela, celdas=13, now=AHORA, ajustes=settings)
+        segundos = self.segundos(solar, 1, celdas=13, anillo=3)
+        self.assertEqual(parcela.ready_at, AHORA + timedelta(seconds=segundos))
+
+    def test_acelerar_una_obra_de_horas_cuesta_como_mucho_lo_de_siempre(self):
+        solar = self.PLANOS['solar']
+        parcela = ParcelaDeObra(2, 0)
+        construccion.levantar(
+            parcela, solar, activas=[], celdas=13, now=AHORA, ajustes=settings)
+        entero = Decimal('120') * settings.GAME_RUSH_FACTOR
+        self.assertEqual(
+            construccion.precio_de_acelerar(parcela, AHORA, ajustes=settings), entero)
+        mitad = AHORA + (parcela.ready_at - AHORA) / 2
+        self.assertEqual(
+            construccion.precio_de_acelerar(parcela, mitad, ajustes=settings), entero / 2)
 
 
 class MotorPuroTests(SimpleTestCase):
