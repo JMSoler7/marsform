@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Motor puro (6): las plazas de cada taller, saber construir y el taller de una cochera",
+    "texto": "Las plazas de los talleres, lo que la colonia sabe construir y el reparto de cocheras se pueden probar ya sin servidor, y las partidas simuladas cuentan las plazas reales de cada taller.",
+    "pr": 46,
+    "issue": 40,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Las capturas automáticas de las páginas de prueba, con Playwright",
     "texto": "Queda preparado, aunque todavía sin probar con un navegador, un sistema para fotografiar solas las páginas de prueba del juego.",
     "pr": 39,
