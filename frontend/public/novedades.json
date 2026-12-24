@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Reservas (3): construir y subir de nivel gasta reservas",
+    "texto": "Las obras más avanzadas ya cuestan hielo, metales y minerales además de monedas, así que toca poner perforadoras; los primeros niveles siguen pagándose solo con monedas.",
+    "pr": 60,
+    "issue": 55
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Reservas (2): la perforadora, la nave de acopio y las reservas que se acumulan con techo",
     "texto": "Ya puedes poner perforadoras sobre los yacimientos para acumular hielo, metales y minerales mientras no estás, y levantar naves de acopio para que quepa más.",
     "pr": 59,
