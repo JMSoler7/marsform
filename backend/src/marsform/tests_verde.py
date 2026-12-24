@@ -20,7 +20,7 @@ VERDE = frozenset({(1, 0)})
 
 
 def con_umbral_verde():
-    """El catálogo con un umbral de prueba que abre las celdas verdes: hoy no hay ninguno."""
+    """El catálogo con un umbral de prueba que abre las celdas verdes solo con presión."""
     catalogo = copy.deepcopy(planeta.CATALOGO)
     catalogo['umbrales'].append({
         'key': 'prueba_verde', 'name': 'Prueba', 'minimos': {'presion': Decimal('30')},
@@ -102,7 +102,7 @@ class PartidaVerdeTests(TestCase):
                         'production']['energy'])
 
     def test_sin_el_umbral_ninguna_celda_recibe_la_bonificacion(self):
-        # Con todos los umbrales del catálogo cruzados de sobra.
+        # Con la presión de sobra, pero sin la temperatura ni el agua de las primeras plantas.
         self.presion('1000')
         self.assertEqual(self.player.verdes(), frozenset())
         datos = serialize_parcel(self.solar, self.player)

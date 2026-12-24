@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador, support
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import construccion, planos, poblacion
+from .motor import construccion, planeta, planos, poblacion
 from .tests_motor import ParcelaDeObra
 from .tests_verde import con_umbral_verde
 
@@ -232,6 +232,40 @@ class ApiNavesTests(TestCase):
         datos = self.consultar()['poblacion']
         self.assertEqual(datos['colonos'], NAVE)
         self.assertIsNotNone(datos['proxima_nave'])
+
+
+class PrimerasPlantasTests(TestCase):
+    """Con el catálogo tal cual: una solar de nivel 3 con cinco vecinas y un módulo de vivienda."""
+
+    def setUp(self):
+        user = User.objects.create_user(username='plantas', password='plantas123')
+        self.player = Player.objects.create(user=user, slot=1, active=True)
+        for x, y in bloque(3, 3):
+            Parcel.objects.create(x=x + 4, y=y + 4, game=self.player, owner=self.player)
+        for x, y, key, level in (
+                (4, 5, 'solar', 3), (5, 5, poblacion.VIVIENDA, 1), (6, 6, 'raso', 1)):
+            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+                blueprint=BuildingBlueprint.objects.get(key=key), level=level)
+        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
+
+    def consultar(self, **valores):
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(**valores)
+        response = self.client.get('/api/marsform/player/', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_al_cruzar_el_umbral_hay_celda_verde_comida_y_nave_en_camino(self):
+        minimos = next(
+            u['minimos'] for u in planeta.CATALOGO['umbrales'] if u['key'] == 'primeras_plantas')
+
+        antes = self.consultar()
+        self.assertEqual(antes['comida']['produccion'], 0)
+        self.assertIsNone(antes['poblacion']['proxima_nave'])
+
+        despues = self.consultar(**minimos)
+        self.assertEqual(despues['etapas']['4,5'], 4)
+        self.assertEqual(despues['comida']['produccion'], RACIONES)
+        self.assertIsNotNone(despues['poblacion']['proxima_nave'])
 
 
 class CuadrillasDeColonosTests(SimpleTestCase):
