@@ -4,6 +4,9 @@ import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 
+/** Rótulos de los pozos que no usan el nombre del recurso tal cual. */
+const SHORT_LABELS = { energy: 'Luz' }
+
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
@@ -28,10 +31,9 @@ import ResourceIcon from './ResourceIcon'
  * `gasto / producción` apilados como una fracción de verdad, y al lado, entre paréntesis, **lo que
  * sobra**. Tres decisiones:
  *
- * 1. **Sin rótulo.** Decía «necesito/genero» debajo de cada pozo: tres veces la misma frase, en el
- *    cuerpo más pequeño de la interfaz, para explicar una fracción. Una fracción no necesita que le
- *    digan que es una fracción — el arriba-entre-abajo ya lo dice — y el rótulo ocupaba justo el
- *    sitio donde ahora cabe la cifra que importa.
+ * 1. **El rótulo nombra, no explica.** Cada pozo dice de qué es («Luz», «Piezas», «Obras»…), porque
+ *    el `title` no existe en el móvil. Decía además «necesito/genero», y eso se quitó: una fracción
+ *    no necesita que le digan que es una fracción — el arriba-entre-abajo ya lo dice.
  * 2. **Apilada y no con barra.** Con `480 / 2.100` en línea hay que decidir cada vez cuál de los
  *    dos es cuál. Apilada con su raya, la posición lo dice: lo de arriba se consume de lo de abajo.
  * 3. **El margen manda.** Es la cifra que contesta la única pregunta que se le hace al HUD — «¿me
@@ -152,7 +154,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
                 + ` · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
             >
               <ResourceIcon resource={key} size={17} framed />
-              <Gauge used={drain} total={gain} spare={spare} />
+              <Labelled label={SHORT_LABELS[key] ?? meta.label}>
+                <Gauge used={drain} total={gain} spare={spare} />
+              </Labelled>
             </button>
           )
         })}
@@ -169,7 +173,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
               + `${formatAmount(foodDrain)} de ${formatAmount(foodGain)} · no se guarda`}
           >
             <ResourceIcon resource="comida" size={17} framed />
-            <Gauge used={foodDrain} total={foodGain} spare={foodGain - foodDrain} />
+            <Labelled label={food.label}>
+              <Gauge used={foodDrain} total={foodGain} spare={foodGain - foodDrain} />
+            </Labelled>
           </div>
         )}
 
@@ -188,7 +194,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
               : `${crews - busyCrews} de ${crews} cuadrillas libres`) + fromPeople}
           >
             <Glyph name="build" size={16} />
-            <Gauge used={busyCrews} total={crews} spare={crews - busyCrews} />
+            <Labelled label="Obras">
+              <Gauge used={busyCrews} total={crews} spare={crews - busyCrews} />
+            </Labelled>
           </div>
         )}
 
@@ -202,9 +210,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
           title="Monedas en la colonia · pulsa para ver los bancos en el mapa"
         >
           <ResourceIcon resource="money" size={17} framed />
-          <span className="res-figures">
+          <Labelled label={resourceMeta('money').label}>
             <span className="res-fig">{formatAmount(money)}</span>
-          </span>
+          </Labelled>
         </button>
 
         {/*
@@ -245,6 +253,16 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         )}
       </div>
     </>
+  )
+}
+
+/** Lo que va a la derecha del icono: el nombre del recurso arriba y sus cifras debajo. */
+function Labelled({ label, children }) {
+  return (
+    <span className="res-body">
+      <span className="stencil">{label}</span>
+      {children}
+    </span>
   )
 }
 

@@ -438,11 +438,11 @@ button:disabled {
   color: var(--paper);
 }
 
-/* En fila la cifra y la tendencia van apiladas: en horizontal cada recurso ocuparía el doble
-   y los cuatro no cabrían junto a la cosecha y el botón. */
-.res-figures {
+/* A la derecha del icono, como en el pozo de nivel: el rótulo arriba y las cifras debajo. */
+.res-body {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   line-height: 1.15;
 }
 
@@ -2460,6 +2460,11 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
  */
 @media (max-width: 700px) {
   :root { --dock-panel: min(348px, calc(100vw - 58px)); }
+
+  /* Los pozos, más prietos: con el rótulo, piezas, obras y monedas no cabrían en una fila. */
+  .res { gap: 5px; padding: 4px 6px 4px 4px; }
+  .res-gauge { gap: 4px; }
+  .res-body .stencil { letter-spacing: 0.06em; }
 
   /* Plegada ocupa lo que su botón. */
   .situation:has([aria-expanded="false"]) { width: auto; }
