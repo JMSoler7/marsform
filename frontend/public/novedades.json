@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Reservas (1): los yacimientos de hielo, metales y minerales en el mapa",
+    "texto": "Ya se ven en el mapa los yacimientos de hielo, metales y minerales, con al menos uno de cada cerca de donde aterrizaste; de momento no se pueden extraer.",
+    "pr": 58,
+    "issue": 53
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Terraformación (3): el simulador mide cuándo llega el agua líquida y se ajusta al día 1 o 2",
     "texto": "El extractor de gas sube ahora la presión cuatro veces más deprisa, para que el agua líquida pueda llegar en tus primeros dos días en Marte.",
     "pr": 57,
