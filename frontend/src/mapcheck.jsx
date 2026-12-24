@@ -15,6 +15,7 @@
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?agua     el panel del planeta con el agua líquida ya conseguida
+ *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -36,6 +37,8 @@ import DebugSkip from './components/DebugSkip'
 import DebugClock from './components/DebugClock'
 import { setInstant } from './game/debug'
 import ResourceBar from './components/ResourceBar'
+import SituationColumn from './components/SituationColumn'
+import { useNarrow } from './hooks/useNarrow'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
 import { CELL, cellAction, opensCatalogue, opensDetail } from './game/selection'
@@ -524,6 +527,7 @@ const PLAYER = {
       ],
       metas: [{
         key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
+        desbloquea: ['Invernadero de algas'],
       }],
     }
   })(),
@@ -911,6 +915,8 @@ function Harness() {
   // a clics: la marca en la ficha del catálogo y el cuadrado verde bajo el cursor. Ver `BuildingCard`.
   const [armed, setArmed] = React.useState(params.get('mano') ?? null)
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
+  const narrow = useNarrow()
+  const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
   // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es pulsarle el botón.
@@ -1094,12 +1100,20 @@ function Harness() {
 
       <div className="hud-layer">
         {/* `?foco=parts` deja un recurso encendido: es como se fotografían los aros del mapa. */}
-        <ResourceBar
-          player={shown}
-          config={CONFIG}
-          spotlight={spot}
-          onSpotlight={setSpot}
-        />
+        <div className="hud-left">
+          <ResourceBar
+            player={shown}
+            config={CONFIG}
+            spotlight={spot}
+            onSpotlight={setSpot}
+          />
+          <SituationColumn
+            player={shown}
+            narrow={narrow}
+            open={situationOpen}
+            onToggle={() => setSituationOpen((open) => !open)}
+          />
+        </div>
 
         <div className="hud-debug-tray">
           <DebugClock config={CONFIG} onSkip={() => {}} />
