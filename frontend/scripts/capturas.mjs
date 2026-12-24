@@ -44,6 +44,9 @@ const PAGINAS = [
   { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&dock=closed', lista: marcada },
+  // El catálogo de «Otros», con luz de sobra y con solo 5 libres.
+  { nombre: 'otros', url: 'mapcheck.html?still&tab=otros', lista: marcada },
+  { nombre: 'otros-sin-luz', url: 'mapcheck.html?still&tab=otros&luz=5', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.

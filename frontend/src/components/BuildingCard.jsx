@@ -2,10 +2,27 @@ import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
-import { canAfford, formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
+import {
+  FLOW_ORDER, canAfford, formatAmount, missingText, perHour, resourceMeta,
+} from '../game/resources'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
 import { useNarrow } from '../hooks/useNarrow'
+
+/**
+ * Qué caudal falta, dicho como lo dice la barra de arriba: «falta luz», «faltan piezas», «falta luz
+ * y piezas». La luz va primero, y el verbo concuerda con lo primero que se nombra.
+ */
+function missingFlows(keys) {
+  const names = [...keys]
+    .sort((a, b) => FLOW_ORDER.indexOf(a) - FLOW_ORDER.indexOf(b))
+    .map((key) => (key === 'energy' ? 'luz' : resourceMeta(key).label.toLowerCase()))
+  if (names.length === 0) return null
+  const list = names.length > 1
+    ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+    : names[0]
+  return `${names[0].endsWith('s') ? 'faltan' : 'falta'} ${list}`
+}
 
 /**
  * Una ficha del menú de construcción: icono, nombre, lo que da, lo que come y lo que cuesta.
@@ -63,6 +80,7 @@ export default function BuildingCard({
     return after < 0 && after < spare
   })
   const supported = short.length === 0
+  const missing = missingFlows(short.map(([key]) => key))
   // Y la tercera condición: que haya cuadrilla libre. Es la que convierte el tiempo de obra en una
   // decisión — con una sola cuadrilla, empezar esto es no empezar lo otro.
   const free = crewsFree > 0
@@ -83,9 +101,7 @@ export default function BuildingCard({
   const reason = needs ? `${needs}.`
     : taken ? `La colonia solo puede tener un ${blueprint.name.toLowerCase()}.`
     : !supported
-        ? 'No te da la producción: te falta '
-          + short.map(([key]) => resourceMeta(key).label.toLowerCase()).join(' y ')
-          + '. Levanta lo que lo produzca antes.'
+        ? `No te da la producción: te ${missing}. Levanta lo que lo produzca antes.`
         : !affordable ? `No te llega: ${blueprint.name} cuesta `
           + Object.entries(blueprint.build_cost ?? {})
             .map(([key, amount]) => `${formatAmount(amount)} de ${resourceMeta(key).label
@@ -109,10 +125,7 @@ export default function BuildingCard({
       ? `Produce ${formatAmount(perHour(blueprint.rate_lvl1))} de `
         + `${output.label.toLowerCase()} a la hora.`
       : null,
-    short.length > 0
-      ? 'No te da la producción: te falta '
-        + short.map(([key]) => resourceMeta(key).label.toLowerCase()).join(' y ')
-      : null,
+    missing ? `No te da la producción: te ${missing}` : null,
     `La obra tarda ${duration}.`,
     taken ? 'Ya tienes uno, y la colonia solo puede tener uno.' : null,
     free ? null : 'Todas tus cuadrillas están ocupadas.',
@@ -127,7 +140,7 @@ export default function BuildingCard({
 
   return (
     <div
-      className={`build-card${ready ? ' is-ready' : ''}`
+      className={`build-card${makes ? '' : ' is-wide'}${ready ? ' is-ready' : ''}`
         + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
         + `${armed ? ' is-armed' : ''}`}
       title={tooltip}
@@ -206,15 +219,19 @@ export default function BuildingCard({
 
       <p className="build-card-name">
         {blueprint.name}
-        {/* El motivo por el que no se puede, en una palabra. «Sin caudal» y no «bloqueado»: lo que
-            falta es producción, y decir cuál se dice justo debajo. */}
+        {/* El motivo por el que no se puede, en pocas palabras. Si es el caudal, se dice cuál falta:
+            con el dedo no hay `title` donde mirarlo. */}
         {needs ? <span className="build-card-tag">{needs}</span>
           : armed ? <span className="build-card-tag is-armed">en mano</span>
           : taken ? <span className="build-card-tag">ya tienes uno</span>
-            : !supported ? <span className="build-card-tag">sin caudal</span>
+            : !supported ? <span className="build-card-tag">{missing}</span>
               : !free ? <span className="build-card-tag">sin cuadrilla</span>
                 : blueprint.unique ? <span className="build-card-tag">único</span> : null}
       </p>
+
+      {/* Los que no producen se distinguen por lo que hacen, así que va escrito en la ficha y entero:
+          en el `title` no se puede leer con el dedo. */}
+      {!makes && <p className="build-card-desc">{blueprint.description}</p>}
 
       {/* Producción y consumo, los dos por hora: son las mismas unidades que los indicadores de
           arriba, y elegir qué construir es compararlas. */}
