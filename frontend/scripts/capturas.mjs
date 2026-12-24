@@ -30,6 +30,10 @@ const ESPERA_MS = 15000
 const marcada = () => document.documentElement.dataset.listo === '1'
 const PAGINAS = [
   { nombre: 'mapcheck', url: 'mapcheck.html?still', lista: marcada },
+  // La niebla: una celda que se puede reconocer, una reconociéndose y una ya reconocida.
+  { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
+  { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
+  { nombre: 'niebla-reconocida', url: 'mapcheck.html?still&niebla&dock=closed&sel=-1,-2', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.

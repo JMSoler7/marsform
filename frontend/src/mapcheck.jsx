@@ -6,6 +6,8 @@
  * Borrar cuando el mapa esté cerrado - no forma parte de `vite build`.
  *
  *   ?tab=…    la sección de la consola, en castellano: recursos | piezas | otros | parque | ayuda
+ *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
+ *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`)
  *   ?mano=k   una ficha cogida: el modo de plantar a clics, con su marca en el catálogo
  *   ?fresh    una colonia recién aterrizada, con una sola parcela
@@ -145,6 +147,7 @@ const CONFIG = {
   // obra instantánea en la esquina del mapa.
   debug: { tools: true },
   support: { watchtower_sight: 7 },
+  scout: { seconds_per_cell: 3600, min_seconds: 3600, max_seconds: 14400 },
   // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
   // recalibrado a radio 20 el borde ya se ve jugando, así que el valor por omisión es el de verdad.
   world: (() => {
@@ -499,8 +502,28 @@ parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', max_defence: '9.1'
 // el multijugador: el mapa solo devuelve lo tuyo y lo libre, así que una colonia ajena en el arnés
 // sería una comprobación de algo que ya no puede pasar.
 
+/**
+ * `?niebla`: se conoce todo lo que está a un paso de la muralla, más (-1,-2), que ya se reconoció.
+ * Hacia (0,-2) va un explorador, a mitad de camino.
+ */
+const FOG = (() => {
+  const known = new Set(['-1,-2'])
+  ;[...parcels.values(), { x: 0, y: 0, owner: ME }].forEach((p) => {
+    if (p.owner !== ME) return
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) known.add(`${p.x + dx},${p.y + dy}`)
+    }
+  })
+  return {
+    conocidas: [...known].map((k) => k.split(',').map(Number)),
+    exploradores: [{ x: 0, y: -2, left: 2000, total: 3600 }],
+    vueltas: [],
+  }
+})()
+
 const PLAYER = {
   username: ME,
+  niebla: params.has('niebla') ? FOG : null,
   // La semilla decide dónde cayó cada máquina perdida. Con la 1, el servidor las pone en
   // (-3,3) cryo · (6,8) mortero · (-12,-6) zumbador: es la comprobación de que las dos mitades
   // del cálculo caen en la misma celda, que es el único fallo aquí que rompería el juego en

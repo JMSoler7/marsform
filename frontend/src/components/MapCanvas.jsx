@@ -20,7 +20,7 @@ import {
   WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
 } from '../render/buildings'
 
-import { drawFog, drawVignette } from '../render/fog'
+import { drawFog, drawScouting, drawUnknown, drawVignette } from '../render/fog'
 import { paintBeyond } from '../render/sector'
 import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
 import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
@@ -1195,16 +1195,6 @@ export default function MapCanvas({
       }
     }
 
-    /*
-     * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
-     * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
-     * edificio de 2×2 se marcara con una elipse descolgada en su esquina.
-     */
-    if (s.selected && (s.isVisible(s.selected.x, s.selected.y)
-      || inFog(s.known, s.selected.x, s.selected.y))) {
-      selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
-    }
-
     ctx.restore()
 
     // ── la niebla, encima del mundo ─────────────────────────────────
@@ -1217,7 +1207,16 @@ export default function MapCanvas({
       },
     }
     const stopFog = span('niebla')
-    drawFog(ctx, view, SIGHT)
+    if (s.known) {
+      ctx.save()
+      ctx.translate(offsetX, offsetY)
+      drawUnknown(ctx, { tile, startX, endX, startY, endY },
+        (x, y) => inFog(s.known, x, y) && !s.isOrigin(x, y),
+        (x, y) => s.enclosed.has(cellKey(x, y)), clock)
+      ctx.restore()
+    } else {
+      drawFog(ctx, view, SIGHT)
+    }
     stopFog()
 
     // El borde del sector, **encima de la niebla**: que el mundo se acabe es un hecho del mapa y
@@ -1238,8 +1237,23 @@ export default function MapCanvas({
 
     // Los exploradores que están fuera, y dónde se puede mandar otro.
     ;(s.player?.niebla?.exploradores ?? []).forEach((trip) => {
-      queueMark(ctx, trip.x, trip.y, tile, '?')
+      const { left, total } = scoutAt(s.player, trip.x, trip.y)
+      drawScouting(ctx, trip.x, trip.y, tile, clock)
+      drawTags(ctx, {
+        x: trip.x, y: trip.y, tile, works: true, seconds: left,
+        done: total > 0 ? 1 - left / total : 0,
+      })
     })
+    /*
+     * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
+     * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
+     * edificio de 2×2 se marcara con una elipse descolgada en su esquina. Va encima de la niebla,
+     * que si no le taparía el marco.
+     */
+    if (s.selected && (s.isVisible(s.selected.x, s.selected.y)
+      || inFog(s.known, s.selected.x, s.selected.y))) {
+      selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
+    }
     if (s.hover && !s.relocating && canScout(s.known, s.hover.x, s.hover.y)
       && !scoutAt(s.player, s.hover.x, s.hover.y)) {
       targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
