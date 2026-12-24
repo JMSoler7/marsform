@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Etapas de las celdas (1): el planeta pone el tope",
+    "texto": "Ahora Marte pone el límite: sin agua líquida tus celdas no pasan de explanada y con ella llegan a suelo húmedo, así que algunas que veías verdes lo estarán menos.",
+    "pr": 105,
+    "issue": 75
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Móvil: la consola no puede tapar el mapa y el tutorial tiene que poderse seguir con el dedo",
     "texto": "En el móvil el mapa ya se ve al entrar y el tutorial se puede seguir tocando: primero la celda y después el edificio.",
     "pr": 100,
