@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Planeta a pie (2): el proyecto Godot, exportado a web, con capturas sin interfaz",
+    "texto": "Se han preparado los primeros archivos para ver el planeta en 3D, todavía sin probar.",
+    "pr": 92,
+    "issue": 83,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Planeta a pie (1): la API que lee el planeta para el visor 3D",
     "texto": "La partida ya se puede leer entera desde fuera del mapa web, como primer paso para recorrer tu planeta en 3D.",
     "pr": 91,
