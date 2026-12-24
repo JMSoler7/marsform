@@ -7,8 +7,7 @@ import {
   liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis, tradeName,
 } from '../game/operations'
 import { formatAmount } from '../game/resources'
-import { cellHeat, colonyPace } from '../game/heat'
-import { cellPhases } from '../game/locks'
+import { colonyPace } from '../game/heat'
 
 /**
  * La conquista sin tablero: **una obra en el sitio**.
@@ -52,7 +51,7 @@ export default function OperationPanel({
         pace={Number(config?.conquest?.verb_factor ?? 2)}
         cap={Number(player?.fronts ?? config?.conquest?.fronts ?? 3)}
         short={crewShort(briefing?.work, machines)}
-        floor={workFloor(selected, player, config)}
+        floor={workFloor(briefing?.work, player, config)}
       />
     )
   }
@@ -295,13 +294,11 @@ function Report({
           **Y con todo lo que tienes**, que es la cifra con la que se decide de verdad.
           
           «Con una máquina» es el techo y sirve para comparar celdas entre sí, pero no contesta la
-          pregunta que uno se hace mirando una celda concreta: *¿cuánto tardo yo?*. El suelo sale de
-          las plazas libres de cada oficio y del rendimiento de su serie — la misma aritmética que
-          pinta el mapa de calor (`game/heat.js`), así que la cifra de aquí y el color de la celda no
-          pueden discrepar.
+          pregunta que uno se hace mirando una celda concreta: *¿cuánto tardo yo?*. El suelo sale del
+          mismo trabajo que «Trabajo», repartido entre las plazas libres. Ver `workFloor`.
 
-          Cuando falta un oficio no hay suelo que dar: `cellHeat` devuelve `null` y aquí se dice qué
-          falta, que es la otra mitad de la respuesta.
+          Cuando falta un oficio no hay suelo que dar, y aquí se dice qué falta, que es la otra mitad
+          de la respuesta.
         */}
         <div className="stat">
           <span className="stat-label">Con todo</span>
@@ -513,26 +510,30 @@ function sweepSize(player, batch) {
 /**
  * **El suelo del reloj de una celda**: lo que tardaría con todas las plazas libres que le sirven.
  *
- * Sale de `game/heat.js`, que es quien ya sabía hacer esta cuenta —la hace para pintar el mapa de
- * calor, celda por celda y por fotograma— así que aquí no hay una segunda aritmética: el número del
- * panel y el color de la celda son el mismo cálculo. Devuelve además **cuántas máquinas** entran en
- * ese suelo, porque «12 min con todo» sin saber si «todo» son dos o nueve no dice nada.
+ * El trabajo y las fases son los del informe del servidor (`briefing.work`), los mismos que se le
+ * congelan a la obra al abrirla: ya llevan la prisa de la apertura y lo que acorte el planeta. No
+ * sale de `cellHeat`, que ignora la prisa a propósito para pintar el mapa de calor, y con ella
+ * fuera «Con todo» salía más lento que «Trabajo». El ritmo sí es el mismo, `colonyPace`.
+ *
+ * Devuelve además **cuántas máquinas** entran en ese suelo, porque «12 min con todo» sin saber si
+ * «todo» son dos o nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
+ * `missing` dice cuáles.
  */
-function workFloor(selected, player, config) {
-  if (!selected) return { seconds: null, missing: [], crew: 0 }
-  const pace = colonyPace(player, config)
-  const read = cellHeat(selected.x, selected.y, {
-    config, player, seed: player?.map_seed, pace, origin: config?.origin,
-  })
-  // Las plazas libres que le sirven: las de los oficios que la celda pide. Es la misma lista que
-  // usa el ritmo, así que la máquina de una fase que esta celda no tiene no se cuenta aquí.
-  const roles = new Set(cellPhases(
-    selected.x, selected.y, config, player?.map_seed,
-  ).map((phase) => phase.role))
+function workFloor(work, player, config) {
+  const phases = work?.phases ?? []
+  if (phases.length === 0) return { seconds: null, missing: [], crew: 0 }
+  const rates = colonyPace(player, config)
+  const roles = new Set(phases.map((phase) => phase.role))
   const crew = (player?.soldiers ?? []).reduce((total, soldier) => (
     roles.has(soldier.role) ? total + slotsFree(soldier) : total
   ), 0)
-  return { ...read, crew }
+  const missing = [...roles].filter((role) => !rates.get(role))
+  if (missing.length > 0) return { seconds: null, missing, crew }
+  // Cada fase la hace su oficio y van una detrás de otra: se suman.
+  const seconds = phases.reduce((sum, phase) => (
+    sum + (Number(work.total) * Number(phase.share)) / rates.get(phase.role)
+  ), 0)
+  return { seconds: Math.ceil(seconds), missing, crew }
 }
 
 /**
