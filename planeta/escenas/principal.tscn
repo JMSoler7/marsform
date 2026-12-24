@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+; La escena mínima: un suelo, una luz y una cámara. Los colores salen de la paleta
+; de docs/direccion-artistica.md §4. El norte es -Z y el este +X.
+
+[sub_resource type="Environment" id="cielo"]
+background_mode = 1
+; Cielo rosado de Marte sin atmósfera.
+background_color = Color(0.847, 0.635, 0.545, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.91, 0.753, 0.541, 1)
+ambient_light_energy = 0.35
+
+[sub_resource type="StandardMaterial3D" id="regolito"]
+; #C97A4A
+albedo_color = Color(0.788, 0.478, 0.29, 1)
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="plano"]
+material = SubResource("regolito")
+size = Vector2(60, 60)
+
+[node name="Principal" type="Node3D"]
+
+[node name="Entorno" type="WorldEnvironment" parent="."]
+environment = SubResource("cielo")
+
+[node name="Suelo" type="MeshInstance3D" parent="."]
+mesh = SubResource("plano")
+
+; El sol: desde el noroeste (315°) y a 35° de altura.
+[node name="Sol" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.610865, -2.356194, 0)
+shadow_enabled = true
+
+[node name="Camara" type="Camera3D" parent="."]
+position = Vector3(0, 3, 10)
+rotation = Vector3(-0.20944, 0, 0)
+current = true

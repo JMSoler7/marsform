@@ -1,0 +1,20 @@
+; El planeta a pie: el visor 3D de MarsForm (docs/diseno.md §14).
+; Lee la partida por la API (docs/planeta-api.md); no tiene estado propio.
+
+config_version=5
+
+[application]
+
+config/name="MarsForm: el planeta a pie"
+run/main_scene="res://escenas/principal.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
