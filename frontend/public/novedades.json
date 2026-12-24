@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Población (2): las viviendas y las naves de colonos",
+    "texto": "Ya puedes levantar módulos de vivienda para recibir colonos de la Tierra, aunque las naves no saldrán hasta que Marte pueda tener celdas verdes que den comida.",
+    "pr": 114,
+    "issue": 94
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Población (1): la comida, un flujo que dan las celdas verdes",
     "texto": "Las celdas verdes darán comida para tu gente y la verás en la barra de arriba; de momento Marte todavía no permite que ninguna llegue a verde.",
     "pr": 113,
