@@ -187,6 +187,7 @@ class ExploradorApiTests(TestCase):
         fuera = response.json()['player']['niebla']['exploradores']
         self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
         self.assertAlmostEqual(fuera[0]['left'], 3600, delta=5)
+        self.assertEqual(fuera[0]['total'], 3600)
         self.assertEqual(self.plazas_fuera(), 1)
         self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])
 

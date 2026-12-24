@@ -292,11 +292,10 @@ export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
           crece por la frontera, no a saltos.
         </p>
         <p className="note">
-          Lo que no está reconocido está en la <strong>niebla</strong>: no se sabe qué hay, y no
-          se puede conquistar. Al empezar se ven la muralla y sus vecinas. Para ver más, pulsa una
-          celda que toque una reconocida y manda un <strong>explorador</strong>: tarda de 1 a 4
-          horas según lo lejos que esté de la muralla y ocupa una máquina hasta que vuelve. Lo
-          reconocido no se vuelve a tapar.
+          De lo que está en la <strong>niebla</strong> no se sabe qué hay, y no se puede
+          conquistar. Pulsa una celda en la niebla que toque una reconocida y dale a{' '}
+          <strong>Reconocer</strong>: un explorador tarda de 1 a 4 horas, ocupa una máquina
+          mientras tanto, y lo reconocido no se vuelve a tapar.
         </p>
       </Section>
 

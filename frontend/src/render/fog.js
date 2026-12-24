@@ -17,6 +17,8 @@
  * con los trazados. El disco es siempre el mismo dibujo, así que se pinta una vez.
  */
 
+import { drawAutomaton } from './automata'
+
 const SCALE = 0.25
 
 let scratch = null
@@ -111,6 +113,135 @@ function layer(ctx, view, colour, alpha, radius) {
 export function drawFog(ctx, view, sight) {
   layer(ctx, view, '#C08A5C', 0.45, sight)
   layer(ctx, view, '#9C6A44', 0.9, sight + 0.6)
+}
+
+/*
+ * ── la niebla de lo no reconocido ──────────────────────────────────────────
+ *
+ * Con la niebla del servidor (`docs/diseno.md` §13) no vale la bruma de arriba: sus agujeros de
+ * visión son más anchos que la celda y dejaban medio a la vista a la vecina. Aquí **la celda en la
+ * niebla se tapa entera y opaca**, y lo irregular del borde sale hacia lo reconocido, nunca hacia
+ * dentro.
+ */
+
+const DUST = '#9C6A44'
+let puffs = null
+
+/** Una nube de polvo prerenderizada, de un color: maciza en el centro y deshecha en el borde. */
+function puff(rgb, core) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 96
+  canvas.height = 96
+  const ctx = canvas.getContext('2d')
+  const gradient = ctx.createRadialGradient(48, 48, 48 * core, 48, 48, 48)
+  gradient.addColorStop(0, `rgba(${rgb},1)`)
+  gradient.addColorStop(1, `rgba(${rgb},0)`)
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 96, 96)
+  return canvas
+}
+
+/** Un número entre 0 y 1 que solo depende de la celda y de `salt`: el polvo no baila al panear. */
+function noise(x, y, salt) {
+  const n = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
+  return n - Math.floor(n)
+}
+
+/**
+ * Pinta la niebla sobre las celdas para las que `hidden(x, y)` es cierto. `ctx` ya viene en
+ * coordenadas del mundo. Junto a las celdas de `built` el polvo apenas asoma: ahí arriba hay
+ * edificios con sus chapas.
+ */
+export function drawUnknown(ctx, { tile, startX, endX, startY, endY }, hidden, built, clock) {
+  if (!puffs) {
+    puffs = {
+      edge: puff('156,106,68', 0.55),
+      light: puff('192,138,92', 0),
+      dark: puff('112,72,48', 0),
+    }
+  }
+  const cells = []
+  // Una celda de margen: las nubes de las de fuera de la vista asoman dentro.
+  for (let x = startX - 1; x <= endX + 1; x++) {
+    for (let y = startY - 1; y <= endY + 1; y++) {
+      if (hidden(x, y)) cells.push([x, y])
+    }
+  }
+  if (cells.length === 0) return
+  const stamp = (sprite, cx, cy, r) => ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2)
+
+  ctx.save()
+  // Un solo trazado para todas: rellenándolas una a una quedaban costuras, o sea una rejilla.
+  ctx.beginPath()
+  cells.forEach(([x, y]) => ctx.rect(x * tile - 0.5, y * tile - 0.5, tile + 1, tile + 1))
+  ctx.fillStyle = DUST
+  ctx.fill()
+
+  // El cuerpo de la tormenta: manchas claras y oscuras que derivan despacio, recortadas a la niebla.
+  ctx.save()
+  ctx.clip()
+  cells.forEach(([x, y]) => {
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(clock * 0.25 + noise(x, y, i) * 6.3) * 0.12
+      ctx.globalAlpha = 0.35 + 0.35 * noise(x, y, i + 9)
+      stamp(
+        i === 1 ? puffs.dark : puffs.light,
+        (x + noise(x, y, i + 3) + sway) * tile,
+        (y + noise(x, y, i + 6)) * tile,
+        (0.45 + 0.35 * noise(x, y, i + 12)) * tile,
+      )
+    }
+  })
+  ctx.restore()
+
+  // El borde: nubes a lo largo de cada lado que da a suelo reconocido.
+  cells.forEach(([x, y]) => {
+    ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      if (hidden(x + dx, y + dy)) return
+      for (let i = 0; i < 4; i++) {
+        const along = i / 3 - 0.5
+        const salt = dx * 3 + dy * 5 + i
+        const breath = Math.sin(clock * 0.6 + noise(x, y, salt) * 6.3) * 0.02
+        const r = 0.14 + 0.1 * noise(x, y, salt + 20) + breath
+        const out = built(x + dx, y + dy) ? 0.5 - r * 0.6 : 0.48
+        stamp(
+          puffs.edge,
+          (x + 0.5 + dx * out + (dy ? along : 0)) * tile,
+          (y + 0.5 + dy * out + (dx ? along : 0)) * tile,
+          r * tile,
+        )
+      }
+    })
+  })
+  ctx.restore()
+}
+
+/**
+ * El explorador que está fuera: los anillos con los que barre la celda y el Zumbador dando vueltas
+ * encima de la niebla. La barra con lo que falta la pone quien llama.
+ */
+export function drawScouting(ctx, x, y, tile, clock) {
+  const cx = (x + 0.5) * tile
+  const cy = (y + 0.55) * tile
+  ctx.save()
+  ctx.strokeStyle = '#7FD8F7'
+  ctx.lineWidth = Math.max(1, tile * 0.022)
+  for (let i = 0; i < 3; i++) {
+    const wave = (clock * 0.45 + i / 3) % 1
+    ctx.globalAlpha = (1 - wave) * 0.85
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + tile * 0.1, tile * (0.1 + 0.34 * wave), tile * (0.05 + 0.18 * wave),
+      0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+  drawAutomaton(
+    ctx,
+    x + 0.5 + Math.cos(clock * 0.9) * 0.14,
+    y + 0.42 + Math.sin(clock * 1.8) * 0.05,
+    tile,
+    { role: 'scout', dug: false, facing: Math.sin(clock * 0.9) > 0 ? -1 : 1 },
+  )
 }
 
 /** Viñeta: el mundo no debe terminar en un corte recto contra el borde del lienzo. */

@@ -13,8 +13,8 @@ export default function ScoutPanel({ selected, known, parcels, player, config, b
       <p className="card-title">En la niebla ({selected.x}, {selected.y})</p>
       {trip ? (
         <p className="note">
-          Hay un explorador de camino. Vuelve en <strong>{formatLeft(trip.left)}</strong>; no hace
-          falta que esperes aquí.
+          El explorador está reconociendo esta celda. Vuelve en{' '}
+          <strong>{formatLeft(trip.left)}</strong>; no hace falta que esperes aquí.
         </p>
       ) : !canScout(known, selected.x, selected.y) ? (
         <p className="note">
@@ -32,7 +32,7 @@ export default function ScoutPanel({ selected, known, parcels, player, config, b
             disabled={busy || !free}
             onClick={() => onScout?.(selected)}
           >
-            Mandar explorador{seconds ? ` · ${formatLeft(seconds)}` : ''}
+            Reconocer{seconds ? ` · ${formatLeft(seconds)}` : ''}
           </button>
           {!free && <p className="note">No queda ninguna máquina libre.</p>}
         </>

@@ -567,6 +567,8 @@ def serialize_fog(player, now=None):
             out.append({
                 'x': x, 'y': y,
                 'left': max(0, int((trip.ready_at - now).total_seconds())),
+                # Lo que dura el viaje entero, para la barra del mapa.
+                'total': int((trip.ready_at - trip.started_at).total_seconds()),
             })
         else:
             back.append({
