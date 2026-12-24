@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Entrada: la franja de abajo que dice qué puedes hacer ahora",
+    "texto": "Al entrar, una franja abajo te dice qué puedes hacer ahora y te lleva allí con un toque; si no hay nada, te dice cuándo acaba lo próximo.",
+    "pr": 128,
+    "issue": 123
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Barra de recursos: cada pozo dice su nombre",
     "texto": "La barra de arriba dice ahora el nombre de cada recurso (luz, piezas, comida, obras, monedas), también en el móvil.",
     "pr": 127,
