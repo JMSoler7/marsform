@@ -1,0 +1,245 @@
+"""Los parámetros del planeta: el motor, la partida y la API."""
+import json
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from importlib import import_module
+from types import SimpleNamespace
+
+from django.apps import apps
+from django.contrib.auth.models import User
+from django.db import connection
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone as reloj
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from . import catalogo
+from .bootstrap import bootstrap_colony
+from .models import BuildingBlueprint, Parcel, Planeta, Player
+from .motor import planeta, planos
+
+AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
+HORA = timedelta(hours=1)
+
+
+def estado(**valores):
+    return SimpleNamespace(**{**planeta.iniciales(), 'avanzado_en': AHORA, **valores})
+
+
+def plano(key, **aporte):
+    """Un plano del catálogo al que se le da un aporte, que hoy no tiene ninguno."""
+    return replace(planos.leer()[key], aporte_planeta=aporte)
+
+
+@dataclass
+class Parcela:
+    blueprint: object
+    level: int = 1
+    pending_level: int = 0
+    ready_at: datetime = None
+    x: int = 0
+    y: int = 0
+
+    @property
+    def blueprint_id(self):
+        return self.blueprint.key
+
+
+def avanzar(mundo, parcelas, hasta, luz=Decimal('1')):
+    aportes = planeta.aportes(
+        parcelas, mundo.avanzado_en, hasta, origin_power=luz, origin_parts=Decimal('1'))
+    return planeta.avanzar(mundo, aportes, hasta)
+
+
+class MotorDelPlanetaTests(SimpleTestCase):
+
+    def test_dos_avances_cortos_dan_lo_mismo_que_uno_largo(self):
+        # Con una obra que termina dentro del primer tramo corto, y un reparto que no sale exacto.
+        parcelas = [
+            Parcela(plano('solar', presion='0.7', temperatura='1.3')),
+            Parcela(plano('solar', presion='1.1'), level=0, pending_level=1,
+                    ready_at=AHORA + timedelta(seconds=1000), x=3),
+        ]
+        largo, corto = estado(), estado()
+
+        avanzar(largo, parcelas, AHORA + HORA)
+        avanzar(corto, parcelas, AHORA + timedelta(seconds=1234))
+        avanzar(corto, parcelas, AHORA + HORA)
+
+        self.assertAlmostEqual(corto.presion, largo.presion, places=8)
+        self.assertAlmostEqual(corto.temperatura, largo.temperatura, places=8)
+        self.assertEqual(corto.avanzado_en, largo.avanzado_en)
+
+    def test_un_edificio_en_obra_no_aporta(self):
+        mundo = estado()
+        obra = Parcela(plano('solar', presion='1'), level=0, pending_level=1,
+                       ready_at=AHORA + 2 * HORA)
+        avanzar(mundo, [obra], AHORA + HORA)
+        self.assertEqual(mundo.presion, Decimal('0.6'))
+
+    def test_el_que_termina_a_mitad_aporta_desde_que_termina(self):
+        mundo = estado()
+        obra = Parcela(plano('solar', presion='2'), level=0, pending_level=1,
+                       ready_at=AHORA + HORA / 4)
+        avanzar(mundo, [obra], AHORA + HORA)
+        self.assertEqual(mundo.presion, Decimal('2.1'))
+
+    def test_subiendo_de_nivel_aporta_lo_de_antes_hasta_que_termina(self):
+        mundo = estado()
+        obra = Parcela(plano('solar', presion='1'), level=1, pending_level=2,
+                       ready_at=AHORA + HORA)
+        avanzar(mundo, [obra], AHORA + 2 * HORA)
+        # Una hora a nivel 1 y otra a nivel 2, que rinde 1,75 veces más.
+        self.assertEqual(mundo.presion, Decimal('0.6') + 1 + Decimal('1.75'))
+
+    def test_un_edificio_silenciado_no_aporta(self):
+        mundo = estado()
+        planeta.avanzar(
+            mundo, [planeta.Aporte({'presion': Decimal('1')}, silenciado=True)], AHORA + HORA)
+        self.assertEqual(mundo.presion, Decimal('0.6'))
+
+    def test_el_que_no_se_sostiene_calla_hasta_que_hay_con_que(self):
+        # La fábrica de piezas come luz: sin reactor no se sostiene hasta que termina la placa.
+        fabrica = Parcela(plano('piezas', presion='1'))
+        placa = Parcela(plano('solar'), level=0, pending_level=1,
+                        ready_at=AHORA + HORA / 2, x=3)
+        mundo = estado()
+        avanzar(mundo, [fabrica, placa], AHORA + HORA, luz=Decimal('0'))
+        self.assertEqual(mundo.presion, Decimal('1.1'))
+
+    def test_el_umbral_se_marca_al_alcanzar_el_minimo(self):
+        parcelas = [Parcela(plano('solar', presion='5.4'))]
+        mundo = estado()
+
+        casi = avanzar(mundo, parcelas, AHORA + HORA - timedelta(seconds=1))
+        self.assertEqual(casi, [])
+        justo = avanzar(mundo, parcelas, AHORA + HORA)
+        self.assertEqual(mundo.presion, Decimal('6'))
+        self.assertEqual([umbral['key'] for umbral in justo], ['agua_liquida'])
+
+    def test_los_umbrales_hablan_de_parametros_que_existen(self):
+        self.assertEqual(planeta.PARAMETROS, ('temperatura', 'presion', 'oxigeno', 'agua'))
+        for umbral in planeta.CATALOGO['umbrales']:
+            self.assertLessEqual(set(umbral['minimos']), set(planeta.PARAMETROS))
+
+
+class AporteEnElCatalogoTests(TestCase):
+
+    def cargar(self, **cambio):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temporal:
+            directorio = Path(temporal)
+            shutil.copy(catalogo.DIRECTORIO / catalogo.CHASIS, directorio / catalogo.CHASIS)
+            filas = catalogo.leer_json(catalogo.DIRECTORIO / catalogo.EDIFICIOS)
+            filas[0].update(cambio)
+            (directorio / catalogo.EDIFICIOS).write_text(json.dumps(filas), encoding='utf-8')
+            catalogo.cargar(directorio)
+        return BuildingBlueprint.objects.get(key=filas[0]['key'])
+
+    def test_el_aporte_se_carga_y_si_se_quita_se_vacia(self):
+        self.assertEqual(
+            self.cargar(aporte_planeta={'presion': '0.5'}).aporte_planeta, {'presion': '0.5'})
+        self.assertEqual(self.cargar().aporte_planeta, {})
+
+    def test_un_parametro_que_no_existe(self):
+        with self.assertRaisesMessage(catalogo.CatalogoError, 'aporte_planeta solo admite'):
+            self.cargar(aporte_planeta={'presio': '0.5'})
+
+
+class PlanetaDeLaPartidaTests(TestCase):
+
+    def setUp(self):
+        user = User.objects.create_user(username='geologa', password='geologa123')
+        self.player = Player.objects.create(user=user)
+        bootstrap_colony(self.player)
+        token = RefreshToken.for_user(user).access_token
+        self.client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token}'
+
+    def post(self, path, **data):
+        response = self.client.post(
+            f'/api/marsform/{path}', data=json.dumps(data), content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def valores(self, respuesta=None):
+        respuesta = respuesta or self.client.get('/api/marsform/player/').json()
+        return {p['key']: p['valor'] for p in respuesta['planeta']['parametros']}
+
+    def placa_que_terraforma(self, **campos):
+        BuildingBlueprint.objects.filter(key='solar').update(aporte_planeta={'presion': '10'})
+        return Parcel.objects.create(
+            game=self.player, owner=self.player, x=5, y=5,
+            blueprint=BuildingBlueprint.objects.get(key='solar'), **campos)
+
+    def retrasar(self, delta):
+        mundo = Planeta.de(self.player)
+        mundo.avanzado_en -= delta
+        mundo.save()
+
+    def test_la_api_da_los_cuatro_valores(self):
+        respuesta = self.client.get('/api/marsform/player/').json()
+        self.assertEqual(self.valores(respuesta), {
+            'temperatura': '-60.0000', 'presion': '0.6000', 'oxigeno': '0.0000',
+            'agua': '0.0000',
+        })
+        self.assertEqual(respuesta['planeta']['umbrales'], [])
+
+    def test_el_tick_cuenta_la_obra_desde_que_termino(self):
+        parcela = self.placa_que_terraforma(
+            level=0, pending_level=1, ready_at=reloj.now() - HORA / 2)
+        self.retrasar(HORA)
+
+        respuesta = self.client.get('/api/marsform/player/').json()
+
+        # Media hora a 10 por hora, más lo que tarde la petición.
+        self.assertAlmostEqual(float(self.valores(respuesta)['presion']), 5.6, delta=0.1)
+        parcela.refresh_from_db()
+        self.assertEqual(parcela.level, 1)
+
+    def test_la_api_marca_el_umbral_cruzado(self):
+        self.placa_que_terraforma(level=1)
+        self.retrasar(HORA)
+        respuesta = self.client.get('/api/marsform/player/').json()
+        self.assertEqual(
+            respuesta['planeta']['umbrales'], [{'key': 'agua_liquida', 'name': 'Agua líquida'}])
+
+    def test_dos_ranuras_tienen_planetas_independientes(self):
+        self.placa_que_terraforma(level=1)
+        self.retrasar(HORA)
+        primera = self.valores()
+
+        segunda = self.valores(self.post('games/select/', slot=2)['player'])
+
+        self.assertEqual(segunda['presion'], '0.6000')
+        self.assertGreater(Decimal(primera['presion']), Decimal('10'))
+        self.assertEqual(Planeta.objects.count(), 2)
+
+    def test_reiniciar_devuelve_el_planeta_al_principio(self):
+        self.placa_que_terraforma(level=1)
+        self.retrasar(HORA)
+        self.valores()
+
+        self.assertEqual(self.valores(self.post('player/reset/')['player'])['presion'], '0.6000')
+
+    @override_settings(GAME_DEBUG_TOOLS=True)
+    def test_adelantar_el_reloj_tambien_mueve_el_planeta(self):
+        self.placa_que_terraforma(level=1)
+        antes = Decimal(self.valores()['presion'])
+
+        despues = self.valores(self.post('player/skip-clock/', seconds=3600)['player'])
+
+        self.assertAlmostEqual(float(Decimal(despues['presion']) - antes), 10, delta=0.1)
+
+    def test_la_migracion_da_planeta_a_las_partidas_que_ya_existen(self):
+        migracion = import_module(
+            'marsform.migrations.0002_buildingblueprint_aporte_planeta_planeta')
+        Planeta.objects.all().delete()
+
+        migracion.dar_planeta(apps, SimpleNamespace(connection=connection))
+
+        mundo = Planeta.objects.get(partida=self.player)
+        for key, inicial in planeta.iniciales().items():
+            self.assertEqual(getattr(mundo, key), inicial)

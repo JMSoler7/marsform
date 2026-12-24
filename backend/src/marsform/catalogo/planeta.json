@@ -1,0 +1,11 @@
+{
+  "parametros": [
+    {"key": "temperatura", "name": "Temperatura", "unidad": "°C", "inicial": "-60"},
+    {"key": "presion", "name": "Presión", "unidad": "kPa", "inicial": "0.6"},
+    {"key": "oxigeno", "name": "Oxígeno", "unidad": "kPa", "inicial": "0"},
+    {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
+  ],
+  "umbrales": [
+    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}}
+  ]
+}
