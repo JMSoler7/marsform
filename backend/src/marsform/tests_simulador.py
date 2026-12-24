@@ -8,7 +8,7 @@ from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
-from . import simulador
+from . import simulador, terrain
 
 
 class SimuladorTests(SimpleTestCase):
@@ -137,12 +137,12 @@ class SesionesTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
-             'sesiones'})
+             'reservas', 'sesiones'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['sesiones']),
             {'numero', 'porcentaje_sin_decisiones', 'monedas_perdidas_silos',
-             'monedas_perdidas_subvencion'})
+             'monedas_perdidas_subvencion', 'con_almacen_lleno', 'primer_almacen_lleno_horas'})
         for cifras in resumen['sesiones'].values():
             self.assertEqual(set(cifras), {'partidas', 'mediana', 'minimo', 'maximo'})
 
@@ -157,6 +157,64 @@ class SesionesTests(SimpleTestCase):
         for cada in (0, -1, float('nan'), float('inf')):
             with self.assertRaises(CommandError):
                 call_command('simular', radio=3, cada=cada, stdout=StringIO())
+
+
+class ReservasTests(SimpleTestCase):
+
+    def con_perforadora(self, cada=None):
+        """Una colonia recién aterrizada con una perforadora y luz para moverla."""
+        partida = simulador.Partida(semilla=1, radio=6, cada=cada)
+        solar = partida._anexionar(1, 1)
+        solar.blueprint, solar.level = partida.planos['solar'], 5
+        celda = next(
+            (x, y) for x in range(-6, 7) for y in range(-6, 7)
+            if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)
+            and terrain.yacimiento(x, y, 1) is not None)
+        perforadora = partida._anexionar(*celda)
+        perforadora.blueprint, perforadora.level = partida.planos[simulador.PERFORADORA], 1
+        partida._cambio()
+        return partida, terrain.yacimiento(*celda, 1)
+
+    def test_una_partida_con_perforadora_registra_reservas(self):
+        partida, clase = self.con_perforadora()
+
+        partida._correr_hasta(simulador.INICIO + timedelta(hours=25))
+
+        self.assertEqual(list(partida.resultado.reservas), [24])
+        self.assertGreater(partida.resultado.reservas[24][clase], 0)
+
+    def test_la_marca_se_apunta_a_su_hora_y_no_al_final_del_paso(self):
+        partida, clase = self.con_perforadora()
+        # Con el techo base se llenaría antes de las 24 h: hace falta la nave.
+        nave = partida._anexionar(2, 2)
+        nave.blueprint, nave.level = partida.planos[simulador.ACOPIO], 1
+        partida._cambio()
+        por_hora = partida.situacion()[1][clase]
+
+        partida.avanzar(23 * 3600)
+        partida.avanzar(2 * 3600)
+
+        self.assertEqual(partida.resultado.reservas[24][clase], float(24 * por_hora))
+        self.assertEqual(getattr(partida.planeta, clase), 25 * por_hora)
+
+    def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self):
+        # A 25 por hora, los 200 del techo se llenan en las 8 horas que no está.
+        partida, _ = self.con_perforadora(cada=8)
+
+        resultado = partida.jugar()
+
+        self.assertGreater(resultado.sesiones_almacen_lleno, 0)
+        self.assertLess(resultado.sesiones_almacen_lleno, resultado.sesiones)
+        self.assertEqual(resultado.primer_almacen_lleno, 8 * 3600)
+
+    def test_una_partida_mas_corta_que_una_marca_no_aparece_en_ella(self):
+        partida = simulador.simular(semilla=1, radio=1)
+        self.assertLess(partida.segundos, 24 * 3600)
+        self.assertEqual(partida.reservas, {})
+
+        cifras = simulador.resumir([partida])['reservas']['24']['hielo']
+
+        self.assertEqual((cifras['partidas'], cifras['mediana']), (0, None))
 
 
 class AguaLiquidaTests(SimpleTestCase):
@@ -223,7 +281,9 @@ class ResumenTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
-             'atascadas'})
+             'atascadas', 'reservas'})
+        self.assertEqual(list(resumen['reservas']), ['24', '72', '168'])
+        self.assertEqual(list(resumen['reservas']['24']), ['hielo', 'metales', 'minerales'])
         self.assertEqual((resumen['radio'], resumen['partidas']), (3, 3))
         self.assertEqual(resumen['semillas'], [1, 2, 3])
         self.assertEqual(list(resumen['anillos']), ['1', '2', '3'])

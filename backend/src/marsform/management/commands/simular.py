@@ -72,6 +72,13 @@ class Command(BaseCommand):
         for umbral in planeta.CATALOGO['umbrales']:
             if umbral['key'] not in partida.umbrales:
                 self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
+        for horas in simulador.MARCAS_RESERVAS:
+            if horas in partida.reservas:
+                cantidades = ', '.join(
+                    f'{clase} {cantidad:.0f}' for clase, cantidad in partida.reservas[horas].items())
+            else:
+                cantidades = 'sin llegar'
+            self.stdout.write(f'  {f"reservas a las {horas} h":<22} {cantidades}')
         if partida.cada is not None:
             porcentaje = 100 * partida.sesiones_sin_decision / partida.sesiones
             self.stdout.write(
@@ -80,6 +87,12 @@ class Command(BaseCommand):
             self.stdout.write(
                 f'  monedas perdidas: {partida.perdido_silos:.0f} por silos llenos y '
                 f'{partida.perdido_subvencion:.0f} por la subvención llena')
+            primera = (
+                'nunca se llena ninguno' if partida.primer_almacen_lleno is None
+                else f'el primero se llena a las {partida.primer_almacen_lleno / 3600:.2f} h')
+            self.stdout.write(
+                f'  almacenes: sesiones con alguno lleno al llegar, '
+                f'{partida.sesiones_almacen_lleno}; {primera}')
             return
         porcentaje = 100 * partida.sin_decisiones / partida.segundos if partida.segundos else 0
         self.stdout.write(
@@ -100,13 +113,20 @@ class Command(BaseCommand):
         for clave, cifras in resumen['chasis'].items():
             self._fila(f'chasis {clave}', cifras, resumen['partidas'])
 
+        self._cabecera('reservas')
+        for horas, clases in resumen['reservas'].items():
+            for clase, cifras in clases.items():
+                self._fila(f'{clase} a las {horas} h', cifras, resumen['partidas'])
+
         if 'sesiones' in resumen:
             self._cabecera(f'sesiones, una cada {resumen["cada_horas"]:g} h')
             for nombre, clave in (
                     ('número', 'numero'),
                     ('% sin decisiones', 'porcentaje_sin_decisiones'),
                     ('perdido en silos', 'monedas_perdidas_silos'),
-                    ('perdido en subvención', 'monedas_perdidas_subvencion')):
+                    ('perdido en subvención', 'monedas_perdidas_subvencion'),
+                    ('con almacén lleno', 'con_almacen_lleno'),
+                    ('primer lleno (h)', 'primer_almacen_lleno_horas')):
                 self._fila(nombre, resumen['sesiones'][clave], resumen['partidas'])
         else:
             self._cabecera('rato sin decisiones')
