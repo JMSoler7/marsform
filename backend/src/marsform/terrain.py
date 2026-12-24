@@ -8,15 +8,20 @@ That number is the cell's difficulty in the abstract. What it actually means in 
 which trades it asks for and what goes wrong in it - is operations.py.
 """
 
+from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
 from django.conf import settings
 
+from . import catalogo
+
 ZERO = Decimal('0')
 # Defence is reported to one decimal: enough to watch a chipped cell recovering, few
 # enough digits to read on a map tile.
 STEP = Decimal('0.1')
+# Las clases de yacimiento y sus frecuencias (cifras provisionales).
+YACIMIENTOS = catalogo.leer_yacimientos()
 
 
 def cell_hash(x, y):
@@ -286,6 +291,63 @@ def cache_key(x, y, seed):
     *cuál* de las celdas de esa banda lo tiene. Ver `cache_map`.
     """
     return cache_map(seed).get((x, y))
+
+
+def yacimiento(x, y, seed):
+    """La clase de yacimiento que hay bajo esta celda (`'hielo'`, `'metales'`...), o `None`.
+
+    Como mucho uno por celda. Sale de las coordenadas y la semilla, sin filas en la base, y el
+    cliente lo calcula igual: `yacimiento` en frontend/src/game/terrain.js. No cambia la defensa,
+    el botín ni los hallazgos.
+    """
+    if cell_ring(x, y) < 1 or not in_world(x, y):
+        return None
+    return _garantizados(seed).get((x, y)) or _natural(x, y, seed)
+
+
+def _natural(x, y, seed):
+    """El yacimiento que le toca a la celda por sorteo, sin contar la garantía."""
+    # Tres pasadas del hash, y la semilla entra en la segunda: sumada a la coordenada, dos semillas
+    # darían el mismo mapa desplazado.
+    mixed = cell_hash(x * 97 + 11, y * 89 + 5)
+    mixed = cell_hash(mixed % 65536 + seed % 65536, mixed // 65536)
+    mixed = cell_hash(mixed % 65536, mixed // 65536)
+    roll = mixed * 1000 // 4294967296
+    tope = 0
+    for clase in YACIMIENTOS['clases']:
+        tope += clase['por_mil']
+        if roll < tope:
+            return clase['key']
+    return None
+
+
+@lru_cache(maxsize=64)
+def _garantizados(seed):
+    """Los yacimientos que se ponen a mano para que no falte ninguna clase cerca: `{(x, y): key}`.
+
+    Si el sorteo no ha dejado una clase en los anillos 1 a `anillo_cercano`, se pone en una celda
+    vacía de esa zona elegida por la semilla. Si no quedara ninguna vacía, en una de una clase que
+    esté repetida, para no dejar a otra sin la suya.
+    """
+    cerca = [
+        ring_cell(ring, step)
+        for ring in range(1, YACIMIENTOS['anillo_cercano'] + 1)
+        for step in range(8 * ring)
+    ]
+    hay = {cell: _natural(*cell, seed) for cell in cerca}
+    puestos = {}
+    for index, clase in enumerate(YACIMIENTOS['clases']):
+        if clase['key'] in hay.values():
+            continue
+        libres = [cell for cell in cerca if hay[cell] is None]
+        if not libres:
+            cuantos = Counter(hay.values())
+            libres = [cell for cell in cerca if cuantos[hay[cell]] > 1]
+        mixed = cell_hash(seed * 61 + 17, 4001 + index * 1009)
+        mixed = cell_hash(mixed % 65536, mixed // 65536)
+        cell = libres[mixed * len(libres) // 4294967296]
+        hay[cell] = puestos[cell] = clase['key']
+    return puestos
 
 
 def boss_reward(x, y):

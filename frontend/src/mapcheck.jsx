@@ -102,6 +102,15 @@ const CONFIG = {
     ],
   },
   market: { stipend_rate: '0.1', stipend_cap: '200' },
+  // Como `catalogo/yacimientos.json`.
+  yacimientos: {
+    anillo_cercano: 3,
+    clases: [
+      { key: 'hielo', name: 'Hielo', por_mil: 70 },
+      { key: 'metales', name: 'Metales', por_mil: 60 },
+      { key: 'minerales', name: 'Minerales', por_mil: 50 },
+    ],
+  },
   conquest: {
     work: '60', fronts: 3, brood_count: 2, yield_step: '0.4', verb_factor: '2', setback: '0.25',
     // La escalera de fases y las guarniciones, **en el mismo orden que las tuplas del servidor**: el

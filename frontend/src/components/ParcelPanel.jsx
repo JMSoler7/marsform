@@ -3,6 +3,7 @@ import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
+import Yacimiento from './Yacimiento'
 import { liveHarvest, liveStipend, liveMoney, livePending } from '../game/economy'
 import { canAfford, formatAmount, perHour, resourceMeta } from '../game/resources'
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
@@ -57,26 +58,31 @@ export default function ParcelPanel({
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
 
+  const deposit = <Yacimiento cell={selected} config={config} seed={player?.map_seed} />
+
   // El suelo libre se lleva el panel entero.
   if (isFree) {
     return (
-      <OperationPanel
-        selected={selected}
-        briefing={briefing}
-        operation={operationAt(player, selected.x, selected.y)}
-        player={player}
-        config={config}
-        busy={busy}
-        onOpen={() => onOpenWork?.(selected)}
-        // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
-        // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
-        // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
-        // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
-        // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
-        onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
-        onCrew={() => onCrew?.(selected)}
-        onAbandon={onAbandonWork}
-      />
+      <>
+        {deposit}
+        <OperationPanel
+          selected={selected}
+          briefing={briefing}
+          operation={operationAt(player, selected.x, selected.y)}
+          player={player}
+          config={config}
+          busy={busy}
+          onOpen={() => onOpenWork?.(selected)}
+          // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
+          // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
+          // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
+          // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
+          // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
+          onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
+          onCrew={() => onCrew?.(selected)}
+          onAbandon={onAbandonWork}
+        />
+      </>
     )
   }
 
@@ -84,6 +90,8 @@ export default function ParcelPanel({
   // que escribir (x, y) otra vez solo ocupa la línea que podría llevar el edificio.
   return (
     <>
+      {deposit}
+
       {working && (
         <WorkPanel
           parcel={parcel} balances={balances} busy={busy}

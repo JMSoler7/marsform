@@ -14,7 +14,7 @@ import { cellLocked } from '../game/locks'
 import { HARVESTER } from '../game/selection'
 import { ORIGIN_STAGE, terraformStage } from '../game/terraform'
 import {
-  cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence,
+  cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
 } from '../game/terrain'
 import {
   WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
@@ -37,6 +37,7 @@ import {
   BASE, CHUNK, paintAprons, paintChunk, paintColonyGround, paintPaths,
 } from '../render/terrain'
 import { drawChest } from '../render/chest'
+import { drawYacimiento } from '../render/yacimiento'
 import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
@@ -776,6 +777,22 @@ export default function MapCanvas({
       }
     }
 
+    // **Los yacimientos**, en el suelo: los bichos y las obras les pasan por encima. Los de las
+    // celdas con edificio se pintan después de los edificios, para que no queden tapados.
+    const covered = []
+    if (lod !== 'orbita') {
+      for (let x = startX; x <= endX; x++) {
+        for (let y = startY; y <= endY; y++) {
+          if (s.isOrigin(x, y) || !s.isVisible(x, y)) continue
+          const kind = yacimiento(x, y, s.config, seed)
+          if (!kind) continue
+          const parcel = s.parcels.get(cellKey(x, y))
+          if (parcel?.blueprint || parcel?.covered) covered.push({ x, y, kind })
+          else drawYacimiento(ctx, x, y, tile, kind)
+        }
+      }
+    }
+
     // La infestación entera - bichos sueltos, parches de enjambre y la oleada que cruza el
     // campo - la reparte `render/swarm.js` desde un presupuesto de sprites por fotograma. Aquí
     // solo se le dice qué celdas hay libres y dónde está la cámara, que es lo que necesita para
@@ -1004,6 +1021,7 @@ export default function MapCanvas({
       standing.forEach((b) => (b.works
         ? drawWorks(ctx, { ...b, tile, clock })
         : drawBuilding(ctx, { ...b, tile, clock })))
+      covered.forEach((d) => drawYacimiento(ctx, d.x, d.y, tile, d.kind))
       /*
        * Y **las chapas al final**: monedas, señal del recolector y barras de obra.
        *
