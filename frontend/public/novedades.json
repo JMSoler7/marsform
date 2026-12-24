@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Motor puro (4): abrir una obra de conquista",
+    "texto": "Las reglas para abrir una obra de conquista se pueden probar ahora sin servidor, y en el juego funcionan igual que antes.",
+    "pr": 34,
+    "issue": 27,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Motor puro (3): la toma de una celda y lo que pasa al cerrar una obra",
     "texto": "Las reglas sobre lo que se gana al terminar una obra, qué celdas se anexionan y adónde van las máquinas libres están ahora separadas del resto del servidor, para poder simular partidas más adelante.",
     "pr": 33,
