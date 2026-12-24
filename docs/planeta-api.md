@@ -115,9 +115,10 @@ la web es decorativo. El visor genera el relieve por su cuenta.
 
 ## La niebla
 
-`diseno.md` §13 todavía no está construida: el velo que enseña el mapa web es solo dibujo, y esta API
-contesta todo el sector. Cuando exista, las celdas ocultas se declaran en
-`visor.celdas_en_la_niebla`. El visor tiene que tratar `niebla` desde el principio.
+El servidor ya sabe de la niebla de `diseno.md` §13 (`motor/niebla.py`), pero está **apagada**
+(`GAME_NIEBLA_RADIO = None`) hasta que se decida cuántas celdas se ven al empezar: hoy esta API
+contesta todo el sector, y el velo del mapa web es solo dibujo. El visor tiene que tratar `niebla`
+desde el principio.
 
 ## Tamaño
 

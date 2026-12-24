@@ -14,12 +14,15 @@ from .motor import planeta, terraformacion, toma
 
 
 def celdas_en_la_niebla(partida):
-    """Las celdas de esta partida de las que solo se puede decir que existen, como `(x, y)`.
-
-    Hoy ninguna: la niebla de `docs/diseno.md` §13 todavía no existe en el servidor. Cuando exista,
-    se contesta aquí.
-    """
-    return set()
+    """Las celdas de esta partida de las que solo se puede decir que existen, como `(x, y)`."""
+    oculta = partida.niebla()
+    radio = settings.GAME_WORLD_RADIUS
+    return {
+        (x, y)
+        for y in range(-radio, radio + 1)
+        for x in range(-radio, radio + 1)
+        if oculta(x, y)
+    }
 
 
 def leer(partida, parcelas_activas, automatas):

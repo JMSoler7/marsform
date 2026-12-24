@@ -82,6 +82,11 @@ def bootstrap_colony(player):
     if post is None or post.soldier_type_id is None:
         return None
 
+    # La niebla se decide en el primer aterrizaje de la partida (o el de después de reiniciarla),
+    # no al devolver un taller a una colonia que ya tiene terreno.
+    if not player.parcels.exists():
+        player.con_niebla = settings.GAME_NIEBLA_RADIO is not None
+
     parcel = landing_parcel(player)
     if parcel is None:
         return None

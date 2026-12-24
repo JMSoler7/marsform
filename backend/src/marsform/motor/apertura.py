@@ -20,6 +20,7 @@ from . import toma
 
 SIN_MAQUINAS = 'sin_maquinas'
 DEMASIADOS_FRENTES = 'demasiados_frentes'
+EN_LA_NIEBLA = 'en_la_niebla'
 NO_ADYACENTE = 'no_adyacente'
 CELDA_TOMADA = 'celda_tomada'
 OBRA_ABIERTA = 'obra_abierta'
@@ -106,14 +107,14 @@ def cuadrilla(oficios, maquinas, libres=None):
 
 
 def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, now, ajustes,
-          barrido=False, area=None):
+          barrido=False, area=None, en_niebla=False):
     """Abrir una obra en (x, y). Devuelve una `Apertura` o un `Rechazo`.
 
     `maquinas` son las de la colonia; `frentes`, cuántos tiene abiertos (un barrido cuenta como
     uno); `colonia`, el conjunto de `(x, y)` que ya tiene; `parcelas`, las que tienen algo
     construido, y `semilla`, la de su mapa. `barrido` dice si la celda es parte de un barrido, que no
     gasta el tope de frentes, y `area`, las celdas de ese barrido ya abiertas, por las que se puede
-    llegar a la muralla.
+    llegar a la muralla. `en_niebla` dice si la celda está sin reconocer (ver `motor.niebla`).
 
     `mirar_celda()` devuelve la `Celda`. Es una función porque solo se llama si la celda es
     alcanzable: la vista crea y bloquea su fila ahí, y no antes.
@@ -124,6 +125,8 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
         return Rechazo(SIN_MAQUINAS)
     if not barrido and frentes >= ajustes.GAME_OPERATION_FRONTS:
         return Rechazo(DEMASIADOS_FRENTES)
+    if en_niebla:
+        return Rechazo(EN_LA_NIEBLA)
     if not toma.toca_colonia(x, y, colonia) and not (area and toca_area(x, y, area)):
         return Rechazo(NO_ADYACENTE)
 

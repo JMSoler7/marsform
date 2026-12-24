@@ -78,7 +78,8 @@ from django.conf import settings
 
 from . import bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import apertura, construccion, economia, obra, planeta, planos, reservas, talleres, toma
+from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, reservas,
+                    talleres, toma)
 
 ZERO = Decimal('0')
 
@@ -273,6 +274,8 @@ class Partida:
         self.frentes = []
         # Las celdas libres que tocan la colonia.
         self.frontera = set()
+        # Las celdas reconocidas o conquistadas. Ver `motor.niebla`.
+        self.reconocidas = set()
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -347,6 +350,7 @@ class Partida:
 
     def _anexionar(self, x, y):
         parcela = self.parcelas[(x, y)] = Parcela(x, y)
+        self.reconocidas.add((x, y))
         anillo = terrain.cell_ring(x, y)
         if anillo in self.quedan:
             self.quedan[anillo] -= 1
@@ -581,7 +585,12 @@ class Partida:
         return compras
 
     def _abrir(self, x, y):
-        """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
+        """Lo que dice el motor si se abre (x, y) ahora. No abre nada, pero antes la reconoce.
+
+        El reconocimiento es inmediato: el explorador y lo que tarda todavía no existen.
+        """
+        if niebla.se_puede_reconocer(x, y, reconocidas=self.reconocidas, ajustes=settings):
+            self.reconocidas.add((x, y))
         return apertura.abrir(
             x, y,
             maquinas=self.maquinas,
@@ -592,6 +601,7 @@ class Partida:
             mirar_celda=lambda: apertura.Celda(False, False, self.defensa(x, y)),
             now=self.now,
             ajustes=settings,
+            en_niebla=niebla.en_la_niebla(x, y, reconocidas=self.reconocidas, ajustes=settings),
         )
 
     def abrir_obras(self):
