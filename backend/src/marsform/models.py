@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import construccion, economia, obra, planos, talleres, toma
+from .motor import construccion, economia, obra, planeta, planos, talleres, toma
 from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
@@ -361,6 +361,33 @@ class Player(models.Model):
         return touched
 
 
+def _parametro():
+    return models.DecimalField(max_digits=20, decimal_places=10)
+
+
+class Planeta(models.Model):
+    """El planeta de una partida: sus cuatro parámetros y su reloj. Ver `motor.planeta`.
+
+    Los valores de salida están en `catalogo/planeta.json`, no como `default` de las columnas: así
+    retocar una cifra no pide una migración.
+    """
+
+    partida = models.OneToOneField(Player, related_name='planeta', on_delete=models.CASCADE)
+    temperatura = _parametro()
+    presion = _parametro()
+    oxigeno = _parametro()
+    agua = _parametro()
+    avanzado_en = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'Planeta de {self.partida}'
+
+    @classmethod
+    def de(cls, partida):
+        """El planeta de esta partida; si todavía no lo tiene, con los valores iniciales."""
+        return cls.objects.get_or_create(partida=partida, defaults=planeta.iniciales())[0]
+
+
 class BuildingKind(models.TextChoices):
     """What a building is for. Producers fill a silo; a soldier's post *is* a soldier.
 
@@ -454,6 +481,9 @@ class BuildingBlueprint(models.Model):
     upkeep_growth = models.DecimalField(
         max_digits=6, decimal_places=3, null=True, blank=True,
         help_text='Multiplicador por nivel del consumo. Nulo = el mismo que la producción')
+    # Lo que aporta a cada parámetro del planeta **por hora** en el nivel 1. Vacío: no terraforma.
+    aporte_planeta = models.JSONField(
+        default=dict, blank=True, help_text='{"presion": "0.5"}: cuánto sube cada hora')
     # Si la colonia solo puede tener uno.
     #
     # Los talleres lo son, y de esa decisión cuelga la mitad del juego: si se pudieran levantar

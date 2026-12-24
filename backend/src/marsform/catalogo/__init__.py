@@ -6,7 +6,8 @@ está en el fichero no se toca ni se borra.
 
 Cada entrada lleva **todos** los campos del modelo, y `soldier_type` es la `key` del chasis. Un
 campo que faltase se quedaría con lo que hubiera en cada base, y dos partidas con el mismo
-fichero jugarían con cifras distintas.
+fichero jugarían con cifras distintas. La excepción son los de `OPCIONALES`: si faltan, se cargan
+con su valor de ahí, que es el mismo en todas las bases.
 
 Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
 Ver `docs/diseno.md` §10.
@@ -20,11 +21,15 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
 
+from ..motor import planeta
+
 # Los modelos se importan dentro de `cargar`: `models` importa `bichos`, que importa este módulo.
 
 DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'
 EDIFICIOS = 'edificios.json'
+# Los campos de un edificio que se pueden omitir, con lo que valen entonces.
+OPCIONALES = {'aporte_planeta': {}}
 
 
 class CatalogoError(Exception):
@@ -37,7 +42,10 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
 
     directorio = Path(directorio)
     chasis = _leer(directorio / CHASIS, SoldierType)
-    edificios = _leer(directorio / EDIFICIOS, BuildingBlueprint)
+    edificios = [
+        {**OPCIONALES, **fila}
+        for fila in _leer(directorio / EDIFICIOS, BuildingBlueprint, opcionales=set(OPCIONALES))
+    ]
     tipos = SoldierType.objects.db_manager(using)
     planos = BuildingBlueprint.objects.db_manager(using)
 
@@ -50,6 +58,11 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
         planos.filter(key__in=[fila['key'] for fila in edificios]).update(soldier_type=None)
 
         for fila in edificios:
+            aporte = fila['aporte_planeta']
+            if not isinstance(aporte, dict) or set(aporte) - set(planeta.PARAMETROS):
+                raise CatalogoError(
+                    f'{EDIFICIOS}, «{fila["key"]}»: aporte_planeta solo admite '
+                    f'{", ".join(planeta.PARAMETROS)}')
             referencia = fila['soldier_type']
             if referencia is not None:
                 donde = f'{EDIFICIOS}, «{fila["key"]}»'
@@ -66,10 +79,10 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
     return len(chasis), len(edificios)
 
 
-def _leer(ruta, modelo):
+def _leer(ruta, modelo, opcionales=frozenset()):
     """Las entradas de un fichero, con sus campos comprobados contra los del modelo."""
     campos = {campo.name for campo in modelo._meta.concrete_fields if not campo.primary_key}
-    return comprobar_entradas(leer_json(ruta), campos, ruta.name)
+    return comprobar_entradas(leer_json(ruta), campos, ruta.name, opcionales)
 
 
 def leer_json(ruta):
@@ -79,8 +92,11 @@ def leer_json(ruta):
         raise CatalogoError(f'No se puede leer {ruta}: {error}') from error
 
 
-def comprobar_entradas(filas, campos, fichero):
-    """Que sea una lista de objetos con justo esos campos y sin claves repetidas."""
+def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
+    """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
+
+    Los `opcionales` son campos que pueden no estar.
+    """
     if not isinstance(filas, list) or not all(isinstance(fila, dict) for fila in filas):
         raise CatalogoError(f'{fichero}: tiene que ser una lista de objetos')
 
@@ -90,7 +106,7 @@ def comprobar_entradas(filas, campos, fichero):
         donde = f'{fichero}, «{key}»' if key else f'{fichero}, entrada {numero}'
         if desconocidos := set(fila) - campos:
             raise CatalogoError(f'{donde}: campo desconocido: {", ".join(sorted(desconocidos))}')
-        if faltan := campos - set(fila):
+        if faltan := campos - set(fila) - opcionales:
             raise CatalogoError(f'{donde}: falta el campo: {", ".join(sorted(faltan))}')
         if key in vistas:
             raise CatalogoError(f'{donde}: la key está repetida')

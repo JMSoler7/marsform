@@ -19,10 +19,10 @@ from . import support
 from . import terrain
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
-    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
+    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, reparto, talleres, toma
+from .motor import apertura, construccion, planeta, reparto, talleres, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -149,6 +149,9 @@ def _tick(player):
     para que la respuesta no enseñe una obra que ya no existe.
     """
     now = timezone.now()
+    # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
+    # aporte solo desde entonces, y `finish_works` borra esa hora.
+    _advance_planet(player, now)
     player.finish_works(now)
     # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado captura su
     # celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo las parcelas
@@ -163,6 +166,19 @@ def _tick(player):
     player.save()
     return now, parcels, soldiers
 
+
+
+def _advance_planet(player, now):
+    """Poner al día el planeta de la partida y guardarlo. Ver `motor.planeta`."""
+    world = Planeta.de(player)
+    parcels = list(player.parcels.filter(
+        Q(level__gte=1) | Q(ready_at__isnull=False), blueprint__isnull=False,
+    ).select_related('blueprint'))
+    contributions = planeta.aportes(
+        parcels, world.avanzado_en, now,
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+    planeta.avanzar(world, contributions, now)
+    world.save()
 
 
 def _advance_operations(player, now):
@@ -331,6 +347,8 @@ def get_player(request):
     # es justo lo que el interruptor viene a quitar de en medio. Se hace aquí, en la sincronización
     # periódica, así que basta con encenderlo para que la cola se vacíe.
     if _instant(request):
+        # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
+        _advance_planet(player, timezone.now())
         for parcel in player.works():
             parcel.finish_work()
             parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
@@ -2226,6 +2244,11 @@ def skip_clock(request):
     player.last_tick_at = player.last_tick_at - jump
     player.save(update_fields=['last_tick_at'])
 
+    # El del planeta.
+    world = Planeta.de(player)
+    world.avanzado_en = world.avanzado_en - jump
+    world.save(update_fields=['avanzado_en'])
+
     # Las obras de construcción y el bombardeo de las baterías, celda a celda. `conquered_at` no se
     # toca: es historia, no un reloj que cuente nada.
     for parcel in player.parcels.all():
@@ -2394,6 +2417,8 @@ def reset_game(request):
     # libres eran de todos. Ahora son de esta partida y se van con ella: empezar de nuevo es
     # empezar con el planeta intacto, que es lo que «volver a empezar» tiene que significar.
     player.cells.all().delete()
+    # El planeta vuelve a sus valores de salida: se borra y se crea de nuevo al leerlo.
+    Planeta.objects.filter(partida=player).delete()
 
     # Los valores de salida se leen del modelo, no se copian aquí: son la definición de «cuenta
     # nueva», y dos sitios que dicen con cuánto dinero se empieza acaban discrepando.

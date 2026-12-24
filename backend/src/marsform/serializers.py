@@ -1,4 +1,4 @@
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
 
 from django.conf import settings
 from django.db.models import Q
@@ -7,7 +7,8 @@ from django.utils import timezone
 from . import operations
 from . import support
 from . import terrain
-from .models import CENTS, RATE, BuildingKind, Operation, Resource
+from .models import CENTS, RATE, BuildingKind, Operation, Planeta, Resource
+from .motor import planeta
 
 
 def serialize_amounts(amounts):
@@ -377,6 +378,26 @@ def serialize_game(slot, player, parcels=None):
     }
 
 
+def serialize_planet(world):
+    """Los parámetros del planeta y los umbrales que ya se han cruzado."""
+    return {
+        'parametros': [
+            {
+                'key': parametro['key'],
+                'name': parametro['name'],
+                'unidad': parametro['unidad'],
+                # Hacia abajo: que no se lea como alcanzado un mínimo al que todavía no se llega.
+                'valor': str(getattr(world, parametro['key']).quantize(
+                    Decimal('0.0001'), rounding=ROUND_FLOOR)),
+            }
+            for parametro in planeta.CATALOGO['parametros']
+        ],
+        'umbrales': [
+            {'key': umbral['key'], 'name': umbral['name']} for umbral in planeta.cruzados(world)
+        ],
+    }
+
+
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -412,6 +433,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # máquina perdida. Viaja con el jugador y no con la configuración porque es suya.
         'map_seed': player.map_seed,
         'username': player.user.username,
+        'planeta': serialize_planet(Planeta.de(player)),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,

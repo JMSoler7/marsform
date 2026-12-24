@@ -54,6 +54,13 @@ def upkeep_at(plano, level):
     return scaled_amounts(plano.base_upkeep, growth, RATE)
 
 
+def aporte_at(plano, level):
+    """Lo que este nivel sube cada parámetro del planeta **por hora**. Crece como la producción."""
+    if level < 1:
+        return {}
+    return scaled_amounts(plano.aporte_planeta, growth_at(plano, level), RATE)
+
+
 def cost_at(plano, current_level):
     """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
     if current_level < 1:
@@ -90,11 +97,17 @@ class Plano:
     level_growth: Decimal
     output_growth: Decimal
     upkeep_growth: Decimal = None
+    aporte_planeta: dict = None
 
     @classmethod
     def desde_fila(cls, fila):
         """Desde una entrada de `edificios.json`. Los campos que las reglas no miran se ignoran."""
-        valores = {campo.name: fila[campo.name] for campo in fields(cls)}
+        # `aporte_planeta` es opcional en el catálogo; los demás tienen que estar.
+        valores = {
+            campo.name: fila.get(campo.name) if campo.name == 'aporte_planeta'
+            else fila[campo.name]
+            for campo in fields(cls)
+        }
         for nombre in ('base_capacity', 'base_rate', 'level_growth', 'output_growth',
                        'upkeep_growth'):
             if valores[nombre] is not None:
