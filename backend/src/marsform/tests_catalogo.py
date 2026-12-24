@@ -7,12 +7,14 @@ from pathlib import Path
 from unittest import mock
 
 from django.apps import apps
+from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase
 
 from . import catalogo
 from .apps import cargar_tras_migrar
 from .models import BuildingBlueprint, SoldierType
+from .motor import planos
 
 
 def foto():
@@ -92,3 +94,23 @@ class CatalogoTests(TestCase):
                 mock.patch.object(catalogo, 'cargar') as cargar:
             cargar_tras_migrar(sender=apps.get_app_config('marsform'), using='default')
         cargar.assert_not_called()
+
+
+class PlanosDelMotorTests(TestCase):
+
+    def test_el_motor_y_el_modelo_dan_las_mismas_cifras(self):
+        del_motor = planos.leer()
+        del_modelo = BuildingBlueprint.objects.in_bulk(field_name='key')
+        self.assertEqual(set(del_motor), set(del_modelo))
+        for key, plano in del_motor.items():
+            modelo = del_modelo[key]
+            for campo in ('kind', 'produces', 'unique', 'footprint', 'max_level'):
+                self.assertEqual(getattr(plano, campo), getattr(modelo, campo), (key, campo))
+            for nivel in range(plano.max_level + 1):
+                with self.subTest(plano=key, nivel=nivel):
+                    for cifra in ('rate_at', 'capacity_at', 'upkeep_at', 'cost_at'):
+                        self.assertEqual(
+                            getattr(plano, cifra)(nivel), getattr(modelo, cifra)(nivel), cifra)
+                    self.assertEqual(
+                        plano.build_time(nivel, crecimiento=settings.GAME_BUILD_GROWTH),
+                        modelo.build_time(nivel))

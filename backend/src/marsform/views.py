@@ -22,7 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, toma
+from .motor import apertura, construccion, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -811,15 +811,6 @@ def list_ladders(request):
     })
 
 
-def _rate_delta(after, before):
-    """Lo que un nivel más consume **de más**, recurso a recurso."""
-    keys = set(after) | set(before)
-    return {
-        key: Decimal(after.get(key, 0)) - Decimal(before.get(key, 0))
-        for key in keys
-    }
-
-
 # La cabecera con la que el cliente pide obra instantánea. Va en cabecera y no en el cuerpo a
 # propósito: es un modo de la sesión, no un argumento de la acción, así que viaja igual en las tres
 # peticiones que le hacen caso sin que ninguna tenga que declararlo.
@@ -840,13 +831,9 @@ def _instant(request):
 
 
 def _already_has(player, blueprint):
-    """Si la colonia ya tiene uno de estos, **contando las obras a medias**.
-
-    Contar la obra es la mitad de la regla: sin eso se lanzan dos arsenales a la vez y cuando
-    terminan hay dos, que es exactamente lo que `unique` viene a impedir.
-    """
-    return player.parcels.filter(blueprint=blueprint).filter(
-        Q(level__gte=1) | Q(ready_at__isnull=False)).exists()
+    """Si la colonia ya tiene uno de estos. Ver `construccion.tiene_ya`."""
+    return construccion.tiene_ya(
+        player.parcels.filter(blueprint=blueprint).select_related('blueprint'), blueprint)
 
 
 def _no_capacity(missing):
@@ -861,6 +848,30 @@ def _no_capacity(missing):
         for resource, amount in sorted(missing.items())
     )
     return f'No te da la producción: te falta {parts}'
+
+
+def _construction_refused(rejected):
+    """La respuesta a un `construccion.Rechazo`."""
+    if rejected.motivo == construccion.SIN_CAUDAL:
+        message = _no_capacity(rejected.faltas)
+    else:
+        message = {
+            construccion.YA_CONSTRUIDA: 'Esta parcela ya tiene una construcción',
+            construccion.OBRA_EN_MARCHA: ALREADY_WORKING,
+            construccion.SUELO_CUBIERTO: COVERED_GROUND,
+            construccion.PLANO_DESCONOCIDO: 'Tipo de construcción desconocido',
+            construccion.YA_HAY_UNO: ONLY_ONE,
+            construccion.SIN_CUADRILLA: NO_CREW,
+            construccion.ES_UN_TALLER: 'Los talleres no se construyen: se encuentran por el mapa',
+            construccion.ENTERRADO: BURIED,
+            construccion.SIN_APRENDER: NOT_LEARNED,
+            construccion.RETIRADO: RETIRED_BUILDING,
+            construccion.SIN_CONSTRUCCION: 'Esta parcela no tiene construcción',
+            construccion.NIVEL_MAXIMO: 'Nivel máximo alcanzado',
+            construccion.SIN_DINERO: INSUFFICIENT_RESOURCES,
+            construccion.SIN_OBRA: NO_WORK,
+        }[rejected.motivo]
+    return Response({'error': message}, status=400)
 
 
 def _get_owned_parcel(player, x, y):
@@ -1713,50 +1724,18 @@ def build_on_parcel(request):
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
 
-    if parcel.level >= 1:
-        return Response({'error': 'Esta parcela ya tiene una construcción'}, status=400)
-    if parcel.working:
-        return Response({'error': ALREADY_WORKING}, status=400)
-    if parcel.covered:
-        return Response({'error': COVERED_GROUND}, status=400)
-
     blueprint = BuildingBlueprint.objects.filter(key=blueprint_key).first()
-    if blueprint is None:
-        return Response({'error': 'Tipo de construcción desconocido'}, status=400)
-
-    # Único quiere decir único, y hasta ahora nadie lo comprobaba: el flag solo lo llevaban los
-    # talleres, que no se pueden construir, así que la regla no tenía por dónde romperse. Con tres
-    # edificios de apoyo únicos sí la tiene, y una obra a medias cuenta — si no, se lanzan dos y se
-    # tienen dos.
-    if blueprint.unique and _already_has(player, blueprint):
-        return Response({'error': ONLY_ONE}, status=400)
-
-    # Y la cuadrilla. Es lo que convierte cada temporizador en una elección en vez de un impuesto:
-    # con una sola, subir un taller y poner un banco compiten por el mismo reloj.
     instant = _instant(request)
-    if not instant and len(player.works()) >= support.crews(active):
-        return Response({'error': NO_CREW}, status=400)
-
-    # Un taller no se construye: se encuentra. El chasis está en una máquina perdida por el mapa y
-    # tomar esa celda es lo que lo levanta, así que aquí no hay nada que ofrecer — y la comprobación
-    # se queda aunque el menú ya no los liste, porque una petición no viene solo del menú.
-    if blueprint.kind == BuildingKind.SOLDIER:
-        return Response(
-            {'error': 'Los talleres no se construyen: se encuentran por el mapa'}, status=400)
-    # Y lo mismo, por el mismo motivo, para lo que está enterrado: grúa, vigía y recolector. La
-    # comprobación va aquí y no solo en el menú porque una petición no viene solo del menú.
-    if blueprint.key in terrain.buried_keys():
-        return Response({'error': BURIED}, status=400)
-    # Y lo que la colonia todavía no sabe construir. Hasta ahora esto no hacía falta: lo único
-    # bloqueado eran los talleres, y los talleres no pasan por aquí. Con la escalera de los
-    # componentes sí hace falta, porque **la fábrica de un tramo llega con su chasis** — y una
-    # puerta que solo cierra el menú no es una puerta. Ver `Player.knows`.
-    if not player.knows(blueprint):
-        return Response({'error': NOT_LEARNED}, status=400)
-    # Y los retirados: cobrarle a alguien 3.000 monedas por un edificio que no está conectado a
-    # nada es lo peor que puede hacer una tienda.
-    if blueprint.key in support.RETIRED:
-        return Response({'error': RETIRED_BUILDING}, status=400)
+    # Las reglas están en `motor.construccion`: aquí se carga, se cobra y se guarda.
+    rejected = construccion.puede_levantar(
+        parcel, blueprint,
+        activas=active,
+        obras=player.works(),
+        sabe=blueprint is not None and player.knows(blueprint),
+        instantanea=instant,
+    )
+    if rejected:
+        return _construction_refused(rejected)
 
     # Y la cochera, que **no se pone sola**: es parte del taller al que se pega, así que hay que
     # elegirle uno y tiene que estar ahí al lado. Se comprueba antes de cobrar, porque una cochera
@@ -1780,44 +1759,18 @@ def build_on_parcel(request):
         except ValueError as bad:
             return Response({'error': str(bad)}, status=400)
 
-    cost = blueprint.cost_at(0)
-    if not player.can_afford(cost):
-        return Response({'error': INSUFFICIENT_RESOURCES}, status=400)
+    price = construccion.precio_de_levantar(
+        blueprint, monedas=player.money, margen=player.headroom())
+    if isinstance(price, construccion.Rechazo):
+        return _construction_refused(price)
 
-    # **La regla nueva del juego.** Energía, agua y comida no se pagan: se sostienen. Un edificio
-    # que consumiría más de lo que la colonia produce no se construye — en vez de dejarlo levantar
-    # y castigar después apagándolo, no se deja levantar. La misma información llega antes y sin
-    # castigo, y de paso la colonia no puede entrar en déficit nunca.
-    #
-    # Se cuenta lo que el edificio **aporta** además de lo que se lleva: un pozo bebe luz y da
-    # agua, así que preguntar solo por el consumo diría que no cabe cuando sí cabe.
-    ok, missing = player.can_support(
-        blueprint.upkeep_at(1),
-        credit={blueprint.produces: blueprint.rate_at(1)} if blueprint.produces else None,
-    )
-    if not ok:
-        return Response({'error': _no_capacity(missing)}, status=400)
-
-    player.spend(cost)
-    parcel.blueprint = blueprint
-    # El dueño se apunta ya, con la obra empezada y el edificio todavía a nivel 0. No da plazas
-    # hasta que termine —eso lo filtra `support.garage_bonus`— pero la pertenencia se decide al
-    # comprar, no al terminar: así el mapa dibuja la rampa desde el primer segundo y lo que se ve
-    # mientras la cuadrilla trabaja es lo que se ha comprado.
-    parcel.attached_to = host
+    player.spend(price.coste)
     # **Empieza la obra.** El edificio no existe todavía: nivel 0 hasta que la cuadrilla termine,
     # así que no produce nada. Lo que sí hace desde este minuto es consumir — ver
-    # `Parcel.pending_upkeep` — porque si no, dos obras aprobadas por separado dejarían la colonia
-    # en déficit al terminar juntas.
-    # En la apertura la obra es **instantánea** —ver `operations.opening_build`— así que entra por la
-    # misma puerta que el interruptor de depuración: nivel 1 y no hay cuadrilla ocupada. Se decide
-    # aquí y no en el plano porque el plano no sabe de qué colonia se trata.
-    seconds = works_engine.opening_build(
-        blueprint.build_time(0), active, player.parcels.count())
-    if instant or seconds <= 0:
-        parcel.level = 1
-    else:
-        parcel.start_work(1, now, seconds=seconds)
+    # `Parcel.pending_upkeep`.
+    construccion.levantar(
+        parcel, blueprint, anfitrion=host, activas=active, celdas=player.parcels.count(), now=now,
+        instantanea=instant, ajustes=settings)
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
     # aunque la obra no haya terminado, porque lo que está ocupado es **el suelo**. Ver
@@ -1917,19 +1870,12 @@ def cancel_work(request):
         parcel = _get_owned_parcel(player, x, y)
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
-    if not parcel.working:
-        return Response({'error': NO_WORK}, status=400)
 
-    refund = parcel.blueprint.cost_at(parcel.level)
-    for resource, amount in refund.items():
+    refund = construccion.cancelar(parcel)
+    if isinstance(refund, construccion.Rechazo):
+        return _construction_refused(refund)
+    for resource, amount in refund.recursos.items():
         player.earn(resource, amount)
-    parcel.ready_at = None
-    parcel.pending_level = 0
-    # Si lo que se cancela es un edificio que todavía no existía, la parcela vuelve a estar vacía.
-    # Y si era una cochera, deja de pertenecer a su taller: lo que se cancela no existe.
-    if parcel.level < 1:
-        parcel.blueprint = None
-        parcel.attached_to = None
     parcel.save()
     player.save()
 
@@ -1954,16 +1900,12 @@ def rush_work(request):
         parcel = _get_owned_parcel(player, x, y)
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
-    if not parcel.working:
-        return Response({'error': NO_WORK}, status=400)
 
-    price = parcel.rush_price(now)
-    cost = {Resource.MONEY.value: price}
-    if not player.can_afford(cost):
-        return Response({'error': INSUFFICIENT_RESOURCES}, status=400)
+    paid = construccion.acelerar(parcel, monedas=player.money, now=now, ajustes=settings)
+    if isinstance(paid, construccion.Rechazo):
+        return _construction_refused(paid)
 
-    player.spend(cost)
-    parcel.finish_work()
+    player.spend(paid.coste)
     parcel.save()
     player.save()
 
@@ -1971,7 +1913,7 @@ def rush_work(request):
     return Response({
         'player': serialize_player(player),
         'parcel': parcel_data,
-        'paid': str(price),
+        'paid': str(paid.coste[Resource.MONEY.value]),
     })
 
 
@@ -2196,52 +2138,22 @@ def upgrade_parcel(request):
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
 
-    if parcel.level < 1 or parcel.blueprint_id is None:
-        return Response({'error': 'Esta parcela no tiene construcción'}, status=400)
-    if parcel.level >= parcel.blueprint.max_level:
-        return Response({'error': 'Nivel máximo alcanzado'}, status=400)
-    if parcel.working:
-        return Response({'error': ALREADY_WORKING}, status=400)
     instant = _instant(request)
-    if not instant and len(player.works()) >= support.crews(active):
-        return Response({'error': NO_CREW}, status=400)
+    rejected = construccion.puede_subir(
+        parcel, activas=active, obras=player.works(), instantanea=instant)
+    if rejected:
+        return _construction_refused(rejected)
 
     # Harvest first: what the building already made can help pay for its own upgrade.
     collected = parcel.collect(player)
 
-    cost = parcel.blueprint.cost_at(parcel.level)
-    if not player.can_afford(cost):
-        return Response({'error': INSUFFICIENT_RESOURCES}, status=400)
+    price = construccion.precio_de_subir(parcel, monedas=player.money, margen=player.headroom())
+    if isinstance(price, construccion.Rechazo):
+        return _construction_refused(price)
 
-    # Subir un nivel también sube el consumo, así que pasa por la misma puerta. Lo que se compara
-    # es la **diferencia**: lo que va a consumir de más menos lo que va a producir de más, porque
-    # el consumo de ahora ya está contado en el margen.
-    blueprint = parcel.blueprint
-    extra = _rate_delta(blueprint.upkeep_at(parcel.level + 1),
-                        blueprint.upkeep_at(parcel.level))
-    gain = (
-        {blueprint.produces: blueprint.rate_at(parcel.level + 1)
-         - blueprint.rate_at(parcel.level)}
-        if blueprint.produces else None
-    )
-    ok, missing = player.can_support(extra, credit=gain)
-    if not ok:
-        return Response({'error': _no_capacity(missing)}, status=400)
-
-    player.spend(cost)
-    # El taller **sigue funcionando mientras sube**: el nivel no se toca hasta que la obra acaba,
-    # así que su autómata sigue disponible con los números de ahora. Es lo justo, porque ya estaba;
-    # y lo contrario dejaría a la colonia sin ejército justo cuando invierte en tenerlo mejor.
-    # El ascenso que pide el tour es **instantáneo** mientras la colonia esté en la apertura, por la
-    # misma razón que lo son las construcciones: ver `operations.opening_upgrade`. Entra por la
-    # misma puerta que el interruptor de depuración — nivel arriba y no hay cuadrilla ocupada.
-    seconds = works_engine.opening_upgrade(
-        blueprint.build_time(parcel.level), player.parcels.count(),
-        blueprint.kind == BuildingKind.SOLDIER, parcel.level)
-    if instant or seconds <= 0:
-        parcel.level += 1
-    else:
-        parcel.start_work(parcel.level + 1, now, seconds=seconds)
+    player.spend(price.coste)
+    construccion.subir(
+        parcel, celdas=player.parcels.count(), now=now, instantanea=instant, ajustes=settings)
     parcel.save()
     # Por nivel nuevo: subir un puesto a 5 da más que subirlo a 2, que es también lo que cuesta.
     player.award_xp(settings.GAME_XP_UPGRADE * max(parcel.level, parcel.pending_level))
