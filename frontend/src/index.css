@@ -598,6 +598,29 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .hud-planet-params dd + dd { color: var(--paper-faint); }
 .hud-planet-params dd.is-rising { color: var(--green-new); }
 
+/* «Lo sube: …»: ocupa las tres columnas y parte la línea en vez de ensanchar la columna. */
+.hud-planet-params dd.hud-planet-source {
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  margin-bottom: 4px;
+}
+
+.hud-planet-source button {
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid rgba(230, 201, 164, 0.4);
+  border-radius: 4px;
+  background: rgba(230, 201, 164, 0.1);
+  font: inherit;
+  text-align: left;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.hud-planet-source button:hover { background: rgba(230, 201, 164, 0.22); }
+
 .hud-people {
   display: grid;
   grid-template-columns: auto auto;

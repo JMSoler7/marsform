@@ -5,14 +5,21 @@ function shorterWorks(goal) {
   return Math.round((1 - Number(goal.efecto?.duracion_obras ?? 1)) * 100)
 }
 
+/** El nombre de un edificio y, si aún no se puede levantar, el umbral que pide. */
+function sourceLabel({ name, pide }) {
+  return pide ? `${name} (pide ${pide.toLowerCase()})` : name
+}
+
 /**
  * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
  * extrapolarlas entre medias.
+ *
+ * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources`.
  */
-export default function PlanetPanel({ planet }) {
+export default function PlanetPanel({ planet, onShowSources }) {
   if (!planet) return null
   const params = new Map(planet.parametros.map((param) => [param.key, param]))
   const cap = planet.tope_de_etapa
@@ -31,6 +38,13 @@ export default function PlanetPanel({ planet }) {
               <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
                 +{formatPlanet(param.por_hora)}/h
               </dd>
+              {Number(param.por_hora) === 0 && param.la_suben?.length > 0 && (
+                <dd className="hud-planet-source">
+                  <button type="button" onClick={onShowSources}>
+                    Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
+                  </button>
+                </dd>
+              )}
             </div>
           ))}
         </dl>
@@ -64,7 +78,7 @@ export default function PlanetPanel({ planet }) {
               return (
                 <span key={key}>
                   faltan {formatPlanet(missing)} {param.unidad} de {param.name.toLowerCase()}
-                  {wait ? ` · ${wait}` : ' · ahora no sube'}
+                  {wait ? ` · ${wait}` : ''}
                 </span>
               )
             })}

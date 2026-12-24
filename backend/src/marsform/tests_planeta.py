@@ -237,6 +237,28 @@ class PlanetaDeLaPartidaTests(TestCase):
         })
         self.assertEqual(respuesta['planeta']['umbrales'], [])
 
+    def la_suben(self):
+        respuesta = self.client.get('/api/marsform/player/').json()
+        return {p['key']: p['la_suben'] for p in respuesta['planeta']['parametros']}
+
+    def test_la_api_dice_que_edificios_suben_cada_parametro(self):
+        self.assertEqual(self.la_suben(), {
+            'temperatura': [{'key': 'calefactor', 'name': 'Calefactor'}],
+            'presion': [{'key': 'extractor', 'name': 'Extractor de gas'}],
+            'oxigeno': [{'key': 'invernadero', 'name': 'Invernadero de algas',
+                         'pide': 'Agua líquida'}],
+            'agua': [{'key': 'condensador', 'name': 'Condensador'}],
+        })
+
+    def test_con_el_umbral_cruzado_el_edificio_ya_no_dice_que_lo_pide(self):
+        mundo = Planeta.de(self.player)
+        mundo.presion = Decimal('6')
+        mundo.save()
+
+        self.assertEqual(
+            self.la_suben()['oxigeno'],
+            [{'key': 'invernadero', 'name': 'Invernadero de algas'}])
+
     def test_el_tick_cuenta_la_obra_desde_que_termino(self):
         parcela = self.placa_que_terraforma(
             level=0, pending_level=1, ready_at=reloj.now() - HORA / 2)
