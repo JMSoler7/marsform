@@ -161,21 +161,46 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
           </div>
         )}
 
-        {/* El dinero, aparte: es lo único que se guarda, así que es lo único con una cifra sola.
+        {/* El dinero, aparte: se guarda, así que lleva una cifra sola.
             Y se pulsa como los demás: enciende los bancos, que es de donde sale. */}
         <button
           type="button"
           className={`well res res-money is-tap${spotlight === 'money' ? ' is-lit' : ''}`}
           style={{ '--res': resourceMeta('money').color }}
           onClick={() => onSpotlight?.(spotlight === 'money' ? null : 'money')}
-          title={'Monedas en la colonia. Es el único recurso que se acumula · pulsa para ver los '
-            + 'bancos en el mapa'}
+          title="Monedas en la colonia · pulsa para ver los bancos en el mapa"
         >
           <ResourceIcon resource="money" size={17} framed />
           <span className="res-figures">
             <span className="res-fig">{formatAmount(money)}</span>
           </span>
         </button>
+
+        {/*
+          Las reservas: lo que se acumula, se ve en grande y con su techo. Las cifras son las de la
+          última sincronización. Una llena se marca en ámbar: ya no entra más.
+        */}
+        <div className="hud-reserves">
+          {(player?.reservas ?? []).map((reserve) => (
+            <div
+              key={reserve.key}
+              className={`well hud-reserve${reserve.llena ? ' is-full' : ''}`}
+              title={`${reserve.name}: ${formatAmount(reserve.cantidad)} de `
+                + `${formatAmount(reserve.techo)} ${reserve.unidad}`
+                + (reserve.llena
+                  ? ' · almacén lleno: una nave de acopio sube el techo'
+                  : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)}
+            >
+              <span className="stencil">{reserve.name}{reserve.llena ? ' · lleno' : ''}</span>
+              <span className="hud-reserve-figs">
+                <b className="res-fig">{formatAmount(reserve.cantidad)}</b>
+                <span className="hud-reserve-cap">
+                  / {formatAmount(reserve.techo)} {reserve.unidad}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
 
         {/*
           Aquí estaban el contador de cosecha y el botón de «Recolectar todo». Se han ido, y no por

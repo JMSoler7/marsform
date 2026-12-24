@@ -30,7 +30,7 @@ DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'
 EDIFICIOS = 'edificios.json'
 # Los campos de un edificio que se pueden omitir, con lo que valen entonces.
-OPCIONALES = {'aporte_planeta': {}}
+OPCIONALES = {'aporte_planeta': {}, 'extrae_por_hora': '0.00', 'sube_techo': '0.00'}
 
 
 class CatalogoError(Exception):

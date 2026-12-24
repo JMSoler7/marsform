@@ -61,6 +61,20 @@ def aporte_at(plano, level):
     return scaled_amounts(plano.aporte_planeta, growth_at(plano, level), RATE)
 
 
+def extraccion_at(plano, level):
+    """Lo que este nivel saca **por hora** del yacimiento. Cero: no perfora."""
+    if level < 1:
+        return ZERO
+    return plano.extrae_por_hora * growth_at(plano, level)
+
+
+def techo_at(plano, level):
+    """Lo que este nivel sube el techo de cada reserva."""
+    if level < 1:
+        return ZERO
+    return plano.sube_techo * growth_at(plano, level)
+
+
 def cost_at(plano, current_level):
     """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
     if current_level < 1:
@@ -98,18 +112,21 @@ class Plano:
     output_growth: Decimal
     upkeep_growth: Decimal = None
     aporte_planeta: dict = None
+    extrae_por_hora: Decimal = ZERO
+    sube_techo: Decimal = ZERO
 
     @classmethod
     def desde_fila(cls, fila):
         """Desde una entrada de `edificios.json`. Los campos que las reglas no miran se ignoran."""
-        # `aporte_planeta` es opcional en el catálogo; los demás tienen que estar.
+        # Estos son opcionales en el catálogo; los demás tienen que estar.
+        opcionales = {'aporte_planeta': None, 'extrae_por_hora': '0', 'sube_techo': '0'}
         valores = {
-            campo.name: fila.get(campo.name) if campo.name == 'aporte_planeta'
-            else fila[campo.name]
+            campo.name: fila.get(campo.name, opcionales[campo.name])
+            if campo.name in opcionales else fila[campo.name]
             for campo in fields(cls)
         }
         for nombre in ('base_capacity', 'base_rate', 'level_growth', 'output_growth',
-                       'upkeep_growth'):
+                       'upkeep_growth', 'extrae_por_hora', 'sube_techo'):
             if valores[nombre] is not None:
                 valores[nombre] = Decimal(valores[nombre])
         return cls(**valores)

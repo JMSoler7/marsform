@@ -8,7 +8,7 @@ from . import operations
 from . import support
 from . import terrain
 from .models import CENTS, RATE, BuildingKind, Operation, Planeta, Resource
-from .motor import planeta
+from .motor import planeta, reservas
 
 
 def serialize_amounts(amounts):
@@ -415,6 +415,27 @@ def serialize_planet(world):
     }
 
 
+def serialize_reserves(world):
+    """Las reservas: cuánto hay de cada una, lo que cabe y lo que se extrae ahora."""
+    ceiling, per_hour = reservas.situacion(
+        Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+    return [
+        {
+            'key': clase['key'],
+            'name': clase['name'],
+            'unidad': reservas.CATALOGO['unidad'],
+            # Hacia abajo, como los parámetros del planeta.
+            'cantidad': str(getattr(world, clase['key']).quantize(
+                Decimal('0.0001'), rounding=ROUND_FLOOR)),
+            'techo': str(ceiling.quantize(Decimal('0.01'))),
+            'por_hora': str(per_hour[clase['key']].quantize(Decimal('0.01'))),
+            'llena': getattr(world, clase['key']) >= ceiling,
+        }
+        for clase in terrain.YACIMIENTOS['clases']
+    ]
+
+
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -439,6 +460,7 @@ def serialize_player(player, parcels=None, soldiers=None):
             pending += parcel.stored
 
     level, into, needed = player.level_progress()
+    world = Planeta.de(player)
 
     return {
         # Los chasis que esta colonia ya sabe montar. El mapa lo usa para **dejar de dibujar**
@@ -450,7 +472,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         # máquina perdida. Viaja con el jugador y no con la configuración porque es suya.
         'map_seed': player.map_seed,
         'username': player.user.username,
-        'planeta': serialize_planet(Planeta.de(player)),
+        'planeta': serialize_planet(world),
+        'reservas': serialize_reserves(world),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,
@@ -458,7 +481,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'xp_into': into,
         # Cero significa «al tope»: la barra se pinta llena y no hay que inventar un infinito.
         'xp_next': needed,
-        # **Lo único que se guarda son monedas.** Energía, agua y comida ya no son existencias:
+        # **Se guardan las monedas y las reservas.** Energía, agua y comida no son existencias:
         # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
         'stipend': str(player.stipend),

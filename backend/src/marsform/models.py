@@ -365,8 +365,14 @@ def _parametro():
     return models.DecimalField(max_digits=20, decimal_places=10)
 
 
+def _reserva():
+    return models.DecimalField(max_digits=20, decimal_places=10, default=ZERO)
+
+
 class Planeta(models.Model):
-    """El planeta de una partida: sus cuatro parámetros y su reloj. Ver `motor.planeta`.
+    """El planeta de una partida: sus cuatro parámetros, sus reservas y su reloj.
+
+    Ver `motor.planeta` y `motor.reservas`.
 
     Los valores de salida están en `catalogo/planeta.json`, no como `default` de las columnas: así
     retocar una cifra no pide una migración.
@@ -378,6 +384,10 @@ class Planeta(models.Model):
     oxigeno = _parametro()
     agua = _parametro()
     avanzado_en = models.DateTimeField(default=timezone.now)
+    # Las reservas, contadas con el mismo reloj. Ver `motor.reservas`.
+    hielo = _reserva()
+    metales = _reserva()
+    minerales = _reserva()
 
     def __str__(self):
         return f'Planeta de {self.partida}'
@@ -389,7 +399,7 @@ class Planeta(models.Model):
 
     @staticmethod
     def parcelas_de(partida):
-        """Las parcelas que miran `planeta.aportes` y `planeta.ritmo`: terminadas y en obra."""
+        """Las parcelas que miran el planeta y las reservas: terminadas y en obra."""
         return list(partida.parcels.filter(
             models.Q(level__gte=1) | models.Q(ready_at__isnull=False), blueprint__isnull=False,
         ).select_related('blueprint'))
@@ -491,6 +501,10 @@ class BuildingBlueprint(models.Model):
     # Lo que aporta a cada parámetro del planeta **por hora** en el nivel 1. Vacío: no terraforma.
     aporte_planeta = models.JSONField(
         default=dict, blank=True, help_text='{"presion": "0.5"}: cuánto sube cada hora')
+    # Lo que saca **por hora** del yacimiento que tiene debajo, en el nivel 1. Cero: no perfora.
+    extrae_por_hora = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    # Lo que sube el techo de cada reserva en el nivel 1. Cero: no es un almacén de reservas.
+    sube_techo = models.DecimalField(max_digits=12, decimal_places=2, default=ZERO)
     # Si la colonia solo puede tener uno.
     #
     # Los talleres lo son, y de esa decisión cuelga la mitad del juego: si se pudieran levantar

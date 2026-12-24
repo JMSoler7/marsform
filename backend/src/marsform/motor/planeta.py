@@ -17,7 +17,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import NamedTuple
 
-from . import economia, planos
+from . import planos
+from .tramos import tramos
 
 FICHERO = Path(__file__).resolve().parent.parent / 'catalogo' / 'planeta.json'
 
@@ -110,47 +111,22 @@ def ritmo(parcelas, now, *, origin_power, origin_parts):
     return total
 
 
-class _EnPie(NamedTuple):
-    """Una parcela tal como estaba durante un tramo: la economía solo mira esto."""
-
-    x: int
-    y: int
-    level: int
-    blueprint_id: object
-    blueprint: object
-
-
 def aportes(parcelas, desde, now, *, origin_power, origin_parts):
     """Los `Aporte` de una colonia entre `desde` y `now`.
 
     `parcelas` son las terminadas **y las que están en obra**, antes de cerrar las vencidas: el
-    intervalo se parte donde termina cada obra. Un edificio nuevo en obra no aporta, y uno que sube
-    de nivel sigue aportando lo de su nivel de ahora hasta que la obra acaba.
+    intervalo se parte donde termina cada obra (ver `tramos.tramos`).
 
     Está sin sostener, y callado, el edificio que consume un recurso cuyo margen es negativo en ese
     tramo.
     """
     if not any(p.blueprint_id is not None and p.blueprint.aporte_planeta for p in parcelas):
         return []
-    cortes = sorted({p.ready_at for p in parcelas if p.ready_at and desde < p.ready_at < now})
-    limites = [desde, *cortes, now]
-
     resultado = []
-    for a, b in zip(limites, limites[1:]):
-        en_pie = []
-        for p in parcelas:
-            terminada = p.ready_at is not None and p.ready_at <= a
-            level = max(p.level, p.pending_level) if terminada else p.level
-            if level >= 1 and p.blueprint_id is not None:
-                en_pie.append(_EnPie(p.x, p.y, level, p.blueprint_id, p.blueprint))
-        margen = economia.headroom(en_pie, origin_power=origin_power, origin_parts=origin_parts)
+    for a, b, en_pie in tramos(
+            parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts):
         for p in en_pie:
             por_hora = planos.aporte_at(p.blueprint, p.level)
-            if not por_hora:
-                continue
-            consumo = p.blueprint.upkeep_at(p.level)
-            callado = any(
-                cantidad > 0 and margen.get(recurso, ZERO) < 0
-                for recurso, cantidad in consumo.items())
-            resultado.append(Aporte(por_hora, a, b, callado))
+            if por_hora:
+                resultado.append(Aporte(por_hora, a, b, p.callado))
     return resultado

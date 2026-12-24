@@ -14,8 +14,8 @@
  * * **Piezas** — la cadena de componentes: las plantas, las fábricas, la forja y el taller óptico.
  *   Son las que alimentan a los autómatas, y se levantan una vez por eslabón.
  * * **Otros** — lo que no produce nada y hace algo: la cochera, el almacén, la depuradora, la
- *   batería, y los que terraforman: el calefactor y el extractor de gas. Aquí la cifra que decide no
- *   es un caudal, es lo que hacen.
+ *   batería, los que terraforman (el calefactor y el extractor de gas) y los de las reservas (la
+ *   perforadora y la nave de acopio). Aquí la cifra que decide no es un caudal, es lo que hacen.
  *
  * ### Y sale de los datos, no de una lista
  *
