@@ -580,6 +580,13 @@ GAME_WORLD_RADIUS = int(os.environ.get('GAME_WORLD_RADIUS', '20'))
 GAME_ORIGIN = (0, 0)
 GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 
+# **La niebla** (`docs/diseno.md` §13). Apagada hasta que haya explorador: sin él, una partida con
+# niebla no puede pasar de las celdas que ve al empezar. Solo vale para las partidas que se empiecen
+# con ella encendida (ver `Player.con_niebla`).
+GAME_NIEBLA = os.environ.get('GAME_NIEBLA') == '1'
+# Al empezar se ven la muralla y las celdas a esta distancia de ella (decisión #78).
+GAME_NIEBLA_VECINAS = 1
+
 # ── los cofres ───────────────────────────────────────────────────────────────
 #
 # **Una de cada N celdas esconde un cofre**, que se abre al terminar su obra. Con 14, un anillo de

@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import construccion, economia, obra, planeta, planos, reservas, talleres, toma
+from .motor import construccion, economia, niebla, obra, planeta, planos, reservas, talleres, toma
 from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
@@ -116,6 +116,10 @@ class Player(models.Model):
     # dicen lo mismo acaban discrepando, y cuando lo hacen no hay forma de saber cuál miente.
     xp = models.IntegerField(default=0, help_text='Experiencia acumulada; el nivel se deriva')
     last_tick_at = models.DateTimeField(default=timezone.now)
+    # Se decide al aterrizar (`bootstrap.bootstrap_colony`). Las partidas empezadas sin niebla se
+    # quedan con todo reconocido.
+    con_niebla = models.BooleanField(
+        default=False, help_text='Si esta partida tiene celdas en la niebla')
 
     class Meta:
         # Una partida por ranura y cuenta. Es la única regla de las ranuras que tiene que ser
@@ -263,6 +267,18 @@ class Player(models.Model):
         único estable que una colonia tiene desde el minuto uno y que no se puede repetir.
         """
         return int(self.pk or 0)
+
+    def niebla(self):
+        """Devuelve una función `(x, y) -> bool`: si esa celda está en la niebla.
+
+        Lee las celdas reconocidas una sola vez, así que sirve para preguntar por muchas.
+        """
+        if not self.con_niebla:
+            return lambda x, y: False
+        reconocidas = set(
+            self.cells.filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
+        return lambda x, y: niebla.en_la_niebla(
+            x, y, reconocidas=reconocidas, ajustes=settings)
 
     def knows(self, blueprint):
         """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
@@ -632,6 +648,9 @@ class Parcel(models.Model):
         help_text='La partida a cuyo mundo pertenece esta celda')
     owner = models.ForeignKey(Player, null=True, blank=True, related_name='parcels', on_delete=models.SET_NULL)
     conquered_at = models.DateTimeField(null=True, blank=True)
+    # Si se ha reconocido. Lo conquistado y lo visible al empezar no necesitan la marca: ver
+    # `motor.niebla`.
+    reconocida = models.BooleanField(default=False)
     blueprint = models.ForeignKey(BuildingBlueprint, null=True, blank=True, on_delete=models.SET_NULL)
     level = models.IntegerField(default=0)
     stored = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'),

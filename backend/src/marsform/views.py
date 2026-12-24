@@ -101,6 +101,7 @@ NO_CREW = ('Esta obra pide {trades} y no tienes plaza libre de {each}. Trae una 
 NO_SLOTS = 'Esa máquina no tiene plazas libres: las tiene todas fuera'
 NOT_ON_SITE = 'Esa máquina no está en esta obra'
 OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
+IN_FOG = 'Esa celda está en la niebla: hay que reconocerla antes de poder conquistarla.'
 
 
 def is_origin(x, y):
@@ -676,7 +677,13 @@ def get_map(request):
         Q(owner__isnull=True) | Q(owner=player),
     ).select_related('blueprint__soldier_type', 'soldier')
 
-    return Response([serialize_parcel(p, player, now, colony=active) for p in parcels])
+    # De una celda en la niebla solo se dice que existe.
+    hidden = player.niebla()
+    return Response([
+        {'x': p.x, 'y': p.y, 'estado': 'niebla'} if hidden(p.x, p.y)
+        else serialize_parcel(p, player, now, colony=active)
+        for p in parcels
+    ])
 
 
 @api_view(['GET'])
@@ -1029,6 +1036,7 @@ def _softest_frontier_cell(player):
     una máquina, y un atajo que además desentierra un chasis ya no imita nada.
     """
     best = None
+    hidden = player.niebla()
     for parcel in player.parcels.all():
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
@@ -1037,7 +1045,7 @@ def _softest_frontier_cell(player):
                     continue
                 if Parcel.objects.filter(game=player, x=x, y=y, owner__isnull=False).exists():
                     continue
-                if terrain.is_guarded(x, y, player.map_seed):
+                if hidden(x, y) or terrain.is_guarded(x, y, player.map_seed):
                     continue
                 hardness = Parcel(x=x, y=y).max_defence()
                 if best is None or hardness < best[0]:
@@ -1096,6 +1104,8 @@ def get_briefing(request):
 
     player = _player_for_update(request.user)
     now, _, soldiers = _tick(player)
+    if player.niebla()(x, y):
+        return Response({'error': IN_FOG}, status=400)
 
     parcel = Parcel.objects.filter(game=player, x=x, y=y).first() or Parcel(game=player, x=x, y=y)
     if parcel.owner_id is not None:
@@ -1254,6 +1264,10 @@ def sweep_operations(request):
     if _open_fronts(player) >= settings.GAME_OPERATION_FRONTS:
         return Response({'error': TOO_MANY_FRONTS.format(n=_open_fronts(player))}, status=400)
 
+    hidden = player.niebla()
+    if hidden(x, y):
+        return Response({'error': IN_FOG}, status=400)
+
     seed = player.map_seed
     owned = {(parcel.x, parcel.y) for parcel in player.parcels.all()}
     busy = {(operation.parcel.x, operation.parcel.y)
@@ -1282,7 +1296,8 @@ def sweep_operations(request):
         """
         return (cell not in busy
                 and not is_origin(*cell)
-                and terrain.in_world(*cell))
+                and terrain.in_world(*cell)
+                and not hidden(*cell))
 
     # **Lo vetado va como función y no restándolo después.** Filtrar al final dejaba el
     # área con agujeros y con trozos sueltos al otro lado; así el crecimiento las rodea.
@@ -1464,6 +1479,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         barrido=batch is not None,
         area=reach,
         estado=Planeta.de(player),
+        en_niebla=player.niebla()(x, y),
     )
     if isinstance(result, apertura.Rechazo):
         if result.motivo == apertura.SIN_CUADRILLA:
@@ -1472,6 +1488,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         return None, {
             apertura.SIN_MAQUINAS: NO_SOLDIERS,
             apertura.DEMASIADOS_FRENTES: TOO_MANY_FRONTS.format(n=open_fronts),
+            apertura.EN_LA_NIEBLA: IN_FOG,
             apertura.NO_ADYACENTE: NOT_ADJACENT,
             apertura.CELDA_TOMADA: ALREADY_TAKEN,
             apertura.OBRA_ABIERTA: OPERATION_HERE,

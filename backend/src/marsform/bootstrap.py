@@ -14,6 +14,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from .models import BuildingBlueprint, BuildingKind, Parcel, Soldier
+from .motor import niebla
 
 STARTING_POST = 'raso'
 
@@ -39,8 +40,7 @@ def find_landing_cell():
     planeta**: las tres aterrizan en su propio (0, 1) y ninguna ve el de las otras. Ver
     `models.Parcel`.
     """
-    origin_x, origin_y = settings.GAME_ORIGIN
-    return origin_x, origin_y + 1
+    return niebla.celda_de_aterrizaje(ajustes=settings)
 
 
 def landing_parcel(player):
@@ -81,6 +81,11 @@ def bootstrap_colony(player):
     post = BuildingBlueprint.objects.filter(key=STARTING_POST).first()
     if post is None or post.soldier_type_id is None:
         return None
+
+    # La niebla se decide en el primer aterrizaje de la partida (o el de después de reiniciarla),
+    # no al devolver un taller a una colonia que ya tiene terreno.
+    if not player.parcels.exists():
+        player.con_niebla = settings.GAME_NIEBLA
 
     parcel = landing_parcel(player)
     if parcel is None:
