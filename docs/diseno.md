@@ -35,6 +35,9 @@
 - [10. Cómo crece el juego: el turno de noche](#10-cómo-crece-el-juego-el-turno-de-noche)
 - [11. El plan de obra](#11-el-plan-de-obra)
 - [12. Lo que queda abierto](#12-lo-que-queda-abierto)
+- [13. La niebla y el reconocimiento](#13-la-niebla-y-el-reconocimiento)
+- [14. El planeta a pie: la consola y el autómata en 3D](#14-el-planeta-a-pie-la-consola-y-el-autómata-en-3d)
+- [15. Todo con Claude: sin servicios de pago](#15-todo-con-claude-sin-servicios-de-pago)
 
 ---
 
@@ -89,6 +92,16 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
 5. **No hay final.** Terraformar Marte entero no acaba el juego: hay otros planetas (sección 8).
 6. **El juego crece de noche.** Agentes en un servidor de casa proponen, construyen y miden
    contenido; tú decides qué entra (sección 10).
+
+Tomadas el 24/12/2026:
+
+7. **Hay niebla.** Más allá de lo reconocido no se sabe qué hay, y una celda se reconoce antes
+   de poder conquistarla (sección 13).
+8. **El planeta también se pisa, en 3D.** El juego web es la consola de la colonia; el 3D es lo
+   que ve un autómata ahí fuera. **Todo se puede jugar solo con la consola**: el 3D acelera y
+   descubre, nunca es obligatorio (sección 14).
+9. **Todo lo hace Claude.** Ni para el código, ni para el arte, ni para los textos se usa
+   ningún otro servicio de pago (sección 15).
 
 ---
 
@@ -349,6 +362,8 @@ noche.
 | **3. La población** | Colonos, viviendas, comida, el gran hito de salir de la muralla | La curva larga |
 | **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
 | **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
+| **6. La niebla** (puede ir ya, en paralelo a la fase 2) | El estado de reconocimiento de cada celda, el explorador desde la consola, la niebla en el mapa (sección 13) | Conquistar empieza por mirar |
+| **7. El planeta a pie** | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata, ayudar en una obra y reconocer a pie (sección 14) | El planeta que transformas, visto desde dentro |
 
 ---
 
@@ -365,3 +380,103 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 5. **El dinero**: ¿sigue saliendo de los bancos y del botín de la obra, o cambia con las
    reservas?
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
+7. **La niebla**: cuántas celdas se ven al empezar, cuánto tarda el explorador y si una celda
+   reconocida puede volver a la niebla.
+8. **El 3D**: cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
+   batería lejos de la muralla, y qué se ve del 3D desde el móvil (nada, una foto, o el
+   visor entero).
+
+---
+
+## 13. La niebla y el reconocimiento
+
+Hoy todo el mapa se conoce desde el principio. Pasa a haber **niebla**: de las celdas que no se
+han reconocido no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay debajo).
+
+| estado de una celda | qué se sabe | qué se puede hacer |
+| --- | --- | --- |
+| **En la niebla** | que existe | nada, salvo reconocerla si es vecina de una reconocida |
+| **Reconocida** | el terreno, los bichos y su cerradura, si hay depósito | conquistarla |
+| **Conquistada** | todo | construir, como ahora |
+
+Una celda se reconoce de dos maneras, y las dos llevan al mismo sitio:
+
+- **Desde la consola**: mandas un **explorador**. Tarda unas horas, como el resto del ritmo
+  (sección 9), y ocupa una máquina mientras tanto.
+- **A pie** (sección 14): vas tú con el autómata y la reconoces en unos minutos, viendo lo que
+  hay.
+
+La niebla no castiga a quien juega solo desde el móvil: avanza igual, más despacio. Es la
+primera pieza del 3D que **funciona sin el 3D**, y por eso va antes.
+
+## 14. El planeta a pie: la consola y el autómata en 3D
+
+### La idea
+
+**No son dos modos de juego, son dos sitios del mismo mundo.**
+
+- **El juego web es la consola de la colonia**: lo que ven las once personas dentro de la
+  muralla. El mapa de celdas, las obras, las reservas y los parámetros de Marte.
+- **El 3D es la cámara de un autómata.** Desde la consola te **conectas** a uno y pasas a verlo
+  todo en primera persona, en la celda donde está. Al desconectarte, vuelves a la consola. Y en
+  el 3D, una terminal de la base enseña la misma consola.
+
+El protagonista del 3D **no es una persona**: las personas no pueden salir hasta que el aire
+sea respirable (el gran hito de la sección 6). Eres una máquina: te preocupa **la batería y el
+frío de la noche**, te reparas con chatarra y subes por la misma escalera de chasis que la
+colonia. El día que el aire sea respirable, en el 3D **las personas salen por primera vez**.
+
+### La regla de oro
+
+**Todo el juego se puede jugar solo con la consola.** El 3D es un regalo y un acelerador:
+
+| | solo con la consola | bajando al planeta |
+| --- | --- | --- |
+| **Conquistar** | mandas la brigada y esperas | igual, pero ayudando tarda menos |
+| **Bichos que bloquean** | hace falta la llave adecuada | también se despejan a mano |
+| **Reconocer** | un explorador, unas horas | tú, en unos minutos |
+| **Depósitos y chasis enterrados** | los encuentra la brigada, a veces | los buscas tú |
+
+La consola es para entrar dos minutos desde el móvil; el 3D, para las sesiones largas en el
+ordenador.
+
+### El planeta que ves es tu partida
+
+El 3D **no tiene estado propio**: lee la partida por la API y la pinta. Las celdas son terreno,
+los edificios están donde los pusiste y los parámetros de la sección 3 cambian el mundo: con
+presión, el cielo pasa del rosa al azul; con temperatura, el hielo se funde; con agua líquida,
+se llenan los cráteres; con algas, se tiñen de verde. Volver por la mañana y bajar es **ver**
+lo que ha pasado de noche.
+
+Lo que se hace a pie vuelve a la partida **por la misma API y con las mismas reglas del
+motor** (el servidor valida, el 3D no decide nada por su cuenta).
+
+### Cómo se construye
+
+- **Godot 4** (libre y gratuito), en la carpeta `planeta/` del repositorio, exportado a web y
+  servido desde zion como el resto. Se juega en el navegador.
+- **Todo generado con código**: el terreno a partir de las celdas, estilo *low poly*; el cielo,
+  el agua y el hielo con *shaders* según los parámetros; los edificios y los autómatas con
+  primitivas. La dirección de arte (`direccion-artistica.md`) vale también aquí.
+- **Los agentes lo ven**: Godot sin interfaz saca capturas, y el agente UX las mira igual que
+  las de la web.
+
+### El orden
+
+1. **El visor**: una página aparte que lee tu partida y te deja caminar por tus celdas, con el
+   cielo y el hielo según los parámetros. Sin acción.
+2. **Conectarse a un autómata** desde la consola, y la batería.
+3. **Reconocer a pie** (sección 13) y **ayudar en una obra**.
+4. **Despejar bichos** y **buscar lo enterrado**.
+
+## 15. Todo con Claude: sin servicios de pago
+
+El juego lo hacen Claude y quien lo dirige, con la suscripción de Claude y nada más.
+
+- **Nada de otros servicios de pago**: ni otros modelos de IA (de texto, imagen, voz o 3D), ni
+  bancos de recursos de pago, ni APIs de terceros que cobren.
+- **El arte, el sonido y los modelos se hacen con código** (SVG, Canvas, *shaders*, geometría
+  procedural, síntesis de sonido) o con herramientas libres que corren en zion (Godot,
+  Playwright, Blender si hiciera falta).
+- **Dependencias**: solo libres y gratuitas. Si una tarea parece pedir algo de pago, se abre una
+  issue para hablarlo; no se contrata nada.
