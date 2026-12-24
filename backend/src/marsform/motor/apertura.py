@@ -79,14 +79,16 @@ def toca_area(x, y, area):
     return any(cell in area for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
 
 
-def cuadrilla(oficios, maquinas):
+def cuadrilla(oficios, maquinas, libres=None):
     """Una plaza libre para cada oficio. Devuelve `(máquinas, oficios que faltan)`.
 
     Las plazas que se van reservando se descuentan aquí: si no, dos oficios que salieran del mismo
-    taller contarían dos veces la misma plaza.
+    taller contarían dos veces la misma plaza. Con `libres` (`{pk: plazas}`) se descuentan de ahí,
+    que es como se reserva para varias celdas seguidas (ver `reparto.plan_de_barrido`).
     """
     elegidas, faltan = [], []
-    libres = {maquina.pk: maquina.slots - maquina.busy_count for maquina in maquinas}
+    if libres is None:
+        libres = {maquina.pk: maquina.slots - maquina.busy_count for maquina in maquinas}
     for oficio in oficios:
         elegida = next(
             (m for m in maquinas

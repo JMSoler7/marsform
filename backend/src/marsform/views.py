@@ -22,7 +22,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, talleres, toma
+from .motor import apertura, construccion, reparto, talleres, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -1271,9 +1271,8 @@ def _sweep_plan(player, area, soldiers, active, now):
     """**Lo que un barrido va a hacer, antes de hacerlo**: celdas, trabajo, brigada y reloj.
 
     Es lo que llena el diálogo de «vas a barrer esto» (ver `sweep_operations` con `dry`), y por eso
-    tiene que predecir **exactamente** lo que hará la creación: primero una máquina de cada oficio a
-    cada celda —lo mismo que `_open_operation`— y después las que sobran repartidas de dentro hacia
-    fuera, lo mismo que `_spread_spares`. Si las dos cuentas se separaran, el diálogo mentiría.
+    tiene que predecir **exactamente** lo que hará la creación. La brigada la pone
+    `motor.reparto.plan_de_barrido`, con las mismas funciones que usa la creación.
 
     El reloj de cada celda sale de `Operation.eta` sobre una obra **sin guardar**: se monta el objeto
     con su defensa, su prisa y sus contratiempos, se le pasa la brigada que le tocaría y se le
@@ -1283,64 +1282,25 @@ def _sweep_plan(player, area, soldiers, active, now):
     El reloj del área es **el de la celda que más tarde**, no la suma ni la media: el barrido acaba
     cuando acaba la última.
     """
-    seed = player.map_seed
-    ring_of = {}
-    plan = {}
-    for cell in area:
-        guarded = terrain.is_guarded(cell[0], cell[1], seed)
-        plan[cell] = {
-            'roles': works_engine.roles_needed(cell[0], cell[1], guarded),
-            'guarded': guarded,
-            'crew': [],
-        }
-        ring_of[cell] = terrain.cell_ring(cell[0], cell[1])
-
-    machines = [soldier for soldier in soldiers if soldier.soldier_type is not None]
-    spare = {soldier.pk: soldier.slots - soldier.busy_count for soldier in machines}
-
-    def take(role):
-        """Coger una plaza libre de ese oficio, o nada."""
-        for soldier in machines:
-            if soldier.soldier_type.role == role and spare.get(soldier.pk, 0) > 0:
-                spare[soldier.pk] -= 1
-                return soldier
-        return None
-
-    # Lo mínimo: una de cada oficio a cada celda, en el orden del área.
-    for cell in area:
-        for role in plan[cell]['roles']:
-            machine = take(role)
-            if machine is not None:
-                plan[cell]['crew'].append(machine)
-
-    # Y las que sobran, a vueltas y de dentro hacia fuera: las celdas de la muralla son las que
-    # desbloquean a las de detrás.
-    order = sorted(area, key=lambda cell: (ring_of[cell], cell))
-    moved = True
-    while moved:
-        moved = False
-        for cell in order:
-            for role in plan[cell]['roles']:
-                machine = take(role)
-                if machine is not None:
-                    plan[cell]['crew'].append(machine)
-                    moved = True
+    sites = _sites(player, area)
+    crews = reparto.plan_de_barrido(sites, soldiers)
 
     cells = []
     worst = 0
     total_work = Decimal('0')
     haste = works_engine.haste(active, player.parcels.count())
-    for cell in area:
+    for cell, site, crew in zip(area, sites, crews):
         parcel = Parcel.objects.filter(game=player, x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
                    else terrain.cell_defence(cell[0], cell[1]))
         draft = Operation(
             player=player, parcel=parcel or Parcel(game=player, x=cell[0], y=cell[1]),
             defence=support.softened(defence, active, cell[0], cell[1], now),
-            setbacks=works_engine.setbacks(cell[0], cell[1], plan[cell]['guarded']),
+            setbacks=works_engine.setbacks(
+                cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed)),
             haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
         )
-        roles = [(machine.soldier_type.role, machine.level) for machine in plan[cell]['crew']]
+        roles = [(machine.soldier_type.role, machine.level) for machine in crew]
         eta = draft.eta(roles)
         total_work += draft.total()
         if eta is None:
@@ -1351,71 +1311,53 @@ def _sweep_plan(player, area, soldiers, active, now):
             'x': cell[0],
             'y': cell[1],
             'work': str(draft.total()),
-            'needs': plan[cell]['roles'],
-            'crew': len(plan[cell]['crew']),
+            'needs': site.oficios,
+            'crew': len(crew),
             'eta': eta,
         })
     return {
         'cells': cells,
         'work': str(total_work),
         'eta': worst,
-        'machines': sum(len(entry['crew']) for entry in plan.values()),
+        'machines': sum(len(crew) for crew in crews),
     }
+
+
+def _sites(player, cells):
+    """Las celdas como las quiere `motor.reparto`: con los oficios que pide cada una."""
+    return [
+        reparto.Tajo(x, y, works_engine.roles_needed(
+            x, y, terrain.is_guarded(x, y, player.map_seed)))
+        for x, y in cells
+    ]
 
 
 def _spread_spares(player, operations_opened, active, now):
-    """Repartir las plazas que sobran entre las celdas del barrido, **de dentro hacia fuera**.
+    """Repartir las plazas que sobran entre las celdas del barrido.
 
     Abrir una obra manda una máquina de cada oficio que la celda pide, así que al acabar de abrir el
-    barrido queda un resto: los oficios que no eran el cuello de botella. Ese resto se reparte a
-    vueltas —una máquina por celda y otra vuelta— empezando por las celdas más cercanas a la muralla,
-    porque son las que desbloquean a las de detrás: una celda del interior que acaba antes que su
-    vecina se queda esperando (ver `Operation.waiting`), y eso es tiempo de máquina parada.
+    barrido queda un resto: los oficios que no eran el cuello de botella. Cómo se reparte lo decide
+    `motor.reparto.repartir_sobrantes`; aquí se crean las plazas.
 
-    Devuelve cuántas plazas se repartieron, que es lo que la respuesta enseña.
+    Devuelve cuántas se repartieron, que es lo que la respuesta enseña.
     """
-    machines = [
-        soldier for soldier in player.soldiers(active)
-        if soldier.soldier_type is not None
-    ]
-    spare = {soldier.pk: soldier.slots - soldier.busy_count for soldier in machines}
-    # De dentro hacia fuera: el anillo es la distancia al Núcleo, y la colonia crece desde él.
-    order = sorted(operations_opened, key=lambda op: (op.parcel.ring, op.parcel.x, op.parcel.y))
-    needs = {
-        operation.pk: set(works_engine.roles_needed(
-            operation.parcel.x, operation.parcel.y,
-            terrain.is_guarded(operation.parcel.x, operation.parcel.y, player.map_seed)))
-        for operation in order
-    }
-    given = 0
-    moved = True
-    while moved:
-        moved = False
-        for operation in order:
-            for soldier in machines:
-                if spare.get(soldier.pk, 0) <= 0:
-                    continue
-                if soldier.soldier_type.role not in needs[operation.pk]:
-                    continue
-                OperationUnit.objects.create(
-                    operation=operation, soldier=soldier, joined_at=now)
-                spare[soldier.pk] -= 1
-                given += 1
-                moved = True
-    return given
+    sites = _sites(player, [(op.parcel.x, op.parcel.y) for op in operations_opened])
+    given = reparto.repartir_sobrantes(sites, player.soldiers(active))
+    for index, soldier in given:
+        OperationUnit.objects.create(
+            operation=operations_opened[index], soldier=soldier, joined_at=now)
+    return len(given)
 
 
 def _open_fronts(player):
-    """Cuántos frentes tiene abiertos: **un barrido cuenta como uno**.
+    """Cuántos frentes tiene abiertos. Ver `motor.reparto.frentes`.
 
-    Es lo que hace que una obra masiva de doce celdas quepa en el tope: doce filas, un frente. El
-    tope existe para que la pantalla no sea una lista de barras, y un barrido no es una lista — es un
-    área con un cerco alrededor.
+    Un barrido cuenta como uno, que es lo que hace que una obra masiva de doce celdas quepa en el
+    tope: el tope existe para que la pantalla no sea una lista de barras, y un barrido no es una
+    lista — es un área con un cerco alrededor.
     """
-    open_ones = player.operations.filter(outcome=Operation.ACTIVE)
-    loose = open_ones.filter(batch__isnull=True).count()
-    batches = open_ones.exclude(batch__isnull=True).values('batch').distinct().count()
-    return loose + batches
+    return reparto.frentes(
+        player.operations.filter(outcome=Operation.ACTIVE).values_list('batch', flat=True))
 
 
 def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None):
@@ -1527,28 +1469,26 @@ def assign_machine(request):
     if soldier is None:
         return Response({'error': 'Esa máquina no es tuya'}, status=400)
 
-    if request.data.get('min'):
-        # Deja la primera que llegó y devuelve el resto. La primera y no una cualquiera para que el
-        # orden sea estable: pulsar «mín» dos veces seguidas tiene que dar lo mismo.
-        units = list(operation.units.filter(soldier=soldier).order_by('id'))
-        if len(units) <= 1:
-            return Response({'error': NOT_ON_SITE if not units else ONLY_ONE_LEFT}, status=400)
-        for unit in units[1:]:
-            unit.delete()
-    elif request.data.get('remove'):
-        unit = operation.units.filter(soldier=soldier).order_by('-id').first()
-        if unit is None:
-            return Response({'error': NOT_ON_SITE}, status=400)
+    units = list(operation.units.filter(soldier=soldier).order_by('id'))
+    change = reparto.mandar(
+        len(units), soldier.slots - soldier.busy_count,
+        todas=bool(request.data.get('all')),
+        quitar=bool(request.data.get('remove')),
+        minimo=bool(request.data.get('min')),
+    )
+    if isinstance(change, reparto.Rechazo):
+        return Response({'error': {
+            reparto.NO_ESTA: NOT_ON_SITE,
+            reparto.YA_SOLO_UNA: ONLY_ONE_LEFT,
+            reparto.SIN_PLAZAS: NO_SLOTS,
+        }[change.motivo]}, status=400)
+    # Se quitan las últimas que llegaron, así que pulsar «mín» dos veces da lo mismo.
+    for unit in units[len(units) - change.quitar:]:
         unit.delete()
-    else:
-        free = soldier.slots - soldier.busy_count
-        if free <= 0:
-            return Response({'error': NO_SLOTS}, status=400)
-        wanted = free if request.data.get('all') else 1
-        OperationUnit.objects.bulk_create([
-            OperationUnit(operation=operation, soldier=soldier, joined_at=now)
-            for _ in range(wanted)
-        ])
+    OperationUnit.objects.bulk_create([
+        OperationUnit(operation=operation, soldier=soldier, joined_at=now)
+        for _ in range(change.poner)
+    ])
 
     # Se relee para que el payload cuente las plazas de ahora y no las de antes de tocarlas.
     operation.refresh_from_db()
@@ -1626,16 +1566,10 @@ def crew_operation(request):
     if operation is None:
         return Response({'error': NO_OPERATION}, status=400)
 
-    spare = {soldier.pk: soldier.slots - soldier.busy_count for soldier in soldiers}
-    units = []
-    for role in operation.roles_left():
-        for soldier in soldiers:
-            kind = soldier.soldier_type
-            if kind is None or kind.role != role:
-                continue
-            while spare.get(soldier.pk, 0) > 0:
-                spare[soldier.pk] -= 1
-                units.append(OperationUnit(operation=operation, soldier=soldier, joined_at=now))
+    units = [
+        OperationUnit(operation=operation, soldier=soldier, joined_at=now)
+        for soldier in reparto.con_todo(operation.roles_left(), soldiers)
+    ]
     if not units:
         return Response({'error': NO_SLOTS}, status=400)
     OperationUnit.objects.bulk_create(units)
