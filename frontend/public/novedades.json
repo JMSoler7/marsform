@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Etapas de las celdas (2): en una celda verde el edificio rinde más",
+    "texto": "En una celda verde los edificios producirán un 25 % más sin consumir más, aunque Marte todavía no deja que ninguna celda llegue a verde.",
+    "pr": 111,
+    "issue": 88
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Niebla (3): la niebla en el mapa y el botón de reconocer",
     "texto": "Lo que no has reconocido aparece ahora cubierto de polvo en el mapa; toca una celda vecina para mandar al explorador y verás cuánto le falta para volver.",
     "pr": 110,
