@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Ritmo de horas (2): pasadas las 12 celdas, conquistar tarda de 1 a 8 horas",
+    "texto": "Con más de 12 celdas, conquistar terreno tarda ahora de una a ocho horas según lo lejos que esté, y mejorar los talleres o mandar más máquinas lo acorta.",
+    "pr": 87,
+    "issue": 67
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Ritmo de horas (1): pasadas las 12 celdas, construir y subir de nivel tarda de 1 a 8 horas",
     "texto": "Cuando tu colonia pasa de 12 celdas, construir y subir de nivel tarda entre 1 y 8 horas, más cuanto más alto el nivel y más lejos la parcela.",
     "pr": 86,
