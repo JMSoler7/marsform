@@ -7,7 +7,7 @@ lo que le pasa a **una obra concreta** con el tiempo.
 
 * `needs()`: qué roles pide cada fase (`operations.requirements` de su celda).
 * `phase_list()`: las fases de la celda, en orden (`operations.phases_for`).
-* `defence` y `haste`: lo que se congeló al abrirla.
+* `defence`, `haste` y `trabajo`: lo que se congeló al abrirla.
 * `progress`, `lost` y `advanced_at`: lo hecho, lo perdido y hasta cuándo está contado.
 * `setbacks`: la lista que da `operations.setbacks`.
 
@@ -26,8 +26,11 @@ def total(obra, *, ajustes):
     """El trabajo que cuesta la celda entera, en máquina-segundos.
 
     Con la prisa de la apertura ya aplicada, que es lo que hace que la primera conquista de una
-    partida dure un minuto y no cinco. Ver `GAME_OPERATION_HASTE`.
+    partida dure un minuto y no cinco. Ver `GAME_OPERATION_HASTE`. Las obras abiertas con la
+    colonia ya grande traen el suyo apuntado (`operations.trabajo_de_horas`).
     """
+    if obra.trabajo is not None:
+        return obra.trabajo
     return (operations.work_total(obra.defence, ajustes)
             / (obra.haste or Decimal('1'))).quantize(CENTS)
 

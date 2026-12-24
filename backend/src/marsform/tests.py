@@ -1805,7 +1805,7 @@ class OperationTests(ColonyTests):
             cadena a medias   ÷12   el tour
             hasta 6 celdas    ÷4    el primer viaje, a desenterrar la primera máquina
             hasta 12 celdas   ÷2
-            más               ÷1    el precio de siempre
+            más               ÷1    y la obra dura horas (`trabajo_de_horas`)
 
         Ver `GAME_OPERATION_HASTE` y `GAME_OPERATION_RAMP`.
         """
@@ -1842,7 +1842,8 @@ class OperationTests(ColonyTests):
         self.assertNotIn('error', again)
         later = Operation.objects.filter(outcome=Operation.ACTIVE).order_by('-id').first()
         self.assertEqual(later.haste, Decimal('1'))
-        self.assertEqual(later.total(), operations.work_total(later.defence))
+        self.assertEqual(later.total(), operations.trabajo_de_horas(
+            later.parcel.x, later.parcel.y, later.defence, self.player.parcels.count()))
 
     def haste_now(self):
         """La prisa que le tocaría a una obra abierta ahora mismo."""
@@ -4409,11 +4410,12 @@ class BrigadeAdviceTests(ColonyTests):
         row = next(one for one in answer['trades'] if one.get('level_up'))
 
         soldiers = self.player.soldiers()
+        celdas = self.player.parcels.count()
         base = brigade._seconds((answer['cell']['x'], answer['cell']['y']),
-                               brigade._roles(soldiers))
+                               brigade._roles(soldiers), celdas)
         better = brigade._seconds(
             (answer['cell']['x'], answer['cell']['y']),
-            brigade._roles(soldiers, extra_role=row['role'], extra_level=1))
+            brigade._roles(soldiers, extra_role=row['role'], extra_level=1), celdas)
 
         self.assertEqual(row['level_up']['saves'], base - better)
         self.assertAlmostEqual(

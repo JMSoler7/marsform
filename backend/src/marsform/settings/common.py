@@ -381,6 +381,19 @@ GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 # y el rendimiento por nivel están en `operations.py`.
 GAME_OPERATION_WORK = Decimal(os.environ.get('GAME_OPERATION_WORK', '60'))
 
+# **Pasadas las 12 celdas, conquistar dura horas** (`docs/diseno.md` §9), y la cifra de arriba deja
+# de contar. Con una máquina de nivel 1 por cada oficio que la celda pide, el anillo 1 es 1 h y el
+# borde del sector 8 h, en línea recta con la distancia. Ver `operations.trabajo_de_horas`.
+#
+#     anillo    una de cada, nv1    dos de cada, nv5
+#        2          1 h 22 m             16 m
+#        5          2 h 28 m             28 m
+#       12          5 h 03 m             58 m
+#       20          8 h                  1 h 32 m
+GAME_OPERATION_SHORT_CELLS = int(os.environ.get('GAME_OPERATION_SHORT_CELLS', '12'))
+GAME_OPERATION_MIN_SECONDS = int(os.environ.get('GAME_OPERATION_MIN_SECONDS', str(1 * 3600)))
+GAME_OPERATION_MAX_SECONDS = int(os.environ.get('GAME_OPERATION_MAX_SECONDS', str(8 * 3600)))
+
 # ── La prisa de la apertura ──────────────────────────────────────────────────
 #
 # **Mientras la colonia no se sostenga, las obras van seis veces más rápido.**

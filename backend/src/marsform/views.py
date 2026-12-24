@@ -735,6 +735,12 @@ def get_config(request):
                 for roster in bichos.ROSTERS
             ],
             'work': str(settings.GAME_OPERATION_WORK),
+            # Pasadas `cells` celdas las obras duran horas. Ver `operations.trabajo_de_horas`.
+            'long': {
+                'cells': settings.GAME_OPERATION_SHORT_CELLS,
+                'min_seconds': settings.GAME_OPERATION_MIN_SECONDS,
+                'max_seconds': settings.GAME_OPERATION_MAX_SECONDS,
+            },
             'fronts': settings.GAME_OPERATION_FRONTS,
             'yield_step': str(settings.GAME_OPERATION_YIELD_STEP),
             'verb_factor': str(settings.GAME_OPERATION_VERB_FACTOR),
@@ -1333,9 +1339,12 @@ def _sweep_plan(player, area, soldiers, active, now):
         parcel = Parcel.objects.filter(game=player, x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
                    else terrain.cell_defence(cell[0], cell[1]))
+        defence = support.softened(defence, active, cell[0], cell[1], now)
         draft = Operation(
             player=player, parcel=parcel or Parcel(game=player, x=cell[0], y=cell[1]),
-            defence=support.softened(defence, active, cell[0], cell[1], now),
+            defence=defence,
+            trabajo=works_engine.trabajo_de_horas(
+                cell[0], cell[1], defence, player.parcels.count()),
             setbacks=works_engine.setbacks(
                 cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed)),
             haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
@@ -1455,6 +1464,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         defence=result.obra.defence,
         setbacks=result.obra.setbacks,
         haste=result.obra.haste,
+        trabajo=result.obra.trabajo,
         advanced_at=result.obra.advanced_at,
         started_at=now,
     )
