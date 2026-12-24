@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Planeta a pie (1): la API que lee el planeta para el visor 3D",
+    "texto": "La partida ya se puede leer entera desde fuera del mapa web, como primer paso para recorrer tu planeta en 3D.",
+    "pr": 91,
+    "issue": 82,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Ritmo de horas (2): pasadas las 12 celdas, conquistar tarda de 1 a 8 horas",
     "texto": "Con más de 12 celdas, conquistar terreno tarda ahora de una a ocho horas según lo lejos que esté, y mejorar los talleres o mandar más máquinas lo acorta.",
     "pr": 87,
