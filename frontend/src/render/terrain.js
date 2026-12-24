@@ -466,7 +466,7 @@ export function paintChunk(chunkX, chunkY, origin) {
  *
  * ### La etapa de terraformación sigue viva, y se lee mejor
  *
- * `terraformStage` no se ha tirado. Lo que cambió es **cómo** se muestra: antes era el color del
+ * La etapa (la manda el servidor) no se ha tirado. Lo que cambió es **cómo** se muestra: antes era el color del
  * relleno de la celda, que es un canal con bordes duros, y ahora es la **densidad de las matas**.
  * Una celda recién tomada tiene hierba rala y el corazón de una ciudad madura está tupido de
  * arbustos y flores, y entre las dos hay un degradado sin una sola línea recta, porque lo que

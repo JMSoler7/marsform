@@ -9,7 +9,8 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
-from .motor import construccion, niebla, obra, planeta, planos, reservas
+from .motor import (
+    construccion, niebla, obra, planeta, planos, reservas, terraformacion, toma)
 
 
 def serialize_amounts(amounts):
@@ -36,7 +37,7 @@ def serialize_rates(rates):
     }
 
 
-def serialize_parcel(parcel, requesting_player, now=None, colony=None):
+def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=None):
     """Una parcela, como la ve el mapa.
 
     El detalle económico — silo, capacidad, tasa — solo viaja si la parcela es tuya. Antes eso era
@@ -48,7 +49,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     de lo que la colonia tenga puesto: **la capacidad de un silo** — un almacén pegado la dobla — y
     **la defensa de una celda libre**, que baja si una batería la está bombardeando. Se pasan en vez
     de consultarse aquí porque esta función se llama una vez por celda del mapa, y una consulta por
-    celda son cientos por petición.
+    celda son cientos por petición. `verdes` (`Player.verdes`) se pasa por lo mismo.
     """
     is_owner = requesting_player is not None and parcel.owner_id == requesting_player.id
 
@@ -160,13 +161,19 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         if blueprint.kind == BuildingKind.SOLDIER:
             data['soldier'] = serialize_soldier(soldier) if soldier else None
 
+        if verdes is None:
+            verdes = requesting_player.verdes()
+        rinde = terraformacion.rendimiento(parcel, verdes)
+        data['produce_algo'] = bool(
+            blueprint.produces or blueprint.extrae_por_hora or blueprint.aporte_planeta)
+
         data.update({
             # `pending` y `capacity` solo significan algo en un banco: es lo único que se acumula.
             # En los demás son cero y viajan igual, para que el panel no tenga que cambiar de
             # forma según lo que haya en la parcela.
             'pending': str(parcel.stored),
             'capacity': str(parcel.silo_capacity(colony or ())),
-            'rate': str(blueprint.rate_at(parcel.level)),
+            'rate': str(blueprint.rate_at(parcel.level) * rinde),
             'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level)),
             'next_upgrade_cost': (
                 serialize_amounts(blueprint.cost_at(parcel.level))
@@ -178,7 +185,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
             'next_level': (
                 {
                     'level': parcel.level + 1,
-                    'rate': str(blueprint.rate_at(parcel.level + 1)),
+                    'rate': str(blueprint.rate_at(parcel.level + 1) * rinde),
                     'capacity': str(blueprint.capacity_at(parcel.level + 1)),
                     'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level + 1)),
                 }
@@ -403,7 +410,8 @@ def serialize_planet(world):
     """
     per_hour = planeta.ritmo(
         Planeta.parcelas_de(world.partida), timezone.now(),
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+        verdes=world.partida.verdes())
     reached = planeta.cruzados(world)
     unlocks = {}
     for blueprint in BuildingBlueprint.objects.exclude(pide_umbral=''):
@@ -425,6 +433,7 @@ def serialize_planet(world):
             {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
         ],
         'tope_de_etapa': planeta.tope_de_etapa(reached),
+        'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
         'metas': [
             {
                 'key': umbral['key'],
@@ -446,7 +455,8 @@ def serialize_reserves(world):
     """Las reservas: cuánto hay de cada una, lo que cabe y lo que se extrae ahora."""
     ceiling, per_hour = reservas.situacion(
         Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+        verdes=world.partida.verdes())
     return [
         {
             'key': clase['key'],
@@ -461,6 +471,17 @@ def serialize_reserves(world):
         }
         for clase in terrain.YACIMIENTOS['clases']
     ]
+
+
+def serialize_stages(player):
+    """La etapa de cada celda de la colonia y la del Núcleo, por `"x,y"`. El mapa solo las pinta."""
+    tope = player.tope_de_etapa()
+    levels = player.niveles()
+    stages = terraformacion.etapas(levels, tope)
+    origin = tuple(settings.GAME_ORIGIN)
+    if toma.toca_colonia(*origin, levels):
+        stages[origin] = min(terraformacion.ETAPA_DEL_NUCLEO, tope)
+    return {f'{x},{y}': stage for (x, y), stage in stages.items()}
 
 
 def serialize_player(player, parcels=None, soldiers=None):
@@ -500,6 +521,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'map_seed': player.map_seed,
         'username': player.user.username,
         'planeta': serialize_planet(world),
+        'etapas': serialize_stages(player),
         'reservas': serialize_reserves(world),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.

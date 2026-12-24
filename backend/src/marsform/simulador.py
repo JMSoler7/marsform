@@ -86,7 +86,7 @@ from django.conf import settings
 from . import bootstrap, catalogo, operations, support, terrain
 from .models import Player
 from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, reservas,
-                    talleres, toma)
+                    talleres, terraformacion, toma)
 
 ZERO = Decimal('0')
 
@@ -322,6 +322,15 @@ class Partida:
         self._margen = None
         self._precios = None
         self._situacion = None
+        self._verdes = None
+
+    def verdes(self):
+        """Las celdas en las que el edificio rinde más. Ver `motor.terraformacion`."""
+        if self._verdes is None:
+            self._verdes = terraformacion.verdes(
+                {celda: p.level for celda, p in self.parcelas.items()},
+                planeta.tope_de_etapa(planeta.cruzados(self.planeta)))
+        return self._verdes
 
     def activas(self):
         if self._activas is None:
@@ -338,7 +347,7 @@ class Partida:
 
         Pedírselo al motor con todas las parcelas crece con el cuadrado de la colonia (cada una
         busca depuradoras a su lado). Aquí no hay ninguna, ni construida ni enterrada, así que
-        cada edificio consume y produce lo mismo esté donde esté.
+        cada edificio consume lo mismo esté donde esté, y produce según su celda sea verde o no.
         """
         if self._margen is None:
             margen = economia.headroom(
@@ -350,12 +359,13 @@ class Partida:
             iguales = {}
             for parcela in self.activas():
                 assert parcela.blueprint.key != support.PURIFIER
-                clave = (parcela.blueprint.key, parcela.level)
+                clave = (parcela.blueprint.key, parcela.level,
+                         (parcela.x, parcela.y) in self.verdes())
                 iguales.setdefault(clave, []).append(parcela)
             for clave, grupo in iguales.items():
                 if clave not in self._aportes:
                     self._aportes[clave] = economia.headroom(
-                        grupo[:1], origin_power=ZERO, origin_parts=ZERO)
+                        grupo[:1], origin_power=ZERO, origin_parts=ZERO, verdes=self.verdes())
                 for recurso, cantidad in self._aportes[clave].items():
                     margen[recurso] += cantidad * len(grupo)
             self._margen = margen
@@ -431,7 +441,7 @@ class Partida:
             self._situacion = reservas.situacion(
                 [p for p in self.parcelas.values() if p.blueprint is not None], self.now,
                 semilla=self.semilla, origin_power=settings.GAME_ORIGIN_POWER,
-                origin_parts=settings.GAME_ORIGIN_PARTS)
+                origin_parts=settings.GAME_ORIGIN_PARTS, verdes=self.verdes())
         return self._situacion
 
     def _levantar(self, plano, vistos=(), clase=None):
@@ -720,7 +730,11 @@ class Partida:
 
     def _caudal_de_monedas(self):
         return settings.GAME_STIPEND_RATE + sum(
-            (p.blueprint.rate_at(p.level) for p in self._bancos()), ZERO)
+            (self._renta(p, self.verdes()) for p in self._bancos()), ZERO)
+
+    def _renta(self, banco, verdes):
+        """Lo que da este banco por segundo."""
+        return banco.blueprint.rate_at(banco.level) * terraformacion.rendimiento(banco, verdes)
 
     def _puede_abrir(self):
         libres = {m.soldier_type.role for m in self.maquinas if m.busy_count < m.slots}
@@ -814,10 +828,12 @@ class Partida:
         """Poner la colonia al día, en el mismo orden que el juego: obras, conquistas y caja."""
         if self.exploradores and not self.frentes:
             self.resultado.segundos_solo_explorando += segundos
+        # Antes de cambiar nada, como `views._tick`: lo verde al empezar el paso.
+        verdes = self.verdes()
         self.now += timedelta(seconds=segundos)
         self._volver_exploradores()
         # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
-        self._avanzar_planeta()
+        self._avanzar_planeta(verdes)
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
                 construccion.terminar(parcela)
@@ -835,32 +851,34 @@ class Partida:
                 frente.maquinas.pop(indice).busy_count -= 1
 
         if self.cada is None:
-            self._caja_conectado()
+            self._caja_conectado(verdes)
         else:
-            self._caja_ausente(segundos)
+            self._caja_ausente(segundos, verdes)
             if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
                 self.resultado.primer_almacen_lleno = self._segundos()
 
-    def _avanzar_planeta(self):
+    def _avanzar_planeta(self, verdes):
         parcelas = [p for p in self.parcelas.values() if p.blueprint is not None]
-        self._apuntar_reservas(parcelas)
+        self._apuntar_reservas(parcelas, verdes)
         # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
         reservas.avanzar(
             self.planeta, parcelas, self.planeta.avanzado_en, self.now, semilla=self.semilla,
-            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+            verdes=verdes)
         if not self._pendientes():
             self.planeta.avanzado_en = self.now
             return
         aportes = planeta.aportes(
             parcelas, self.planeta.avanzado_en, self.now,
-            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+            verdes=verdes)
         for umbral in planeta.avanzar(self.planeta, aportes, self.now):
             if umbral['key'] not in self.resultado.umbrales:
                 self.resultado.umbrales[umbral['key']] = self._segundos()
-                # Lo que se desbloquea cambia lo que se puede decidir.
-                self._precios = None
+                # Lo que se desbloquea cambia lo que se puede decidir, y el tope, lo verde.
+                self._cambio()
 
-    def _apuntar_reservas(self, parcelas):
+    def _apuntar_reservas(self, parcelas, verdes):
         """Apuntar las reservas de las marcas que caen en el paso que se está dando.
 
         Se calculan sobre una copia: partir el paso en la marca cambiaría la partida.
@@ -872,7 +890,8 @@ class Partida:
             copia = SimpleNamespace(**self._existencias())
             reservas.avanzar(
                 copia, parcelas, self.planeta.avanzado_en, marca, semilla=self.semilla,
-                origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+                origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+                verdes=verdes)
             self.resultado.reservas[horas] = {
                 clase: float(getattr(copia, clase)) for clase in reservas.CLASES}
 
@@ -881,34 +900,37 @@ class Partida:
         techo, _ = self.situacion()
         return any(cantidad >= techo for cantidad in self._existencias().values())
 
-    def _producir(self, parcelas):
+    def _producir(self, parcelas, verdes):
         economia.advance(
             self.cartera, parcelas, self.now,
-            stipend_rate=settings.GAME_STIPEND_RATE, stipend_cap=settings.GAME_STIPEND_CAP)
+            stipend_rate=settings.GAME_STIPEND_RATE, stipend_cap=settings.GAME_STIPEND_CAP,
+            verdes=verdes)
 
-    def _caja_conectado(self):
+    def _caja_conectado(self, verdes):
         """El jugador está delante: lo producido va a la cartera a cada paso."""
-        # Los bancos son todos iguales (nivel 1, sin almacén) y se vacían antes de llenarse: basta
-        # con pedirle a la economía lo que da uno y multiplicar.
-        bancos = self._bancos()
-        self._producir(bancos[:1])
-        if bancos:
-            self.cartera.money += bancos[0].stored * len(bancos)
-            bancos[0].stored = ZERO
+        # Los bancos son todos iguales (nivel 1, sin almacén), salvo por estar o no en verde, y se
+        # vacían antes de llenarse: basta con pedirle a la economía uno de cada y multiplicar.
+        iguales = {}
+        for banco in self._bancos():
+            iguales.setdefault((banco.x, banco.y) in verdes, []).append(banco)
+        self._producir([grupo[0] for grupo in iguales.values()], verdes)
+        for grupo in iguales.values():
+            self.cartera.money += grupo[0].stored * len(grupo)
+            grupo[0].stored = ZERO
         self.cartera.money += self.cartera.stipend
         self.cartera.stipend = ZERO
 
-    def _caja_ausente(self, segundos):
+    def _caja_ausente(self, segundos, verdes):
         """Nadie cobra: cada silo y la subvención se llenan hasta su tope, y el resto se pierde."""
         bancos = self._bancos()
         # Lo único que cambia lo que cabe en un silo es tener un almacén al lado.
         almacenes = [p for p in self.activas() if p.blueprint.key == support.STORE]
         for banco in bancos:
-            llegaria = banco.stored + banco.blueprint.rate_at(banco.level) * segundos
+            llegaria = banco.stored + self._renta(banco, verdes) * segundos
             self.perdido_silos += max(ZERO, llegaria - economia.silo_capacity(banco, almacenes))
         llegaria = self.cartera.stipend + settings.GAME_STIPEND_RATE * segundos
         self.perdido_subvencion += max(ZERO, llegaria - settings.GAME_STIPEND_CAP)
-        self._producir(bancos + almacenes)
+        self._producir(bancos + almacenes, verdes)
 
     def cobrar(self):
         """Pasar a la cartera los silos y la subvención."""

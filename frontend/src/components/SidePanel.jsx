@@ -134,6 +134,7 @@ export default function SidePanel({
             confirmar— y no puede estar a un píxel del botón que se pulsa cada día. */}
         {section === SECTIONS.HELP && (
           <HelpPanel
+            player={player}
             config={config}
             onReset={onReset}
             onGames={onGames}

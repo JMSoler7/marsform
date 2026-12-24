@@ -13,11 +13,14 @@ consumen a la vez, y lo único que importa es si la producción cubre el consumo
 
 Las parcelas que se pasan son las **terminadas**: una obra no produce ni consume, y lo que vaya a
 consumir llega aparte, en `pending`.
+
+`verdes` son las celdas en las que el edificio rinde más (ver `terraformacion.py`).
 """
 
 from decimal import ROUND_DOWN, Decimal
 
 from .. import support
+from . import terraformacion
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -58,7 +61,7 @@ def total_upkeep(parcels, pending=()):
     return {resource: amount for resource, amount in totals.items() if amount > 0}
 
 
-def total_production(parcels):
+def total_production(parcels, verdes=frozenset()):
     """Per-second output of a set of built parcels, keyed by resource.
 
     Not every building is a producer - a soldier's post houses one soldier instead - so
@@ -69,11 +72,12 @@ def total_production(parcels):
         resource = parcel.blueprint.produces
         if not resource:
             continue
-        totals[resource] = totals.get(resource, ZERO) + parcel.blueprint.rate_at(parcel.level)
+        totals[resource] = totals.get(resource, ZERO) + (
+            parcel.blueprint.rate_at(parcel.level) * terraformacion.rendimiento(parcel, verdes))
     return totals
 
 
-def throughput(parcels, *, pending=(), origin_power, origin_parts):
+def throughput(parcels, *, pending=(), origin_power, origin_parts, verdes=frozenset()):
     """Lo que la colonia produce y lo que consume, por recurso y por segundo.
 
     **Electricidad y componentes no son monedas, son capacidad.** No se acumulan y no se gastan:
@@ -85,7 +89,7 @@ def throughput(parcels, *, pending=(), origin_power, origin_parts):
     `pending` es lo que van a consumir las obras cuando terminen, cobrado ya: es lo que impide que
     dos obras aprobadas por separado dejen la colonia en déficit al terminar juntas.
     """
-    production = total_production(parcels)
+    production = total_production(parcels, verdes)
     # **El reactor del módulo de aterrizaje.** Sin él, una colonia recién aterrizada estaría en
     # déficit desde el primer segundo — el taller con el que llega consume energía y no hay nada
     # que la produzca — y no podría construir nada. Es el suelo del que sale todo lo demás.
@@ -96,14 +100,16 @@ def throughput(parcels, *, pending=(), origin_power, origin_parts):
     return {'production': production, 'consumption': total_upkeep(parcels, pending=pending)}
 
 
-def headroom(parcels, *, pending=(), origin_power, origin_parts, extra=None):
+def headroom(parcels, *, pending=(), origin_power, origin_parts, extra=None,
+             verdes=frozenset()):
     """Margen por recurso: lo que se produce menos lo que se consume.
 
     `extra` es un consumo que todavía no existe — el del edificio que se quiere levantar — y se
     resta como si ya estuviera, que es la pregunta que el jugador está haciendo al pulsar.
     """
     rates = throughput(
-        parcels, pending=pending, origin_power=origin_power, origin_parts=origin_parts)
+        parcels, pending=pending, origin_power=origin_power, origin_parts=origin_parts,
+        verdes=verdes)
     production = rates['production']
     consumption = dict(rates['consumption'])
     for resource, amount in (extra or {}).items():
@@ -189,7 +195,7 @@ def elapsed_seconds(colony, now):
     return elapsed if elapsed >= MIN_TICK_SECONDS else ZERO
 
 
-def advance(colony, parcels, now, *, stipend_rate, stipend_cap):
+def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset()):
     """Poner la colonia al día: los bancos llenan su silo y la subvención acumula.
 
     El consumo y la producción de caudal se cancelan en el momento, así que no hay nada que cobrar:
@@ -256,7 +262,8 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap):
             continue
         filled = min(
             silo_capacity(parcel, parcels),
-            parcel.stored + parcel.blueprint.rate_at(parcel.level) * elapsed,
+            parcel.stored + (parcel.blueprint.rate_at(parcel.level) * elapsed
+                             * terraformacion.rendimiento(parcel, verdes)),
         ).quantize(CENTS, rounding=ROUND_DOWN)
         if filled != parcel.stored:
             parcel.stored = filled

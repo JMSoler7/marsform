@@ -132,14 +132,15 @@ def avanzar(estado, aportes, now):
     return cruzados(estado)
 
 
-def ritmo(parcelas, now, *, origin_power, origin_parts):
+def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset()):
     """Lo que sube cada parámetro **por hora** en este momento, con las mismas reglas que `aportes`.
 
     Salen todos los parámetros, también los que no tienen ninguna fuente.
     """
     total = dict.fromkeys(PARAMETROS, ZERO)
     for aporte in aportes(
-            parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts):
+            parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts,
+            verdes=verdes):
         if aporte.silenciado:
             continue
         for key, cantidad in aporte.por_hora.items():
@@ -147,7 +148,7 @@ def ritmo(parcelas, now, *, origin_power, origin_parts):
     return total
 
 
-def aportes(parcelas, desde, now, *, origin_power, origin_parts):
+def aportes(parcelas, desde, now, *, origin_power, origin_parts, verdes=frozenset()):
     """Los `Aporte` de una colonia entre `desde` y `now`.
 
     `parcelas` son las terminadas **y las que están en obra**, antes de cerrar las vencidas: el
@@ -160,9 +161,11 @@ def aportes(parcelas, desde, now, *, origin_power, origin_parts):
         return []
     resultado = []
     for a, b, en_pie in tramos(
-            parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts):
+            parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts,
+            verdes=verdes):
         for p in en_pie:
             por_hora = planos.aporte_at(p.blueprint, p.level)
             if por_hora:
+                por_hora = {key: cantidad * p.rinde for key, cantidad in por_hora.items()}
                 resultado.append(Aporte(por_hora, a, b, p.callado))
     return resultado

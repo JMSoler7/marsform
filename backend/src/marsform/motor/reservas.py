@@ -53,11 +53,12 @@ def _por_hora(en_pie, semilla):
             continue
         clase = terrain.yacimiento(p.x, p.y, semilla)
         if clase is not None:
-            total[clase] += cantidad
+            total[clase] += cantidad * p.rinde
     return total
 
 
-def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts):
+def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts,
+            verdes=frozenset()):
     """Sumar al estado lo extraído entre `desde` y `now`, sin pasar del techo de cada tramo.
 
     El reloj no es suyo: `desde` es hasta cuándo está contado el planeta, y ponerlo en `now` es cosa
@@ -67,7 +68,8 @@ def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts
             p.blueprint_id is not None and p.blueprint.extrae_por_hora for p in parcelas):
         return
     for a, b, en_pie in tramos(
-            parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts):
+            parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts,
+            verdes=verdes):
         techo = _techo(en_pie)
         tramo = (b - a) // timedelta(microseconds=1)
         for clase, cantidad in _por_hora(en_pie, semilla).items():
@@ -78,8 +80,8 @@ def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts
             setattr(estado, clase, max(antes, despues).quantize(PASO, rounding=ROUND_HALF_UP))
 
 
-def situacion(parcelas, now, *, semilla, origin_power, origin_parts):
+def situacion(parcelas, now, *, semilla, origin_power, origin_parts, verdes=frozenset()):
     """El techo y lo que se extrae **por hora** en este momento: `(techo, {clase: por_hora})`."""
     ((_, _, en_pie),) = tramos(
-        parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts)
+        parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts, verdes=verdes)
     return _techo(en_pie), _por_hora(en_pie, semilla)

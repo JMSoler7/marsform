@@ -12,7 +12,6 @@ import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operati
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import { cellLocked } from '../game/locks'
 import { HARVESTER } from '../game/selection'
-import { ORIGIN_STAGE, terraformStage } from '../game/terraform'
 import {
   cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
 } from '../game/terrain'
@@ -600,18 +599,18 @@ export default function MapCanvas({
     // matas - pero el suelo es continuo, porque un mosaico de parcelas verdes era exactamente la
     // cuadrícula que la ley II le prohíbe al paisaje de fuera. Ver `paintColonyGround`.
     const stages = new Map()
-    // El planeta pone el tope de las etapas. Sin noticia suya, nada pasa de explanada.
-    const cap = s.player?.planeta?.tope_de_etapa ?? 1
+    // La etapa la calcula el servidor; aquí solo se pinta.
+    const served = s.player?.etapas ?? {}
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const key = cellKey(x, y)
         if (s.isOrigin(x, y)) {
-          if (s.mine?.keys.has(key)) stages.set(key, Math.min(ORIGIN_STAGE, cap))
+          if (s.mine?.keys.has(key) && served[key]) stages.set(key, served[key])
           continue
         }
         const parcel = s.parcels.get(key)
         if (!parcel?.owner || !s.isVisible(x, y)) continue
-        const stage = terraformStage(parcel, s.owned, x, y, cap)
+        const stage = served[key] ?? 0
         if (stage > 0) stages.set(key, stage)
       }
     }
