@@ -7,6 +7,7 @@ import DebugReset from '../components/DebugReset'
 import DebugSkip from '../components/DebugSkip'
 import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
+import ColonyReport, { useColonyReport } from '../components/ColonyReport'
 import { useColonyNews, useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -108,6 +109,8 @@ export default function GamePage() {
   const [discovery, setDiscovery] = useState(null)
   const knownChassis = useRef(null)
   const nextFloatId = useRef(0)
+  // El parte de la colonia al volver. Ver `ColonyReport`.
+  const colonyReport = useColonyReport(config?.report_seconds)
 
   const origin = config?.origin ?? DEFAULT_ORIGIN
 
@@ -420,6 +423,7 @@ export default function GamePage() {
       setBriefing(null)
       setSelected(null)
       setAiming(null)
+      colonyReport.drop()
       setFloatingTexts([])
       // El parque vuelve a ser solo el chasis de salida, así que lo que el aviso de
       // descubrimiento tenía apuntado ya no vale: se olvida para que la partida nueva pueda
@@ -928,6 +932,9 @@ export default function GamePage() {
       {/* El anuncio de un chasis nuevo, ya de vuelta en el mapa. Fuera de la capa del HUD porque
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
+
+      {/* El parte de la colonia. Espera también al anuncio de chasis: una ventana cada vez. */}
+      <ColonyReport report={discovery ? null : colonyReport.report} onClose={colonyReport.close} />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
           de la capa del HUD por lo mismo que el cartel de hallazgo — no es un panel, es una capa

@@ -469,6 +469,17 @@ class Planeta(models.Model):
         ).select_related('blueprint'))
 
 
+class Visita(models.Model):
+    """La foto de la colonia de una partida en la última visita. Ver `motor.parte`."""
+
+    partida = models.OneToOneField(Player, related_name='visita', on_delete=models.CASCADE)
+    tomada_en = models.DateTimeField()
+    foto = models.JSONField()
+
+    def __str__(self):
+        return f'Última visita de {self.partida}'
+
+
 class BuildingKind(models.TextChoices):
     """What a building is for. Producers fill a silo; a soldier's post *is* a soldier.
 

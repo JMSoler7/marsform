@@ -9,6 +9,8 @@ const NewsContext = createContext(null)
 const NewsListContext = createContext([])
 // Lo que ha pasado en la colonia, que lo cuenta la pantalla del mapa. Ver `useColonyNews`.
 const ColonyNewsContext = createContext(() => {})
+// Si la ventana está abierta o puede abrirse enseguida. Ver `useNewsBusy`.
+const NewsBusyContext = createContext(false)
 
 /** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
 const CHECK_EVERY_MS = 2 * 60 * 1000
@@ -38,6 +40,8 @@ export function NewsProvider({ children }) {
   const [shown, setShown] = useState(null)
   const [news, setNews] = useState([])
   const [reloading, setReloading] = useState(false)
+  // Si ya se ha mirado si hay novedades sin ver.
+  const [checked, setChecked] = useState(false)
   // `{ entries, onSeen }` de la partida, o `null`. Sale en la misma ventana que las del juego.
   const [colony, setColony] = useState(null)
 
@@ -55,6 +59,7 @@ export function NewsProvider({ children }) {
 
     const check = async () => {
       const list = await loadNews()
+      if (alive) setChecked(true)
       if (!alive || changed || list === null) return
 
       if (loaded === null) {
@@ -106,7 +111,9 @@ export function NewsProvider({ children }) {
     <NewsContext.Provider value={reread}>
      <NewsListContext.Provider value={news}>
       <ColonyNewsContext.Provider value={setColony}>
-        {children}
+        <NewsBusyContext.Provider value={!checked || open}>
+          {children}
+        </NewsBusyContext.Provider>
       </ColonyNewsContext.Provider>
       {open && (
         <NewsNotice
@@ -132,6 +139,11 @@ export function useNews() {
 /** Para contar lo de la colonia: se le pasa `{ entries, onSeen }`, o `null` para retirarlo. */
 export function useColonyNews() {
   return useContext(ColonyNewsContext)
+}
+
+/** Si hay que esperar para abrir otra ventana: la de novedades está abierta o por decidir. */
+export function useNewsBusy() {
+  return useContext(NewsBusyContext)
 }
 
 export function useNewsList() {
