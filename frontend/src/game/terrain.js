@@ -190,6 +190,70 @@ export function hasChest(x, y, config, seed) {
   return cellHash(mixed % 65536, Math.floor(mixed / 65536) % 65536) % odds === 0
 }
 
+/**
+ * La clase de yacimiento que hay bajo esta celda (`'hielo'`, `'metales'`...), o `null`.
+ *
+ * Espejo de `terrain.yacimiento` del servidor; `tests_yacimientos.py` ejecuta este fichero con Node
+ * y comprueba que las dos mitades coinciden. Las clases y sus frecuencias llegan en `/config/`.
+ */
+export function yacimiento(x, y, config, seed) {
+  const datos = config?.yacimientos
+  if (!datos || seed == null) return null
+  if (cellRing(x, y) < 1 || !inWorld(x, y, config)) return null
+  return garantizados(datos, Number(seed)).get(`${x},${y}`)
+    ?? natural(x, y, datos, Number(seed))
+}
+
+/** El yacimiento que le toca a la celda por sorteo. Espejo de `terrain._natural`. */
+function natural(x, y, datos, seed) {
+  let mixed = cellHash(x * 97 + 11, y * 89 + 5)
+  mixed = cellHash((mixed % 65536) + (seed % 65536), Math.floor(mixed / 65536))
+  mixed = cellHash(mixed % 65536, Math.floor(mixed / 65536))
+  const roll = Math.floor((mixed * 1000) / 4294967296)
+  let tope = 0
+  for (const clase of datos.clases) {
+    tope += clase.por_mil
+    if (roll < tope) return clase.key
+  }
+  return null
+}
+
+// Por catálogo y semilla: el bucle de dibujo pregunta por cada celda y por fotograma.
+const garantizadosMemo = new WeakMap()
+
+/** Los que se ponen para que no falte ninguna clase cerca. Espejo de `terrain._garantizados`. */
+function garantizados(datos, seed) {
+  if (!garantizadosMemo.has(datos)) garantizadosMemo.set(datos, new Map())
+  const porSemilla = garantizadosMemo.get(datos)
+  const hecho = porSemilla.get(seed)
+  if (hecho) return hecho
+
+  const hay = new Map()
+  for (let ring = 1; ring <= datos.anillo_cercano; ring++) {
+    for (let step = 0; step < 8 * ring; step++) {
+      const [x, y] = ringCell(ring, step)
+      hay.set(`${x},${y}`, natural(x, y, datos, seed))
+    }
+  }
+  const puestos = new Map()
+  datos.clases.forEach((clase, index) => {
+    const clases = [...hay.values()]
+    if (clases.includes(clase.key)) return
+    const cerca = [...hay.keys()]
+    let libres = cerca.filter((cell) => hay.get(cell) === null)
+    if (libres.length === 0) {
+      libres = cerca.filter((cell) => clases.filter((c) => c === hay.get(cell)).length > 1)
+    }
+    let mixed = cellHash(seed * 61 + 17, 4001 + index * 1009)
+    mixed = cellHash(mixed % 65536, Math.floor(mixed / 65536))
+    const cell = libres[Math.floor((mixed * libres.length) / 4294967296)]
+    hay.set(cell, clase.key)
+    puestos.set(cell, clase.key)
+  })
+  porSemilla.set(seed, puestos)
+  return puestos
+}
+
 /** Full defence of a cell before any damage. */
 export function cellDefence(x, y, config, origin) {
   const ring = cellRing(x, y, origin)

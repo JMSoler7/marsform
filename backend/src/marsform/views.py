@@ -751,6 +751,9 @@ def get_config(request):
         'chests': {
             'odds': settings.GAME_CHEST_ODDS,
         },
+        # Las clases de yacimiento, sus frecuencias y la zona garantizada: el cliente calcula con
+        # esto lo mismo que `terrain.yacimiento`.
+        'yacimientos': terrain.YACIMIENTOS,
         'caches': {
             'bands': [
                 {'from': band[0], 'to': band[1], 'key': band[2],

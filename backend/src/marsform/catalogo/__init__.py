@@ -13,7 +13,8 @@ Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar
 Ver `docs/diseno.md` §10.
 
 Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a la base: lo lee
-`bichos.py` al arrancar, con las mismas comprobaciones de campos y claves.
+`bichos.py` al arrancar, con las mismas comprobaciones de campos y claves. Y `yacimientos.json`, las
+clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma.
 """
 import json
 from pathlib import Path
@@ -90,6 +91,22 @@ def leer_json(ruta):
         return json.loads(ruta.read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         raise CatalogoError(f'No se puede leer {ruta}: {error}') from error
+
+
+def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
+    """Las clases de yacimiento y hasta qué anillo se garantiza una de cada."""
+    datos = leer_json(ruta)
+    if not isinstance(datos, dict) or set(datos) != {'anillo_cercano', 'clases'}:
+        raise CatalogoError(f'{ruta.name}: tiene que tener «anillo_cercano» y «clases»')
+    clases = comprobar_entradas(datos['clases'], {'key', 'name', 'por_mil'}, ruta.name)
+    anillo = datos['anillo_cercano']
+    if type(anillo) is not int or anillo < 1:
+        raise CatalogoError(f'{ruta.name}: «anillo_cercano» tiene que ser un entero desde 1')
+    if not all(type(clase['por_mil']) is int and clase['por_mil'] >= 0 for clase in clases):
+        raise CatalogoError(f'{ruta.name}: «por_mil» tiene que ser un entero desde 0')
+    if sum(clase['por_mil'] for clase in clases) > 1000:
+        raise CatalogoError(f'{ruta.name}: las frecuencias suman más de 1000 por mil')
+    return datos
 
 
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
