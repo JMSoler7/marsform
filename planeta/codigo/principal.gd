@@ -3,15 +3,20 @@ extends Node3D
 ##
 ## Argumentos, detrás de `--` y solo fuera del navegador:
 ##   --datos=ruta.json        la partida, como la contesta la API
-##   --vista=dentro|fuera     desde dónde se mira (por defecto, dentro)
+##   --vista=dentro|fuera|crater  desde dónde se mira (por defecto, dentro)
+##   --parametros=presion:12,agua:8   los parámetros de Marte a la fuerza, para las capturas
+##
+## En el navegador, los parámetros se fuerzan igual con `/planeta/?parametros=presion:12,agua:8`.
 
 const Datos := preload("res://codigo/datos.gd")
 const Mundo := preload("res://codigo/mundo.gd")
 const Automata := preload("res://codigo/automata.gd")
 const Formas := preload("res://codigo/formas.gd")
+const Clima := preload("res://codigo/clima.gd")
 
 var _aviso := Label.new()
 var _argumentos := {}
+var _forzados := Label.new()
 
 
 func _ready() -> void:
@@ -29,7 +34,15 @@ func _ready() -> void:
 
 
 func _levantar(partida: Dictionary) -> void:
+	var parametros := _parametros_forzados()
+	if parametros != "":
+		partida = Clima.forzar(partida, parametros)
+		_forzados.text = "Parámetros forzados · " + parametros
+	var clima := Clima.new(partida)
+	clima.vestir($Entorno.environment)
+
 	var mundo := Mundo.new()
+	mundo.clima = clima
 	add_child(mundo)
 	mundo.construir(partida)
 
@@ -37,7 +50,14 @@ func _levantar(partida: Dictionary) -> void:
 	automata.mundo = mundo
 	add_child(automata)
 
-	if _argumentos.get("vista", "dentro") == "fuera":
+	var vista: String = _argumentos.get("vista", "dentro")
+	if vista == "crater" and not mundo.crateres.is_empty():
+		# En el labio de un cráter, mirando a la colonia por encima de él.
+		var crater: Dictionary = mundo.crater_a_la_vista()
+		var medio: Vector2 = crater["centro"]
+		var pie: Vector2 = medio + medio.normalized() * float(crater["radio"]) * 1.15
+		automata.colocar(pie.x, pie.y, atan2(medio.x, medio.y), -0.08)
+	elif vista == "fuera":
 		# Ante el portón, mirando a la muralla.
 		var porton: Vector3 = mundo.centro(mundo.porton_celda) + Vector3(0, 0, Mundo.LADO / 2.0)
 		automata.colocar(porton.x + 14.0, porton.z + 30.0, 0.42, 0.02)
@@ -46,6 +66,14 @@ func _levantar(partida: Dictionary) -> void:
 		var salida: Vector3 = mundo.centro(mundo.celda_de_salida()) + Vector3(0.6, 0, 2.0)
 		automata.colocar(salida.x, salida.z, atan2(salida.x, salida.z), 0.02)
 	_aviso.text = ""
+
+
+func _parametros_forzados() -> String:
+	if OS.has_feature("web"):
+		var valor: Variant = JavaScriptBridge.eval(
+			"new URLSearchParams(window.location.search).get('parametros')", true)
+		return valor if valor is String else ""
+	return _argumentos.get("parametros", "")
 
 
 func _interfaz() -> void:
@@ -71,6 +99,11 @@ func _interfaz() -> void:
 	for estado in ["font_color", "font_hover_color", "font_pressed_color"]:
 		volver.add_theme_color_override(estado, Formas.TINTA)
 	capa.add_child(volver)
+
+	# Para que nadie confunda un Marte forzado con el de su partida.
+	_forzados.position = Vector2(12, 64)
+	_rotular(_forzados)
+	capa.add_child(_forzados)
 
 	_aviso.text = "Conectando con el autómata…"
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

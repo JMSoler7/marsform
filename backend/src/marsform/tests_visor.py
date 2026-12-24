@@ -60,11 +60,12 @@ class VisorTests(TestCase):
         datos = self.leer()
 
         self.assertEqual(
-            set(datos),{'radio', 'marte', 'umbrales', 'celdas', 'maquinas'})
+            set(datos), {'radio', 'marte', 'umbrales', 'minimos', 'celdas', 'maquinas'})
         self.assertEqual(datos['radio'], settings.GAME_WORLD_RADIUS)
         self.assertEqual(set(datos['marte']), set(planeta.PARAMETROS))
         self.assertEqual(datos['marte']['temperatura'], '-60.0000')
         self.assertEqual(datos['umbrales'], [])
+        self.assertEqual(datos['minimos'], {'agua_liquida': {'presion': '6'}})
         self.assertEqual(len(datos['celdas']), terrain.world_cells())
 
         celdas = self.celdas(datos)
