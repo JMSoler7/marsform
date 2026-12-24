@@ -9,7 +9,7 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
-from .motor import construccion, obra, planeta, planos, reservas
+from .motor import construccion, niebla, obra, planeta, planos, reservas
 
 
 def serialize_amounts(amounts):
@@ -539,7 +539,41 @@ def serialize_player(player, parcels=None, soldiers=None):
                 outcome=Operation.ACTIVE).select_related('parcel')
         ],
         'fronts': settings.GAME_OPERATION_FRONTS,
+        'niebla': serialize_fog(player),
     }
+
+
+def serialize_fog(player, now=None):
+    """La niebla de esta partida, o `None` si no tiene.
+
+    `conocidas` son todas las celdas que no están en la niebla; `exploradores`, los que siguen
+    fuera, y `vueltas`, los que han vuelto y el jugador todavía no ha visto.
+    """
+    if not player.con_niebla:
+        return None
+    now = now or timezone.now()
+    reconocidas = player.reconocidas()
+    radius = settings.GAME_WORLD_RADIUS
+    known = [
+        [x, y]
+        for y in range(-radius, radius + 1)
+        for x in range(-radius, radius + 1)
+        if not niebla.en_la_niebla(x, y, reconocidas=reconocidas, ajustes=settings)
+    ]
+    out, back = [], []
+    for trip in player.exploraciones.filter(seen=False).select_related('parcel'):
+        x, y = trip.parcel.x, trip.parcel.y
+        if trip.returned_at is None:
+            out.append({
+                'x': x, 'y': y,
+                'left': max(0, int((trip.ready_at - now).total_seconds())),
+            })
+        else:
+            back.append({
+                'id': trip.pk, 'x': x, 'y': y, 'fecha': trip.returned_at.isoformat(),
+                'yacimiento': terrain.yacimiento(x, y, player.map_seed),
+            })
+    return {'conocidas': known, 'exploradores': out, 'vueltas': back}
 
 
 def serialize_operation(operation, now=None):

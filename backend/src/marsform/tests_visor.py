@@ -3,7 +3,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -30,6 +30,8 @@ class EtapaDeTerraformacionTests(SimpleTestCase):
         self.assertEqual(terraformacion.etapa(1, 1, 9, propias, 4), 4)
 
 
+# Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
+@override_settings(GAME_NIEBLA=False)
 class VisorTests(TestCase):
 
     def setUp(self):

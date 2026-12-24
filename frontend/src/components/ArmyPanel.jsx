@@ -167,7 +167,7 @@ export default function ArmyPanel({
                     tamaño del ejército, así que va arriba y no entre las estadísticas. */}
                 {Number(soldier.slots ?? 1) > 1 && (
                   <span className="unit-slots">
-                    {soldier.out ?? 0}/{soldier.slots} en el frente
+                    {soldier.out ?? 0}/{soldier.slots} fuera
                   </span>
                 )}
               </span>
@@ -186,7 +186,7 @@ export default function ArmyPanel({
                   `supplied` dejó de viajar, la condición se cumplía siempre y todos los talleres
                   se anunciaban sin suministro. */}
               <span className="stencil">
-                {soldier.deployed ? 'En el frente'
+                {soldier.deployed ? 'Fuera'
                   : (soldier.out ?? 0) > 0 ? 'Con plaza libre'
                     : 'En su taller'}
               </span>

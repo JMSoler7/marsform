@@ -36,7 +36,7 @@ sitio en cuatro momentos.
 ## Un ejemplo
 
 Una partida recién creada. De las 1.681 celdas solo se enseñan cuatro (la última, en la niebla,
-es ilustrativa: hoy no la hay):
+es una en la niebla):
 
 ```json
 {
@@ -115,9 +115,9 @@ la web es decorativo. El visor genera el relieve por su cuenta.
 
 ## La niebla
 
-El servidor ya sabe de la niebla de `diseno.md` §13 (`motor/niebla.py`), pero está **apagada**
-(`GAME_NIEBLA`) hasta que haya explorador: hoy esta API contesta todo el sector, y el velo del mapa
-web es solo dibujo. El visor tiene que tratar `niebla` desde el principio.
+De las celdas en la niebla de `diseno.md` §13 (`motor/niebla.py`) solo se dice que existen:
+`{"x": 7, "y": 7, "estado": "niebla"}`. Las partidas empezadas sin niebla, o con `GAME_NIEBLA=0`,
+contestan todo el sector.
 
 ## Tamaño
 

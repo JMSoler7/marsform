@@ -7,6 +7,8 @@ const NewsContext = createContext(null)
 // La lista entera, para el historial de la Ayuda. Por defecto vacía: el arnés de `mapcheck` monta
 // la consola sin el proveedor.
 const NewsListContext = createContext([])
+// Lo que ha pasado en la colonia, que lo cuenta la pantalla del mapa. Ver `useColonyNews`.
+const ColonyNewsContext = createContext(() => {})
 
 /** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
 const CHECK_EVERY_MS = 2 * 60 * 1000
@@ -36,6 +38,8 @@ export function NewsProvider({ children }) {
   const [shown, setShown] = useState(null)
   const [news, setNews] = useState([])
   const [reloading, setReloading] = useState(false)
+  // `{ entries, onSeen }` de la partida, o `null`. Sale en la misma ventana que las del juego.
+  const [colony, setColony] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -85,11 +89,14 @@ export function NewsProvider({ children }) {
   }, [])
 
   const close = useCallback(() => {
-    markSeen(news)
+    if (shown) markSeen(news)
+    colony?.onSeen()
     setShown(null)
-  }, [news])
+    setColony(null)
+  }, [news, shown, colony])
 
-  useEscape(close, !!shown)
+  const open = !!shown || !!colony
+  useEscape(close, open)
 
   const reread = news.length > 0
     ? () => setShown({ title: 'Novedades', entries: news })
@@ -98,8 +105,16 @@ export function NewsProvider({ children }) {
   return (
     <NewsContext.Provider value={reread}>
      <NewsListContext.Provider value={news}>
-      {children}
-      {shown && <NewsNotice title={shown.title} entries={shown.entries} onClose={close} />}
+      <ColonyNewsContext.Provider value={setColony}>
+        {children}
+      </ColonyNewsContext.Provider>
+      {open && (
+        <NewsNotice
+          title={shown?.title ?? 'Mientras no estabas'}
+          entries={[...(colony?.entries ?? []), ...(shown?.entries ?? [])]}
+          onClose={close}
+        />
+      )}
       {reloading && (
         <div className="news-reload riveted" role="status">
           Hay una versión nueva: recargando…
@@ -112,6 +127,11 @@ export function NewsProvider({ children }) {
 
 export function useNews() {
   return useContext(NewsContext)
+}
+
+/** Para contar lo de la colonia: se le pasa `{ entries, onSeen }`, o `null` para retirarlo. */
+export function useColonyNews() {
+  return useContext(ColonyNewsContext)
 }
 
 export function useNewsList() {

@@ -21,10 +21,11 @@ from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
-    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
+    BuildingBlueprint, BuildingKind, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, obra, planeta, reparto, reservas, talleres, toma
+from .motor import (apertura, construccion, niebla, obra, planeta, reparto, reservas, talleres,
+                    toma)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -102,6 +103,13 @@ NO_SLOTS = 'Esa máquina no tiene plazas libres: las tiene todas fuera'
 NOT_ON_SITE = 'Esa máquina no está en esta obra'
 OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
 IN_FOG = 'Esa celda está en la niebla: hay que reconocerla antes de poder conquistarla.'
+SCOUT_REFUSED = {
+    niebla.YA_CONOCIDA: 'Esa celda ya está reconocida',
+    niebla.YA_EN_CAMINO: 'Ya va un explorador hacia esa celda',
+    niebla.LEJOS: 'El explorador solo llega a las celdas que tocan una ya reconocida',
+    niebla.SIN_MAQUINAS: 'No tienes autómatas que mandar',
+    niebla.SIN_PLAZA: 'No queda ninguna máquina libre: espera a que vuelva una',
+}
 
 
 def is_origin(x, y):
@@ -153,6 +161,7 @@ def _tick(player):
     para que la respuesta no enseñe una obra que ya no existe.
     """
     now = timezone.now()
+    _finish_explorations(player, now)
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
     _advance_planet(player, now)
@@ -170,6 +179,15 @@ def _tick(player):
     player.save()
     return now, parcels, soldiers
 
+
+
+def _finish_explorations(player, now):
+    """Dar por reconocidas las celdas cuyo explorador ya ha vuelto."""
+    for trip in player.exploraciones.filter(
+            returned_at__isnull=True, ready_at__lte=now).select_related('parcel'):
+        Parcel.objects.filter(pk=trip.parcel_id).update(reconocida=True)
+        trip.returned_at = trip.ready_at
+        trip.save(update_fields=['returned_at'])
 
 
 def _advance_planet(player, now):
@@ -803,6 +821,12 @@ def get_config(request):
         },
         'resources': [{'key': r.value, 'label': r.label} for r in Resource],
         'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
+        # Lo que tarda el explorador, para decirlo antes de mandarlo. Ver `motor.niebla`.
+        'scout': {
+            'seconds_per_cell': settings.GAME_SCOUT_SECONDS_PER_CELL,
+            'min_seconds': settings.GAME_SCOUT_MIN_SECONDS,
+            'max_seconds': settings.GAME_SCOUT_MAX_SECONDS,
+        },
         'market': {
             'stipend_rate': str(settings.GAME_STIPEND_RATE),
             'stipend_cap': str(settings.GAME_STIPEND_CAP),
@@ -1117,6 +1141,57 @@ def get_briefing(request):
 def _operation_at(player, x, y):
     return player.operations.filter(
         outcome=Operation.ACTIVE, parcel__x=x, parcel__y=y).select_related('parcel').first()
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def scout_parcel(request):
+    """Mandar un explorador a reconocer una celda en la niebla. Ver `motor.niebla.reconocer`.
+
+    Se resuelve solo al volver: el primer `_tick` después de la hora la da por reconocida.
+    """
+    x, y, error = _target_coords(request)
+    if error:
+        return Response({'error': error}, status=400)
+
+    player = _player_for_update(request.user)
+    now, active, soldiers = _tick(player)
+    if not player.con_niebla:
+        return Response({'error': SCOUT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
+
+    result = niebla.reconocer(
+        x, y,
+        reconocidas=player.reconocidas(),
+        en_camino=set(player.exploraciones.filter(returned_at__isnull=True)
+                      .values_list('parcel__x', 'parcel__y')),
+        colonia=player.cells_held(),
+        maquinas=soldiers,
+        now=now,
+        ajustes=settings,
+    )
+    if isinstance(result, niebla.Rechazo):
+        return Response({'error': SCOUT_REFUSED[result.motivo]}, status=400)
+
+    _cell(player, x, y)
+    Exploracion.objects.create(
+        player=player, parcel=Parcel.objects.get(game=player, x=x, y=y), soldier=result.maquina,
+        started_at=now, ready_at=result.vuelve_en)
+    return Response({'player': serialize_player(player, active)}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def scouts_seen(request):
+    """Dar por vistas las vueltas de explorador que se le han contado al jugador."""
+    ids = request.data.get('ids')
+    if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+        return Response({'error': 'Faltan las exploraciones'}, status=400)
+    player = _player_for_update(request.user)
+    _, active, _ = _tick(player)
+    player.exploraciones.filter(pk__in=ids, returned_at__isnull=False).update(seen=True)
+    return Response({'player': serialize_player(player, active)})
 
 
 def _operation_payload(player, operation, parcels=None):
@@ -2344,6 +2419,11 @@ def skip_clock(request):
     for parcel in Parcel.objects.filter(game=player, owner__isnull=True,
                                         defence_at__isnull=False):
         Parcel.objects.filter(pk=parcel.pk).update(defence_at=parcel.defence_at - jump)
+
+    # Los exploradores que están fuera.
+    for trip in player.exploraciones.filter(returned_at__isnull=True):
+        Exploracion.objects.filter(pk=trip.pk).update(
+            started_at=trip.started_at - jump, ready_at=trip.ready_at - jump)
 
     # Las brigadas, que son las que el jugador está mirando cuando pulsa esto.
     for operation in Operation.objects.filter(player=player, outcome=Operation.ACTIVE):

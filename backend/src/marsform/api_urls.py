@@ -12,6 +12,9 @@ urlpatterns = [
     path('blueprints/ladders/', views.list_ladders, name='ladders'),
     path('soldiers/', views.list_soldier_types, name='soldier-types'),
     path('parcels/briefing/', views.get_briefing, name='briefing'),
+    # El explorador, que reconoce una celda en la niebla, y el aviso de que ha vuelto.
+    path('parcels/scout/', views.scout_parcel, name='scout'),
+    path('parcels/scout/seen/', views.scouts_seen, name='scouts-seen'),
     # ── las obras de conquista ────────────────────────────────────────────────
     path('operations/start/', views.start_operation, name='operation-start'),
     path('operations/assign/', views.assign_machine, name='operation-assign'),

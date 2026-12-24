@@ -580,12 +580,15 @@ GAME_WORLD_RADIUS = int(os.environ.get('GAME_WORLD_RADIUS', '20'))
 GAME_ORIGIN = (0, 0)
 GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 
-# **La niebla** (`docs/diseno.md` §13). Apagada hasta que haya explorador: sin él, una partida con
-# niebla no puede pasar de las celdas que ve al empezar. Solo vale para las partidas que se empiecen
-# con ella encendida (ver `Player.con_niebla`).
-GAME_NIEBLA = os.environ.get('GAME_NIEBLA') == '1'
+# **La niebla** (`docs/diseno.md` §13). Solo vale para las partidas que se empiecen con ella
+# encendida (ver `Player.con_niebla`). `GAME_NIEBLA=0` la apaga.
+GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
 # Al empezar se ven la muralla y las celdas a esta distancia de ella (decisión #78).
 GAME_NIEBLA_VECINAS = 1
+# Lo que tarda el explorador: una hora por celda de distancia a la muralla, de 1 a 4 (decisión #78).
+GAME_SCOUT_SECONDS_PER_CELL = int(os.environ.get('GAME_SCOUT_SECONDS_PER_CELL', str(3600)))
+GAME_SCOUT_MIN_SECONDS = int(os.environ.get('GAME_SCOUT_MIN_SECONDS', str(1 * 3600)))
+GAME_SCOUT_MAX_SECONDS = int(os.environ.get('GAME_SCOUT_MAX_SECONDS', str(4 * 3600)))
 
 # ── los cofres ───────────────────────────────────────────────────────────────
 #

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
 import { cacheKey, cellRing, hasChest, inWorld } from '../game/terrain'
+import { inFog, knownCells } from '../game/scouting'
 import Glyph from './Glyph'
 import { useEscape } from '../hooks/useEscape'
 
@@ -90,10 +91,11 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
 
     // Los premios, debajo de todo lo tuyo: son suelo libre con algo dentro.
     const seed = player?.map_seed
+    const known = knownCells(player)
     ctx.fillStyle = PRIZE
     for (let x = -radius; x <= radius; x++) {
       for (let y = -radius; y <= radius; y++) {
-        if (!inWorld(x, y, config, config?.origin)) continue
+        if (!inWorld(x, y, config, config?.origin) || inFog(known, x, y)) continue
         // Los hallazgos, un punto más grande: son los que valen la pena de verdad.
         const big = cacheKey(x, y, config, seed) != null
         if (!big && !hasChest(x, y, config, seed)) continue

@@ -7,7 +7,7 @@ import DebugReset from '../components/DebugReset'
 import DebugSkip from '../components/DebugSkip'
 import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
-import { useNews } from '../components/News'
+import { useColonyNews, useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
 import MapCanvas from '../components/MapCanvas'
@@ -28,6 +28,7 @@ import DebugStock from '../components/DebugStock'
 import { liveLeft } from '../game/clock'
 import { livePending, liveStipend } from '../game/economy'
 import { cellLocked } from '../game/locks'
+import { inFog, knownCells } from '../game/scouting'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
   TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, suggestedCell, tutorialStep,
@@ -179,6 +180,7 @@ export default function GamePage() {
     parcels.forEach((parcel) => {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
+    ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
     if (due.length === 0) return undefined
     const next = Math.max(1, Math.min(...due) + 0.5)
     const timer = setTimeout(() => {
@@ -228,6 +230,45 @@ export default function GamePage() {
 
   const selectedKey = selected ? `${selected.x},${selected.y}` : null
   const selectedParcel = selectedKey ? parcels.get(selectedKey) : null
+  const known = knownCells(player)
+  const selectedInFog = !!selected && inFog(known, selected.x, selected.y)
+
+  // Si el explorador vuelve con su celda abierta, la ventana pasa a necesitar el informe.
+  const wasInFog = useRef(null)
+  useEffect(() => {
+    if (wasInFog.current === selectedKey && !selectedInFog && selected) {
+      loadBriefing(selected.x, selected.y)
+    }
+    wasInFog.current = selectedInFog ? selectedKey : null
+  }, [selectedKey, selectedInFog, loadBriefing])
+
+  // Las vueltas de explorador, a «Mientras no estabas».
+  const reportColonyNews = useColonyNews()
+  const dismissed = useRef(new Set())
+  const returns = player?.niebla?.vueltas
+  useEffect(() => {
+    const fresh = (returns ?? []).filter((one) => !dismissed.current.has(one.id))
+    if (fresh.length === 0) return
+    const ids = fresh.map((one) => one.id)
+    reportColonyNews({
+      entries: fresh.map((one) => ({
+        fecha: one.fecha,
+        titulo: `El explorador ha vuelto de (${one.x}, ${one.y})`,
+        texto: 'La celda está reconocida: ya se puede conquistar en cuanto toque la muralla.'
+          + (one.yacimiento
+            ? ` Tiene un yacimiento de ${resourceMeta(one.yacimiento).label.toLowerCase()}.`
+            : ''),
+      })),
+      onSeen: () => {
+        ids.forEach((id) => dismissed.current.add(id))
+        api.post('/marsform/parcels/scout/seen/', { ids })
+          .then((res) => syncPlayer(res.data.player))
+          .catch(() => {})
+      },
+    })
+  }, [returns, reportColonyNews, syncPlayer])
+  // Al salir del mapa, lo que no se haya dado por visto vuelve a salir al entrar.
+  useEffect(() => () => reportColonyNews(null), [reportColonyNews])
 
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
@@ -284,8 +325,8 @@ export default function GamePage() {
    * cinco.
    */
   const trades = new Set((player?.soldiers ?? []).map((soldier) => soldier.role))
-  const spot = suggestedCell(parcels, player, config,
-    (x, y) => cellLocked(x, y, config, player?.map_seed, trades))
+  const spot = suggestedCell(parcels, player, config, (x, y) => (
+    inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades)))
   const step = tutorialStep({
     player,
     config,
@@ -587,7 +628,7 @@ export default function GamePage() {
   /** Marcar o desmarcar una celda de la cola. Solo suelo libre: lo demás no se abre. */
   const toggleMark = (x, y) => {
     const parcel = parcels.get(`${x},${y}`)
-    if (parcel?.owner || (origin.x === x && origin.y === y)) return
+    if (parcel?.owner || inFog(known, x, y) || (origin.x === x && origin.y === y)) return
     setMarks((prev) => (prev.some((cell) => cell.x === x && cell.y === y)
       ? prev.filter((cell) => cell.x !== x || cell.y !== y)
       : [...prev, { x, y }]))
@@ -689,6 +730,11 @@ export default function GamePage() {
     }
   }
 
+  /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
+  const handleScout = (cell) => workAction(
+    () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
+  )
+
   /** Ir con todo: llenar la obra con cada plaza libre que le sirva. Ver `views.crew_operation`. */
   const handleCrew = (cell) => workAction(
     () => api.post('/marsform/operations/crew/', { x: cell.x, y: cell.y }),
@@ -759,7 +805,7 @@ export default function GamePage() {
     const action = cellAction(parcel, { username: player.username, origin, x, y })
 
     setBriefing(null)
-    if (action === CELL.FREE) loadBriefing(x, y)
+    if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
 
     /*
      * **Y la celda abre lo que hace falta**, que ahora son dos superficies distintas.
@@ -971,6 +1017,7 @@ export default function GamePage() {
             busy={busy}
             briefing={briefing}
             onOpenWork={handleOpenWork}
+            onScout={handleScout}
             onAssign={handleAssign}
             onCrew={handleCrew}
             onAbandonWork={handleAbandonWork}
