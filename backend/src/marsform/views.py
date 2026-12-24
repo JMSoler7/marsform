@@ -18,6 +18,7 @@ from . import bichos
 from . import operations as works_engine
 from . import support
 from . import terrain
+from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
@@ -405,6 +406,20 @@ def get_overview(request):
         'owned': len(cells),
         'total': (2 * settings.GAME_WORLD_RADIUS + 1) ** 2,
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def get_planet(request):
+    """**La partida como la pinta el visor 3D.** Ver `visor.leer` y `docs/planeta-api.md`.
+
+    No admite ninguna acción. Pone la colonia al día, como las demás lecturas, para que el 3D no
+    enseñe obras que ya han terminado.
+    """
+    player = _player_for_update(request.user)
+    _, parcels, soldiers = _tick(player)
+    return Response(visor.leer(player, parcels, soldiers))
 
 
 @api_view(['GET'])
