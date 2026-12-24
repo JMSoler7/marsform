@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Terraformación (2): el calefactor, el extractor de gas y el panel del planeta",
+    "texto": "Ya puedes construir calefactores y extractores de gas para calentar Marte y darle presión, y un panel nuevo te dice cuánto falta para que haya agua líquida.",
+    "pr": 56,
+    "issue": 50
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Terraformación (1): los cuatro parámetros de Marte en el motor y en la partida",
     "texto": "Cada partida guarda ya la temperatura, la presión, el oxígeno y el agua de su Marte, aunque todavía ningún edificio los cambia.",
     "pr": 52,
