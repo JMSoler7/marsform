@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "La ✕ del tutorial no lo cierra hasta recargar la página",
+    "texto": "La ✕ del tutorial ahora lo cierra al momento, sin tener que recargar la página.",
+    "pr": 99,
+    "issue": 72
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "El simulador (4): la curva de las reservas y los almacenes llenos",
     "texto": "El simulador de partidas ahora mide cuánto hielo, metales y minerales se acumulan y cuándo se llenan los almacenes.",
     "pr": 98,
