@@ -111,14 +111,16 @@ def _per_coin(saved, cost):
     return (Decimal(saved) * COIN_STEP / Decimal(cost)).quantize(Decimal('0.1'))
 
 
-def _buy(cost, saved, base, extra=None):
+def _buy(price, saved, base, extra=None):
     """Una compra, como la lee la pantalla: lo que cuesta, lo que ahorra y en qué unidades."""
     return {
         **(extra or {}),
-        'cost': str(cost),
+        # `cost` son las monedas, que es con lo que se compara; `price`, el precio entero.
+        'cost': str(price['money']),
+        'price': {key: str(amount) for key, amount in price.items()},
         'saves': saved,
         'saves_share': round(saved / base, 4) if base else 0.0,
-        'per_coin': str(_per_coin(saved, cost) or 0),
+        'per_coin': str(_per_coin(saved, price['money']) or 0),
     }
 
 
@@ -161,13 +163,13 @@ def _next_garage(player, parcel):
     mine = list(Parcel.objects.filter(
         attached_to=parcel, blueprint__key=support.GARAGE, level__gte=1).order_by('level'))
     if len(mine) < 8:
-        return {'kind': 'nueva', 'cost': str(garage.cost_at(0)['money'])}
+        return {'kind': 'nueva', 'price': garage.cost_at(0)}
     lowest = mine[0]
     if lowest.level >= garage.max_level:
         return None
     return {
         'kind': 'ampliar',
-        'cost': str(garage.cost_at(lowest.level)['money']),
+        'price': garage.cost_at(lowest.level),
         'at': {'x': lowest.x, 'y': lowest.y},
         'level': lowest.level + 1,
     }
@@ -219,15 +221,15 @@ def report(player, soldiers, cell, ring):
             # **Una plaza más**: lo que cuesta y lo que ahorra, preguntado a la obra.
             garage = _next_garage(player, soldier.parcel)
             if garage is not None:
-                cost = garage.pop('cost')
+                price = garage.pop('price')
                 row['garage'] = _buy(
-                    cost, _saving(cell, base, _roles(soldiers, extra_role=role), guarded),
+                    price, _saving(cell, base, _roles(soldiers, extra_role=role), guarded),
                     base, garage)
             # **Una serie más**: lo mismo con el taller.
             shop = soldier.parcel
             if shop.blueprint_id and shop.level < shop.blueprint.max_level:
                 row['level_up'] = _buy(
-                    shop.blueprint.cost_at(shop.level).get('money'),
+                    shop.blueprint.cost_at(shop.level),
                     _saving(cell, base, _roles(soldiers, extra_role=role, extra_level=1), guarded),
                     base, {'level': shop.level + 1},
                 )
@@ -280,6 +282,7 @@ def _best(trades):
         'phase_name': row['phase_name'],
         'share': row['share'],
         'cost': row[key]['cost'],
+        'price': row[key]['price'],
         'saves': row[key]['saves'],
         'saves_share': row[key]['saves_share'],
         'level': row[key].get('level'),

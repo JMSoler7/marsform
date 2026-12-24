@@ -3668,7 +3668,9 @@ class GarageTests(ColonyTests):
         super().setUp()
         self.player.money = Decimal('500000')
         self.player.save()
-        # Caudal y dinero de sobra: aquí no se prueba la economía, se prueba de quién es la cochera.
+        self.player.earn('metales', Decimal('5000'))
+        # Caudal, dinero y reservas de sobra: aquí no se prueba la economía, se prueba de quién es la
+        # cochera.
         power = self.grant_power()
         power.enable()
         self.addCleanup(power.disable)
@@ -4574,6 +4576,7 @@ class ProducerLadderTests(ColonyTests):
         self.grant_economy()
         self.player.money = Decimal('5000000')
         self.player.save()
+        self.player.earn('minerales', Decimal('5000'))
 
     def producer(self, key='solar'):
         """Un productor recién levantado, listo para subir."""

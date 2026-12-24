@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import construccion, economia, obra, planeta, planos, talleres, toma
+from .motor import construccion, economia, obra, planeta, planos, reservas, talleres, toma
 from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
@@ -166,25 +166,50 @@ class Player(models.Model):
         """Lo que hay en el monedero de este recurso. Cero en todo lo que no sea dinero."""
         return self.money if resource == Resource.MONEY else ZERO
 
-    def can_afford(self, cost):
-        """Si se puede pagar este precio. **Los precios son solo dinero.**
+    def reserves(self):
+        """Lo que hay de cada reserva, por clase. Ver `motor.reservas`."""
+        world = Planeta.de(self)
+        return {clase: getattr(world, clase) for clase in reservas.CLASES}
 
-        Un precio en agua no tendría sentido en el modelo nuevo: el agua no se guarda, se produce y
-        se consume, así que no hay un montón del que restar. Lo que un edificio pide de agua es un
-        caudal, y eso se comprueba en `can_support`, no aquí.
+    def can_afford(self, cost):
+        """Si se puede pagar este precio: **monedas y reservas**.
+
+        Energía y componentes no entran: no se guardan, así que lo que un edificio pide de ellos es
+        un caudal, y eso se comprueba en `can_support`.
         """
-        return self.money >= Decimal(cost.get(Resource.MONEY, 0))
+        if self.money < Decimal(cost.get(Resource.MONEY, 0)):
+            return False
+        if not any(clase in cost for clase in reservas.CLASES):
+            return True
+        return not construccion.reservas_que_faltan(cost, self.reserves())
 
     def spend(self, cost):
+        """Cobrar un precio. Las monedas quedan en memoria; las reservas se guardan ya."""
         self.money = (self.money - Decimal(cost.get(Resource.MONEY, 0))).quantize(
             CENTS, rounding=ROUND_DOWN)
+        self._move_reserves({
+            clase: -Decimal(cost[clase]) for clase in reservas.CLASES if clase in cost})
 
     def earn(self, resource, amount):
+        """Ingresar monedas o reservas. De lo demás no se guarda nada.
+
+        Las reservas pueden pasar del techo: lo que se devuelve al cancelar vuelve entero.
+        """
+        if resource in reservas.CLASES:
+            self._move_reserves({resource: Decimal(amount)})
         if resource != Resource.MONEY:
             return
         # Match the column's precision so the API answers with the stored balance,
         # rounding down so production is never over-credited.
         self.money = (self.money + amount).quantize(CENTS, rounding=ROUND_DOWN)
+
+    def _move_reserves(self, amounts):
+        if not amounts:
+            return
+        world = Planeta.de(self)
+        for clase, amount in amounts.items():
+            setattr(world, clase, getattr(world, clase) + amount)
+        world.save(update_fields=list(amounts))
 
     def claim_stipend(self):
         """Move the origin's accrued stipend into the wallet, returning the amount."""

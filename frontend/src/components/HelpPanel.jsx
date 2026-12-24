@@ -50,7 +50,7 @@ const DESCRIPTIONS = {
   optics: 'las pide el Zumbador, y las da el taller óptico',
   fluid: 'la pide el Rodillo, y la da la planta hidráulica',
   rivets: 'los pide la Remachadora, y los da la forja de remaches',
-  money: 'lo único que se guarda: paga edificios y niveles de taller',
+  money: 'se guardan: pagan edificios y niveles, que a veces piden además reservas',
 }
 
 export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {

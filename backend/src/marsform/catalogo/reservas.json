@@ -1,4 +1,5 @@
 {
   "unidad": "t",
-  "techo_base": "200"
+  "techo_base": "200",
+  "precios_desde_nivel": 6
 }

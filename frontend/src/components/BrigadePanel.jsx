@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 import api from '../api/client'
 import Glyph from './Glyph'
-import ResourceIcon from './ResourceIcon'
+import AmountTags from './AmountTags'
 import { formatLeft } from '../game/clock'
-import { formatAmount } from '../game/resources'
 
 /**
  * **El cuello de botella de la brigada**: qué oficio se come tu obra y qué compra vale la pena.
@@ -74,8 +73,7 @@ export default function BrigadePanel() {
           {': '}
           <span className="advice-gain">−{Math.round(best.saves_share * 100)} % de cada obra</span>
           {' por '}
-          <ResourceIcon resource="money" size={13} />
-          {formatAmount(best.cost)}
+          <AmountTags amounts={best.price} />
         </p>
       ) : (
         <p className="note">
@@ -135,7 +133,7 @@ export default function BrigadePanel() {
                     <>
                       {buy.label}
                       <span className="brigade-cost">
-                        {formatAmount(buy.cost)} · −{Math.round(buy.saves_share * 100)} %
+                        <AmountTags amounts={buy.price} /> · −{Math.round(buy.saves_share * 100)} %
                       </span>
                     </>
                   ) : '—'}

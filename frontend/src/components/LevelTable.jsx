@@ -1,5 +1,5 @@
 import ResourceIcon from './ResourceIcon'
-import { formatAmount, perHour, resourceMeta } from '../game/resources'
+import { formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 import { workYield } from '../game/operations'
 
 /**
@@ -68,6 +68,7 @@ export default function LevelTable({
 
   const meta = isPost ? null : resourceMeta(resource)
   const money = resourceMeta('money')
+  const lacks = (key, amount) => Number(wallet?.[key] ?? 0) < Number(amount)
   /*
    * **En un taller, la columna es lo que rinde su máquina por segundo**, que es la cifra que la
    * tarjeta de encima enseña y sale de la misma función (`workYield`).
@@ -94,7 +95,8 @@ export default function LevelTable({
             const cost = Number(row.cost?.money ?? 0)
             const next = row.level === level + 1
             const now = row.level === level
-            const short = next && Number(wallet?.money ?? 0) < cost
+            const short = next && lacks('money', cost)
+            const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
             return (
               <tr
                 key={row.level}
@@ -113,6 +115,19 @@ export default function LevelTable({
                   style={next && !short ? { color: money.color } : undefined}
                 >
                   {formatAmount(cost)}
+                  {reserves.map(([key, amount]) => (
+                    <span
+                      key={key}
+                      className={`tag${next && lacks(key, amount) ? ' is-short' : ''}`}
+                      style={{ '--res': resourceMeta(key).color, marginLeft: 6 }}
+                      title={next && lacks(key, amount)
+                        ? `Te faltan: ${missingText({ [key]: amount }, wallet)}`
+                        : resourceMeta(key).label}
+                    >
+                      <ResourceIcon resource={key} size={11} />
+                      {formatAmount(amount)}
+                    </span>
+                  ))}
                 </td>
                 <td
                   className="ladder-out"

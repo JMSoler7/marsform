@@ -1,3 +1,4 @@
+import math
 import uuid
 from collections import Counter
 from datetime import timedelta
@@ -860,6 +861,14 @@ def _already_has(player, blueprint):
         player.parcels.filter(blueprint=blueprint).select_related('blueprint'), blueprint)
 
 
+def _no_reserves(missing):
+    """El aviso de qué reserva falta y cuánta, redondeada hacia arriba."""
+    names = {clase['key']: clase['name'].lower() for clase in terrain.YACIMIENTOS['clases']}
+    unit = reservas.CATALOGO['unidad']
+    return 'Te faltan ' + ' y '.join(
+        f'{math.ceil(amount)} {unit} de {names[key]}' for key, amount in missing.items())
+
+
 def _no_capacity(missing):
     """El aviso de que no hay caudal, en las unidades en las que el jugador lo ve.
 
@@ -878,6 +887,8 @@ def _construction_refused(rejected):
     """La respuesta a un `construccion.Rechazo`."""
     if rejected.motivo == construccion.SIN_CAUDAL:
         message = _no_capacity(rejected.faltas)
+    elif rejected.motivo == construccion.SIN_RESERVAS:
+        message = _no_reserves(rejected.faltas)
     else:
         message = {
             construccion.YA_CONSTRUIDA: 'Esta parcela ya tiene una construcción',
@@ -1697,7 +1708,7 @@ def build_on_parcel(request):
             return Response({'error': str(bad)}, status=400)
 
     price = construccion.precio_de_levantar(
-        blueprint, monedas=player.money, margen=player.headroom())
+        blueprint, monedas=player.money, margen=player.headroom(), existencias=player.reserves())
     if isinstance(price, construccion.Rechazo):
         return _construction_refused(price)
 
@@ -1794,9 +1805,9 @@ def aim_battery(request):
 def cancel_work(request):
     """Parar una obra y recuperar lo pagado.
 
-    **Devuelve el dinero entero**, y no es generosidad: no hay nada que ganar empezando una obra y
-    cancelándola, así que cobrar por ello sería cobrar por un error de clic. Lo que sí se pierde es
-    el tiempo que llevaba, que es el coste de verdad.
+    **Devuelve entero lo pagado, monedas y reservas**, y no es generosidad: no hay nada que ganar
+    empezando una obra y cancelándola, así que cobrar por ello sería cobrar por un error de clic. Lo
+    que sí se pierde es el tiempo que llevaba, que es el coste de verdad.
 
     Cancelar una obra de nivel deja el edificio como estaba, funcionando al nivel que tenía.
     """
@@ -2088,7 +2099,8 @@ def upgrade_parcel(request):
     # Harvest first: what the building already made can help pay for its own upgrade.
     collected = parcel.collect(player)
 
-    price = construccion.precio_de_subir(parcel, monedas=player.money, margen=player.headroom())
+    price = construccion.precio_de_subir(
+        parcel, monedas=player.money, margen=player.headroom(), existencias=player.reserves())
     if isinstance(price, construccion.Rechazo):
         return _construction_refused(price)
 

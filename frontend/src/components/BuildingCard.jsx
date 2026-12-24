@@ -2,7 +2,7 @@ import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
-import { canAfford, formatAmount, perHour, resourceMeta } from '../game/resources'
+import { canAfford, formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 import { formatLeft } from '../game/clock'
 
 /**
@@ -75,7 +75,7 @@ export default function BuildingCard({
           + Object.entries(blueprint.build_cost ?? {})
             .map(([key, amount]) => `${formatAmount(amount)} de ${resourceMeta(key).label
               .toLowerCase()}`).join(' y ')
-          + '.'
+          + `. Te faltan: ${missingText(blueprint.build_cost, wallet)}.`
           : !free
             ? 'Todas tus cuadrillas están ocupadas. Espera a que acabe la obra que tienes en '
               + 'marcha, acelérala con dinero o cancélala — y una grúa te da otra cuadrilla.'
@@ -98,7 +98,8 @@ export default function BuildingCard({
     taken ? 'Ya tienes uno, y la colonia solo puede tener uno.' : null,
     free ? null : 'Todas tus cuadrillas están ocupadas.',
     target
-      ? (affordable ? 'Pulsa para construirlo en la parcela seleccionada.' : 'No te llega.')
+      ? (affordable ? 'Pulsa para construirlo en la parcela seleccionada.'
+        : `Te faltan: ${missingText(blueprint.build_cost, wallet)}.`)
       : 'Arrástralo sobre una parcela tuya vacía.',
     armed
       ? 'La tienes en la mano: pulsa en el mapa para plantar otro. Escape la suelta.'

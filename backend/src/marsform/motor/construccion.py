@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from .. import operations, support, terrain
 from . import economia, planos
+from .reservas import CLASES
 
 ZERO = Decimal('0')
 WHOLE = Decimal('1')
@@ -48,6 +49,7 @@ RETIRADO = 'retirado'
 SIN_CONSTRUCCION = 'sin_construccion'
 NIVEL_MAXIMO = 'nivel_maximo'
 SIN_DINERO = 'sin_dinero'
+SIN_RESERVAS = 'sin_reservas'
 SIN_CAUDAL = 'sin_caudal'
 SIN_OBRA = 'sin_obra'
 SIN_YACIMIENTO = 'sin_yacimiento'
@@ -57,7 +59,7 @@ class Rechazo(NamedTuple):
     """Por qué no."""
 
     motivo: str
-    # Lo que falta de cada recurso, por segundo. Solo con `SIN_CAUDAL`.
+    # Lo que falta de cada recurso: por segundo con `SIN_CAUDAL`, en cantidad con `SIN_RESERVAS`.
     faltas: dict = None
 
 
@@ -198,25 +200,38 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
     return None
 
 
-def _precio(coste, *, monedas, margen, consumo, aporte):
-    """El precio, si hay dinero y la colonia puede sostener lo que la obra añade."""
+def reservas_que_faltan(coste, existencias):
+    """Cuánto falta de cada reserva para pagar `coste`. Vacío si alcanza."""
+    faltas = {}
+    for clase in CLASES:
+        falta = Decimal(coste.get(clase, 0)) - Decimal((existencias or {}).get(clase, 0))
+        if falta > ZERO:
+            faltas[clase] = falta
+    return faltas
+
+
+def _precio(coste, *, monedas, existencias, margen, consumo, aporte):
+    """El precio, si hay con qué pagarlo y la colonia puede sostener lo que la obra añade."""
     if monedas < Decimal(coste.get(economia.MONEY, 0)):
         return Rechazo(SIN_DINERO)
+    if faltan := reservas_que_faltan(coste, existencias):
+        return Rechazo(SIN_RESERVAS, faltan)
     puede, faltas = economia.can_support(margen, consumo, credit=aporte)
     if not puede:
         return Rechazo(SIN_CAUDAL, faltas)
     return Precio(coste)
 
 
-def precio_de_levantar(plano, *, monedas, margen):
-    """Devuelve un `Precio` o un `Rechazo`. `margen` es lo que da `economia.headroom`.
+def precio_de_levantar(plano, *, monedas, margen, existencias=None):
+    """Devuelve un `Precio` o un `Rechazo`. `margen` es lo que da `economia.headroom`, y
+    `existencias`, lo que hay de cada reserva.
 
     **Energía y componentes no se pagan: se sostienen.** Un edificio que consumiría más de lo que
     la colonia produce no se levanta. Se cuenta también lo que **aporta**: un pozo bebe luz y da
     agua, así que preguntar solo por el consumo diría que no cabe cuando sí cabe.
     """
     return _precio(
-        plano.cost_at(0), monedas=monedas, margen=margen,
+        plano.cost_at(0), monedas=monedas, existencias=existencias, margen=margen,
         consumo=plano.upkeep_at(1),
         aporte={plano.produces: plano.rate_at(1)} if plano.produces else None,
     )
@@ -235,7 +250,7 @@ def puede_subir(parcela, *, activas, obras, instantanea=False):
     return None
 
 
-def precio_de_subir(parcela, *, monedas, margen):
+def precio_de_subir(parcela, *, monedas, margen, existencias=None):
     """Devuelve un `Precio` o un `Rechazo`.
 
     Lo que pasa por el caudal es la **diferencia** entre niveles, porque el consumo de ahora ya
@@ -252,7 +267,8 @@ def precio_de_subir(parcela, *, monedas, margen):
         if plano.produces else None
     )
     return _precio(
-        plano.cost_at(nivel), monedas=monedas, margen=margen, consumo=consumo, aporte=aporte)
+        plano.cost_at(nivel), monedas=monedas, existencias=existencias, margen=margen,
+        consumo=consumo, aporte=aporte)
 
 
 def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantanea=False, ajustes):
