@@ -9,6 +9,7 @@ import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
+import SituationColumn from '../components/SituationColumn'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
@@ -54,6 +55,8 @@ export default function GamePage() {
   // En el móvil la consola tapa el mapa entero, así que allí se empieza con ella plegada.
   const narrow = useNarrow()
   const [dockOpen, setDockOpen] = useState(() => !narrow)
+  // La columna de situación solo se pliega en estrecho, y allí empieza plegada por lo mismo.
+  const [situationOpen, setSituationOpen] = useState(false)
   /*
    * **La ficha que se queda en la mano.**
    *
@@ -303,12 +306,13 @@ export default function GamePage() {
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const teach = (value) => { remember(value); setTaught(value) }
   /*
-   * Y en estrecho, **un paso que señala el mapa lo despeja**: la consola y la ventana de la celda
-   * lo tapan, y la máscara no deja cerrarlas a mano.
+   * Y en estrecho, **un paso que señala el mapa lo despeja**: la consola, la ventana de la celda y la
+   * columna de situación lo tapan, y la máscara no deja cerrarlas a mano.
    */
   useEffect(() => {
     if (!narrow || step?.target !== 'map') return
     setDockOpen(false)
+    setSituationOpen(false)
     setSelected(null)
   }, [narrow, step?.key, step?.target, selectedKey])
   /*
@@ -936,14 +940,23 @@ export default function GamePage() {
       />
 
       <div className="hud-layer">
-        {/* La fila de recursos, **con los pozos encendibles**: pulsar uno señala en el mapa
-            quién lo produce. Ver `MapCanvas` y `overlay.spotlightRing`. */}
-        <ResourceBar
-          player={player}
-          config={config}
-          spotlight={spotlight}
-          onSpotlight={setSpotlight}
-        />
+        {/* La fila de recursos, **con los pozos encendibles** (pulsar uno señala en el mapa quién lo
+            produce, ver `MapCanvas` y `overlay.spotlightRing`), y debajo la columna de situación. Van
+            antes que la ventana y la consola para quedar por debajo de ellas. */}
+        <div className="hud-left">
+          <ResourceBar
+            player={player}
+            config={config}
+            spotlight={spotlight}
+            onSpotlight={setSpotlight}
+          />
+          <SituationColumn
+            player={player}
+            narrow={narrow}
+            open={situationOpen}
+            onToggle={() => setSituationOpen((open) => !open)}
+          />
+        </div>
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
             la capa del HUD, con la consola, porque las dos comparten la columna de la derecha y una
             se aparta de la otra con `--dock-w`. Ver `ParcelPopup`. */}

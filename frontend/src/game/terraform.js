@@ -9,11 +9,19 @@
  * Las cinco etapas son 0 regolito crudo, 1 explanada, 2 suelo húmedo, 3 líquenes y
  * 4 verde con agua.
  *
+ * Y por encima de todo está **el planeta**, que pone el tope (`planet.tope_de_etapa`): sin agua
+ * líquida no hay celda que pase de explanada, por mucha ciudad que la rodee.
+ *
  * El servidor tiene una gemela para el visor 3D, `motor/terraformacion.py`: si cambia una, cambia
  * la otra.
  */
 
 import { cellKey } from './city'
+
+/** El nombre de cada etapa, por su número. */
+export const STAGE_NAMES = [
+  'regolito', 'explanada', 'suelo húmedo', 'líquenes', 'verde con agua',
+]
 
 /** Vecinos propios de una celda, diagonales incluidas. Máximo 8. */
 function ownedNeighbours(owned, x, y) {
@@ -27,7 +35,7 @@ function ownedNeighbours(owned, x, y) {
 }
 
 /**
- * La etapa de una celda conquistada.
+ * La etapa de una celda conquistada, como mucho `cap`.
  *
  * La progresión que se busca es: tomarla nivela el suelo, construir lo humedece, subir de
  * nivel lo llena de líquenes, y estar rodeada de ciudad lo pone verde. Así el interior de
@@ -38,14 +46,14 @@ function ownedNeighbours(owned, x, y) {
  * convertidos en caudal eso dejó de existir: un edificio que no se puede sostener no se puede
  * construir, así que estar parado ya no es un estado alcanzable.
  */
-export function terraformStage(parcel, owned, x, y) {
+export function terraformStage(parcel, owned, x, y, cap) {
   if (!parcel?.owner) return 0
 
   let stage = 1
   if (parcel.level >= 1) stage = 2
   if (parcel.level >= 3) stage = 3
   if (ownedNeighbours(owned, x, y) >= 5) stage += 1
-  return Math.max(0, Math.min(4, stage))
+  return Math.max(0, Math.min(4, cap, stage))
 }
 
 /**
@@ -53,7 +61,7 @@ export function terraformStage(parcel, owned, x, y) {
  *
  * Fija y a media escala: es terreno neutral que nadie posee ni mejora, pero está dentro de
  * la ciudad, así que dejarlo como regolito crudo abriría un agujero naranja en el centro
- * del verde.
+ * del verde. El tope del planeta también vale para él.
  */
 export const ORIGIN_STAGE = 3
 

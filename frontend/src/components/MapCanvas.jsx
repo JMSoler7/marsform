@@ -597,16 +597,18 @@ export default function MapCanvas({
     // matas - pero el suelo es continuo, porque un mosaico de parcelas verdes era exactamente la
     // cuadrícula que la ley II le prohíbe al paisaje de fuera. Ver `paintColonyGround`.
     const stages = new Map()
+    // El planeta pone el tope de las etapas. Sin noticia suya, nada pasa de explanada.
+    const cap = s.player?.planeta?.tope_de_etapa ?? 1
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const key = cellKey(x, y)
         if (s.isOrigin(x, y)) {
-          if (s.mine?.keys.has(key)) stages.set(key, ORIGIN_STAGE)
+          if (s.mine?.keys.has(key)) stages.set(key, Math.min(ORIGIN_STAGE, cap))
           continue
         }
         const parcel = s.parcels.get(key)
         if (!parcel?.owner || !s.isVisible(x, y)) continue
-        const stage = terraformStage(parcel, s.owned, x, y)
+        const stage = terraformStage(parcel, s.owned, x, y, cap)
         if (stage > 0) stages.set(key, stage)
       }
     }

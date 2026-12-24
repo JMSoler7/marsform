@@ -30,6 +30,7 @@ def leer(partida, parcelas_activas, automatas):
     obras = list(
         Operation.objects.filter(player=partida, outcome=Operation.ACTIVE).select_related('parcel'))
     mundo = Planeta.de(partida)
+    cruzados = planeta.cruzados(mundo)
     return {
         'radio': settings.GAME_WORLD_RADIUS,
         'marte': {
@@ -37,18 +38,18 @@ def leer(partida, parcelas_activas, automatas):
             key: str(getattr(mundo, key).quantize(Decimal('0.0001'), rounding=ROUND_FLOOR))
             for key in planeta.PARAMETROS
         },
-        'umbrales': [umbral['key'] for umbral in planeta.cruzados(mundo)],
+        'umbrales': [umbral['key'] for umbral in cruzados],
         # Lo que pide cada umbral, para que el visor pueda forzar parámetros sin copiar la regla.
         'minimos': {
             umbral['key']: {key: str(minimo) for key, minimo in umbral['minimos'].items()}
             for umbral in planeta.CATALOGO['umbrales']
         },
-        'celdas': _celdas(partida, obras),
+        'celdas': _celdas(partida, obras, planeta.tope_de_etapa(cruzados)),
         'maquinas': _maquinas(automatas, obras),
     }
 
 
-def _celdas(partida, obras):
+def _celdas(partida, obras, tope):
     """Todas las celdas del sector, por filas."""
     filas = {
         (p.x, p.y): p
@@ -69,7 +70,7 @@ def _celdas(partida, obras):
             if (x, y) == nucleo:
                 celda['estado'] = 'nucleo'
                 if toma.toca_colonia(x, y, propias):
-                    celda['etapa'] = terraformacion.ETAPA_DEL_NUCLEO
+                    celda['etapa'] = min(terraformacion.ETAPA_DEL_NUCLEO, tope)
                 continue
             if (x, y) in ocultas:
                 celda['estado'] = 'niebla'
@@ -90,7 +91,7 @@ def _celdas(partida, obras):
 
             if parcela is None:
                 continue
-            celda['etapa'] = terraformacion.etapa(x, y, parcela.level, propias)
+            celda['etapa'] = terraformacion.etapa(x, y, parcela.level, propias, tope)
             if parcela.blueprint_id:
                 celda['edificio'] = {
                     'clave': parcela.blueprint.key,

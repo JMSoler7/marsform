@@ -117,6 +117,13 @@ class MotorDelPlanetaTests(SimpleTestCase):
         self.assertEqual(mundo.presion, Decimal('6'))
         self.assertEqual([umbral['key'] for umbral in justo], ['agua_liquida'])
 
+    def test_sin_ningun_umbral_no_se_pasa_de_explanada(self):
+        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(estado())), 1)
+
+    def test_con_agua_liquida_no_se_pasa_de_suelo_humedo(self):
+        mundo = estado(presion=Decimal('6'))
+        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(mundo)), 2)
+
     def test_los_umbrales_hablan_de_parametros_que_existen(self):
         self.assertEqual(planeta.PARAMETROS, ('temperatura', 'presion', 'oxigeno', 'agua'))
         for umbral in planeta.CATALOGO['umbrales']:
@@ -226,6 +233,17 @@ class PlanetaDeLaPartidaTests(TestCase):
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(
             respuesta['planeta']['umbrales'], [{'key': 'agua_liquida', 'name': 'Agua líquida'}])
+
+    def test_la_api_da_el_tope_de_etapa(self):
+        planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
+        self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
+        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1])
+
+        self.placa_que_terraforma(level=1)
+        self.retrasar(HORA)
+
+        respuesta = self.client.get('/api/marsform/player/').json()
+        self.assertEqual(respuesta['planeta']['tope_de_etapa'], 2)
 
     def test_dos_ranuras_tienen_planetas_independientes(self):
         self.placa_que_terraforma(level=1)
@@ -386,6 +404,6 @@ class TerraformadoresTests(TestCase):
     def test_la_api_dice_lo_que_pide_cada_umbral(self):
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(respuesta['planeta']['metas'][0], {
-            'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False,
+            'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False, 'tope_de_etapa': 2,
             'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
         })
