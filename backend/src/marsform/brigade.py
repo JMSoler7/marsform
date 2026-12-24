@@ -36,7 +36,8 @@ from decimal import Decimal
 from django.conf import settings
 
 from . import operations, support, terrain
-from .models import BuildingBlueprint, Parcel
+from .models import BuildingBlueprint, Parcel, Planeta
+from .motor import planeta
 
 #: La unidad de comparación: mil monedas. Con el precio en bruto, una compra de 178.200 y otra de
 #: 2.200 no se pueden mirar en la misma columna.
@@ -79,15 +80,18 @@ def _roles(soldiers, extra_role=None, extra_level=0):
     return roles
 
 
-def _total(cell, celdas):
-    """El trabajo de esa celda en una colonia de `celdas` celdas, sin la prisa de la apertura."""
+def _total(cell, celdas, factor=1):
+    """El trabajo de esa celda en una colonia de `celdas` celdas, sin la prisa de la apertura.
+
+    `factor` es el del planeta (`planeta.factor_obras`).
+    """
     x, y = cell
     defence = terrain.cell_defence(x, y)
     largo = operations.trabajo_de_horas(x, y, defence, celdas)
-    return operations.work_total(defence) if largo is None else largo
+    return (operations.work_total(defence) if largo is None else largo) * factor
 
 
-def _seconds(cell, roles, celdas, guarded=False):
+def _seconds(cell, roles, celdas, guarded=False, factor=1):
     """Lo que tarda esa celda con esta brigada, o `None` si le falta un oficio.
 
     **Con las fases de la celda**, y ése es el detalle que no se puede olvidar: `operations.eta`
@@ -97,16 +101,16 @@ def _seconds(cell, roles, celdas, guarded=False):
     con la máquina de aterrizaje en casa.
     """
     x, y = cell
-    total = _total(cell, celdas)
+    total = _total(cell, celdas, factor)
     phases = operations.phases_for(x, y, guarded)
     needs = operations.requirements(x, y, guarded)
     left = operations.eta(Decimal('0'), total, roles, needs, phases=phases)
     return None if left is None else int(left)
 
 
-def _saving(cell, base, roles, celdas, guarded=False):
+def _saving(cell, base, roles, celdas, guarded=False, factor=1):
     """Segundos que ahorra una brigada mejorada. Cero si la obra estaba bloqueada."""
-    after = _seconds(cell, roles, celdas, guarded)
+    after = _seconds(cell, roles, celdas, guarded, factor)
     if base is None or after is None:
         return 0
     return max(0, base - after)
@@ -132,7 +136,7 @@ def _buy(price, saved, base, extra=None):
     }
 
 
-def reach(roles, celdas, hours=REACH_HOURS):
+def reach(roles, celdas, hours=REACH_HOURS, factor=1):
     """**Hasta dónde llega esta brigada**: el primer anillo cuya obra pasa de una hora.
 
     Es la cifra de una línea que contesta «¿cómo voy?», y hace falta porque el reparto por oficios
@@ -145,16 +149,16 @@ def reach(roles, celdas, hours=REACH_HOURS):
     """
     limit = int(settings.GAME_WORLD_RADIUS)
     for ring in range(1, limit + 1):
-        seconds = _seconds(median_cell(ring), roles, celdas)
+        seconds = _seconds(median_cell(ring), roles, celdas, factor=factor)
         if seconds is None or seconds > hours * 3600:
             # **El anillo anterior es el que llega**: éste es justo el que ya no. Con una brigada
             # incompleta el corte es «aquí te falta un chasis», que es otra frase y otra decisión.
             return {
                 'ring': max(1, ring - 1),
-                'seconds': _seconds(median_cell(max(1, ring - 1)), roles, celdas),
+                'seconds': _seconds(median_cell(max(1, ring - 1)), roles, celdas, factor=factor),
                 'wall': ring, 'blocked': seconds is None,
             }
-    return {'ring': limit, 'seconds': _seconds(median_cell(limit), roles, celdas),
+    return {'ring': limit, 'seconds': _seconds(median_cell(limit), roles, celdas, factor=factor),
             'wall': None, 'blocked': False}
 
 
@@ -189,9 +193,10 @@ def report(player, soldiers, cell, ring):
     x, y = cell
     guarded = terrain.is_guarded(x, y, player.map_seed)
     celdas = player.parcels.count()
-    total = _total(cell, celdas)
+    factor = planeta.factor_obras(Planeta.de(player))
+    total = _total(cell, celdas, factor)
     roles = _roles(soldiers)
-    base = _seconds(cell, roles, celdas, guarded)
+    base = _seconds(cell, roles, celdas, guarded, factor)
 
     by_role = {
         soldier.soldier_type.role: soldier
@@ -234,7 +239,8 @@ def report(player, soldiers, cell, ring):
                 price = garage.pop('price')
                 row['garage'] = _buy(
                     price,
-                    _saving(cell, base, _roles(soldiers, extra_role=role), celdas, guarded),
+                    _saving(
+                        cell, base, _roles(soldiers, extra_role=role), celdas, guarded, factor),
                     base, garage)
             # **Una serie más**: lo mismo con el taller.
             shop = soldier.parcel
@@ -243,7 +249,7 @@ def report(player, soldiers, cell, ring):
                     shop.blueprint.cost_at(shop.level),
                     _saving(
                         cell, base, _roles(soldiers, extra_role=role, extra_level=1),
-                        celdas, guarded),
+                        celdas, guarded, factor),
                     base, {'level': shop.level + 1},
                 )
         trades.append(row)
@@ -266,7 +272,7 @@ def report(player, soldiers, cell, ring):
         'guarded': guarded,
         'seconds': base,
         # Hasta dónde llega la brigada de ahora, que es la cifra de «cómo voy».
-        'reach': reach(roles, celdas),
+        'reach': reach(roles, celdas, factor=factor),
         'fronts': int(settings.GAME_OPERATION_FRONTS),
         'trades': trades,
         'money': money,

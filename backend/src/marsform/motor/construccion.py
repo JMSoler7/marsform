@@ -301,12 +301,14 @@ def precio_de_subir(parcela, *, monedas, margen, existencias=None):
         consumo=consumo, aporte=aporte)
 
 
-def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantanea=False, ajustes):
+def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantanea=False, ajustes,
+             estado=None):
     """Empezar a levantar `plano` en la parcela. Ya preguntado y cobrado.
 
     `anfitrion` es el taller del que pasa a ser parte una cochera, y `celdas`, cuántas tiene la
     colonia. El edificio no existe hasta que la obra termina (nivel 0), salvo en la apertura, donde
-    es instantánea: ver `operations.opening_build`.
+    es instantánea: ver `operations.opening_build`. `estado` es el del planeta, que puede acortar la
+    obra (ver `planeta.factor_obras`).
     """
     parcela.blueprint = plano
     # La pertenencia se decide al comprar, no al terminar.
@@ -316,13 +318,14 @@ def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantane
             plano, 0, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
             ajustes=ajustes),
         activas, celdas, ajustes)
+    segundos = planeta.segundos_de_obra(segundos, planeta.factor_obras(estado))
     if instantanea or segundos <= 0:
         parcela.level = 1
     else:
         empezar(parcela, 1, now, segundos)
 
 
-def subir(parcela, *, celdas, now, instantanea=False, ajustes):
+def subir(parcela, *, celdas, now, instantanea=False, ajustes, estado=None):
     """Empezar a subir un nivel. Ya preguntado y cobrado.
 
     El edificio **sigue funcionando mientras sube**: el nivel no se toca hasta que la obra acaba.
@@ -334,6 +337,7 @@ def subir(parcela, *, celdas, now, instantanea=False, ajustes):
             plano, parcela.level, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
             ajustes=ajustes),
         celdas, plano.kind == TALLER_KIND, parcela.level, ajustes)
+    segundos = planeta.segundos_de_obra(segundos, planeta.factor_obras(estado))
     if instantanea or segundos <= 0:
         parcela.level += 1
     else:

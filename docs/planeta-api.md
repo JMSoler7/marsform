@@ -43,11 +43,11 @@ es ilustrativa: hoy no la hay):
   "radio": 20,
   "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
   "umbrales": [],
-  "minimos": {"agua_liquida": {"presion": "6"}},
+  "minimos": {"agua_liquida": {"presion": "6"}, "aire_denso": {"presion": "18"}},
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
-    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 3},
-    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 2,
+    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 1},
+    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 1,
      "edificio": {"clave": "raso", "nivel": 1, "en_obra": false, "lado": 1}},
     {"x": 7, "y": 7, "estado": "niebla"}
   ],
@@ -69,7 +69,7 @@ aplica **no viaja**: no llega como `null`.
 | --- | --- |
 | `radio` | El sector va de `-radio` a `radio` en `x` y en `y` |
 | `marte` | Los cuatro parámetros: `temperatura` (°C), `presion` (kPa), `oxigeno` (kPa) y `agua` (km³). Las unidades y los valores de salida están en `catalogo/planeta.json` |
-| `umbrales` | Las claves de los umbrales ya cruzados (hoy solo existe `agua_liquida`) |
+| `umbrales` | Las claves de los umbrales ya cruzados (`agua_liquida` y `aire_denso`) |
 | `minimos` | Lo que pide cada umbral, cruzado o no: por clave de umbral, el mínimo de cada parámetro |
 | `celdas` | **Todas** las celdas del sector, por filas: primero `y`, dentro `x` |
 | `maquinas` | Una entrada por máquina |
@@ -90,7 +90,7 @@ aplica **no viaja**: no llega como `null`.
 | --- | --- | --- |
 | `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
 | `yacimiento` | si lo hay y la celda no está en `niebla` | `hielo`, `metales` o `minerales` |
-| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web |
+| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web, con el tope que pone el planeta: 1 sin agua líquida y 2 con ella |
 | `edificio` | si hay uno | `clave` del plano, `nivel`, `en_obra` y `lado` (casillas de lado) |
 | `patio_de` | en las casillas que cubre un edificio grande | `[x, y]` de la casilla que lleva el edificio |
 
@@ -116,9 +116,8 @@ la web es decorativo. El visor genera el relieve por su cuenta.
 ## La niebla
 
 El servidor ya sabe de la niebla de `diseno.md` §13 (`motor/niebla.py`), pero está **apagada**
-(`GAME_NIEBLA_RADIO = None`) hasta que se decida cuántas celdas se ven al empezar: hoy esta API
-contesta todo el sector, y el velo del mapa web es solo dibujo. El visor tiene que tratar `niebla`
-desde el principio.
+(`GAME_NIEBLA`) hasta que haya explorador: hoy esta API contesta todo el sector, y el velo del mapa
+web es solo dibujo. El visor tiene que tratar `niebla` desde el principio.
 
 ## Tamaño
 

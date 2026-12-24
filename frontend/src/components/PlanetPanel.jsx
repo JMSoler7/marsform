@@ -1,4 +1,9 @@
-import { formatPlanet, timeToGoal } from '../game/terraform'
+import { STAGE_NAMES, formatPlanet, timeToGoal } from '../game/terraform'
+
+/** El tanto por ciento que un umbral acorta las obras, o cero. */
+function shorterWorks(goal) {
+  return Math.round((1 - Number(goal.efecto?.duracion_obras ?? 1)) * 100)
+}
 
 /**
  * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
@@ -10,6 +15,9 @@ import { formatPlanet, timeToGoal } from '../game/terraform'
 export default function PlanetPanel({ planet }) {
   if (!planet) return null
   const params = new Map(planet.parametros.map((param) => [param.key, param]))
+  const cap = planet.tope_de_etapa
+  // El primer umbral sin cruzar que deja llegar más lejos que hoy.
+  const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
 
   return (
     <div className="hud-planet-row">
@@ -26,15 +34,25 @@ export default function PlanetPanel({ planet }) {
             </div>
           ))}
         </dl>
+        <p className="hud-planet-goal">
+          <span>Las celdas llegan hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
+          <span>
+            {raise
+              ? `Sube a ${STAGE_NAMES[raise.tope_de_etapa]} con: ${raise.name.toLowerCase()}`
+              : 'Ningún umbral conocido la sube más'}
+          </span>
+        </p>
         {planet.metas.map((goal) => (goal.conseguido ? (
           <p key={goal.key} className="hud-planet-goal is-done">
             ✓ {goal.name}: conseguido
             {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
+            {shorterWorks(goal) > 0 && <span>Las obras nuevas duran un {shorterWorks(goal)} % menos</span>}
           </p>
         ) : (
           <p key={goal.key} className="hud-planet-goal">
             <b>{goal.name}</b>
             {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
+            {shorterWorks(goal) > 0 && <span>Las obras durarán un {shorterWorks(goal)} % menos</span>}
             {Object.entries(goal.minimos).map(([key, minimum]) => {
               const param = params.get(key)
               const missing = Math.max(0, Number(minimum) - Number(param.valor))

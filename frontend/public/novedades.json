@@ -1,6 +1,27 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "El segundo umbral: con más atmósfera los autómatas trabajan más rápido",
+    "texto": "Cuando Marte junte bastante atmósfera, los autómatas trabajarán más rápido: las obras que empieces a partir de entonces durarán un 20 % menos.",
+    "pr": 107,
+    "issue": 76
+  },
+  {
+    "fecha": "2026-12-24",
+    "titulo": "Pantalla principal (1): la columna de situación",
+    "texto": "Tus reservas y el estado de Marte están ahora en una columna propia a la izquierda, que en el móvil puedes plegar para ver el mapa.",
+    "pr": 106,
+    "issue": 77
+  },
+  {
+    "fecha": "2026-12-24",
+    "titulo": "Etapas de las celdas (1): el planeta pone el tope",
+    "texto": "Ahora Marte pone el límite: sin agua líquida tus celdas no pasan de explanada y con ella llegan a suelo húmedo, así que algunas que veías verdes lo estarán menos.",
+    "pr": 105,
+    "issue": 75
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Móvil: la consola no puede tapar el mapa y el tutorial tiene que poderse seguir con el dedo",
     "texto": "En el móvil el mapa ya se ve al entrar y el tutorial se puede seguir tocando: primero la celda y después el edificio.",
     "pr": 100,

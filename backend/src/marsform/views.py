@@ -24,7 +24,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType,
 )
-from .motor import apertura, construccion, planeta, reparto, reservas, talleres, toma
+from .motor import apertura, construccion, obra, planeta, reparto, reservas, talleres, toma
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -835,7 +835,9 @@ def list_blueprints(request):
     # cuando el jugador está aprendiendo. Ver `operations.opening_build`.
     colony = player.active_parcels() if player else None
     owned = player.parcels.count() if player else 0
-    cards = [serialize_blueprint(b, player, colony, owned) for b in buildable]
+    # Y el planeta, que puede acortar las obras.
+    factor = planeta.factor_obras(Planeta.de(player)) if player else 1
+    cards = [serialize_blueprint(b, player, colony, owned, factor) for b in buildable]
     # **Y solo lo que ya sabe construir.** Las fábricas de la escalera salían con un candado y la
     # chapa «sin descubrir», con la idea de que el catálogo contara el juego que queda por jugar. Y
     # el sitio para eso no era éste: el mapa ya dibuja las máquinas enterradas y el parque lleva el
@@ -1365,6 +1367,7 @@ def _sweep_plan(player, area, soldiers, active, now):
     worst = 0
     total_work = Decimal('0')
     haste = works_engine.haste(active, player.parcels.count())
+    factor = planeta.factor_obras(Planeta.de(player))
     for cell, site, crew in zip(area, sites, crews):
         parcel = Parcel.objects.filter(game=player, x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
@@ -1373,8 +1376,9 @@ def _sweep_plan(player, area, soldiers, active, now):
         draft = Operation(
             player=player, parcel=parcel or Parcel(game=player, x=cell[0], y=cell[1]),
             defence=defence,
-            trabajo=works_engine.trabajo_de_horas(
-                cell[0], cell[1], defence, player.parcels.count()),
+            trabajo=obra.trabajo_al_abrir(
+                cell[0], cell[1], defence, player.parcels.count(), prisa=haste, factor=factor,
+                ajustes=settings),
             setbacks=works_engine.setbacks(
                 cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed)),
             haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
@@ -1474,6 +1478,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         ajustes=settings,
         barrido=batch is not None,
         area=reach,
+        estado=Planeta.de(player),
         en_niebla=player.niebla()(x, y),
     )
     if isinstance(result, apertura.Rechazo):
@@ -1765,7 +1770,7 @@ def build_on_parcel(request):
     # `Parcel.pending_upkeep`.
     construccion.levantar(
         parcel, blueprint, anfitrion=host, activas=active, celdas=player.parcels.count(), now=now,
-        instantanea=instant, ajustes=settings)
+        instantanea=instant, ajustes=settings, estado=Planeta.de(player))
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
     # aunque la obra no haya terminado, porque lo que está ocupado es **el suelo**. Ver
@@ -2153,7 +2158,8 @@ def upgrade_parcel(request):
 
     player.spend(price.coste)
     construccion.subir(
-        parcel, celdas=player.parcels.count(), now=now, instantanea=instant, ajustes=settings)
+        parcel, celdas=player.parcels.count(), now=now, instantanea=instant, ajustes=settings,
+        estado=Planeta.de(player))
     parcel.save()
     # Por nivel nuevo: subir un puesto a 5 da más que subirlo a 2, que es también lo que cuesta.
     player.award_xp(settings.GAME_XP_UPGRADE * max(parcel.level, parcel.pending_level))

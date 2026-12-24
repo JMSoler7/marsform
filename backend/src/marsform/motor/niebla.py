@@ -3,18 +3,23 @@
 Una celda está **en la niebla**, **reconocida** o **conquistada**, y solo se conquista una
 reconocida. Lo conquistado cuenta siempre como reconocido.
 
-Cuántas celdas se ven al empezar lo dice `GAME_NIEBLA_RADIO`: las que están a esa distancia del
-Núcleo o menos, con las diagonales contando como un paso. Con `None` no hay niebla.
+Al empezar se ven la muralla (el Núcleo y la celda del aterrizaje) y sus vecinas, hasta
+`GAME_NIEBLA_VECINAS` pasos, con las diagonales contando como uno. Lo demás no se descubre solo al
+crecer la colonia, y lo reconocido no vuelve a la niebla.
 """
+
+
+def celda_de_aterrizaje(*, ajustes):
+    """Dónde aterriza toda colonia: justo debajo del Núcleo."""
+    x, y = ajustes.GAME_ORIGIN
+    return x, y + 1
 
 
 def visible_al_empezar(x, y, *, ajustes):
     """Si (x, y) se ve desde el primer día."""
-    radio = ajustes.GAME_NIEBLA_RADIO
-    if radio is None:
-        return True
-    origen_x, origen_y = ajustes.GAME_ORIGIN
-    return max(abs(x - origen_x), abs(y - origen_y)) <= radio
+    muralla = (ajustes.GAME_ORIGIN, celda_de_aterrizaje(ajustes=ajustes))
+    return any(
+        max(abs(x - mx), abs(y - my)) <= ajustes.GAME_NIEBLA_VECINAS for mx, my in muralla)
 
 
 def en_la_niebla(x, y, *, reconocidas, ajustes):

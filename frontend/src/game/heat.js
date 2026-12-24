@@ -66,6 +66,17 @@ export function heatBands(player, config) {
  * colonia ya grande, de `operations.trabajo_de_horas`.
  */
 function cellWork(x, y, { config, player, origin }) {
+  return baseWork(x, y, { config, player, origin }) * workFactor(player?.planeta)
+}
+
+/** Lo que acortan las obras los umbrales del planeta ya cruzados. Ver `planeta.factor_obras`. */
+function workFactor(planet) {
+  return (planet?.metas ?? [])
+    .filter((goal) => goal.conseguido)
+    .reduce((factor, goal) => factor * Number(goal.efecto?.duracion_obras ?? 1), 1)
+}
+
+function baseWork(x, y, { config, player, origin }) {
   const defence = cellDefence(x, y, config, origin)
   if (!longWorks(player, config)) return Number(config?.conquest?.work ?? 60) * defence
   const { min_seconds: min, max_seconds: max } = config.conquest.long

@@ -1,7 +1,6 @@
 """La niebla (`docs/diseno.md` §13).
 
-El radio visible de estas pruebas es de mentira: cuántas celdas se ven al empezar está sin decidir,
-y `GAME_NIEBLA_RADIO` viene apagado.
+`GAME_NIEBLA` viene apagada hasta que haya explorador: las pruebas de partida la encienden.
 """
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -18,25 +17,23 @@ from .motor import apertura, niebla
 API = '/api/marsform/'
 
 
-@override_settings(GAME_NIEBLA_RADIO=2)
 class MotorTests(SimpleTestCase):
 
-    def test_se_ve_hasta_el_radio_contando_las_diagonales(self):
-        self.assertFalse(niebla.en_la_niebla(2, -2, reconocidas=set(), ajustes=settings))
-        self.assertTrue(niebla.en_la_niebla(3, 0, reconocidas=set(), ajustes=settings))
+    def test_al_empezar_se_ven_la_muralla_y_sus_vecinas(self):
+        visibles = {
+            (x, y) for x in range(-5, 6) for y in range(-5, 6)
+            if not niebla.en_la_niebla(x, y, reconocidas=set(), ajustes=settings)}
+
+        self.assertEqual(visibles, {(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1, 2)})
 
     def test_lo_reconocido_sale_de_la_niebla(self):
         self.assertFalse(niebla.en_la_niebla(7, 7, reconocidas={(7, 7)}, ajustes=settings))
 
     def test_solo_se_reconoce_lo_que_esta_junto_a_algo_conocido(self):
-        self.assertTrue(niebla.se_puede_reconocer(3, 3, reconocidas=set(), ajustes=settings))
-        self.assertFalse(niebla.se_puede_reconocer(4, 0, reconocidas=set(), ajustes=settings))
-        self.assertTrue(niebla.se_puede_reconocer(4, 0, reconocidas={(3, 0)}, ajustes=settings))
+        self.assertTrue(niebla.se_puede_reconocer(2, 3, reconocidas=set(), ajustes=settings))
+        self.assertFalse(niebla.se_puede_reconocer(3, 0, reconocidas=set(), ajustes=settings))
+        self.assertTrue(niebla.se_puede_reconocer(3, 0, reconocidas={(2, 0)}, ajustes=settings))
         self.assertFalse(niebla.se_puede_reconocer(1, 0, reconocidas=set(), ajustes=settings))
-
-    @override_settings(GAME_NIEBLA_RADIO=None)
-    def test_sin_radio_no_hay_niebla(self):
-        self.assertFalse(niebla.en_la_niebla(19, 19, reconocidas=set(), ajustes=settings))
 
     def test_no_se_conquista_una_celda_en_la_niebla(self):
         def mirar_celda():
@@ -49,19 +46,17 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(resultado, apertura.Rechazo(apertura.EN_LA_NIEBLA))
 
     def test_el_simulador_reconoce_antes_de_conquistar(self):
-        con_niebla = simulador.Partida(semilla=1, radio=4)
-        con_niebla.jugar()
-        with override_settings(GAME_NIEBLA_RADIO=None):
-            sin_niebla = simulador.Partida(semilla=1, radio=4)
-            sin_niebla.jugar()
+        partida = simulador.Partida(semilla=1, radio=4)
+        partida.jugar()
 
-        self.assertEqual(set(con_niebla.parcelas), set(sin_niebla.parcelas))
-        self.assertLessEqual(set(con_niebla.parcelas), con_niebla.reconocidas)
-        self.assertTrue(any(max(abs(x), abs(y)) > 2 for x, y in con_niebla.parcelas))
+        self.assertLessEqual(set(partida.parcelas), partida.reconocidas)
+        self.assertTrue(any(
+            not niebla.visible_al_empezar(x, y, ajustes=settings) for x, y in partida.parcelas))
 
 
-# Con radio 1 la celda (0, 2) toca la colonia, que aterriza en (0, 1), y está en la niebla.
-@override_settings(GAME_NIEBLA_RADIO=1)
+# Sin vecinas a la vista, la celda (0, 2) toca la colonia, que aterriza en (0, 1), y está en la
+# niebla: con las de la decisión, nada de lo que toca la colonia recién aterrizada lo está.
+@override_settings(GAME_NIEBLA=True, GAME_NIEBLA_VECINAS=0)
 class ApiTests(TestCase):
 
     def setUp(self):
@@ -134,6 +129,6 @@ class MigracionTests(TransactionTestCase):
 
         self.migrar('0007_niebla')
 
-        with override_settings(GAME_NIEBLA_RADIO=1):
+        with override_settings(GAME_NIEBLA=True):
             partida = Player.objects.get(user_id=user.pk)
             self.assertFalse(partida.niebla()(19, 19))

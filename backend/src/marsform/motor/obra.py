@@ -27,12 +27,27 @@ def total(obra, *, ajustes):
 
     Con la prisa de la apertura ya aplicada, que es lo que hace que la primera conquista de una
     partida dure un minuto y no cinco. Ver `GAME_OPERATION_HASTE`. Las obras abiertas con la
-    colonia ya grande traen el suyo apuntado (`operations.trabajo_de_horas`).
+    colonia ya grande, o con un umbral del planeta que las acorta, traen el suyo apuntado (ver
+    `trabajo_al_abrir`).
     """
     if obra.trabajo is not None:
         return obra.trabajo
     return (operations.work_total(obra.defence, ajustes)
             / (obra.haste or Decimal('1'))).quantize(CENTS)
+
+
+def trabajo_al_abrir(x, y, defensa, celdas, *, prisa, factor, ajustes):
+    """Lo que hay que apuntar como `trabajo` al abrir una obra en (x, y).
+
+    `factor` es el del planeta (`planeta.factor_obras`). Se congela aquí, así que una obra abierta
+    antes de cruzar el umbral sigue con lo suyo. `None`: el trabajo sale de la defensa y la prisa.
+    """
+    trabajo = operations.trabajo_de_horas(x, y, defensa, celdas, ajustes=ajustes)
+    if factor == 1:
+        return trabajo
+    if trabajo is None:
+        trabajo = operations.work_total(defensa, ajustes) / (prisa or Decimal('1'))
+    return (trabajo * factor).quantize(CENTS)
 
 
 def phase(obra, *, ajustes):
