@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "El gran hito (1): el umbral del aire respirable, con oxígeno y presión",
+    "texto": "Marte tiene un gran hito nuevo, el aire respirable: cuando haya oxígeno y presión suficientes, se te avisará de que las personas ya pueden salir de la muralla.",
+    "pr": 129,
+    "issue": 124
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Entrada: la franja de abajo que dice qué puedes hacer ahora",
     "texto": "Al entrar, una franja abajo te dice qué puedes hacer ahora y te lleva allí con un toque; si no hay nada, te dice cuándo acaba lo próximo.",
     "pr": 128,
