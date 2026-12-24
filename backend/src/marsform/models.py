@@ -1,5 +1,4 @@
-from datetime import timedelta
-from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import models
@@ -8,12 +7,12 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import economia, obra, toma
+from .motor import construccion, economia, obra, planos, toma
+from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
 WHOLE = Decimal('1')
-RATE = Decimal('0.0001')
 
 
 class Resource(models.TextChoices):
@@ -63,14 +62,6 @@ def component_of(chassis):
         if key == chassis:
             return resource
     return None
-
-
-def scaled_amounts(raw, multiplier=Decimal('1'), precision=WHOLE):
-    """Turn a stored amount dict ({'money': '150'}) into Decimals scaled by level."""
-    return {
-        key: (Decimal(str(value)) * multiplier).quantize(precision, rounding=ROUND_HALF_UP)
-        for key, value in (raw or {}).items()
-    }
 
 
 class Player(models.Model):
@@ -535,38 +526,21 @@ class BuildingBlueprint(models.Model):
         nivel 5 cuesta más o menos lo que valen sus cifras; en los productores no coincide a
         propósito, y el porqué está en `output_growth`.
         """
-        return self._growth(level)
-
-    def _growth(self, level):
-        return self.output_growth ** (level - 1)
+        return planos.growth_at(self, level)
 
     def capacity_at(self, level):
-        if level < 1:
-            return Decimal('0')
-        return self.base_capacity * self._growth(level)
+        return planos.capacity_at(self, level)
 
     def rate_at(self, level):
-        if level < 1:
-            return Decimal('0')
-        return self.base_rate * self._growth(level)
+        return planos.rate_at(self, level)
 
     def upkeep_at(self, level):
-        """Lo que consume en este nivel.
-
-        Con su propia curva si la tiene — ver `upkeep_growth`, que es lo que hace que subir un
-        productor compre eficiencia y no solo tamaño.
-        """
-        if level < 1:
-            return {}
-        growth = (self.upkeep_growth ** (level - 1)
-                  if self.upkeep_growth is not None else self._growth(level))
-        return scaled_amounts(self.base_upkeep, growth, RATE)
+        """Lo que consume en este nivel. Ver `planos.upkeep_at` y `upkeep_growth`."""
+        return planos.upkeep_at(self, level)
 
     def cost_at(self, current_level):
         """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
-        if current_level < 1:
-            return scaled_amounts(self.base_build_cost)
-        return scaled_amounts(self.base_upgrade_cost, self.level_growth ** current_level)
+        return planos.cost_at(self, current_level)
 
     def build_time(self, current_level):
         """Segundos de obra para pasar de `current_level` al siguiente.
@@ -575,9 +549,7 @@ class BuildingBlueprint(models.Model):
         `GAME_BUILD_GROWTH`, que es más suave que la curva del coste: ver el bloque de la obra en
         `settings/common.py` para por qué las dos curvas no son la misma.
         """
-        if current_level < 1:
-            return int(self.build_seconds)
-        return int(self.build_seconds * (settings.GAME_BUILD_GROWTH ** current_level))
+        return planos.build_time(self, current_level, crecimiento=settings.GAME_BUILD_GROWTH)
 
 
 class Parcel(models.Model):
@@ -730,48 +702,20 @@ class Parcel(models.Model):
 
     def build_left(self, now=None):
         """Segundos que le quedan a la obra. Cero si no hay obra o si ya venció."""
-        if self.ready_at is None:
-            return 0
-        now = now or timezone.now()
-        return max(0, int((self.ready_at - now).total_seconds()))
+        return construccion.segundos_restantes(self, now or timezone.now())
 
     def start_work(self, level, now, seconds=None):
         """Poner una obra en marcha hacia `level`."""
-        self.pending_level = level
         span = self.blueprint.build_time(self.level) if seconds is None else seconds
-        self.ready_at = now + timedelta(seconds=int(span))
+        construccion.empezar(self, level, now, span)
 
     def finish_work(self):
-        """Dar la obra por terminada.
-
-        El silo no se toca: al construir ya está a cero, al subir de nivel lo que había sigue
-        siendo suyo, y al mudarse el edificio llega con lo que llevaba dentro.
-        """
-        self.level = max(self.level, self.pending_level)
-        self.pending_level = 0
-        self.ready_at = None
+        """Dar la obra por terminada. Ver `construccion.terminar`."""
+        construccion.terminar(self)
 
     def pending_upkeep(self):
-        """El consumo que la obra va a añadir cuando termine, y que **ya se cobra**.
-
-        No es sabor, es corrección. Si dos obras comprueban el margen por separado y las dos pasan,
-        al terminar juntas la colonia queda en déficit — el único estado que la economía de caudal
-        garantiza que no existe. Cobrando desde el primer minuto, `can_support` sigue diciendo la
-        verdad sin necesidad de un sistema de reservas.
-
-        Es una diferencia, así que sirve igual para las tres obras: al construir, el nivel actual
-        es 0 y su consumo también, y sale el consumo entero.
-        """
-        if not self.working or self.blueprint_id is None:
-            return {}
-        after = self.blueprint.upkeep_at(self.pending_level)
-        before = self.blueprint.upkeep_at(self.level)
-        delta = {}
-        for resource, amount in after.items():
-            extra = Decimal(amount) - Decimal(before.get(resource, ZERO))
-            if extra > ZERO:
-                delta[resource] = extra
-        return delta
+        """El consumo que la obra va a añadir. Ver `construccion.consumo_pendiente`."""
+        return construccion.consumo_pendiente(self)
 
     @property
     def firing(self):
@@ -798,20 +742,8 @@ class Parcel(models.Model):
         return economia.silo_capacity(self, parcels)
 
     def rush_price(self, now=None):
-        """Lo que cuesta terminar la obra ahora mismo, en monedas.
-
-        Lo que queda de obra, en proporción del coste en monedas de lo que se está construyendo,
-        por `GAME_RUSH_FACTOR`. **Mal precio a propósito**: es una salida de emergencia y un
-        sumidero de dinero, no una costumbre. Y escala solo, porque se mide contra el coste del
-        propio edificio.
-        """
-        left = self.build_left(now)
-        if not left or self.blueprint_id is None:
-            return ZERO
-        total = max(1, self.blueprint.build_time(self.level))
-        money = Decimal(self.blueprint.cost_at(self.level).get(Resource.MONEY.value, ZERO))
-        share = Decimal(left) / Decimal(total)
-        return (money * share * settings.GAME_RUSH_FACTOR).quantize(WHOLE, rounding=ROUND_UP)
+        """Lo que cuesta terminar la obra ahora. Ver `construccion.precio_de_acelerar`."""
+        return construccion.precio_de_acelerar(self, now or timezone.now(), ajustes=settings)
 
     def max_defence(self):
         return terrain.cell_defence(self.x, self.y)
