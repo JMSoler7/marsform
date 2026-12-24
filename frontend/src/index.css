@@ -640,6 +640,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 .hud-planet-goal span { color: var(--paper-dim); }
+.hud-people-need { margin-top: 4px; }
 .hud-planet-goal.is-done { color: var(--green-new); font-weight: 700; }
 
 .hud-user {
