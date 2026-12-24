@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Reservas (2): la perforadora, la nave de acopio y las reservas que se acumulan con techo",
+    "texto": "Ya puedes poner perforadoras sobre los yacimientos para acumular hielo, metales y minerales mientras no estás, y levantar naves de acopio para que quepa más.",
+    "pr": 59,
+    "issue": 54
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Reservas (1): los yacimientos de hielo, metales y minerales en el mapa",
     "texto": "Ya se ven en el mapa los yacimientos de hielo, metales y minerales, con al menos uno de cada cerca de donde aterrizaste; de momento no se pueden extraer.",
     "pr": 58,
