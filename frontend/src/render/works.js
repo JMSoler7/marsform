@@ -1029,6 +1029,44 @@ function invernadero(ctx, cx, base, u, g) {
   }
 }
 
+/* ─────────────────────────────── el módulo de vivienda ─────────────────────────────── */
+
+/**
+ * Dos cápsulas presurizadas apiladas y desplazadas, con ojos de buey y una esclusa al pie.
+ *
+ * La silueta es **un escalón de dos píldoras**: la nave de acopio y el almacén son una sola masa
+ * apoyada en el suelo, y ninguna otra pieza tiene un piso de arriba con los extremos redondos. Las
+ * ventanas en fila son lo que dice que ahí vive gente.
+ */
+function vivienda(ctx, cx, base, u, g) {
+  contactShadow(ctx, cx, base + 3 * u, 42 * u, 12 * u)
+  plate(ctx, cx - 38 * u, base - 6 * u, 76 * u, 7 * u, 2 * u, CONCRETE, CONCRETE_HI,
+    Math.max(1.7, 2.5 * u))
+  const h = 26 * u * g
+  const floor = base - 5 * u
+
+  const capsule = (x, y, w, windows) => {
+    plate(ctx, x, y, w, h, h / 2, P.canvasMine, P.canvasMineHi, Math.max(1.8, 2.6 * u))
+    for (let i = 0; i < windows; i += 1) {
+      ctx.beginPath()
+      ctx.arc(x + (w * (i + 1)) / (windows + 1), y + h * 0.5, 5 * u, 0, Math.PI * 2)
+      ctx.fillStyle = P.iceHi
+      ctx.fill()
+      ink(ctx, Math.max(1.3, 1.9 * u))
+    }
+  }
+
+  // La de abajo, con la de arriba montada hacia un lado.
+  capsule(cx - 37 * u, floor - h, 72 * u, 3)
+  capsule(cx - 22 * u, floor - 2 * h - 1 * u, 52 * u, 2)
+
+  // La esclusa, en el extremo de abajo a la derecha.
+  plate(ctx, cx + 24 * u, floor - 19 * u * g, 16 * u, 20 * u * g, 4 * u, P.metal, P.metalHi,
+    Math.max(1.6, 2.4 * u))
+  plate(ctx, cx + 28 * u, floor - 14 * u * g, 8 * u, 15 * u * g, 4 * u, DARK, STEEL,
+    Math.max(1.1, 1.6 * u))
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -1047,4 +1085,5 @@ export const WORK_PAINTERS = {
   acopio,
   condensador,
   invernadero,
+  vivienda,
 }

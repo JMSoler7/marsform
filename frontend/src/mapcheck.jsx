@@ -201,7 +201,7 @@ const OBRAS = [
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
   [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
-  [1, 5, 'invernadero', 1, false],
+  [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -313,7 +313,7 @@ const NAMES = {
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
   perforadora: 'Perforadora', acopio: 'Nave de acopio', condensador: 'Condensador',
-  invernadero: 'Invernadero de algas',
+  invernadero: 'Invernadero de algas', vivienda: 'Módulo de vivienda',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -562,7 +562,15 @@ const PLAYER = {
       .filter((p) => p.owner === ME)
       .map((p) => [`${p.x},${p.y}`, params.has('agua') ? 2 : 1])),
   // La comida, como la manda `serialize_food`: `?comida` pone dos celdas verdes.
-  comida: { produccion: params.has('comida') ? 8 : 0, consumo: 0, por_celda_verde: 4 },
+  comida: { produccion: params.has('comida') ? 8 : 0, consumo: params.has('comida') ? 2 : 0, por_celda_verde: 4 },
+  // La población, como la manda `serialize_population`: con `?comida` hay una nave de camino.
+  poblacion: {
+    personas: 13, tripulacion: 11, colonos: 2, plazas: 6, plazas_libres: 4,
+    plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
+    proxima_nave: null,
+    segundos_para_la_nave: params.has('comida') ? 27000 : null,
+    faltas: params.has('comida') ? [] : ['comida'],
+  },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [
     ['hielo', 'Hielo', '1000', '25', true],
@@ -781,6 +789,7 @@ const BLUEPRINTS = [
   { key: 'perforadora', name: 'Perforadora', kind: 'support', produces: null, description: 'Solo sobre un yacimiento: saca de él y lo guarda.', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'acopio', name: 'Nave de acopio', kind: 'support', produces: null, description: 'Caben 800 t más de cada reserva.', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'condensador', name: 'Condensador', kind: 'support', produces: null, description: 'Saca la humedad del aire y la junta. Sube el agua del planeta.', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'vivienda', name: 'Módulo de vivienda', kind: 'support', produces: null, description: 'Seis plazas para quien venga de la Tierra.', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'invernadero', name: 'Invernadero de algas', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Tubos de algas en agua templada. Sube el oxígeno del planeta.', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 

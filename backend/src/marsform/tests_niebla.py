@@ -259,5 +259,6 @@ class MigracionTests(TransactionTestCase):
         self.migrar('0007_niebla')
 
         with override_settings(GAME_NIEBLA=True):
-            partida = Player.objects.get(user_id=user.pk)
+            # Solo el campo que se mira: la base está en la 0007 y no tiene las columnas posteriores.
+            partida = Player.objects.only('con_niebla').get(user_id=user.pk)
             self.assertFalse(partida.niebla()(19, 19))

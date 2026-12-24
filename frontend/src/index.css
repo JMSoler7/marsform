@@ -598,6 +598,16 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .hud-planet-params dd + dd { color: var(--paper-faint); }
 .hud-planet-params dd.is-rising { color: var(--green-new); }
 
+.hud-people {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  margin: 3px 0 0;
+}
+
+.hud-people dt { color: var(--paper-dim); }
+.hud-people dd { margin: 0; text-align: right; }
+
 .hud-planet-goal {
   display: flex;
   flex-direction: column;

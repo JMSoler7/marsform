@@ -36,6 +36,13 @@ yacimientos.
 De cada partida se apunta lo que hay de cada reserva al cumplirse las `MARCAS_RESERVAS`, antes de
 que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca no la tiene.
 
+### La población
+
+Si las celdas verdes dan comida para alguien más de los que caben en las viviendas, levanta otro
+módulo, después de terraformar y uno cada vez. Las naves siguen las reglas de `motor/poblacion.py`;
+de cada partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Sin ningún umbral
+del planeta que deje llegar a la etapa verde no hay comida y no llega nadie.
+
 ### El planeta
 
 Avanza con las reglas de `motor/planeta.py`, y cada umbral cruzado es un hito (con el margen de un
@@ -85,8 +92,8 @@ from django.conf import settings
 
 from . import bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, reservas,
-                    talleres, terraformacion, toma)
+from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, poblacion,
+                    reservas, talleres, terraformacion, toma)
 
 ZERO = Decimal('0')
 
@@ -228,6 +235,10 @@ class Resultado:
     exploraciones: int = 0
     segundos_reconociendo: int = 0
     segundos_solo_explorando: int = 0
+    # La población: cuándo llegó el primer colono (`None` si ninguno) y cuántos han llegado, sin la
+    # tripulación del aterrizaje.
+    primer_colono: int = None
+    colonos: int = 0
 
     @property
     def anillo_atascado(self):
@@ -293,6 +304,8 @@ class Partida:
         self.reconocidas = set()
         # Los exploradores que están fuera: `(celda, máquina, cuándo vuelve)`.
         self.exploradores = []
+        self.colonos = 0
+        self.proxima_nave = None
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -593,10 +606,25 @@ class Partida:
                 return True
         return False
 
+    # ── la población ──────────────────────────────────────────────────────
+
+    def _comida(self):
+        return poblacion.RACIONES_POR_CELDA_VERDE * len(self.verdes())
+
+    def _alojar(self):
+        """Levantar otro módulo si hay comida para más gente de la que cabe. Devuelve si lo ha
+        empezado."""
+        modulos = [
+            p for p in self.parcelas.values()
+            if p.blueprint is not None and p.blueprint.key == poblacion.VIVIENDA]
+        if any(p.level < 1 for p in modulos) or poblacion.plazas(len(modulos)) >= self._comida():
+            return False
+        return self._levantar(self.planos[poblacion.VIVIENDA])
+
     def _comprar_una(self):
-        """Una compra, por orden: terraformar, las reservas, el cuello de botella y, si no, otro
-        banco."""
-        if self._terraformar() or self._extraer():
+        """Una compra, por orden: terraformar, alojar, las reservas, el cuello de botella y, si no,
+        otro banco."""
+        if self._terraformar() or self._alojar() or self._extraer():
             return True
         for parcela in self._cuellos():
             if self.cartera.money >= parcela.blueprint.cost_at(parcela.level)[economia.MONEY]:
@@ -830,10 +858,12 @@ class Partida:
             self.resultado.segundos_solo_explorando += segundos
         # Antes de cambiar nada, como `views._tick`: lo verde al empezar el paso.
         verdes = self.verdes()
+        antes = self.now
         self.now += timedelta(seconds=segundos)
         self._volver_exploradores()
         # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
         self._avanzar_planeta(verdes)
+        self._avanzar_poblacion(antes, verdes)
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
                 construccion.terminar(parcela)
@@ -856,6 +886,16 @@ class Partida:
             self._caja_ausente(segundos, verdes)
             if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
                 self.resultado.primer_almacen_lleno = self._segundos()
+
+    def _avanzar_poblacion(self, antes, verdes):
+        despues = poblacion.avanzar(
+            self.colonos, self.proxima_nave, antes, self.now,
+            altas=poblacion.altas(self.parcelas.values()),
+            comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
+        self.colonos, self.proxima_nave = despues.colonos, despues.proxima_nave
+        if despues.llegadas and self.resultado.primer_colono is None:
+            self.resultado.primer_colono = int(
+                (despues.llegadas[0].cuando - INICIO).total_seconds())
 
     def _avanzar_planeta(self, verdes):
         parcelas = [p for p in self.parcelas.values() if p.blueprint is not None]
@@ -1012,6 +1052,7 @@ class Partida:
         resultado.celdas = len(self.parcelas)
         resultado.completada = self._entera()
         resultado.segundos = self._segundos()
+        resultado.colonos = self.colonos
         resultado.sin_decisiones = self.silencios.total
         resultado.tramo_sin_decisiones = self.silencios.mas_largo
         resultado.perdido_silos = round(float(self.perdido_silos), 2)
@@ -1093,6 +1134,11 @@ def resumir(resultados):
                 [r.tramo_sin_decisiones / 3600 for r in resultados]),
             'porcentaje_del_tiempo': _cifras(
                 [100 * r.sin_decisiones / r.segundos if r.segundos else 0 for r in resultados]),
+        },
+        'poblacion': {
+            'primer_colono_horas': _cifras(
+                [r.primer_colono / 3600 for r in resultados if r.primer_colono is not None]),
+            'colonos_al_final': _cifras([r.colonos for r in resultados]),
         },
         'reconocer': {
             'salidas': _cifras([r.exploraciones for r in resultados]),

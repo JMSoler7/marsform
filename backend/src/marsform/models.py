@@ -121,6 +121,11 @@ class Player(models.Model):
     # quedan con todo reconocido.
     con_niebla = models.BooleanField(
         default=False, help_text='Si esta partida tiene celdas en la niebla')
+    # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
+    colonos = models.PositiveIntegerField(
+        default=0, help_text='Los que han llegado en las naves')
+    proxima_nave = models.DateTimeField(
+        null=True, blank=True, help_text='Cuándo llega la nave que está de camino')
 
     class Meta:
         # Una partida por ranura y cuenta. Es la única regla de las ranuras que tiene que ser

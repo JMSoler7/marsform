@@ -1,11 +1,14 @@
-"""La comida que dan las celdas verdes (`docs/diseno.md` §6)."""
+"""La población (`docs/diseno.md` §6): la comida de las celdas verdes, las viviendas y las naves."""
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Parcel, Planeta, Player
+from . import simulador
+from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import poblacion
 from .tests_verde import con_umbral_verde
 
@@ -57,3 +60,157 @@ class ApiComidaTests(TestCase):
             comida = self.comida()
         self.assertEqual(comida['produccion'], 5 * RACIONES)
         self.assertEqual(comida['consumo'], 0)
+
+
+AHORA = timezone.now()
+NAVE = poblacion.COLONOS_POR_NAVE
+VIAJE = timedelta(hours=poblacion.HORAS_ENTRE_NAVES)
+PLAZAS = poblacion.PLAZAS_POR_MODULO
+
+
+def naves(horas, *, altas, comida, colonos=0, proxima=None):
+    return poblacion.avanzar(
+        colonos, proxima, AHORA, AHORA + timedelta(hours=horas), altas=altas, comida=comida)
+
+
+class MotorNavesTests(SimpleTestCase):
+
+    def test_las_cifras_del_catalogo(self):
+        self.assertEqual(
+            (poblacion.TRIPULACION_INICIAL, PLAZAS, NAVE, poblacion.HORAS_ENTRE_NAVES),
+            (11, 6, 2, 12))
+
+    def test_sin_plazas_no_llega_nadie(self):
+        self.assertEqual(naves(72, altas=[], comida=100), (0, None, []))
+
+    def test_sin_comida_no_llega_nadie(self):
+        self.assertEqual(naves(72, altas=[None], comida=0), (0, None, []))
+
+    def test_con_ambas_llega_una_nave_cada_doce_horas(self):
+        despues = naves(30, altas=[None], comida=100)
+        self.assertEqual(despues.colonos, 2 * NAVE)
+        self.assertEqual(
+            despues.llegadas, [(AHORA + VIAJE, NAVE), (AHORA + 2 * VIAJE, NAVE)])
+        self.assertEqual(despues.proxima_nave, AHORA + 3 * VIAJE)
+
+    def test_no_pasa_de_las_plazas(self):
+        despues = naves(240, altas=[None], comida=100)
+        self.assertEqual((despues.colonos, despues.proxima_nave), (PLAZAS, None))
+
+    def test_no_pasa_de_la_comida_y_la_ultima_nave_trae_a_los_que_caben(self):
+        despues = naves(240, altas=[None], comida=3)
+        self.assertEqual((despues.colonos, despues.proxima_nave), (3, None))
+        self.assertEqual([llegada.colonos for llegada in despues.llegadas], [2, 1])
+
+    def test_si_al_llegar_ya_no_caben_no_baja_nadie_ni_se_va_nadie(self):
+        despues = naves(24, colonos=4, proxima=AHORA + VIAJE, altas=[], comida=0)
+        self.assertEqual(despues, (4, None, []))
+
+    def test_un_modulo_que_se_termina_a_mitad_cuenta_desde_entonces(self):
+        alta = AHORA + timedelta(hours=50)
+        despues = naves(72, altas=[alta], comida=100)
+        self.assertEqual(despues.llegadas, [(alta + VIAJE, NAVE)])
+        self.assertEqual(despues.proxima_nave, alta + 2 * VIAJE)
+
+    def test_de_una_vez_da_lo_mismo_que_hora_a_hora(self):
+        altas = [AHORA + timedelta(hours=5, minutes=20), AHORA + timedelta(hours=40)]
+        colonos, proxima = 0, None
+        for hora in range(72):
+            colonos, proxima, _ = poblacion.avanzar(
+                colonos, proxima, AHORA + timedelta(hours=hora),
+                AHORA + timedelta(hours=hora + 1), altas=altas, comida=9)
+        self.assertEqual((colonos, proxima), naves(72, altas=altas, comida=9)[:2])
+        self.assertEqual(colonos, 9)
+
+
+class ApiNavesTests(TestCase):
+    """Una colonia de 3×3 con cuatro celdas verdes (las de los lados) y el centro libre."""
+
+    def setUp(self):
+        user = User.objects.create_user(username='naves', password='naves123')
+        self.player = Player.objects.create(user=user, slot=1, active=True)
+        for x, y in bloque(3, 3):
+            Parcel.objects.create(x=x + 4, y=y + 4, level=3, game=self.player, owner=self.player)
+        # La placa que da luz al módulo y un taller, para que no se vuelva a aterrizar encima.
+        for x, y, key in ((4, 4, 'solar'), (6, 6, 'raso')):
+            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+                blueprint=BuildingBlueprint.objects.get(key=key))
+        Parcel.objects.filter(game=self.player, x=5, y=5).update(level=0)
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('30'))
+        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
+        verde = con_umbral_verde()
+        verde.start()
+        self.addCleanup(verde.stop)
+
+    def consultar(self):
+        response = self.client.get('/api/marsform/player/', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def vivienda(self, **campos):
+        Parcel.objects.filter(game=self.player, x=5, y=5).update(
+            blueprint=BuildingBlueprint.objects.get(key=poblacion.VIVIENDA), **campos)
+
+    def pasan(self, horas):
+        """Atrasar los relojes de la colonia, como si hubieran pasado `horas`."""
+        salto = timedelta(hours=horas)
+        self.player.refresh_from_db()
+        self.player.last_tick_at -= salto
+        if self.player.proxima_nave:
+            self.player.proxima_nave -= salto
+        self.player.save()
+        planeta = Planeta.de(self.player)
+        planeta.avanzado_en -= salto
+        planeta.save()
+
+    def test_el_modulo_se_puede_construir(self):
+        response = self.client.post(
+            '/api/marsform/parcels/build/',
+            {'x': 5, 'y': 5, 'blueprint': poblacion.VIVIENDA},
+            content_type='application/json', **self.auth)
+        self.assertEqual(response.status_code, 200, response.json())
+        parcela = Parcel.objects.get(game=self.player, x=5, y=5)
+        self.assertEqual(parcela.blueprint.key, poblacion.VIVIENDA)
+
+    def test_sin_modulo_no_sale_ninguna_nave_y_dice_que_faltan_plazas(self):
+        self.consultar()
+        self.pasan(72)
+        datos = self.consultar()['poblacion']
+        self.assertEqual(
+            (datos['personas'], datos['plazas'], datos['proxima_nave'], datos['faltas']),
+            (11, 0, None, ['plazas']))
+
+    def test_con_modulo_sale_la_nave_llega_y_los_colonos_comen(self):
+        self.vivienda(level=1)
+        datos = self.consultar()
+        self.assertIsNotNone(datos['poblacion']['proxima_nave'])
+        self.assertEqual(datos['poblacion']['faltas'], [])
+        self.pasan(13)
+        datos = self.consultar()
+        self.assertEqual(datos['poblacion']['personas'], 11 + NAVE)
+        self.assertEqual(datos['poblacion']['plazas_libres'], PLAZAS - NAVE)
+        self.assertEqual(datos['comida']['consumo'], NAVE)
+
+    def test_tres_dias_de_ausencia_llenan_el_modulo_sin_pasarse(self):
+        self.vivienda(level=1)
+        self.consultar()
+        self.pasan(72)
+        datos = self.consultar()['poblacion']
+        self.assertEqual((datos['colonos'], datos['proxima_nave']), (PLAZAS, None))
+
+    def test_un_modulo_terminado_en_la_ausencia_cuenta_desde_que_se_termino(self):
+        self.consultar()
+        self.pasan(30)
+        # La obra acabó hace 13 horas: una nave ha llegado y la siguiente está de camino.
+        self.vivienda(level=0, pending_level=1, ready_at=timezone.now() - timedelta(hours=13))
+        datos = self.consultar()['poblacion']
+        self.assertEqual(datos['colonos'], NAVE)
+        self.assertIsNotNone(datos['proxima_nave'])
+
+
+class SimuladorPoblacionTests(SimpleTestCase):
+
+    def test_sin_umbral_verde_no_llega_nadie(self):
+        resultado = simulador.simular(1, 2)
+        self.assertEqual((resultado.colonos, resultado.primer_colono), (0, None))
+        self.assertNotIn(poblacion.VIVIENDA, resultado.edificios)

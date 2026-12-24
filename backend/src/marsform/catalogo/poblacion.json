@@ -1,3 +1,7 @@
 {
-  "raciones_por_celda_verde": 4
+  "raciones_por_celda_verde": 4,
+  "tripulacion_inicial": 11,
+  "plazas_por_modulo": 6,
+  "colonos_por_nave": 2,
+  "horas_entre_naves": 12
 }
