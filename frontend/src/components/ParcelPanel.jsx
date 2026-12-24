@@ -11,6 +11,8 @@ import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
 } from '../game/resources'
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
+import { cellKey } from '../game/city'
+import { GREEN_STAGE } from '../game/terraform'
 import { operationAt, tradeName, workYield } from '../game/operations'
 import { useTicker } from '../hooks/useTicker'
 
@@ -298,6 +300,9 @@ function BuildingPanel({
   // Solo un banco acumula. Los demás producen un caudal que se consume en el momento, así que su
   // panel no tiene silo que enseñar ni nada que recolectar.
   const banks = !isPost && capacity > 0
+  // Si la celda es verde, y cuánto más rinde en ella lo que se produce. Las dos cosas del servidor.
+  const green = player?.etapas?.[cellKey(parcel.x, parcel.y)] === GREEN_STAGE
+  const bonus = Number(player?.planeta?.rendimiento_en_verde ?? 1) - 1
   // Lo que valdría el nivel+1. Al lado de cada cifra de ahora y no en un bloque aparte,
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
@@ -393,6 +398,24 @@ function BuildingPanel({
         que no se puede sostener ya no se puede construir, así que estar parado dejó de ser un
         estado alcanzable. El aviso llega antes, en el botón de construir.
       */}
+
+      {green && (
+        <p className="note">
+          <strong>Celda verde.</strong>{' '}
+          {parcel.produce_algo ? (
+            <>
+              Lo que produce este edificio rinde un{' '}
+              <strong>{bonus.toLocaleString('es-ES', { style: 'percent' })} más</strong>, y consume lo
+              mismo. La tabla de niveles da las cifras sin esa mejora.
+            </>
+          ) : (
+            <>
+              En ella se produce un {bonus.toLocaleString('es-ES', { style: 'percent' })} más, pero
+              este edificio no produce nada.
+            </>
+          )}
+        </p>
+      )}
 
       {isPost ? (
         <SoldierStats soldier={soldier} next={next} config={config} />

@@ -7,7 +7,8 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from . import levels, operations, support, terrain
-from .motor import construccion, economia, niebla, obra, planeta, planos, reservas, talleres, toma
+from .motor import (
+    construccion, economia, niebla, obra, planeta, planos, reservas, talleres, terraformacion, toma)
 from .motor.planos import RATE, scaled_amounts
 
 ZERO = Decimal('0')
@@ -371,22 +372,40 @@ class Player(models.Model):
     def throughput(self, parcels=None):
         """Lo que la colonia produce y lo que consume. Ver `economia.throughput`."""
         parcels, inputs = self._flow_inputs(parcels)
-        return economia.throughput(parcels, **inputs)
+        return economia.throughput(parcels, verdes=self.verdes(), **inputs)
 
     def headroom(self, parcels=None, extra=None):
         """Margen por recurso. Ver `economia.headroom`."""
         parcels, inputs = self._flow_inputs(parcels)
-        return economia.headroom(parcels, extra=extra, **inputs)
+        return economia.headroom(parcels, extra=extra, verdes=self.verdes(), **inputs)
 
     def can_support(self, upkeep, parcels=None, credit=None):
         """Si la colonia puede sostener este consumo. Ver `economia.can_support`."""
         return economia.can_support(self.headroom(parcels), upkeep, credit=credit)
 
-    def advance(self, now, parcels=None):
+    def tope_de_etapa(self):
+        """Hasta qué etapa deja hoy llegar el planeta a las celdas."""
+        return planeta.tope_de_etapa(planeta.cruzados(Planeta.de(self)))
+
+    def niveles(self):
+        """El nivel de cada celda conquistada, por `(x, y)`."""
+        return {(x, y): level for x, y, level in self.parcels.values_list('x', 'y', 'level')}
+
+    def verdes(self):
+        """Las celdas en las que hoy el edificio rinde más. Ver `motor.terraformacion`."""
+        tope = self.tope_de_etapa()
+        if tope < terraformacion.ETAPA_VERDE:
+            return frozenset()
+        return terraformacion.verdes(self.niveles(), tope)
+
+    def advance(self, now, parcels=None, verdes=None):
         """Poner la colonia al día y guardar lo que haga falta. Ver `economia.advance`.
 
         Devuelve las parcelas cuyo `stored` ha cambiado: guardarlas es cosa de quien llama.
+        `verdes` son las celdas verdes en el último tick; sin darlas, se miran antes de cerrar obras.
         """
+        if verdes is None:
+            verdes = self.verdes()
         # Lo primero: cerrar las obras vencidas. Un banco que terminó hace media hora tiene que
         # estar produciendo antes de que se cuente lo que ha producido.
         self.finish_works(now)
@@ -399,6 +418,7 @@ class Player(models.Model):
             self, parcels, now,
             stipend_rate=settings.GAME_STIPEND_RATE,
             stipend_cap=settings.GAME_STIPEND_CAP,
+            verdes=verdes,
         )
         for parcel in silenced:
             parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])

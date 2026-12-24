@@ -53,7 +53,7 @@ const DESCRIPTIONS = {
   money: 'se guardan: pagan edificios y niveles, que a veces piden además reservas',
 }
 
-export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
+export default function HelpPanel({ config, player, onReset, onGames, onNews, busy }) {
   const news = useNewsList()
   const origin = config?.origin
   const market = config?.market
@@ -182,6 +182,13 @@ export default function HelpPanel({ config, onReset, onGames, onNews, busy }) {
           verde con agua superficial. Fuera de la muralla no crece nada. Pero <strong>el planeta pone
           el tope</strong>: sin agua líquida ninguna celda pasa de explanada, y con ella, de suelo
           húmedo.
+        </p>
+        <p className="note">
+          En una <strong>celda verde</strong> el edificio rinde más: produce, extrae o terraforma un{' '}
+          {(Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
+            .toLocaleString('es-ES', { style: 'percent' })}{' '}
+          más, y consume lo mismo. Todavía no hay ningún umbral del planeta que deje llegar hasta
+          ahí.
         </p>
         <p className="note">
           Así que el mapa es el marcador de tu partida: una mancha verde creciendo en un

@@ -161,10 +161,13 @@ def _tick(player):
     para que la respuesta no enseñe una obra que ya no existe.
     """
     now = timezone.now()
+    # **Antes de cambiar nada**: las celdas que ya eran verdes en el último tick. Lo que se vuelva
+    # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
+    verdes = player.verdes()
     _finish_explorations(player, now)
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
-    _advance_planet(player, now)
+    _advance_planet(player, now, verdes)
     player.finish_works(now)
     # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado captura su
     # celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo las parcelas
@@ -173,7 +176,7 @@ def _tick(player):
     _advance_operations(player, now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
-    touched = player.advance(now, parcels)
+    touched = player.advance(now, parcels, verdes)
     for parcel in touched:
         parcel.save(update_fields=['stored'])
     player.save()
@@ -190,17 +193,19 @@ def _finish_explorations(player, now):
         trip.save(update_fields=['returned_at'])
 
 
-def _advance_planet(player, now):
+def _advance_planet(player, now, verdes):
     """Poner al día el planeta y las reservas de la partida y guardarlos."""
     world = Planeta.de(player)
     parcels = Planeta.parcelas_de(player)
     # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
     reservas.avanzar(
         world, parcels, world.avanzado_en, now, semilla=player.map_seed,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+        verdes=verdes)
     contributions = planeta.aportes(
         parcels, world.avanzado_en, now,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
+        verdes=verdes)
     planeta.avanzar(world, contributions, now)
     world.save()
 
@@ -372,7 +377,7 @@ def get_player(request):
     # periódica, así que basta con encenderlo para que la cola se vacíe.
     if _instant(request):
         # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
-        _advance_planet(player, timezone.now())
+        _advance_planet(player, timezone.now(), player.verdes())
         for parcel in player.works():
             parcel.finish_work()
             parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
@@ -697,9 +702,10 @@ def get_map(request):
 
     # De una celda en la niebla solo se dice que existe.
     hidden = player.niebla()
+    verdes = player.verdes()
     return Response([
         {'x': p.x, 'y': p.y, 'estado': 'niebla'} if hidden(p.x, p.y)
-        else serialize_parcel(p, player, now, colony=active)
+        else serialize_parcel(p, player, now, colony=active, verdes=verdes)
         for p in parcels
     ])
 
@@ -2152,7 +2158,9 @@ def relocate_building(request):
     around = player.active_parcels()
     # Todas las celdas en juego, no solo las dos del edificio: el cliente tiene que repintar también
     # las que dejaron las cocheras.
-    parcels = [serialize_parcel(row, player, colony=around) for row in rows.values()]
+    verdes = player.verdes()
+    parcels = [
+        serialize_parcel(row, player, colony=around, verdes=verdes) for row in rows.values()]
     return Response({'player': serialize_player(player), 'parcels': parcels})
 
 
@@ -2200,7 +2208,9 @@ def attach_garage(request):
     # respuesta. Sin él, el mapa seguiría creyendo que esa cochera es parte suya hasta el siguiente
     # refresco — y levantar el taller se llevaría una cochera que ya no es de nadie.
     touched = [garage, host] + ([before] if before is not None and before.pk != host.pk else [])
-    parcels = [serialize_parcel(parcel, player, colony=around) for parcel in touched]
+    verdes = player.verdes()
+    parcels = [
+        serialize_parcel(parcel, player, colony=around, verdes=verdes) for parcel in touched]
     return Response({'player': serialize_player(player), 'parcels': parcels})
 
 
@@ -2322,9 +2332,11 @@ def collect_all(request):
         })
     player.save()
 
+    verdes = player.verdes()
     return Response({
         'player': serialize_player(player, parcels),
-        'parcels': [serialize_parcel(p, player, colony=parcels) for p in parcels],
+        'parcels': [
+            serialize_parcel(p, player, colony=parcels, verdes=verdes) for p in parcels],
         'collected': collected,
     })
 

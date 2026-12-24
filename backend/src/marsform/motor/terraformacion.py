@@ -4,9 +4,26 @@
 si la celda es tuya, del nivel de lo que tiene y de cuántas vecinas tuyas la rodean, sin pasar del
 tope que pone el planeta (`planeta.tope_de_etapa`).
 
-Es la gemela de `terraformStage` en `frontend/src/game/terraform.js`: si cambia una, cambia la otra,
-o el mapa y el visor 3D enseñarán planetas distintos.
+Es la única regla: el mapa web y el visor 3D pintan la etapa que les manda el servidor.
+
+**En una celda verde el edificio rinde más**: lo que produce (caudal, monedas, lo que extrae y lo que
+aporta al planeta) se multiplica por `rendimiento_en_verde` (`catalogo/etapas.json`, provisional). Lo
+que consume, lo que guarda y sus techos no cambian.
+
+Las funciones de las cuentas reciben `verdes`, las celdas `(x, y)` verdes **al empezar el intervalo
+que cuentan**: no se guarda desde cuándo lo es cada una, así que una que se vuelva verde a mitad
+empieza a rendir en el siguiente y nunca se bonifica tiempo anterior.
 """
+
+import json
+from decimal import Decimal
+from pathlib import Path
+
+FICHERO = Path(__file__).resolve().parent.parent / 'catalogo' / 'etapas.json'
+RENDIMIENTO_EN_VERDE = Decimal(
+    json.loads(FICHERO.read_text(encoding='utf-8'))['rendimiento_en_verde'])
+
+ETAPA_VERDE = 4
 
 # La etapa del Núcleo cuando queda dentro de la muralla, si el planeta llega.
 ETAPA_DEL_NUCLEO = 3
@@ -31,4 +48,22 @@ def etapa(x, y, nivel, propias, tope):
         resultado = 3
     if vecinas_propias(x, y, propias) >= 5:
         resultado += 1
-    return min(4, tope, resultado)
+    return min(ETAPA_VERDE, tope, resultado)
+
+
+def etapas(niveles, tope):
+    """La etapa de cada celda de la colonia. `niveles` es `{(x, y): nivel}` de las conquistadas."""
+    return {(x, y): etapa(x, y, nivel, niveles, tope) for (x, y), nivel in niveles.items()}
+
+
+def verdes(niveles, tope):
+    """Las celdas de la colonia en etapa verde."""
+    if tope < ETAPA_VERDE:
+        return frozenset()
+    return frozenset(
+        celda for celda, valor in etapas(niveles, tope).items() if valor == ETAPA_VERDE)
+
+
+def rendimiento(parcela, verdes):
+    """Por cuánto se multiplica lo que produce el edificio de esta parcela."""
+    return RENDIMIENTO_EN_VERDE if (parcela.x, parcela.y) in verdes else Decimal('1')

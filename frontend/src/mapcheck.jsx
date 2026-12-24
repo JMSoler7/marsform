@@ -555,6 +555,11 @@ const PLAYER = {
       }],
     }
   })(),
+  // Las etapas, como las manda `serialize_stages`: aquí, toda la ciudad en el tope del planeta.
+  etapas: Object.fromEntries(
+    [...parcels.values(), { x: 0, y: 0, owner: ME }]
+      .filter((p) => p.owner === ME)
+      .map((p) => [`${p.x},${p.y}`, params.has('agua') ? 2 : 1])),
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [
     ['hielo', 'Hielo', '1000', '25', true],
