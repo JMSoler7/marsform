@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Ritmo de horas (1): pasadas las 12 celdas, construir y subir de nivel tarda de 1 a 8 horas",
+    "texto": "Cuando tu colonia pasa de 12 celdas, construir y subir de nivel tarda entre 1 y 8 horas, más cuanto más alto el nivel y más lejos la parcela.",
+    "pr": 86,
+    "issue": 66
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Terraformación (5): el invernadero de algas, que se desbloquea con el agua líquida",
     "texto": "Cuando Marte tenga agua líquida podrás construir invernaderos de algas, que van subiendo el oxígeno mientras tengan luz.",
     "pr": 74,
