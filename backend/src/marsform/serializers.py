@@ -9,7 +9,7 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Planeta, Resource)
-from .motor import construccion, planeta, planos, reservas
+from .motor import construccion, obra, planeta, planos, reservas
 
 
 def serialize_amounts(amounts):
@@ -244,15 +244,19 @@ def blueprint_levels(blueprint):
     return rows
 
 
-def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
+def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
     """Una entrada del menú de construcción.
 
     Con `player`, además dice si esta colonia **puede** levantarla: los talleres nacen bloqueados
     y se desbloquean tomando el depósito donde está su chasis, y de los que ya tiene solo cabe
     uno. Sin `player` — el catálogo público — se describe la pieza y nada más.
+
+    `factor` es el del planeta sobre las duraciones (ver `planeta.factor_obras`).
     """
     def tiempo(anillo):
-        return planos.tiempo_de_obra(blueprint, 0, anillo=anillo, celdas=owned, ajustes=settings)
+        return planeta.segundos_de_obra(
+            planos.tiempo_de_obra(blueprint, 0, anillo=anillo, celdas=owned, ajustes=settings),
+            factor)
 
     data = {
         'key': blueprint.key,
@@ -283,7 +287,8 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0):
         # jugador descubre justo cuando estaba aprendiendo. Ver `operations.opening_build`.
         'build_seconds': (
             operations.opening_build(tiempo(1), colony, owned)
-            if colony is not None else blueprint.build_seconds
+            if colony is not None
+            else planeta.segundos_de_obra(blueprint.build_seconds, factor)
         ),
     }
     # Pasadas las celdas de los tiempos cortos la duración depende de dónde se ponga, y la ficha no
@@ -426,6 +431,8 @@ def serialize_planet(world):
                 'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
                 # Los nombres de los edificios que se pueden levantar al cruzarlo.
                 'desbloquea': unlocks.get(umbral['key'], []),
+                # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_obras`.
+                'efecto': {key: str(valor) for key, valor in umbral['efecto'].items()},
             }
             for umbral in planeta.CATALOGO['umbrales']
         ],
@@ -639,10 +646,12 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
     # (la prisa) y del anillo (las fases).
     celdas = player.parcels.count()
-    work = operations.trabajo_de_horas(parcel.x, parcel.y, defence, celdas)
+    prisa = operations.haste(colony, celdas)
+    work = obra.trabajo_al_abrir(
+        parcel.x, parcel.y, defence, celdas, prisa=prisa,
+        factor=planeta.factor_obras(Planeta.de(player)), ajustes=settings)
     if work is None:
-        work = (operations.work_total(defence)
-                / operations.haste(colony, celdas)).quantize(CENTS)
+        work = (operations.work_total(defence) / prisa).quantize(CENTS)
     phases = operations.phases_for(parcel.x, parcel.y, guarded)
 
     return {

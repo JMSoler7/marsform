@@ -43,7 +43,7 @@ es ilustrativa: hoy no la hay):
   "radio": 20,
   "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
   "umbrales": [],
-  "minimos": {"agua_liquida": {"presion": "6"}},
+  "minimos": {"agua_liquida": {"presion": "6"}, "aire_denso": {"presion": "18"}},
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
     {"x": 0, "y": 0, "estado": "nucleo", "etapa": 3},
@@ -69,7 +69,7 @@ aplica **no viaja**: no llega como `null`.
 | --- | --- |
 | `radio` | El sector va de `-radio` a `radio` en `x` y en `y` |
 | `marte` | Los cuatro parámetros: `temperatura` (°C), `presion` (kPa), `oxigeno` (kPa) y `agua` (km³). Las unidades y los valores de salida están en `catalogo/planeta.json` |
-| `umbrales` | Las claves de los umbrales ya cruzados (hoy solo existe `agua_liquida`) |
+| `umbrales` | Las claves de los umbrales ya cruzados (`agua_liquida` y `aire_denso`) |
 | `minimos` | Lo que pide cada umbral, cruzado o no: por clave de umbral, el mínimo de cada parámetro |
 | `celdas` | **Todas** las celdas del sector, por filas: primero `y`, dentro `x` |
 | `maquinas` | Una entrada por máquina |

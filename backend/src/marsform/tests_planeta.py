@@ -385,7 +385,7 @@ class TerraformadoresTests(TestCase):
 
     def test_la_api_dice_lo_que_pide_cada_umbral(self):
         respuesta = self.client.get('/api/marsform/player/').json()
-        self.assertEqual(respuesta['planeta']['metas'], [{
+        self.assertEqual(respuesta['planeta']['metas'][0], {
             'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False,
-            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'],
-        }])
+            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
+        })

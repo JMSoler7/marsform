@@ -1,5 +1,10 @@
 import { formatPlanet, timeToGoal } from '../game/terraform'
 
+/** El tanto por ciento que un umbral acorta las obras, o cero. */
+function shorterWorks(goal) {
+  return Math.round((1 - Number(goal.efecto?.duracion_obras ?? 1)) * 100)
+}
+
 /**
  * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
  *
@@ -30,11 +35,13 @@ export default function PlanetPanel({ planet }) {
           <p key={goal.key} className="hud-planet-goal is-done">
             ✓ {goal.name}: conseguido
             {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
+            {shorterWorks(goal) && <span>Las obras nuevas duran un {shorterWorks(goal)} % menos</span>}
           </p>
         ) : (
           <p key={goal.key} className="hud-planet-goal">
             <b>{goal.name}</b>
             {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
+            {shorterWorks(goal) && <span>Las obras durarán un {shorterWorks(goal)} % menos</span>}
             {Object.entries(goal.minimos).map(([key, minimum]) => {
               const param = params.get(key)
               const missing = Math.max(0, Number(minimum) - Number(param.valor))

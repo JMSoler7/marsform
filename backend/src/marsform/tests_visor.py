@@ -65,7 +65,8 @@ class VisorTests(TestCase):
         self.assertEqual(set(datos['marte']), set(planeta.PARAMETROS))
         self.assertEqual(datos['marte']['temperatura'], '-60.0000')
         self.assertEqual(datos['umbrales'], [])
-        self.assertEqual(datos['minimos'], {'agua_liquida': {'presion': '6'}})
+        self.assertEqual(
+            datos['minimos'], {'agua_liquida': {'presion': '6'}, 'aire_denso': {'presion': '18'}})
         self.assertEqual(len(datos['celdas']), terrain.world_cells())
 
         celdas = self.celdas(datos)

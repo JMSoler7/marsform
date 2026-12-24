@@ -6,6 +6,8 @@
     {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
   ],
   "umbrales": [
-    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}}
+    {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}},
+    {"key": "aire_denso", "name": "Aire denso", "minimos": {"presion": "18"},
+     "efecto": {"duracion_obras": "0.8"}}
   ]
 }
