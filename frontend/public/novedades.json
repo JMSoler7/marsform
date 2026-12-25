@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Simulador: construir el Puerto y medir cuándo llega",
+    "texto": "El simulador ya construye el Puerto y dice en qué día puede tenerlo un jugador.",
+    "pr": 220,
+    "issue": 218,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Entrada y registro con la chapa del juego, y las novedades después de entrar",
     "texto": "La entrada y el registro tienen ahora el aspecto del juego, y las novedades salen después de entrar, sin tapar el formulario.",
     "pr": 216,
