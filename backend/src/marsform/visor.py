@@ -5,12 +5,14 @@ quien lo cambie cambia también ese documento.
 """
 
 from decimal import ROUND_FLOOR, Decimal
+from math import ceil
 
 from django.conf import settings
+from django.utils import timezone
 
 from . import terrain
 from .models import Operation, OperationUnit, Planeta
-from .motor import planeta, poblacion, terraformacion, toma
+from .motor import niebla, planeta, poblacion, terraformacion, toma
 
 
 def celdas_en_la_niebla(partida):
@@ -63,6 +65,12 @@ def _celdas(partida, obras, tope):
     propias = set(filas)
     en_conquista = {(obra.parcel.x, obra.parcel.y) for obra in obras}
     ocultas = celdas_en_la_niebla(partida)
+    reconocidas = partida.reconocidas()
+    viajes = {
+        (viaje.parcel.x, viaje.parcel.y): viaje
+        for viaje in partida.exploraciones.filter(returned_at__isnull=True).select_related('parcel')
+    }
+    now = timezone.now()
     nucleo = tuple(settings.GAME_ORIGIN)
     radio = settings.GAME_WORLD_RADIUS
 
@@ -79,6 +87,16 @@ def _celdas(partida, obras, tope):
                 continue
             if (x, y) in ocultas:
                 celda['estado'] = 'niebla'
+                viaje = viajes.get((x, y))
+                if viaje is not None:
+                    # Hacia arriba: quien vuelva a leer al acabar la cuenta ya la encuentra hecha.
+                    celda['explorando'] = {
+                        'automata': viaje.soldier_id,
+                        'segundos': max(0, ceil((viaje.ready_at - now).total_seconds())),
+                    }
+                elif niebla.se_puede_reconocer(
+                        x, y, reconocidas=reconocidas, ajustes=settings):
+                    celda['reconocible'] = True
                 continue
 
             parcela = filas.get((x, y))

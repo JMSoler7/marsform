@@ -589,6 +589,8 @@ GAME_NIEBLA_VECINAS = 1
 GAME_SCOUT_SECONDS_PER_CELL = int(os.environ.get('GAME_SCOUT_SECONDS_PER_CELL', str(3600)))
 GAME_SCOUT_MIN_SECONDS = int(os.environ.get('GAME_SCOUT_MIN_SECONDS', str(1 * 3600)))
 GAME_SCOUT_MAX_SECONDS = int(os.environ.get('GAME_SCOUT_MAX_SECONDS', str(4 * 3600)))
+# A pie, con el autómata conectado desde el 3D: poco y siempre lo mismo. Provisional.
+GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)))
 
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
 GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(30 * 60)))
