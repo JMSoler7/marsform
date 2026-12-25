@@ -429,6 +429,8 @@ class PlanetaDeLaPartidaTests(TestCase):
         self.retrasar(HORA)
         primera = self.valores()
 
+        otra = Player.objects.create(user=self.player.user, slot=2, active=False)
+        bootstrap_colony(otra)
         segunda = self.valores(self.post('games/select/', slot=2)['player'])
 
         self.assertEqual(segunda['presion'], '0.6000')

@@ -11,7 +11,7 @@ from . import operations
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Parcel, Planeta, Resource)
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
     ahora, construccion, niebla, obra, planeta, planos, poblacion, reparto, reservas,
     terraformacion, toma)
@@ -380,25 +380,18 @@ def serialize_soldier(soldier):
     }
 
 
-def serialize_game(slot, player, parcels=None):
-    """Una **ranura de partida**, como la lee la pantalla de selección.
+def serialize_game(player):
+    """Una **colonia**, como la lee la pantalla de elegir.
 
-    Lo justo para elegir sin abrir nada: si hay colonia, cuánta hay, y cuándo se jugó. Nada de
-    caudales ni de parque — eso es del HUD, y aquí lo que se decide es *en cuál entro*.
-
-    Una ranura vacía viaja igual, con `started` en falso: la pantalla tiene que poder enseñar tres
-    huecos y no dos partidas y un espacio en blanco.
+    Lo justo para elegir sin abrir nada: cuánta hay y cuándo se jugó. Nada de caudales ni de parque —
+    eso es del HUD, y aquí lo que se decide es *con cuál me quedo*.
     """
-    if player is None:
-        return {'slot': slot, 'started': False, 'active': False}
-    cells = player.parcels.count() if parcels is None else len(parcels)
     return {
-        'slot': slot,
-        'started': True,
+        'slot': player.slot,
         'active': player.active,
         'level': player.level,
         'money': str(player.money),
-        'cells': cells,
+        'cells': player.parcels.count(),
         # Los chasis que ha encontrado: es la mejor medida de «por dónde iba» en una frase, porque
         # la escalera de los componentes cuelga de ellos.
         'chassis': len(player.unlocked or []),
@@ -605,6 +598,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         # máquina perdida. Viaja con el jugador y no con la configuración porque es suya.
         'map_seed': player.map_seed,
         'username': player.user.username,
+        # Con varias colonias sin archivar, la web enseña la pantalla de elegir antes del juego.
+        'por_elegir': Player.sin_archivar(player.user_id).count() > 1,
         'planeta': serialize_planet(world),
         'etapas': serialize_stages(player),
         'reservas': reserves,

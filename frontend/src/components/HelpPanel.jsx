@@ -52,7 +52,7 @@ const DESCRIPTIONS = {
   money: 'se guardan: pagan edificios y niveles, que a veces piden además reservas',
 }
 
-export default function HelpPanel({ config, player, onReset, onGames, onNews, busy }) {
+export default function HelpPanel({ config, player, onReset, onNews, busy }) {
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
@@ -409,23 +409,6 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
           </p>
           <button type="button" className="btn btn-block" onClick={onNews}>
             Ver las novedades
-          </button>
-        </Section>
-      )}
-
-      {/*
-        **Cambiar de partida**, encima de reiniciar y sin ninguna confirmación: no destruye nada, y
-        es la salida que hace que reiniciar deje de ser la única forma de empezar otra colonia. Ver
-        `pages/GamesPage`.
-      */}
-      {onGames && (
-        <Section title="Tus partidas">
-          <p className="note">
-            Esta cuenta tiene <strong>tres ranuras</strong>, y cada una es una colonia en su propio
-            planeta. Puedes dejar ésta como está y seguir en otra cuando quieras.
-          </p>
-          <button type="button" className="btn btn-block" disabled={busy} onClick={onGames}>
-            Cambiar de partida
           </button>
         </Section>
       )}

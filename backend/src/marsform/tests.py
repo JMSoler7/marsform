@@ -29,7 +29,7 @@ from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player,
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player,
     Resource, Soldier, SoldierType,
 )
 
@@ -3566,88 +3566,128 @@ class SweepShapeTests(TestCase):
             (9, 9), {'shooter': 5}, {(0, 0)}, lambda cell: 1, lambda cell: ['shooter']), [])
 
 
-class GameSlotTests(ColonyTests):
-    """**Tres partidas por cuenta**, y se elige al entrar.
+class OneGameTests(ColonyTests):
+    """**Una sola partida por cuenta**: quien tiene varias colonias elige una y las demás se archivan.
 
-    Lo que se fija aquí es que las ranuras estén de verdad separadas: que jugar en la 2 no toque la 1,
-    que sean dos planetas distintos y no el mismo mapa dos veces, y que borrar una deje el hueco
-    limpio — incluido el mapa, que es la parte que se olvida.
+    Lo que se fija aquí es que archivar no borre nada, que una archivada no se pueda tocar desde la
+    API y que nada se archive sin que el jugador elija.
     """
 
-    def slots(self):
-        return {entry['slot']: entry for entry in self.get('games/')['slots']}
+    def another_colony(self, slot):
+        game = Player.objects.create(user=self.player.user, slot=slot, active=False)
+        bootstrap_colony(game)
+        return game
 
-    def test_an_account_has_three_slots_and_starts_playing_one(self):
-        slots = self.slots()
-        self.assertEqual(sorted(slots), [1, 2, 3])
-        self.assertTrue(slots[1]['started'], 'la cuenta aterriza en la primera')
-        self.assertTrue(slots[1]['active'])
-        self.assertFalse(slots[2]['started'], 'las otras dos son huecos, no colonias esperando')
-        self.assertFalse(slots[3]['started'])
+    def rows(self, game):
+        """Las filas de una colonia, para comprobar que siguen como estaban."""
+        return (
+            list(Parcel.objects.filter(game=game).order_by('pk').values()),
+            list(Soldier.objects.filter(parcel__game=game).order_by('pk').values()),
+            list(Planeta.objects.filter(partida=game).values()),
+        )
 
-    def test_entering_an_empty_slot_lands_a_colony(self):
+    def games(self):
+        return [entry['slot'] for entry in self.get('games/')['slots']]
+
+    def archived(self):
+        return sorted(Player.objects.filter(
+            user=self.player.user, archivada=True).values_list('slot', flat=True))
+
+    def test_choosing_one_of_three_archives_the_other_two_intact(self):
+        second, third = self.another_colony(2), self.another_colony(3)
+        for game in (self.player, second, third):
+            Planeta.de(game).save()
+        self.assertTrue(self.get('player/')['por_elegir'])
+        before = [self.rows(game) for game in (self.player, third)]
+        self.assertTrue(all(all(rows) for rows in before), 'hay filas que conservar')
+
         answer = self.post('games/select/', slot=2)
-        self.assertNotIn('error', answer)
-        self.assertTrue(answer['game']['started'])
 
-        fresh = Player.objects.get(user=self.player.user, slot=2)
-        self.assertEqual(fresh.parcels.count(), 1, 'aterriza con una parcela, como el registro')
-        self.assertTrue(Soldier.objects.filter(parcel__owner=fresh).exists(),
-                        'y con su taller: una colonia sin autómata no tiene primer movimiento')
+        self.assertFalse(answer['player']['por_elegir'])
+        self.assertEqual(self.archived(), [1, 3])
+        self.assertEqual(self.games(), [2])
+        self.assertEqual([self.rows(game) for game in (self.player, third)], before)
 
-        slots = self.slots()
-        self.assertTrue(slots[2]['active'])
-        self.assertFalse(slots[1]['active'], 'solo se juega una')
+        # Y lo que se juega a partir de ahora es la elegida: las archivadas no avanzan.
+        stopped = Player.objects.get(pk=third.pk).last_tick_at
+        self.assertEqual(self.get('player/')['map_seed'], second.map_seed)
+        self.assertEqual(Player.objects.get(pk=third.pk).last_tick_at, stopped)
 
-    def test_playing_one_slot_does_not_touch_the_other(self):
-        """La prueba que importa: la partida en la que actúas es la que elegiste."""
-        before = self.player.money
+    def test_nothing_is_archived_until_the_player_chooses(self):
+        self.another_colony(2)
+        self.another_colony(3)
+        Player.objects.filter(user=self.player.user).update(active=False)
+
+        self.assertTrue(self.get('player/')['por_elegir'])
+        self.assertEqual(self.games(), [1, 2, 3])
+        self.assertEqual(self.archived(), [])
+
+    def test_an_account_with_one_colony_has_nothing_to_choose(self):
+        self.assertFalse(self.get('player/')['por_elegir'])
+        self.assertEqual(self.games(), [1])
+        self.assertEqual(self.archived(), [])
+
+    def test_a_new_account_lands_and_goes_straight_in(self):
+        answer = self.client.post(
+            '/api/auth/register/', {'username': 'recien', 'password': 'contrasena-larga'}).json()
+        self.assertFalse(answer['player']['por_elegir'])
+        fresh = Player.objects.get(user__username='recien')
+        self.assertEqual(fresh.parcels.count(), 1)
+        self.assertFalse(fresh.archivada)
+
+    def test_an_archived_game_cannot_be_selected_or_deleted(self):
+        second = self.another_colony(2)
+        self.post('games/select/', slot=1)
+        before = self.rows(second)
+
+        for url in ('games/select/', 'games/delete/'):
+            with self.subTest(url=url):
+                self.assertIn('error', self.post(url, slot=2))
+
+        self.assertEqual(self.rows(second), before)
+        self.assertEqual(self.archived(), [2])
+        self.assertFalse(Player.objects.get(pk=self.player.pk).archivada)
+
+    def test_no_new_slots_are_created(self):
+        for slot in (0, 2, 4, 'x'):
+            with self.subTest(slot=slot):
+                self.assertIn('error', self.post('games/select/', slot=slot))
+        self.assertEqual(Player.objects.filter(user=self.player.user).count(), 1)
+
+    def test_resetting_works_on_the_only_game(self):
+        second = self.another_colony(2)
         self.post('games/select/', slot=2)
-        self.player.refresh_from_db()
+        archived = self.rows(self.player)
 
-        # Cobrar la subvención en la 2: la cartera que cambia es la de la 2.
-        second = Player.objects.get(user=self.player.user, slot=2)
-        second.stipend = Decimal('300')
-        second.save(update_fields=['stipend'])
-        self.assertNotIn('error', self.post('origin/claim/'))
+        self.assertNotIn('error', self.post('player/reset/'))
 
-        second.refresh_from_db()
-        self.player.refresh_from_db()
-        self.assertGreater(second.money, Decimal('2000'), 'la subvención entra en la partida 2')
-        self.assertEqual(self.player.money, before, 'la partida 1 no se ha tocado')
+        self.assertEqual(Parcel.objects.filter(owner=second).count(), 1)
+        self.assertEqual(self.rows(self.player), archived)
+        self.assertEqual(self.archived(), [1])
 
-    def test_two_slots_are_two_planets(self):
-        """Y no el mismo mapa dos veces: la semilla sale de la partida, no de la cuenta.
-
-        Es lo que hace que una ranura nueva valga para probar otra apertura. Con la semilla en la
-        cuenta, las tres tendrían los mismos hallazgos en las mismas celdas y la ranura 2 sería la 1
-        otra vez.
-        """
-        self.post('games/select/', slot=2)
-        second = Player.objects.get(user=self.player.user, slot=2)
+    def test_two_colonies_are_two_planets(self):
+        """La semilla sale de la partida, no de la cuenta."""
+        second = self.another_colony(2)
         self.assertNotEqual(self.player.map_seed, second.map_seed)
         self.assertNotEqual(terrain.cache_map(self.player.map_seed),
                             terrain.cache_map(second.map_seed))
 
-    def test_deleting_a_game_frees_the_slot_and_takes_its_world(self):
+    def test_deleting_a_colony_before_choosing_takes_its_world(self):
+        self.another_colony(2)
         cell = self.grant_parcel()
         cell.blueprint = BuildingBlueprint.objects.get(key='banco')
         cell.level = 1
         cell.save()
 
         answer = self.post('games/delete/', slot=1)
-        self.assertNotIn('error', answer)
-        slots = {entry['slot']: entry for entry in answer['slots']}
-        self.assertFalse(slots[1]['started'], 'la ranura queda libre')
 
-        # Y el mundo se va con ella: no hay un banco de nadie esperando a que alguien tome la celda.
+        self.assertEqual([entry['slot'] for entry in answer['slots']], [2])
         self.assertFalse(Parcel.objects.filter(pk=cell.pk).exists())
         self.assertEqual(Soldier.objects.filter(parcel__owner=self.player).count(), 0)
 
-    def test_a_slot_that_does_not_exist_is_refused(self):
-        for slot in (0, 4, 'x'):
-            with self.subTest(slot=slot):
-                self.assertIn('error', self.post('games/select/', slot=slot))
+    def test_the_only_game_cannot_be_deleted(self):
+        self.assertIn('error', self.post('games/delete/', slot=1))
+        self.assertTrue(Player.objects.filter(pk=self.player.pk).exists())
 
     def test_an_account_with_nothing_marked_still_plays(self):
         """Red de seguridad: sin ninguna marcada se juega la más baja, no una pantalla vacía."""

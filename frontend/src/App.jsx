@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import ProtectedRoute from './auth/ProtectedRoute'
+import ChoiceRoute from './auth/ChoiceRoute'
 import { NewsProvider } from './components/News'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -15,14 +16,16 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           {/*
-            La selección de partida, **la primera pantalla de dentro**. Entrar en el juego es entrar en
-            una colonia concreta: la cuenta tiene tres. Ver `pages/GamesPage`.
+            Elegir colonia: solo lo ve quien tiene varias sin archivar, y hasta que elige no entra al
+            juego. Ver `auth/ChoiceRoute`.
           */}
           <Route
             path="/partidas"
             element={
               <ProtectedRoute>
-                <GamesPage />
+                <ChoiceRoute pending>
+                  <GamesPage />
+                </ChoiceRoute>
               </ProtectedRoute>
             }
           />
@@ -30,7 +33,9 @@ function App() {
             path="/"
             element={
               <ProtectedRoute>
-                <GamePage />
+                <ChoiceRoute>
+                  <GamePage />
+                </ChoiceRoute>
               </ProtectedRoute>
             }
           />

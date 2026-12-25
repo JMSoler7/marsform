@@ -2184,7 +2184,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
 
 /* ── la pantalla de partidas ──────────────────────────────────
-   Tres tarjetas y nada más. Es una pantalla de menú, así que no comparte nada con el HUD del juego
+   Unas tarjetas y nada más. Es una pantalla de menú, así que no comparte nada con el HUD del juego
    salvo la placa remachada y los botones: entrar en una partida y jugarla son dos momentos
    distintos, y que se parezcan demasiado hace que uno crea que ya está dentro. */
 .games-screen {
@@ -2233,10 +2233,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   gap: 10px;
 }
 
-/* La que se está jugando, en ámbar: es la única de las tres que tiene una respuesta obvia. */
+/* La última que se jugó, en ámbar. */
 .games-card.is-active { border-color: rgba(217, 169, 74, 0.55); }
-
-.games-card.is-empty { justify-content: space-between; }
 
 .games-slot {
   margin: 0;
@@ -2258,37 +2256,17 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   letter-spacing: 0.1em;
 }
 
-.games-void {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 92px;
-  border: 1px dashed rgba(230, 201, 164, 0.22);
-  border-radius: 5px;
-  margin: 0;
-}
-
 .games-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 12px;
 }
 
-.games-danger {
+.games-confirm {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
-
-/* Borrar no compite con jugar: apagado, pequeño y al final de la tarjeta. */
-.games-wipe {
-  align-self: flex-start;
-  background: none;
-  border-color: rgba(230, 201, 164, 0.18);
-  color: var(--paper-dim);
-}
-
-.games-wipe:hover { color: #e0684c; border-color: rgba(224, 104, 76, 0.5); }
 
 /* Un pozo del HUD **que se pulsa**: enciende en el mapa quién produce ese recurso. Se hereda todo
    de `.well`; lo único que añade es que el cursor lo diga y que encendido se note — el borde en el

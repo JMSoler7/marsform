@@ -73,7 +73,7 @@ class ApiTests(TestCase):
         user = User.objects.create_user(username='parte', password='parte123')
         self.client.defaults['HTTP_AUTHORIZATION'] = (
             f'Bearer {RefreshToken.for_user(user).access_token}')
-        response = self.client.post(API + 'games/select/', {'slot': 1})
+        response = self.client.get(API + 'player/')
         self.assertEqual(response.status_code, 200, response.content)
         self.player = Player.objects.get(user=user)
 
