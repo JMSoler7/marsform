@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Tiempos: escribir «min», que «29 M» parece dinero y «37 m» metros",
+    "texto": "Los tiempos de espera se escriben ahora con «min», para que los minutos no parezcan dinero ni metros.",
+    "pr": 215,
+    "issue": 212
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Móvil: arrastrar el mapa con un dedo y acercar con dos",
     "texto": "En el móvil ya puedes mover el mapa arrastrando con un dedo, acercarlo y alejarlo pellizcando, y mudar edificios manteniendo pulsado.",
     "pr": 214,
