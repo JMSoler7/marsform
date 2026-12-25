@@ -525,7 +525,7 @@ button:disabled {
   gap: 4px;
 }
 
-/* ── la columna de situación: reservas y planeta ──────────── */
+/* ── la columna de situación: planeta y reservas ──────────── */
 
 .situation {
   display: flex;

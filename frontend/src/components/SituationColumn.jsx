@@ -4,8 +4,9 @@ import PlanetPanel from './PlanetPanel'
 import PopulationPanel from './PopulationPanel'
 
 /**
- * La columna de situación: lo que se acumula mientras no estás — las reservas con su techo —, la
- * gente de la colonia y cómo va el planeta. La fila de arriba se queda con lo que decide si puedes empezar algo ahora.
+ * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás — las reservas
+ * con su techo — y la gente de la colonia, en ese orden. La fila de arriba se queda con lo que
+ * decide si puedes empezar algo ahora.
  *
  * Va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se parte.
  *
@@ -40,6 +41,9 @@ export default function SituationColumn({
 
       {shown && (
         <div className="situation-body">
+          {/* Marte primero: terraformar es el objetivo (diseño §3). */}
+          <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
+
           {/* Lo que se acumula, se ve en grande y con su techo. Las cifras son las de la última
               sincronización. Una llena se marca en ámbar: ya no entra más. */}
           {reserves.map((reserve) => (
@@ -67,8 +71,6 @@ export default function SituationColumn({
             stageCap={player?.planeta?.tope_de_etapa}
             onShowSources={onShowSources}
           />
-
-          <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
         </div>
       )}
     </aside>
