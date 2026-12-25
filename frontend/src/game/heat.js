@@ -31,7 +31,7 @@
  *   que el jugador quiere saber es qué puede empezar ahora, no qué podría si recogiera todo.
  */
 
-import { cellPhases } from './locks'
+import { bugsResponded, cellPhases } from './locks'
 import { cellDefence } from './terrain'
 
 /** Los tramos del color, en segundos de obra con la brigada de ahora. */
@@ -123,7 +123,7 @@ export function colonyPace(player, config) {
  * `seconds` es `null` — no hay estimación que dar, hay una máquina que buscar.
  */
 export function cellHeat(x, y, { config, player, seed, pace, origin }) {
-  const phases = cellPhases(x, y, config, seed)
+  const phases = cellPhases(x, y, config, seed, bugsResponded(player, config, x, y))
   if (phases.length === 0) return { seconds: null, missing: [] }
   const rates = pace ?? colonyPace(player, config)
   const work = cellWork(x, y, { config, player, origin })

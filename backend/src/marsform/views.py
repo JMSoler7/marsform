@@ -874,6 +874,9 @@ def get_config(request):
             # Y las guarniciones, con **la fase que fuerza cada rasgo**: son la variedad dentro de un
             # anillo, y el cliente las sortea con el mismo hash que el servidor. El orden importa: el
             # sorteo es por índice.
+            # Qué guarnición se cambia por cuál cuando los bichos responden al planeta: el cliente
+            # repite el cambio después del sorteo. Ver `bichos.pick_roster`.
+            'response': bichos.RESPUESTA,
             'rosters': [
                 {'key': roster['key'], 'name': roster['name'],
                  'min_ring': roster['min_ring'],
@@ -1492,9 +1495,11 @@ def sweep_operations(request):
     def cost_of(cell):
         return float(terrain.cell_defence(cell[0], cell[1]))
 
+    con_plantas = bichos.han_respondido(Planeta.de(player))
+
     def roles_of(cell):
         return works_engine.roles_needed(
-            cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], seed))
+            cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], seed), con_plantas)
 
     def open_ground(cell):
         """Lo que el barrido puede coger, además de no ser tuyo.
@@ -1575,7 +1580,9 @@ def _sweep_plan(player, area, soldiers, active, now):
     worst = 0
     total_work = Decimal('0')
     haste = works_engine.haste(active, player.parcels.count())
-    factor = planeta.factor_obras(Planeta.de(player))
+    world = Planeta.de(player)
+    factor = planeta.factor_obras(world)
+    con_plantas = bichos.han_respondido(world)
     for cell, site, crew in zip(area, sites, crews):
         parcel = Parcel.objects.filter(game=player, x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
@@ -1588,7 +1595,9 @@ def _sweep_plan(player, area, soldiers, active, now):
                 cell[0], cell[1], defence, player.parcels.count(), prisa=haste, factor=factor,
                 ajustes=settings),
             setbacks=works_engine.setbacks(
-                cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed)),
+                cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed),
+                con_plantas=con_plantas),
+            con_plantas=con_plantas,
             haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
         )
         roles = [(machine.soldier_type.role, machine.level) for machine in crew]
@@ -1615,10 +1624,19 @@ def _sweep_plan(player, area, soldiers, active, now):
 
 
 def _sites(player, cells):
-    """Las celdas como las quiere `motor.reparto`: con los oficios que pide cada una."""
+    """Las celdas como las quiere `motor.reparto`: con los oficios que pide cada una.
+
+    La que ya tiene obra abierta pide los de la guarnición con la que se abrió.
+    """
+    abiertas = {
+        (operation.parcel.x, operation.parcel.y): operation.con_plantas
+        for operation in player.operations.filter(outcome=Operation.ACTIVE)
+        .select_related('parcel')}
+    con_plantas = bichos.han_respondido(Planeta.de(player))
     return [
         reparto.Tajo(x, y, works_engine.roles_needed(
-            x, y, terrain.is_guarded(x, y, player.map_seed)))
+            x, y, terrain.is_guarded(x, y, player.map_seed),
+            abiertas.get((x, y), con_plantas)))
         for x, y in cells
     ]
 
@@ -1711,6 +1729,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         haste=result.obra.haste,
         trabajo=result.obra.trabajo,
         advanced_at=result.obra.advanced_at,
+        con_plantas=result.obra.con_plantas,
         started_at=now,
     )
     OperationUnit.objects.bulk_create([

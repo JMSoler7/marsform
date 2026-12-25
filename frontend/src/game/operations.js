@@ -11,7 +11,7 @@
  * petición por segundo por frente abierto para mover un píxel.
  */
 
-import { cellPhases } from './locks'
+import { bugsResponded, cellPhases } from './locks'
 
 /** Cuánto trabajo lleva hecha una obra ahora mismo, contando lo que ha avanzado desde la sync. */
 export function liveProgress(operation) {
@@ -132,7 +132,8 @@ export function planFronts(marks, player, config, seed) {
     }
     // Un oficio por fase, sin repetir: dos fases del mismo oficio las hace la misma máquina — que
     // es lo que hace el servidor al reclutar.
-    const roles = [...new Set(cellPhases(cell.x, cell.y, config, seed).map((p) => p.role))]
+    const roles = [...new Set(cellPhases(cell.x, cell.y, config, seed, bugsResponded(player, config, cell.x, cell.y))
+      .map((p) => p.role))]
     if (roles.length === 0 || roles.some((role) => (free.get(role) ?? 0) < 1)) {
       no.push({ ...cell, why: 'crew' })
       return

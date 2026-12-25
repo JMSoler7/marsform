@@ -14,6 +14,9 @@
  * `/config/` con lo que pide cada una — la tabla es del servidor y el sorteo se repite aquí, que es
  * lo contrario de duplicar el diseño.
  *
+ * Cuando los bichos responden al planeta, la guarnición sorteada se cambia por otra según
+ * `config.conquest.response`: de ahí el `withPlants` de estas funciones (ver `bugsResponded`).
+ *
  * ### Las dos mitades tienen que caer en la misma celda
  *
  * Lo del anillo es una comparación. Lo que hay que repetir con cuidado es el **sorteo de la
@@ -42,12 +45,23 @@ let memo = new Map()
 let stamp = null
 
 /**
+ * Si en (x, y) toca la guarnición de después de que los bichos respondieran al planeta. La celda con
+ * obra abierta conserva la de cuando se abrió; las demás miran si el umbral está cruzado.
+ */
+export function bugsResponded(player, config, x, y) {
+  const open = (player?.operations ?? []).find((one) => one.x === x && one.y === y)
+  if (open) return Boolean(open.con_plantas)
+  const threshold = config?.conquest?.response?.umbral
+  return (player?.planeta?.umbrales ?? []).some((one) => one.key === threshold)
+}
+
+/**
  * Los roles que hace falta llevar para poder tomar esta celda, sin contar la escolta.
  *
  * Vacío quiere decir «con Trípodes basta», que es el caso de la apertura entera y de los puntos
  * blandos de cualquier anillo.
  */
-export function cellNeeds(x, y, config, seed) {
+export function cellNeeds(x, y, config, seed, withPlants = false) {
   const rosters = config?.conquest?.rosters
   if (!rosters?.length) return []
   // La caché se tira si cambia la partida o la configuración, que es lo único que puede cambiar la
@@ -57,11 +71,11 @@ export function cellNeeds(x, y, config, seed) {
     memo = new Map()
     stamp = mark
   }
-  const key = `${x},${y}`
+  const key = `${x},${y},${withPlants}`
   const known = memo.get(key)
   if (known) return known
 
-  const needs = pick(x, y, config, seed)
+  const needs = pick(x, y, config, seed, withPlants)
   memo.set(key, needs)
   return needs
 }
@@ -73,18 +87,18 @@ export function cellNeeds(x, y, config, seed) {
  * (`cellNeeds`) y cuánto tardaría la brigada de ahora (`game/heat.js`). Las dos tienen que salir de
  * la misma lista o el candado y el color se contradirían.
  */
-export function cellPhases(x, y, config, seed) {
+export function cellPhases(x, y, config, seed, withPlants = false) {
   const phases = config?.conquest?.phases ?? []
   if (phases.length === 0) return []
   const ring = cellRing(x, y, config?.origin)
   // Las fases que su rasgo fuerza, aunque su anillo no las traiga. Una celda con hallazgo la
   // defiende La Guardia, que no trae rasgos: ahí solo cuenta el anillo.
-  const forced = cacheKey(x, y, config, seed) ? [] : forcedBy(x, y, config)
+  const forced = cacheKey(x, y, config, seed) ? [] : forcedBy(x, y, config, withPlants)
   return phases.filter((phase) => ring >= Number(phase.ring) || forced.includes(phase.key))
 }
 
-function pick(x, y, config, seed) {
-  return cellPhases(x, y, config, seed).map((phase) => phase.role)
+function pick(x, y, config, seed, withPlants) {
+  return cellPhases(x, y, config, seed, withPlants).map((phase) => phase.role)
 }
 
 /**
@@ -94,14 +108,21 @@ function pick(x, y, config, seed) {
  * anillo, y entre ésas la que diga `cell_hash(x + 907, y + 907·7) % cuántas`. El orden de la lista
  * **es** parte del cálculo, y por eso viaja en orden.
  */
-function forcedBy(x, y, config) {
+function forcedBy(x, y, config, withPlants) {
   const rosters = config?.conquest?.rosters ?? []
   if (rosters.length === 0) return []
   const ring = cellRing(x, y, config?.origin)
   const pool = rosters.filter((roster) => ring >= Number(roster.min_ring))
   const eligible = pool.length > 0 ? pool : [rosters[0]]
   const index = cellHash(x + SALT, y + SALT * 7) % eligible.length
-  return eligible[index].forces ?? []
+  let roster = eligible[index]
+  const response = config?.conquest?.response
+  if (withPlants && response) {
+    const table = ring <= Number(response.anillo_cercano) ? response.cerca : response.lejos
+    const key = table[roster.key] ?? roster.key
+    roster = rosters.find((one) => one.key === key) ?? roster
+  }
+  return roster.forces ?? []
 }
 
 /**
@@ -112,6 +133,6 @@ function forcedBy(x, y, config) {
  * hasta que encuentres la máquina», no «esto está cerrado hasta que la traigas de vuelta del otro
  * frente». Lo segundo lo dice el panel de la obra, que es donde se decide.
  */
-export function cellLocked(x, y, config, seed, have) {
-  return cellNeeds(x, y, config, seed).filter((role) => !have.has(role))
+export function cellLocked(x, y, config, seed, have, withPlants = false) {
+  return cellNeeds(x, y, config, seed, withPlants).filter((role) => !have.has(role))
 }
