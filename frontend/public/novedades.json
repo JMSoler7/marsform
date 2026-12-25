@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Entrada y registro con la chapa del juego, y las novedades después de entrar",
+    "texto": "La entrada y el registro tienen ahora el aspecto del juego, y las novedades salen después de entrar, sin tapar el formulario.",
+    "pr": 216,
+    "issue": 213
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Tiempos: escribir «min», que «29 M» parece dinero y «37 m» metros",
     "texto": "Los tiempos de espera se escriben ahora con «min», para que los minutos no parezcan dinero ni metros.",
     "pr": 215,
