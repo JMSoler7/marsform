@@ -78,6 +78,11 @@ const SIGHT = 2
 // descubra sin querer - que es la única forma de que alguien encuentre un pulsado largo.
 const PRESS_MS = 480
 
+// Cuántos píxeles tiene que irse la mano para que sea un arrastre y no una pulsación. El dedo
+// tiembla bastante más que el ratón.
+const DRAG_SLOP_MOUSE = 3
+const DRAG_SLOP_TOUCH = 8
+
 const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
 
 /**
@@ -143,6 +148,10 @@ export default function MapCanvas({
     goX: null, goY: null,
   })
   const drag = useRef({ active: false, sx: 0, sy: 0, camX: 0, camY: 0, moved: false, lastT: 0 })
+  // Los dedos puestos sobre el mapa (`pointerId` → dónde está). El ratón no entra aquí.
+  const fingers = useRef(new Map())
+  // El pellizco en curso: separación y punto medio de los dos dedos en el último movimiento.
+  const pinch = useRef(null)
   const chunks = useRef(new Map())
   // El pulsado en curso. En un ref porque el bucle de dibujo lo lee cada fotograma para
   // pintar el arco de progreso, y meterlo en estado repintaría React sesenta veces.
@@ -1503,16 +1512,51 @@ export default function MapCanvas({
     press.current = { timer: 0, cell: null, startedAt: 0 }
   }
 
-  const handleMouseDown = (e) => {
+  const startDrag = (x, y, touch, moved = false) => {
     const c = cam.current
     drag.current = {
-      active: true, sx: e.clientX, sy: e.clientY, camX: c.x, camY: c.y,
-      moved: false, lastT: performance.now(),
+      active: true, sx: x, sy: y, camX: c.x, camY: c.y,
+      moved, panned: moved, touch, lastT: performance.now(),
     }
     c.vx = 0
     c.vy = 0
     c.goX = null
     c.goY = null
+  }
+
+  /** Los dos primeros dedos: cuánto se separan y dónde queda su punto medio. */
+  const pinchNow = () => {
+    const [a, b] = [...fingers.current.values()]
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  }
+
+  const handlePointerDown = (e) => {
+    const touch = e.pointerType !== 'mouse'
+    if (touch) {
+      // El primer dedo de un gesto: lo que quedara apuntado de antes ya no está en la pantalla.
+      if (e.isPrimary) {
+        fingers.current.clear()
+        pinch.current = null
+      }
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      // Para que el dedo que se sale del lienzo lo siga moviendo y avise al levantarse.
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      setHover(null)
+      if (fingers.current.size > 1) {
+        // Dos dedos son zoom: ni pulsación larga, ni arrastre, ni toque.
+        cancelPress()
+        const c = cam.current
+        c.vx = 0
+        c.vy = 0
+        drag.current.active = false
+        drag.current.moved = true
+        drag.current.panned = true
+        panned.current = true
+        pinch.current = pinchNow()
+        return
+      }
+    }
+    startDrag(e.clientX, e.clientY, touch)
 
     if (!onRelocate || relocating) return
     const cell = tileAt(e)
@@ -1548,10 +1592,38 @@ export default function MapCanvas({
     }
   }
 
-  const handleMouseMove = (e) => {
+  const handlePinch = () => {
+    const before = pinch.current
+    const now = pinchNow()
+    const c = cam.current
+    const rect = canvasRef.current.getBoundingClientRect()
+    // El mapa sigue al punto medio y el zoom se ancla en él: lo que hay entre los dedos se queda
+    // entre los dedos.
+    const tile = BASE_TILE * c.zoom
+    c.x -= (now.x - before.x) / tile
+    c.y -= (now.y - before.y) / tile
+    if (before.dist > 0 && now.dist > 0) {
+      zoomBy(now.dist / before.dist, now.x - rect.left, now.y - rect.top)
+    }
+    pinch.current = now
+  }
+
+  const handlePointerMove = (e) => {
+    const touch = e.pointerType !== 'mouse'
+    if (touch) {
+      if (!fingers.current.has(e.pointerId)) return
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinch.current) {
+        handlePinch()
+        return
+      }
+    }
     const rect = canvasRef.current.getBoundingClientRect()
     const d = drag.current
     if (!d.active) {
+      // El resaltado es cosa del ratón. Con el dedo solo sirve para enseñar dónde caería el
+      // edificio que se está mudando.
+      if (touch && !relocating) return
       const t = tileAt(e)
       setHover((prev) => (prev && prev.x === t.x && prev.y === t.y ? prev : t))
       return
@@ -1560,12 +1632,16 @@ export default function MapCanvas({
     const tile = BASE_TILE * c.zoom
     const dx = e.clientX - d.sx
     const dy = e.clientY - d.sy
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    const slop = touch ? DRAG_SLOP_TOUCH : DRAG_SLOP_MOUSE
+    if (Math.abs(dx) > slop || Math.abs(dy) > slop) {
       d.moved = true
+      d.panned = true
       panned.current = true
       // Mover es panear, no levantar: el pulsado se cancela en cuanto la mano se va.
       cancelPress()
     }
+    // El temblor de un toque no mueve el mapa ni lo deja rodando.
+    if (touch && !d.moved) return
     const nextX = d.camX - dx / tile
     const nextY = d.camY - dy / tile
     // Velocidad instantánea, para que soltar deje la cámara rodando.
@@ -1586,6 +1662,28 @@ export default function MapCanvas({
   }
 
   /**
+   * Quita un dedo. Devuelve `true` si era parte de un pellizco: entonces no hay nada que soltar.
+   *
+   * El que se queda sigue arrastrando **desde donde está ahora**, que es lo que evita el salto.
+   */
+  const liftFinger = (e) => {
+    fingers.current.delete(e.pointerId)
+    if (!pinch.current) return false
+    if (fingers.current.size > 1) {
+      pinch.current = pinchNow()
+      return true
+    }
+    pinch.current = null
+    // El zoom se queda donde está: si siguiera llegando a su destino, pelearía con el arrastre.
+    const c = cam.current
+    c.zoomTarget = c.zoom
+    setZoomLabel(c.zoom)
+    const [rest] = [...fingers.current.values()]
+    if (rest) startDrag(rest.x, rest.y, true, true)
+    return true
+  }
+
+  /**
    * Cierra una mudanza.
    *
    * Soltar sobre la casilla de origen no cancela: deja el edificio levantado, así que el
@@ -1602,14 +1700,35 @@ export default function MapCanvas({
     return true
   }
 
-  const handleMouseUp = (e) => {
+  const handlePointerUp = (e) => {
+    const touch = e.pointerType !== 'mouse'
+    if (touch && liftFinger(e)) return
     const wasRelocating = !!relocating
     endDrag()
+    if (touch) setHover(null)
     if (!wasRelocating) return
+    // Con el dedo, mover el mapa para buscar destino no es soltar el edificio.
+    if (touch && drag.current.panned) return
     if (resolveRelocation(tileAt(e))) drag.current.moved = true
   }
 
+  // El navegador se ha quedado con el gesto: se suelta todo sin hacer nada.
+  const handlePointerCancel = (e) => {
+    if (e.pointerType !== 'mouse' && liftFinger(e)) return
+    endDrag()
+    setHover(null)
+  }
+
+  // Con el dedo, `pointerleave` llega también después de cada toque: ahí no hay nada que hacer.
+  const handlePointerLeave = (e) => {
+    if (e.pointerType !== 'mouse') return
+    endDrag()
+    setHover(null)
+  }
+
   const handleClick = (e) => {
+    // Un arrastre o un pellizco no es un toque, tampoco para apuntar una batería.
+    if (drag.current.touch && drag.current.moved) return
     const cell = tileAt(e)
     /*
      * **Ctrl+clic marca la celda en vez de seleccionarla.**
@@ -1758,10 +1877,13 @@ export default function MapCanvas({
       <canvas
         ref={canvasRef}
         className={`map-canvas${relocating ? ' is-lifting' : ''}`}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={() => { endDrag(); setHover(null) }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onPointerLeave={handlePointerLeave}
+        // La pulsación larga del dedo es para mudar, no para el menú del navegador.
+        onContextMenu={(e) => { if (drag.current.touch) e.preventDefault() }}
         onClick={handleClick}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropTile(null)}

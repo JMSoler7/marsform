@@ -63,11 +63,18 @@ export default function HelpPanel({ config, player, onReset, onNews, busy }) {
   return (
     <>
       <Section title="Controles">
-        <p className="note">
-          Arrastra el mapa para moverte y usa la <strong>rueda del ratón</strong> para acercar y
-          alejar, o los botones <strong>+</strong> y <strong>−</strong> del mapa. El botón de diana
-          te devuelve al Núcleo.
-        </p>
+        {window.matchMedia('(pointer: coarse)').matches ? (
+          <p className="note">
+            Arrastra el mapa con un dedo para moverte y pellizca para acercar o alejar, o usa los
+            botones <strong>+</strong> y <strong>−</strong>. El botón de diana te devuelve al Núcleo.
+          </p>
+        ) : (
+          <p className="note">
+            Arrastra el mapa para moverte y usa la <strong>rueda del ratón</strong> para acercar y
+            alejar, o los botones <strong>+</strong> y <strong>−</strong> del mapa. El botón de diana
+            te devuelve al Núcleo.
+          </p>
+        )}
         <p className="note">
           Al pulsar una parcela tuya con un edificio, se recolecta sola.
         </p>
