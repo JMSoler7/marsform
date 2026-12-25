@@ -21,7 +21,8 @@ function sourceLabel({ name, pide }) {
  * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources` con la
  * clave del primero.
  *
- * Al final, la historia: los fragmentos de los umbrales ya cruzados, para releerlos.
+ * Al final, la historia: los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados
+ * (los primeros colonos y el Puerto), para releerlos.
  */
 export default function PlanetPanel({ planet, onShowSources }) {
   if (!planet) return null

@@ -18,5 +18,15 @@
     "key": "aire_respirable",
     "titulo": "No es la primera vez",
     "texto": "Ya se puede respirar ahí fuera. Las burbujas atrapadas en el hielo más viejo guardan una mezcla casi idéntica a la de hoy. Marte ya tuvo este aire una vez, y algo hizo que lo perdiera. Los bichos, en cambio, se quedaron."
+  },
+  {
+    "key": "primeros_colonos",
+    "titulo": "La ronda",
+    "texto": "Por primera vez hay en Marte gente que no vino en el aterrizaje. Al asomarse a la muralla han preguntado quién hace la ronda por fuera: en el polvo hay un rastro que la rodea entera, siempre a la misma distancia. La colonia no ha mandado nunca a nadie a hacerla."
+  },
+  {
+    "key": "puerto",
+    "titulo": "Suelo firme",
+    "texto": "Al abrir los cimientos del Puerto, la brigada ha dado con una losa bajo el regolito, nivelada y más ancha que la propia obra. No es roca: tiene juntas. El Puerto se ha levantado encima porque no había mejor suelo en los alrededores. Quien la puso debió de pensar lo mismo."
   }
 ]
