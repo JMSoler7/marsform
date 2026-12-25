@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El gran hito: el huerto al aire libre y el primer oficio humano fuera",
+    "texto": "Con el aire respirable ya puedes plantar huertos al aire libre: la gente llegada en las naves los atiende como hortelanos y dan comida para que vengan más.",
+    "pr": 171,
+    "issue": 167
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El planeta a pie: reconocer una celda en la niebla con el autómata",
     "texto": "Conectado a un autómata, ya puedes acercarte a la niebla y reconocer una celda a pie en tres minutos.",
     "pr": 170,
