@@ -17,11 +17,12 @@
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra
- *   ?agua     el panel del planeta con el agua líquida ya conseguida
+ *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
+ *   ?terraformado  todos los hitos conseguidos
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
- *   ?plantas  las primeras plantas conseguidas: ya puede haber celdas verdes (tope 4)
+ *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -562,7 +563,10 @@ const PLAYER = {
   money: '1840',
   // El planeta, como lo manda `serialize_planet`.
   planeta: (() => {
-    const water = params.has('agua')
+    // Cuántos hitos van conseguidos, en el orden del catálogo.
+    const done = params.has('terraformado') ? 4
+      : params.has('plantas') ? 3 : params.has('agua') ? 1 : 0
+    const water = done > 0
     const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
     const param = (key, name, unidad, valor, rate, la_suben) => ({
       key, name, unidad, valor, por_hora: rate, la_suben,
@@ -579,11 +583,17 @@ const PLAYER = {
           [source('invernadero', !water && 'Agua líquida')]),
         param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),
       ],
-      tope_de_etapa: params.has('plantas') ? 4 : water ? 2 : 1,
-      metas: [{
-        key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
-        tope_de_etapa: 2, desbloquea: [],
-      }],
+      tope_de_etapa: done >= 3 ? 4 : water ? 2 : 1,
+      metas: [
+        ['agua_liquida', 'Agua líquida', { presion: '6' }, 2, [NAMES.invernadero], {}],
+        ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_obras: '0.8' }],
+        ['primeras_plantas', 'Primeras plantas', { temperatura: '-46', agua: '14' }, 4, ['Puerto'], {}],
+        ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1,
+          ['Huerto al aire libre'], {}],
+      ].map(([key, name, minimos, tope_de_etapa, desbloquea, efecto], i) => ({
+        key, name, minimos, tope_de_etapa, desbloquea, efecto, conseguido: i < done,
+        ...(key === 'aire_respirable' && { sale_de_la_muralla: true }),
+      })),
       historia: water ? [{
         key: 'agua_liquida', titulo: 'El surco',
         texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
