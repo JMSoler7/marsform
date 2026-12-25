@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Obra abierta: la fase no puede decir «ESCOLTA» dos veces",
+    "texto": "Al abrir una obra, el aviso del contratiempo ya dice su nombre (por ejemplo, «eclosión») en vez de repetir «escolta».",
+    "pr": 192,
+    "issue": 186
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Móvil: quitar «Bajar al planeta», que lleva a un 3D sin controles",
     "texto": "En el móvil ya no aparece el botón «Bajar al planeta», que abría una vista en 3D sin forma de moverse.",
     "pr": 191,
