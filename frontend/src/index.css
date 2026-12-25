@@ -1304,32 +1304,36 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 /* En estrecho el catálogo es una hoja inferior, como `.parcel-pop`, para que la parcela elegida se
-   vea encima (`MapCanvas` aparta el mapa). `is-sheet` lo pone `SidePanel`, solo en estrecho. */
-.dock.is-sheet {
-  top: auto;
+   vea encima (`MapCanvas` aparta el mapa). El parque y la ayuda (`is-full`) ocupan la pantalla
+   entera. Las dos clases las pone `SidePanel`, solo en estrecho. */
+.dock:is(.is-sheet, .is-full) {
   left: 8px;
   right: 8px;
   bottom: 8px;
   flex-direction: column;
-  max-height: 50dvh;
   z-index: 5;
   transform: none;
 }
 
-.dock.is-sheet .console {
+.dock:is(.is-sheet, .is-full) .console {
   position: relative;
   width: auto;
   flex: 0 1 auto;
 }
 
+.dock.is-sheet { top: auto; max-height: 50dvh; }
+
+.dock.is-full { top: 8px; }
+.dock.is-full .console { flex: 1 1 auto; }
+
 .dock.is-sheet .console-body { flex: 0 1 auto; }
 
 /* La bandeja de depuración taparía las fichas. */
-.game-shell:has(.dock.is-sheet:not(.is-collapsed)) .hud-debug-tray { display: none; }
+.game-shell:has(.dock:is(.is-sheet, .is-full):not(.is-collapsed)) .hud-debug-tray { display: none; }
 
 /* El raíl deja la esquina a la «×». */
-.dock.is-sheet .console-rail { padding-right: 45px; }
-.dock.is-sheet .console-tab { min-width: 0; letter-spacing: 0.02em; }
+.dock:is(.is-sheet, .is-full) .console-rail { padding-right: 45px; }
+.dock:is(.is-sheet, .is-full) .console-tab { min-width: 0; letter-spacing: 0.02em; }
 
 .sheet-close {
   position: absolute;
@@ -2669,14 +2673,11 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 /* ── móvil ──────────────────────────────────────────────────────────────────
- * La consola deja siempre fuera sitio para el asa (26 px, más su hueco y los márgenes), y la
- * ficha de la celda es una hoja inferior a todo el ancho, por encima de la consola: arriba quedan
+ * La ficha de la celda es una hoja inferior a todo el ancho, por encima de la consola: arriba quedan
  * las monedas, las piezas y las cuadrillas, y en medio la celda (ver `MapCanvas`, que aparta el
  * mapa si la celda cae debajo de la hoja).
  */
 @media (max-width: 700px) {
-  :root { --dock-panel: min(348px, calc(100vw - 58px)); }
-
   /* Los pozos, más prietos: con el rótulo, piezas, obras y monedas no cabrían en una fila. */
   .res { gap: 5px; padding: 4px 6px 4px 4px; }
   .res-gauge { gap: 4px; }

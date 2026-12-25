@@ -955,9 +955,8 @@ export default function GamePage() {
       // --dock-w es lo que la consola le quita al mapa. Al colapsar baja a lo que mide el
       // asa, y los controles del mapa se recolocan solos sin saber nada de la consola.
       style={{
-        // La hoja del catálogo, en estrecho, va abajo y no quita nada por la derecha.
-        '--dock-w': !dockOpen ? '48px'
-          : sheet ? '0px' : narrow ? 'min(348px, calc(100vw - 58px))' : '348px',
+        // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
+        '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '348px',
       }}
     >
       <MapCanvas
