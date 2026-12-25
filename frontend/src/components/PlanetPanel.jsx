@@ -17,7 +17,8 @@ function sourceLabel({ name, pide }) {
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
  * extrapolarlas entre medias.
  *
- * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources`.
+ * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources` con la
+ * clave del primero.
  */
 export default function PlanetPanel({ planet, onShowSources }) {
   if (!planet) return null
@@ -40,7 +41,7 @@ export default function PlanetPanel({ planet, onShowSources }) {
               </dd>
               {Number(param.por_hora) === 0 && param.la_suben?.length > 0 && (
                 <dd className="hud-planet-source">
-                  <button type="button" onClick={onShowSources}>
+                  <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
                     Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
                   </button>
                 </dd>

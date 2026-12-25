@@ -13,7 +13,7 @@ function Needs({ missing, stageCap, onShowSources }) {
     <div key={key} className="hud-people-need">
       <span>Faltan plazas libres.</span>
       <div className="hud-planet-source">
-        <button type="button" onClick={onShowSources}>
+        <button type="button" onClick={() => onShowSources()}>
           Lo da: Módulo de vivienda{'\u00a0'}›
         </button>
       </div>

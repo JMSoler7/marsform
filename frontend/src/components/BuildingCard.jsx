@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
@@ -33,8 +34,19 @@ function missingFlows(keys) {
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
-  onBuild, onArm, onBlocked, goals,
+  onBuild, onArm, onBlocked, goals, pointedAt = null,
 }) {
+  // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
+  // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
+  const card = useRef(null)
+  useEffect(() => {
+    if (!pointedAt) return
+    const list = card.current.closest('.console-body')
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Los 8 px dejan aire sobre el contorno.
+    const offset = card.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 8
+    list.scrollTo({ top: list.scrollTop + offset, behavior: still ? 'auto' : 'smooth' })
+  }, [pointedAt])
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
@@ -140,9 +152,10 @@ export default function BuildingCard({
 
   return (
     <div
+      ref={card}
       className={`build-card${makes ? '' : ' is-wide'}${ready ? ' is-ready' : ''}`
         + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
-        + `${armed ? ' is-armed' : ''}`}
+        + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
       title={tooltip}
       // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
       // `Coach.jsx`; la clave del plano es la misma que usa el resto del juego.
