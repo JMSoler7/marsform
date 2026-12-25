@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Segundo anillo: cerrarlo entero en una partida real acelerada y medir la espera",
+    "texto": "Ahora se mide con una partida completa cuánto se tarda en cerrar el segundo anillo volviendo cada ocho horas.",
+    "pr": 224,
+    "issue": 217,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Simulador: construir el Puerto y medir cuándo llega",
     "texto": "El simulador ya construye el Puerto y dice en qué día puede tenerlo un jugador.",
     "pr": 220,
