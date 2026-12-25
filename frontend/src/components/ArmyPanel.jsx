@@ -4,7 +4,6 @@ import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import { livePhase, tradeName } from '../game/operations'
 import { convoy } from '../game/convoy'
-import { useNarrow } from '../hooks/useNarrow'
 
 /**
  * Lo que rinde una máquina por segundo en una obra, fuera de su fase.
@@ -31,14 +30,10 @@ function phaseName(operation) {
  *
  * Sin coordenadas, que son ruido en una ficha. Lo que hace falta es poder ir a mirarlo, y
  * para eso está el botón.
- *
- * `onConnect` baja al planeta a ver desde esa máquina (`diseno.md` §14). En el móvil no se ofrece:
- * allí no se ve nada del 3D.
  */
 export default function ArmyPanel({
-  player, config, colony, origin, soldierTypes, onShowSoldier, onConnect,
+  player, config, colony, origin, soldierTypes, onShowSoldier,
 }) {
-  const narrow = useNarrow()
   const soldiers = player?.soldiers ?? []
   const fronts = player?.operations ?? []
   // Lo que queda por desenterrar. Ver `game/convoy.js`: es lo que le da un destino a la conquista.
@@ -196,16 +191,6 @@ export default function ArmyPanel({
                     : 'En su taller'}
               </span>
               <span className="unit-actions">
-                {onConnect && !narrow && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onConnect(soldier.id)}
-                    title="Ver en 3D lo que hay en la celda donde está"
-                  >
-                    Conectarse
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn btn-sm"

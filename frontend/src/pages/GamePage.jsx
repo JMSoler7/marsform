@@ -1152,10 +1152,6 @@ export default function GamePage() {
           onLogout={logout}
           onReset={handleReset}
           onNews={openNews}
-          // El visor 3D es otra página, en el mismo origen: lee la partida activa con este mismo
-          // token. Ver `planeta/codigo/datos.gd`.
-          onPlanet={() => window.location.assign('/planeta/')}
-          onConnect={(id) => window.location.assign(`/planeta/?automata=${id}`)}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
         />
