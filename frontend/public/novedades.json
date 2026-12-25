@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Terraformación: las tormentas de polvo frenan la temperatura unas horas",
+    "texto": "En Marte hay ahora tormentas de polvo: cada tres días, durante seis horas, la temperatura sube a la mitad de su ritmo, sin quitarte nada de lo que ya tenías.",
+    "pr": 210,
+    "issue": 209
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Móvil: cerrar Parque y Ayuda con la misma «×» que el catálogo",
     "texto": "En el móvil, Parque y Ayuda ocupan toda la pantalla y se cierran con la misma «×» que el catálogo.",
     "pr": 207,
