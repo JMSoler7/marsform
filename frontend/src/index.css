@@ -108,6 +108,12 @@ button:disabled {
   display: block;
   /* Guante de trabajo en lugar de la flecha del sistema; `grab` mientras no haya arte. */
   cursor: grab;
+  /* Los gestos del dedo los lee el mapa: sin esto el navegador desplaza o amplía la página. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .map-canvas:active {

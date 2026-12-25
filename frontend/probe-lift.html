@@ -48,9 +48,14 @@
       clientX: box.left + box.width / 2 + cx * TILE,
       clientY: box.top + box.height / 2 + cy * TILE,
     })
-    const send = (type, point) => canvas.dispatchEvent(new frame.contentWindow.MouseEvent(type, {
-      bubbles: true, clientX: point.clientX, clientY: point.clientY,
-    }))
+    // El lienzo escucha eventos de puntero; `click` sigue siendo de ratón.
+    const send = (type, point) => {
+      const Event = frame.contentWindow[type.startsWith('pointer') ? 'PointerEvent' : 'MouseEvent']
+      canvas.dispatchEvent(new Event(type, {
+        bubbles: true, pointerType: 'mouse', pointerId: 1, isPrimary: true,
+        clientX: point.clientX, clientY: point.clientY,
+      }))
+    }
 
     /*
      * `?ctrl=x,y` hace un **Ctrl+clic** en esa casilla en vez del gesto de mudanza: es el gesto que
@@ -119,8 +124,8 @@
       setTimeout(() => {
         log(`en la mano: ${!!frame.contentDocument.querySelector('.build-card.is-armed')}`)
         // `&mover=x,y` solo pasa el ratón por encima: es la foto del cuadrado verde bajo el cursor
-        // con la ficha en la mano, que sin un `mousemove` no existe.
-        if (params.has('mover')) { send('mousemove', at(cell(params.get('mover')))); return }
+        // con la ficha en la mano, que sin un `pointermove` no existe.
+        if (params.has('mover')) { send('pointermove', at(cell(params.get('mover')))); return }
         const cells = (params.get('en') ?? '').split(';').filter(Boolean)
         cells.forEach((raw, i) => setTimeout(() => send('click', at(cell(raw))), 400 * (i + 1)))
         setTimeout(() => {
@@ -192,14 +197,14 @@
 
     const from = at(cell(params.get('from') ?? '0,2'))
     const to = at(cell(params.get('to') ?? '0,6'))
-    send('mousedown', from)
+    send('pointerdown', from)
     setTimeout(() => {
       log(`levantado: ${!!frame.contentDocument.querySelector('.map-canvas.is-lifting')}`)
-      send('mousemove', to)
+      send('pointermove', to)
       // ?hold deja el edificio en el aire sobre el destino, para poder **fotografiar** el fantasma
       // del bloque y la rejilla de agrimensor. Sin soltar no hay mudanza que apuntar.
       if (params.has('hold')) { log('en el aire'); return }
-      send('mouseup', to)
+      send('pointerup', to)
       setTimeout(() => {
         log(`pidió: ${JSON.stringify(frame.contentWindow.__relocate ?? null)}`)
       }, 300)
