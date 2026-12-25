@@ -17,6 +17,7 @@ import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
 import { useNarrow } from '../hooks/useNarrow'
+import { usePointedCard } from '../hooks/usePointedCard'
 import { groupOf } from '../game/catalogue'
 import Coach from '../components/Coach'
 import { formatAmount, resourceMeta } from '../game/resources'
@@ -56,6 +57,7 @@ export default function GamePage() {
   // La sección del menú de construcción: recursos por defecto, que es la que se abre veinte veces
   // por partida. Ver `catalogue.js`.
   const [section, setSection] = useState(SECTIONS.RESOURCES)
+  const [pointed, point] = usePointedCard()
   // En el móvil la consola tapa el mapa entero, así que allí se empieza con ella plegada.
   const narrow = useNarrow()
   const [dockOpen, setDockOpen] = useState(() => !narrow)
@@ -891,7 +893,8 @@ export default function GamePage() {
   }
 
   /** De los paneles de Marte y de la colonia al catálogo donde están los edificios que piden. */
-  const handleShowSources = () => {
+  const handleShowSources = (key) => {
+    point(key)
     setError(null)
     setArmed(null)
     setSection(SECTIONS.OTHER)
@@ -1103,7 +1106,9 @@ export default function GamePage() {
         )}
         <SidePanel
           section={section}
-          onSection={setSection}
+          // Elegir pestaña a mano deja de señalar.
+          onSection={(next) => { point(); setSection(next) }}
+          pointed={pointed}
           error={error}
           player={player}
           config={config}

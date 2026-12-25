@@ -2668,6 +2668,13 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 .build-card-tag.is-armed { color: #9FE6FF; }
 
+/* La ficha a la que lleva «Lo sube: …», un par de segundos. En ámbar, que no es el verde de «cabe
+   aquí» ni el cian de «en la mano», y fijo: no hay nada que apagar con `prefers-reduced-motion`. */
+.build-card.is-pointed {
+  border-color: var(--amber);
+  box-shadow: none;
+}
+
 /* ── el consejo de la brigada, en el parque ──────────────────────────────────
  *
  * Qué oficio se come la obra y qué compra vale la pena. Ver `BrigadePanel`.

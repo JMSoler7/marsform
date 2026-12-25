@@ -47,6 +47,7 @@ import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
 import FranjaAhora from './components/FranjaAhora'
 import { useNarrow } from './hooks/useNarrow'
+import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
 import { CELL, cellAction, opensCatalogue, opensDetail } from './game/selection'
@@ -985,6 +986,7 @@ function Harness() {
   const asked = params.get('tab')
   const [section, setSection] = React.useState(
     TABS_ES[asked] ?? asked ?? SECTIONS.RESOURCES)
+  const [pointed, point] = usePointedCard()
   // `?mano=<clave>` deja una ficha cogida, que es la única forma de fotografiar el modo de plantar
   // a clics: la marca en la ficha del catálogo y el cuadrado verde bajo el cursor. Ver `BuildingCard`.
   const [armed, setArmed] = React.useState(params.get('mano') ?? null)
@@ -1190,7 +1192,8 @@ function Harness() {
             narrow={narrow}
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
-            onShowSources={() => {
+            onShowSources={(key) => {
+              point(key)
               setSection(SECTIONS.OTHER)
               setDockOpen(true)
               if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
@@ -1262,7 +1265,8 @@ function Harness() {
         )}
         <SidePanel
           section={section}
-          onSection={setSection}
+          onSection={(next) => { point(); setSection(next) }}
+          pointed={pointed}
           error={null}
           player={shown}
           config={CONFIG}

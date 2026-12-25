@@ -58,6 +58,8 @@ export default function SidePanel({
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
   armed,
+  // La ficha que hay que dejar a la vista y señalada. Ver `usePointedCard`.
+  pointed,
 }) {
   return (
     <div className={`dock${collapsed ? ' is-collapsed' : ''}`}>
@@ -112,6 +114,7 @@ export default function SidePanel({
             target={buildTarget}
             busy={busy}
             armed={armed}
+            pointed={pointed}
             crewsFree={Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)}
             onBuild={onBuild}
             onArm={onArm}
