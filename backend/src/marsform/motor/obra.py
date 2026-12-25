@@ -156,6 +156,45 @@ def advance(obra, brigada, now, *, ajustes):
     return obra.progress >= work
 
 
+def ayuda(obra, brigada, *, ajustes):
+    """Hasta dónde llega el progreso si el autómata ayuda ahora, sin tocar la obra.
+
+    Quita `GAME_HELP_SHARE` del trabajo que queda, pero no pasa del comienzo de una fase cuyo oficio
+    no está en la brigada: ayudar no abre cerraduras. Con la fase de ahora bloqueada, no avanza.
+    """
+    work = total(obra, ajustes=ajustes)
+    target = obra.progress + ((work - obra.progress) * ajustes.GAME_HELP_SHARE).quantize(
+        CENTS, rounding=ROUND_DOWN)
+    needs = obra.needs()
+    names = {role for role, _ in brigada}
+    for key, start, end in operations.bands(work, obra.phase_list()):
+        if end > obra.progress and operations.missing(needs, key, names):
+            target = min(target, max(start, obra.progress))
+            break
+    return max(target, obra.progress)
+
+
+def ayudar(obra, brigada, *, ajustes):
+    """Aplicar la ayuda. Devuelve qué parte del trabajo que quedaba se ha quitado, de 0 a 1.
+
+    Cambia `progress` y `setbacks` en memoria. Los contratiempos que caían en el trabajo quitado ya
+    no ocurren: ese trabajo no se hace.
+    """
+    work = total(obra, ajustes=ajustes)
+    target = ayuda(obra, brigada, ajustes=ajustes)
+    if target <= obra.progress:
+        return ZERO
+    share = (target - obra.progress) / (work - obra.progress)
+    for key, start, end in operations.bands(work, obra.phase_list()):
+        for setback in obra.setbacks:
+            if setback['phase'] != key or setback['done']:
+                continue
+            if obra.progress < start + (end - start) * Decimal(setback['at']) <= target:
+                setback['done'] = True
+    obra.progress = target
+    return share
+
+
 def roles_left(obra, *, ajustes):
     """Los oficios que esta obra **todavía** necesita, en orden de fase.
 

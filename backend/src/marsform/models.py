@@ -1379,6 +1379,9 @@ class Operation(models.Model):
     # Con qué guarnición se abrió: la de antes o la de después de que los bichos respondieran al
     # planeta. La conserva aunque el umbral se cruce a mitad. Ver `bichos.han_respondido`.
     con_plantas = models.BooleanField(default=False)
+    # Si el autómata conectado ya ha ayudado aquí. Las obras abandonadas se conservan, así que
+    # reabrir la celda no da otra ayuda. Ver `motor.obra.ayudar`.
+    ayudada = models.BooleanField(default=False)
     outcome = models.CharField(max_length=12, blank=True, default=ACTIVE)
     started_at = models.DateTimeField(default=timezone.now)
     finished_at = models.DateTimeField(null=True, blank=True)

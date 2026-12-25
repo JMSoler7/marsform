@@ -8,7 +8,8 @@ extends Node3D
 ##   --automata=3             conectarse a esa máquina: se empieza en su celda, y manda sobre `vista`
 ##
 ## Conectado a un autómata, al llegar al borde de una celda en la niebla se puede reconocer a pie
-## (reconocer.gd). Al acabar se vuelve a leer la partida y se levanta el mundo otra vez.
+## (reconocer.gd), y junto a la obra en la que está, ayudar (ayudar.gd). Después se vuelve a leer la
+## partida y se levanta el mundo otra vez.
 ##
 ## En el navegador van en la dirección: `/planeta/?automata=3&parametros=presion:12,agua:8`.
 
@@ -18,6 +19,7 @@ const Automata := preload("res://codigo/automata.gd")
 const Formas := preload("res://codigo/formas.gd")
 const Clima := preload("res://codigo/clima.gd")
 const Reconocer := preload("res://codigo/reconocer.gd")
+const Ayudar := preload("res://codigo/ayudar.gd")
 
 var _aviso := Label.new()
 var _argumentos := {}
@@ -28,6 +30,7 @@ var _mundo: Mundo
 var _automata := Automata.new()
 ## Solo si se está conectado a una máquina.
 var _reconocer: Reconocer
+var _ayudar: Ayudar
 
 
 func _ready() -> void:
@@ -75,6 +78,7 @@ func _levantar(partida: Dictionary) -> void:
 	if not primera:
 		if _reconocer != null:
 			_reconocer.cargar(partida)
+			_ayudar.cargar(partida)
 		return
 	add_child(automata)
 
@@ -87,9 +91,15 @@ func _levantar(partida: Dictionary) -> void:
 		_reconocer.maquina = int(maquina["automata"])
 		_reconocer.datos = _datos
 		add_child(_reconocer)
-		_reconocer.vencido.connect(
-			func() -> void: _datos.pedir(_argumentos.get("datos", "")))
+		_reconocer.vencido.connect(_releer)
 		_reconocer.cargar(partida)
+		_ayudar = Ayudar.new()
+		_ayudar.automata = automata
+		_ayudar.maquina = int(maquina["automata"])
+		_ayudar.datos = _datos
+		add_child(_ayudar)
+		_ayudar.pedida.connect(_releer)
+		_ayudar.cargar(partida)
 	elif vista == "crater" and not mundo.crateres.is_empty():
 		# En el labio de un cráter, mirando a la colonia por encima de él.
 		var crater: Dictionary = mundo.crater_a_la_vista()
@@ -112,6 +122,10 @@ func _levantar(partida: Dictionary) -> void:
 		var salida: Vector3 = mundo.centro(mundo.celda_de_salida()) + Vector3(0.6, 0, 2.0)
 		automata.colocar(salida.x, salida.z, atan2(salida.x, salida.z), 0.02)
 	_aviso.text = ""
+
+
+func _releer() -> void:
+	_datos.pedir(_argumentos.get("datos", ""))
 
 
 ## Un valor de la dirección de la página o, fuera del navegador, de los argumentos.

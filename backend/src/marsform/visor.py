@@ -13,6 +13,7 @@ from django.utils import timezone
 from . import terrain
 from .models import Operation, OperationUnit, Planeta
 from .motor import niebla, planeta, poblacion, terraformacion, toma
+from .motor import obra as motor_obra
 
 
 def celdas_en_la_niebla(partida):
@@ -63,7 +64,9 @@ def _celdas(partida, obras, tope):
         for p in partida.terreno().select_related('blueprint', 'attached_to')
     }
     propias = set(filas)
-    en_conquista = {(obra.parcel.x, obra.parcel.y) for obra in obras}
+    en_conquista = {(obra.parcel.x, obra.parcel.y): obra for obra in obras}
+    ayudadas = set(partida.obras_de_conquista().filter(ayudada=True)
+                   .values_list('parcel__x', 'parcel__y'))
     ocultas = celdas_en_la_niebla(partida)
     reconocidas = partida.reconocidas()
     viajes = {
@@ -104,6 +107,11 @@ def _celdas(partida, obras, tope):
                 celda['estado'] = 'conquistada'
             elif (x, y) in en_conquista:
                 celda['estado'] = 'en_conquista'
+                obra = en_conquista[(x, y)]
+                if ((x, y) not in ayudadas
+                        and motor_obra.ayuda(obra, obra.machines(), ajustes=settings)
+                        > obra.progress):
+                    celda['ayuda'] = True
             else:
                 celda['estado'] = 'reconocida'
 

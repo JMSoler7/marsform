@@ -35,7 +35,7 @@ arranca como siempre. En `captura.sh` es `--automata=<id>`, y manda sobre `--vis
 
 ## Reconocer a pie
 
-La única petición del visor que cambia la partida (`diseno.md` §13).
+Con «Ayudar en una obra», lo único del visor que cambia la partida (`diseno.md` §13 y §14).
 
 ```
 POST /api/marsform/planeta/reconocer/
@@ -56,6 +56,28 @@ autómata dentro del 3D, así que la cercanía a la celda no se comprueba.
 El visor la ofrece, con la tecla R o su botón, a 3 m o menos del borde de una celda `reconocible`, y
 solo si está conectado a un autómata. Cuenta atrás con `segundos` y al acabar vuelve a leer la
 partida.
+
+## Ayudar en una obra
+
+```
+POST /api/marsform/planeta/ayudar/
+Authorization: Bearer <token de acceso>
+Content-Type: application/json
+
+{"x": 0, "y": 3, "automata": 1}
+```
+
+`x`, `y` es la celda de la obra y `automata`, el de la máquina a la que se está conectado. Quita un
+20 % del trabajo que queda (`GAME_HELP_SHARE`), **una vez por celda**: abandonar la obra y reabrirla
+no da otra. No pasa del comienzo de una fase cuyo oficio no está en la brigada, así que puede quitar
+menos; los contratiempos que caían en el trabajo quitado ya no ocurren. Vale si la obra está abierta,
+el autómata es una de sus máquinas y no se ha ayudado ya. Contesta `200` con `{"quitado": 20}`, el
+tanto por ciento de lo que quedaba que se ha quitado, redondeado. Si no vale, `400` con
+`{"error": "..."}`, una frase para el jugador. Con la obra parada por una máquina que falta también es
+`400`, y la ayuda no se gasta. Como al reconocer, la cercanía no se comprueba.
+
+El visor la ofrece, con la tecla E o su botón, dentro de la celda o a 3 m o menos de su borde, si el
+autómata conectado está en esa obra y la celda trae `ayuda`. Después vuelve a leer la partida.
 
 ## Forzar los parámetros
 
@@ -122,6 +144,7 @@ aplica **no viaja**: no llega como `null`.
 
 | campo | cuándo viaja | qué es |
 | --- | --- | --- |
+| `ayuda` | en `en_conquista`, si admite ayuda | `true`. No se ha ayudado en esa celda y la obra no está parada |
 | `reconocible` | en `niebla`, si se puede mandar a alguien | `true`. Vecina de una conocida y sin nadie en camino |
 | `explorando` | en `niebla`, si va alguien hacia ella | `automata` (puede faltar o ser `null` si ya no existe) y `segundos` que quedan |
 | `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
