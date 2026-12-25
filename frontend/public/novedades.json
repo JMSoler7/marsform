@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Franja «Ahora»: decir siempre qué hay en marcha y cuánto le queda",
+    "texto": "La franja de abajo te dice ahora siempre qué tienes en marcha y cuánto le queda, y al tocarlo te lleva a esa celda.",
+    "pr": 206,
+    "issue": 203
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Aparcar el 3D: quitar de la consola los accesos al planeta a pie",
     "texto": "El planeta a pie en 3D queda aparcado por ahora, y la consola ya no muestra los botones «Bajar al planeta» ni «Conectarse».",
     "pr": 202,
