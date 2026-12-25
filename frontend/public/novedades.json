@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Ficha de celda libre: que el botón de abrir la obra diga lo que va a tardar de verdad",
+    "texto": "Al abrir una obra, cada botón te dice lo que va a tardar de verdad, y puedes mandar de golpe todas tus máquinas libres que sirvan.",
+    "pr": 187,
+    "issue": 185
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El planeta como entidad de la partida: celdas y reloj cuelgan del planeta",
     "texto": "Cada planeta guarda ahora su propio mapa, sus reservas y su reloj, para que más adelante la colonia pueda tener más de uno.",
     "pr": 183,
