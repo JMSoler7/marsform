@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Parte de la colonia: que cada «por decidir» y cada celda lleven a donde se hace",
+    "texto": "En el parte de la colonia puedes pulsar cada obra, cada celda conquistada y cada cosa por decidir para ir directamente a ella.",
+    "pr": 152,
+    "issue": 149
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "La historia de Marte: cada umbral cruzado revela un trozo",
     "texto": "Cada gran cambio en Marte destapa ahora un trozo de su historia, que aparece en el parte de la colonia y puedes releer en el panel del planeta.",
     "pr": 148,
