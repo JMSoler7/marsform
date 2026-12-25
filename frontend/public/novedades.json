@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Los bichos responden a las primeras plantas: retroceden cerca y mutan lejos",
+    "texto": "Con las primeras plantas los bichos reaccionan: cerca de casa algunas guarniciones se repliegan y más lejos otras mutan y pueden pedirte una máquina más; la ficha de cada celda dice quién la defiende.",
+    "pr": 182,
+    "issue": 180
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Una sola partida por cuenta: eliges colonia y las demás se archivan",
     "texto": "Ahora cada cuenta tiene una sola partida: si tenías varias colonias, al entrar eliges con cuál sigues y las demás se guardan archivadas, sin poder jugarse.",
     "pr": 181,
