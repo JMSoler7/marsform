@@ -105,7 +105,7 @@ export default function Coach({ step, mapRect, onAck, onDismiss }) {
 
       <div className="coach-card plate" style={card}>
         <div className="coach-head">
-          <span className="coach-count">paso {(step.goal ?? 0) + 1} de {total()}</span>
+          <span className="coach-count">paso {(step.goal ?? 0) + 1} de {step.of ?? total()}</span>
           <button
             type="button"
             className="coach-close"

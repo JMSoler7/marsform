@@ -1629,6 +1629,9 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 .news-card { width: min(440px, 100%); }
 
+.tutorial-scrim { position: fixed; }
+.tutorial-card { width: min(260px, 100%); text-align: center; }
+
 .news-title {
   margin: 0;
   font-size: 19px;
