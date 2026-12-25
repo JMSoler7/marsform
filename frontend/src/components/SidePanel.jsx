@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import ArmyPanel from './ArmyPanel'
 import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
@@ -48,9 +49,9 @@ const TABS = [
  * El material es el mismo del HUD - chapa remachada y pozos hundidos - para que las dos
  * cosas sean el mismo objeto.
  *
- * **En estrecho el catálogo es una hoja inferior** (`is-sheet`): la parcela elegida se queda a la
- * vista encima. El asa lateral se cambia por una «×», y cerrada queda un botón para reabrirla. El
- * parque y la ayuda siguen siendo el cajón de toda la altura.
+ * **En estrecho no hay asa lateral**: se cierra con una «×», y cerrada queda un botón para
+ * reabrirla. El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
+ * la vista encima; el parque y la ayuda ocupan la pantalla entera (`is-full`).
  *
  * `onLogout` llega por props en vez de sacarse del contexto, para que el arnés de `mapcheck`
  * pueda montar la consola sin AuthProvider.
@@ -67,7 +68,15 @@ export default function SidePanel({
   pointed,
 }) {
   const narrow = useNarrow()
-  const sheet = narrow && isBuildSection(section)
+  // En estrecho, el parque y la ayuda abiertos. Cerrada, la consola es siempre el mismo botón.
+  const full = narrow && !collapsed && !isBuildSection(section)
+  // La última sección de construcción que se ha visto: es la que abre el botón «Catálogo».
+  const lastBuild = useRef(SECTIONS.RESOURCES)
+  if (isBuildSection(section)) lastBuild.current = section
+  const reopen = () => {
+    if (!isBuildSection(section)) onSection(lastBuild.current)
+    onToggle()
+  }
   const wallet = walletOf(player)
   const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
   const goals = player?.planeta?.metas
@@ -76,8 +85,8 @@ export default function SidePanel({
     blueprint, { wallet, headroom: player?.headroom, crewsFree, goals }).can).length
 
   return (
-    <div className={`dock${sheet ? ' is-sheet' : ''}${collapsed ? ' is-collapsed' : ''}`}>
-      {!sheet && (
+    <div className={`dock${narrow ? (full ? ' is-full' : ' is-sheet') : ''}${collapsed ? ' is-collapsed' : ''}`}>
+      {!narrow && (
         <button
           type="button"
           className="dock-handle"
@@ -88,20 +97,20 @@ export default function SidePanel({
           <Glyph name="chevron" size={15} />
         </button>
       )}
-      {sheet && collapsed && (
-        <button type="button" className="sheet-open" onClick={onToggle} aria-expanded={false}>
+      {narrow && collapsed && (
+        <button type="button" className="sheet-open" onClick={reopen} aria-expanded={false}>
           <Glyph name="build" size={18} />
           Catálogo
         </button>
       )}
       <aside className="plate riveted console">
-      {sheet && (
+      {narrow && (
         <button
           type="button"
           className="sheet-close"
           onClick={onToggle}
-          title="Cerrar el catálogo"
-          aria-label="Cerrar el catálogo"
+          title={full ? 'Cerrar la consola' : 'Cerrar el catálogo'}
+          aria-label={full ? 'Cerrar la consola' : 'Cerrar el catálogo'}
         >
           <Glyph name="close" size={16} />
         </button>
