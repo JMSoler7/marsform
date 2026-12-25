@@ -82,7 +82,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 f'  atascada en el anillo {partida.anillo_atascado} con {partida.celdas} celdas '
                 f'a las {partida.segundos / 3600:.2f} h'))
-        for umbral in planeta.CATALOGO['umbrales']:
+        for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']:
             if umbral['key'] not in partida.umbrales:
                 self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
         for horas in simulador.MARCAS_RESERVAS:
@@ -180,7 +180,8 @@ class Command(BaseCommand):
 
     def _umbral(self, clave):
         return next(
-            u['name'] for u in planeta.CATALOGO['umbrales'] if u['key'] == clave).lower()
+            u['name'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']
+            if u['key'] == clave).lower()
 
     def _cabecera(self, titulo):
         self.stdout.write(f'\n  {titulo:<24} {"mediana":>9} {"mínimo":>9} {"máximo":>9}')

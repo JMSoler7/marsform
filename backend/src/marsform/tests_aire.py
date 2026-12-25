@@ -20,7 +20,8 @@ CELDAS = 50
 
 
 def aire(presion):
-    return SimpleNamespace(**{**planeta.iniciales(), 'presion': Decimal(presion)})
+    return SimpleNamespace(
+        **{**planeta.iniciales(), 'cuerpo': planeta.MARTE, 'presion': Decimal(presion)})
 
 
 DENSO = aire('18')

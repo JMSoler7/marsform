@@ -391,7 +391,7 @@ class Player(models.Model):
 
     def tope_de_etapa(self):
         """Hasta qué etapa deja hoy llegar el planeta a las celdas."""
-        return planeta.tope_de_etapa(planeta.cruzados(Planeta.de(self)))
+        return planeta.tope_de_etapa(Planeta.de(self))
 
     def niveles(self):
         """El nivel de cada celda conquistada, por `(x, y)`."""
@@ -444,11 +444,13 @@ class Planeta(models.Model):
 
     Ver `motor.planeta` y `motor.reservas`.
 
-    Los valores de salida están en `catalogo/planeta.json`, no como `default` de las columnas: así
+    Los valores de salida de cada cuerpo están en `catalogo/planeta.json`, no como `default` de las columnas: así
     retocar una cifra no pide una migración.
     """
 
     partida = models.OneToOneField(Player, related_name='planeta', on_delete=models.CASCADE)
+    # La `key` del cuerpo de `catalogo/planeta.json` cuyas reglas sigue.
+    cuerpo = models.CharField(max_length=40, default=planeta.MARTE)
     temperatura = _parametro()
     presion = _parametro()
     oxigeno = _parametro()

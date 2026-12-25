@@ -1,10 +1,13 @@
 """Los parámetros del planeta: el motor, la partida y la API."""
 import json
+import tempfile
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from importlib import import_module
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from django.apps import apps
 from django.contrib.auth.models import User
@@ -17,13 +20,15 @@ from . import catalogo
 from .bootstrap import bootstrap_colony
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import construccion, planeta, planos
+from .serializers import serialize_planet
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 HORA = timedelta(hours=1)
 
 
 def estado(**valores):
-    return SimpleNamespace(**{**planeta.iniciales(), 'avanzado_en': AHORA, **valores})
+    return SimpleNamespace(**{
+        **planeta.iniciales(), 'cuerpo': planeta.MARTE, 'avanzado_en': AHORA, **valores})
 
 
 def plano(key, **aporte):
@@ -118,11 +123,11 @@ class MotorDelPlanetaTests(SimpleTestCase):
         self.assertEqual([umbral['key'] for umbral in justo], ['agua_liquida'])
 
     def test_sin_ningun_umbral_no_se_pasa_de_explanada(self):
-        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(estado())), 1)
+        self.assertEqual(planeta.tope_de_etapa(estado()), 1)
 
     def test_con_agua_liquida_no_se_pasa_de_suelo_humedo(self):
         mundo = estado(presion=Decimal('6'))
-        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(mundo)), 2)
+        self.assertEqual(planeta.tope_de_etapa(mundo), 2)
 
     def test_las_primeras_plantas_piden_temperatura_y_agua_y_dejan_llegar_a_verde(self):
         solo_calor = estado(temperatura=Decimal('-46'))
@@ -132,11 +137,11 @@ class MotorDelPlanetaTests(SimpleTestCase):
         ambos = estado(temperatura=Decimal('-46'), agua=Decimal('14'))
         self.assertEqual(
             [umbral['key'] for umbral in planeta.cruzados(ambos)], ['primeras_plantas'])
-        self.assertEqual(planeta.tope_de_etapa(planeta.cruzados(ambos)), 4)
+        self.assertEqual(planeta.tope_de_etapa(ambos), 4)
 
     def test_el_aire_respirable_pide_oxigeno_y_presion(self):
         minimos = next(
-            u['minimos'] for u in planeta.CATALOGO['umbrales'] if u['key'] == 'aire_respirable')
+            u['minimos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales'] if u['key'] == 'aire_respirable')
         self.assertEqual(set(minimos), {'oxigeno', 'presion'})
 
         def respirable(**valores):
@@ -148,8 +153,94 @@ class MotorDelPlanetaTests(SimpleTestCase):
 
     def test_los_umbrales_hablan_de_parametros_que_existen(self):
         self.assertEqual(planeta.PARAMETROS, ('temperatura', 'presion', 'oxigeno', 'agua'))
-        for umbral in planeta.CATALOGO['umbrales']:
+        for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']:
             self.assertLessEqual(set(umbral['minimos']), set(planeta.PARAMETROS))
+
+
+def cuerpo_de_prueba(key, *, presion, minimo, tope, tope_del_umbral):
+    """Una entrada de catálogo inventada, con un solo umbral de presión."""
+    iniciales = {'temperatura': '-10', 'presion': presion, 'oxigeno': '1', 'agua': '2'}
+    return {
+        'key': key, 'name': key.title(),
+        'parametros': [
+            {'key': clave, 'name': clave, 'unidad': 'u', 'inicial': valor}
+            for clave, valor in iniciales.items()
+        ],
+        'tope_de_etapa': tope,
+        'umbrales': [{
+            'key': f'umbral_de_{key}', 'name': f'Umbral de {key}', 'minimos': {'presion': minimo},
+            'tope_de_etapa': tope_del_umbral, 'efecto': {'duracion_obras': '0.5'},
+        }],
+    }
+
+
+def leer_cuerpos(*cuerpos):
+    with tempfile.TemporaryDirectory() as directorio:
+        ruta = Path(directorio) / 'planeta.json'
+        ruta.write_text(json.dumps(cuerpos), encoding='utf-8')
+        return planeta.leer(ruta)
+
+
+UNO = cuerpo_de_prueba('uno', presion='3', minimo='5', tope=1, tope_del_umbral=2)
+DOS = cuerpo_de_prueba('dos', presion='7', minimo='10', tope=3, tope_del_umbral=4)
+
+
+class CuerposTests(SimpleTestCase):
+
+    def setUp(self):
+        parche = mock.patch.object(planeta, 'CUERPOS', leer_cuerpos(UNO, DOS))
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def mundo(self, cuerpo, **valores):
+        return SimpleNamespace(**{**planeta.iniciales(cuerpo), 'cuerpo': cuerpo, **valores})
+
+    def test_cada_estado_usa_las_reglas_de_su_cuerpo(self):
+        uno, dos = self.mundo('uno'), self.mundo('dos')
+        self.assertEqual((uno.presion, dos.presion), (Decimal('3'), Decimal('7')))
+        self.assertEqual([planeta.cruzados(uno), planeta.cruzados(dos)], [[], []])
+        self.assertEqual((planeta.tope_de_etapa(uno), planeta.tope_de_etapa(dos)), (1, 3))
+
+        # Con 8 de presión, uno ha cruzado su umbral y dos todavía no.
+        uno, dos = (self.mundo(c, presion=Decimal('8')) for c in ('uno', 'dos'))
+        self.assertEqual([u['key'] for u in planeta.cruzados(uno)], ['umbral_de_uno'])
+        self.assertEqual(planeta.cruzados(dos), [])
+        self.assertEqual((planeta.tope_de_etapa(uno), planeta.tope_de_etapa(dos)), (2, 3))
+        self.assertEqual(
+            (planeta.factor_obras(uno), planeta.factor_obras(dos)), (Decimal('0.5'), 1))
+
+        dos.presion = Decimal('10')
+        self.assertEqual([u['key'] for u in planeta.cruzados(dos)], ['umbral_de_dos'])
+        self.assertEqual(planeta.tope_de_etapa(dos), 4)
+
+    def test_no_se_admiten_dos_cuerpos_con_la_misma_key(self):
+        with self.assertRaisesMessage(ValueError, 'repetida'):
+            leer_cuerpos(UNO, UNO)
+
+    def test_no_se_admite_un_cuerpo_al_que_le_falta_un_parametro(self):
+        for clave in planeta.PARAMETROS:
+            cojo = {**UNO, 'parametros': [p for p in UNO['parametros'] if p['key'] != clave]}
+            with self.subTest(clave), self.assertRaisesMessage(ValueError, 'cada parámetro'):
+                leer_cuerpos(cojo)
+
+
+class CuerpoDeLaPartidaTests(TestCase):
+
+    def test_una_partida_empieza_en_marte(self):
+        partida = Player.objects.create(user=User.objects.create_user('nueva'))
+        self.assertEqual(Planeta.de(partida).cuerpo, 'marte')
+
+    def test_la_api_cuenta_las_reglas_del_cuerpo_del_planeta(self):
+        partida = Player.objects.create(user=User.objects.create_user('lejos'))
+        with mock.patch.dict(planeta.CUERPOS, leer_cuerpos(DOS)), \
+                mock.patch.dict(catalogo.HISTORIA, umbral_de_dos={'titulo': 't', 'texto': 'x'}):
+            Planeta.objects.create(
+                partida=partida, cuerpo='dos', **{**planeta.iniciales('dos'), 'presion': 10})
+            visto = serialize_planet(Planeta.de(partida))
+
+        self.assertEqual([u['key'] for u in visto['umbrales']], ['umbral_de_dos'])
+        self.assertEqual([m['key'] for m in visto['metas']], ['umbral_de_dos'])
+        self.assertEqual(visto['tope_de_etapa'], 4)
 
 
 class UmbralDelPlanoTests(SimpleTestCase):

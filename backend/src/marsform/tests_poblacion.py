@@ -256,7 +256,7 @@ class PrimerasPlantasTests(TestCase):
 
     def test_al_cruzar_el_umbral_hay_celda_verde_comida_y_nave_en_camino(self):
         minimos = next(
-            u['minimos'] for u in planeta.CATALOGO['umbrales'] if u['key'] == 'primeras_plantas')
+            u['minimos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales'] if u['key'] == 'primeras_plantas')
 
         antes = self.consultar()
         self.assertEqual(antes['comida']['produccion'], 0)

@@ -14,7 +14,7 @@ from .models import Planeta, Player, Visita
 from .motor import planeta
 
 API = '/api/marsform/'
-UMBRALES = [umbral['key'] for umbral in planeta.CATALOGO['umbrales']]
+UMBRALES = [umbral['key'] for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']]
 
 
 class CatalogoTests(SimpleTestCase):
