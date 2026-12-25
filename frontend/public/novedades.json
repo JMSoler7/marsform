@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Segundo planeta (1): las reglas de cada cuerpo en el catálogo, con Marte como único",
+    "texto": "Las reglas de Marte se guardan ahora como las de un cuerpo más, para poder añadir otros planetas más adelante.",
+    "pr": 156,
+    "issue": 153,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Parte de la colonia: que cada «por decidir» y cada celda lleven a donde se hace",
     "texto": "En el parte de la colonia puedes pulsar cada obra, cada celda conquistada y cada cosa por decidir para ir directamente a ella.",
     "pr": 152,
