@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El planeta a pie: ayudar en una obra con el autómata conectado",
+    "texto": "Si bajas al planeta con un autómata que está en una obra, ahora puedes echar una mano y quitar un 20 % de lo que queda, una vez por obra.",
+    "pr": 194,
+    "issue": 190
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Columna «Situación»: Marte primero",
     "texto": "En la columna «Situación», Marte aparece ahora arriba del todo, antes que las reservas y la gente de la colonia.",
     "pr": 193,
