@@ -255,7 +255,7 @@ def _advance_planet(player, now, verdes):
         parcels, world.avanzado_en, now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
         verdes=verdes)
-    planeta.avanzar(world, contributions, now)
+    planeta.avanzar(world, contributions, now, semilla=world.semilla)
     world.save()
 
 

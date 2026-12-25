@@ -154,6 +154,91 @@ class MotorDelPlanetaTests(SimpleTestCase):
             self.assertLessEqual(set(umbral['minimos']), set(planeta.PARAMETROS))
 
 
+class TormentasTests(SimpleTestCase):
+    SEMILLA = 7
+    MES = AHORA + timedelta(days=30)
+
+    def calefactor(self):
+        return [planeta.Aporte({'temperatura': Decimal('1.3'), 'presion': Decimal('1')})]
+
+    def primera(self):
+        return planeta.tormentas(self.SEMILLA, AHORA, self.MES)[0]
+
+    def test_con_la_misma_semilla_salen_las_mismas_tormentas(self):
+        unas = planeta.tormentas(self.SEMILLA, AHORA, self.MES)
+        self.assertEqual(unas, planeta.tormentas(self.SEMILLA, AHORA, self.MES))
+        self.assertNotEqual(unas, planeta.tormentas(self.SEMILLA + 1, AHORA, self.MES))
+        # Pedidas por trozos son las mismas.
+        medio = AHORA + timedelta(days=13, hours=5)
+        a_trozos = (planeta.tormentas(self.SEMILLA, AHORA, medio)
+                    + planeta.tormentas(self.SEMILLA, medio, self.MES))
+        self.assertEqual(sorted(set(a_trozos)), unas)
+
+    def test_hay_una_de_seis_horas_cada_setenta_y_dos(self):
+        ventana = 72 * HORA
+        desde = planeta.EPOCA + 1000 * ventana
+        for numero in range(50):
+            principio = desde + numero * ventana
+            (empieza, acaba), = planeta.tormentas(self.SEMILLA, principio, principio + ventana)
+            self.assertEqual(acaba - empieza, 6 * HORA)
+            self.assertTrue(principio <= empieza and acaba <= principio + ventana)
+
+    def test_mientras_dura_la_temperatura_sube_a_la_mitad_y_lo_demas_igual(self):
+        empieza, acaba = self.primera()
+        mundo = estado(avanzado_en=empieza - HORA)
+        planeta.avanzar(mundo, self.calefactor(), acaba + HORA, semilla=self.SEMILLA)
+        # Dos horas enteras y seis a la mitad.
+        self.assertEqual(mundo.temperatura, Decimal('-60') + Decimal('1.3') * 5)
+        self.assertEqual(mundo.presion, Decimal('0.6') + 8)
+
+    def test_de_una_vez_o_en_muchos_pasos_da_lo_mismo(self):
+        fin = AHORA + timedelta(days=10)
+        de_una, a_pasos = estado(), estado()
+        planeta.avanzar(de_una, self.calefactor(), fin, semilla=self.SEMILLA)
+        while a_pasos.avanzado_en < fin:
+            planeta.avanzar(
+                a_pasos, self.calefactor(),
+                min(fin, a_pasos.avanzado_en + timedelta(seconds=4321)), semilla=self.SEMILLA)
+        self.assertAlmostEqual(a_pasos.temperatura, de_una.temperatura, places=7)
+        self.assertAlmostEqual(a_pasos.presion, de_una.presion, places=7)
+        # Y ha habido tormentas de por medio.
+        self.assertLess(de_una.temperatura, Decimal('-60') + Decimal('1.3') * 240)
+
+    def test_la_temperatura_nunca_baja_por_una_tormenta(self):
+        empieza, acaba = self.primera()
+        for por_hora in ('0', '1.3', '-1'):
+            mundo = estado(avanzado_en=empieza)
+            aportes = [planeta.Aporte({'temperatura': Decimal(por_hora)})]
+            planeta.avanzar(mundo, aportes, acaba, semilla=self.SEMILLA)
+            # La tormenta solo frena lo que sube.
+            esperado = Decimal(por_hora) * (3 if Decimal(por_hora) > 0 else 6)
+            self.assertEqual(mundo.temperatura, Decimal('-60') + esperado)
+            if Decimal(por_hora) >= 0:
+                self.assertGreaterEqual(mundo.temperatura, Decimal('-60'))
+
+    def test_el_ritmo_sale_frenado_solo_mientras_dura(self):
+        empieza, acaba = self.primera()
+        parcelas = [Parcela(plano('solar', temperatura='2', agua='2'))]
+
+        def ritmo(cuando):
+            total = planeta.ritmo(
+                parcelas, cuando, origin_power=Decimal('1'), origin_parts=Decimal('1'),
+                semilla=self.SEMILLA)
+            return total['temperatura'], total['agua']
+
+        self.assertEqual(ritmo(empieza - timedelta(seconds=1)), (2, 2))
+        self.assertEqual(ritmo(empieza), (1, 2))
+        self.assertEqual(ritmo(acaba), (2, 2))
+
+    def test_ceniza_no_tiene_tormentas(self):
+        self.assertEqual(planeta.tormentas(self.SEMILLA, AHORA, self.MES, 'ceniza'), [])
+        mundo = SimpleNamespace(**{
+            **planeta.iniciales('ceniza'), 'cuerpo': 'ceniza', 'avanzado_en': AHORA})
+        planeta.avanzar(mundo, self.calefactor(), self.MES, semilla=self.SEMILLA)
+        self.assertEqual(
+            mundo.temperatura, planeta.iniciales('ceniza')['temperatura'] + Decimal('1.3') * 720)
+
+
 def cuerpo_de_prueba(key, *, presion, minimo, tope, tope_del_umbral):
     """Una entrada de catálogo inventada, con un solo umbral de presión."""
     iniciales = {'temperatura': '-10', 'presion': presion, 'oxigeno': '1', 'agua': '2'}
@@ -215,6 +300,12 @@ class CuerposTests(SimpleTestCase):
         for cojo in (sin_radio, *({**UNO, 'radio': radio} for radio in (0, '10', 2.5))):
             with self.subTest(cojo.get('radio')), self.assertRaisesMessage(ValueError, 'radio'):
                 leer_cuerpos(cojo)
+
+    def test_no_se_admiten_tormentas_sin_sentido(self):
+        buena = {'cada_horas': 72, 'duran_horas': 6, 'temperatura': '0.5'}
+        for cambio in ({'duran_horas': 72}, {'cada_horas': '72'}, {'temperatura': '-0.5'}):
+            with self.subTest(cambio), self.assertRaisesMessage(ValueError, 'tormentas'):
+                leer_cuerpos({**UNO, 'tormentas': {**buena, **cambio}})
 
     def test_no_se_admiten_dos_cuerpos_con_la_misma_key(self):
         with self.assertRaisesMessage(ValueError, 'repetida'):
@@ -411,6 +502,18 @@ class PlanetaDeLaPartidaTests(TestCase):
         self.assertEqual(
             respuesta['planeta']['umbrales'], [{'key': 'agua_liquida', 'name': 'Agua líquida'}])
 
+    def test_la_api_dice_si_hay_tormenta_y_cuanto_le_queda(self):
+        empieza, acaba = planeta.tormentas(
+            Planeta.de(self.player).semilla, AHORA, AHORA + timedelta(days=4))[0]
+
+        def tormenta(cuando):
+            with mock.patch('django.utils.timezone.now', return_value=cuando):
+                return serialize_planet(Planeta.de(self.player))['tormenta']
+
+        self.assertIsNone(tormenta(empieza - HORA))
+        self.assertEqual(
+            tormenta(acaba - HORA), {'hasta': acaba.isoformat(), 'segundos': 3600})
+
     def test_la_api_da_el_tope_de_etapa(self):
         planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
         self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
@@ -458,7 +561,13 @@ class TerraformadoresTests(TestCase):
 
     CASOS = (('calefactor', 'temperatura'), ('extractor', 'presion'), ('condensador', 'agua'))
 
-    setUp = PlanetaDeLaPartidaTests.setUp
+    def setUp(self):
+        PlanetaDeLaPartidaTests.setUp(self)
+        # Se comparan ritmos exactos: que no dependan de si ahora mismo hay tormenta.
+        parche = mock.patch.dict(planeta.CUERPOS[planeta.MARTE], tormentas=None)
+        parche.start()
+        self.addCleanup(parche.stop)
+
     post = PlanetaDeLaPartidaTests.post
 
     def solar_vacio(self):

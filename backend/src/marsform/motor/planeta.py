@@ -20,11 +20,19 @@ hasta qué etapa deja llegar a las celdas (`tope_de_etapa`) y traer un `efecto`;
 
 El que lleva `sale_de_la_muralla` es el gran hito (`docs/diseno.md` §3): con él cruzado las personas
 pueden salir. De momento solo se avisa.
+
+### Las tormentas de polvo
+
+Un cuerpo con `tormentas` tiene una en cada ventana de `cada_horas`, de `duran_horas`, y mientras
+dura lo que sube la temperatura se multiplica por `temperatura`. Solo frenan: no restan ni tocan
+nada más. No se guardan ni se sortean en vivo: dónde cae cada una dentro de su ventana sale de la
+semilla del planeta y del número de ventana (ver `tormentas`).
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple
 
@@ -41,13 +49,15 @@ MICROSEGUNDOS_POR_HORA = Decimal(3_600_000_000)
 PARAMETROS = ('temperatura', 'presion', 'oxigeno', 'agua')
 # El cuerpo en el que empieza toda partida.
 MARTE = 'marte'
+# Desde aquí se cuentan las ventanas de las tormentas.
+EPOCA = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 
 def leer(ruta=FICHERO):
     """Los cuerpos del catálogo, `{key: cuerpo}`, con las cifras ya en `Decimal`.
 
-    Falla si hay dos cuerpos con la misma `key`, si uno no trae un `radio` entero desde 1 o si no
-    trae justo los `PARAMETROS`.
+    Falla si hay dos cuerpos con la misma `key`, si uno no trae un `radio` entero desde 1, si no
+    trae justo los `PARAMETROS` o si sus `tormentas` no tienen sentido.
     """
     cuerpos = {}
     for datos in json.loads(Path(ruta).read_text(encoding='utf-8')):
@@ -63,6 +73,16 @@ def leer(ruta=FICHERO):
                 f'{donde}: tiene que tener una vez cada parámetro: {", ".join(PARAMETROS)}')
         for parametro in datos['parametros']:
             parametro['inicial'] = Decimal(parametro['inicial'])
+        tormenta = datos.get('tormentas')
+        if tormenta is not None:
+            cada, duran = tormenta.get('cada_horas'), tormenta.get('duran_horas')
+            if not (type(cada) is int and type(duran) is int and 0 < duran < cada):
+                raise ValueError(
+                    f'{donde}: en «tormentas», «duran_horas» y «cada_horas» tienen que ser enteros, '
+                    'y la primera menor que la segunda')
+            tormenta['temperatura'] = Decimal(tormenta['temperatura'])
+            if not 0 <= tormenta['temperatura'] <= 1:
+                raise ValueError(f'{donde}: en «tormentas», «temperatura» va de 0 a 1')
         for umbral in datos['umbrales']:
             umbral['minimos'] = {
                 clave: Decimal(minimo) for clave, minimo in umbral['minimos'].items()}
@@ -148,8 +168,46 @@ def tope_de_etapa(estado):
         + [umbral['tope_de_etapa'] for umbral in cruzados(estado)])
 
 
-def avanzar(estado, aportes, now):
+def tormentas(semilla, desde, hasta, cuerpo=MARTE):
+    """Las tormentas que pisan el intervalo de `desde` a `hasta`, como pares `(empieza, acaba)`.
+
+    Cada una cae entera dentro de su ventana. Sin `semilla`, o en un cuerpo sin `tormentas`, no hay
+    ninguna.
+    """
+    datos = CUERPOS[cuerpo].get('tormentas')
+    if datos is None or semilla is None or hasta <= desde:
+        return []
+    ventana = timedelta(hours=datos['cada_horas'])
+    duracion = timedelta(hours=datos['duran_horas'])
+    margen = (ventana - duracion) // timedelta(seconds=1)
+    resultado = []
+    for numero in range((desde - EPOCA) // ventana, (hasta - EPOCA) // ventana + 1):
+        sorteo = int.from_bytes(sha256(f'{semilla}:{numero}'.encode()).digest()[:8], 'big')
+        empieza = EPOCA + numero * ventana + timedelta(seconds=sorteo % (margen + 1))
+        acaba = empieza + duracion
+        if empieza < hasta and acaba > desde:
+            resultado.append((empieza, acaba))
+    return resultado
+
+
+def tormenta_en(semilla, now, cuerpo=MARTE):
+    """La tormenta que hay en el instante `now`, como `(empieza, acaba)`, o `None`."""
+    encima = tormentas(semilla, now, now + timedelta(microseconds=1), cuerpo)
+    return encima[0] if encima else None
+
+
+def _frenada(cuerpo, key, cantidad):
+    """Lo que queda de `cantidad` por hora durante una tormenta. Solo frena lo que sube."""
+    if key != 'temperatura' or cantidad <= 0:
+        return cantidad
+    return cantidad * CUERPOS[cuerpo]['tormentas']['temperatura']
+
+
+def avanzar(estado, aportes, now, *, semilla=None):
     """Sumar al estado lo aportado desde `estado.avanzado_en` hasta `now`.
+
+    Cada aporte se parte en los bordes de las tormentas de `semilla` (ver `tormentas`); sin ella,
+    no hay ninguna.
 
     Cambia el estado en memoria y devuelve los umbrales cruzados.
     """
@@ -159,6 +217,7 @@ def avanzar(estado, aportes, now):
 
     # Se acumula en (unidades por hora × microsegundos), que es exacto, y se divide una sola vez.
     sumas = {}
+    encima = tormentas(semilla, inicio, now, estado.cuerpo)
     for aporte in aportes:
         if aporte.silenciado:
             continue
@@ -167,8 +226,16 @@ def avanzar(estado, aportes, now):
         if hasta <= desde:
             continue
         tramo = (hasta - desde) // timedelta(microseconds=1)
+        en_tormenta = sum(
+            max(timedelta(), min(hasta, acaba) - max(desde, empieza))
+            // timedelta(microseconds=1)
+            for empieza, acaba in encima)
         for key, cantidad in aporte.por_hora.items():
-            sumas[key] = sumas.get(key, ZERO) + Decimal(cantidad) * tramo
+            cantidad = Decimal(cantidad)
+            suma = cantidad * tramo
+            if en_tormenta:
+                suma -= (cantidad - _frenada(estado.cuerpo, key, cantidad)) * en_tormenta
+            sumas[key] = sumas.get(key, ZERO) + suma
 
     for key, suma in sumas.items():
         valor = getattr(estado, key) + suma / MICROSEGUNDOS_POR_HORA
@@ -177,10 +244,12 @@ def avanzar(estado, aportes, now):
     return cruzados(estado)
 
 
-def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset()):
+def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset(), semilla=None,
+          cuerpo=MARTE):
     """Lo que sube cada parámetro **por hora** en este momento, con las mismas reglas que `aportes`.
 
-    Salen todos los parámetros, también los que no tienen ninguna fuente.
+    Salen todos los parámetros, también los que no tienen ninguna fuente. Si en `now` hay una
+    tormenta de `semilla` sobre `cuerpo`, sale la cifra frenada.
     """
     total = dict.fromkeys(PARAMETROS, ZERO)
     for aporte in aportes(
@@ -190,6 +259,8 @@ def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset()):
             continue
         for key, cantidad in aporte.por_hora.items():
             total[key] += cantidad
+    if tormenta_en(semilla, now, cuerpo):
+        total = {key: _frenada(cuerpo, key, cantidad) for key, cantidad in total.items()}
     return total
 
 

@@ -1004,7 +1004,8 @@ class Partida:
             parcelas, self.planeta.avanzado_en, self.now,
             origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
             verdes=verdes)
-        for umbral in planeta.avanzar(self.planeta, aportes, self.now):
+        for umbral in planeta.avanzar(
+                self.planeta, aportes, self.now, semilla=self.semilla):
             if umbral['key'] not in self.resultado.umbrales:
                 self.resultado.umbrales[umbral['key']] = self._segundos()
                 # Lo que se desbloquea cambia lo que se puede decidir, y el tope, lo verde.

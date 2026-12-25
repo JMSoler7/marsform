@@ -408,12 +408,15 @@ def serialize_planet(world):
     cruzar llevan en `pide` su nombre.
     `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
+    `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
     `historia` son los fragmentos de los umbrales cruzados: los demás no salen del servidor.
     """
+    now = timezone.now()
     per_hour = planeta.ritmo(
-        Planeta.parcelas_de(world.partida), timezone.now(),
+        Planeta.parcelas_de(world.partida), now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes())
+        verdes=world.partida.verdes(), semilla=world.semilla, cuerpo=world.cuerpo)
+    storm = planeta.tormenta_en(world.semilla, now, world.cuerpo)
     reached = planeta.cruzados(world)
     pending = {
         umbral['key']: umbral['name']
@@ -450,6 +453,11 @@ def serialize_planet(world):
         ],
         'historia': serialize_story(reached),
         'tope_de_etapa': planeta.tope_de_etapa(world),
+        # Solo mientras dura: cuándo acaba y los segundos que le quedan.
+        'tormenta': None if storm is None else {
+            'hasta': storm[1].isoformat(),
+            'segundos': math.ceil((storm[1] - now).total_seconds()),
+        },
         'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
         'metas': [
             {
