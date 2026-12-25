@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Ayuda y máquinas: quitar los textos del asedio y explicar cada chasis por su oficio en la obra",
+    "texto": "La Ayuda explica ahora para qué sirve cada máquina en la obra y desde qué anillo hace falta, sin restos del antiguo modo de asedio.",
+    "pr": 160,
+    "issue": 157
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Segundo planeta (1): las reglas de cada cuerpo en el catálogo, con Marte como único",
     "texto": "Las reglas de Marte se guardan ahora como las de un cuerpo más, para poder añadir otros planetas más adelante.",
     "pr": 156,
