@@ -9,7 +9,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain, visor
 from .models import BuildingBlueprint, Operation, OperationUnit, Parcel, Planeta, Player, Soldier
-from .motor import planeta, terraformacion
+from .motor import planeta, poblacion, terraformacion
 
 URL = '/api/marsform/planeta/'
 
@@ -62,7 +62,8 @@ class VisorTests(TestCase):
         datos = self.leer()
 
         self.assertEqual(
-            set(datos), {'radio', 'marte', 'umbrales', 'minimos', 'celdas', 'maquinas'})
+            set(datos),
+            {'radio', 'marte', 'umbrales', 'minimos', 'personas', 'celdas', 'maquinas'})
         self.assertEqual(datos['radio'], settings.GAME_WORLD_RADIUS)
         self.assertEqual(set(datos['marte']), set(planeta.PARAMETROS))
         self.assertEqual(datos['marte']['temperatura'], '-60.0000')
@@ -91,6 +92,13 @@ class VisorTests(TestCase):
                 set(maquina),
                 {'automata', 'chasis', 'oficio', 'nivel', 'en', 'x', 'y', 'taller'})
             self.assertEqual(maquina['en'], 'taller')
+
+    def test_las_personas_son_la_poblacion_de_la_partida(self):
+        self.assertEqual(self.leer()['personas'], poblacion.TRIPULACION_INICIAL)
+
+        Player.objects.filter(pk=self.player.pk).update(colonos=5)
+
+        self.assertEqual(self.leer()['personas'], poblacion.TRIPULACION_INICIAL + 5)
 
     def test_el_planeta_pone_el_tope_a_las_celdas_y_al_nucleo(self):
         Parcel.objects.filter(game=self.player).update(level=3)

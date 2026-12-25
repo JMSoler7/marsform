@@ -7,6 +7,7 @@ extends Node3D
 
 const F := preload("res://codigo/formas.gd")
 const Edificios := preload("res://codigo/edificios.gd")
+const Personas := preload("res://codigo/personas.gd")
 
 const LADO := 12.0
 ## Cuántos tramos de malla tiene el lado de una celda.
@@ -62,6 +63,7 @@ func construir(partida: Dictionary) -> void:
 	_nucleo()
 	_piedras_y_yacimientos()
 	_llenar_crateres()
+	_sacar_a_la_gente(partida)
 
 
 func centro(celda: Vector2i) -> Vector3:
@@ -411,6 +413,17 @@ func _estacas(sitio: Vector3) -> void:
 			pie.y = altura(pie.x, pie.z)
 			F.caja(self, pie, Vector3(0.18, 1.4, 0.18), F.MADERA)
 			F.caja(self, pie + Vector3(0, 1.4, 0), Vector3(0.35, 0.35, 0.35), F.AMBAR)
+
+
+## El gran hito (diseno.md §14): con el aire respirable, las personas salen ante el portón.
+func _sacar_a_la_gente(partida: Dictionary) -> void:
+	if colonia.is_empty() or not "aire_respirable" in partida["umbrales"]:
+		return
+	var gente := Personas.new()
+	gente.mundo = self
+	gente.cuantas = int(partida.get("personas", 0))
+	gente.porton = centro(porton_celda) + Vector3(porton_lado.x, 0, porton_lado.y) * LADO / 2.0
+	add_child(gente)
 
 
 ## El módulo de aterrizaje.

@@ -10,7 +10,7 @@ from django.conf import settings
 
 from . import terrain
 from .models import Operation, OperationUnit, Planeta
-from .motor import planeta, terraformacion, toma
+from .motor import planeta, poblacion, terraformacion, toma
 
 
 def celdas_en_la_niebla(partida):
@@ -47,6 +47,8 @@ def leer(partida, parcelas_activas, automatas):
             umbral['key']: {key: str(minimo) for key, minimo in umbral['minimos'].items()}
             for umbral in planeta.reglas(mundo)['umbrales']
         },
+        # La misma cifra que la consola (`serialize_population`).
+        'personas': poblacion.TRIPULACION_INICIAL + partida.colonos,
         'celdas': _celdas(partida, obras, planeta.tope_de_etapa(mundo)),
         'maquinas': _maquinas(automatas, obras),
     }
