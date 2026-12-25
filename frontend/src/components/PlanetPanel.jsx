@@ -12,7 +12,8 @@ function sourceLabel({ name, pide }) {
 }
 
 /**
- * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para cada umbral.
+ * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para el próximo hito (el
+ * primero sin conseguir). Los demás no ocupan sitio en la columna.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
@@ -28,6 +29,7 @@ export default function PlanetPanel({ planet, onShowSources }) {
   if (!planet) return null
   const params = new Map(planet.parametros.map((param) => [param.key, param]))
   const cap = planet.tope_de_etapa
+  const next = planet.metas.find((goal) => !goal.conseguido)
   // El primer umbral sin cruzar que deja llegar más lejos que hoy.
   const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
 
@@ -66,20 +68,14 @@ export default function PlanetPanel({ planet, onShowSources }) {
               : 'Ningún umbral conocido la sube más'}
           </span>
         </p>
-        {planet.metas.map((goal) => (goal.conseguido ? (
-          <p key={goal.key} className="hud-planet-goal is-done">
-            ✓ {goal.name}: conseguido
-            {goal.sale_de_la_muralla && <span>Las personas ya pueden salir de la muralla</span>}
-            {goal.desbloquea.length > 0 && <span>Ya puedes construir: {goal.desbloquea.join(', ')}</span>}
-            {shorterWorks(goal) > 0 && <span>Las obras nuevas duran un {shorterWorks(goal)} % menos</span>}
-          </p>
-        ) : (
-          <p key={goal.key} className="hud-planet-goal">
-            <b>{goal.name}</b>
-            {goal.sale_de_la_muralla && <span>Con él, las personas podrán salir de la muralla</span>}
-            {goal.desbloquea.length > 0 && <span>Desbloquea: {goal.desbloquea.join(', ')}</span>}
-            {shorterWorks(goal) > 0 && <span>Las obras durarán un {shorterWorks(goal)} % menos</span>}
-            {Object.entries(goal.minimos).map(([key, minimum]) => {
+        {/* Solo el próximo hito: con todos a la vista, las reservas quedaban fuera (#204). */}
+        {next && (
+          <p className="hud-planet-goal">
+            <b>{next.name}</b>
+            {next.sale_de_la_muralla && <span>Con él, las personas podrán salir de la muralla</span>}
+            {next.desbloquea.length > 0 && <span>Desbloquea: {next.desbloquea.join(', ')}</span>}
+            {shorterWorks(next) > 0 && <span>Las obras durarán un {shorterWorks(next)} % menos</span>}
+            {Object.entries(next.minimos).map(([key, minimum]) => {
               const param = params.get(key)
               const missing = Math.max(0, Number(minimum) - Number(param.valor))
               // Lo que ya llega a su mínimo no tiene nada que contar.
@@ -93,7 +89,10 @@ export default function PlanetPanel({ planet, onShowSources }) {
               )
             })}
           </p>
-        )))}
+        )}
+        {!next && planet.metas.length > 0 && (
+          <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>
+        )}
         {planet.historia.length > 0 && (
           <div className="hud-planet-goal">
             <b>La historia de Marte</b>
