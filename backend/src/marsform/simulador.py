@@ -629,7 +629,9 @@ class Partida:
     # ── la población ──────────────────────────────────────────────────────
 
     def _comida(self):
-        return poblacion.RACIONES_POR_CELDA_VERDE * len(self.verdes())
+        huertos = len(poblacion.altas(self.parcelas.values(), poblacion.HUERTO))
+        return (poblacion.RACIONES_POR_CELDA_VERDE * len(self.verdes())
+                + poblacion.comida_de_huertos(huertos, self.colonos))
 
     def _alojar(self):
         """Levantar otro módulo si hay comida para más gente de la que cabe. Devuelve si lo ha
@@ -913,6 +915,7 @@ class Partida:
         despues = poblacion.avanzar(
             self.colonos, self.proxima_nave, antes, self.now,
             altas=poblacion.altas(self.parcelas.values()),
+            huertos=poblacion.altas(self.parcelas.values(), poblacion.HUERTO),
             comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
         # Una cuadrilla más cambia lo que se puede decidir.
         if poblacion.cuadrillas(despues.colonos) != poblacion.cuadrillas(self.colonos):

@@ -687,5 +687,28 @@
     "footprint": 1,
     "max_level": 1,
     "order": 109
+  },
+  {
+    "key": "huerto_exterior",
+    "name": "Huerto al aire libre",
+    "icon": "🏗️",
+    "description": "Bancales sin cúpula. Lo atienden 4 hortelanos, de la gente llegada en las naves, y da 8 raciones de comida. Sin gente suficiente no produce. Necesita aire respirable.",
+    "kind": "support",
+    "produces": null,
+    "soldier_type": null,
+    "base_build_cost": {"money": "1500"},
+    "base_upgrade_cost": {},
+    "base_upkeep": {},
+    "base_capacity": "0.00",
+    "base_rate": "0.0000",
+    "level_growth": "1.600",
+    "output_growth": "1.600",
+    "upkeep_growth": null,
+    "pide_umbral": "aire_respirable",
+    "unique": false,
+    "build_seconds": 180,
+    "footprint": 1,
+    "max_level": 1,
+    "order": 110
   }
 ]

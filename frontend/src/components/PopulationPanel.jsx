@@ -55,6 +55,15 @@ export default function PopulationPanel({ population, stageCap, onShowSources })
         <dd>{formatAmount(personas)}</dd>
         <dt title={`Cada módulo de vivienda da ${population.plazas_por_modulo}`}>Plazas libres</dt>
         <dd>{formatAmount(population.plazas_libres)} de {formatAmount(plazas)}</dd>
+        {population.huertos > 0 && (
+          <>
+            <dt title={`Cada huerto ocupa ${population.colonos_por_huerto} personas llegadas y da `
+              + `${population.raciones_por_huerto} raciones`}>Huertos con gente</dt>
+            <dd>
+              {formatAmount(population.huertos_atendidos)} de {formatAmount(population.huertos)}
+            </dd>
+          </>
+        )}
       </dl>
       <div className="hud-planet-goal">
         {left != null ? (

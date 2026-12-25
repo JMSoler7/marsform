@@ -409,12 +409,28 @@ function BuildingPanel({
               <strong>{bonus.toLocaleString('es-ES', { style: 'percent' })} más</strong>, y consume lo
               mismo. La tabla de niveles da las cifras sin esa mejora.
             </>
+          ) : parcel.blueprint === 'huerto_exterior' ? (
+            <>El huerto da las mismas raciones que en cualquier otra celda.</>
           ) : (
             <>
               En ella se produce un {bonus.toLocaleString('es-ES', { style: 'percent' })} más, pero
               este edificio no produce nada.
             </>
           )}
+        </p>
+      )}
+
+      {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
+        <p className={player.poblacion.huertos_atendidos < player.poblacion.huertos
+          ? 'alarm' : 'note'}
+        >
+          Cada huerto pide <strong>{player.poblacion.colonos_por_huerto} hortelanos</strong>, de la
+          gente llegada en las naves, y da{' '}
+          <strong>{player.poblacion.raciones_por_huerto} raciones</strong>. Tienen gente{' '}
+          <strong>
+            {player.poblacion.huertos_atendidos} de {player.poblacion.huertos}
+          </strong>{' '}
+          de tus huertos; los que no, no producen.
         </p>
       )}
 

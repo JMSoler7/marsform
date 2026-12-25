@@ -200,6 +200,11 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
           comida (celdas verdes). La tripulación con la que aterrizas no gasta ni una cosa ni la
           otra.
         </p>
+        <p className="note">
+          Con el aire respirable puedes levantar <strong>huertos al aire libre</strong>: cada uno
+          ocupa a cuatro de los llegados como hortelanos, sin que tengas que asignarlos, y da ocho
+          raciones. Si no hay gente para todos, los que sobran no producen.
+        </p>
       </Section>
 
       <Section title={origin?.name ?? 'El Núcleo'}>
