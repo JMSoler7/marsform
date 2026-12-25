@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Segundo planeta (2): la luna seca en el catálogo, con su propio tamaño",
+    "texto": "El juego ya tiene descrita una segunda luna, seca, sin aire y más pequeña que Marte, aunque todavía no se puede viajar a ella.",
+    "pr": 172,
+    "issue": 168,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El gran hito: el huerto al aire libre y el primer oficio humano fuera",
     "texto": "Con el aire respirable ya puedes plantar huertos al aire libre: la gente llegada en las naves los atiende como hortelanos y dan comida para que vengan más.",
     "pr": 171,
