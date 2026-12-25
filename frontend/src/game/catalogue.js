@@ -28,6 +28,8 @@
  * plano nuevo cae solo donde le toca.
  */
 
+import { canAfford, perHour } from './resources'
+
 export const GROUP = {
   RESOURCES: 'resources',
   PARTS: 'parts',
@@ -45,6 +47,48 @@ export function groupOf(blueprint) {
 /** Las fichas de una sección, en el orden del catálogo. */
 export function inGroup(blueprints, group) {
   return (blueprints ?? []).filter((blueprint) => groupOf(blueprint) === group)
+}
+
+/**
+ * **Si un plano se puede levantar ahora**, y si no, por qué. Es el criterio de la franja
+ * (`motor.ahora`) sin la parcela: sin umbral pendiente, pagable, sostenible, no repetido si es único
+ * y con cuadrilla libre. Lo usan la ficha, la chapa de la pestaña y el orden del catálogo.
+ *
+ * Devuelve `{ can, sealed, affordable, short, taken, free }`: `sealed` es el umbral que falta (o
+ * nada) y `short`, los pares `[recurso, consumo]` que la colonia no puede sostener.
+ */
+export function buildState(blueprint, { wallet, headroom, crewsFree, goals }) {
+  // Sale del planeta que llega con cada sincronización, así que se desbloquea solo al cruzarlo.
+  const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
+  const affordable = canAfford(wallet, blueprint.build_cost)
+  // Energía, agua y comida no se pagan, se sostienen. Se cuenta lo que el edificio aporta además
+  // de lo que se lleva, igual que hace el servidor: un pozo bebe luz y da agua.
+  //
+  // Lo que se mira es **antes contra después**, no si el resultado llega a cero, porque el margen
+  // puede partir de rojo: los edificios que se desentierran por el mapa se plantan sin pasar por
+  // esta puerta. Ver `Player.can_support`. Con la regla absoluta, una colonia a la que un
+  // recolector dejó sin energía no podía construir la placa solar que lo arreglaba.
+  const short = Object.entries(blueprint.upkeep_lvl1 ?? {}).filter(([key, rate]) => {
+    const spare = Number(headroom?.[key] ?? 0)
+    const gain = key === blueprint.produces ? perHour(blueprint.rate_lvl1) : 0
+    const after = spare + gain - perHour(rate)
+    return after < 0 && after < spare
+  })
+  const taken = !!blueprint.built
+  const free = crewsFree > 0
+  const can = !sealed && affordable && short.length === 0 && !taken && free
+  return { can, sealed, affordable, short, taken, free }
+}
+
+/** El orden dentro de una sección: las que se pueden, las que no y las que piden un umbral. */
+export function byReadiness(blueprints, colony) {
+  const rank = (blueprint) => {
+    const { can, sealed } = buildState(blueprint, colony)
+    if (sealed) return 2
+    return can ? 0 : 1
+  }
+  // `sort` es estable: dentro de cada grupo queda el orden del catálogo.
+  return [...blueprints].sort((a, b) => rank(a) - rank(b))
 }
 
 /**

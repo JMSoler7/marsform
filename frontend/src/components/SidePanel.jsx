@@ -3,7 +3,7 @@ import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
 import { useNarrow } from '../hooks/useNarrow'
-import { GROUP } from '../game/catalogue'
+import { GROUP, buildState, inGroup } from '../game/catalogue'
 import { walletOf } from '../game/resources'
 
 export const SECTIONS = {
@@ -68,6 +68,12 @@ export default function SidePanel({
 }) {
   const narrow = useNarrow()
   const sheet = narrow && isBuildSection(section)
+  const wallet = walletOf(player)
+  const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
+  const goals = player?.planeta?.metas
+  // Cuántas fichas de una sección se pueden levantar ahora. Va en la chapa de su pestaña.
+  const readyIn = (group) => inGroup(blueprints, group).filter((blueprint) => buildState(
+    blueprint, { wallet, headroom: player?.headroom, crewsFree, goals }).can).length
 
   return (
     <div className={`dock${sheet ? ' is-sheet' : ''}${collapsed ? ' is-collapsed' : ''}`}>
@@ -101,19 +107,27 @@ export default function SidePanel({
         </button>
       )}
       <nav className="console-rail">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`console-tab${section === tab.id ? ' is-active' : ''}`}
-            onClick={() => onSection(tab.id)}
-            // El asidero del tutorial: el tour ilumina la pestaña que toca abrir. Ver `Coach.jsx`.
-            data-coach={`tab-${tab.id}`}
-          >
-            <Glyph name={tab.glyph} size={15} className="console-tab-glyph" />
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const ready = isBuildSection(tab.id) ? readyIn(tab.id) : 0
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`console-tab${section === tab.id ? ' is-active' : ''}`}
+              onClick={() => onSection(tab.id)}
+              // El asidero del tutorial: el tour ilumina la pestaña que toca abrir. Ver `Coach.jsx`.
+              data-coach={`tab-${tab.id}`}
+            >
+              <Glyph name={tab.glyph} size={15} className="console-tab-glyph" />
+              {tab.label}
+              {ready > 0 && (
+                <span className="console-tab-count" title={`Se pueden levantar ahora: ${ready}`}>
+                  {ready}
+                </span>
+              )}
+            </button>
+          )
+        })}
         {/* Salir, sin rótulo: con cinco pestañas rotuladas, la sexta palabra dejaba las demás en
             tres letras. Es el único botón del raíl que no abre nada, así que es el que puede
             quedarse en icono — y el `title` lo dice. */}
@@ -136,17 +150,17 @@ export default function SidePanel({
           <BuildingsPanel
             blueprints={blueprints}
             group={section}
-            wallet={walletOf(player)}
+            wallet={wallet}
             headroom={player?.headroom}
             target={buildTarget}
             busy={busy}
             armed={armed}
             pointed={pointed}
-            crewsFree={Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)}
+            crewsFree={crewsFree}
             onBuild={onBuild}
             onArm={onArm}
             onBlocked={onBuildBlocked}
-            goals={player?.planeta?.metas}
+            goals={goals}
           />
         )}
         {section === SECTIONS.ARMY && (

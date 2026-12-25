@@ -4,8 +4,9 @@ import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
 import {
-  FLOW_ORDER, canAfford, formatAmount, missingText, perHour, resourceMeta,
+  FLOW_ORDER, formatAmount, missingText, perHour, resourceMeta,
 } from '../game/resources'
+import { buildState } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
 import { useNarrow } from '../hooks/useNarrow'
@@ -61,10 +62,11 @@ export default function BuildingCard({
   // Los de apoyo no producen nada, así que su ficha no puede hablar de producción: lo que dicen
   // en su lugar es **lo que hacen**, que está en la descripción, y lo que tardan.
   const makes = !!blueprint.produces
-  const taken = blueprint.built
-  // El umbral del planeta que pide y todavía no está cruzado, o nada. Sale del planeta que llega
-  // con cada sincronización, así que la ficha se desbloquea sola al cruzarlo.
-  const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
+  // Las condiciones para levantarlo, que son las mismas que cuenta la chapa de la pestaña. La
+  // cuadrilla libre es la que convierte el tiempo de obra en una decisión: con una sola, empezar
+  // esto es no empezar lo otro.
+  const { can, sealed, affordable, short, taken, free } = buildState(
+    blueprint, { wallet, headroom, crewsFree, goals })
   const needs = sealed ? `Necesita ${sealed.name.toLowerCase()}` : null
   /*
    * Aquí vivía `known`, el estado de «esto todavía no lo sabes construir»: la ficha salía atenuada,
@@ -75,28 +77,10 @@ export default function BuildingCard({
    * máquinas enterradas, y el manifiesto del convoy del parque; el menú contesta «¿qué puedo
    * levantar ahora?». Media lista con candado era media lista que hay que saltarse cada vez.
    */
-  const affordable = canAfford(wallet, blueprint.build_cost)
   const upkeep = Object.entries(blueprint.upkeep_lvl1 ?? {})
-  // **Y la segunda condición, que es la nueva:** que este edificio no empeore el margen. Energía,
-  // agua y comida no se pagan, se sostienen. Se cuenta lo que el edificio aporta además de lo que
-  // se lleva, igual que hace el servidor: un pozo bebe luz y da agua.
-  //
-  // Lo que se mira es **antes contra después**, no si el resultado llega a cero, porque el margen
-  // puede partir de rojo: los edificios que se desentierran por el mapa se plantan sin pasar por
-  // esta puerta. Ver `Player.can_support`. Con la regla absoluta, una colonia a la que un
-  // recolector dejó sin energía no podía construir la placa solar que lo arreglaba.
-  const short = Object.entries(blueprint.upkeep_lvl1 ?? {}).filter(([key, rate]) => {
-    const spare = Number(headroom?.[key] ?? 0)
-    const gain = key === blueprint.produces ? perHour(blueprint.rate_lvl1) : 0
-    const after = spare + gain - perHour(rate)
-    return after < 0 && after < spare
-  })
   const supported = short.length === 0
   const missing = missingFlows(short.map(([key]) => key))
-  // Y la tercera condición: que haya cuadrilla libre. Es la que convierte el tiempo de obra en una
-  // decisión — con una sola cuadrilla, empezar esto es no empezar lo otro.
-  const free = crewsFree > 0
-  const ready = !!target && !sealed && affordable && supported && free && !taken && !busy
+  const ready = !!target && can && !busy
 
   /*
    * **Por qué no se puede, en una frase.**

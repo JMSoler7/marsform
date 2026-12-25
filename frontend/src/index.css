@@ -771,6 +771,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 .console-tab {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -806,6 +807,24 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 .console-tab.is-exit { flex: 0 0 auto; color: #e8a48c; }
+
+/* Cuántas fichas de la sección se pueden levantar ahora. En el verde de `.build-card.is-ready`, y
+   fuera del flujo para que no le quite sitio al rótulo. */
+.console-tab-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--green-new);
+  color: var(--ink);
+  font-size: 10px;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-align: center;
+}
 
 .console-error {
   flex-shrink: 0;

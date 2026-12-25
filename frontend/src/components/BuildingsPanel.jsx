@@ -1,5 +1,6 @@
+import { useRef } from 'react'
 import BuildingCard from './BuildingCard'
-import { GROUP_NOTE, inGroup } from '../game/catalogue'
+import { GROUP_NOTE, byReadiness, inGroup } from '../game/catalogue'
 
 /**
  * El catálogo de construcción: **una sección a la vez**, y sólo fichas.
@@ -19,9 +20,21 @@ export default function BuildingsPanel({
   blueprints, group, wallet, headroom, target, busy, crewsFree, armed, goals, pointed,
   onBuild, onArm, onBlocked,
 }) {
+  // Mientras hay una ficha señalada, el orden se queda como estaba al señalarla: si cambiara (entra
+  // dinero, acaba una obra), la ficha se iría de la vista.
+  const held = useRef(null)
+
   if (blueprints.length === 0) return <p className="note">Cargando…</p>
 
-  const cards = inGroup(blueprints, group)
+  let cards = byReadiness(inGroup(blueprints, group), { wallet, headroom, crewsFree, goals })
+  if (!pointed) {
+    held.current = null
+  } else {
+    const id = `${group}:${pointed.at}`
+    if (held.current?.id !== id) held.current = { id, keys: cards.map((card) => card.key) }
+    const { keys } = held.current
+    cards = [...cards].sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key))
+  }
 
   return (
     <>
