@@ -17,17 +17,19 @@ export function textOf(option) {
   }
 }
 
+/** Lo que puede estar en marcha, con su artículo para cuando va dentro de una frase. */
 const UPCOMING = {
-  obra: 'una obra',
-  conquista: 'una conquista',
-  explorador: 'un explorador',
+  obra: ['una', 'obra'],
+  conquista: ['una', 'conquista'],
+  explorador: ['un', 'explorador'],
 }
 
 /**
  * **La franja de abajo: qué se puede hacer ahora** (`docs/diseno.md` §9).
  *
  * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada se pulsa y
- * lleva a donde se hace (`onGo`). Sin nada que hacer, dice cuándo acaba lo próximo.
+ * lleva a donde se hace (`onGo`). Si hay algo en marcha, dice siempre cuánto le queda a lo primero
+ * que va a acabar: como una entrada aparte detrás de las opciones, o en una frase si no hay ninguna.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor. Va dentro de `.hud-left`,
  * pegada abajo; `beside` la aparta de la ficha de la celda en pantallas anchas.
@@ -36,18 +38,19 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
   const upcoming = now?.proximo
-  const waiting = options.length === 0 && !!upcoming
+  const running = !!upcoming
 
   // La cuenta atrás corre sola entre sincronizaciones.
   const [, setTick] = useState(0)
   useEffect(() => {
-    if (!waiting) return undefined
+    if (!running) return undefined
     const timer = setInterval(() => setTick((tick) => tick + 1), 1000)
     return () => clearInterval(timer)
-  }, [waiting])
+  }, [running])
 
   if (!now) return null
   const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
+  const left = upcoming && formatLeft(upcoming.segundos - since)
 
   return (
     <nav className={`plate franja${beside ? ' is-beside' : ''}`} aria-label="Qué puedes hacer ahora">
@@ -67,12 +70,26 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
           </button>
         )
       })}
+      {options.length > 0 && upcoming && (
+        <button
+          type="button"
+          className="franja-item is-running"
+          title={`En marcha: ${UPCOMING[upcoming.tipo][1]} en (${upcoming.x}, ${upcoming.y})`}
+          onClick={() => onGo?.(upcoming)}
+        >
+          <b>En marcha</b>
+          <span className="franja-detail">
+            {UPCOMING[upcoming.tipo][1]} en ({upcoming.x}, {upcoming.y})
+          </span>
+          <span>· {left}</span>
+        </button>
+      )}
       {options.length === 0 && (upcoming ? (
         <button type="button" className="franja-item" onClick={() => onGo?.(upcoming)}>
           <b>Nada que hacer todavía</b>
           <span>
-            Lo próximo, {UPCOMING[upcoming.tipo]} en ({upcoming.x}, {upcoming.y}), acaba en{' '}
-            {formatLeft(upcoming.segundos - since)}
+            Lo próximo, {UPCOMING[upcoming.tipo].join(' ')} en ({upcoming.x}, {upcoming.y}), acaba
+            en {left}
           </span>
         </button>
       ) : (

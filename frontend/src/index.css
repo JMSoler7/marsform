@@ -2177,6 +2177,9 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .franja-item:hover { border-color: var(--amber); }
 .franja-item.is-full b { color: var(--amber); }
 .franja-detail { color: var(--paper-dim); }
+/* Lo que ya está en marcha no es una orden: sin pozo y con el borde discontinuo. */
+.franja-item.is-running { background: transparent; border-style: dashed; color: var(--ink); }
+.franja-item.is-running .franja-detail { color: inherit; }
 .franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
 
 /* ── la pantalla de partidas ──────────────────────────────────
