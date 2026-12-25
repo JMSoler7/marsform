@@ -541,7 +541,8 @@ const NOW = params.get('ahora') === 'nada'
       { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
       { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
     ],
-    proximo: null,
+    // La conquista abierta del arnés, en (2, 1).
+    proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
   }
 
 const PLAYER = {
