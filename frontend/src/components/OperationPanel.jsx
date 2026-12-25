@@ -406,8 +406,8 @@ function Report({
  * 3. **Lo que la celda exige**, con un candado. Rojo si no tienes ese chasis, ámbar si lo tienes y
  *    no está aquí, verde si está: los tres estados que hay, y cada uno lleva a algo distinto.
  * 4. **Dónde cae un contratiempo**, con un aviso en su fase. Antes de abrir dice su nombre («puede
- *    haber eclosión»), para no repetir la palabra del candado; en la obra, el oficio que lo cubre.
- *    Apagado cuando ya ha pasado.
+ *    haber eclosión»), para no repetir la palabra del candado; en la obra, el oficio que lo cubre,
+ *    salvo que el candado ya lo diga: entonces, su nombre. Apagado cuando ya ha pasado.
  *
  * Y es **la misma pieza antes y durante**: antes las barras están vacías y después se llenan. Eso
  * es lo que enseña las fases sin explicarlas — la primera obra las explica sola.
@@ -462,12 +462,17 @@ function PhasePlan({
                   <span
                     key={setback.key}
                     className={`phase-pip${setback.done ? ' is-done' : ''}`}
-                    title={`${setback.name}: ${setback.note}`}
+                    title={planning
+                      ? `${setback.name}: ${setback.note}`
+                      : `${setback.name}: ${setback.note} Lo cubre: ${tradeName(setback.needs)}.`}
                   >
                     <Glyph name="warn" size={9} />
                     {planning
                       ? `puede haber ${setback.name.toLowerCase()}`
-                      : tradeName(setback.needs)}
+                      // Si el candado ya dice ese oficio, repetirlo parece un error.
+                      : locks.includes(setback.needs)
+                        ? setback.name
+                        : tradeName(setback.needs)}
                   </span>
                 ))}
                 <PhaseClock entry={clocks.get(phase.key)} role={phase.role} />
