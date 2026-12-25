@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El planeta como entidad de la partida: celdas y reloj cuelgan del planeta",
+    "texto": "Cada planeta guarda ahora su propio mapa, sus reservas y su reloj, para que más adelante la colonia pueda tener más de uno.",
+    "pr": 183,
+    "issue": 179,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Los bichos responden a las primeras plantas: retroceden cerca y mutan lejos",
     "texto": "Con las primeras plantas los bichos reaccionan: cerca de casa algunas guarniciones se repliegan y más lejos otras mutan y pueden pedirte una máquina más; la ficha de cada celda dice quién la defiende.",
     "pr": 182,
