@@ -153,6 +153,26 @@ static func _cuerpo(padre: Node3D, clave: String) -> Vector3:
 				F.cupula(padre, Vector3(cos(giro) * 1.8, 0.9, sin(giro) * 1.8), 0.6, F.VERDE_NUEVO)
 			F.cupula(padre, Vector3(0, 0.6, 0), 3.4, Color(F.HIELO_CLARO, 0.35))
 			return Vector3(7.0, 3.6, 7.0)
+		"puerto":
+			# La pista vacía y, a los lados, dos brazos de amarre que se cierran por arriba.
+			F.cilindro(padre, Vector3.ZERO, 3.6, 0.5, F.BASALTO_CLARO, -1.0, 12)
+			F.cilindro(padre, Vector3(0, 0.5, 0), 2.2, 0.08, F.AMBAR, -1.0, 12)
+			F.cilindro(padre, Vector3(0, 0.56, 0), 1.3, 0.08, F.TINTA, -1.0, 12)
+			for lado in [-1.0, 1.0]:
+				# Tres tramos, cada uno más volcado hacia el centro que el anterior.
+				var pie := Vector3(lado * 3.0, 0.4, 0)
+				for tramo in [-0.14, 0.2, 0.62]:
+					var giro: float = lado * tramo
+					var eje := Vector3(-sin(giro), cos(giro), 0)
+					var brazo := F.caja(padre, Vector3.ZERO, Vector3(0.55, 2.2, 0.8), F.METAL_CLARO)
+					brazo.position = pie + eje * 1.0
+					brazo.rotation.z = giro
+					pie += eje * 2.0
+				var baliza := SphereMesh.new()
+				baliza.radius = 0.35
+				baliza.height = 0.7
+				F.pieza(padre, baliza, pie, F.AMBAR, true)
+			return Vector3(7.2, 3.0, 5.0)
 
 	# Un plano que el visor todavía no conoce: un barracón liso.
 	F.caja(padre, Vector3.ZERO, Vector3(5.0, 2.6, 4.0), F.LONA)

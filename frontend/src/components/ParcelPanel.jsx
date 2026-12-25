@@ -420,6 +420,12 @@ function BuildingPanel({
         </p>
       )}
 
+      {parcel.blueprint === 'puerto' && (
+        <p className="note">
+          El primer paso para salir de Marte. <strong>Las naves todavía no salen.</strong>
+        </p>
+      )}
+
       {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
         <p className={player.poblacion.huertos_atendidos < player.poblacion.huertos
           ? 'alarm' : 'note'}

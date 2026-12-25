@@ -208,7 +208,7 @@ const OBRAS = [
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
   [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
   [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
-  [0, 6, 'huerto_exterior', 1, false],
+  [0, 6, 'huerto_exterior', 1, false], [1, 6, 'puerto', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -321,7 +321,7 @@ const NAMES = {
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
   perforadora: 'Perforadora', acopio: 'Nave de acopio', condensador: 'Condensador',
   invernadero: 'Invernadero de algas', vivienda: 'Módulo de vivienda',
-  huerto_exterior: 'Huerto al aire libre',
+  huerto_exterior: 'Huerto al aire libre', puerto: 'Puerto',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',

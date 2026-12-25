@@ -1086,6 +1086,7 @@ def _construction_refused(rejected):
             construccion.SUELO_CUBIERTO: COVERED_GROUND,
             construccion.PLANO_DESCONOCIDO: 'Tipo de construcción desconocido',
             construccion.YA_HAY_UNO: ONLY_ONE,
+            construccion.YA_HAY_PUERTO: 'Este planeta ya tiene un puerto: solo cabe uno',
             construccion.SIN_CUADRILLA: NO_CREW,
             construccion.ES_UN_TALLER: 'Los talleres no se construyen: se encuentran por el mapa',
             construccion.ENTERRADO: BURIED,
