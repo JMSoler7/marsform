@@ -1286,6 +1286,9 @@ class Operation(models.Model):
     waiting = models.BooleanField(
         default=False, help_text='Trabajo acabado, esperando a poder anexionarse')
     advanced_at = models.DateTimeField(default=timezone.now)
+    # Con qué guarnición se abrió: la de antes o la de después de que los bichos respondieran al
+    # planeta. La conserva aunque el umbral se cruce a mitad. Ver `bichos.han_respondido`.
+    con_plantas = models.BooleanField(default=False)
     outcome = models.CharField(max_length=12, blank=True, default=ACTIVE)
     started_at = models.DateTimeField(default=timezone.now)
     finished_at = models.DateTimeField(null=True, blank=True)
@@ -1324,7 +1327,8 @@ class Operation(models.Model):
 
     def needs(self):
         """Qué rol pide cada fase de esta celda para poder avanzar."""
-        return operations.requirements(self.parcel.x, self.parcel.y, self.guarded)
+        return operations.requirements(
+            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas)
 
     def phase_list(self):
         """Las fases que tiene esta celda, en orden.
@@ -1333,7 +1337,8 @@ class Operation(models.Model):
         no cambia nunca. Guardarlas sería guardar algo que ya se puede calcular — y que además se
         quedaría viejo el día que la escalera de fases se toque.
         """
-        return operations.phases_for(self.parcel.x, self.parcel.y, self.guarded)
+        return operations.phases_for(
+            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas)
 
     @property
     def phase(self):

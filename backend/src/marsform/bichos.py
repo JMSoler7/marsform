@@ -30,9 +30,20 @@ la que repetir una es su peso. Todas las castas que aparecen en ellas ponen sus 
 3. **La Guardia no pide nada**, aunque sea la más dura. Defiende las celdas con hallazgo —las que
    *contienen* las llaves— así que ponerle una puerta sería cerrar con llave la caja de las llaves.
    No entra en el sorteo: se asigna (ver `terrain.is_guarded`).
+
+## La respuesta al planeta
+
+`respuesta` dice qué hacen los bichos al cruzarse su `umbral` (`docs/diseno.md` §7). Primero se
+sortea como siempre y después se cambia una guarnición por otra: con la tabla `cerca` hasta el anillo
+`anillo_cercano`, y con la `lejos` más allá. La que no está en la tabla se queda como está, y la
+Guardia no cambia nunca.
+
+Los cambios de `lejos` van a una guarnición cuya llave es el oficio que ya pedía la de partida, y así
+la llave sigue enterrada antes que la cerradura.
 """
 
 from . import catalogo
+from .motor import planeta
 from .terrain import cell_hash
 
 FICHERO = catalogo.DIRECTORIO / 'castas.json'
@@ -57,13 +68,13 @@ _CAMPOS_GUARNICION = {'key', 'name', 'min_ring', 'needs', 'note', 'waves'}
 
 
 def cargar(ruta=FICHERO):
-    """Lee el fichero y devuelve (CASTES, ROSTERS, GUARD).
+    """Lee el fichero y devuelve (CASTES, ROSTERS, GUARD, RESPUESTA).
 
     Los rasgos y los `needs` los comprueba aparte `comprobar_cerraduras`, porque las cerraduras y
     los oficios son de `operations`, que importa este módulo.
     """
     datos = catalogo.leer_json(ruta)
-    secciones = {'castas', 'guarniciones', 'guardia'}
+    secciones = {'castas', 'guarniciones', 'respuesta', 'guardia'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise catalogo.CatalogoError(
             f'{ruta.name}: tiene que ser un objeto con {", ".join(sorted(secciones))}')
@@ -84,7 +95,29 @@ def cargar(ruta=FICHERO):
                         f'{ruta.name}, «{guarnicion["key"]}»: la casta «{casta}» no existe')
         guarnicion['waves'] = tuple(tuple(oleada) for oleada in guarnicion['waves'])
 
-    return castes, tuple(todas[:-1]), todas[-1]
+    respuesta = _comprobar_respuesta(datos['respuesta'], castes, todas[:-1], ruta.name)
+    return castes, tuple(todas[:-1]), todas[-1], respuesta
+
+
+def _comprobar_respuesta(respuesta, castes, guarniciones, fichero):
+    donde = f'{fichero}, «respuesta»'
+    campos = {'umbral', 'anillo_cercano', 'cerca', 'lejos'}
+    if not isinstance(respuesta, dict) or set(respuesta) != campos:
+        raise catalogo.CatalogoError(f'{donde}: tiene que tener {", ".join(sorted(campos))}')
+    if respuesta['umbral'] not in planeta.todos_los_umbrales():
+        raise catalogo.CatalogoError(f'{donde}: «{respuesta["umbral"]}» no es un umbral')
+    if type(respuesta['anillo_cercano']) is not int or respuesta['anillo_cercano'] < 1:
+        raise catalogo.CatalogoError(f'{donde}: «anillo_cercano» tiene que ser un entero desde 1')
+    por_clave = {guarnicion['key']: guarnicion for guarnicion in guarniciones}
+    for tabla in ('cerca', 'lejos'):
+        for antes, despues in respuesta[tabla].items():
+            for key in (antes, despues):
+                if key not in por_clave:
+                    raise catalogo.CatalogoError(f'{donde}: la guarnición «{key}» no existe')
+    for despues in respuesta['lejos'].values():
+        if not any(castes[c]['traits'] for bag in por_clave[despues]['waves'] for c in bag):
+            raise catalogo.CatalogoError(f'{donde}: «{despues}» no tiene ningún rasgo')
+    return respuesta
 
 
 def comprobar_cerraduras(castes, guarniciones, cerraduras, oficios):
@@ -102,7 +135,7 @@ def comprobar_cerraduras(castes, guarniciones, cerraduras, oficios):
                 f'{FICHERO.name}, «{guarnicion["key"]}»: «{needs}» no es un oficio')
 
 
-CASTES, ROSTERS, GUARD = cargar()
+CASTES, ROSTERS, GUARD, RESPUESTA = cargar()
 
 
 # ---------------------------------------------------------------- el sorteo
@@ -123,7 +156,16 @@ def _cell_pick(x, y, salt, count):
     return cell_hash(x + salt, y + salt * 7) % count
 
 
-def pick_roster(x, y, ring, guarded=False):
+def han_respondido(estado):
+    """Si el planeta en este estado ha cruzado el umbral al que responden los bichos.
+
+    Sin `estado`, no.
+    """
+    return estado is not None and any(
+        umbral['key'] == RESPUESTA['umbral'] for umbral in planeta.cruzados(estado))
+
+
+def pick_roster(x, y, ring, guarded=False, con_plantas=False):
     """Qué guarnición defiende esta celda. Determinista y estable para siempre.
 
     Del hash de la celda, no de la oleada ni del reloj: una celda que te echó vuelve a echarte
@@ -133,8 +175,16 @@ def pick_roster(x, y, ring, guarded=False):
     primer hallazgo está en el anillo dos y tiene que llevar reina igual que el último — si la
     guarnición del jefe dependiera del anillo, los tres primeros premios del juego serían celdas
     normales con un dibujo distinto.
+
+    `con_plantas` dice si está cruzado el umbral de la respuesta (ver `han_respondido`), y cambia la
+    guarnición sorteada según las tablas de `RESPUESTA`.
     """
     if guarded:
         return GUARD
     eligible = [r for r in ROSTERS if ring >= r['min_ring']] or [ROSTERS[0]]
-    return eligible[_cell_pick(x, y, 907, len(eligible))]
+    roster = eligible[_cell_pick(x, y, 907, len(eligible))]
+    if not con_plantas:
+        return roster
+    tabla = RESPUESTA['cerca' if ring <= RESPUESTA['anillo_cercano'] else 'lejos']
+    key = tabla.get(roster['key'], roster['key'])
+    return next(r for r in ROSTERS if r['key'] == key)

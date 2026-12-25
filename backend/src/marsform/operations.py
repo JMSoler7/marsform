@@ -158,7 +158,7 @@ SETBACKS = (
 )
 
 
-def cell_traits(x, y, guarded=False):
+def cell_traits(x, y, guarded=False, con_plantas=False):
     """Los rasgos que trae esta celda, leídos de su guarnición.
 
     De `bichos.pick_roster` y no de una tabla nueva: **es la misma celda**. Lo que en el asedio era
@@ -166,16 +166,16 @@ def cell_traits(x, y, guarded=False):
     lecturas tienen que salir del mismo sitio o el mapa contaría dos cosas distintas del mismo
     terreno.
     """
-    roster = bichos.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
+    roster = roster_of(x, y, guarded, con_plantas)
     return tuple(dict.fromkeys(
         trait for caste in {c for bag in roster['waves'] for c in bag}
         for trait in bichos.traits_of(caste)
     ))
 
 
-def roster_of(x, y, guarded=False):
+def roster_of(x, y, guarded=False, con_plantas=False):
     """La guarnición de la celda, para que el informe pueda nombrarla igual que antes."""
-    return bichos.pick_roster(x, y, terrain.cell_ring(x, y), guarded)
+    return bichos.pick_roster(x, y, terrain.cell_ring(x, y), guarded, con_plantas)
 
 
 def roster_forces(roster):
@@ -211,7 +211,7 @@ def roster_needs(roster):
     return needs
 
 
-def phases_for(x, y, guarded=False):
+def phases_for(x, y, guarded=False, con_plantas=False):
     """Las fases que tiene **esta** celda, en el orden en el que se trabajan.
 
     Dos cosas las deciden:
@@ -226,7 +226,7 @@ def phases_for(x, y, guarded=False):
     """
     ring = terrain.cell_ring(x, y)
     forced = {
-        LOCKS[trait][0] for trait in cell_traits(x, y, guarded) if trait in LOCKS
+        LOCKS[trait][0] for trait in cell_traits(x, y, guarded, con_plantas) if trait in LOCKS
     }
     return tuple(
         phase for phase in PHASES
@@ -255,7 +255,7 @@ def trade_name(role):
     return TRADES.get(role, role)
 
 
-def roles_needed(x, y, guarded=False):
+def roles_needed(x, y, guarded=False, con_plantas=False):
     """Los oficios que hacen falta para esta celda, **una vez cada uno y en orden de fase**.
 
     Es lo que se recluta al abrir una obra: una máquina de cada. Sale de `requirements` para que no
@@ -264,11 +264,11 @@ def roles_needed(x, y, guarded=False):
     para la obra antes.
     """
     return list(dict.fromkeys(
-        role for roles in requirements(x, y, guarded).values() for role in roles
+        role for roles in requirements(x, y, guarded, con_plantas).values() for role in roles
     ))
 
 
-def requirements(x, y, guarded=False):
+def requirements(x, y, guarded=False, con_plantas=False):
     """Qué hace falta en cada fase para que avance, como `{fase: [roles]}`.
 
     Una sola regla desde que las fases son variables: **cada fase pide su oficio**. La limpieza pide
@@ -279,10 +279,11 @@ def requirements(x, y, guarded=False):
     Sigue siendo una lista por fase y no un rol, porque una fase forzada por un rasgo podría algún
     día pedir dos cosas, y el panel ya dibuja un candado por cada una.
     """
-    return {phase['key']: [phase['role']] for phase in phases_for(x, y, guarded)}
+    return {
+        phase['key']: [phase['role']] for phase in phases_for(x, y, guarded, con_plantas)}
 
 
-def setbacks(x, y, guarded=False, ajustes=settings):
+def setbacks(x, y, guarded=False, ajustes=settings, con_plantas=False):
     """Los contratiempos de esta celda: uno por fase, con su punto de la fase.
 
     Deterministas por celda, como todo lo demás del planeta, y por dos razones. Una: el informe
@@ -301,7 +302,7 @@ def setbacks(x, y, guarded=False, ajustes=settings):
     se cruzaría en el mismo tick que el cambio de fase y no se vería.
     """
     plan = []
-    phases = phases_for(x, y, guarded)
+    phases = phases_for(x, y, guarded, con_plantas)
     roles = {phase['role'] for phase in phases}
     # Si por lo que sea no cuadra ninguno, valen todos: quedarse sin contratiempos es preferible a
     # un `IndexError`, pero una celda sin fases no existe y esto no debería pasar nunca.

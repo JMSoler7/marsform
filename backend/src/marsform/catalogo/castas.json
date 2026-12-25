@@ -120,6 +120,12 @@
       ]
     }
   ],
+  "respuesta": {
+    "umbral": "primeras_plantas",
+    "anillo_cercano": 6,
+    "cerca": {"avanzada": "horda", "enjambre": "avanzada"},
+    "lejos": {"falange": "coraza", "zapa": "velo", "ariete": "prole"}
+  },
   "guardia": {
     "key": "guardia",
     "name": "La Guardia",

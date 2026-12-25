@@ -35,7 +35,7 @@ from decimal import Decimal
 
 from django.conf import settings
 
-from . import operations, support, terrain
+from . import bichos, operations, support, terrain
 from .models import BuildingBlueprint, Parcel, Planeta
 from .motor import planeta
 
@@ -91,7 +91,7 @@ def _total(cell, celdas, factor=1):
     return (operations.work_total(defence) if largo is None else largo) * factor
 
 
-def _seconds(cell, roles, celdas, guarded=False, factor=1):
+def _seconds(cell, roles, celdas, guarded=False, factor=1, con_plantas=False):
     """Lo que tarda esa celda con esta brigada, o `None` si le falta un oficio.
 
     **Con las fases de la celda**, y ése es el detalle que no se puede olvidar: `operations.eta`
@@ -102,15 +102,15 @@ def _seconds(cell, roles, celdas, guarded=False, factor=1):
     """
     x, y = cell
     total = _total(cell, celdas, factor)
-    phases = operations.phases_for(x, y, guarded)
-    needs = operations.requirements(x, y, guarded)
+    phases = operations.phases_for(x, y, guarded, con_plantas)
+    needs = operations.requirements(x, y, guarded, con_plantas)
     left = operations.eta(Decimal('0'), total, roles, needs, phases=phases)
     return None if left is None else int(left)
 
 
-def _saving(cell, base, roles, celdas, guarded=False, factor=1):
+def _saving(cell, base, roles, celdas, guarded=False, factor=1, con_plantas=False):
     """Segundos que ahorra una brigada mejorada. Cero si la obra estaba bloqueada."""
-    after = _seconds(cell, roles, celdas, guarded, factor)
+    after = _seconds(cell, roles, celdas, guarded, factor, con_plantas)
     if base is None or after is None:
         return 0
     return max(0, base - after)
@@ -136,7 +136,7 @@ def _buy(price, saved, base, extra=None):
     }
 
 
-def reach(roles, celdas, hours=REACH_HOURS, factor=1):
+def reach(roles, celdas, hours=REACH_HOURS, factor=1, con_plantas=False):
     """**Hasta dónde llega esta brigada**: el primer anillo cuya obra pasa de una hora.
 
     Es la cifra de una línea que contesta «¿cómo voy?», y hace falta porque el reparto por oficios
@@ -149,16 +149,20 @@ def reach(roles, celdas, hours=REACH_HOURS, factor=1):
     """
     limit = int(settings.GAME_WORLD_RADIUS)
     for ring in range(1, limit + 1):
-        seconds = _seconds(median_cell(ring), roles, celdas, factor=factor)
+        seconds = _seconds(
+            median_cell(ring), roles, celdas, factor=factor, con_plantas=con_plantas)
         if seconds is None or seconds > hours * 3600:
             # **El anillo anterior es el que llega**: éste es justo el que ya no. Con una brigada
             # incompleta el corte es «aquí te falta un chasis», que es otra frase y otra decisión.
             return {
                 'ring': max(1, ring - 1),
-                'seconds': _seconds(median_cell(max(1, ring - 1)), roles, celdas, factor=factor),
+                'seconds': _seconds(median_cell(max(1, ring - 1)), roles, celdas, factor=factor,
+                                    con_plantas=con_plantas),
                 'wall': ring, 'blocked': seconds is None,
             }
-    return {'ring': limit, 'seconds': _seconds(median_cell(limit), roles, celdas, factor=factor),
+    return {'ring': limit,
+            'seconds': _seconds(median_cell(limit), roles, celdas, factor=factor,
+                                con_plantas=con_plantas),
             'wall': None, 'blocked': False}
 
 
@@ -193,10 +197,12 @@ def report(player, soldiers, cell, ring):
     x, y = cell
     guarded = terrain.is_guarded(x, y, player.map_seed)
     celdas = player.parcels.count()
-    factor = planeta.factor_obras(Planeta.de(player))
+    world = Planeta.de(player)
+    factor = planeta.factor_obras(world)
+    con_plantas = bichos.han_respondido(world)
     total = _total(cell, celdas, factor)
     roles = _roles(soldiers)
-    base = _seconds(cell, roles, celdas, guarded, factor)
+    base = _seconds(cell, roles, celdas, guarded, factor, con_plantas)
 
     by_role = {
         soldier.soldier_type.role: soldier
@@ -205,7 +211,7 @@ def report(player, soldiers, cell, ring):
 
     # El trabajo de cada fase, en absoluto: los pesos se normalizan sobre las fases que la celda
     # tiene, así que esto ya viene repartido por `operations.bands`.
-    phases = operations.phases_for(x, y, guarded)
+    phases = operations.phases_for(x, y, guarded, con_plantas)
     spans = {key: end - start for key, start, end in operations.bands(total, phases)}
 
     trades = []

@@ -10,7 +10,7 @@ import { liveHarvest, livePending, liveStipend } from '../game/economy'
 // para que la barra de cada una escriba la cifra de la suya.
 import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
 import { bossTier, holdingIntegrity } from '../game/holdings'
-import { cellLocked } from '../game/locks'
+import { bugsResponded, cellLocked } from '../game/locks'
 import { HARVESTER } from '../game/selection'
 import {
   cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
@@ -741,7 +741,8 @@ export default function MapCanvas({
          * mirando para orientarse y no para elegir dónde cavar.
          */
         if (lod !== 'orbita') {
-          const shut = cellLocked(x, y, s.config, s.player?.map_seed, s.trades)
+          const shut = cellLocked(x, y, s.config, s.player?.map_seed, s.trades,
+            bugsResponded(s.player, s.config, x, y))
           if (shut.length > 0) drawLock(ctx, x, y, tile, shut[0], drawRoleBadge)
         }
 

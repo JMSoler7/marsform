@@ -168,6 +168,12 @@ export default function HelpPanel({ config, player, onReset, onNews, busy }) {
           (Extractor de gas), agua (Condensador) y oxígeno (Invernadero de algas, que pide agua
           líquida). Al cruzar un umbral cambian las reglas; el panel «Marte» dice cuánto falta.
         </p>
+        <p className="note">
+          Con las <strong>primeras plantas</strong> los bichos responden: cerca del Núcleo algunas
+          guarniciones se repliegan a una más floja, y lejos algunas mutan y traen velo, coraza o
+          prole, así que la celda puede pedir una máquina más. La ficha de la celda dice quién la
+          defiende. Las obras ya abiertas y las celdas con hallazgo no cambian.
+        </p>
       </Section>
 
       <Section title="La terraformación">

@@ -97,7 +97,7 @@ from types import SimpleNamespace
 
 from django.conf import settings
 
-from . import bootstrap, catalogo, operations, support, terrain
+from . import bichos, bootstrap, catalogo, operations, support, terrain
 from .models import Player
 from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, poblacion,
                     reservas, talleres, terraformacion, toma)
@@ -574,13 +574,15 @@ class Partida:
         por_oficio = {m.soldier_type.role: m for m in self.maquinas}
         for x, y in self.objetivos():
             guardada = terrain.is_guarded(x, y, self.semilla)
-            if all(rol in por_oficio for rol in operations.roles_needed(x, y, guardada)):
+            con_plantas = bichos.han_respondido(self.planeta)
+            if all(rol in por_oficio
+                   for rol in operations.roles_needed(x, y, guardada, con_plantas)):
                 break
         else:
             return []
         prueba = apertura.Obra(
             x=x, y=y, guardada=guardada, defence=terrain.cell_defence(x, y), haste=Decimal('1'),
-            setbacks=[], advanced_at=self.now,
+            setbacks=[], advanced_at=self.now, con_plantas=con_plantas,
             trabajo=operations.trabajo_de_horas(
                 x, y, terrain.cell_defence(x, y), len(self.parcelas)))
         brigada = [(rol, m.parcela.level) for rol, m in por_oficio.items()]
@@ -801,10 +803,11 @@ class Partida:
         return any(isinstance(self._salida(x, y), niebla.Salida) for x, y in self.frontera)
 
     def _pide(self, x, y):
-        if (x, y) not in self._oficios:
-            self._oficios[(x, y)] = operations.roles_needed(
-                x, y, terrain.is_guarded(x, y, self.semilla))
-        return self._oficios[(x, y)]
+        con_plantas = bichos.han_respondido(self.planeta)
+        if (x, y, con_plantas) not in self._oficios:
+            self._oficios[(x, y, con_plantas)] = operations.roles_needed(
+                x, y, terrain.is_guarded(x, y, self.semilla), con_plantas)
+        return self._oficios[(x, y, con_plantas)]
 
     def _precios_posibles(self):
         """Los precios de lo que se podría levantar o subir teniendo con qué pagarlo."""

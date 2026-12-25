@@ -31,7 +31,7 @@ import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { liveLeft } from '../game/clock'
 import { livePending, liveStipend } from '../game/economy'
-import { cellLocked } from '../game/locks'
+import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
@@ -333,7 +333,8 @@ export default function GamePage() {
    */
   const trades = new Set((player?.soldiers ?? []).map((soldier) => soldier.role))
   const spot = suggestedCell(parcels, player, config, (x, y) => (
-    inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades)))
+    inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades,
+      bugsResponded(player, config, x, y))))
   const step = tutorialStep({
     player,
     config,

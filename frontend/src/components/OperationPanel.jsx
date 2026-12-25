@@ -286,6 +286,12 @@ function Report({
             {softened && <span className="stat-next">ablandada</span>}
           </span>
         </div>
+        {briefing?.guarnicion && (
+          <div className="stat">
+            <span className="stat-label">Guarnición</span>
+            <span className="stat-value">{briefing.guarnicion.name}</span>
+          </div>
+        )}
         <div className="stat">
           <span className="stat-label">Botín</span>
           <span className="stat-value" style={{ color: '#E0A33A' }}>

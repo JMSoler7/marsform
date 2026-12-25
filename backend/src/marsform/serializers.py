@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from . import bichos
 from . import catalogo
 from . import operations
 from . import support
@@ -783,6 +784,8 @@ def serialize_operation(operation, now=None):
         # puede contar «celda 3 de 9». Ver `views.sweep_operations` y `models.Operation.batch`.
         'batch': str(operation.batch) if operation.batch else None,
         'waiting': operation.waiting,
+        # Con qué guarnición se abrió, para que el mapa pida lo mismo. Ver `Operation.con_plantas`.
+        'con_plantas': operation.con_plantas,
         # Los cuatro tramos con su nombre y su trozo del total, para que la barra pueda dibujar las
         # fases en vez de un porcentaje. Van enteros y no solo la actual: lo que hay que poder leer
         # de un vistazo es **cuánto queda de obra**, no cuánto queda de fase.
@@ -868,7 +871,13 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         factor=planeta.factor_obras(Planeta.de(player)), ajustes=settings)
     if work is None:
         work = (operations.work_total(defence) / prisa).quantize(CENTS)
-    phases = operations.phases_for(parcel.x, parcel.y, guarded)
+    # La obra abierta conserva la guarnición con la que se abrió.
+    abierta = player.operations.filter(
+        outcome=Operation.ACTIVE, parcel__x=parcel.x, parcel__y=parcel.y).first()
+    con_plantas = (abierta.con_plantas if abierta
+                   else bichos.han_respondido(Planeta.de(player)))
+    phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas)
+    roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas)
 
     return {
         'x': parcel.x,
@@ -889,6 +898,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         'boss': parcel.is_boss,
         # Si la celda esconde algo.
         'guarded': guarded,
+        'guarnicion': {'key': roster['key'], 'name': roster['name']},
         # Las monedas del cofre enterrado, que se cobran al terminar la obra. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
@@ -900,7 +910,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
             'total': str(work),
             # Qué fase pide qué rol en **esta** celda. Es la cerradura, y el panel la enseña antes
             # de abrir la obra: un requisito que se descubre a mitad de la fase es una emboscada.
-            'needs': operations.requirements(parcel.x, parcel.y, guarded),
+            'needs': operations.requirements(parcel.x, parcel.y, guarded, con_plantas),
             # **Las fases de esta celda**, que ya no son siempre cuatro: son las que su anillo ha
             # abierto. Con su parte del trabajo ya normalizada, que es lo que el panel dibuja como
             # ancho de barra.
@@ -919,7 +929,8 @@ def serialize_briefing(parcel, player, now=None, colony=None):
                  'name': operations.setback_named(setback['key'])['name'],
                  'note': operations.setback_named(setback['key'])['note'],
                  'needs': setback['needs']}
-                for setback in operations.setbacks(parcel.x, parcel.y, guarded)
+                for setback in operations.setbacks(
+                    parcel.x, parcel.y, guarded, con_plantas=con_plantas)
             ],
         },
         # Whether this cell touches the city's wall. Only the frontier can be taken, so
