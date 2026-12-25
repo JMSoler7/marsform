@@ -34,6 +34,8 @@ WHOLE = Decimal('1')
 
 # La clave de `models.BuildingKind.SOLDIER`, que el motor no puede importar. Una prueba la vigila.
 TALLER_KIND = 'soldier'
+# El puerto es único como otros, pero al rechazar el segundo se dice con su frase.
+PUERTO = 'puerto'
 
 # ── los motivos para decir que no ────────────────────────────────────────────
 
@@ -42,6 +44,7 @@ OBRA_EN_MARCHA = 'obra_en_marcha'
 SUELO_CUBIERTO = 'suelo_cubierto'
 PLANO_DESCONOCIDO = 'plano_desconocido'
 YA_HAY_UNO = 'ya_hay_uno'
+YA_HAY_PUERTO = 'ya_hay_puerto'
 SIN_CUADRILLA = 'sin_cuadrilla'
 ES_UN_TALLER = 'es_un_taller'
 ENTERRADO = 'enterrado'
@@ -216,7 +219,7 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
     if umbral := falta_umbral(plano, estado):
         return Rechazo(SIN_UMBRAL, umbral=umbral)
     if plano.unique and tiene_ya([*activas, *obras], plano):
-        return Rechazo(YA_HAY_UNO)
+        return Rechazo(YA_HAY_PUERTO if plano.key == PUERTO else YA_HAY_UNO)
     if not instantanea and sin_cuadrilla(activas, obras, colonos):
         return Rechazo(SIN_CUADRILLA)
     # Un taller no se construye: se encuentra. Y lo mismo lo que está enterrado.

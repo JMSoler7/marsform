@@ -1100,6 +1100,54 @@ function huerto(ctx, cx, base, u, g) {
   ink(ctx, Math.max(1.3, 1.9 * u))
 }
 
+/* ─────────────────────────────── el puerto ─────────────────────────────── */
+
+/**
+ * Una plataforma redonda y ancha con dos brazos de amarre curvos que se abren hacia arriba. Entre
+ * ellos no hay nada: las naves todavía no salen.
+ *
+ * La silueta es **una U sobre un disco**: ninguna otra pieza tiene dos cuernos enfrentados con el
+ * hueco en medio.
+ */
+function puerto(ctx, cx, base, u, g) {
+  const h = 56 * u * g
+  contactShadow(ctx, cx, base + 3 * u, 44 * u, 13 * u)
+
+  // El canto de la plataforma y, encima, la pista con su diana.
+  const disc = (y, rx, ry, fill, width) => {
+    ctx.beginPath()
+    ctx.ellipse(cx, y, rx * u, ry * u, 0, 0, Math.PI * 2)
+    ctx.fillStyle = fill
+    ctx.fill()
+    ink(ctx, Math.max(1.2, width * u))
+  }
+  disc(base - 5 * u, 40, 12, CONCRETE, 2.6)
+  disc(base - 10 * u, 40, 12, CONCRETE_HI, 2.6)
+  disc(base - 10 * u, 24, 7, HAZARD, 1.9)
+  disc(base - 10 * u, 14, 4, DARK, 1.6)
+
+  // Los dos brazos, uno a cada lado, con la baliza en la punta.
+  for (const side of [-1, 1]) {
+    const x = (dx) => cx + side * dx * u
+    ctx.beginPath()
+    ctx.moveTo(x(36), base - 10 * u)
+    ctx.quadraticCurveTo(x(42), base - h * 0.75, x(19), base - h)
+    ctx.lineTo(x(15), base - h + 7 * u)
+    ctx.quadraticCurveTo(x(30), base - h * 0.66, x(25), base - 10 * u)
+    ctx.closePath()
+    ctx.fillStyle = side < 0 ? STEEL_HI : STEEL
+    ctx.fill()
+    ink(ctx, Math.max(1.8, 2.6 * u))
+    bolt(ctx, x(31), base - h * 0.45, 2.2 * u)
+
+    ctx.beginPath()
+    ctx.arc(x(17), base - h + 1 * u, 4.5 * u, 0, Math.PI * 2)
+    ctx.fillStyle = HAZARD_HI
+    ctx.fill()
+    ink(ctx, Math.max(1.3, 1.9 * u))
+  }
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -1120,4 +1168,5 @@ export const WORK_PAINTERS = {
   invernadero,
   vivienda,
   huerto_exterior: huerto,
+  puerto,
 }

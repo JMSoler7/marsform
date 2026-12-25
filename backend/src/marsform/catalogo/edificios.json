@@ -710,5 +710,28 @@
     "footprint": 1,
     "max_level": 1,
     "order": 110
+  },
+  {
+    "key": "puerto",
+    "name": "Puerto",
+    "icon": "🏗️",
+    "description": "El primer paso para salir de Marte. Las naves todavía no salen. Solo cabe uno por planeta y pide las primeras plantas.",
+    "kind": "support",
+    "produces": null,
+    "soldier_type": null,
+    "base_build_cost": {"money": "6000", "hielo": "600", "metales": "500", "minerales": "400"},
+    "base_upgrade_cost": {},
+    "base_upkeep": {},
+    "base_capacity": "0.00",
+    "base_rate": "0.0000",
+    "level_growth": "1.600",
+    "output_growth": "1.600",
+    "upkeep_growth": null,
+    "pide_umbral": "primeras_plantas",
+    "unique": true,
+    "build_seconds": 21600,
+    "footprint": 1,
+    "max_level": 1,
+    "order": 111
   }
 ]
