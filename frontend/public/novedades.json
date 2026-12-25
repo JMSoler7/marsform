@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Novedades: la ventana de entrada solo cuenta lo que se nota jugando, y el historial baja al final de la Ayuda",
+    "texto": "Al entrar, «Mientras no estabas» cuenta en pocas líneas solo lo que vas a notar jugando, y la Ayuda empieza por los controles, con el historial completo al final.",
+    "pr": 161,
+    "issue": 158
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Ayuda y máquinas: quitar los textos del asedio y explicar cada chasis por su oficio en la obra",
     "texto": "La Ayuda explica ahora para qué sirve cada máquina en la obra y desde qué anillo hace falta, sin restos del antiguo modo de asedio.",
     "pr": 160,
