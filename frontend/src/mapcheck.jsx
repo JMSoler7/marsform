@@ -1101,8 +1101,13 @@ function Harness() {
     username: ME, origin: CONFIG.origin, x: selected.x, y: selected.y,
   }))
 
+  const sheet = narrow && isBuildSection(section)
+
   return (
-    <div className="game-shell" style={{ '--dock-w': dockOpen ? '348px' : '48px' }}>
+    <div
+      className="game-shell"
+      style={{ '--dock-w': !dockOpen ? '48px' : sheet ? '0px' : '348px' }}
+    >
       <MapCanvas
         parcels={world}
         username={ME}
@@ -1121,6 +1126,7 @@ function Harness() {
           }
         }}
         armed={armed}
+        sheet={sheet && dockOpen}
         onDropBuild={() => {}}
         onRelocate={(from, to) => {
           /*
@@ -1209,7 +1215,10 @@ function Harness() {
           {marked.length === 0 && !lesson && !(narrow && (popup || dockOpen)) && (
             <FranjaAhora
               player={shown}
-              onGo={(option) => { if (option.x != null) setSelected({ x: option.x, y: option.y }) }}
+              onGo={(option) => {
+                if (option.x != null) setSelected({ x: option.x, y: option.y })
+                if (option.tipo === 'construir') setDockOpen(true)
+              }}
               beside={popup}
             />
           )}

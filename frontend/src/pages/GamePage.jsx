@@ -826,6 +826,9 @@ export default function GamePage() {
     if (opensCatalogue(action)) {
       setSection(buildSection)
       setDockOpen(true)
+    } else if (sheet && opensDetail(action)) {
+      // La ficha de la celda es otra hoja inferior: ocupa el sitio de la del catálogo.
+      setDockOpen(false)
     }
 
     if (collectsOnClick(parcel, action, player.username)) {
@@ -937,6 +940,9 @@ export default function GamePage() {
     : null
 
 
+  /** En estrecho el catálogo es una hoja inferior. Ver `SidePanel`. */
+  const sheet = narrow && isBuildSection(section)
+
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
   return (
@@ -945,7 +951,9 @@ export default function GamePage() {
       // --dock-w es lo que la consola le quita al mapa. Al colapsar baja a lo que mide el
       // asa, y los controles del mapa se recolocan solos sin saber nada de la consola.
       style={{
-        '--dock-w': dockOpen ? (narrow ? 'min(348px, calc(100vw - 58px))' : '348px') : '48px',
+        // La hoja del catálogo, en estrecho, va abajo y no quita nada por la derecha.
+        '--dock-w': !dockOpen ? '48px'
+          : sheet ? '0px' : narrow ? 'min(348px, calc(100vw - 58px))' : '348px',
       }}
     >
       <MapCanvas
@@ -973,6 +981,8 @@ export default function GamePage() {
         // cursor en verde o en rojo, igual que mientras se arrastra. Ver `MapCanvas`.
         armed={armed}
         focus={focus}
+        // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
+        sheet={sheet && dockOpen}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
         // una flecha en la pantalla porque lo que hay que aprender a mirar es el mapa.
         hint={hint}
@@ -1107,7 +1117,12 @@ export default function GamePage() {
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}
             onClaim={() => runAction(() => api.post('/marsform/origin/claim/'), origin)}
-            onShowBuildings={() => { setSection(buildSection); setDockOpen(true) }}
+            onShowBuildings={() => {
+              setSection(buildSection)
+              setDockOpen(true)
+              // En estrecho las dos son hojas inferiores: se quita la de la celda.
+              if (narrow) setSelected(null)
+            }}
           />
         )}
         <SidePanel

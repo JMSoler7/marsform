@@ -1288,6 +1288,73 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   flex: 0 0 auto;
 }
 
+/* En estrecho el catálogo es una hoja inferior, como `.parcel-pop`, para que la parcela elegida se
+   vea encima (`MapCanvas` aparta el mapa). `is-sheet` lo pone `SidePanel`, solo en estrecho. */
+.dock.is-sheet {
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  flex-direction: column;
+  max-height: 50dvh;
+  z-index: 5;
+  transform: none;
+}
+
+.dock.is-sheet .console {
+  position: relative;
+  width: auto;
+  flex: 0 1 auto;
+}
+
+.dock.is-sheet .console-body { flex: 0 1 auto; }
+
+/* La bandeja de depuración taparía las fichas. */
+.game-shell:has(.dock.is-sheet:not(.is-collapsed)) .hud-debug-tray { display: none; }
+
+/* El raíl deja la esquina a la «×». */
+.dock.is-sheet .console-rail { padding-right: 45px; }
+.dock.is-sheet .console-tab { min-width: 0; letter-spacing: 0.02em; }
+
+.sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--hud-well);
+  color: var(--paper);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Cerrada, el dock es solo el botón de reabrir: a la derecha de los mandos del mapa. */
+.dock.is-sheet.is-collapsed { left: auto; bottom: 14px; z-index: auto; }
+.dock.is-sheet.is-collapsed .console { display: none; }
+
+.sheet-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 56px;
+  padding: 9px 3px 7px;
+  background: var(--hud-plate);
+  color: var(--ink);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 /* Y el mapa, al volver, se asienta: viene de un poco más lejos. */
 @keyframes map-settle {
   from { opacity: 0; transform: scale(0.975); }

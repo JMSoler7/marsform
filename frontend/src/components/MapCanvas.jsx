@@ -104,6 +104,8 @@ export default function MapCanvas({
   floatingTexts, origin, armed = null, focus = null, hint = null, onHintRect,
   // El arnés puede arrancar con la capa puesta (`?calor`), que es la única forma de capturarla.
   heat: heatOn = false,
+  // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
+  sheet = false,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
   // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
@@ -287,8 +289,8 @@ export default function MapCanvas({
   }, [focus])
 
   /*
-   * En estrecho la ficha de la celda es una hoja inferior. Si la celda elegida queda debajo (o
-   * detrás de los recursos), el mapa sube o baja lo justo para dejarla en medio del hueco.
+   * En estrecho la ficha de la celda y el catálogo (`sheet`) son hojas inferiores. Si la celda
+   * elegida queda debajo (o detrás de los recursos), el mapa sube o baja lo justo para dejarla en medio del hueco.
    *
    * Se vigila el tamaño de la hoja porque crece cuando llega el informe de la celda. En cuanto el
    * jugador arrastra el mapa, manda él: la hoja ya no lo mueve.
@@ -297,8 +299,9 @@ export default function MapCanvas({
   const panned = useRef(false)
   useEffect(() => {
     panned.current = false
-    const sheet = document.querySelector('.parcel-pop')
-    if (!narrow || !selected || !sheet) return undefined
+    const cover = document.querySelector('.parcel-pop')
+      ?? document.querySelector('.dock.is-sheet:not(.is-collapsed)')
+    if (!narrow || !selected || !cover) return undefined
     const reveal = () => {
       if (panned.current) return
       const c = cam.current
@@ -311,7 +314,7 @@ export default function MapCanvas({
       // El hueco: por debajo de los recursos y del botón de situación, por encima de la hoja.
       const above = document.querySelector('.situation-head') ?? document.querySelector('.hud-bar')
       const top = (above ? above.getBoundingClientRect().bottom - box.top : 0) + 6
-      const bottom = sheet.getBoundingClientRect().top - box.top - 6
+      const bottom = cover.getBoundingClientRect().top - box.top - 6
       // Se mide contra el destino de la cámara, por si ya va de camino.
       const at = box.height / 2 + (first - (c.goY ?? c.y)) * tile
       if (at >= top && at + height <= bottom) return
@@ -321,9 +324,9 @@ export default function MapCanvas({
       c.vy = 0
     }
     const observer = new ResizeObserver(reveal)
-    observer.observe(sheet)
+    observer.observe(cover)
     return () => observer.disconnect()
-  }, [narrow, selected?.x, selected?.y, focus, size.w, size.h])
+  }, [narrow, selected?.x, selected?.y, focus, size.w, size.h, sheet])
 
   // Recentrar cuando cambia el origen que manda la configuración.
   useEffect(() => {
