@@ -409,7 +409,8 @@ def serialize_planet(world):
     `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
     `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
-    `historia` son los fragmentos de los umbrales cruzados: los demás no salen del servidor.
+    `historia` son los fragmentos de los umbrales cruzados y de los hitos alcanzados: los demás no
+    salen del servidor.
     """
     now = timezone.now()
     per_hour = planeta.ritmo(
@@ -451,7 +452,7 @@ def serialize_planet(world):
         'umbrales': [
             {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
         ],
-        'historia': serialize_story(reached),
+        'historia': serialize_story([*reached, *hitos_alcanzados(world.partida)]),
         'tope_de_etapa': planeta.tope_de_etapa(world),
         # Solo mientras dura: cuándo acaba y los segundos que le quedan.
         'tormenta': None if storm is None else {
@@ -478,8 +479,19 @@ def serialize_planet(world):
     }
 
 
+def hitos_alcanzados(partida):
+    """Los de `catalogo.HITOS` que ya tiene la partida, contando todos sus planetas."""
+    alcanzados = {
+        # `colonos` son los llegados en las naves: la tripulación del aterrizaje no cuenta.
+        'primeros_colonos': partida.colonos > 0,
+        # Terminado: una obra sin acabar sigue en el nivel 0.
+        'puerto': partida.parcels.filter(blueprint__key='puerto', level__gte=1).exists(),
+    }
+    return [{'key': key, 'name': name} for key, name in catalogo.HITOS.items() if alcanzados[key]]
+
+
 def serialize_story(umbrales):
-    """El fragmento de historia de cada uno de estos umbrales (entradas de `planeta.json`)."""
+    """El fragmento de historia de cada uno de estos umbrales o hitos (`key` y `name`)."""
     return [
         {'key': umbral['key'], 'name': umbral['name'], **catalogo.HISTORIA[umbral['key']]}
         # Que no falte ninguno lo comprueba la carga; esto salta los que las pruebas añaden.
