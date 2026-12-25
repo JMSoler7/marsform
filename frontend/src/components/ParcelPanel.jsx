@@ -279,7 +279,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
         {armed ? 'Cancelar' : target ? 'Cambiar de objetivo' : 'Elegir objetivo'}
       </button>
       {armed && (
-        <p className="note">Pulsa en el mapa la celda libre que quieras bombardear.</p>
+        <p className="note">Pulsa en el mapa la celda libre a la que quieras apuntar.</p>
       )}
     </div>
   )

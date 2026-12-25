@@ -609,18 +609,18 @@ export function drawAutomaton(ctx, x, y, tile, options = {}) {
 /* ══════════════════════════════ la chapa de función ══════════════════════════════ */
 
 /**
- * Qué hace cada chasis, en una frase. La leyenda del panel de ayuda lee de aquí.
+ * El oficio de cada chasis en la obra (las fases de `operations.py`), en una frase. La leyenda del panel de ayuda lee de aquí.
  *
  * Se guarda junto al dibujo a propósito: el pictograma y la frase tienen que decir lo mismo, y
  * la única forma de garantizarlo es que cambiarlos sea cambiar dos líneas contiguas.
  */
 export const ROLE_HINT = {
-  shooter: 'Dispara a un objetivo, a distancia',
-  freezer: 'Enfría todo lo que tiene a tiro: no mata, ralentiza',
-  mortar: 'Bombardea en área, cada varias rondas',
-  scout: 'No pega: amplía el alcance de los tuyos',
-  roller: 'Machaca todo lo que tiene pegado',
-  mender: 'Devuelve terreno perdido en la cabeza de puente',
+  shooter: 'Limpieza: vacía el nido. La pide toda celda',
+  freezer: 'Enfriado: enfría los túneles. Desde el anillo 6',
+  mortar: 'Brecha: abre el suelo. Desde el anillo 8',
+  scout: 'Prospección: lee el terreno. Desde el anillo 10',
+  roller: 'Consolidación: sella y allana. Desde el anillo 13',
+  mender: 'Apuntalado: sostiene la galería. Desde el anillo 17',
 }
 
 /**

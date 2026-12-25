@@ -175,7 +175,7 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
           edificio —eso cuesta una celda, o sea una obra— o <strong>sube el que ya tienes</strong>,
           que cuesta monedas y tiempo de cuadrilla. Los cuatro productores llegan al nivel 10, y
           cada nivel da menos por moneda que el anterior: la escalera es un pozo sin fondo a
-          propósito, para que el dinero del saqueo siempre tenga dónde ir.
+          propósito, para que el dinero del botín siempre tenga dónde ir.
         </p>
         <p className="note">
           Los <strong>edificios de apoyo no suben de nivel</strong>: lo que deciden es cuántos pones
@@ -240,11 +240,10 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
         </p>
       </Section>
 
-      <Section title="La guerra">
+      <Section title="Los nidos">
         <p className="note">
           El suelo libre <strong>no está vacío: está infestado</strong>. Hay bichos en todas las
-          celdas, y los de las celdas pegadas a tu muralla la <strong>asaltan</strong>: se te
-          echan encima, chocan contra la piedra e intentan trepar. No la pasan — pero están ahí.
+          celdas. Los de las celdas pegadas a tu muralla se ven pegados a ella, pero no entran.
         </p>
         <p className="note">
           Lo que cuesta una celda <strong>se ve en ella</strong>: cuanto más grande es el nido y más
