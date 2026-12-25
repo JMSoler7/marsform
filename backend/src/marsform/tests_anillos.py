@@ -12,6 +12,9 @@ from .models import Player
 
 API = '/api/marsform/'
 ANILLO_1 = {(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y}
+ANILLO_2 = {(x, y) for x in range(-2, 3) for y in range(-2, 3) if max(abs(x), abs(y)) == 2}
+TODO = ('conquistar', 'construir', 'subir', 'reconocer')
+CADA = timedelta(hours=8)
 
 
 class SegundoAnilloTests(TestCase):
@@ -66,10 +69,18 @@ class SegundoAnilloTests(TestCase):
     def pasar_a_lo_proximo(self):
         self.ahora += timedelta(seconds=self.que()['proximo']['segundos'] + 1)
 
+    def cobrar(self):
+        """Los silos, banco a banco (`collect-all` pide un recolector), y la subvención."""
+        self.que()   # Pone la partida al día.
+        for x, y in sorted(self.player.parcels.filter(
+                level__gte=1, blueprint__produces='money').values_list('x', 'y')):
+            self.orden('parcels/collect/', x=x, y=y)
+        # Sin nada acumulado la rechaza.
+        self.client.post(f'{API}origin/claim/')
+
     def cerrar_el_primer_anillo(self):
         for _ in range(100):
-            self.client.post(f'{API}parcels/collect-all/')
-            self.client.post(f'{API}origin/claim/')
+            self.cobrar()
             if ANILLO_1 <= self.mias():
                 return
             for x, y in sorted(ANILLO_1 - self.mias()):
@@ -108,3 +119,50 @@ class SegundoAnilloTests(TestCase):
         self.assertIn(celda, self.mias())
         self.assertLess(self.ahora - abierta_en, timedelta(minutes=1))
         self.assertEqual(ofrecido, {'construir', 'subir'})
+
+    def test_el_segundo_anillo_volviendo_cada_ocho_horas(self):
+        """Las cuatro medidas de `simulador.Tramo`, del cierre del primer anillo al del segundo.
+
+        Las órdenes solo se dan en las sesiones. Entre ellas se consulta la partida cada vez que
+        acaba algo, sin tocar nada, para saber cuándo cae cada celda: la `eta` de una obra no
+        cuenta los contratiempos.
+        """
+        self.que()   # El aterrizaje.
+        self.cerrar_el_primer_anillo()
+        inicio = ultima_toma = sesion = self.ahora
+        tomadas = len(self.mias())
+        sin_celda = timedelta()
+        sesiones = sin_decision = 0
+
+        for _ in range(100):
+            # La sesión: cobrar, mirar si hay algo que decidir y hacerlo todo.
+            self.cobrar()
+            sesiones += 1
+            if not any(una['tipo'] in TODO for una in self.que()['opciones']):
+                sin_decision += 1
+            self.hacerlo_todo(*TODO)
+
+            sesion += CADA
+            while self.ahora < sesion and not ANILLO_1 | ANILLO_2 <= self.mias():
+                proximo = self.que()['proximo']
+                self.ahora = sesion if proximo is None else min(
+                    sesion, self.ahora + timedelta(seconds=proximo['segundos'] + 1))
+                self.que()
+                if len(self.mias()) > tomadas:
+                    tomadas = len(self.mias())
+                    sin_celda = max(sin_celda, self.ahora - ultima_toma)
+                    ultima_toma = self.ahora
+            if ANILLO_1 | ANILLO_2 <= self.mias():
+                break
+        self.assertLessEqual(ANILLO_1 | ANILLO_2, self.mias())
+
+        def horas(rato):
+            return round(rato.total_seconds() / 3600, 2)
+
+        # Los valores de hoy: si cambian los tiempos o la obra, cambian estos.
+        self.assertEqual(
+            {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
+             'sin_celda': horas(sin_celda), 'sesiones': sesiones,
+             'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
+            {'primer_anillo': 0.01, 'horas': 113.51, 'sin_celda': 9.01, 'sesiones': 15,
+             'sesiones_sin_decision': 0, 'celdas': 24})
