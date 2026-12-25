@@ -85,6 +85,15 @@ class Command(BaseCommand):
         for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']:
             if umbral['key'] not in partida.umbrales:
                 self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
+        for anillo, tramo in partida.tramos.items():
+            if partida.cada is None:
+                decisiones = f'sin decisiones, {tramo.sin_decisiones / 3600:.2f} h seguidas'
+            else:
+                decisiones = (f'sin nada que decidir, {tramo.sesiones_sin_decision} de '
+                              f'{tramo.sesiones} sesiones')
+            self.stdout.write(
+                f'  tramo del anillo {anillo}: {tramo.segundos / 3600:.2f} h; sin tomar celda, '
+                f'{tramo.sin_celda / 3600:.2f} h seguidas; {decisiones}')
         for horas in simulador.MARCAS_RESERVAS:
             if horas in partida.reservas:
                 cantidades = ', '.join(
@@ -137,6 +146,17 @@ class Command(BaseCommand):
             self._fila(f'anillo {anillo}', cifras, resumen['partidas'])
         for clave, cifras in resumen['chasis'].items():
             self._fila(f'chasis {clave}', cifras, resumen['partidas'])
+
+        for anillo, cifras in resumen['tramos'].items():
+            self._cabecera(f'tramo del anillo {anillo}')
+            for nombre, clave in (
+                    ('horas que dura', 'horas'),
+                    ('h sin tomar celda', 'horas_sin_tomar_celda'),
+                    ('h sin decisiones', 'horas_sin_decisiones'),
+                    ('sesiones', 'sesiones'),
+                    ('sesiones sin decisiones', 'sesiones_sin_decisiones')):
+                if clave in cifras:
+                    self._fila(nombre, cifras[clave], resumen['partidas'])
 
         self._cabecera('reservas')
         for horas, clases in resumen['reservas'].items():
