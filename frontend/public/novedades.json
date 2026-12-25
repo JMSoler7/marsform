@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Simulador: medir la espera anillo a anillo, sobre todo en el segundo",
+    "texto": "El simulador ahora mide cuánto se tarda y cuánto se espera en cada uno de los tres primeros anillos.",
+    "pr": 201,
+    "issue": 199,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Puerto (1): el edificio que se paga con reservas tras las primeras plantas",
     "texto": "Tras las primeras plantas ya puedes levantar un puerto, pagado con monedas, hielo, metales y minerales: es el primer paso para salir de Marte, aunque las naves todavía no salen.",
     "pr": 197,
