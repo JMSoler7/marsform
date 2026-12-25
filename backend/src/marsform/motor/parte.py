@@ -7,6 +7,9 @@ parámetros del planeta. La hora va aparte.
 
 from collections import Counter
 from decimal import Decimal
+from types import SimpleNamespace
+
+from . import planeta as marte
 
 # Subidas más pequeñas no se cuentan: el parte las enseñaría como «+0».
 MINIMO_RESERVA = Decimal('1')
@@ -72,12 +75,21 @@ def _subidas(antes, ahora, minimo):
     return subidas
 
 
+def _cruzados(valores):
+    """Las claves de los umbrales cruzados con los parámetros de una foto."""
+    estado = SimpleNamespace(**{
+        **marte.iniciales(), **{clave: Decimal(valor) for clave, valor in valores.items()}})
+    return [umbral['key'] for umbral in marte.cruzados(estado)]
+
+
 def parte(antes, ahora, *, segundos, minimo_segundos, enterrados=frozenset()):
     """Lo que ha cambiado entre dos fotos, o `None` si no toca enseñar nada.
 
     `segundos` son los que han pasado desde la primera. No sale si son menos de `minimo_segundos`
     o si no hay nada que contar. Los almacenes llenos y las cuadrillas paradas no son cambios: los
     añade quien llama a un parte que ya sale.
+
+    `umbrales` son las claves de los que se han cruzado entre una foto y otra.
     """
     if segundos < minimo_segundos:
         return None
@@ -89,5 +101,9 @@ def parte(antes, ahora, *, segundos, minimo_segundos, enterrados=frozenset()):
         ],
         'reservas': _subidas(antes['reservas'], ahora['reservas'], MINIMO_RESERVA),
         'planeta': _subidas(antes['planeta'], ahora['planeta'], MINIMO_PARAMETRO),
+        'umbrales': [
+            clave for clave in _cruzados(ahora['planeta'])
+            if clave not in _cruzados(antes['planeta'])
+        ],
     }
     return cambios if any(cambios.values()) else None

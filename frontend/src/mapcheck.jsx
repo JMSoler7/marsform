@@ -581,6 +581,10 @@ const PLAYER = {
         key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
         tope_de_etapa: 2, desbloquea: [],
       }],
+      historia: water ? [{
+        key: 'agua_liquida', titulo: 'El surco',
+        texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
+      }] : [],
     }
   })(),
   // Las etapas, como las manda `serialize_stages`: aquí, toda la ciudad en el tope del planeta.
@@ -1303,6 +1307,10 @@ const REPORT = {
   celdas: [{ x: 1, y: 1 }, { x: -1, y: 2 }],
   reservas: [{ key: 'hielo', name: 'Hielo', unidad: 't', subida: '225' }],
   planeta: [{ key: 'presion', name: 'Presión', unidad: 'kPa', subida: '0.45' }],
+  historia: [{
+    key: 'agua_liquida', name: 'Agua líquida', titulo: 'El surco',
+    texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
+  }],
   llenos: ['Hielo'],
   cuadrillas_libres: 1,
 }

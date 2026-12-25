@@ -1,0 +1,22 @@
+[
+  {
+    "key": "agua_liquida",
+    "titulo": "El surco",
+    "texto": "El primer agua que no hierve ni se hiela ha corrido cuesta abajo por un surco que ya estaba hecho. El surco es demasiado recto para ser de un río y acaba justo en la boca de un nido. Los bichos no se han asomado a mirar: es como si ya la esperasen."
+  },
+  {
+    "key": "aire_denso",
+    "titulo": "Golpes bajo el suelo",
+    "texto": "Con más aire, Marte ha empezado a sonar: los micrófonos de la muralla recogen el roce de la arena y, de noche, unos golpes que llegan de abajo. Van a un ritmo demasiado regular para ser el viento. Cuando un autómata pasa por encima, se callan."
+  },
+  {
+    "key": "primeras_plantas",
+    "titulo": "Una chapa de nadie",
+    "texto": "Junto a las primeras raíces ha asomado una chapa oxidada que no figura en el manifiesto del convoy. Se parece a la de los módulos de aterrizaje, pero sus remaches son de una medida que aquí no usa nadie. Las marcas de mandíbulas que la cruzan quedan debajo del óxido: son más viejas que él."
+  },
+  {
+    "key": "aire_respirable",
+    "titulo": "No es la primera vez",
+    "texto": "Ya se puede respirar ahí fuera. Las burbujas atrapadas en el hielo más viejo guardan una mezcla casi idéntica a la de hoy. Marte ya tuvo este aire una vez, y algo hizo que lo perdiera. Los bichos, en cambio, se quedaron."
+  }
+]

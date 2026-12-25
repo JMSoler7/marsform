@@ -83,6 +83,12 @@ function ReportCard({ report, onClose }) {
         <h2 className="news-title">Parte de la colonia</h2>
 
         <ul className="well news-list">
+          {report.historia.map((story) => (
+            <li key={story.key}>
+              <span className="stencil">{story.name}: {story.titulo}</span>
+              <p className="note">{story.texto}</p>
+            </li>
+          ))}
           <Section
             title="Obras terminadas"
             lines={report.obras.map(

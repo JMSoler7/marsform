@@ -30,6 +30,7 @@ from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
+    serialize_story,
 )
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
@@ -449,6 +450,9 @@ def get_report(request):
          'subida': str(report['planeta'][one['key']])}
         for one in planeta.CATALOGO['parametros'] if one['key'] in report['planeta']
     ]
+    crossed = report.pop('umbrales')
+    report['historia'] = serialize_story(
+        [umbral for umbral in planeta.CATALOGO['umbrales'] if umbral['key'] in crossed])
     report['segundos'] = seconds
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
