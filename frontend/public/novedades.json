@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Aparcar el 3D: quitar de la consola los accesos al planeta a pie",
+    "texto": "El planeta a pie en 3D queda aparcado por ahora, y la consola ya no muestra los botones «Bajar al planeta» ni «Conectarse».",
+    "pr": 202,
+    "issue": 200
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Simulador: medir la espera anillo a anillo, sobre todo en el segundo",
     "texto": "El simulador ahora mide cuánto se tarda y cuánto se espera en cada uno de los tres primeros anillos.",
     "pr": 201,
