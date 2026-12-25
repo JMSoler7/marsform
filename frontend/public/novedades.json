@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-24",
+    "titulo": "Panel «Colonia»: decir bien qué falta para que salga la nave y llevar a ello",
+    "texto": "El panel de la colonia explica por separado qué falta para que salga la nave y, si son plazas, te lleva a los edificios donde está el Módulo de vivienda.",
+    "pr": 142,
+    "issue": 140
+  },
+  {
+    "fecha": "2026-12-24",
     "titulo": "Panel de Marte: decir qué edificio sube cada parámetro y llevar a él",
     "texto": "El panel de Marte ahora dice qué edificio sube la temperatura, la presión, el oxígeno y el agua cuando están parados, y al tocarlo se abre la consola donde construirlo.",
     "pr": 135,
