@@ -14,7 +14,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, niebla, obra, planeta, planos, poblacion, reparto, reservas,
+    ahora, construccion, expedicion, niebla, obra, planeta, planos, poblacion, reparto, reservas,
     terraformacion, toma)
 
 
@@ -499,6 +499,30 @@ def serialize_story(umbrales):
     ]
 
 
+def serialize_expedition(player):
+    """La expedición del Puerto: su carga, lo que tarda y por dónde va. Ver `motor.expedicion`.
+
+    `alcanzado` es si el destino ya tiene su planeta; `segundos`, lo que le queda a la que está en
+    camino, o `None` si no hay ninguna. `x` e `y` son la celda del Puerto en Marte, si lo hay.
+    """
+    reached = Planeta.objects.filter(partida=player, cuerpo=expedicion.DESTINO).exists()
+    trip = player.expediciones.filter(destino=expedicion.DESTINO, llego_en__isnull=True).first()
+    port = player.parcels.filter(
+        planeta__cuerpo=planeta.MARTE, blueprint__key='puerto').values_list('x', 'y').first()
+    return {
+        'destino': expedicion.DESTINO,
+        'nombre': planeta.CUERPOS[expedicion.DESTINO]['name'],
+        'carga': serialize_amounts(expedicion.CARGA),
+        'horas': expedicion.HORAS,
+        'alcanzado': reached,
+        'segundos': (
+            max(0, math.ceil((trip.llega_en - timezone.now()).total_seconds()))
+            if trip and not reached else None),
+        'x': port[0] if port else None,
+        'y': port[1] if port else None,
+    }
+
+
 def serialize_reserves(world):
     """Las reservas: cuánto hay de cada una, lo que cabe y lo que se extrae ahora."""
     ceiling, per_hour = reservas.situacion(
@@ -638,6 +662,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # Con varias colonias sin archivar, la web enseña la pantalla de elegir antes del juego.
         'por_elegir': Player.sin_archivar(player.user_id).count() > 1,
         'planeta': serialize_planet(world),
+        'expedicion': serialize_expedition(player),
         'etapas': serialize_stages(player),
         'reservas': reserves,
         'comida': food,

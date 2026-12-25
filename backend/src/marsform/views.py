@@ -22,11 +22,11 @@ from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
-    BuildingBlueprint, BuildingKind, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
+    BuildingBlueprint, BuildingKind, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, niebla, obra, parte, planeta, poblacion, reparto,
-                    reservas, talleres, toma)
+from .motor import (apertura, construccion, expedicion, niebla, obra, parte, planeta, poblacion,
+                    reparto, reservas, talleres, toma)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
@@ -124,6 +124,14 @@ SCOUT_FOOT_REFUSED = {
 }
 
 
+EXPEDITION_REFUSED = {
+    expedicion.YA_ALCANZADO: 'Esa expedición ya ha llegado',
+    expedicion.YA_EN_CAMINO: 'Ya hay una expedición en camino',
+    expedicion.SIN_PUERTO: 'Hace falta un puerto terminado en Marte',
+    expedicion.SIN_DINERO: INSUFFICIENT_RESOURCES,
+}
+
+
 def is_origin(x, y):
     return (x, y) == tuple(settings.GAME_ORIGIN)
 
@@ -186,6 +194,8 @@ def _tick(player):
     # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
     verdes = player.verdes_por_cuerpo()
     _finish_explorations(player, now)
+    # Antes de poner al día los planetas, para que el recién alcanzado cuente desde que se llegó.
+    _land_expeditions(player, now)
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
     _advance_planets(player, now, verdes)
@@ -223,6 +233,16 @@ def _finish_explorations(player, now):
         Parcel.objects.filter(pk=trip.parcel_id).update(reconocida=True)
         trip.returned_at = trip.ready_at
         trip.save(update_fields=['returned_at'])
+
+
+def _land_expeditions(player, now):
+    """Crear el planeta de las expediciones que ya han llegado, con su reloj en la hora de llegada."""
+    for trip in player.expediciones.filter(llego_en__isnull=True, llega_en__lte=now):
+        Planeta.objects.get_or_create(
+            partida=player, cuerpo=trip.destino,
+            defaults={**planeta.iniciales(trip.destino), 'avanzado_en': trip.llega_en})
+        trip.llego_en = trip.llega_en
+        trip.save(update_fields=['llego_en'])
 
 
 def _advance_population(player, now, verdes):
@@ -1385,6 +1405,36 @@ def scouts_seen(request):
     _, active, _ = _tick(player)
     player.exploraciones.filter(pk__in=ids, returned_at__isnull=False).update(seen=True)
     return Response({'player': serialize_player(player, active)})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def send_expedition(request):
+    """Mandar la expedición desde el Puerto. La carga se cobra al salir. Ver `motor.expedicion`."""
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+
+    # El Puerto y las reservas son los de Marte, se mire el planeta que se mire.
+    with player.en(planeta.MARTE):
+        departure = expedicion.mandar(
+            hay_puerto=player.terreno().filter(blueprint__key='puerto', level__gte=1).exists(),
+            en_camino=player.expediciones.filter(
+                destino=expedicion.DESTINO, llego_en__isnull=True).exists(),
+            alcanzado=Planeta.objects.filter(
+                partida=player, cuerpo=expedicion.DESTINO).exists(),
+            monedas=player.money, existencias=player.reserves(), now=now)
+        if isinstance(departure, expedicion.Rechazo):
+            message = (_no_reserves(departure.faltas)
+                       if departure.motivo == expedicion.SIN_RESERVAS
+                       else EXPEDITION_REFUSED[departure.motivo])
+            return Response({'error': message}, status=400)
+        player.spend(departure.coste)
+
+    Expedicion.objects.create(
+        partida=player, destino=expedicion.DESTINO, salio_en=now, llega_en=departure.llega_en)
+    player.save()
+    return Response({'player': serialize_player(player)})
 
 
 def _operation_payload(player, operation, parcels=None):
@@ -2648,6 +2698,11 @@ def skip_clock(request):
         Exploracion.objects.filter(pk=trip.pk).update(
             started_at=trip.started_at - jump, ready_at=trip.ready_at - jump)
 
+    # La expedición en camino.
+    for trip in player.expediciones.filter(llego_en__isnull=True):
+        Expedicion.objects.filter(pk=trip.pk).update(
+            salio_en=trip.salio_en - jump, llega_en=trip.llega_en - jump)
+
     # Las brigadas, que son las que el jugador está mirando cuando pulsa esto.
     for operation in Operation.objects.filter(player=player, outcome=Operation.ACTIVE):
         Operation.objects.filter(pk=operation.pk).update(advanced_at=operation.advanced_at - jump)
@@ -2800,6 +2855,7 @@ def reset_game(request):
     # Los planetas vuelven a sus valores de salida: se borran y el primero se crea de nuevo al
     # leerlo.
     Planeta.objects.filter(partida=player).delete()
+    Expedicion.objects.filter(partida=player).delete()
     player.mirando = planeta.MARTE
     # Y la foto de la última visita: una partida recién empezada no tiene parte que dar.
     Visita.objects.filter(partida=player).delete()

@@ -24,12 +24,19 @@ const UPCOMING = {
   explorador: ['un', 'explorador'],
 }
 
+/** Lo que está en marcha, en pocas palabras. */
+function runningText(one) {
+  if (one.tipo === 'expedicion') return `expedición a ${one.nombre}`
+  return `${UPCOMING[one.tipo][1]} en (${one.x}, ${one.y})`
+}
+
 /**
  * **La franja de abajo: qué se puede hacer ahora** (`docs/diseno.md` §9).
  *
  * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada se pulsa y
  * lleva a donde se hace (`onGo`). Si hay algo en marcha, dice siempre cuánto le queda a lo primero
  * que va a acabar: como una entrada aparte detrás de las opciones, o en una frase si no hay ninguna.
+ * La expedición en camino (`player.expedicion`) sale siempre, acabe antes o después que lo demás.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor. Va dentro de `.hud-left`,
  * pegada abajo; `beside` la aparta de la ficha de la celda en pantallas anchas.
@@ -37,8 +44,12 @@ const UPCOMING = {
 export default function FranjaAhora({ player, onGo, beside = false }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
-  const upcoming = now?.proximo
-  const running = !!upcoming
+  const trip = player?.expedicion?.segundos != null
+    ? { ...player.expedicion, tipo: 'expedicion' }
+    : null
+  // Lo que está en marcha, de lo que antes acaba a lo que más tarde.
+  const going = [now?.proximo, trip].filter(Boolean).sort((a, b) => a.segundos - b.segundos)
+  const running = going.length > 0
 
   // La cuenta atrás corre sola entre sincronizaciones.
   const [, setTick] = useState(0)
@@ -50,7 +61,9 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
 
   if (!now) return null
   const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
-  const left = upcoming && formatLeft(upcoming.segundos - since)
+  const leftOf = (one) => formatLeft(one.segundos - since)
+  // Sin nada que hacer, lo primero que acaba se dice en una frase y el resto va detrás.
+  const first = options.length === 0 ? going[0] : null
 
   return (
     <nav className={`plate franja${beside ? ' is-beside' : ''}`} aria-label="Qué puedes hacer ahora">
@@ -70,31 +83,32 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
           </button>
         )
       })}
-      {options.length > 0 && upcoming && (
-        <button
-          type="button"
-          className="franja-item is-running"
-          title={`En marcha: ${UPCOMING[upcoming.tipo][1]} en (${upcoming.x}, ${upcoming.y})`}
-          onClick={() => onGo?.(upcoming)}
-        >
-          <b>En marcha</b>
-          <span className="franja-detail">
-            {UPCOMING[upcoming.tipo][1]} en ({upcoming.x}, {upcoming.y})
-          </span>
-          <span>· {left}</span>
-        </button>
-      )}
-      {options.length === 0 && (upcoming ? (
-        <button type="button" className="franja-item" onClick={() => onGo?.(upcoming)}>
+      {first && (
+        <button type="button" className="franja-item" onClick={() => onGo?.(first)}>
           <b>Nada que hacer todavía</b>
           <span>
-            Lo próximo, {UPCOMING[upcoming.tipo].join(' ')} en ({upcoming.x}, {upcoming.y}), acaba
-            en {left}
+            {first.tipo === 'expedicion'
+              ? `Lo próximo, la expedición a ${first.nombre}, llega en ${leftOf(first)}`
+              : `Lo próximo, ${UPCOMING[first.tipo].join(' ')} en (${first.x}, ${first.y}), acaba en ${leftOf(first)}`}
           </span>
         </button>
-      ) : (
-        <span className="franja-empty">Nada que hacer ahora, y no hay nada en marcha.</span>
+      )}
+      {going.slice(first ? 1 : 0).map((one) => (
+        <button
+          key={one.tipo}
+          type="button"
+          className="franja-item is-running"
+          title={`En marcha: ${runningText(one)}`}
+          onClick={() => onGo?.(one)}
+        >
+          <b>En marcha</b>
+          <span className="franja-detail">{runningText(one)}</span>
+          <span>· {leftOf(one)}</span>
+        </button>
       ))}
+      {options.length === 0 && !running && (
+        <span className="franja-empty">Nada que hacer ahora, y no hay nada en marcha.</span>
+      )}
     </nav>
   )
 }

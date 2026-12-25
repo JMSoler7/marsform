@@ -188,6 +188,7 @@ export default function GamePage() {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
     ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
+    if (player?.expedicion?.segundos != null) due.push(player.expedicion.segundos)
     if (due.length === 0) return undefined
     const next = Math.max(1, Math.min(...due) + 0.5)
     const timer = setTimeout(() => {
@@ -747,6 +748,11 @@ export default function GamePage() {
     () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
   )
 
+  /** Mandar la expedición desde el Puerto. Ver `views.send_expedition`. */
+  const handleSendExpedition = () => workAction(
+    () => api.post('/marsform/expedicion/mandar/'),
+  )
+
   /** Ir con todo: llenar la obra con cada plaza libre que le sirva. Ver `views.crew_operation`. */
   const handleCrew = (cell) => workAction(
     () => api.post('/marsform/operations/crew/', { x: cell.x, y: cell.y }),
@@ -1106,6 +1112,7 @@ export default function GamePage() {
             briefing={briefing}
             onOpenWork={handleOpenWork}
             onScout={handleScout}
+            onSendExpedition={handleSendExpedition}
             onAssign={handleAssign}
             onCrew={handleCrew}
             onAbandonWork={handleAbandonWork}

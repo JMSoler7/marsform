@@ -1,0 +1,5 @@
+{
+  "destino": "ceniza",
+  "horas": 8,
+  "carga": {"money": "4000", "hielo": "500", "metales": "300", "minerales": "300"}
+}
