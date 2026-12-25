@@ -39,6 +39,7 @@
 - [14. El planeta a pie: la consola y el autómata en 3D](#14-el-planeta-a-pie-la-consola-y-el-autómata-en-3d)
 - [15. Todo con Claude: sin servicios de pago](#15-todo-con-claude-sin-servicios-de-pago)
 - [16. Lo que ha visto el dueño jugando](#16-lo-que-ha-visto-el-dueño-jugando)
+- [17. La interfaz: menos es más](#17-la-interfaz-menos-es-más)
 
 ---
 
@@ -500,6 +501,35 @@ plan: antes de añadir contenido, se comprueba y se arregla esto.
   pero no aporta nada. Un 3D que no cambia la partida es un capricho. Resuelto en la #196:
   **aparcado**.
 
+- **25/12/2026 — La aplicación es demasiado compleja.** El dueño no entiende qué está
+  pasando. Los indicadores de terraformación llevan explicaciones largas que «suenan a IA» y no
+  son intuitivos. Hay que revisar **todos** los indicadores y textos (sección 17).
+- **25/12/2026 — El tutorial cansa.** Sale en cada partida nueva. Pasa a ser **opcional al
+  empezar una partida**, y quien ya lo ha visto o lo ha rechazado no lo vuelve a ver.
+- **25/12/2026 — Después del primer anillo solo queda esperar a la niebla.** Tenía que haber
+  cosas que hacer, pero la sensación es que te comes la hora de reconocer. Va con la #195.
+
 Para los agentes: **jugad como una persona, no solo con los tests.** El agente UX, en cada
 revisión, mira también el ritmo: cuánto se espera, si al volver hay algo que decidir y en qué
 momento la partida deja de tener interés.
+
+## 17. La interfaz: menos es más
+
+Decidido el 25/12/2026, después de que el dueño viera la aplicación «muy compleja». Manda sobre
+cualquier propuesta de interfaz, también las del agente UX.
+
+1. **Primero quitar, después añadir.** Una propuesta de interfaz que añade un elemento tiene que
+   quitar o fusionar otro, o explicar por qué no se puede. Se mide en elementos y en palabras en
+   pantalla: tienen que bajar.
+2. **Sin párrafos en pantalla.** Etiquetas de una a tres palabras; números con su unidad; nada
+   de frases que expliquen el juego dentro de los paneles. El detalle, solo al tocar, y en una
+   o dos frases.
+3. **Nada que suene a IA.** Ni frases largas, ni tono de manual, ni «esto te permite…». Escribe
+   como un juego: corto, concreto y con la voz de la colonia.
+4. **Las cosas se reconocen por su forma y su color, no por un texto.** Cada familia de
+   instalaciones (energía, terraformación, extracción, población, obra) tiene su color y su
+   icono, iguales en el mapa, en la consola y en los indicadores. Si hace falta un texto para
+   saber de qué familia es algo, el diseño ha fallado.
+5. **Los indicadores de terraformación, mínimos:** un icono, una barra y la marca del siguiente
+   umbral. Lo demás, al tocar.
+6. **El tutorial es opcional** y se ofrece al empezar una partida, una sola vez por cuenta.
