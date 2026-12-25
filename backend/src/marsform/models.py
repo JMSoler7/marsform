@@ -1544,6 +1544,27 @@ class Exploracion(models.Model):
         return f'Explorador en ({self.parcel.x},{self.parcel.y}) de {self.player}'
 
 
+class Expedicion(models.Model):
+    """La expedición de una partida a otro cuerpo. Ver `motor.expedicion`.
+
+    Mientras `llego_en` es nulo está en camino. Al llegar se crea el `Planeta` del destino.
+    """
+
+    partida = models.ForeignKey(Player, related_name='expediciones', on_delete=models.CASCADE)
+    # La `key` del cuerpo de `catalogo/planeta.json` al que va.
+    destino = models.CharField(max_length=40)
+    salio_en = models.DateTimeField()
+    llega_en = models.DateTimeField()
+    llego_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        # A cada cuerpo se va una vez.
+        unique_together = ('partida', 'destino')
+
+    def __str__(self):
+        return f'Expedición a {self.destino} de {self.partida}'
+
+
 @receiver(models.signals.pre_delete, sender=Player)
 def raze_abandoned_colony(sender, instance, **kwargs):
     """Level a deleted colony's city instead of leaving its buildings on the map.

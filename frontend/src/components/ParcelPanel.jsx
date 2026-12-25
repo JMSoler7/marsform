@@ -25,7 +25,7 @@ export default function ParcelPanel({
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
-  onAttach, onScout,
+  onAttach, onScout, onSendExpedition,
 }) {
   useTicker(500)
 
@@ -143,6 +143,7 @@ export default function ParcelPanel({
           parcel={parcel} player={player} balances={balances} config={config}
           busy={busy} onCollect={onCollect} onCollectAll={onCollectAll} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
+          onSendExpedition={onSendExpedition}
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
       )}
@@ -287,7 +288,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
-  onAttach, ladder,
+  onAttach, ladder, onSendExpedition,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
@@ -420,10 +421,10 @@ function BuildingPanel({
         </p>
       )}
 
-      {parcel.blueprint === 'puerto' && (
-        <p className="note">
-          El primer paso para salir de Marte. <strong>Las naves todavía no salen.</strong>
-        </p>
+      {parcel.blueprint === 'puerto' && player?.expedicion && (
+        <ExpeditionSection
+          player={player} balances={balances} busy={busy} onSend={onSendExpedition}
+        />
       )}
 
       {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
@@ -576,6 +577,55 @@ function BuildingPanel({
         slots={parcel.blueprint === 'cochera'}
       />
     </div>
+  )
+}
+
+/** La expedición del Puerto: la carga y el botón, la cuenta atrás y, al final, el destino. */
+function ExpeditionSection({ player, balances, busy, onSend }) {
+  const trip = player.expedicion
+
+  if (trip.alcanzado) {
+    return (
+      <p className="note">
+        <strong>{trip.nombre} alcanzada.</strong> La expedición ha llegado; todavía no se puede
+        fundar allí una colonia.
+      </p>
+    )
+  }
+
+  if (trip.segundos != null) {
+    const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
+    return (
+      <div className="stat">
+        <span className="stat-label">La expedición llega a {trip.nombre} en</span>
+        <span className="stat-value">{formatLeft(trip.segundos - since)}</span>
+      </div>
+    )
+  }
+
+  const affordable = canAfford(balances, trip.carga)
+  return (
+    <>
+      <p className="note">
+        Desde aquí sale la primera expedición a <strong>{trip.nombre}</strong>. Tarda{' '}
+        {trip.horas} h y la carga se paga al salir.
+      </p>
+      <div className="stat">
+        <span className="stat-label">Carga</span>
+        <span className="stat-value">
+          <AmountTags amounts={trip.carga} wallet={balances} />
+        </span>
+      </div>
+      <button
+        type="button"
+        className={`btn btn-block${affordable ? ' btn-go' : ''}`}
+        disabled={busy || !affordable}
+        onClick={onSend}
+      >
+        Mandar la expedición
+      </button>
+      {!affordable && <p className="note">Te faltan: {missingText(trip.carga, balances)}.</p>}
+    </>
   )
 }
 

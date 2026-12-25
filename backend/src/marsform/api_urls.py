@@ -45,6 +45,8 @@ urlpatterns = [
     path('games/', views.list_games, name='games'),
     path('games/select/', views.select_game, name='game-select'),
     path('games/delete/', views.delete_game, name='game-delete'),
+    # La expedición que sale del Puerto. Ver `motor.expedicion`.
+    path('expedicion/mandar/', views.send_expedition, name='send-expedition'),
     path('parcels/build/', views.build_on_parcel, name='build'),
     path('parcels/upgrade/', views.upgrade_parcel, name='upgrade'),
     path('parcels/relocate/', views.relocate_building, name='relocate'),

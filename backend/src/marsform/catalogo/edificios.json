@@ -715,7 +715,7 @@
     "key": "puerto",
     "name": "Puerto",
     "icon": "🏗️",
-    "description": "El primer paso para salir de Marte. Las naves todavía no salen. Solo cabe uno por planeta y pide las primeras plantas.",
+    "description": "El primer paso para salir de Marte: de aquí sale la primera expedición a Ceniza. Solo cabe uno por planeta y pide las primeras plantas.",
     "kind": "support",
     "produces": null,
     "soldier_type": null,
