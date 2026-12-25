@@ -364,7 +364,7 @@ noche.
 | **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
 | **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
 | **6. La niebla** (puede ir ya, en paralelo a la fase 2) | El estado de reconocimiento de cada celda, el explorador desde la consola, la niebla en el mapa (sección 13) | Conquistar empieza por mirar |
-| **7. El planeta a pie** | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata, ayudar en una obra y reconocer a pie (sección 14) | El planeta que transformas, visto desde dentro |
+| **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata, ayudar en una obra y reconocer a pie (sección 14) | El planeta que transformas, visto desde dentro |
 
 ---
 
@@ -383,7 +383,7 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
 7. **La niebla**: cuántas celdas se ven al empezar, cuánto tarda el explorador y si una celda
    reconocida puede volver a la niebla.
-8. **El 3D**: cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
+8. **El 3D** (aparcado, #196: estas preguntas no se tocan mientras siga así): cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
    batería lejos de la muralla, y qué se ve del 3D desde el móvil (nada, una foto, o el
    visor entero).
 
@@ -412,9 +412,10 @@ primera pieza del 3D que **funciona sin el 3D**, y por eso va antes.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 
-> **En revisión (25/12/2026).** El dueño lo ha probado y no le ve sentido: se sale y se mira,
-> pero no aporta nada a la partida. Mientras no se conteste la decisión #196, **no se planifica
-> ni se construye nada más del 3D**.
+> **Aparcado (25/12/2026, decisión #196).** El dueño lo ha probado y no le ve sentido: se sale y
+> se mira, pero no aporta nada a la partida. **No se planifica ni se construye nada más del 3D**,
+> y la consola ya no ofrece bajar al planeta. No se borra: `planeta/`, `/planeta/` y la API se
+> conservan. Lo que sigue en esta sección describe lo que se quería hacer.
 
 ### La idea
 
@@ -496,7 +497,8 @@ plan: antes de añadir contenido, se comprueba y se arregla esto.
   pronto. Se decide en la #195. Hasta entonces, cualquier cambio de tiempos o de obra
   **mide** cuánto rato pasa el jugador sin nada que decidir, sobre todo en ese tramo.
 - **25/12/2026 — El 3D no tiene sentido todavía.** Sales y exploras (y no se puede saltar),
-  pero no aporta nada. Un 3D que no cambia la partida es un capricho. Se decide en la #196.
+  pero no aporta nada. Un 3D que no cambia la partida es un capricho. Resuelto en la #196:
+  **aparcado**.
 
 Para los agentes: **jugad como una persona, no solo con los tests.** El agente UX, en cada
 revisión, mira también el ritmo: cuánto se espera, si al volver hay algo que decidir y en qué

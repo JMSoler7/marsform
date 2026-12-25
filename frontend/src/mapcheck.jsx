@@ -1280,7 +1280,6 @@ function Harness() {
           />
         )}
         <SidePanel
-          onConnect={() => {}}
           section={section}
           onSection={(next) => { point(); setSection(next) }}
           pointed={pointed}

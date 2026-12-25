@@ -59,7 +59,7 @@ export default function SidePanel({
   section, onSection, error, player, config, blueprints, soldierTypes,
   busy, buildTarget, collapsed, onToggle, onBuildBlocked,
   onBuild, onArm, onShowSoldier, onLogout,
-  onReset, onNews, colony, onPlanet, onConnect,
+  onReset, onNews, colony,
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
   armed,
@@ -171,7 +171,6 @@ export default function SidePanel({
             origin={config?.origin}
             soldierTypes={soldierTypes}
             onShowSoldier={onShowSoldier}
-            onConnect={onConnect}
           />
         )}
         {/* Reiniciar vive en Ayuda, y no en el raíl junto a «Salir». Es la única acción que
@@ -187,14 +186,6 @@ export default function SidePanel({
           />
         )}
         </div>
-
-      {/* Fuera del raíl: no abre una sección de la consola, sale de ella. En estrecho no está: en el
-          móvil del 3D no se ve nada. */}
-      {onPlanet && !narrow && (
-        <button type="button" className="btn btn-block console-planet" onClick={onPlanet}>
-          Bajar al planeta
-        </button>
-      )}
       </aside>
     </div>
   )
