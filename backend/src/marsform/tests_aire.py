@@ -105,14 +105,14 @@ class PartidaTests(TestCase):
     @override_settings(GAME_OPERATION_OPENING=0)
     def test_una_obra_en_marcha_no_cambia_al_cruzar_el_umbral(self):
         Player.objects.filter(pk=self.player.pk).update(money=50000)
-        Parcel.objects.create(game=self.player, owner=self.player, x=5, y=5)
+        Parcel.objects.create(planeta=Planeta.de(self.player), owner=self.player, x=5, y=5)
         self.mandar('parcels/build/', x=5, y=5, blueprint='solar')
-        antes = Parcel.objects.get(game=self.player, x=5, y=5)
+        antes = Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5)
 
         self.presion('18')
         self.pedir('player/')
 
-        despues = Parcel.objects.get(game=self.player, x=5, y=5)
+        despues = Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5)
         self.assertIsNotNone(antes.ready_at)
         self.assertEqual(
             (despues.ready_at, despues.obra_segundos), (antes.ready_at, antes.obra_segundos))

@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import apertura, construccion, economia, niebla, talleres
+from . import apertura, construccion, economia, niebla, planeta, talleres
 
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
@@ -46,6 +46,8 @@ class Colonia:
     semilla: int
     # El estado del planeta.
     estado: object = None
+    # El cuerpo del planeta, que dice hasta dónde llega el sector.
+    cuerpo: str = planeta.MARTE
     # Las celdas con una obra de conquista abierta.
     en_obra: set = field(default_factory=set)
     # Las reconocidas (`None` si la partida no tiene niebla) y a las que va ya un explorador.
@@ -137,7 +139,7 @@ def conquistar(colonia, *, en_niebla, defensa_en, now, ajustes):
     frontera = {(x + dx, y + dy) for x, y in tomadas for dx, dy in VECINAS} - tomadas
     posibles = []
     for x, y in frontera:
-        if (x, y) == tuple(ajustes.GAME_ORIGIN) or not terrain.in_world(x, y):
+        if (x, y) == tuple(ajustes.GAME_ORIGIN) or not terrain.in_world(x, y, colonia.cuerpo):
             continue
         defensa = defensa_en(x, y)
         abierta = apertura.abrir(
@@ -169,7 +171,7 @@ def reconocer(colonia, *, now, ajustes):
     tomadas = colonia.celdas()
     posibles = []
     for x, y in {(x + dx, y + dy) for x, y in vistas for dx, dy in VECINAS}:
-        if (x, y) == origen or not terrain.in_world(x, y):
+        if (x, y) == origen or not terrain.in_world(x, y, colonia.cuerpo):
             continue
         salida = niebla.reconocer(
             x, y, reconocidas=colonia.reconocidas, en_camino=colonia.explorando,

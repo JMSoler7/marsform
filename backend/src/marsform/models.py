@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -124,6 +125,10 @@ class Player(models.Model):
     proxima_nave = models.DateTimeField(
         null=True, blank=True, help_text='Cuándo llega la nave que está de camino')
 
+    # Una partida tiene un planeta por cuerpo (`Planeta`); éste es el que está mirando.
+    mirando = models.CharField(
+        max_length=40, default=planeta.MARTE, help_text='El cuerpo del planeta que se mira')
+
     class Meta:
         # Una partida por ranura y cuenta: el número es como la API nombra cada colonia, así que
         # dos filas con el mismo no se podrían distinguir al elegir.
@@ -137,6 +142,43 @@ class Player(models.Model):
     def sin_archivar(cls, user_id):
         """Las partidas de una cuenta que aún se pueden jugar."""
         return cls.objects.filter(user_id=user_id, archivada=False)
+
+    @property
+    def cuerpo_actual(self):
+        """El cuerpo sobre el que trabajan las consultas de celdas: el que se mira, salvo dentro
+        de `en`."""
+        return getattr(self, '_en', None) or self.mirando
+
+    @contextmanager
+    def en(self, cuerpo):
+        """Trabajar un momento sobre otro planeta de la partida, sin cambiar el que se mira."""
+        antes = getattr(self, '_en', None)
+        self._en = cuerpo
+        try:
+            yield
+        finally:
+            self._en = antes
+
+    def cuerpos(self):
+        """Los cuerpos de todos los planetas de la partida, con el que se mira."""
+        hay = set(Planeta.objects.filter(partida=self).values_list('cuerpo', flat=True))
+        return sorted(hay | {self.cuerpo_actual})
+
+    def celdas(self):
+        """Las celdas del planeta que se mira, conquistadas o no."""
+        return Parcel.objects.filter(planeta__partida=self, planeta__cuerpo=self.cuerpo_actual)
+
+    def terreno(self):
+        """Las celdas conquistadas en el planeta que se mira. `parcels` son las de todos."""
+        return self.parcels.filter(planeta__cuerpo=self.cuerpo_actual)
+
+    def obras_de_conquista(self):
+        """Las obras de conquista del planeta que se mira."""
+        return self.operations.filter(parcel__planeta__cuerpo=self.cuerpo_actual)
+
+    def viajes(self):
+        """Las exploraciones del planeta que se mira."""
+        return self.exploraciones.filter(parcel__planeta__cuerpo=self.cuerpo_actual)
 
     @property
     def wallet(self):
@@ -267,13 +309,17 @@ class Player(models.Model):
 
     @property
     def map_seed(self):
-        """La semilla con la que se coloca lo que es *de esta colonia* en el mapa.
+        """La semilla del planeta que se mira. Ver `Planeta.semilla`.
 
-        Hoy solo la usan las máquinas perdidas — hay una por chasis y está en un sitio distinto
-        para cada jugador, ver `terrain.cache_cell` — y sale de la clave primaria porque es lo
-        único estable que una colonia tiene desde el minuto uno y que no se puede repetir.
+        Se guarda en la instancia: se pregunta dentro de bucles y no cambia nunca.
         """
-        return int(self.pk or 0)
+        if self.pk is None:
+            return 0
+        semillas = self.__dict__.setdefault('_semillas', {})
+        cuerpo = self.cuerpo_actual
+        if cuerpo not in semillas:
+            semillas[cuerpo] = Planeta.de(self).semilla
+        return semillas[cuerpo]
 
     def niebla(self):
         """Devuelve una función `(x, y) -> bool`: si esa celda está en la niebla.
@@ -288,7 +334,7 @@ class Player(models.Model):
 
     def reconocidas(self):
         """Las celdas reconocidas o conquistadas, como `(x, y)`. Sin las visibles al empezar."""
-        return set(self.cells.filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
+        return set(self.celdas().filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
 
     def knows(self, blueprint):
         """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
@@ -311,9 +357,9 @@ class Player(models.Model):
         tiene un perímetro que no se puede dibujar como un cerco — y el cerco es lo que hace que doce
         celdas se lean como **una obra** y no como doce.
         """
-        if not self.parcels.exists():
+        if not self.terreno().exists():
             return True
-        return self.parcels.filter(
+        return self.terreno().filter(
             Q(x=x, y__in=(y - 1, y + 1)) | Q(x__in=(x - 1, x + 1), y=y)
         ).exists()
 
@@ -326,18 +372,18 @@ class Player(models.Model):
 
     def cells_held(self):
         """Las celdas que la colonia tiene, como conjunto de `(x, y)`."""
-        return set(self.parcels.values_list('x', 'y'))
+        return set(self.terreno().values_list('x', 'y'))
 
     def active_parcels(self):
         return list(
-            self.parcels.filter(level__gte=1, blueprint__isnull=False)
+            self.terreno().filter(level__gte=1, blueprint__isnull=False)
             .select_related('blueprint__soldier_type')
         )
 
     def works(self):
         """Las obras en marcha. Una parcela con `ready_at` es una obra, sea de la clase que sea."""
         return list(
-            self.parcels.filter(ready_at__isnull=False, blueprint__isnull=False)
+            self.terreno().filter(ready_at__isnull=False, blueprint__isnull=False)
             .select_related('blueprint')
         )
 
@@ -358,7 +404,7 @@ class Player(models.Model):
         que no hace falta ningún proceso de fondo para que una obra termine mientras nadie mira.
         """
         done = []
-        for parcel in self.parcels.filter(
+        for parcel in self.terreno().filter(
                 ready_at__isnull=False, ready_at__lte=now).select_related('blueprint'):
             parcel.finish_work()
             parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
@@ -396,7 +442,7 @@ class Player(models.Model):
 
     def niveles(self):
         """El nivel de cada celda conquistada, por `(x, y)`."""
-        return {(x, y): level for x, y, level in self.parcels.values_list('x', 'y', 'level')}
+        return {(x, y): level for x, y, level in self.terreno().values_list('x', 'y', 'level')}
 
     def verdes(self):
         """Las celdas en las que hoy el edificio rinde más. Ver `motor.terraformacion`."""
@@ -405,31 +451,54 @@ class Player(models.Model):
             return frozenset()
         return terraformacion.verdes(self.niveles(), tope)
 
+    def verdes_por_cuerpo(self):
+        """Las celdas verdes de cada planeta, `{cuerpo: celdas}`."""
+        resultado = {}
+        for cuerpo in self.cuerpos():
+            with self.en(cuerpo):
+                resultado[cuerpo] = self.verdes()
+        return resultado
+
     def advance(self, now, parcels=None, verdes=None):
-        """Poner la colonia al día y guardar lo que haga falta. Ver `economia.advance`.
+        """Poner la colonia al día, con **todos sus planetas**. Ver `economia.advance`.
 
         Devuelve las parcelas cuyo `stored` ha cambiado: guardarlas es cosa de quien llama.
-        `verdes` son las celdas verdes en el último tick; sin darlas, se miran antes de cerrar obras.
+        `parcels` son las terminadas del planeta que se mira, ya cargadas, y `verdes`, las celdas
+        verdes de cada cuerpo en el último tick (`verdes_por_cuerpo`); sin darlas, se miran antes
+        de cerrar obras.
         """
         if verdes is None:
-            verdes = self.verdes()
+            verdes = self.verdes_por_cuerpo()
+        cuerpos = self.cuerpos()
+        mirado = self.cuerpo_actual
         # Lo primero: cerrar las obras vencidas. Un banco que terminó hace media hora tiene que
         # estar produciendo antes de que se cuente lo que ha producido.
-        self.finish_works(now)
+        for cuerpo in cuerpos:
+            with self.en(cuerpo):
+                self.finish_works(now)
 
         if not economia.elapsed_seconds(self, now):
             return []
-        if parcels is None:
-            parcels = self.active_parcels()
-        touched, silenced = economia.advance(
-            self, parcels, now,
-            stipend_rate=settings.GAME_STIPEND_RATE,
-            stipend_cap=settings.GAME_STIPEND_CAP,
-            verdes=verdes,
-        )
-        for parcel in silenced:
-            parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
-        return touched
+        desde = self.last_tick_at
+        cambiadas = []
+        # Planeta a planeta: la adyacencia y las celdas verdes son de cada mapa.
+        for indice, cuerpo in enumerate(cuerpos):
+            with self.en(cuerpo):
+                suyas = parcels
+                if suyas is None or cuerpo != mirado:
+                    suyas = self.active_parcels()
+            # El mismo intervalo para todos, y la subvención, que es de la partida, una sola vez.
+            self.last_tick_at = desde
+            touched, silenced = economia.advance(
+                self, suyas, now,
+                stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
+                stipend_cap=settings.GAME_STIPEND_CAP,
+                verdes=verdes.get(cuerpo, frozenset()),
+            )
+            cambiadas.extend(touched)
+            for parcel in silenced:
+                parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
+        return cambiadas
 
 
 def _parametro():
@@ -441,7 +510,8 @@ def _reserva():
 
 
 class Planeta(models.Model):
-    """El planeta de una partida: sus cuatro parámetros, sus reservas y su reloj.
+    """Un planeta de una partida: su semilla, sus cuatro parámetros, sus reservas, sus celdas y su
+    reloj. Una partida tiene como mucho uno por cuerpo.
 
     Ver `motor.planeta` y `motor.reservas`.
 
@@ -449,7 +519,10 @@ class Planeta(models.Model):
     retocar una cifra no pide una migración.
     """
 
-    partida = models.OneToOneField(Player, related_name='planeta', on_delete=models.CASCADE)
+    # Entre semillas de dos cuerpos de la misma partida. La de Marte es la clave de la partida.
+    SALTO_DE_SEMILLA = 1_000_003
+
+    partida = models.ForeignKey(Player, related_name='planetas', on_delete=models.CASCADE)
     # La `key` del cuerpo de `catalogo/planeta.json` cuyas reglas sigue.
     cuerpo = models.CharField(max_length=40, default=planeta.MARTE)
     temperatura = _parametro()
@@ -457,23 +530,40 @@ class Planeta(models.Model):
     oxigeno = _parametro()
     agua = _parametro()
     avanzado_en = models.DateTimeField(default=timezone.now)
+    # Con ella se coloca lo que es de este mapa: hallazgos, cofres y yacimientos. Ver `terrain`.
+    semilla = models.BigIntegerField(blank=True)
     # Las reservas, contadas con el mismo reloj. Ver `motor.reservas`.
     hielo = _reserva()
     metales = _reserva()
     minerales = _reserva()
 
+    class Meta:
+        unique_together = ('partida', 'cuerpo')
+
     def __str__(self):
-        return f'Planeta de {self.partida}'
+        return f'{self.cuerpo} de {self.partida}'
+
+    def save(self, *args, **kwargs):
+        if self.semilla is None:
+            orden = list(planeta.CUERPOS).index(self.cuerpo)
+            self.semilla = self.partida_id + orden * self.SALTO_DE_SEMILLA
+        return super().save(*args, **kwargs)
 
     @classmethod
     def de(cls, partida):
-        """El planeta de esta partida; si todavía no lo tiene, con los valores iniciales."""
-        return cls.objects.get_or_create(partida=partida, defaults=planeta.iniciales())[0]
+        """El planeta que mira esta partida (`Player.cuerpo_actual`); si todavía no lo tiene, con
+        los valores iniciales."""
+        cuerpo = partida.cuerpo_actual
+        mundo = cls.objects.get_or_create(
+            partida=partida, cuerpo=cuerpo, defaults=planeta.iniciales(cuerpo))[0]
+        # La misma instancia que quien llama: si está dentro de `Player.en`, sigue ahí.
+        mundo.partida = partida
+        return mundo
 
     @staticmethod
     def parcelas_de(partida):
         """Las parcelas que miran el planeta y las reservas: terminadas y en obra."""
-        return list(partida.parcels.filter(
+        return list(partida.terreno().filter(
             models.Q(level__gte=1) | models.Q(ready_at__isnull=False), blueprint__isnull=False,
         ).select_related('blueprint'))
 
@@ -658,9 +748,9 @@ class BuildingBlueprint(models.Model):
 
 
 class Parcel(models.Model):
-    """Una celda **del mundo de una partida**.
+    """Una celda **de un planeta de una partida**.
 
-    ### Por qué la celda pertenece a una partida
+    ### Por qué la celda pertenece a un planeta
 
     Era global: una fila por coordenada, compartida por todo el servidor, con `owner` diciendo de
     quién era. Y con eso, tres partidas por cuenta son imposibles por geometría, no por programación:
@@ -674,21 +764,20 @@ class Parcel(models.Model):
     lo que hay en el anillo 40. Habría que mover el centro del mundo con ella, y entonces los tres
     mundos se solaparían entre sí.
 
-    Así que **cada partida tiene su planeta**: la misma geografía —sale de las coordenadas, así que
-    las tres se juegan sobre el mismo relieve— y sus propias celdas, con sus dueños, sus edificios y
-    su daño. La unicidad es (partida, x, y), y borrar una partida se lleva su mapa por delante
-    (`CASCADE`), que es exactamente lo que se quiere de un hueco de guardado.
+    Así que **cada partida tiene sus planetas** (`Planeta`): la misma geografía —sale de las
+    coordenadas— y sus propias celdas, con sus dueños, sus edificios y su daño. La unicidad es
+    (planeta, x, y), y borrar una partida se lleva sus mapas por delante (`CASCADE`).
 
-    `owner` se queda, y no es redundante con `game`: `game` es **en qué mundo está** esta celda y
-    `owner` es **si ya la has conquistado**. Una celda libre de tu mundo tiene `game` y no tiene
-    `owner`, y esa distinción es la que lleva el juego entero.
+    `owner` se queda, y no es redundante con `planeta`: `planeta` es **en qué mundo está** esta
+    celda y `owner` es **si ya la has conquistado**. Una celda libre de tu mundo tiene `planeta` y
+    no tiene `owner`, y esa distinción es la que lleva el juego entero.
     """
 
     x = models.IntegerField()
     y = models.IntegerField()
-    game = models.ForeignKey(
-        Player, null=True, blank=True, related_name='cells', on_delete=models.CASCADE,
-        help_text='La partida a cuyo mundo pertenece esta celda')
+    planeta = models.ForeignKey(
+        Planeta, null=True, blank=True, related_name='celdas', on_delete=models.CASCADE,
+        help_text='El planeta al que pertenece esta celda')
     owner = models.ForeignKey(Player, null=True, blank=True, related_name='parcels', on_delete=models.SET_NULL)
     conquered_at = models.DateTimeField(null=True, blank=True)
     # Si se ha reconocido. Lo conquistado y lo visible al empezar no necesitan la marca: ver
@@ -762,21 +851,21 @@ class Parcel(models.Model):
         help_text='El edificio del que esta parcela es un anexo (cocheras)')
 
     class Meta:
-        unique_together = ('game', 'x', 'y')
+        unique_together = ('planeta', 'x', 'y')
 
     def __str__(self):
         return f'Parcel ({self.x},{self.y})'
 
     def save(self, *args, **kwargs):
-        """Una celda conquistada pertenece **al mundo de quien la conquistó**.
+        """Una celda conquistada pertenece **a un mundo de quien la conquistó**.
 
-        Es la invariante `owner ⇒ game`, sellada en el único sitio por donde pasan todas las
+        Es la invariante `owner ⇒ planeta`, sellada en el único sitio por donde pasan todas las
         escrituras. No es comodidad: es lo que impide que exista una celda con dueño y sin mundo, que
         sería una celda que el mapa de su propia partida no encuentra — visible en el panel, invisible
         en el mapa, y sin forma de saber cuál de los dos miente.
         """
-        if self.game_id is None and self.owner_id is not None:
-            self.game_id = self.owner_id
+        if self.planeta_id is None and self.owner_id is not None:
+            self.planeta = Planeta.de(self.owner)
         return super().save(*args, **kwargs)
 
     @property
@@ -925,8 +1014,9 @@ class Parcel(models.Model):
         # standing here anyway - see raze() - so this is the belt to that braces.
         self.raze()
         self.owner = player
-        # Y del mundo de esa partida, aunque la celda existiera ya como suelo libre: ver `save`.
-        self.game = player
+        # Y de un mundo de esa partida, aunque la celda existiera ya como suelo libre: ver `save`.
+        if self.planeta_id is None or self.planeta.partida_id != player.pk:
+            self.planeta = Planeta.de(player)
         self.conquered_at = now
         # Cleared rather than zeroed: if this cell is ever free again it should be worth
         # defending, not a permanent hole in the map.

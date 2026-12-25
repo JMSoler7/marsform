@@ -305,7 +305,7 @@ class ColonyTests(TestCase):
             for parcel in self.player.parcels.order_by('id')
             for x in range(parcel.x - 1, parcel.x + 2)
             for y in range(parcel.y - 1, parcel.y + 2)
-            if not Parcel.objects.filter(game=self.player, x=x, y=y)
+            if not Parcel.objects.filter(planeta__partida=self.player, x=x, y=y)
             .exclude(owner__isnull=True).exists()
             and (x, y) != tuple(settings.GAME_ORIGIN)
             and not terrain.is_guarded(x, y, seed)
@@ -353,11 +353,11 @@ class ColonyTests(TestCase):
                 x, y = terrain.ring_cell(ring, step)
                 if (x, y) == origin or not terrain.has_chest(x, y, seed):
                     continue
-                if Parcel.objects.filter(game=self.player, x=x, y=y).exclude(
+                if Parcel.objects.filter(planeta__partida=self.player, x=x, y=y).exclude(
                         owner__isnull=True).exists():
                     continue
                 neighbour = Parcel.objects.get_or_create(
-                    game=self.player, x=x + 1, y=y)[0]
+                    planeta=Planeta.de(self.player), x=x + 1, y=y)[0]
                 if neighbour.owner_id is None and (x + 1, y) != origin:
                     neighbour.capture(self.player, timezone.now())
                     neighbour.save()
@@ -370,7 +370,7 @@ class ColonyTests(TestCase):
         Entra por `views._take_cell`, que es por donde pagan las obras: botín,
         experiencia y lo que hubiera enterrado.
         """
-        parcel = Parcel.objects.get_or_create(game=self.player, x=x, y=y)[0]
+        parcel = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=x, y=y)[0]
         self.player.refresh_from_db()
         views._take_cell(parcel, self.player, timezone.now())
         parcel.save()
@@ -1714,7 +1714,7 @@ class OperationTests(ColonyTests):
 
     def finish_work_on(self, cell):
         """Abrir la obra de `cell`, pegada a la ciudad, y dejarla terminar."""
-        neighbour = Parcel.objects.get_or_create(game=self.player, x=cell[0] + 1, y=cell[1])[0]
+        neighbour = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=cell[0] + 1, y=cell[1])[0]
         neighbour.capture(self.player, timezone.now())
         neighbour.save()
         self.assertNotIn('error', self.post('operations/start/', x=cell[0], y=cell[1]))
@@ -3110,7 +3110,7 @@ class FootprintTests(ColonyTests):
         self.addCleanup(power.disable)
 
     def free(self, x, y):
-        parcel = Parcel.objects.get_or_create(game=self.player, x=x, y=y)[0]
+        parcel = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=x, y=y)[0]
         parcel.owner = self.player
         parcel.conquered_at = timezone.now()
         parcel.save()
@@ -3315,7 +3315,7 @@ class SweepTests(ColonyTests):
         spots = [(1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1), (-1, 1)]
         for dx, dy in spots[:slots]:
             garage = Parcel.objects.get_or_create(
-                game=self.player, x=post.x + dx, y=post.y + dy)[0]
+                planeta=Planeta.de(self.player), x=post.x + dx, y=post.y + dy)[0]
             if garage.is_origin:
                 continue
             garage.owner = self.player
@@ -3390,7 +3390,7 @@ class SweepTests(ColonyTests):
         puede anexionar —la colonia es un recinto— así que se queda hecha y esperando; y en cuanto una
         vecina le abre camino, entra.
         """
-        far = Parcel.objects.get_or_create(game=self.player, x=6, y=6)[0]
+        far = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=6, y=6)[0]
         operation = Operation.objects.create(
             player=self.player, parcel=far, defence=Decimal('1'),
             progress=Decimal('9999'), advanced_at=timezone.now(), started_at=timezone.now(),
@@ -3403,7 +3403,7 @@ class SweepTests(ColonyTests):
         self.assertTrue(operation.waiting, 'acabada, pero sin por donde entrar')
         self.assertIsNone(far.owner_id)
 
-        bridge = Parcel.objects.get_or_create(game=self.player, x=5, y=6)[0]
+        bridge = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=5, y=6)[0]
         bridge.capture(self.player, timezone.now())
         bridge.save()
         self.tick()
@@ -3581,8 +3581,8 @@ class OneGameTests(ColonyTests):
     def rows(self, game):
         """Las filas de una colonia, para comprobar que siguen como estaban."""
         return (
-            list(Parcel.objects.filter(game=game).order_by('pk').values()),
-            list(Soldier.objects.filter(parcel__game=game).order_by('pk').values()),
+            list(Parcel.objects.filter(planeta__partida=game).order_by('pk').values()),
+            list(Soldier.objects.filter(parcel__planeta__partida=game).order_by('pk').values()),
             list(Planeta.objects.filter(partida=game).values()),
         )
 
@@ -4238,7 +4238,7 @@ class SinglePlayerTests(ColonyTests):
 
     def test_free_ground_still_travels(self):
         """Lo que el filtro no puede llevarse por delante: el suelo libre es la mitad del mapa."""
-        chewed = Parcel.objects.create(game=self.player, x=3, y=0)
+        chewed = Parcel.objects.create(planeta=Planeta.de(self.player), x=3, y=0)
         chewed.record_assault(Decimal('1.5'), timezone.now())
         chewed.save()
 
@@ -4298,7 +4298,7 @@ class ResetTests(ColonyTests):
         tirar el planeta entero y volver a aterrizar. Ver `models.Parcel`.
         """
         x, y = self.frontier_cell()
-        target = Parcel.objects.create(game=self.player, x=x, y=y)
+        target = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
         full = target.max_defence()
         target.defence = full / 2
         target.defence_at = timezone.now()
@@ -4308,7 +4308,7 @@ class ResetTests(ColonyTests):
 
         self.assertFalse(Parcel.objects.filter(pk=target.pk).exists(),
                          'la celda machacada no sobrevive al reinicio')
-        fresh = Parcel.objects.create(game=self.player, x=x, y=y)
+        fresh = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
         self.assertIsNone(fresh.defence)
         self.assertEqual(fresh.current_defence(), full)
 

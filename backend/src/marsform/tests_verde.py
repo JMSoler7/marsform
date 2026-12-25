@@ -85,8 +85,8 @@ class PartidaVerdeTests(TestCase):
         solar = BuildingBlueprint.objects.get(key='solar')
         for x in range(4, 7):
             for y in range(4, 7):
-                Parcel.objects.create(x=x, y=y, game=self.player, owner=self.player)
-        self.solar = Parcel.objects.get(game=self.player, x=5, y=5)
+                Parcel.objects.create(x=x, y=y, planeta=Planeta.de(self.player), owner=self.player)
+        self.solar = Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5)
         self.solar.blueprint, self.solar.level = solar, 3
         self.solar.save()
         self.base = solar.rate_at(3)
@@ -122,8 +122,8 @@ class PartidaVerdeTests(TestCase):
     def test_lo_que_se_vuelve_verde_no_rinde_mas_por_el_tiempo_anterior(self):
         """La solar sube a nivel 3 durante la hora que se cuenta: esa hora no se bonifica."""
         calefactor = BuildingBlueprint.objects.get(key='calefactor')
-        Parcel.objects.filter(game=self.player, x=4, y=4).update(blueprint=calefactor, level=1)
-        Parcel.objects.filter(game=self.player, x=4, y=5).update(
+        Parcel.objects.filter(planeta__partida=self.player, x=4, y=4).update(blueprint=calefactor, level=1)
+        Parcel.objects.filter(planeta__partida=self.player, x=4, y=5).update(
             blueprint=BuildingBlueprint.objects.get(key='solar'), level=10)
         Parcel.objects.filter(pk=self.solar.pk).update(blueprint=calefactor, level=3)
         hace_una_hora = timezone.now() - timedelta(hours=1)

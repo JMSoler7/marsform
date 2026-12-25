@@ -13,8 +13,8 @@ balance the raso's numbers are set against. See marsform/tests.py, which plays i
 from django.conf import settings
 from django.utils import timezone
 
-from .models import BuildingBlueprint, BuildingKind, Parcel, Soldier
-from .motor import niebla
+from .models import BuildingBlueprint, BuildingKind, Parcel, Planeta, Soldier
+from .motor import niebla, planeta
 
 STARTING_POST = 'raso'
 
@@ -36,8 +36,8 @@ def find_landing_cell():
     nada que buscar: se aterriza debajo del Núcleo y ya está. Si esa celda estuviera ocupada, la
     colonia que la tiene es la tuya y `landing_parcel` la usa; ver ahí.
 
-    Y con las tres ranuras de partida sigue siendo una sola casilla, porque cada partida tiene **su
-    planeta**: las tres aterrizan en su propio (0, 1) y ninguna ve el de las otras. Ver
+    Y con las tres ranuras de partida sigue siendo una sola casilla, porque cada partida tiene **sus
+    planetas**: las tres aterrizan en su propio (0, 1) y ninguna ve el de las otras. Ver
     `models.Parcel`.
     """
     return niebla.celda_de_aterrizaje(ajustes=settings)
@@ -51,7 +51,7 @@ def landing_parcel(player):
     fresh claim to a player who already has a city is how you end up with two soldiers,
     one of them nowhere near the other.
     """
-    owned = player.parcels.order_by('pk')
+    owned = player.terreno().order_by('pk')
     if owned.exists():
         return owned.filter(level=0).first()
 
@@ -59,9 +59,9 @@ def landing_parcel(player):
     # **En el mundo de esta partida.** Aquí había una comprobación de «si esa celda ya tiene dueño,
     # es de otra colonia y no hay sitio» — la cicatriz de un fallo real, una cuenta de prueba que
     # aterrizó pegada a la ciudad de una partida de verdad. Ya no puede pasar: las celdas pertenecen
-    # a una partida (ver `models.Parcel`), así que la casilla de debajo del Núcleo de la ranura 2 no
+    # a un planeta (ver `models.Parcel`), así que la casilla de debajo del Núcleo de la ranura 2 no
     # es la misma fila que la de la ranura 1, y las tres aterrizan en su propio planeta.
-    parcel, _ = Parcel.objects.get_or_create(game=player, x=x, y=y)
+    parcel, _ = Parcel.objects.get_or_create(planeta=Planeta.de(player), x=x, y=y)
     return parcel
 
 
@@ -75,6 +75,12 @@ def bootstrap_colony(player):
 
     Returns the parcel, or None if there is nowhere left to land.
     """
+    # Se aterriza siempre en Marte, se esté mirando el planeta que se esté mirando.
+    with player.en(planeta.MARTE):
+        return _land(player)
+
+
+def _land(player):
     # Bail out before claiming anything if the blueprints are not seeded: a landing site
     # with no post on it raises no soldier, so needs_bootstrap() would still be true and
     # the next call would hand out a second useless parcel.

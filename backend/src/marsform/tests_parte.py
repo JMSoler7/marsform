@@ -96,7 +96,7 @@ class ApiTests(TestCase):
         """Una placa levantada sobre una celda nueva, con la obra ya vencida."""
         now = Player.objects.get(pk=self.player.pk).last_tick_at
         Parcel.objects.create(
-            game=self.player, owner=self.player, x=1, y=1, level=0, pending_level=1,
+            planeta=Planeta.de(self.player), owner=self.player, x=1, y=1, level=0, pending_level=1,
             blueprint=BuildingBlueprint.objects.get(key='solar'),
             ready_at=now - timedelta(seconds=1))
 

@@ -154,7 +154,7 @@ class ObraAbiertaTests(TestCase):
         user = User.objects.create_user(username='bichos', password='bichos123')
         player = Player.objects.create(user=user)
         x, y = celda(7, 'falange')
-        parcel = Parcel.objects.create(game=player, x=x, y=y)
+        parcel = Parcel.objects.create(planeta=Planeta.de(player), x=x, y=y)
         obra = Operation.objects.create(player=player, parcel=parcel, defence=Decimal('100'))
         mundo = Planeta.de(player)
         mundo.temperatura, mundo.agua = Decimal('-46'), Decimal('14')

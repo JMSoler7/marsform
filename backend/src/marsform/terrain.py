@@ -304,14 +304,14 @@ def cache_key(x, y, seed):
     return cache_map(seed).get((x, y))
 
 
-def yacimiento(x, y, seed):
+def yacimiento(x, y, seed, cuerpo=planeta.MARTE):
     """La clase de yacimiento que hay bajo esta celda (`'hielo'`, `'metales'`...), o `None`.
 
     Como mucho uno por celda. Sale de las coordenadas y la semilla, sin filas en la base, y el
     cliente lo calcula igual: `yacimiento` en frontend/src/game/terrain.js. No cambia la defensa,
     el botín ni los hallazgos.
     """
-    if cell_ring(x, y) < 1 or not in_world(x, y):
+    if cell_ring(x, y) < 1 or not in_world(x, y, cuerpo):
         return None
     return _garantizados(seed).get((x, y)) or _natural(x, y, seed)
 

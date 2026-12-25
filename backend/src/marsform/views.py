@@ -171,6 +171,9 @@ def _player_for_update(user):
 def _tick(player):
     """Advance the colony to now - finish works, fill storage - and persist.
 
+    Avanzan **todos los planetas** de la partida. Devuelve las parcelas y los autómatas del que se
+    mira.
+
     Las obras se cierran **antes** de leer las parcelas activas, y ese orden importa: un banco que
     terminó hace media hora tiene que estar en la lista para que se cuente lo que ha producido, y
     para que la respuesta no enseñe una obra que ya no existe.
@@ -178,19 +181,22 @@ def _tick(player):
     now = timezone.now()
     # **Antes de cambiar nada**: las celdas que ya eran verdes en el último tick. Lo que se vuelva
     # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
-    verdes = player.verdes()
+    verdes = player.verdes_por_cuerpo()
     _finish_explorations(player, now)
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
-    _advance_planet(player, now, verdes)
+    _advance_planets(player, now, verdes)
     # Las naves, igual: antes de cerrar las obras, y desde el último tick, que `player.advance` mueve.
     _advance_population(player, now, verdes)
-    player.finish_works(now)
-    # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado captura su
-    # celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo las parcelas
-    # después, ese edificio ya cuenta en el caudal de esta misma respuesta. Es el mismo orden y por
-    # el mismo motivo que las obras de construcción de la línea de arriba.
-    _advance_operations(player, now)
+    for cuerpo in player.cuerpos():
+        with player.en(cuerpo):
+            player.finish_works(now)
+            # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado
+            # captura su celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo
+            # las parcelas después, ese edificio ya cuenta en el caudal de esta misma respuesta. Es
+            # el mismo orden y por el mismo motivo que las obras de construcción de la línea de
+            # arriba.
+            _advance_operations(player, now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
     touched = player.advance(now, parcels, verdes)
@@ -199,6 +205,12 @@ def _tick(player):
     player.save()
     return now, parcels, soldiers
 
+
+def _advance_planets(player, now, verdes):
+    """Poner al día todos los planetas de la partida. `verdes` va por cuerpo."""
+    for cuerpo in player.cuerpos():
+        with player.en(cuerpo):
+            _advance_planet(player, now, verdes.get(cuerpo, frozenset()))
 
 
 def _finish_explorations(player, now):
@@ -211,12 +223,19 @@ def _finish_explorations(player, now):
 
 
 def _advance_population(player, now, verdes):
-    """Poner al día los colonos y la próxima nave. No guarda: lo hace quien llama."""
-    parcels = Planeta.parcelas_de(player)
+    """Poner al día los colonos y la próxima nave. No guarda: lo hace quien llama.
+
+    Los colonos son de la partida: cuentan las viviendas, los huertos y la comida de todos sus
+    planetas.
+    """
+    parcels = []
+    for cuerpo in player.cuerpos():
+        with player.en(cuerpo):
+            parcels += Planeta.parcelas_de(player)
     after = poblacion.avanzar(
         player.colonos, player.proxima_nave, player.last_tick_at, now,
         altas=poblacion.altas(parcels), huertos=poblacion.altas(parcels, poblacion.HUERTO),
-        comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
+        comida=poblacion.RACIONES_POR_CELDA_VERDE * sum(map(len, verdes.values())))
     player.colonos, player.proxima_nave = after.colonos, after.proxima_nave
 
 
@@ -249,7 +268,7 @@ def _advance_operations(player, now):
     Devuelve las celdas tomadas, para que quien quiera pueda contarlas en su respuesta.
     """
     taken = []
-    for operation in player.operations.filter(
+    for operation in player.obras_de_conquista().filter(
             outcome=Operation.ACTIVE).select_related('parcel'):
         finished = operation.advance(now)
         if not finished:
@@ -342,7 +361,7 @@ def _settle_waiting(player, now):
 
     Cuáles entran y en qué orden lo decide `motor.toma.anexionables`; aquí se cierran.
     """
-    waiting = list(player.operations.filter(
+    waiting = list(player.obras_de_conquista().filter(
         outcome=Operation.ACTIVE, waiting=True).select_related('parcel'))
     if not waiting:
         return []
@@ -404,10 +423,12 @@ def get_player(request):
     # periódica, así que basta con encenderlo para que la cola se vacíe.
     if _instant(request):
         # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
-        _advance_planet(player, timezone.now(), player.verdes())
-        for parcel in player.works():
-            parcel.finish_work()
-            parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
+        _advance_planets(player, timezone.now(), player.verdes_por_cuerpo())
+        for cuerpo in player.cuerpos():
+            with player.en(cuerpo):
+                for parcel in player.works():
+                    parcel.finish_work()
+                    parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
     _, parcels, soldiers = _tick(player)
     return Response(serialize_player(player, parcels, soldiers))
 
@@ -512,7 +533,7 @@ def get_overview(request):
     player = _player_for_update(request.user)
     _tick(player)
     cells = []
-    for parcel in player.parcels.select_related('blueprint').all():
+    for parcel in player.terreno().select_related('blueprint'):
         if parcel.blueprint_id is None:
             code = 0
         elif parcel.level < 1:
@@ -527,11 +548,11 @@ def get_overview(request):
         # Las obras de conquista, que están **fuera** de la colonia: son las celdas que se están
         # tomando ahora mismo, y en un mapa de «cómo voy» son la mitad de la respuesta.
         'fronts': [[operation.parcel.x, operation.parcel.y]
-                   for operation in player.operations.filter(outcome=Operation.ACTIVE)
+                   for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
                    .select_related('parcel')],
-        'radius': settings.GAME_WORLD_RADIUS,
+        'radius': terrain.world_radius(player.cuerpo_actual),
         'owned': len(cells),
-        'total': (2 * settings.GAME_WORLD_RADIUS + 1) ** 2,
+        'total': terrain.world_cells(player.cuerpo_actual),
     })
 
 
@@ -603,7 +624,7 @@ def _reference_ring(player, parcels):
         (terrain.cell_ring(parcel.x, parcel.y) for parcel in parcels if parcel.owner_id),
         default=0,
     )
-    return max(1, min(int(settings.GAME_WORLD_RADIUS), reached + 1))
+    return max(1, min(int(terrain.world_radius(player.cuerpo_actual)), reached + 1))
 
 
 def _median_cell(ring):
@@ -644,11 +665,11 @@ def get_stock(request):
     _tick(player)
 
     mine = Counter(
-        parcel.blueprint.key for parcel in player.parcels.select_related('blueprint')
+        parcel.blueprint.key for parcel in player.terreno().select_related('blueprint')
         if parcel.blueprint_id and parcel.level >= 1
     )
     building = Counter(
-        parcel.blueprint.key for parcel in player.parcels.select_related('blueprint')
+        parcel.blueprint.key for parcel in player.terreno().select_related('blueprint')
         if parcel.blueprint_id and parcel.level < 1
     )
     # Cuántos reparte el mapa de cada cosa enterrada, de las bandas: es el total de verdad.
@@ -658,7 +679,8 @@ def get_stock(request):
     # Y cuántos de ésos siguen ahí fuera, para esta partida: las celdas que todavía no son tuyas.
     left = Counter()
     for (x, y), key in terrain.cache_map(player.map_seed).items():
-        if not player.parcels.filter(x=x, y=y).exists():
+        if (terrain.in_world(x, y, player.cuerpo_actual)
+                and not player.terreno().filter(x=x, y=y).exists()):
             left[key] += 1
 
     rows = []
@@ -777,16 +799,15 @@ def get_map(request):
     # El tope de la ventana es **el sector**, no una cifra suelta: aquí había un 50 escrito a mano,
     # que era el radio del mundo de entonces, y al recortar el sector a 20 se quedó pidiendo dos veces
     # y media más celdas de las que existen. La consulta las filtraba igual, pero el número mentía.
-    radius = min(int(request.query_params.get('radius', 15)), settings.GAME_WORLD_RADIUS)
+    edge = terrain.world_radius(player.cuerpo_actual)
+    radius = min(int(request.query_params.get('radius', 15)), edge)
 
     # Recortada al sector. La ventana que pide el cliente puede asomar por fuera del mundo — pasa
     # siempre que se pasea por el borde — y devolver filas de ahí sería devolver celdas que no
     # existen. No pueden existir hoy, pero la consulta es lo que impide que existan mañana.
-    edge = settings.GAME_WORLD_RADIUS
-    parcels = Parcel.objects.filter(
-        # **Del mundo de esta partida.** Con tres ranuras por cuenta, la coordenada ya no identifica
-        # una celda: identifica una celda *en un planeta*. Ver `models.Parcel`.
-        game=player,
+    # **Del planeta que se mira.** La coordenada no identifica una celda: identifica una celda *en
+    # un planeta*. Ver `models.Parcel`.
+    parcels = player.celdas().filter(
         x__gte=max(cx - radius, -edge), x__lte=min(cx + radius, edge),
         y__gte=max(cy - radius, -edge), y__lte=min(cy + radius, edge),
     ).filter(
@@ -967,7 +988,7 @@ def list_blueprints(request):
     # obras llevan prisa, y una ficha que prometa el reloj de una partida en marcha miente justo
     # cuando el jugador está aprendiendo. Ver `operations.opening_build`.
     colony = player.active_parcels() if player else None
-    owned = player.parcels.count() if player else 0
+    owned = player.terreno().count() if player else 0
     # Y el planeta, que puede acortar las obras.
     factor = planeta.factor_obras(Planeta.de(player)) if player else 1
     cards = [serialize_blueprint(b, player, colony, owned, factor) for b in buildable]
@@ -1021,7 +1042,7 @@ def _instant(request):
 def _already_has(player, blueprint):
     """Si la colonia ya tiene uno de estos. Ver `construccion.tiene_ya`."""
     return construccion.tiene_ya(
-        player.parcels.filter(blueprint=blueprint).select_related('blueprint'), blueprint)
+        player.terreno().filter(blueprint=blueprint).select_related('blueprint'), blueprint)
 
 
 def _no_reserves(missing):
@@ -1077,19 +1098,19 @@ def _construction_refused(rejected):
 
 
 def _get_owned_parcel(player, x, y):
-    return Parcel.objects.select_related('blueprint', 'owner__user').get(
-        game=player, x=x, y=y, owner=player)
+    return player.celdas().select_related('blueprint', 'owner__user').get(
+        x=x, y=y, owner=player)
 
 
 def _cell(player, x, y):
-    """La celda (x, y) **del mundo de esta partida**, creándola si todavía no existía.
+    """La celda (x, y) **del planeta que se mira**, creándola si todavía no existía.
 
     El suelo libre no tiene fila hasta que alguien lo mira: el mapa sale de las coordenadas, así que
     una celda intacta no tiene nada que guardar. Este es el único sitio donde nace una, y lleva la
-    partida puesta desde el primer momento — una celda sin mundo sería una celda que no está en
+    planeta puesto desde el primer momento — una celda sin mundo sería una celda que no está en
     ningún mapa. Ver `models.Parcel`.
     """
-    return Parcel.objects.get_or_create(game=player, x=x, y=y)[0]
+    return Parcel.objects.get_or_create(planeta=Planeta.de(player), x=x, y=y)[0]
 
 
 def _footprint(player, parcel, side):
@@ -1101,7 +1122,7 @@ def _footprint(player, parcel, side):
 
     Qué se le exige a cada una está en `motor.construccion.huella`.
     """
-    around = player.parcels.filter(
+    around = player.terreno().filter(
         x__range=(parcel.x, parcel.x + side - 1), y__range=(parcel.y, parcel.y + side - 1),
     ).select_related('blueprint')
     ground = construccion.huella(parcel, side, around, tuple(settings.GAME_ORIGIN))
@@ -1144,7 +1165,7 @@ def _target_coords(request, source=None):
     # Y el mundo se acaba. Se comprueba aquí, que es por donde pasan el informe y la obra, para
     # que ninguna de las dos pueda sembrar una fila fuera del sector: `Parcel` no tiene forma de
     # saber dónde está el borde, así que la única defensa es que nadie le pida una de fuera.
-    if not terrain.in_world(x, y):
+    if not terrain.in_world(x, y, _active_player(request.user).cuerpo_actual):
         return None, None, OUT_OF_WORLD
     return x, y, None
 
@@ -1158,13 +1179,13 @@ def _softest_frontier_cell(player):
     """
     best = None
     hidden = player.niebla()
-    for parcel in player.parcels.all():
+    for parcel in player.terreno():
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 x, y = parcel.x + dx, parcel.y + dy
                 if (dx == 0 and dy == 0) or (x, y) == tuple(settings.GAME_ORIGIN):
                     continue
-                if Parcel.objects.filter(game=player, x=x, y=y, owner__isnull=False).exists():
+                if player.celdas().filter(x=x, y=y, owner__isnull=False).exists():
                     continue
                 if hidden(x, y) or terrain.is_guarded(x, y, player.map_seed):
                     continue
@@ -1228,7 +1249,8 @@ def get_briefing(request):
     if player.niebla()(x, y):
         return Response({'error': IN_FOG}, status=400)
 
-    parcel = Parcel.objects.filter(game=player, x=x, y=y).first() or Parcel(game=player, x=x, y=y)
+    parcel = (player.celdas().filter(x=x, y=y).first()
+              or Parcel(planeta=Planeta.de(player), x=x, y=y))
     if parcel.owner_id is not None:
         return Response({'error': ALREADY_TAKEN}, status=400)
 
@@ -1236,7 +1258,7 @@ def get_briefing(request):
 
 
 def _operation_at(player, x, y):
-    return player.operations.filter(
+    return player.obras_de_conquista().filter(
         outcome=Operation.ACTIVE, parcel__x=x, parcel__y=y).select_related('parcel').first()
 
 
@@ -1260,7 +1282,7 @@ def scout_parcel(request):
     result = niebla.reconocer(
         x, y,
         reconocidas=player.reconocidas(),
-        en_camino=set(player.exploraciones.filter(returned_at__isnull=True)
+        en_camino=set(player.viajes().filter(returned_at__isnull=True)
                       .values_list('parcel__x', 'parcel__y')),
         colonia=player.cells_held(),
         maquinas=soldiers,
@@ -1270,9 +1292,8 @@ def scout_parcel(request):
     if isinstance(result, niebla.Rechazo):
         return Response({'error': SCOUT_REFUSED[result.motivo]}, status=400)
 
-    _cell(player, x, y)
     Exploracion.objects.create(
-        player=player, parcel=Parcel.objects.get(game=player, x=x, y=y), soldier=result.maquina,
+        player=player, parcel=_cell(player, x, y), soldier=result.maquina,
         started_at=now, ready_at=result.vuelve_en)
     return Response({'player': serialize_player(player, active)}, status=201)
 
@@ -1301,7 +1322,7 @@ def scout_on_foot(request):
     result = niebla.reconocer_a_pie(
         x, y,
         reconocidas=player.reconocidas(),
-        en_camino=set(player.exploraciones.filter(returned_at__isnull=True)
+        en_camino=set(player.viajes().filter(returned_at__isnull=True)
                       .values_list('parcel__x', 'parcel__y')),
         maquina=next((s for s in soldiers if s.pk == automata), None),
         now=now,
@@ -1417,7 +1438,7 @@ def start_operations(request):
             x, y = int(cell.get('x')), int(cell.get('y'))
         except (AttributeError, TypeError, ValueError):
             continue
-        if not terrain.in_world(x, y) or is_origin(x, y):
+        if not terrain.in_world(x, y, player.cuerpo_actual) or is_origin(x, y):
             refused.append({'x': x, 'y': y, 'error': OUT_OF_WORLD})
             continue
         # **Las máquinas se releen en cada vuelta.** Abrir una obra ocupa plazas, así que la lista de
@@ -1480,9 +1501,9 @@ def sweep_operations(request):
         return Response({'error': IN_FOG}, status=400)
 
     seed = player.map_seed
-    owned = {(parcel.x, parcel.y) for parcel in player.parcels.all()}
+    owned = {(parcel.x, parcel.y) for parcel in player.terreno()}
     busy = {(operation.parcel.x, operation.parcel.y)
-            for operation in player.operations.filter(outcome=Operation.ACTIVE)
+            for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
             .select_related('parcel')}
     # Las plazas libres por oficio: es lo que decide hasta dónde llega el barrido.
     free = {}
@@ -1509,7 +1530,7 @@ def sweep_operations(request):
         """
         return (cell not in busy
                 and not is_origin(*cell)
-                and terrain.in_world(*cell)
+                and terrain.in_world(*cell, player.cuerpo_actual)
                 and not hidden(*cell))
 
     # **Lo vetado va como función y no restándolo después.** Filtrar al final dejaba el
@@ -1579,20 +1600,20 @@ def _sweep_plan(player, area, soldiers, active, now):
     cells = []
     worst = 0
     total_work = Decimal('0')
-    haste = works_engine.haste(active, player.parcels.count())
+    haste = works_engine.haste(active, player.terreno().count())
     world = Planeta.de(player)
     factor = planeta.factor_obras(world)
     con_plantas = bichos.han_respondido(world)
     for cell, site, crew in zip(area, sites, crews):
-        parcel = Parcel.objects.filter(game=player, x=cell[0], y=cell[1]).first()
+        parcel = player.celdas().filter(x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
                    else terrain.cell_defence(cell[0], cell[1]))
         defence = support.softened(defence, active, cell[0], cell[1], now)
         draft = Operation(
-            player=player, parcel=parcel or Parcel(game=player, x=cell[0], y=cell[1]),
+            player=player, parcel=parcel or Parcel(planeta=world, x=cell[0], y=cell[1]),
             defence=defence,
             trabajo=obra.trabajo_al_abrir(
-                cell[0], cell[1], defence, player.parcels.count(), prisa=haste, factor=factor,
+                cell[0], cell[1], defence, player.terreno().count(), prisa=haste, factor=factor,
                 ajustes=settings),
             setbacks=works_engine.setbacks(
                 cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed),
@@ -1630,7 +1651,7 @@ def _sites(player, cells):
     """
     abiertas = {
         (operation.parcel.x, operation.parcel.y): operation.con_plantas
-        for operation in player.operations.filter(outcome=Operation.ACTIVE)
+        for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
         .select_related('parcel')}
     con_plantas = bichos.han_respondido(Planeta.de(player))
     return [
@@ -1666,7 +1687,8 @@ def _open_fronts(player):
     lista — es un área con un cerco alrededor.
     """
     return reparto.frentes(
-        player.operations.filter(outcome=Operation.ACTIVE).values_list('batch', flat=True))
+        player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
+        .values_list('batch', flat=True))
 
 
 def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None):
@@ -1684,7 +1706,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
         _cell(player, x, y)
         # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
         # dos obras que arrancaran a la vez en la misma celda partirían las dos de ella intacta.
-        parcel = Parcel.objects.select_for_update().get(game=player, x=x, y=y)
+        parcel = Parcel.objects.select_for_update().get(planeta=Planeta.de(player), x=x, y=y)
         return apertura.Celda(
             tomada=parcel.owner_id is not None,
             con_obra=_operation_at(player, x, y) is not None,
@@ -1832,7 +1854,7 @@ def crew_sweep(request):
     here = _operation_at(player, x, y)
     if here is None:
         return Response({'error': NO_WORK}, status=400)
-    group = (list(player.operations.filter(outcome=Operation.ACTIVE, batch=here.batch)
+    group = (list(player.obras_de_conquista().filter(outcome=Operation.ACTIVE, batch=here.batch)
                   .select_related('parcel'))
              if here.batch else [here])
 
@@ -1958,7 +1980,7 @@ def build_on_parcel(request):
         obras=player.works(),
         sabe=blueprint is not None and player.knows(blueprint),
         instantanea=instant,
-        yacimiento=terrain.yacimiento(x, y, player.map_seed),
+        yacimiento=terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
         estado=Planeta.de(player),
         colonos=player.colonos,
     )
@@ -1997,7 +2019,7 @@ def build_on_parcel(request):
     # así que no produce nada. Lo que sí hace desde este minuto es consumir — ver
     # `Parcel.pending_upkeep`.
     construccion.levantar(
-        parcel, blueprint, anfitrion=host, activas=active, celdas=player.parcels.count(), now=now,
+        parcel, blueprint, anfitrion=host, activas=active, celdas=player.terreno().count(), now=now,
         instantanea=instant, ajustes=settings, estado=Planeta.de(player))
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
@@ -2059,7 +2081,7 @@ def aim_battery(request):
     except (TypeError, ValueError):
         return Response({'error': 'Faltan coordenadas del objetivo'}, status=400)
 
-    if not terrain.in_world(tx, ty):
+    if not terrain.in_world(tx, ty, player.cuerpo_actual):
         return Response({'error': OUT_OF_WORLD}, status=400)
     if not support.in_battery_range(battery, tx, ty):
         return Response(
@@ -2067,7 +2089,7 @@ def aim_battery(request):
             status=400)
     if is_origin(tx, ty):
         return Response({'error': 'Al Núcleo no se le puede apuntar'}, status=400)
-    target = Parcel.objects.filter(game=player, x=tx, y=ty).first()
+    target = player.celdas().filter(x=tx, y=ty).first()
     if target is not None and target.owner_id is not None:
         return Response({'error': 'Esa celda ya está conquistada'}, status=400)
 
@@ -2211,7 +2233,7 @@ def relocate_building(request):
         return Response({'error': ALREADY_WORKING}, status=400)
 
     # Una perforadora solo se muda a otro yacimiento, y allí saca de la clase que haya.
-    if not construccion.cabe_en(source.blueprint, terrain.yacimiento(tx, ty, player.map_seed)):
+    if not construccion.cabe_en(source.blueprint, terrain.yacimiento(tx, ty, player.map_seed, player.cuerpo_actual)):
         return Response({'error': NO_DEPOSIT}, status=400)
 
     # Solo se muda el autómata de un **taller**. Una fila de autómata colgando de una parcela que
@@ -2257,7 +2279,7 @@ def relocate_building(request):
         query = Q()
         for cx, cy in missing:
             query |= Q(x=cx, y=cy)
-        for parcel in player.parcels.filter(query).select_related('blueprint'):
+        for parcel in player.terreno().filter(query).select_related('blueprint'):
             rows.setdefault((parcel.x, parcel.y), parcel)
 
     trouble = NO_ROOM_FOR_BLOCK.format(
@@ -2391,7 +2413,7 @@ def upgrade_parcel(request):
 
     player.spend(price.coste)
     construccion.subir(
-        parcel, celdas=player.parcels.count(), now=now, instantanea=instant, ajustes=settings,
+        parcel, celdas=player.terreno().count(), now=now, instantanea=instant, ajustes=settings,
         estado=Planeta.de(player))
     parcel.save()
     # Por nivel nuevo: subir un puesto a 5 da más que subirlo a 2, que es también lo que cuesta.
@@ -2558,10 +2580,12 @@ def skip_clock(request):
         player.proxima_nave = player.proxima_nave - jump
     player.save(update_fields=['last_tick_at', 'proxima_nave'])
 
-    # El del planeta.
-    world = Planeta.de(player)
-    world.avanzado_en = world.avanzado_en - jump
-    world.save(update_fields=['avanzado_en'])
+    # El de cada planeta.
+    for cuerpo in player.cuerpos():
+        with player.en(cuerpo):
+            world = Planeta.de(player)
+        world.avanzado_en = world.avanzado_en - jump
+        world.save(update_fields=['avanzado_en'])
 
     # La foto de la última visita, para que el parte vea pasar el mismo tiempo.
     for visit in Visita.objects.filter(partida=player):
@@ -2582,7 +2606,7 @@ def skip_clock(request):
 
     # La defensa del suelo libre que se está curando de un asalto. Se mueve la marca del daño, así
     # que la celda se cura un minuto más — es lo mismo que le pasaría esperando.
-    for parcel in Parcel.objects.filter(game=player, owner__isnull=True,
+    for parcel in Parcel.objects.filter(planeta__partida=player, owner__isnull=True,
                                         defence_at__isnull=False):
         Parcel.objects.filter(pk=parcel.pk).update(defence_at=parcel.defence_at - jump)
 
@@ -2635,11 +2659,11 @@ def skip_tutorial(request):
 
     # Las obras abiertas se cierran: el tour acaba sin frentes, y dejar uno a medias con la cadena
     # ya en pie es un estado que el juego normal no produce.
-    Operation.objects.filter(player=player).delete()
+    player.obras_de_conquista().delete()
 
     # Y las obras de construcción a medias se dan por terminadas, que es lo que significa «al
     # momento»: si el jugador pulsó el atajo con el banco a medio levantar, el banco está en pie.
-    for parcel in player.parcels.exclude(ready_at__isnull=True):
+    for parcel in player.terreno().exclude(ready_at__isnull=True):
         parcel.finish_work()
         parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
 
@@ -2661,7 +2685,7 @@ def skip_tutorial(request):
         # Un sitio donde ponerlo: una parcela vacía si ya la hay, y si no, la celda más blanda de
         # la frontera — el mismo criterio que el tour, hallazgos aparte para no quemar una máquina
         # enterrada en un atajo.
-        parcel = player.parcels.filter(level__lt=1, blueprint__isnull=True).first()
+        parcel = player.terreno().filter(level__lt=1, blueprint__isnull=True).first()
         if parcel is None:
             cell = _softest_frontier_cell(player)
             if cell is None:
@@ -2676,12 +2700,12 @@ def skip_tutorial(request):
         parcel.save()
 
     # El banco cobrado y el taller subido, que son los dos últimos pasos del tour.
-    for parcel in player.parcels.filter(level__gte=1):
+    for parcel in player.terreno().filter(level__gte=1):
         if parcel.blueprint and parcel.blueprint.produces == Resource.MONEY:
             parcel.collect(player)
             parcel.save(update_fields=['stored'])
 
-    post = player.parcels.filter(
+    post = player.terreno().filter(
         blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('level').first()
     if post is not None and post.level < post.blueprint.max_level and post.level < 2:
         pay(post.blueprint.cost_at(post.level))
@@ -2739,9 +2763,11 @@ def reset_game(request):
     # cascada), **y el daño del suelo libre**, que antes había que curar a mano porque las celdas
     # libres eran de todos. Ahora son de esta partida y se van con ella: empezar de nuevo es
     # empezar con el planeta intacto, que es lo que «volver a empezar» tiene que significar.
-    player.cells.all().delete()
-    # El planeta vuelve a sus valores de salida: se borra y se crea de nuevo al leerlo.
+    Parcel.objects.filter(planeta__partida=player).delete()
+    # Los planetas vuelven a sus valores de salida: se borran y el primero se crea de nuevo al
+    # leerlo.
     Planeta.objects.filter(partida=player).delete()
+    player.mirando = planeta.MARTE
     # Y la foto de la última visita: una partida recién empezada no tiene parte que dar.
     Visita.objects.filter(partida=player).delete()
 

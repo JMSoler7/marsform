@@ -44,7 +44,7 @@ class ApiComidaTests(TestCase):
         user = User.objects.create_user(username='comida', password='comida123')
         self.player = Player.objects.create(user=user, slot=1, active=True)
         for x, y in bloque(3, 3):
-            Parcel.objects.create(x=x + 4, y=y + 4, level=3, game=self.player, owner=self.player)
+            Parcel.objects.create(x=x + 4, y=y + 4, level=3, planeta=Planeta.de(self.player), owner=self.player)
         Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('30'))
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
 
@@ -133,12 +133,12 @@ class ApiNavesTests(TestCase):
         user = User.objects.create_user(username='naves', password='naves123')
         self.player = Player.objects.create(user=user, slot=1, active=True)
         for x, y in bloque(3, 3):
-            Parcel.objects.create(x=x + 4, y=y + 4, level=3, game=self.player, owner=self.player)
+            Parcel.objects.create(x=x + 4, y=y + 4, level=3, planeta=Planeta.de(self.player), owner=self.player)
         # La placa que da luz al módulo y un taller, para que no se vuelva a aterrizar encima.
         for x, y, key in ((4, 4, 'solar'), (6, 6, 'raso')):
-            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+            Parcel.objects.filter(planeta__partida=self.player, x=x, y=y).update(
                 blueprint=BuildingBlueprint.objects.get(key=key))
-        Parcel.objects.filter(game=self.player, x=5, y=5).update(level=0)
+        Parcel.objects.filter(planeta__partida=self.player, x=5, y=5).update(level=0)
         Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('30'))
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
         verde = con_umbral_verde()
@@ -151,7 +151,7 @@ class ApiNavesTests(TestCase):
         return response.json()
 
     def vivienda(self, **campos):
-        Parcel.objects.filter(game=self.player, x=5, y=5).update(
+        Parcel.objects.filter(planeta__partida=self.player, x=5, y=5).update(
             blueprint=BuildingBlueprint.objects.get(key=poblacion.VIVIENDA), **campos)
 
     def pasan(self, horas):
@@ -172,7 +172,7 @@ class ApiNavesTests(TestCase):
             {'x': 5, 'y': 5, 'blueprint': poblacion.VIVIENDA},
             content_type='application/json', **self.auth)
         self.assertEqual(response.status_code, 200, response.json())
-        parcela = Parcel.objects.get(game=self.player, x=5, y=5)
+        parcela = Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5)
         self.assertEqual(parcela.blueprint.key, poblacion.VIVIENDA)
 
     def test_sin_modulo_no_sale_ninguna_nave_y_dice_que_faltan_plazas(self):
@@ -214,7 +214,7 @@ class ApiNavesTests(TestCase):
                 content_type='application/json', **self.auth)
 
         # Tantas obras como cuadrillas de base, más la de los colonos; la siguiente, no.
-        Parcel.objects.filter(game=self.player, x__in=(4, 5), y__in=(5, 6)).update(
+        Parcel.objects.filter(planeta__partida=self.player, x__in=(4, 5), y__in=(5, 6)).update(
             level=0, blueprint=None)
         Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
         libres = [(4, 5), (5, 5), (4, 6), (5, 6)]
@@ -242,10 +242,10 @@ class PrimerasPlantasTests(TestCase):
         user = User.objects.create_user(username='plantas', password='plantas123')
         self.player = Player.objects.create(user=user, slot=1, active=True)
         for x, y in bloque(3, 3):
-            Parcel.objects.create(x=x + 4, y=y + 4, game=self.player, owner=self.player)
+            Parcel.objects.create(x=x + 4, y=y + 4, planeta=Planeta.de(self.player), owner=self.player)
         for x, y, key, level in (
                 (4, 5, 'solar', 3), (5, 5, poblacion.VIVIENDA, 1), (6, 6, 'raso', 1)):
-            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+            Parcel.objects.filter(planeta__partida=self.player, x=x, y=y).update(
                 blueprint=BuildingBlueprint.objects.get(key=key), level=level)
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
 
@@ -371,9 +371,9 @@ class ApiHuertoTests(TestCase):
         user = User.objects.create_user(username='huerto', password='huerto123')
         self.player = Player.objects.create(user=user, slot=1, active=True)
         for x, y in bloque(3, 3):
-            Parcel.objects.create(x=x + 4, y=y + 4, game=self.player, owner=self.player)
+            Parcel.objects.create(x=x + 4, y=y + 4, planeta=Planeta.de(self.player), owner=self.player)
         for x, y, key in ((4, 4, 'solar'), (6, 6, 'raso')):
-            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+            Parcel.objects.filter(planeta__partida=self.player, x=x, y=y).update(
                 blueprint=BuildingBlueprint.objects.get(key=key), level=1)
         Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
@@ -397,17 +397,17 @@ class ApiHuertoTests(TestCase):
     def test_sin_aire_respirable_no_se_construye(self):
         respuesta = self.construir()
         self.assertEqual(respuesta.status_code, 400, respuesta.json())
-        self.assertIsNone(Parcel.objects.get(game=self.player, x=5, y=5).blueprint)
+        self.assertIsNone(Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint)
 
     def test_con_aire_respirable_se_construye(self):
         self.respirable()
         respuesta = self.construir()
         self.assertEqual(respuesta.status_code, 200, respuesta.json())
         self.assertEqual(
-            Parcel.objects.get(game=self.player, x=5, y=5).blueprint.key, poblacion.HUERTO)
+            Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint.key, poblacion.HUERTO)
 
     def test_la_api_cuenta_sus_raciones_solo_con_gente(self):
-        Parcel.objects.filter(game=self.player, x=5, y=5).update(
+        Parcel.objects.filter(planeta__partida=self.player, x=5, y=5).update(
             blueprint=BuildingBlueprint.objects.get(key=poblacion.HUERTO), level=1)
         for colonos, atendidos in ((0, 0), (HUERTO_GENTE, 1)):
             with self.subTest(colonos=colonos):
