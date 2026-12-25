@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Ayuda: poner al día «Recursos» y explicar las reservas, Marte y los colonos",
+    "texto": "La Ayuda explica ahora las reservas, los cuatro datos de Marte y cómo llegan los colonos, y menciona los botones + y − del mapa.",
+    "pr": 144,
+    "issue": 141
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "«Lo sube: …» tiene que dejar a la vista el edificio, no solo abrir «Otros»",
     "texto": "Al pulsar «Lo sube» en el panel de Marte, la lista se mueve sola hasta el edificio y lo marca en ámbar un par de segundos.",
     "pr": 143,
