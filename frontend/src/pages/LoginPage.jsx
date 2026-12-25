@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { authStyles as s } from './authStyles'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -26,25 +25,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={s.page}>
-      <form style={s.card} onSubmit={handleSubmit}>
-        <h1 style={s.title}>🪐 MarsForm</h1>
-        <p style={s.subtitle}>Inicia sesión para seguir terraformando</p>
+    <div className="door">
+      <form className="door-plate plate riveted" onSubmit={handleSubmit}>
+        <h1 className="door-title">MarsForm</h1>
+        <p className="door-subtitle">Inicia sesión para seguir terraformando</p>
 
-        <label style={s.label}>Usuario</label>
-        <input style={s.input} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+        <div className="well door-fields">
+          <label className="stencil" htmlFor="door-user">Usuario</label>
+          <input id="door-user" className="door-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
 
-        <label style={s.label}>Contraseña</label>
-        <input style={s.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label className="stencil" htmlFor="door-password">Contraseña</label>
+          <input id="door-password" className="door-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
 
-        {error && <p style={s.error}>{error}</p>}
+        {error && <p className="alarm door-error" role="alert">{error}</p>}
 
-        <button style={s.button} type="submit" disabled={submitting}>
+        <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
           {submitting ? 'Entrando...' : 'Entrar'}
         </button>
 
-        <p style={s.footer}>
-          ¿No tienes cuenta? <Link to="/register" style={s.link}>Crea una</Link>
+        <p className="door-footer">
+          ¿No tienes cuenta? <Link to="/register">Crea una</Link>
         </p>
       </form>
     </div>

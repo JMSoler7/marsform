@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { useEscape } from '../hooks/useEscape'
 import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/news'
 
@@ -14,6 +15,8 @@ const CHECK_EVERY_MS = 2 * 60 * 1000
 const RELOAD_AFTER_MS = 5000
 /** Cuántas novedades del juego enseña como mucho la ventana que sale sola. */
 const AUTO_MAX = 3
+/** Las pantallas de entrada: en ellas no sale la ventana. */
+const DOOR_PATHS = ['/login', '/register']
 
 const DATE = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
@@ -28,9 +31,10 @@ function formatDate(fecha) {
  * La ventana que sale sola solo cuenta lo que se nota jugando, en pocas líneas; releerlas (desde la
  * barra o la Ayuda) lo enseña todo.
  *
- * Vive por encima de las rutas y no dentro de una pantalla: tiene que salir en la de entrada, en la
- * selección de partida y en el mapa. Las novedades son del juego y no de la cuenta, así que no
- * esperan a la sesión.
+ * Vive por encima de las rutas y no dentro de una pantalla: tiene que salir en la selección de
+ * partida y en el mapa. En la entrada y el registro no: a quien no tiene cuenta no le dice nada y
+ * tapa el formulario. Sale al llegar a la primera pantalla con sesión, y hasta que no se cierra no
+ * se marca como vista.
  *
  * Y como el juego cambia con la pestaña abierta, vuelve a mirar cada poco: si arriba hay otra
  * entrada que al cargar, recarga la página (la partida vive en el servidor, no se pierde nada).
@@ -47,6 +51,10 @@ export function NewsProvider({ children }) {
   const [checked, setChecked] = useState(false)
   // `{ entries, onSeen }` de la partida, o `null`. Sale en la misma ventana que las del juego.
   const [colony, setColony] = useState(null)
+  const { player } = useAuth()
+  const { pathname } = useLocation()
+  // Las dos condiciones: sin sesión, `/` se pinta un instante antes de mandar a la entrada.
+  const inside = !!player && !DOOR_PATHS.includes(pathname)
 
   useEffect(() => {
     let alive = true
@@ -109,7 +117,7 @@ export function NewsProvider({ children }) {
     setColony(null)
   }, [news, shown, colony])
 
-  const open = !!shown || !!colony
+  const open = inside && (!!shown || !!colony)
   useEscape(close, open)
 
   const reread = news.length > 0
@@ -191,7 +199,7 @@ function NewsNotice({ title, colonyEntries = [], entries = [], brief, more, onCl
   const Entry = brief ? BriefEntry : NewsEntry
 
   // Con el foco puesto: si no, Intro seguiría pulsando lo que quedó detrás. Y otra vez al cambiar
-  // de pantalla, porque la de entrada puede llegar después que la ventana y se lo lleva.
+  // de pantalla, porque la nueva puede llegar después que la ventana y llevárselo.
   useEffect(() => {
     button.current.focus()
   }, [pathname])
