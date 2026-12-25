@@ -14,7 +14,9 @@ Ver `docs/diseno.md` §10.
 
 Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a la base: lo lee
 `bichos.py` al arrancar, con las mismas comprobaciones de campos y claves. Y `yacimientos.json`, las
-clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma.
+clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
+el fragmento de la historia que revela cada umbral de `planeta.json`: se lee aquí, al importar, y
+tampoco va a la base.
 """
 import json
 from pathlib import Path
@@ -115,6 +117,23 @@ def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
     return datos
 
 
+def leer_historia(ruta=DIRECTORIO / 'historia.json'):
+    """El fragmento de cada umbral del planeta, `{key: {'titulo', 'texto'}}`. Uno por umbral."""
+    filas = comprobar_entradas(leer_json(ruta), {'key', 'titulo', 'texto'}, ruta.name)
+    umbrales = [umbral['key'] for umbral in planeta.CATALOGO['umbrales']]
+    for fila in filas:
+        donde = f'{ruta.name}, «{fila["key"]}»'
+        if fila['key'] not in umbrales:
+            raise CatalogoError(f'{donde}: no es un umbral; solo hay {", ".join(umbrales)}')
+        for campo in ('titulo', 'texto'):
+            if not isinstance(fila[campo], str) or not fila[campo].strip():
+                raise CatalogoError(f'{donde}: «{campo}» no puede estar vacío')
+    historia = {fila['key']: {'titulo': fila['titulo'], 'texto': fila['texto']} for fila in filas}
+    if faltan := [key for key in umbrales if key not in historia]:
+        raise CatalogoError(f'{ruta.name}: falta el fragmento de: {", ".join(faltan)}')
+    return historia
+
+
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
     """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
 
@@ -144,3 +163,7 @@ def _guardar(filas, fila, fichero):
         filas.update_or_create(key=key, defaults=valores)
     except (TypeError, ValueError, ValidationError, DatabaseError) as error:
         raise CatalogoError(f'{fichero}, «{key}»: valor no válido: {error}') from error
+
+
+# Al final, cuando ya está definido todo lo que usa: un fichero mal escrito no deja arrancar.
+HISTORIA = leer_historia()

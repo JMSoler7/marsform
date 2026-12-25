@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from . import catalogo
 from . import operations
 from . import support
 from . import terrain
@@ -412,6 +413,7 @@ def serialize_planet(world):
     cruzar llevan en `pide` su nombre.
     `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
+    `historia` son los fragmentos de los umbrales cruzados: los demás no salen del servidor.
     """
     per_hour = planeta.ritmo(
         Planeta.parcelas_de(world.partida), timezone.now(),
@@ -451,6 +453,7 @@ def serialize_planet(world):
         'umbrales': [
             {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
         ],
+        'historia': serialize_story(reached),
         'tope_de_etapa': planeta.tope_de_etapa(reached),
         'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
         'metas': [
@@ -470,6 +473,15 @@ def serialize_planet(world):
             for umbral in planeta.CATALOGO['umbrales']
         ],
     }
+
+
+def serialize_story(umbrales):
+    """El fragmento de historia de cada uno de estos umbrales (entradas de `planeta.json`)."""
+    return [
+        {'key': umbral['key'], 'name': umbral['name'], **catalogo.HISTORIA[umbral['key']]}
+        # Que no falte ninguno lo comprueba la carga; esto salta los que las pruebas añaden.
+        for umbral in umbrales if umbral['key'] in catalogo.HISTORIA
+    ]
 
 
 def serialize_reserves(world):

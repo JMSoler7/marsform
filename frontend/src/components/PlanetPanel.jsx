@@ -19,6 +19,8 @@ function sourceLabel({ name, pide }) {
  *
  * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources` con la
  * clave del primero.
+ *
+ * Al final, la historia: los fragmentos de los umbrales ya cruzados, para releerlos.
  */
 export default function PlanetPanel({ planet, onShowSources }) {
   if (!planet) return null
@@ -85,6 +87,17 @@ export default function PlanetPanel({ planet, onShowSources }) {
             })}
           </p>
         )))}
+        {planet.historia.length > 0 && (
+          <div className="hud-planet-goal">
+            <b>La historia de Marte</b>
+            {planet.historia.map((story) => (
+              <details key={story.key} className="hud-planet-story">
+                <summary>{story.titulo}</summary>
+                <p>{story.texto}</p>
+              </details>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   )
