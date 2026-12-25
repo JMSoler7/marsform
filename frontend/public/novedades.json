@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Ficha de celda libre: los requisitos salen como «ya hechos» antes de abrir la obra, y la cabecera no se entiende",
+    "texto": "Antes de abrir una obra, la ficha de la celda dice primero cuánto tardarás, marca bien las máquinas que te faltan y avisa por su nombre de lo que puede torcerse.",
+    "pr": 162,
+    "issue": 159
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Novedades: la ventana de entrada solo cuenta lo que se nota jugando, y el historial baja al final de la Ayuda",
     "texto": "Al entrar, «Mientras no estabas» cuenta en pocas líneas solo lo que vas a notar jugando, y la Ayuda empieza por los controles, con el historial completo al final.",
     "pr": 161,
