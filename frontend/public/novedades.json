@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El planeta a pie: reconocer una celda en la niebla con el autómata",
+    "texto": "Conectado a un autómata, ya puedes acercarte a la niebla y reconocer una celda a pie en tres minutos.",
+    "pr": 170,
+    "issue": 147
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El planeta a pie: conectarse desde la consola a un autómata concreto",
     "texto": "Desde el parque de máquinas, en el ordenador, ya puedes conectarte a un autómata y ver en 3D la celda donde está trabajando o descansando.",
     "pr": 169,
