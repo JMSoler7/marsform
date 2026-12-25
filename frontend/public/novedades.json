@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Columna «Situación»: Marte primero",
+    "texto": "En la columna «Situación», Marte aparece ahora arriba del todo, antes que las reservas y la gente de la colonia.",
+    "pr": 193,
+    "issue": 188
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Obra abierta: la fase no puede decir «ESCOLTA» dos veces",
     "texto": "Al abrir una obra, el aviso del contratiempo ya dice su nombre (por ejemplo, «eclosión») en vez de repetir «escolta».",
     "pr": 192,
