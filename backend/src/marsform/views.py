@@ -1884,13 +1884,10 @@ def crew_operation(request):
     un oficio cuya fase ya pasó —volverían a casa en el siguiente tick, y mientras rinden cero— ni
     las de un chasis que esta celda no pide, que es lo mismo. «Todo» quiere decir todo lo que sirve.
 
-    ### Por qué es un botón y no una opción al abrir
+    ### Y al abrir
 
-    Se pensó como «abrir» y «abrir con todo». Y son dos preguntas de momentos distintos: al abrir lo
-    que se decide es **dónde**, y con qué se decide mirando el plan de fases que solo existe cuando
-    la obra está abierta. Un segundo botón en el informe habría hecho la decisión antes de tener
-    delante la información. Aquí, con la brigada ya en pantalla, «todo» es una respuesta y no una
-    apuesta.
+    La ficha de la celda libre ofrece «Abrir con N máquinas», que es abrir y después llamar aquí:
+    la regla de abrir sigue siendo una de cada oficio.
     """
     x, y, error = _target_coords(request)
     if error:

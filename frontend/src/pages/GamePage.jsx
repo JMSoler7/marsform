@@ -727,10 +727,13 @@ export default function GamePage() {
     }
   }
 
-  const handleOpenWork = async (cell) => {
+  // Con `all`, además de abrirla se manda el resto de plazas libres, lo mismo que «Todo» en la
+  // brigada. Si eso fallara, la obra se queda abierta con su cuadrilla y se enseña el error.
+  const handleOpenWork = async (cell, { all = false } = {}) => {
     if (!cell) return
     const data = await workAction(
       () => api.post('/marsform/operations/start/', { x: cell.x, y: cell.y }))
+    if (data && all) await handleCrew(cell)
     // El informe de la celda cambia al abrir la obra —deja de ofrecerla y pasa a contarla— y el
     // mapa tiene que enseñar la obra ya, no en el refresco de dentro de veinte segundos.
     if (data) {

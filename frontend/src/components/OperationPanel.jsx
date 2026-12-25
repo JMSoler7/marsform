@@ -7,7 +7,7 @@ import {
   liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis, tradeName,
 } from '../game/operations'
 import { formatAmount } from '../game/resources'
-import { colonyPace } from '../game/heat'
+import { colonyPace, machinePace } from '../game/heat'
 
 /**
  * La conquista sin tablero: **una obra en el sitio**.
@@ -48,10 +48,10 @@ export default function OperationPanel({
       <Report
         work={briefing?.work} briefing={briefing} busy={busy} onOpen={onOpen} owned={owned}
         fronts={(player?.operations ?? []).length}
-        pace={Number(config?.conquest?.verb_factor ?? 2)}
         cap={Number(player?.fronts ?? config?.conquest?.fronts ?? 3)}
         short={crewShort(briefing?.work, machines)}
         floor={workFloor(briefing?.work, player, config)}
+        single={workSingle(briefing?.work, player, config)}
       />
     )
   }
@@ -248,44 +248,53 @@ export default function OperationPanel({
 /**
  * Lo que cuesta la celda, antes de abrir nada.
  *
- * Tres filas y el plan. Aquí no hay banda de dificultad —fácil, media, difícil— porque en una obra
+ * El botín, el plan y abrirla. Aquí no hay banda de dificultad —fácil, media, difícil— porque en una obra
  * la dificultad **es tiempo**, y el tiempo lo dice el trabajo total contra la brigada que vayas a
  * mandar. Dos escalas para la misma pregunta obligan a traducir entre ellas.
  */
 function Report({
-  work, briefing, busy, onOpen, owned, fronts, cap, pace, short = [], floor = {},
+  work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {}, single = {},
 }) {
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
   const softened = Number(briefing?.softened ?? 0) > 0
+  // Con botones, el tiempo va escrito en ellos y la fila «Tardarás» sobra.
+  const openable = !full && briefing?.adjacent !== false && short.length === 0
+  // Si quedan plazas libres útiles además de las que van al abrir, hay dos formas de abrir.
+  const spare = floor.crew > single.crew
 
   return (
     <>
       <div className="card">
         {/*
-          **Lo que tardarás con lo que tienes**, que es la cifra con la que se decide y por eso va la
-          primera. El suelo sale del mismo trabajo que «Con una de cada», repartido entre las plazas
-          libres. Ver `workFloor`.
-
-          Cuando falta un oficio no hay suelo que dar, y aquí se dice qué falta, que es la otra mitad
-          de la respuesta. Y si una batería ha ablandado la celda, se dice aquí: es lo que acorta.
+          Sin botones que lo digan (brigada repartida, fuera de la muralla o falta un oficio), aquí
+          va **lo que tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. Con botones solo
+          queda la marca de que una batería ha ablandado la celda, que es lo que acorta.
         */}
-        <div className="stat">
-          <span className="stat-label">Tardarás</span>
-          <span
-            className="stat-value"
-            style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
-            title="Lo que tardaría mandando todas las plazas libres que le sirven"
-          >
-            {floor.seconds == null
-              ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
-              : formatLeft(floor.seconds)}
-            {floor.seconds != null && floor.crew > 1 && (
-              <span className="stat-next">con {floor.crew} máquinas</span>
-            )}
-            {softened && <span className="stat-next">ablandada</span>}
-          </span>
-        </div>
+        {!openable && (
+          <div className="stat">
+            <span className="stat-label">Tardarás</span>
+            <span
+              className="stat-value"
+              style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
+              title="Lo que tardaría mandando todas las plazas libres que le sirven"
+            >
+              {floor.seconds == null
+                ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
+                : formatLeft(floor.seconds)}
+              {floor.seconds != null && floor.crew > 1 && (
+                <span className="stat-next">con {floor.crew} máquinas</span>
+              )}
+              {softened && <span className="stat-next">ablandada</span>}
+            </span>
+          </div>
+        )}
+        {openable && softened && (
+          <div className="stat">
+            <span className="stat-label">Defensa</span>
+            <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
+          </div>
+        )}
         {briefing?.guarnicion && (
           <div className="stat">
             <span className="stat-label">Guarnición</span>
@@ -299,20 +308,6 @@ function Report({
             {formatAmount(briefing?.loot ?? 0)}
           </span>
         </div>
-        {/*
-          El trabajo, **en tiempo y no en máquina-segundos**. La unidad honesta era la otra —el
-          trabajo no es tiempo hasta que se sabe cuántas máquinas van— pero «1.200
-          máquina-segundos» no es una cifra con la que nadie decida nada. En tiempo de una máquina
-          de serie 1 de cada oficio sí: es el techo, sirve para comparar celdas entre sí, y mandar
-          dos de cada lo parte por la mitad.
-        */}
-        <div className="stat">
-          <span className="stat-label">Con una de cada</span>
-          <span className="stat-value" title="Con una máquina de serie 1 de cada oficio que pide">
-            {formatLeft(Number(work.total) / pace)}
-          </span>
-        </div>
-
         <PhasePlan
           phases={work.phases} setbacks={work.setbacks} owned={owned}
           here={new Set()} done={0} total={Number(work.total)} now={null} needs={work.needs}
@@ -361,19 +356,39 @@ function Report({
             : ' y no lo tienes: está enterrado ahí fuera.'}
         </div>
       ) : (
-        // `data-coach` es el asidero del tutorial: es lo que su máscara deja pulsable en este paso.
-        // Va en el marcado y no en una referencia porque el tutorial vive fuera de este componente
-        // y solo necesita saber *dónde está*, no quién es. Ver `Coach.jsx`.
-        <button
-          type="button"
-          className="btn btn-go btn-block pop-principal"
-          disabled={busy || short.length > 0}
-          onClick={onOpen}
-          data-coach="open"
-        >
-          <Glyph name="build" size={13} />
-          Abrir la obra
-        </button>
+        /*
+          Cada botón dice lo que va a tardar **lo que hace**: el principal abre y manda todas las
+          plazas libres que le sirven; el otro abre solo con la cuadrilla mínima, la que pone el
+          servidor. Sin plazas de sobra las dos cosas son la misma, y hay un botón.
+
+          `data-coach` es el asidero del tutorial: es lo que su máscara deja pulsable en este paso.
+          Va en el marcado y no en una referencia porque el tutorial vive fuera de este componente
+          y solo necesita saber *dónde está*, no quién es. Ver `Coach.jsx`.
+        */
+        <div className="open-actions pop-principal">
+          <button
+            type="button"
+            className="btn btn-go btn-block"
+            disabled={busy}
+            onClick={() => onOpen?.({ all: spare })}
+            data-coach="open"
+          >
+            <Glyph name="build" size={13} />
+            {spare
+              ? `Abrir con ${floor.crew} máquinas · ${formatLeft(floor.seconds)}`
+              : `Abrir la obra · ${formatLeft(single.seconds)}`}
+          </button>
+          {spare && (
+            <button
+              type="button"
+              className="btn btn-block"
+              disabled={busy}
+              onClick={() => onOpen?.({ all: false })}
+            >
+              Abrir con {single.crew} · {formatLeft(single.seconds)}
+            </button>
+          )}
+        </div>
       )}
     </>
   )
@@ -522,8 +537,8 @@ function sweepSize(player, batch) {
  *
  * El trabajo y las fases son los del informe del servidor (`briefing.work`), los mismos que se le
  * congelan a la obra al abrirla: ya llevan la prisa de la apertura y lo que acorte el planeta. No
- * sale de `cellHeat`, que ignora la prisa a propósito para pintar el mapa de calor, y con ella
- * fuera «Tardarás» salía más lento que «Con una de cada». El ritmo sí es el mismo, `colonyPace`.
+ * sale de `cellHeat`, que ignora la prisa a propósito para pintar el mapa de calor y aquí daría
+ * más tiempo del que va a tardar. El ritmo sí es el mismo, `colonyPace`.
  *
  * Devuelve además **cuántas máquinas** entran en ese suelo, porque «tardarás 12 min» sin saber si
  * son con dos máquinas o con nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
@@ -539,11 +554,33 @@ function workFloor(work, player, config) {
   ), 0)
   const missing = [...roles].filter((role) => !rates.get(role))
   if (missing.length > 0) return { seconds: null, missing, crew }
-  // Cada fase la hace su oficio y van una detrás de otra: se suman.
-  const seconds = phases.reduce((sum, phase) => (
+  return { seconds: phaseSum(work, rates), missing, crew }
+}
+
+/** Cada fase la hace su oficio y van una detrás de otra: se suman. `rates` es `{oficio: ritmo}`. */
+function phaseSum(work, rates) {
+  return Math.ceil(work.phases.reduce((sum, phase) => (
     sum + (Number(work.total) * Number(phase.share)) / rates.get(phase.role)
-  ), 0)
-  return { seconds: Math.ceil(seconds), missing, crew }
+  ), 0))
+}
+
+/**
+ * Lo que tardaría la **cuadrilla mínima**, la que manda el servidor al abrir: una máquina de cada
+ * oficio, y de cada uno la primera de la lista con plaza libre (ver `motor.apertura.cuadrilla`).
+ *
+ * `seconds` es `null` si algún oficio no tiene plaza libre.
+ */
+function workSingle(work, player, config) {
+  const phases = work?.phases ?? []
+  const roles = [...new Set(phases.map((phase) => phase.role))]
+  const rates = new Map()
+  roles.forEach((role) => {
+    const chosen = (player?.soldiers ?? [])
+      .find((soldier) => soldier.role === role && slotsFree(soldier) > 0)
+    if (chosen) rates.set(role, machinePace(chosen, config))
+  })
+  const complete = phases.length > 0 && rates.size === roles.length
+  return { seconds: complete ? phaseSum(work, rates) : null, crew: rates.size }
 }
 
 /**
@@ -639,10 +676,8 @@ function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew })
           tres fases con dos Trípodes, una Nevera y una Oruga libres se llena con esto en un clic en
           vez de en seis.
 
-          Va aquí y no en el informe, como «abrir con todo», y es a propósito: al abrir se decide
-          **dónde**, y con qué se decide mirando el plan de fases, que solo existe cuando la obra ya
-          está abierta. Un botón de «con todo» antes de tener el plan delante habría hecho la
-          decisión sin la información.
+          El informe ofrece lo mismo al abrir («Abrir con N máquinas»); este es para después,
+          cuando vuelve una máquina de otro frente.
         */}
         <button
           type="button"

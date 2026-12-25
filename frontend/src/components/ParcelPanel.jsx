@@ -89,7 +89,7 @@ export default function ParcelPanel({
           player={player}
           config={config}
           busy={busy}
-          onOpen={() => onOpenWork?.(selected)}
+          onOpen={(options) => onOpenWork?.(selected, options)}
           // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
           // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
           // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
