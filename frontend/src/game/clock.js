@@ -2,7 +2,7 @@
  * El reloj de la obra, en palabras.
  *
  * Los edificios tardan, así que por primera vez el juego tiene que decir *cuánto queda*. Y eso se
- * dice con una regla: **una sola unidad, y la que corresponda**. «1 h 12 m» es legible; «1 h 12 m
+ * dice con una regla: **una sola unidad, y la que corresponda**. «1 h 12 min» es legible; «1 h 12 min
  * 40 s» pide leer tres cifras para tomar la misma decisión, y los segundos de una obra de dos horas
  * no deciden nada.
  */
@@ -23,7 +23,9 @@ export function liveProgress(parcel) {
 }
 
 /**
- * Una cuenta atrás corta: «40 s», «12 m», «1 h 12 m», «2 d 3 h`.
+ * Una cuenta atrás corta: «40 s», «29 min», «1 h 12 min», «2 d 3 h».
+ *
+ * Los minutos van como `min`: en mayúsculas, «29 M» parece dinero, y «37 m» parece metros.
  *
  * Con dos unidades solo cuando la grande es hora o día — es donde la segunda cifra cambia la
  * decisión de «vuelvo luego» a «me espero».
@@ -32,10 +34,10 @@ export function formatLeft(seconds) {
   const s = Math.max(0, Math.ceil(Number(seconds ?? 0)))
   if (s < 60) return `${s} s`
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m} m`
+  if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
   const rest = m % 60
-  if (h < 24) return rest ? `${h} h ${rest} m` : `${h} h`
+  if (h < 24) return rest ? `${h} h ${rest} min` : `${h} h`
   const d = Math.floor(h / 24)
   const hours = h % 24
   return hours ? `${d} d ${hours} h` : `${d} d`
