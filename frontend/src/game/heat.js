@@ -96,6 +96,13 @@ function baseWork(x, y, { config, player, origin }) {
  */
 export const LOCKED_COLOUR = '#3B3743'
 
+/** Lo que rinde una máquina de este taller en su fase, por segundo. Ver `operations.machine_yield`. */
+export function machinePace(soldier, config) {
+  const step = Number(config?.conquest?.yield_step ?? 0.4)
+  const verb = Number(config?.conquest?.verb_factor ?? 2)
+  return (1 + (Number(soldier.level ?? 1) - 1) * step) * verb
+}
+
 /**
  * Lo que rinde la colonia **por oficio y por segundo**, contando solo plazas libres.
  *
@@ -104,14 +111,11 @@ export const LOCKED_COLOUR = '#3B3743'
  * oficio y ya está.
  */
 export function colonyPace(player, config) {
-  const step = Number(config?.conquest?.yield_step ?? 0.4)
-  const verb = Number(config?.conquest?.verb_factor ?? 2)
   const pace = new Map()
   ;(player?.soldiers ?? []).forEach((soldier) => {
     const free = Math.max(0, Number(soldier.slots ?? 0) - Number(soldier.out ?? 0))
     if (free < 1) return
-    const one = (1 + (Number(soldier.level ?? 1) - 1) * step) * verb
-    pace.set(soldier.role, (pace.get(soldier.role) ?? 0) + one * free)
+    pace.set(soldier.role, (pace.get(soldier.role) ?? 0) + machinePace(soldier, config) * free)
   })
   return pace
 }

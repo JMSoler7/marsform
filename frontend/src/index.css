@@ -2425,6 +2425,14 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   width: 66px;
 }
 
+/* Las formas de abrir una obra, apiladas. El hueco deja sitio al relieve de los botones. */
+.open-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 3px;
+}
+
 .brigade-controls .btn {
   min-width: 25px;
   padding-left: 5px;
