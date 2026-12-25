@@ -890,7 +890,7 @@ export default function GamePage() {
     }
   }
 
-  /** Del panel del planeta al catálogo donde están los edificios que lo suben. */
+  /** De los paneles de Marte y de la colonia al catálogo donde están los edificios que piden. */
   const handleShowSources = () => {
     setError(null)
     setArmed(null)

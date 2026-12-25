@@ -20,6 +20,8 @@
  *   ?agua     el panel del planeta con el agua líquida ya conseguida
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
+ *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
+ *   ?plantas  las primeras plantas conseguidas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -573,7 +575,7 @@ const PLAYER = {
           [source('invernadero', !water && 'Agua líquida')]),
         param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),
       ],
-      tope_de_etapa: water ? 2 : 1,
+      tope_de_etapa: params.has('plantas') ? 4 : water ? 2 : 1,
       metas: [{
         key: 'agua_liquida', name: 'Agua líquida', conseguido: water, minimos: { presion: '6' },
         tope_de_etapa: 2, desbloquea: [],
@@ -589,12 +591,16 @@ const PLAYER = {
   comida: { produccion: params.has('comida') ? 8 : 0, consumo: params.has('comida') ? 2 : 0, por_celda_verde: 4 },
   // La población, como la manda `serialize_population`: con `?comida` hay una nave de camino.
   poblacion: {
-    personas: 13, tripulacion: 11, colonos: 2, plazas: 6, plazas_libres: 4,
+    personas: 13, tripulacion: 11, colonos: 2,
+    plazas: params.has('sinplazas') ? 0 : 6, plazas_libres: params.has('sinplazas') ? 0 : 4,
     plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
     cuadrillas: 0, para_otra_cuadrilla: 13,
     proxima_nave: null,
     segundos_para_la_nave: params.has('comida') ? 27000 : null,
-    faltas: params.has('comida') ? [] : ['comida'],
+    faltas: [
+      ...(params.has('sinplazas') ? ['plazas'] : []),
+      ...(params.has('comida') ? [] : ['comida']),
+    ],
   },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [

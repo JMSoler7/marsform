@@ -62,7 +62,11 @@ export default function SituationColumn({
             </div>
           ))}
 
-          <PopulationPanel population={player?.poblacion} />
+          <PopulationPanel
+            population={player?.poblacion}
+            stageCap={player?.planeta?.tope_de_etapa}
+            onShowSources={onShowSources}
+          />
 
           <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
         </div>
