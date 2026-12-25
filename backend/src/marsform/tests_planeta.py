@@ -16,7 +16,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone as reloj
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import catalogo
+from . import catalogo, terrain
 from .bootstrap import bootstrap_colony
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import construccion, planeta, planos
@@ -161,7 +161,7 @@ def cuerpo_de_prueba(key, *, presion, minimo, tope, tope_del_umbral):
     """Una entrada de catálogo inventada, con un solo umbral de presión."""
     iniciales = {'temperatura': '-10', 'presion': presion, 'oxigeno': '1', 'agua': '2'}
     return {
-        'key': key, 'name': key.title(),
+        'key': key, 'name': key.title(), 'radio': 5,
         'parametros': [
             {'key': clave, 'name': clave, 'unidad': 'u', 'inicial': valor}
             for clave, valor in iniciales.items()
@@ -213,6 +213,12 @@ class CuerposTests(SimpleTestCase):
         self.assertEqual([u['key'] for u in planeta.cruzados(dos)], ['umbral_de_dos'])
         self.assertEqual(planeta.tope_de_etapa(dos), 4)
 
+    def test_no_se_admite_un_cuerpo_sin_un_radio_entero_desde_1(self):
+        sin_radio = {clave: valor for clave, valor in UNO.items() if clave != 'radio'}
+        for cojo in (sin_radio, *({**UNO, 'radio': radio} for radio in (0, '10', 2.5))):
+            with self.subTest(cojo.get('radio')), self.assertRaisesMessage(ValueError, 'radio'):
+                leer_cuerpos(cojo)
+
     def test_no_se_admiten_dos_cuerpos_con_la_misma_key(self):
         with self.assertRaisesMessage(ValueError, 'repetida'):
             leer_cuerpos(UNO, UNO)
@@ -222,6 +228,44 @@ class CuerposTests(SimpleTestCase):
             cojo = {**UNO, 'parametros': [p for p in UNO['parametros'] if p['key'] != clave]}
             with self.subTest(clave), self.assertRaisesMessage(ValueError, 'cada parámetro'):
                 leer_cuerpos(cojo)
+
+
+class CatalogoDeCuerposTests(SimpleTestCase):
+    """Los cuerpos tal como vienen en `catalogo/planeta.json`."""
+
+    def test_estan_marte_y_la_luna(self):
+        self.assertEqual(list(planeta.CUERPOS), ['marte', 'ceniza'])
+
+    def test_la_luna_empieza_sin_aire_ni_agua_y_sin_umbrales(self):
+        iniciales = planeta.iniciales('ceniza')
+        self.assertEqual(
+            [iniciales[clave] for clave in ('presion', 'oxigeno', 'agua')], [0, 0, 0])
+        self.assertLess(iniciales['temperatura'], planeta.iniciales()['temperatura'])
+        luna = planeta.CUERPOS['ceniza']
+        self.assertEqual((luna['tope_de_etapa'], luna['umbrales']), (1, []))
+
+    def test_marte_conserva_su_radio_y_sus_umbrales(self):
+        marte = planeta.CUERPOS[planeta.MARTE]
+        self.assertEqual(marte['radio'], 20)
+        self.assertEqual(terrain.world_radius(), 20)
+        self.assertEqual(
+            [umbral['key'] for umbral in marte['umbrales']],
+            ['agua_liquida', 'aire_denso', 'primeras_plantas', 'aire_respirable'])
+
+    def test_los_limites_de_la_luna_son_los_de_su_radio(self):
+        self.assertEqual(terrain.world_radius('ceniza'), 10)
+        self.assertEqual(terrain.world_cells('ceniza'), 21 * 21)
+        self.assertTrue(terrain.in_world(10, -10, 'ceniza'))
+        self.assertFalse(terrain.in_world(11, 0, 'ceniza'))
+        self.assertFalse(terrain.in_world(0, -11, 'ceniza'))
+        # Sin decir el cuerpo, es Marte.
+        self.assertTrue(terrain.in_world(11, 0))
+
+    @override_settings(GAME_WORLD_RADIUS=7)
+    def test_el_ajuste_del_radio_manda_en_marte_y_no_en_la_luna(self):
+        self.assertEqual((terrain.world_radius(), terrain.world_radius('ceniza')), (7, 10))
+        self.assertFalse(terrain.in_world(8, 0))
+        self.assertTrue(terrain.in_world(8, 0, 'ceniza'))
 
 
 class CuerpoDeLaPartidaTests(TestCase):

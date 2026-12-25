@@ -1,7 +1,9 @@
 """El planeta: sus cuatro parámetros, lo que los sube y los umbrales que se cruzan.
 
 Las cifras (provisionales) están en `catalogo/planeta.json`, que es una lista de cuerpos: cada uno
-con sus valores de salida, su tope de etapa y sus umbrales. De momento solo está Marte. Ver
+con su radio, sus valores de salida, su tope de etapa y sus umbrales. Están Marte, donde empieza
+toda partida, y Ceniza (nombre provisional), una luna seca y sin aire a la que todavía no se puede
+ir. El radio de Marte lo manda `GAME_WORLD_RADIUS` (ver `terrain.world_radius`). Ver
 `docs/diseno.md` §3 y §8.
 
 ### Qué tienen que tener los objetos
@@ -44,7 +46,8 @@ MARTE = 'marte'
 def leer(ruta=FICHERO):
     """Los cuerpos del catálogo, `{key: cuerpo}`, con las cifras ya en `Decimal`.
 
-    Falla si hay dos cuerpos con la misma `key` o si uno no trae justo los `PARAMETROS`.
+    Falla si hay dos cuerpos con la misma `key`, si uno no trae un `radio` entero desde 1 o si no
+    trae justo los `PARAMETROS`.
     """
     cuerpos = {}
     for datos in json.loads(Path(ruta).read_text(encoding='utf-8')):
@@ -52,6 +55,8 @@ def leer(ruta=FICHERO):
         donde = f'{Path(ruta).name}, «{key}»'
         if key in cuerpos:
             raise ValueError(f'{donde}: la key está repetida')
+        if type(datos.get('radio')) is not int or datos['radio'] < 1:
+            raise ValueError(f'{donde}: «radio» tiene que ser un entero desde 1')
         claves = [parametro['key'] for parametro in datos['parametros']]
         if sorted(claves) != sorted(PARAMETROS):
             raise ValueError(
