@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Catálogo: decir en cada pestaña cuántos edificios se pueden levantar y ponerlos los primeros",
+    "texto": "Las pestañas del catálogo dicen cuántos edificios puedes levantar ahora y los ponen los primeros.",
+    "pr": 177,
+    "issue": 174
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Móvil: el catálogo de construcción como hoja inferior, con la parcela a la vista (decisión #150)",
     "texto": "En el móvil, el catálogo de construcción se abre ahora desde abajo y deja a la vista la parcela donde vas a construir.",
     "pr": 176,
