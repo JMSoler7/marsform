@@ -2,6 +2,7 @@ import ArmyPanel from './ArmyPanel'
 import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
+import { useNarrow } from '../hooks/useNarrow'
 import { GROUP } from '../game/catalogue'
 import { walletOf } from '../game/resources'
 
@@ -47,6 +48,10 @@ const TABS = [
  * El material es el mismo del HUD - chapa remachada y pozos hundidos - para que las dos
  * cosas sean el mismo objeto.
  *
+ * **En estrecho el catálogo es una hoja inferior** (`is-sheet`): la parcela elegida se queda a la
+ * vista encima. El asa lateral se cambia por una «×», y cerrada queda un botón para reabrirla. El
+ * parque y la ayuda siguen siendo el cajón de toda la altura.
+ *
  * `onLogout` llega por props en vez de sacarse del contexto, para que el arnés de `mapcheck`
  * pueda montar la consola sin AuthProvider.
  */
@@ -61,18 +66,40 @@ export default function SidePanel({
   // La ficha que hay que dejar a la vista y señalada. Ver `usePointedCard`.
   pointed,
 }) {
+  const narrow = useNarrow()
+  const sheet = narrow && isBuildSection(section)
+
   return (
-    <div className={`dock${collapsed ? ' is-collapsed' : ''}`}>
-      <button
-        type="button"
-        className="dock-handle"
-        onClick={onToggle}
-        title={collapsed ? 'Abrir la consola' : 'Cerrar la consola'}
-        aria-expanded={!collapsed}
-      >
-        <Glyph name="chevron" size={15} />
-      </button>
+    <div className={`dock${sheet ? ' is-sheet' : ''}${collapsed ? ' is-collapsed' : ''}`}>
+      {!sheet && (
+        <button
+          type="button"
+          className="dock-handle"
+          onClick={onToggle}
+          title={collapsed ? 'Abrir la consola' : 'Cerrar la consola'}
+          aria-expanded={!collapsed}
+        >
+          <Glyph name="chevron" size={15} />
+        </button>
+      )}
+      {sheet && collapsed && (
+        <button type="button" className="sheet-open" onClick={onToggle} aria-expanded={false}>
+          <Glyph name="build" size={18} />
+          Catálogo
+        </button>
+      )}
       <aside className="plate riveted console">
+      {sheet && (
+        <button
+          type="button"
+          className="sheet-close"
+          onClick={onToggle}
+          title="Cerrar el catálogo"
+          aria-label="Cerrar el catálogo"
+        >
+          <Glyph name="close" size={16} />
+        </button>
+      )}
       <nav className="console-rail">
         {TABS.map((tab) => (
           <button
@@ -149,7 +176,7 @@ export default function SidePanel({
         </div>
 
       {/* Fuera del raíl: no abre una sección de la consola, sale de ella. */}
-      {onPlanet && (
+      {onPlanet && !sheet && (
         <button type="button" className="btn btn-block console-planet" onClick={onPlanet}>
           Bajar al planeta
         </button>
