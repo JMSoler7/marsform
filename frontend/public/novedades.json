@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El planeta a pie: conectarse desde la consola a un autómata concreto",
+    "texto": "Desde el parque de máquinas, en el ordenador, ya puedes conectarte a un autómata y ver en 3D la celda donde está trabajando o descansando.",
+    "pr": 169,
+    "issue": 138
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El planeta a pie: con el aire respirable, las personas salen de la muralla",
     "texto": "Cuando el aire de Marte se pueda respirar, al mirar el planeta en 3D verás a la gente de tu colonia fuera de la muralla, junto al portón.",
     "pr": 165,
