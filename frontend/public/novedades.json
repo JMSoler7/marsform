@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Historia: un fragmento al levantar el Puerto y otro al llegar los primeros colonos",
+    "texto": "La historia de Marte guarda dos fragmentos nuevos: uno cuando llegan los primeros colonos y otro cuando terminas el Puerto.",
+    "pr": 225,
+    "issue": 219
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Segundo anillo: cerrarlo entero en una partida real acelerada y medir la espera",
     "texto": "Ahora se mide con una partida completa cuánto se tarda en cerrar el segundo anillo volviendo cada ocho horas.",
     "pr": 224,
