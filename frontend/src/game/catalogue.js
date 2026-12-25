@@ -15,7 +15,8 @@
  *   Son las que alimentan a los autómatas, y se levantan una vez por eslabón.
  * * **Otros** — lo que no produce nada y hace algo: la cochera, el almacén, la depuradora, la
  *   batería, los que terraforman (el calefactor, el extractor de gas, el condensador y el
- *   invernadero de algas), el módulo de vivienda y los de las
+ *   invernadero de algas), el módulo de vivienda, el huerto al aire
+ *   libre y los de las
  *   reservas (la perforadora y la nave de acopio). Aquí la cifra que decide no es un caudal, es lo
  *   que hacen.
  *

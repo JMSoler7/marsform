@@ -204,9 +204,10 @@ def _finish_explorations(player, now):
 
 def _advance_population(player, now, verdes):
     """Poner al día los colonos y la próxima nave. No guarda: lo hace quien llama."""
+    parcels = Planeta.parcelas_de(player)
     after = poblacion.avanzar(
         player.colonos, player.proxima_nave, player.last_tick_at, now,
-        altas=poblacion.altas(Planeta.parcelas_de(player)),
+        altas=poblacion.altas(parcels), huertos=poblacion.altas(parcels, poblacion.HUERTO),
         comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
     player.colonos, player.proxima_nave = after.colonos, after.proxima_nave
 

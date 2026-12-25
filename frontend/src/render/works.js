@@ -1067,6 +1067,39 @@ function vivienda(ctx, cx, base, u, g) {
     Math.max(1.1, 1.6 * u))
 }
 
+/* ─────────────────────────────── el huerto al aire libre ─────────────────────────────── */
+
+/**
+ * Tres bancales de tierra con matas, sin cubierta, y una persona trabajando entre ellos.
+ *
+ * La silueta es **baja y abierta**: ninguna otra pieza es un suelo en franjas, ni tiene a nadie
+ * fuera sin casco. Que no haya vidrio es lo que lo separa del invernadero.
+ */
+function huerto(ctx, cx, base, u, g) {
+  contactShadow(ctx, cx, base + 3 * u, 40 * u, 11 * u)
+
+  for (const [y, w] of [[-30, 58], [-17, 66], [-4, 74]]) {
+    plate(ctx, cx - (w / 2) * u, base + y * u, w * u, 9 * u, 3 * u, P.wood, P.woodHi,
+      Math.max(1.6, 2.4 * u))
+    for (let x = -w / 2 + 9; x <= w / 2 - 9; x += 13) {
+      ctx.beginPath()
+      ctx.arc(cx + x * u, base + y * u, 5 * u * g, 0, Math.PI * 2)
+      ctx.fillStyle = P.greenNew
+      ctx.fill()
+      ink(ctx, Math.max(1.2, 1.8 * u))
+    }
+  }
+
+  // Quien lo atiende: el cuerpo y la cabeza al descubierto.
+  plate(ctx, cx + 20 * u, base - 36 * u, 10 * u, 18 * u, 4 * u, P.canvasMine, P.canvasMineHi,
+    Math.max(1.5, 2.2 * u))
+  ctx.beginPath()
+  ctx.arc(cx + 25 * u, base - 41 * u, 5.5 * u, 0, Math.PI * 2)
+  ctx.fillStyle = P.woodHi
+  ctx.fill()
+  ink(ctx, Math.max(1.3, 1.9 * u))
+}
+
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
   recolector,
@@ -1086,4 +1119,5 @@ export const WORK_PAINTERS = {
   condensador,
   invernadero,
   vivienda,
+  huerto_exterior: huerto,
 }

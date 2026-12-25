@@ -70,9 +70,10 @@ VIAJE = timedelta(hours=poblacion.HORAS_ENTRE_NAVES)
 PLAZAS = poblacion.PLAZAS_POR_MODULO
 
 
-def naves(horas, *, altas, comida, colonos=0, proxima=None):
+def naves(horas, *, altas, comida, colonos=0, proxima=None, huertos=()):
     return poblacion.avanzar(
-        colonos, proxima, AHORA, AHORA + timedelta(hours=horas), altas=altas, comida=comida)
+        colonos, proxima, AHORA, AHORA + timedelta(hours=horas), altas=altas, comida=comida,
+        huertos=huertos)
 
 
 class MotorNavesTests(SimpleTestCase):
@@ -313,3 +314,111 @@ class SimuladorPoblacionTests(SimpleTestCase):
         resultado = simulador.simular(1, 2)
         self.assertEqual((resultado.colonos, resultado.primer_colono), (0, None))
         self.assertNotIn(poblacion.VIVIENDA, resultado.edificios)
+
+
+HUERTO_GENTE = poblacion.COLONOS_POR_HUERTO
+HUERTO_DA = poblacion.RACIONES_POR_HUERTO
+
+
+class MotorHuertoTests(SimpleTestCase):
+
+    def test_solo_producen_los_que_tienen_gente(self):
+        for huertos, colonos, atendidos in (
+                (0, 40, 0), (2, HUERTO_GENTE - 1, 0), (2, HUERTO_GENTE, 1),
+                (2, 2 * HUERTO_GENTE, 2), (2, 40, 2)):
+            with self.subTest(huertos=huertos, colonos=colonos):
+                self.assertEqual(
+                    poblacion.comida_de_huertos(huertos, colonos), atendidos * HUERTO_DA)
+
+    def test_con_gente_sus_raciones_dejan_venir_a_mas(self):
+        # Comida verde justa para los que hay: sin huerto no sale ninguna nave.
+        datos = {'altas': [None, None], 'comida': HUERTO_GENTE, 'colonos': HUERTO_GENTE}
+        self.assertIsNone(naves(1, **datos).proxima_nave)
+        self.assertEqual(naves(240, huertos=[None], **datos).colonos, HUERTO_GENTE + HUERTO_DA)
+
+    def test_sin_gente_suficiente_no_suma(self):
+        despues = naves(
+            240, altas=[None], comida=HUERTO_GENTE - 1, colonos=HUERTO_GENTE - 1, huertos=[None])
+        self.assertEqual((despues.colonos, despues.proxima_nave), (HUERTO_GENTE - 1, None))
+
+    def test_un_huerto_terminado_a_mitad_cuenta_desde_entonces(self):
+        alta = AHORA + timedelta(hours=5)
+        despues = naves(
+            5, altas=[None], comida=HUERTO_GENTE, colonos=HUERTO_GENTE, huertos=[alta])
+        self.assertEqual(despues.proxima_nave, alta + VIAJE)
+
+    def test_de_una_vez_da_lo_mismo_que_a_trozos(self):
+        datos = {
+            'altas': [None, AHORA + timedelta(hours=20), AHORA + timedelta(hours=50)],
+            'huertos': [None, AHORA + timedelta(hours=31), AHORA + timedelta(hours=70)],
+            'comida': HUERTO_GENTE,
+        }
+        entero = poblacion.avanzar(
+            HUERTO_GENTE, None, AHORA, AHORA + timedelta(hours=200), **datos)
+        colonos, proxima, desde, llegadas = HUERTO_GENTE, None, AHORA, []
+        for hora in range(1, 201):
+            hasta = AHORA + timedelta(hours=hora)
+            paso = poblacion.avanzar(colonos, proxima, desde, hasta, **datos)
+            colonos, proxima, desde = paso.colonos, paso.proxima_nave, hasta
+            llegadas += paso.llegadas
+        self.assertEqual(entero, (colonos, proxima, llegadas))
+        self.assertGreater(colonos, HUERTO_GENTE)
+
+
+class ApiHuertoTests(TestCase):
+
+    def setUp(self):
+        user = User.objects.create_user(username='huerto', password='huerto123')
+        self.player = Player.objects.create(user=user, slot=1, active=True)
+        for x, y in bloque(3, 3):
+            Parcel.objects.create(x=x + 4, y=y + 4, game=self.player, owner=self.player)
+        for x, y, key in ((4, 4, 'solar'), (6, 6, 'raso')):
+            Parcel.objects.filter(game=self.player, x=x, y=y).update(
+                blueprint=BuildingBlueprint.objects.get(key=key), level=1)
+        Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
+        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
+
+    def respirable(self):
+        minimos = next(
+            u['minimos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']
+            if u['key'] == 'aire_respirable')
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(**minimos)
+
+    def construir(self):
+        return self.client.post(
+            '/api/marsform/parcels/build/', {'x': 5, 'y': 5, 'blueprint': poblacion.HUERTO},
+            content_type='application/json', **self.auth)
+
+    def consultar(self):
+        response = self.client.get('/api/marsform/player/', **self.auth)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_sin_aire_respirable_no_se_construye(self):
+        respuesta = self.construir()
+        self.assertEqual(respuesta.status_code, 400, respuesta.json())
+        self.assertIsNone(Parcel.objects.get(game=self.player, x=5, y=5).blueprint)
+
+    def test_con_aire_respirable_se_construye(self):
+        self.respirable()
+        respuesta = self.construir()
+        self.assertEqual(respuesta.status_code, 200, respuesta.json())
+        self.assertEqual(
+            Parcel.objects.get(game=self.player, x=5, y=5).blueprint.key, poblacion.HUERTO)
+
+    def test_la_api_cuenta_sus_raciones_solo_con_gente(self):
+        Parcel.objects.filter(game=self.player, x=5, y=5).update(
+            blueprint=BuildingBlueprint.objects.get(key=poblacion.HUERTO), level=1)
+        for colonos, atendidos in ((0, 0), (HUERTO_GENTE, 1)):
+            with self.subTest(colonos=colonos):
+                Player.objects.filter(pk=self.player.pk).update(colonos=colonos)
+                datos = self.consultar()
+                self.assertEqual(datos['comida']['produccion'], atendidos * HUERTO_DA)
+                self.assertEqual(
+                    (datos['poblacion']['huertos'], datos['poblacion']['huertos_atendidos']),
+                    (1, atendidos))
+
+    def test_la_descripcion_dice_las_cifras_del_catalogo(self):
+        descripcion = BuildingBlueprint.objects.get(key=poblacion.HUERTO).description
+        self.assertIn(f'{HUERTO_GENTE} hortelanos', descripcion)
+        self.assertIn(f'{HUERTO_DA} raciones', descripcion)

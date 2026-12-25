@@ -169,7 +169,8 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
             className={`well res${foodGain < foodDrain ? ' is-missing' : ''}`}
             style={{ '--res': food.color }}
             title={`${food.label}: la dan tus celdas verdes, ${player.comida.por_celda_verde} `
-              + `raciones cada una (una ración alimenta a una persona). Se consumen `
+              + `raciones cada una, y tus huertos con gente (una ración alimenta a una persona). `
+              + `Se consumen `
               + `${formatAmount(foodDrain)} de ${formatAmount(foodGain)} · no se guarda`}
           >
             <ResourceIcon resource="comida" size={17} framed />

@@ -208,6 +208,7 @@ const OBRAS = [
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
   [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
   [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
+  [0, 6, 'huerto_exterior', 1, false],
 ]
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
@@ -320,6 +321,7 @@ const NAMES = {
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
   perforadora: 'Perforadora', acopio: 'Nave de acopio', condensador: 'Condensador',
   invernadero: 'Invernadero de algas', vivienda: 'Módulo de vivienda',
+  huerto_exterior: 'Huerto al aire libre',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -599,6 +601,7 @@ const PLAYER = {
     personas: 13, tripulacion: 11, colonos: 2,
     plazas: params.has('sinplazas') ? 0 : 6, plazas_libres: params.has('sinplazas') ? 0 : 4,
     plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
+    huertos: 1, huertos_atendidos: 0, colonos_por_huerto: 4, raciones_por_huerto: 8,
     cuadrillas: 0, para_otra_cuadrilla: 13,
     proxima_nave: null,
     segundos_para_la_nave: params.has('comida') ? 27000 : null,

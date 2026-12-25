@@ -517,12 +517,16 @@ def serialize_stages(player):
     return {f'{x},{y}': stage for (x, y), stage in stages.items()}
 
 
-def serialize_food(player):
-    """La comida: las raciones que dan las celdas verdes y las que se comen los colonos. Ver
-    `motor.poblacion`. Es caudal, así que no hay cifra guardada.
+def serialize_food(player, parcels):
+    """La comida: las raciones que dan las celdas verdes y los huertos atendidos, y las que se comen
+    los colonos. Ver `motor.poblacion`. Es caudal, así que no hay cifra guardada.
+
+    `parcels` son las terminadas.
     """
+    orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
     return {
-        'produccion': poblacion.comida_producida(player.niveles(), player.tope_de_etapa()),
+        'produccion': (poblacion.comida_producida(player.niveles(), player.tope_de_etapa())
+                       + poblacion.comida_de_huertos(orchards, player.colonos)),
         'consumo': player.colonos,
         'por_celda_verde': poblacion.RACIONES_POR_CELDA_VERDE,
     }
@@ -534,6 +538,7 @@ def serialize_population(player, parcels, food):
     `parcels` son las terminadas y `food`, lo que da `serialize_food`.
     """
     beds = poblacion.plazas(len(poblacion.altas(parcels)))
+    orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
     return {
         'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
         'tripulacion': poblacion.TRIPULACION_INICIAL,
@@ -546,6 +551,11 @@ def serialize_population(player, parcels, food):
         'cuadrillas': poblacion.cuadrillas(player.colonos),
         'para_otra_cuadrilla': poblacion.para_otra_cuadrilla(player.colonos),
         'horas_entre_naves': poblacion.HORAS_ENTRE_NAVES,
+        # Los huertos en pie, cuántos tienen hortelanos y lo que pide y da cada uno.
+        'huertos': orchards,
+        'huertos_atendidos': poblacion.huertos_atendidos(orchards, player.colonos),
+        'colonos_por_huerto': poblacion.COLONOS_POR_HUERTO,
+        'raciones_por_huerto': poblacion.RACIONES_POR_HUERTO,
         'proxima_nave': player.proxima_nave.isoformat() if player.proxima_nave else None,
         # Los segundos, contados aquí: el reloj del navegador puede no estar en hora.
         'segundos_para_la_nave': (
@@ -580,7 +590,7 @@ def serialize_player(player, parcels=None, soldiers=None):
 
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
-    food = serialize_food(player)
+    food = serialize_food(player, parcels)
     reserves = serialize_reserves(world)
     operations_open = list(player.operations.filter(
         outcome=Operation.ACTIVE).select_related('parcel'))
