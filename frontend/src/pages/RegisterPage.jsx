@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { authStyles as s } from './authStyles'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -32,26 +31,28 @@ export default function RegisterPage() {
   }
 
   return (
-    <div style={s.page}>
-      <form style={s.card} onSubmit={handleSubmit}>
-        <h1 style={s.title}>🪐 MarsForm</h1>
-        <p style={s.subtitle}>Crea tu cuenta de colono</p>
+    <div className="door">
+      <form className="door-plate plate riveted" onSubmit={handleSubmit}>
+        <h1 className="door-title">MarsForm</h1>
+        <p className="door-subtitle">Crea tu cuenta de colono</p>
 
-        <label style={s.label}>Usuario</label>
-        <input style={s.input} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+        <div className="well door-fields">
+          <label className="stencil" htmlFor="door-user">Usuario</label>
+          <input id="door-user" className="door-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
 
-        <label style={s.label}>Contraseña</label>
-        <input style={s.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <p style={s.hint}>Mínimo 8 caracteres</p>
+          <label className="stencil" htmlFor="door-password">Contraseña</label>
+          <input id="door-password" className="door-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <p className="note">Mínimo 8 caracteres</p>
+        </div>
 
-        {error && <p style={s.error}>{error}</p>}
+        {error && <p className="alarm door-error" role="alert">{error}</p>}
 
-        <button style={s.button} type="submit" disabled={submitting}>
+        <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
           {submitting ? 'Creando...' : 'Crear cuenta'}
         </button>
 
-        <p style={s.footer}>
-          ¿Ya tienes cuenta? <Link to="/login" style={s.link}>Inicia sesión</Link>
+        <p className="door-footer">
+          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
         </p>
       </form>
     </div>
