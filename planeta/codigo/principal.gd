@@ -5,8 +5,9 @@ extends Node3D
 ##   --datos=ruta.json        la partida, como la contesta la API
 ##   --vista=dentro|fuera|porton|crater  desde dónde se mira (por defecto, dentro)
 ##   --parametros=presion:12,agua:8   los parámetros de Marte a la fuerza, para las capturas
+##   --automata=3             conectarse a esa máquina: se empieza en su celda, y manda sobre `vista`
 ##
-## En el navegador, los parámetros se fuerzan igual con `/planeta/?parametros=presion:12,agua:8`.
+## En el navegador van en la dirección: `/planeta/?automata=3&parametros=presion:12,agua:8`.
 
 const Datos := preload("res://codigo/datos.gd")
 const Mundo := preload("res://codigo/mundo.gd")
@@ -17,6 +18,7 @@ const Clima := preload("res://codigo/clima.gd")
 var _aviso := Label.new()
 var _argumentos := {}
 var _forzados := Label.new()
+var _conectado := Label.new()
 
 
 func _ready() -> void:
@@ -34,7 +36,7 @@ func _ready() -> void:
 
 
 func _levantar(partida: Dictionary) -> void:
-	var parametros := _parametros_forzados()
+	var parametros := _pedido("parametros")
 	if parametros != "":
 		partida = Clima.forzar(partida, parametros)
 		_forzados.text = "Parámetros forzados · " + parametros
@@ -50,8 +52,11 @@ func _levantar(partida: Dictionary) -> void:
 	automata.mundo = mundo
 	add_child(automata)
 
+	var maquina := _maquina_pedida(partida)
 	var vista: String = _argumentos.get("vista", "dentro")
-	if vista == "crater" and not mundo.crateres.is_empty():
+	if not maquina.is_empty():
+		_conectar(automata, mundo, maquina)
+	elif vista == "crater" and not mundo.crateres.is_empty():
 		# En el labio de un cráter, mirando a la colonia por encima de él.
 		var crater: Dictionary = mundo.crater_a_la_vista()
 		var medio: Vector2 = crater["centro"]
@@ -75,12 +80,53 @@ func _levantar(partida: Dictionary) -> void:
 	_aviso.text = ""
 
 
-func _parametros_forzados() -> String:
+## Un valor de la dirección de la página o, fuera del navegador, de los argumentos.
+func _pedido(nombre: String) -> String:
 	if OS.has_feature("web"):
 		var valor: Variant = JavaScriptBridge.eval(
-			"new URLSearchParams(window.location.search).get('parametros')", true)
+			"new URLSearchParams(window.location.search).get(%s)" % JSON.stringify(nombre), true)
 		return valor if valor is String else ""
-	return _argumentos.get("parametros", "")
+	return _argumentos.get(nombre, "")
+
+
+## La máquina a la que se pide conectar, o nada. Un taller con varias plazas repite el
+## identificador: entonces, la que está en una obra.
+func _maquina_pedida(partida: Dictionary) -> Dictionary:
+	var pedido := _pedido("automata")
+	var elegida := {}
+	if not pedido.is_valid_int():
+		return elegida
+	for maquina: Dictionary in partida["maquinas"]:
+		if int(maquina["automata"]) != pedido.to_int():
+			continue
+		if maquina["en"] == "obra":
+			return maquina
+		elegida = maquina
+	return elegida
+
+
+## Pone al autómata en la celda de la máquina, mirando a su centro, y dice quién es.
+func _conectar(automata: Automata, mundo: Mundo, maquina: Dictionary) -> void:
+	var celda := Vector2i(int(maquina["x"]), int(maquina["y"]))
+	var medio: Vector3 = mundo.centro(celda)
+	var pie := medio
+	if mundo.celdas[celda].has("edificio"):
+		# En la esquina suroeste, por fuera de lo que ocupa el edificio y viendo su fachada.
+		var lado := int(mundo.celdas[celda]["edificio"]["lado"])
+		medio += Vector3(lado - 1, 0, lado - 1) * Mundo.LADO / 2.0
+		pie = medio + Vector3(-4.6, 0, 5.3) * lado
+	else:
+		# En el borde más alejado del Núcleo, con la celda delante y la colonia al fondo.
+		var fuera := Vector2(celda).normalized() if celda != Vector2i.ZERO else Vector2(0, 1)
+		pie += Vector3(fuera.x, 0, fuera.y) * 5.4
+	var rumbo := atan2(pie.x - medio.x, pie.z - medio.z)
+	var ojos: float = mundo.altura(pie.x, pie.z) + Automata.OJOS
+	var lejos := Vector2(pie.x - medio.x, pie.z - medio.z).length()
+	var mirada := atan2(mundo.altura(medio.x, medio.z) + 1.0 - ojos, lejos)
+	automata.colocar(pie.x, pie.z, rumbo, clampf(mirada, -0.5, 0.3))
+	_conectado.text = "Conectado · %s · %s" % [
+		maquina.get("nombre", maquina["chasis"]),
+		"en una obra" if maquina["en"] == "obra" else "en el taller"]
 
 
 func _interfaz() -> void:
@@ -107,10 +153,15 @@ func _interfaz() -> void:
 		volver.add_theme_color_override(estado, Formas.TINTA)
 	capa.add_child(volver)
 
-	# Para que nadie confunda un Marte forzado con el de su partida.
-	_forzados.position = Vector2(12, 64)
-	_rotular(_forzados)
-	capa.add_child(_forzados)
+	# A qué máquina se está conectado y, para que nadie confunda un Marte forzado con el de su
+	# partida, los parámetros a la fuerza. En columna: el que no dice nada no deja hueco.
+	var rotulos := VBoxContainer.new()
+	rotulos.position = Vector2(12, 64)
+	rotulos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa.add_child(rotulos)
+	for rotulo: Label in [_conectado, _forzados]:
+		_rotular(rotulo)
+		rotulos.add_child(rotulo)
 
 	_aviso.text = "Conectando con el autómata…"
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

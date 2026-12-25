@@ -1366,6 +1366,18 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   margin-top: 2px;
 }
 
+/* El estado y los botones del parque: si no caben en una fila, los botones bajan enteros. */
+.unit-foot:has(.unit-actions) {
+  flex-wrap: wrap;
+}
+
+.unit-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 /* La ficha de construcción cuando hay una parcela donde cabe: se puede pulsar. */
 .build-card.is-ready {
   border-color: var(--green-new);

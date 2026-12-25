@@ -126,6 +126,7 @@ def _maquinas(automatas, obras):
             maquinas.append({
                 'automata': automata.pk,
                 'chasis': automata.soldier_type.key,
+                'nombre': automata.soldier_type.name,
                 'oficio': automata.soldier_type.role,
                 'nivel': automata.level,
                 'en': lugar,
