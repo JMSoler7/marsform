@@ -87,7 +87,8 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
       <Section title="Controles">
         <p className="note">
           Arrastra el mapa para moverte y usa la <strong>rueda del ratón</strong> para acercar y
-          alejar. El botón de diana te devuelve al Núcleo.
+          alejar, o los botones <strong>+</strong> y <strong>−</strong> del mapa. El botón de diana
+          te devuelve al Núcleo.
         </p>
         <p className="note">
           Al pulsar una parcela tuya con un edificio, se recolecta sola.
@@ -101,10 +102,9 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
 
       <Section title="Recursos">
         <p className="note">
-          <strong>Solo el dinero se guarda.</strong> La electricidad y los componentes no se
-          acumulan: se producen y se consumen a la vez, así que de ellos no hay una cantidad que
-          mirar — hay un <strong>caudal</strong>. Arriba verás lo que produces y lo que consumes por
-          hora, y solo de lo que tu colonia ya toca.
+          <strong>Se guardan las monedas y las reservas</strong> (hielo, metales y minerales). La
+          electricidad y los componentes no se acumulan: se producen y se consumen a la vez, así
+          que de ellos no hay una cantidad que mirar, sino un <strong>caudal</strong>.
         </p>
         <p className="note">
           Y esa es la regla del juego: <strong>si no te sobra caudal, no puedes construir</strong>.
@@ -118,6 +118,15 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section title="Las reservas">
+        <p className="note">
+          La <strong>Perforadora</strong>, sobre un yacimiento, saca hielo, metales o minerales
+          mientras tenga luz. Caben hasta el techo que ves junto a cada una; cada{' '}
+          <strong>Nave de acopio</strong> lo sube 800 t. Lleno no se pierde nada más que lo que
+          dejas de sacar.
+        </p>
       </Section>
 
       <Section title="La escalera">
@@ -175,6 +184,14 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
         </p>
       </Section>
 
+      <Section title="Marte">
+        <p className="note">
+          Cuatro cifras, iguales para todo el planeta y lentas: temperatura (Calefactor), presión
+          (Extractor de gas), agua (Condensador) y oxígeno (Invernadero de algas, que pide agua
+          líquida). Al cruzar un umbral cambian las reglas; el panel «Marte» dice cuánto falta.
+        </p>
+      </Section>
+
       <Section title="La terraformación">
         <p className="note">
           Dentro de tu muralla el suelo <strong>cambia</strong>. Tomar una celda la nivela,
@@ -196,6 +213,14 @@ export default function HelpPanel({ config, player, onReset, onGames, onNews, bu
           Así que el mapa es el marcador de tu partida: una mancha verde creciendo en un
           desierto naranja. Y <strong>retrocede</strong> — una parcela sin suministro pierde una
           etapa, y se ve.
+        </p>
+      </Section>
+
+      <Section title="La colonia">
+        <p className="note">
+          Las naves traen gente solo si hay plazas libres (Módulo de vivienda, seis plazas) y
+          comida (celdas verdes). La tripulación con la que aterrizas no gasta ni una cosa ni la
+          otra.
         </p>
       </Section>
 
