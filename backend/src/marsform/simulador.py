@@ -25,10 +25,17 @@ Solo se conquista lo reconocido. Con las plazas que sobran después de abrir obr
 exploradores hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se
 apuntan las salidas, las horas que suman y el rato sin ninguna obra abierta por estar explorando.
 
+### El Puerto
+
+Cuando están las primeras plantas, y después de terraformar, levanta el `PUERTO`. Si no le llegan
+las reservas, pone lo que haga falta para juntarlas (ver «Las reservas»). Tampoco ahorra para él: lo
+paga la primera vez que se le mira con todo en la mano, y mientras tanto sigue con lo demás, subidas
+de taller incluidas. De cada partida se apunta cuándo queda terminado.
+
 ### Las reservas
 
-Después de terraformar, y con algún banco ya en pie, si la subida de algún taller pide una reserva
-que no le llega, pone una
+Después de terraformar, y con algún banco ya en pie, si el Puerto o la subida de algún taller piden
+una reserva que no le llega, pone una
 perforadora sobre un yacimiento de esa clase (una por clase); y si pide más de lo que cabe, otra
 nave de acopio. No las busca de antemano. Lo que no perfora lo pone, mientras puede, fuera de los
 yacimientos.
@@ -130,6 +137,9 @@ TERRAFORMADORES = 1
 #: Los planos de las reservas: el que las saca y el que les sube el techo.
 PERFORADORA = 'perforadora'
 ACOPIO = 'acopio'
+
+#: El edificio que abre el segundo planeta (`docs/diseno.md` §8).
+PUERTO = construccion.PUERTO
 
 #: Cuántas celdas de la frontera reconocidas y sin obra quiere tener el jugador por delante.
 RECONOCIDAS_DE_MARGEN = 4
@@ -247,6 +257,8 @@ class Resultado:
     chasis: dict = field(default_factory=dict)
     # Cuándo se cruzó cada umbral del planeta, por `key`.
     umbrales: dict = field(default_factory=dict)
+    # Cuándo quedó terminado el Puerto (`None` si no).
+    puerto: int = None
     # Lo que había de cada reserva en cada marca alcanzada: `{horas: {clase: cantidad}}`.
     reservas: dict = field(default_factory=dict)
     celdas: int = 0
@@ -605,14 +617,26 @@ class Partida:
             setattr(self.planeta, clase,
                     getattr(self.planeta, clase) - Decimal(precio.coste.get(clase, 0)))
 
+    def _puerto(self):
+        """Levantar el Puerto o poner lo que falte para pagarlo. Devuelve si se ha empezado algo."""
+        plano = self.planos[PUERTO]
+        if (construccion.falta_umbral(plano, self.planeta)
+                or construccion.tiene_ya(self.parcelas.values(), plano)):
+            return False
+        return self._levantar(plano) or self._abastecer([plano.cost_at(0)])
+
     def _extraer(self):
         """Poner lo que haga falta para pagar las subidas de taller que piden reservas."""
+        return self._abastecer([
+            m.parcela.blueprint.cost_at(m.parcela.level) for m in self.maquinas
+            if m.parcela.level < m.parcela.blueprint.max_level])
+
+    def _abastecer(self, pedidos):
+        """Poner una perforadora o una nave de acopio para poder pagar estos costes. Devuelve si se
+        ha empezado algo."""
         # Primero la renta: sin banco no perfora, y con la subida parada el hueco es para él.
         if not self._bancos():
             return False
-        pedidos = [
-            m.parcela.blueprint.cost_at(m.parcela.level) for m in self.maquinas
-            if m.parcela.level < m.parcela.blueprint.max_level]
         faltan = {
             clase for coste in pedidos
             for clase in construccion.reservas_que_faltan(coste, self._existencias())}
@@ -707,9 +731,9 @@ class Partida:
         return self._levantar(self.planos[poblacion.VIVIENDA])
 
     def _comprar_una(self):
-        """Una compra, por orden: terraformar, alojar, las reservas, el cuello de botella y, si no,
-        otro banco."""
-        if self._terraformar() or self._alojar() or self._extraer():
+        """Una compra, por orden: terraformar, el Puerto, alojar, las reservas, el cuello de botella y,
+        si no, otro banco."""
+        if self._terraformar() or self._puerto() or self._alojar() or self._extraer():
             return True
         for parcela in self._cuellos():
             if self.cartera.money >= parcela.blueprint.cost_at(parcela.level)[economia.MONEY]:
@@ -954,6 +978,8 @@ class Partida:
         self._avanzar_poblacion(antes, verdes)
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
+                if parcela.blueprint.key == PUERTO:
+                    self.resultado.puerto = int((parcela.ready_at - INICIO).total_seconds())
                 construccion.terminar(parcela)
                 self._cambio()
 
@@ -1239,6 +1265,7 @@ def resumir(resultados):
                  for r in resultados if umbral['key'] in r.umbrales])
             for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']
         },
+        'puerto': _cifras([r.puerto / 3600 for r in resultados if r.puerto is not None]),
         'anillos': {
             str(anillo): _cifras(
                 [r.anillos[anillo] / 3600 for r in resultados if anillo in r.anillos])

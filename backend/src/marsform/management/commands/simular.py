@@ -68,8 +68,11 @@ class Command(BaseCommand):
         hitos += [(s, f'chasis {clave}') for clave, s in partida.chasis.items()]
         hitos += [(s, self._umbral(clave)) for clave, s in partida.umbrales.items()]
         dias = {self._umbral(clave) for clave in partida.umbrales}
+        if partida.puerto is not None:
+            hitos.append((partida.puerto, 'puerto'))
+            dias.add('puerto')
         for segundos, nombre in sorted(hitos):
-            # Los umbrales, además, en días contados desde el aterrizaje (el primero es el 0).
+            # Los umbrales y el Puerto, además, en días contados desde el aterrizaje (el primero es el 0).
             dia = f'  (día {segundos / 86400:.1f})' if nombre in dias else ''
             self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h{dia}')
         if partida.completada:
@@ -85,6 +88,8 @@ class Command(BaseCommand):
         for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']:
             if umbral['key'] not in partida.umbrales:
                 self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
+        if partida.puerto is None:
+            self.stdout.write(f'  {"puerto":<20} sin terminar')
         for anillo, tramo in partida.tramos.items():
             if partida.cada is None:
                 decisiones = f'sin decisiones, {tramo.sin_decisiones / 3600:.2f} h seguidas'
@@ -142,6 +147,11 @@ class Command(BaseCommand):
                 dias = {k: cifras[k] / 24 for k in ('mediana', 'minimo', 'maximo')}
                 self._fila(
                     f'{self._umbral(clave)}, día', {**cifras, **dias}, resumen['partidas'])
+        puerto = resumen['puerto']
+        self._fila('puerto', puerto, resumen['partidas'])
+        if puerto['partidas']:
+            dias = {k: puerto[k] / 24 for k in ('mediana', 'minimo', 'maximo')}
+            self._fila('puerto, día', {**puerto, **dias}, resumen['partidas'])
         for anillo, cifras in resumen['anillos'].items():
             self._fila(f'anillo {anillo}', cifras, resumen['partidas'])
         for clave, cifras in resumen['chasis'].items():

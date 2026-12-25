@@ -9,6 +9,7 @@ from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
 from . import simulador, terrain
+from .motor import planeta
 
 
 class SimuladorTests(SimpleTestCase):
@@ -137,7 +138,7 @@ class SesionesTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
-             'reservas', 'sesiones', 'reconocer', 'poblacion', 'tramos'})
+             'reservas', 'sesiones', 'reconocer', 'poblacion', 'tramos', 'puerto'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['tramos']['2']),
@@ -316,6 +317,88 @@ class InvernaderoTests(SimpleTestCase):
         self.assertEqual(len(self.invernaderos(partida)), 1)
 
 
+class PuertoTests(SimpleTestCase):
+
+    def preparada(self, plantas):
+        """Una colonia con luz, renta y sitio, con el umbral de las primeras plantas o sin él."""
+        partida = simulador.Partida(semilla=1, radio=6, cada=8)
+        celdas = [(x, y) for x in range(-3, 4) for y in range(-3, 4)
+                  if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)]
+        for celda in celdas:
+            partida._anexionar(*celda)
+        libres = [p for p in partida.libres() if partida.yacimiento(p) is None]
+        for parcela, clave, nivel in zip(libres, ('solar', 'banco', 'piezas'), (5, 1, 1)):
+            parcela.blueprint, parcela.level = partida.planos[clave], nivel
+        if plantas:
+            minimos = planeta.todos_los_umbrales()['primeras_plantas']['minimos']
+            for parametro, valor in minimos.items():
+                setattr(partida.planeta, parametro, Decimal(valor))
+        partida.cartera.money = Decimal('100000')
+        partida._cambio()
+        return partida
+
+    def puertos(self, partida):
+        return [p for p in partida.parcelas.values() if p.blueprint_id == simulador.PUERTO]
+
+    def jugar(self, partida, sesiones=30):
+        """Comprar cada ocho horas, sin conquistar ni terraformar: solo el Puerto."""
+        for _ in range(sesiones):
+            partida.cartera.money = Decimal('100000')
+            while partida._puerto():
+                pass
+            partida._correr_hasta(partida.now + timedelta(hours=8))
+
+    def test_con_las_primeras_plantas_lo_termina_y_apunta_su_hora(self):
+        partida = self.preparada(plantas=True)
+
+        self.jugar(partida)
+
+        (puerto,) = self.puertos(partida)
+        self.assertEqual(puerto.level, 1)
+        # Antes hay que juntar las reservas: perforadoras y, como no caben, una nave de acopio.
+        claves = [p.blueprint_id for p in partida.parcelas.values()]
+        self.assertEqual(claves.count(simulador.PERFORADORA), len(simulador.reservas.CLASES))
+        self.assertEqual(claves.count(simulador.ACOPIO), 1)
+        self.assertGreater(partida.resultado.puerto, 8 * 3600)
+        self.assertLessEqual(partida.resultado.puerto, partida._segundos())
+
+    def test_la_hora_es_la_de_terminar_la_obra_y_no_la_de_empezarla(self):
+        partida = self.preparada(plantas=True)
+        coste = partida.planos[simulador.PUERTO].cost_at(0)
+        for clase in simulador.reservas.CLASES:
+            setattr(partida.planeta, clase, Decimal(coste[clase]))
+
+        self.assertTrue(partida._puerto())
+        (puerto,) = self.puertos(partida)
+        termina = int((puerto.ready_at - simulador.INICIO).total_seconds())
+        self.assertIsNone(partida.resultado.puerto)
+        partida._correr_hasta(partida.now + timedelta(days=2))
+
+        self.assertEqual(partida.resultado.puerto, termina)
+
+    def test_sin_las_primeras_plantas_no_lo_construye(self):
+        partida = self.preparada(plantas=False)
+
+        self.jugar(partida)
+
+        self.assertEqual(self.puertos(partida), [])
+        self.assertIsNone(partida.resultado.puerto)
+
+    def test_el_resumen_solo_cuenta_las_partidas_que_lo_terminan(self):
+        con = simulador.Resultado(1, 3, puerto=7200, completada=True)
+        sin = simulador.Resultado(2, 3, completada=True)
+
+        self.assertEqual(
+            simulador.resumir([con, sin])['puerto'],
+            {'partidas': 1, 'mediana': 2, 'minimo': 2, 'maximo': 2})
+
+    def test_la_salida_de_texto_dice_el_puerto(self):
+        for opciones in ({}, {'partidas': 2}):
+            salida = StringIO()
+            call_command('simular', radio=1, stdout=salida, **opciones)
+            self.assertIn('puerto', salida.getvalue())
+
+
 class TramosTests(SimpleTestCase):
 
     def anillo(self, numero):
@@ -397,7 +480,7 @@ class ResumenTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
-             'atascadas', 'reservas', 'reconocer', 'poblacion', 'tramos'})
+             'atascadas', 'reservas', 'reconocer', 'poblacion', 'tramos', 'puerto'})
         self.assertEqual(list(resumen['tramos']), ['1', '2', '3'])
         self.assertEqual(
             set(resumen['tramos']['2']),
