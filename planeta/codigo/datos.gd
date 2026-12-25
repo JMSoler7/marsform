@@ -36,18 +36,30 @@ func _pedir_a_la_api() -> void:
 ## Pide al servidor que el autómata reconozca una celda a pie. Devuelve `{"segundos": …}`, lo que
 ## va a tardar, o `{"error": …}` con el porqué de que no.
 func reconocer(celda: Vector2i, automata: int) -> Dictionary:
+	return await _ordenar("reconocer", celda, automata, "segundos", "reconocer la celda")
+
+
+## Pide al servidor que el autómata ayude en la obra de una celda. Devuelve `{"quitado": …}`, el
+## tanto por ciento del trabajo que quedaba que se ha quitado, o `{"error": …}`.
+func ayudar(celda: Vector2i, automata: int) -> Dictionary:
+	return await _ordenar("ayudar", celda, automata, "quitado", "ayudar en la obra")
+
+
+## Una de las órdenes al autómata: `esperado` es la clave que trae la respuesta si ha ido bien.
+func _ordenar(
+		orden: String, celda: Vector2i, automata: int, esperado: String, que: String) -> Dictionary:
 	if not OS.has_feature("web"):
 		return {"error": "Fuera del navegador no hay servidor al que pedirlo."}
 	var respuesta: Array = await _con_sesion(
-		"/api/marsform/planeta/reconocer/", HTTPClient.METHOD_POST,
+		"/api/marsform/planeta/%s/" % orden, HTTPClient.METHOD_POST,
 		JSON.stringify({"x": celda.x, "y": celda.y, "automata": automata}))
 	var codigo: int = respuesta[0]
 	if codigo == 401:
 		return {"error": SIN_SESION}
 	var datos: Variant = JSON.parse_string(respuesta[1])
-	if datos is Dictionary and (datos.has("segundos") or datos.has("error")):
+	if datos is Dictionary and (datos.has(esperado) or datos.has("error")):
 		return datos
-	return {"error": "No se ha podido reconocer la celda (error %d)." % codigo}
+	return {"error": "No se ha podido %s (error %d)." % [que, codigo]}
 
 
 ## Una petición con el token guardado, refrescándolo una vez si ha caducado. 401 si no hay sesión.

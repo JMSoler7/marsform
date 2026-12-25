@@ -95,6 +95,9 @@ NOT_ADJACENT = (
     'conquistar terreno pegado a lo que ya tienes (las diagonales cuentan).'
 )
 NO_OPERATION = 'Aquí no hay ninguna obra de conquista'
+HELP_NOT_ON_SITE = 'Este autómata no está en esa obra'
+ALREADY_HELPED = 'En esta obra ya has ayudado: solo se puede una vez'
+HELP_BLOCKED = 'La obra está parada: trae la máquina que falta antes de ayudar'
 TOO_MANY_FRONTS = ('Ya tienes {n} obras abiertas, que son todas las que la brigada puede atender. '
                    'Termina una o abandónala.')
 # Lo que se contesta a quien intenta abrir una obra sin poder poner **una máquina de cada oficio
@@ -1335,6 +1338,38 @@ def scout_on_foot(request):
         player=player, parcel=_cell(player, x, y), soldier=result.maquina,
         started_at=now, ready_at=result.vuelve_en)
     return Response({'segundos': settings.GAME_SCOUT_FOOT_SECONDS}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def help_on_foot(request):
+    """Ayudar en una obra con el autómata conectado desde el 3D. Ver `motor.obra.ayudar`."""
+    x, y, error = _target_coords(request)
+    if error:
+        return Response({'error': error}, status=400)
+    try:
+        automata = int(request.data.get('automata'))
+    except (TypeError, ValueError):
+        return Response({'error': 'Falta el autómata'}, status=400)
+
+    player = _player_for_update(request.user)
+    _tick(player)
+    operation = _operation_at(player, x, y)
+    if operation is None:
+        return Response({'error': NO_OPERATION}, status=400)
+    if not operation.units.filter(soldier_id=automata).exists():
+        return Response({'error': HELP_NOT_ON_SITE}, status=400)
+    if player.obras_de_conquista().filter(parcel=operation.parcel, ayudada=True).exists():
+        return Response({'error': ALREADY_HELPED}, status=400)
+
+    share = obra.ayudar(operation, operation.machines(), ajustes=settings)
+    if not share:
+        # Sin gastar la ayuda: con la llave que falta, todavía servirá.
+        return Response({'error': HELP_BLOCKED}, status=400)
+    operation.ayudada = True
+    operation.save(update_fields=['progress', 'setbacks', 'ayudada'])
+    return Response({'quitado': round(share * 100)})
 
 
 @api_view(['POST'])

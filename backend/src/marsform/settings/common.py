@@ -592,6 +592,10 @@ GAME_SCOUT_MAX_SECONDS = int(os.environ.get('GAME_SCOUT_MAX_SECONDS', str(4 * 36
 # A pie, con el autómata conectado desde el 3D: poco y siempre lo mismo. Provisional.
 GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)))
 
+# La parte del trabajo que queda que quita el autómata al ayudar en una obra, una vez por celda
+# (decisión #137).
+GAME_HELP_SHARE = Decimal(os.environ.get('GAME_HELP_SHARE', '0.2'))
+
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
 GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(30 * 60)))
 
