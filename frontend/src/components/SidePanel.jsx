@@ -188,8 +188,9 @@ export default function SidePanel({
         )}
         </div>
 
-      {/* Fuera del raíl: no abre una sección de la consola, sale de ella. */}
-      {onPlanet && !sheet && (
+      {/* Fuera del raíl: no abre una sección de la consola, sale de ella. En estrecho no está: en el
+          móvil del 3D no se ve nada. */}
+      {onPlanet && !narrow && (
         <button type="button" className="btn btn-block console-planet" onClick={onPlanet}>
           Bajar al planeta
         </button>
