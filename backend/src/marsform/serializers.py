@@ -12,7 +12,7 @@ from . import operations
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, Parcel, Planeta, Player, Resource)
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
     ahora, construccion, expedicion, niebla, obra, planeta, planos, poblacion, reparto, reservas,
     terraformacion, toma)
@@ -661,6 +661,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         'username': player.user.username,
         # Con varias colonias sin archivar, la web enseña la pantalla de elegir antes del juego.
         'por_elegir': Player.sin_archivar(player.user_id).count() > 1,
+        # La respuesta a «¿Tutorial?», que es de la cuenta. Vacío: todavía no se ha preguntado.
+        'tutorial': Cuenta.tutorial_de(player.user_id),
         'planeta': serialize_planet(world),
         'expedicion': serialize_expedition(player),
         'etapas': serialize_stages(player),

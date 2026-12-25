@@ -52,7 +52,7 @@ const DESCRIPTIONS = {
   money: 'se guardan: pagan edificios y niveles, que a veces piden además reservas',
 }
 
-export default function HelpPanel({ config, player, onReset, onNews, busy }) {
+export default function HelpPanel({ config, player, onReset, onNews, onTutorial, busy }) {
   const origin = config?.origin
   const market = config?.market
   const growth = Math.round((Number(config?.defence?.growth ?? 1) - 1) * 100)
@@ -62,6 +62,13 @@ export default function HelpPanel({ config, player, onReset, onNews, busy }) {
 
   return (
     <>
+      {onTutorial && (
+        <button type="button" className="btn btn-block" onClick={onTutorial} disabled={busy}
+          style={{ marginBottom: 18 }}>
+          Volver a ver el tutorial
+        </button>
+      )}
+
       <Section title="Controles">
         {window.matchMedia('(pointer: coarse)').matches ? (
           <p className="note">

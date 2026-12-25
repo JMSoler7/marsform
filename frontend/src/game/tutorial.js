@@ -27,7 +27,8 @@
  * El paso se **deduce de la partida**, como todo en este juego: cuántas celdas tienes, qué has
  * construido, si hay obra abierta y con qué máquinas. No hay un contador que pueda quedarse a
  * medias, así que cerrar el juego y volver mañana deja el tour donde estaba porque *la partida* está
- * donde estaba. En `localStorage` solo van los dos avisos que se leen y el «no me lo enseñes más».
+ * donde estaba. En `localStorage` solo van los dos avisos que se leen. Si se enseña o no lo dice la
+ * cuenta, en el servidor (`player.tutorial`): se pregunta una vez.
  *
  * ### Las tres lecciones de las versiones anteriores
  *
@@ -82,6 +83,26 @@ export const CHAIN = [
   { key: 'piezas', name: 'fábrica de piezas', article: 'una',
     why: 'tu Trípode se mantiene con piezas, y sin ellas no puede subir de serie' },
 ]
+
+/*
+ * **El repaso**, para «Volver a ver el tutorial» en una colonia que ya ha pasado la apertura: ahí no
+ * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
+ */
+const REVIEW = [
+  ['Conquistar', 'Pulsa una celda junto a tu muralla y abre la obra.'],
+  ['La brigada', 'Manda máquinas: sin ellas la obra no avanza.'],
+  ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
+  ['Cobrar', 'Pulsa el banco para pasar sus monedas a tu cartera.'],
+  ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
+  ['El mapa', 'Cada taller que desentierras abre otro anillo.'],
+]
+
+/** La tarjeta `index` del repaso, o `null` si ya no quedan. `ack` es la siguiente. */
+export function reviewStep(index) {
+  if (index == null || index >= REVIEW.length) return null
+  const [title, text] = REVIEW[index]
+  return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
+}
 
 /** Cuántos objetivos tiene el tour: cuatro celdas, cuatro edificios, cobrar, subir y salir. */
 export function total() {

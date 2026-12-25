@@ -58,6 +58,8 @@ urlpatterns = [
     path('parcels/collect/', views.collect_parcel, name='collect'),
     path('parcels/collect-all/', views.collect_all, name='collect-all'),
     path('origin/claim/', views.claim_stipend, name='claim-stipend'),
+    # La respuesta a «¿Tutorial?», guardada en la cuenta. Ver `models.Cuenta`.
+    path('player/tutorial/', views.set_tutorial, name='tutorial'),
     # Borra la partida y vuelve a aterrizar. POST, nunca GET: nada que borre una partida puede
     # viajar en un enlace.
     path('player/reset/', views.reset_game, name='reset-game'),

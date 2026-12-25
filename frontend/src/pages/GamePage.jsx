@@ -20,6 +20,7 @@ import { useNarrow } from '../hooks/useNarrow'
 import { usePointedCard } from '../hooks/usePointedCard'
 import { groupOf } from '../game/catalogue'
 import Coach from '../components/Coach'
+import TutorialQuestion from '../components/TutorialQuestion'
 import { formatAmount, resourceMeta } from '../game/resources'
 import {
   CELL, cellAction, claimsOnClick, collectsOnClick, harvestsOnClick, opensCatalogue, opensDetail,
@@ -35,7 +36,7 @@ import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
-  TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, suggestedCell, tutorialStep,
+  TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
 
 const MAP_RADIUS = 30
@@ -320,12 +321,19 @@ export default function GamePage() {
    * El paso se deduce de la partida —ver `game/tutorial.js`— así que aquí no hay máquina de estados
    * ni orden que mantener: lo único que se guarda es hasta qué aviso de los que solo explican ha
    * llegado el jugador, y eso vive en `localStorage` porque es de este navegador y de nadie más.
+   * Si se enseña o no es de la cuenta y lo dice el servidor (`player.tutorial`).
    *
    * El paso se recalcula en cada render y eso está bien: es una comparación de cuatro campos, y a
    * cambio el tutorial reacciona **en el mismo instante** en que el jugador hace la cosa, sin que
    * nadie tenga que acordarse de avisarle.
    */
-  const [taught, setTaught] = useState(() => acked())
+  // Un «terminado» guardado en el navegador no cuenta: si el tour se enseña, lo dice la cuenta.
+  const [taught, setTaught] = useState(() => {
+    const read = acked()
+    return read < TUTORIAL_FINISHED ? read : 0
+  })
+  // La tarjeta del repaso que se está viendo, o `null`. Ver `reviewStep`.
+  const [review, setReview] = useState(null)
   /*
    * El tour necesita ver **la partida entera**, no la celda seleccionada: en qué eslabón de la
    * cadena va sale de las parcelas y de lo construido, y qué hay que pulsar ahora sale de la
@@ -336,7 +344,7 @@ export default function GamePage() {
   const spot = suggestedCell(parcels, player, config, (x, y) => (
     inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades,
       bugsResponded(player, config, x, y))))
-  const step = tutorialStep({
+  const tour = {
     player,
     config,
     parcels,
@@ -351,10 +359,38 @@ export default function GamePage() {
     seen: taught,
     narrow,
     dockOpen,
-  })
+  }
+  const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
-  const teach = (value) => { remember(value); setTaught(value) }
+  const saveTutorial = async (activo) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.post('/marsform/player/tutorial/', { activo })
+      syncPlayer(res.data.player)
+    } catch (e) {
+      setError(e.response?.data?.error || 'No se ha podido guardar el tutorial')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const teach = (value) => {
+    remember(value)
+    setTaught(value)
+    if (value >= TUTORIAL_FINISHED) saveTutorial(false)
+  }
+  const answerTutorial = (activo) => {
+    if (activo) teach(0)
+    saveTutorial(activo)
+  }
+  const replayTutorial = () => {
+    setSelected(null)
+    if (narrow) setDockOpen(false)
+    const live = tutorialStep({ ...tour, selected: null, parcel: null, seen: 0 })
+    if (!live || live.key === 'explore') setReview(0)
+    else answerTutorial(true)
+  }
   /*
    * Y en estrecho, **un paso que señala el mapa lo despeja**: la consola, la ventana de la celda y la
    * columna de situación lo tapan, y la máscara no deja cerrarlas a mano.
@@ -436,10 +472,8 @@ export default function GamePage() {
       // anunciar el primer hallazgo otra vez.
       knownChassis.current = null
       setDiscovery(null)
-      // Y el tutorial vuelve. Reiniciar es empezar de cero, y una colonia recién aterrizada
-      // necesita el tutorial otra vez incluso si la anterior ya lo había visto: es la misma razón
-      // por la que se olvida el parque de máquinas dos líneas arriba.
-      teach(0)
+      // El tutorial no vuelve: es de la cuenta, no de la partida. Está en la Ayuda.
+      setReview(null)
       setSection(SECTIONS.RESOURCES)
       setArmed(null)
       await loadMap()
@@ -1021,12 +1055,18 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={colonyReport.report ? null : step}
+        step={colonyReport.report ? null : reviewStep(review) ?? step}
         mapRect={hintRect}
-        onAck={teach}
-        // En disco se guarda `off`, pero en memoria tiene que ser un número: el paso compara con
-        // `>=`, y `'off'` no es mayor que nada. Solo `acked()` lo traduce, y eso es al recargar.
-        onDismiss={() => { remember('off'); setTaught(TUTORIAL_FINISHED) }}
+        onAck={review == null ? teach : setReview}
+        onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
+      />
+
+      <TutorialQuestion
+        ask={player?.tutorial === ''}
+        waiting={Boolean(discovery || colonyReport.report)}
+        busy={busy}
+        error={error}
+        onAnswer={answerTutorial}
       />
 
       {/* La bandeja de depuración, **fuera de la capa del HUD y por encima del tour**: saltarse el
@@ -1093,7 +1133,7 @@ export default function GamePage() {
           />
           {/* Qué se puede hacer ahora. Se quita cuando otra cosa necesita ese sitio: el tutorial,
               la cola de marcadas, el barrido y, en estrecho, la ficha y la consola. */}
-          {!step && marks.length === 0 && !proposal && !(narrow && (popup || dockOpen)) && (
+          {!step && !reviewStep(review) && marks.length === 0 && !proposal && !(narrow && (popup || dockOpen)) && (
             <FranjaAhora player={player} onGo={handleGoNow} beside={popup} />
           )}
         </div>
@@ -1158,6 +1198,7 @@ export default function GamePage() {
           onLogout={logout}
           onReset={handleReset}
           onNews={openNews}
+          onTutorial={replayTutorial}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
         />

@@ -54,6 +54,28 @@ def component_of(chassis):
     return None
 
 
+class Cuenta(models.Model):
+    """Lo que es de la **cuenta** y no de una partida: sobrevive a reiniciar y a borrar colonias."""
+
+    # Sin contestar es la cadena vacía. `si`: se está enseñando. `no`: rechazado, cerrado o ya visto.
+    TUTORIAL_SI = 'si'
+    TUTORIAL_NO = 'no'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cuenta')
+    tutorial = models.CharField(
+        max_length=2, blank=True, default='',
+        choices=[(TUTORIAL_SI, 'Enseñándose'), (TUTORIAL_NO, 'No se enseña')])
+
+    @classmethod
+    def tutorial_de(cls, user_id):
+        return cls.objects.filter(user_id=user_id).values_list('tutorial', flat=True).first() or ''
+
+    @classmethod
+    def poner_tutorial(cls, user_id, valor):
+        cls.objects.update_or_create(user_id=user_id, defaults={'tutorial': valor})
+
+
 class Player(models.Model):
     """Una **partida**: una colonia, con su cartera, su mapa y sus autómatas.
 

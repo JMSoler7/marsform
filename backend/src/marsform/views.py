@@ -22,7 +22,7 @@ from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .models import (
-    BuildingBlueprint, BuildingKind, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
+    BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
 from .motor import (apertura, construccion, expedicion, niebla, obra, parte, planeta, poblacion,
@@ -2813,6 +2813,24 @@ def skip_tutorial(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
+def set_tutorial(request):
+    """Guardar en la cuenta si se enseña el tutorial: `{"activo": true|false}`.
+
+    `true` es «Sí» y «Volver a ver»; `false` es «No», cerrarlo y terminarlo.
+    """
+    active = request.data.get('activo')
+    if not isinstance(active, bool):
+        return Response({'error': 'Falta «activo»: verdadero o falso'}, status=400)
+
+    player = _player_for_update(request.user)
+    Cuenta.poner_tutorial(request.user.pk, Cuenta.TUTORIAL_SI if active else Cuenta.TUTORIAL_NO)
+    _, parcels, soldiers = _tick(player)
+    return Response({'player': serialize_player(player, parcels, soldiers)})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
 def reset_game(request):
     """Empezar de nuevo: la colonia se borra y se vuelve a aterrizar.
 
@@ -2873,6 +2891,9 @@ def reset_game(request):
     player.save()
 
     bootstrap_colony(player)
+    # Quien empezó el tutorial ya lo ha visto: en la partida nueva no vuelve solo.
+    Cuenta.objects.filter(user=request.user, tutorial=Cuenta.TUTORIAL_SI).update(
+        tutorial=Cuenta.TUTORIAL_NO)
 
     return Response({'player': serialize_player(player)})
 
