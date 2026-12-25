@@ -433,7 +433,8 @@ def get_report(request):
     seconds = int((now - visit.tomada_en).total_seconds())
     report = parte.parte(
         visit.foto, _foto(player, active), segundos=seconds,
-        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, enterrados=terrain.buried_keys())
+        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, cuerpo=Planeta.de(player).cuerpo,
+        enterrados=terrain.buried_keys())
     if report is None:
         return Response({'parte': None})
 
@@ -445,14 +446,15 @@ def get_report(request):
          'subida': str(report['reservas'][clase['key']])}
         for clase in terrain.YACIMIENTOS['clases'] if clase['key'] in report['reservas']
     ]
+    rules = planeta.reglas(Planeta.de(player))
     report['planeta'] = [
         {'key': one['key'], 'name': one['name'], 'unidad': one['unidad'],
          'subida': str(report['planeta'][one['key']])}
-        for one in planeta.CATALOGO['parametros'] if one['key'] in report['planeta']
+        for one in rules['parametros'] if one['key'] in report['planeta']
     ]
     crossed = report.pop('umbrales')
     report['historia'] = serialize_story(
-        [umbral for umbral in planeta.CATALOGO['umbrales'] if umbral['key'] in crossed])
+        [umbral for umbral in rules['umbrales'] if umbral['key'] in crossed])
     report['segundos'] = seconds
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
@@ -1037,8 +1039,7 @@ def _construction_refused(rejected):
     if rejected.motivo == construccion.SIN_CAUDAL:
         message = _no_capacity(rejected.faltas)
     elif rejected.motivo == construccion.SIN_UMBRAL:
-        nombre = next(
-            u['name'] for u in planeta.CATALOGO['umbrales'] if u['key'] == rejected.umbral)
+        nombre = planeta.todos_los_umbrales()[rejected.umbral]['name']
         message = f'Necesita {nombre.lower()}'
     elif rejected.motivo == construccion.SIN_RESERVAS:
         message = _no_reserves(rejected.faltas)

@@ -199,7 +199,9 @@ class Planeta:
     y hasta cuándo está contado."""
 
     def __init__(self, avanzado_en):
-        self.__dict__.update(planeta.iniciales())
+        # El simulador juega solo en Marte.
+        self.cuerpo = planeta.MARTE
+        self.__dict__.update(planeta.iniciales(self.cuerpo))
         self.__dict__.update(dict.fromkeys(reservas.CLASES, ZERO))
         self.avanzado_en = avanzado_en
 
@@ -350,7 +352,7 @@ class Partida:
         if self._verdes is None:
             self._verdes = terraformacion.verdes(
                 {celda: p.level for celda, p in self.parcelas.items()},
-                planeta.tope_de_etapa(planeta.cruzados(self.planeta)))
+                planeta.tope_de_etapa(self.planeta))
         return self._verdes
 
     def activas(self):
@@ -598,7 +600,8 @@ class Partida:
 
     def _pendientes(self):
         """Los umbrales del planeta que todavía no se han cruzado."""
-        return [u for u in planeta.CATALOGO['umbrales'] if u['key'] not in self.resultado.umbrales]
+        return [u for u in planeta.reglas(self.planeta)['umbrales']
+                if u['key'] not in self.resultado.umbrales]
 
     def _terraformar(self):
         """Levantar o subir un edificio que terraforma. Devuelve si se ha empezado algo."""
@@ -1143,7 +1146,7 @@ def resumir(resultados):
             umbral['key']: _cifras(
                 [r.umbrales[umbral['key']] / 3600
                  for r in resultados if umbral['key'] in r.umbrales])
-            for umbral in planeta.CATALOGO['umbrales']
+            for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']
         },
         'anillos': {
             str(anillo): _cifras(

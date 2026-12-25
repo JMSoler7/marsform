@@ -68,7 +68,7 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: aporte_planeta solo admite '
                     f'{", ".join(planeta.PARAMETROS)}')
-            umbrales = [umbral['key'] for umbral in planeta.CATALOGO['umbrales']]
+            umbrales = list(planeta.todos_los_umbrales())
             if fila['pide_umbral'] not in ('', *umbrales):
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: pide_umbral solo admite {", ".join(umbrales)}')
@@ -118,9 +118,10 @@ def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
 
 
 def leer_historia(ruta=DIRECTORIO / 'historia.json'):
-    """El fragmento de cada umbral del planeta, `{key: {'titulo', 'texto'}}`. Uno por umbral."""
+    """El fragmento de cada umbral, `{key: {'titulo', 'texto'}}`. Uno por umbral de cualquier
+    cuerpo."""
     filas = comprobar_entradas(leer_json(ruta), {'key', 'titulo', 'texto'}, ruta.name)
-    umbrales = [umbral['key'] for umbral in planeta.CATALOGO['umbrales']]
+    umbrales = list(planeta.todos_los_umbrales())
     for fila in filas:
         donde = f'{ruta.name}, «{fila["key"]}»'
         if fila['key'] not in umbrales:

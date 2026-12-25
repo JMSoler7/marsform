@@ -21,11 +21,11 @@ VERDE = frozenset({(1, 0)})
 
 def con_umbral_verde():
     """El catálogo con un umbral de prueba que abre las celdas verdes solo con presión."""
-    catalogo = copy.deepcopy(planeta.CATALOGO)
-    catalogo['umbrales'].append({
+    cuerpos = copy.deepcopy(planeta.CUERPOS)
+    cuerpos[planeta.MARTE]['umbrales'].append({
         'key': 'prueba_verde', 'name': 'Prueba', 'minimos': {'presion': Decimal('30')},
         'tope_de_etapa': 4, 'efecto': {}})
-    return mock.patch.object(planeta, 'CATALOGO', catalogo)
+    return mock.patch.object(planeta, 'CUERPOS', cuerpos)
 
 
 def parcela(key, x=1, y=0, level=3):

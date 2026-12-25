@@ -422,7 +422,7 @@ def serialize_planet(world):
     reached = planeta.cruzados(world)
     pending = {
         umbral['key']: umbral['name']
-        for umbral in planeta.CATALOGO['umbrales'] if umbral not in reached
+        for umbral in planeta.reglas(world)['umbrales'] if umbral not in reached
     }
     unlocks = {}
     sources = {key: [] for key in planeta.PARAMETROS}
@@ -448,13 +448,13 @@ def serialize_planet(world):
                 'por_hora': str(per_hour[parametro['key']].quantize(Decimal('0.0001'))),
                 'la_suben': sources[parametro['key']],
             }
-            for parametro in planeta.CATALOGO['parametros']
+            for parametro in planeta.reglas(world)['parametros']
         ],
         'umbrales': [
             {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
         ],
         'historia': serialize_story(reached),
-        'tope_de_etapa': planeta.tope_de_etapa(reached),
+        'tope_de_etapa': planeta.tope_de_etapa(world),
         'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
         'metas': [
             {
@@ -470,7 +470,7 @@ def serialize_planet(world):
                 # Solo en el gran hito: al cruzarlo, las personas pueden salir de la muralla.
                 **({'sale_de_la_muralla': True} if umbral.get('sale_de_la_muralla') else {}),
             }
-            for umbral in planeta.CATALOGO['umbrales']
+            for umbral in planeta.reglas(world)['umbrales']
         ],
     }
 

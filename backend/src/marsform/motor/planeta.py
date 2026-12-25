@@ -1,10 +1,13 @@
 """El planeta: sus cuatro parámetros, lo que los sube y los umbrales que se cruzan.
 
-Las cifras (provisionales) están en `catalogo/planeta.json`. Ver `docs/diseno.md` §3.
+Las cifras (provisionales) están en `catalogo/planeta.json`, que es una lista de cuerpos: cada uno
+con sus valores de salida, su tope de etapa y sus umbrales. De momento solo está Marte. Ver
+`docs/diseno.md` §3 y §8.
 
 ### Qué tienen que tener los objetos
 
-* **El estado:** un atributo por parámetro (`Decimal`) y `avanzado_en`, hasta cuándo está contado.
+* **El estado:** un atributo por parámetro (`Decimal`), `cuerpo`, la `key` del cuerpo cuyas reglas
+  sigue, y `avanzado_en`, hasta cuándo está contado.
 * **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `blueprint_id` y `blueprint`.
 * **El plano:** lo que pide `economia.py`, más `aporte_planeta` y `output_growth`.
 
@@ -32,30 +35,63 @@ ZERO = Decimal('0')
 # La precisión con la que se guardan los valores.
 PASO = Decimal('0.0000000001')
 MICROSEGUNDOS_POR_HORA = Decimal(3_600_000_000)
+# Los parámetros que tiene todo cuerpo: cada uno es una columna de `models.Planeta`.
+PARAMETROS = ('temperatura', 'presion', 'oxigeno', 'agua')
+# El cuerpo en el que empieza toda partida.
+MARTE = 'marte'
 
 
 def leer(ruta=FICHERO):
-    """El catálogo del planeta, con las cifras ya en `Decimal`."""
-    datos = json.loads(Path(ruta).read_text(encoding='utf-8'))
-    for parametro in datos['parametros']:
-        parametro['inicial'] = Decimal(parametro['inicial'])
-    for umbral in datos['umbrales']:
-        umbral['minimos'] = {
-            key: Decimal(minimo) for key, minimo in umbral['minimos'].items()}
-        # Sin `tope_de_etapa`, el umbral no sube el tope de partida.
-        umbral.setdefault('tope_de_etapa', datos['tope_de_etapa'])
-        umbral['efecto'] = {
-            key: Decimal(valor) for key, valor in umbral.get('efecto', {}).items()}
-    return datos
+    """Los cuerpos del catálogo, `{key: cuerpo}`, con las cifras ya en `Decimal`.
+
+    Falla si hay dos cuerpos con la misma `key` o si uno no trae justo los `PARAMETROS`.
+    """
+    cuerpos = {}
+    for datos in json.loads(Path(ruta).read_text(encoding='utf-8')):
+        key = datos['key']
+        donde = f'{Path(ruta).name}, «{key}»'
+        if key in cuerpos:
+            raise ValueError(f'{donde}: la key está repetida')
+        claves = [parametro['key'] for parametro in datos['parametros']]
+        if sorted(claves) != sorted(PARAMETROS):
+            raise ValueError(
+                f'{donde}: tiene que tener una vez cada parámetro: {", ".join(PARAMETROS)}')
+        for parametro in datos['parametros']:
+            parametro['inicial'] = Decimal(parametro['inicial'])
+        for umbral in datos['umbrales']:
+            umbral['minimos'] = {
+                clave: Decimal(minimo) for clave, minimo in umbral['minimos'].items()}
+            # Sin `tope_de_etapa`, el umbral no sube el tope de partida.
+            umbral.setdefault('tope_de_etapa', datos['tope_de_etapa'])
+            umbral['efecto'] = {
+                clave: Decimal(valor) for clave, valor in umbral.get('efecto', {}).items()}
+        cuerpos[key] = datos
+    return cuerpos
 
 
-CATALOGO = leer()
-PARAMETROS = tuple(parametro['key'] for parametro in CATALOGO['parametros'])
+CUERPOS = leer()
 
 
-def iniciales():
-    """Los valores con los que empieza un planeta, por parámetro."""
-    return {parametro['key']: parametro['inicial'] for parametro in CATALOGO['parametros']}
+def reglas(estado):
+    """La entrada del catálogo del cuerpo en el que está este estado."""
+    return CUERPOS[estado.cuerpo]
+
+
+def todos_los_umbrales():
+    """Los umbrales de todos los cuerpos, `{key: umbral}`.
+
+    Una `key` que se repite en varios cuerpos es el mismo umbral; sale la primera.
+    """
+    umbrales = {}
+    for cuerpo in CUERPOS.values():
+        for umbral in cuerpo['umbrales']:
+            umbrales.setdefault(umbral['key'], umbral)
+    return umbrales
+
+
+def iniciales(cuerpo=MARTE):
+    """Los valores con los que empieza un planeta en este cuerpo, por parámetro."""
+    return {parametro['key']: parametro['inicial'] for parametro in CUERPOS[cuerpo]['parametros']}
 
 
 class Aporte(NamedTuple):
@@ -70,9 +106,9 @@ class Aporte(NamedTuple):
 
 
 def cruzados(estado):
-    """Los umbrales cuyos mínimos alcanza el estado, como entradas del catálogo."""
+    """Los umbrales de su cuerpo cuyos mínimos alcanza el estado, como entradas del catálogo."""
     return [
-        umbral for umbral in CATALOGO['umbrales']
+        umbral for umbral in reglas(estado)['umbrales']
         if all(getattr(estado, key) >= minimo for key, minimo in umbral['minimos'].items())
     ]
 
@@ -97,13 +133,14 @@ def segundos_de_obra(segundos, factor):
     return max(1, int((segundos * factor).to_integral_value(rounding=ROUND_HALF_UP)))
 
 
-def tope_de_etapa(umbrales):
-    """Hasta qué etapa pueden llegar las celdas con estos `umbrales` cruzados (`diseno.md` §3).
+def tope_de_etapa(estado):
+    """Hasta qué etapa pueden llegar las celdas en este estado (`diseno.md` §3).
 
-    Las entradas son las de `cruzados`. Manda el que más deje; sin ninguno, el de partida.
+    Manda el umbral cruzado que más deje; sin ninguno, el de partida de su cuerpo.
     """
     return max(
-        [CATALOGO['tope_de_etapa']] + [umbral['tope_de_etapa'] for umbral in umbrales])
+        [reglas(estado)['tope_de_etapa']]
+        + [umbral['tope_de_etapa'] for umbral in cruzados(estado)])
 
 
 def avanzar(estado, aportes, now):

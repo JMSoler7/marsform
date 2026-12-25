@@ -19,7 +19,7 @@ def foto(celdas=(), edificios=(), reservas=None, planeta=None):
 
 
 def comparar(antes, ahora, segundos=3600, **cambios):
-    return parte.parte(antes, ahora, segundos=segundos, minimo_segundos=1800, **cambios)
+    return parte.parte(antes, ahora, segundos=segundos, minimo_segundos=1800, cuerpo='marte', **cambios)
 
 
 class MotorTests(SimpleTestCase):
