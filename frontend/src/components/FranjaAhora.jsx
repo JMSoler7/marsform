@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
 
 /** Lo que dice cada opción: el verbo, y el detalle que en estrecho se calla. */
-function textOf(option) {
+export function textOf(option) {
   const more = option.cuantas > 1 ? ` y ${option.cuantas - 1} más` : ''
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`
   switch (option.tipo) {

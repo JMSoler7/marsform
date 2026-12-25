@@ -983,7 +983,12 @@ export default function GamePage() {
       <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
 
       {/* El parte de la colonia. Espera también al anuncio de chasis: una ventana cada vez. */}
-      <ColonyReport report={discovery ? null : colonyReport.report} onClose={colonyReport.close} />
+      <ColonyReport
+        report={discovery ? null : colonyReport.report}
+        options={player?.ahora?.opciones}
+        onClose={colonyReport.close}
+        onGo={handleGoNow}
+      />
 
       {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
       <WallNotice
@@ -994,9 +999,10 @@ export default function GamePage() {
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
           de la capa del HUD por lo mismo que el cartel de hallazgo — no es un panel, es una capa
-          que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia. */}
+          que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
+          que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={step}
+        step={colonyReport.report ? null : step}
         mapRect={hintRect}
         onAck={teach}
         // En disco se guarda `off`, pero en memoria tiene que ser un número: el paso compara con

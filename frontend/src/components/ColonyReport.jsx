@@ -4,6 +4,7 @@ import { useEscape } from '../hooks/useEscape'
 import { formatLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
 import { formatPlanet } from '../game/terraform'
+import { textOf } from './FranjaAhora'
 import { useNewsBusy } from './News'
 
 /**
@@ -51,30 +52,61 @@ export function useColonyReport(seconds) {
  *
  * Espera a que la ventana de «Mientras no estabas» esté cerrada, para no pisarse con ella. Recibe el
  * parte por props para que `mapcheck` lo monte sin servidor.
+ *
+ * Cada obra, celda y opción de `options` (las de la franja, `player.ahora.opciones`) es un botón:
+ * cierra el parte, que queda leído, y lleva a donde se hace (`onGo`).
  */
-export default function ColonyReport({ report, onClose }) {
+export default function ColonyReport({ report, options, onClose, onGo }) {
   const waiting = useNewsBusy()
   if (!report || waiting) return null
-  return <ReportCard report={report} onClose={onClose} />
+  return <ReportCard report={report} options={options} onClose={onClose} onGo={onGo} />
 }
 
-function Section({ title, lines }) {
-  if (lines.length === 0) return null
+function Section({ title, lines = [], children }) {
+  if (lines.length === 0 && !children) return null
   return (
     <li>
       <span className="stencil">{title}</span>
       {lines.map((line) => <p key={line} className="note">{line}</p>)}
+      {children}
     </li>
   )
 }
 
-function ReportCard({ report, onClose }) {
+function ReportCard({ report, options = [], onClose, onGo }) {
   const button = useRef(null)
   useEscape(onClose)
   useEffect(() => { button.current.focus() }, [])
 
   const idle = report.cuadrillas_libres
   const full = report.llenos.map((name) => `Almacén de ${name.toLowerCase()} lleno: ya no entra más.`)
+  const pending = [
+    ...full,
+    ...(idle > 0
+      ? [idle === 1 ? '1 cuadrilla de obra parada.' : `${idle} cuadrillas de obra paradas.`]
+      : []),
+  ]
+  const choices = options.slice(0, 3)
+
+  const go = (target) => {
+    onClose()
+    onGo?.(target)
+  }
+  /** Los botones de las celdas y las obras, en fila. */
+  const places = (list, label) => list.length > 0 && (
+    <div className="parte-celdas">
+      {list.map((one) => (
+        <button
+          key={`${one.x},${one.y},${one.nivel ?? ''}`}
+          type="button"
+          className="franja-item parte-ir"
+          onClick={() => go({ x: one.x, y: one.y })}
+        >
+          {label(one)} ›
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <div className="notice-scrim" role="presentation">
@@ -89,17 +121,12 @@ function ReportCard({ report, onClose }) {
               <p className="note">{story.texto}</p>
             </li>
           ))}
-          <Section
-            title="Obras terminadas"
-            lines={report.obras.map(
-              (work) => `${work.nombre} (${work.x}, ${work.y}), nivel ${work.nivel}`)}
-          />
-          <Section
-            title={`Celdas conquistadas: ${report.celdas.length}`}
-            lines={report.celdas.length > 0
-              ? [report.celdas.map((cell) => `(${cell.x}, ${cell.y})`).join(' · ')]
-              : []}
-          />
+          <Section title="Obras terminadas">
+            {places(report.obras, (work) => `${work.nombre} (${work.x}, ${work.y}), nivel ${work.nivel}`)}
+          </Section>
+          <Section title={`Celdas conquistadas: ${report.celdas.length}`}>
+            {places(report.celdas, (cell) => `(${cell.x}, ${cell.y})`)}
+          </Section>
           <Section
             title="Reservas"
             lines={report.reservas.map(
@@ -110,15 +137,26 @@ function ReportCard({ report, onClose }) {
             lines={report.planeta.map(
               (one) => `+${formatPlanet(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
           />
-          <Section
-            title="Por decidir"
-            lines={[
-              ...full,
-              ...(idle > 0
-                ? [idle === 1 ? '1 cuadrilla de obra parada.' : `${idle} cuadrillas de obra paradas.`]
-                : []),
-            ]}
-          />
+          <Section title="Por decidir" lines={pending}>
+            {choices.length > 0 && (
+              <div className="parte-opciones">
+                {choices.map((option) => {
+                  const [verb, detail] = textOf(option)
+                  return (
+                    <button
+                      key={option.tipo}
+                      type="button"
+                      className={`franja-item parte-ir${option.tipo === 'almacen' ? ' is-full' : ''}`}
+                      onClick={() => go(option)}
+                    >
+                      <b>{verb}</b>
+                      <span className="franja-detail">· {detail} ›</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </Section>
         </ul>
 
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>
