@@ -606,16 +606,6 @@ GAME_CHEST_LOOT = Decimal(os.environ.get('GAME_CHEST_LOOT', '2'))
 GAME_CHEST_TIER_RING = int(os.environ.get('GAME_CHEST_TIER_RING', '4'))
 GAME_CHEST_TIER_CAP = int(os.environ.get('GAME_CHEST_TIER_CAP', '6'))
 
-# ── las ranuras de partida ───────────────────────────────────────────────────
-#
-# Cuántas colonias puede tener una cuenta a la vez. Tres, y el número no es arbitrario: son las que
-# caben en una pantalla de selección sin que haya que desplazarla, y son suficientes para lo que se
-# pedía — una partida en marcha, una para probar otra apertura, y una libre.
-#
-# Cada ranura es un planeta distinto: la semilla del mapa sale de la clave primaria de la partida
-# (`Player.map_seed`), así que dos ranuras de la misma cuenta no comparten ni los hallazgos.
-GAME_SLOTS = int(os.environ.get('GAME_SLOTS', '3'))
-
 # The origin is also the colony's economic bootstrap, because banks are the only
 # source of coins and they cost coins. Without these two the game can dead-end.
 #

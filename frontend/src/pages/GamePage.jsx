@@ -1147,7 +1147,6 @@ export default function GamePage() {
           colony={parcels}
           onLogout={logout}
           onReset={handleReset}
-          onGames={() => navigate('/partidas')}
           onNews={openNews}
           // El visor 3D es otra página, en el mismo origen: lee la partida activa con este mismo
           // token. Ver `planeta/codigo/datos.gd`.

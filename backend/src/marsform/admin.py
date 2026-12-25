@@ -5,7 +5,7 @@ from .models import BuildingBlueprint, Parcel, Player, Soldier, SoldierType
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ('user', 'money', 'stipend', 'xp', 'last_tick_at')
+    list_display = ('user', 'slot', 'archivada', 'money', 'stipend', 'xp', 'last_tick_at')
     search_fields = ('user__username',)
 
 

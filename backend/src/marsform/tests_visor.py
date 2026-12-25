@@ -39,7 +39,7 @@ class VisorTests(TestCase):
         self.client.defaults['HTTP_AUTHORIZATION'] = (
             f'Bearer {RefreshToken.for_user(user).access_token}')
         # Una partida recién creada, por el mismo camino que la crea el juego.
-        response = self.client.post('/api/marsform/games/select/', {'slot': 1})
+        response = self.client.get('/api/marsform/player/')
         self.assertEqual(response.status_code, 200, response.content)
         self.player = Player.objects.get(user=user)
 

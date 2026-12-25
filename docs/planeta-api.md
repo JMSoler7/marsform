@@ -15,8 +15,8 @@ caduca).
 Sin él contesta `401`. Solo admite `GET`.
 
 Devuelve **la partida que la cuenta está jugando**. Antes de contestar pone la colonia al día, como
-las demás lecturas: las obras vencidas salen ya terminadas. Una ranura sin aterrizar no tiene celdas
-conquistadas ni máquinas; aterrizar es cosa de la web (`/api/marsform/games/select/`).
+las demás lecturas: las obras vencidas salen ya terminadas. Una colonia sin aterrizar no tiene celdas
+conquistadas ni máquinas; aterrizar es cosa de la web (`/api/marsform/player/`).
 
 ## Quién la lee
 

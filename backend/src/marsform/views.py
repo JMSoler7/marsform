@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
@@ -86,7 +87,8 @@ MANY_CAP = 50
 TOO_MANY_CELLS = 'Demasiadas celdas de una vez: el tope son {n}'
 NO_SWEEP = ('No hay por dónde barrer desde ahí: hace falta una celda libre pegada a tu colonia y '
             'una máquina libre de lo que pida.')
-NO_SUCH_SLOT = 'Esa ranura de partida no existe'
+ARCHIVED_GAME = 'Esa partida está archivada: ya no se puede jugar'
+ONLY_GAME = 'Es tu única partida: para volver a empezar, usa «Empezar de nuevo»'
 NO_SUCH_GAME = 'En esa ranura no hay ninguna partida'
 NOT_ADJACENT = (
     'Esa celda no toca tu ciudad. La muralla encierra un solo recinto, así que solo puedes '
@@ -133,20 +135,22 @@ def _coords(request):
 def _active_player(user):
     """**La partida que esta cuenta está jugando.** El embudo por el que pasa todo.
 
-    Con tres ranuras por cuenta (ver `models.Player`), «el jugador» dejó de ser una fila y pasó a ser
-    una elección. Se resuelve **aquí y en un solo sitio**, y por eso las cincuenta vistas que hacen
-    `_player_for_update(request.user)` no han tenido que cambiar ni una línea: la pregunta que hacen
-    —dame mi colonia— sigue teniendo una respuesta.
+    La cuenta puede tener todavía varias colonias sin elegir (ver `models.Player`), así que «el
+    jugador» es una elección. Se resuelve **aquí y en un solo sitio**, y por eso las vistas que hacen
+    `_player_for_update(request.user)` no saben nada de eso: la pregunta que hacen —dame mi colonia—
+    sigue teniendo una respuesta. Las archivadas no cuentan.
 
-    Y es tolerante a propósito. Si no hay ninguna marcada —una cuenta vieja, una partida borrada— se
-    coge la de la ranura más baja y se marca; si no hay ninguna, se crea la 1. Un servidor que
-    contesta 400 «elige una partida» a cada petición es un servidor en el que un dato raro se
-    convierte en una pantalla vacía.
+    Y es tolerante a propósito. Si no hay ninguna marcada se coge la de la ranura más baja y se
+    marca; si no hay ninguna, se crea. Un servidor que contesta 400 «elige una partida» a cada
+    petición es un servidor en el que un dato raro se convierte en una pantalla vacía.
     """
-    player = (Player.objects.filter(user=user, active=True).order_by('slot').first()
-              or Player.objects.filter(user=user).order_by('slot').first())
+    games = Player.sin_archivar(user.pk)
+    player = games.filter(active=True).order_by('slot').first() or games.order_by('slot').first()
     if player is None:
-        return Player.objects.create(user=user, slot=1, active=True)
+        # Con archivadas y ninguna viva —solo se llega tocando la base de datos—, su número sigue
+        # ocupado: la nueva va detrás.
+        last = Player.objects.filter(user=user).aggregate(Max('slot'))['slot__max'] or 0
+        return Player.objects.create(user=user, slot=last + 1, active=True)
     if not player.active:
         Player.objects.filter(pk=player.pk).update(active=True)
         player.active = True
@@ -156,8 +160,12 @@ def _active_player(user):
 def _player_for_update(user):
     """Lock the player row: every action reads and writes balances, so two requests
     landing at once must not both spend or collect the same resources."""
-    player = _active_player(user)
-    return Player.objects.select_for_update().get(pk=player.pk)
+    while True:
+        pk = _active_player(user).pk
+        # Si mientras esperábamos el candado la han archivado, se vuelve a buscar.
+        player = Player.objects.select_for_update().filter(pk=pk, archivada=False).first()
+        if player is not None:
+            return player
 
 
 def _tick(player):
@@ -674,55 +682,60 @@ def get_stock(request):
     return Response({'buildings': rows})
 
 
+def _games_payload(user):
+    games = list(Player.sin_archivar(user.pk).order_by('slot'))
+    return {'slots': [serialize_game(game) for game in games]}
+
+
+def _locked_games(user):
+    """Todas las partidas de la cuenta, por ranura, con candado: elegir y borrar miran unas filas y
+    escriben otras, y dos peticiones a la vez podrían dejar la cuenta sin ninguna."""
+    return {game.slot: game for game in
+            Player.objects.select_for_update().filter(user=user).order_by('slot')}
+
+
+def _requested_game(request):
+    """La partida que nombra la petición, o la respuesta que la rechaza."""
+    try:
+        slot = int(request.data.get('slot'))
+    except (TypeError, ValueError):
+        return None, Response({'error': 'Falta la ranura'}, status=400)
+    player = _locked_games(request.user).get(slot)
+    if player is None:
+        return None, Response({'error': NO_SUCH_GAME}, status=404)
+    if player.archivada:
+        return None, Response({'error': ARCHIVED_GAME}, status=400)
+    return player, None
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def list_games(request):
-    """Las ranuras de partida de esta cuenta: las jugadas y las vacías.
-
-    Siempre las `GAME_SLOTS`, en orden, aunque no exista ninguna. La pantalla de selección tiene que
-    poder enseñar tres huecos: una lista que solo trae lo que hay no permite decir «aquí no hay nada
-    todavía», que es la mitad de lo que esa pantalla cuenta.
-    """
-    games = {player.slot: player for player in Player.objects.filter(user=request.user)}
-    return Response({
-        'slots': [
-            serialize_game(slot, games.get(slot))
-            for slot in range(1, settings.GAME_SLOTS + 1)
-        ],
-    })
+    """Las colonias de esta cuenta que aún se pueden jugar. Con más de una, hay que elegir."""
+    return Response(_games_payload(request.user))
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def select_game(request):
-    """Entrar en una ranura: la marca como la que se juega, y la **aterriza** si estaba vacía.
+    """**Elegir con qué colonia se sigue.** Las demás quedan archivadas, sin borrar nada.
 
-    Aterrizar aquí y no al registrarse es lo que hace que una ranura vacía sea de verdad vacía: no
-    hay una colonia esperando en la ranura 3 desde el día que se creó la cuenta, hay tres huecos y
-    una decisión. Reutiliza `bootstrap_colony`, que es el mismo aterrizaje del registro y del
-    reinicio — si el aterrizaje cambia algún día, cambia en los tres a la vez.
-
-    `active` se apaga en las demás en la misma transacción, porque «cuál estoy jugando» es una y solo
-    una: dos marcadas es un estado en el que `_active_player` tendría que elegir sin criterio.
+    No crea partidas: la de una cuenta nueva aterriza al registrarse.
     """
-    try:
-        slot = int(request.data.get('slot'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Falta la ranura'}, status=400)
-    if not 1 <= slot <= settings.GAME_SLOTS:
-        return Response({'error': NO_SUCH_SLOT}, status=400)
+    player, refusal = _requested_game(request)
+    if refusal:
+        return refusal
 
-    player, made = Player.objects.get_or_create(user=request.user, slot=slot)
-    if made or needs_bootstrap(player):
+    Player.sin_archivar(request.user.pk).exclude(pk=player.pk).update(archivada=True, active=False)
+    player.active = True
+    player.save(update_fields=['active'])
+    if needs_bootstrap(player):
         bootstrap_colony(player)
-    Player.objects.filter(user=request.user).exclude(pk=player.pk).update(active=False)
-    Player.objects.filter(pk=player.pk).update(active=True)
-    player.refresh_from_db()
 
     _tick(player)
     return Response({
-        'game': serialize_game(slot, player),
+        'game': serialize_game(player),
         'player': serialize_player(player),
     })
 
@@ -731,35 +744,24 @@ def select_game(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def delete_game(request):
-    """Borrar la colonia de una ranura y dejar el hueco libre.
+    """Borrar una de las colonias que están por elegir.
 
-    Es lo que hace que tres ranuras sean tres ranuras y no tres partidas para siempre. Borra la fila
-    de la partida; con ella caen sus autómatas y sus obras, y **el mapa se cura**: las
-    celdas que eran suyas pierden dueño y sus edificios se arrasan por el disparador
-    `raze_abandoned_colony`, que existía justo para esto.
+    La única que queda no se borra: para volver a empezar está `reset_game`. Borra la fila de la
+    partida; con ella caen sus autómatas y sus obras, y **el mapa se cura**: las celdas que eran
+    suyas pierden dueño y sus edificios se arrasan por el disparador `raze_abandoned_colony`.
 
-    Sin confirmación en el servidor, como el reinicio: la confirmación es del cliente y es de dos
-    pasos. Pero por eso mismo es POST y nunca GET — nada que borre una partida puede viajar en un
-    enlace.
+    Sin confirmación en el servidor, como el reinicio. Por eso es POST y nunca GET — nada que borre
+    una partida puede viajar en un enlace.
     """
-    try:
-        slot = int(request.data.get('slot'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Falta la ranura'}, status=400)
-    player = Player.objects.filter(user=request.user, slot=slot).first()
-    if player is None:
-        return Response({'error': NO_SUCH_GAME}, status=404)
+    player, refusal = _requested_game(request)
+    if refusal:
+        return refusal
+    if not Player.sin_archivar(request.user.pk).exclude(pk=player.pk).exists():
+        return Response({'error': ONLY_GAME}, status=400)
 
     Operation.objects.filter(player=player).delete()
     player.delete()
-
-    games = {other.slot: other for other in Player.objects.filter(user=request.user)}
-    return Response({
-        'slots': [
-            serialize_game(number, games.get(number))
-            for number in range(1, settings.GAME_SLOTS + 1)
-        ],
-    })
+    return Response(_games_payload(request.user))
 
 
 @api_view(['GET'])

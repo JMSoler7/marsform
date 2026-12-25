@@ -56,20 +56,15 @@ def component_of(chassis):
 class Player(models.Model):
     """Una **partida**: una colonia, con su cartera, su mapa y sus autómatas.
 
-    ### Tres por cuenta, y por qué
+    ### Una por cuenta, y las que sobran se archivan
 
-    Era una por cuenta —`OneToOneField`— y eso ataba dos cosas que no son la misma: quién eres y qué
-    estás jugando. La consecuencia práctica es que para probar una apertura distinta, o para dejar una
-    partida a medias y empezar otra, había que **borrar la que tenías**: el único botón que existía
-    era «reiniciar», que destruye. Y una colonia es una partida larga; borrarla para probar algo es
-    una decisión que nadie quiere tomar.
-
-    Así que la cuenta tiene **tres ranuras** y se elige al entrar. Cada ranura es una colonia entera
-    e independiente: su mapa (la semilla sale de la clave primaria, ver `map_seed`, así que dos
-    ranuras son dos planetas distintos), su cartera, sus hallazgos y sus obras.
+    La cuenta tiene **una sola partida** (`docs/diseno.md` §8). Antes tenía tres ranuras, y quien
+    llegó a tener varias colonias elige una vez con cuál sigue: las otras quedan `archivada`.
+    Archivar no borra nada —ni celdas, ni autómatas, ni planeta—, pero una partida archivada no se
+    puede seleccionar, avanzar ni borrar. Mientras no se elija, ninguna se archiva sola.
 
     `active` es **cuál se está jugando**, y es del servidor a propósito. La alternativa era una
-    cabecera en cada petición desde el cliente, y con eso la ranura pasaría a ser un argumento que
+    cabecera en cada petición desde el cliente, y con eso la partida pasaría a ser un argumento que
     cincuenta llamadas tienen que acordarse de mandar — el día que una se lo dejara, estaría jugando
     en la partida de al lado. Aquí solo hay un sitio donde se decide: `views.select_game`.
     """
@@ -78,6 +73,8 @@ class Player(models.Model):
     slot = models.IntegerField(default=1, help_text='La ranura de partida: 1, 2 o 3')
     active = models.BooleanField(
         default=True, help_text='Si es la partida que esta cuenta está jugando ahora')
+    archivada = models.BooleanField(
+        default=False, help_text='Guardada sin borrar nada; ya no se puede jugar')
     # **El único recurso que se guarda.** Energía, agua y comida tenían su columna aquí, como
     # existencias con las que se pagaba; ahora son caudal — se producen y se consumen a la vez — y
     # de ellas no hay nada que almacenar. Ver `throughput`.
@@ -128,14 +125,18 @@ class Player(models.Model):
         null=True, blank=True, help_text='Cuándo llega la nave que está de camino')
 
     class Meta:
-        # Una partida por ranura y cuenta. Es la única regla de las ranuras que tiene que ser
-        # imposible de romper: dos filas en la ranura 2 son dos colonias que se pelean por la misma
-        # pantalla, y ninguna de las dos se puede jugar.
+        # Una partida por ranura y cuenta: el número es como la API nombra cada colonia, así que
+        # dos filas con el mismo no se podrían distinguir al elegir.
         unique_together = ('user', 'slot')
         ordering = ('user_id', 'slot')
 
     def __str__(self):
         return f'{self.user.username} · partida {self.slot}'
+
+    @classmethod
+    def sin_archivar(cls, user_id):
+        """Las partidas de una cuenta que aún se pueden jugar."""
+        return cls.objects.filter(user_id=user_id, archivada=False)
 
     @property
     def wallet(self):

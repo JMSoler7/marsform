@@ -17,7 +17,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       await login(username, password)
-      navigate('/partidas')
+      navigate('/')
     } catch (e) {
       setError(e.response?.data?.detail ? 'Usuario o contraseña incorrectos' : 'No se pudo iniciar sesión')
     } finally {
