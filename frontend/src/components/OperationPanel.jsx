@@ -248,7 +248,7 @@ export default function OperationPanel({
 /**
  * Lo que cuesta la celda, antes de abrir nada.
  *
- * Tres cifras y el plan. Aquí no hay banda de dificultad —fácil, media, difícil— porque en una obra
+ * Tres filas y el plan. Aquí no hay banda de dificultad —fácil, media, difícil— porque en una obra
  * la dificultad **es tiempo**, y el tiempo lo dice el trabajo total contra la brigada que vayas a
  * mandar. Dos escalas para la misma pregunta obligan a traducir entre ellas.
  */
@@ -257,16 +257,32 @@ function Report({
 }) {
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
-  const defence = Number(briefing?.defence ?? 0)
   const softened = Number(briefing?.softened ?? 0) > 0
 
   return (
     <>
       <div className="card">
+        {/*
+          **Lo que tardarás con lo que tienes**, que es la cifra con la que se decide y por eso va la
+          primera. El suelo sale del mismo trabajo que «Con una de cada», repartido entre las plazas
+          libres. Ver `workFloor`.
+
+          Cuando falta un oficio no hay suelo que dar, y aquí se dice qué falta, que es la otra mitad
+          de la respuesta. Y si una batería ha ablandado la celda, se dice aquí: es lo que acorta.
+        */}
         <div className="stat">
-          <span className="stat-label">Aguanta</span>
-          <span className="stat-value">
-            {defence.toFixed(1)}
+          <span className="stat-label">Tardarás</span>
+          <span
+            className="stat-value"
+            style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
+            title="Lo que tardaría mandando todas las plazas libres que le sirven"
+          >
+            {floor.seconds == null
+              ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
+              : formatLeft(floor.seconds)}
+            {floor.seconds != null && floor.crew > 1 && (
+              <span className="stat-next">con {floor.crew} máquinas</span>
+            )}
             {softened && <span className="stat-next">ablandada</span>}
           </span>
         </div>
@@ -281,44 +297,20 @@ function Report({
           El trabajo, **en tiempo y no en máquina-segundos**. La unidad honesta era la otra —el
           trabajo no es tiempo hasta que se sabe cuántas máquinas van— pero «1.200
           máquina-segundos» no es una cifra con la que nadie decida nada. En tiempo de una máquina
-          de serie 1 de cada oficio sí: es el techo, y mandar dos de cada lo parte por la mitad.
+          de serie 1 de cada oficio sí: es el techo, sirve para comparar celdas entre sí, y mandar
+          dos de cada lo parte por la mitad.
         */}
         <div className="stat">
-          <span className="stat-label">Trabajo</span>
+          <span className="stat-label">Con una de cada</span>
           <span className="stat-value" title="Con una máquina de serie 1 de cada oficio que pide">
             {formatLeft(Number(work.total) / pace)}
-            <span className="stat-next">con una de cada</span>
-          </span>
-        </div>
-        {/*
-          **Y con todo lo que tienes**, que es la cifra con la que se decide de verdad.
-          
-          «Con una máquina» es el techo y sirve para comparar celdas entre sí, pero no contesta la
-          pregunta que uno se hace mirando una celda concreta: *¿cuánto tardo yo?*. El suelo sale del
-          mismo trabajo que «Trabajo», repartido entre las plazas libres. Ver `workFloor`.
-
-          Cuando falta un oficio no hay suelo que dar, y aquí se dice qué falta, que es la otra mitad
-          de la respuesta.
-        */}
-        <div className="stat">
-          <span className="stat-label">Con todo</span>
-          <span
-            className="stat-value"
-            style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
-            title="Lo que tardaría mandando todas las plazas libres que le sirven"
-          >
-            {floor.seconds == null
-              ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
-              : formatLeft(floor.seconds)}
-            {floor.seconds != null && floor.crew > 1 && (
-              <span className="stat-next">con {floor.crew} máquinas</span>
-            )}
           </span>
         </div>
 
         <PhasePlan
           phases={work.phases} setbacks={work.setbacks} owned={owned}
           here={new Set()} done={0} total={Number(work.total)} now={null} needs={work.needs}
+          planning busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
         />
       </div>
 
@@ -392,12 +384,18 @@ function Report({
  *    eso se ve antes de leer ningún número.
  * 3. **Lo que la celda exige**, con un candado. Rojo si no tienes ese chasis, ámbar si lo tienes y
  *    no está aquí, verde si está: los tres estados que hay, y cada uno lleva a algo distinto.
- * 4. **Dónde cae un contratiempo**, con un aviso en su fase. Apagado cuando ya ha pasado.
+ * 4. **Dónde cae un contratiempo**, con un aviso en su fase. Antes de abrir dice su nombre («puede
+ *    haber eclosión»), para no repetir la palabra del candado; en la obra, el oficio que lo cubre.
+ *    Apagado cuando ya ha pasado.
  *
  * Y es **la misma pieza antes y durante**: antes las barras están vacías y después se llenan. Eso
  * es lo que enseña las fases sin explicarlas — la primera obra las explica sola.
  */
-function PhasePlan({ phases, setbacks, owned, here, done, total, now, needs, times }) {
+function PhasePlan({
+  phases, setbacks, owned, here, done, total, now, needs, times,
+  // `planning` es la ficha de antes de abrir, y `busy` los oficios que tienes sin plaza libre.
+  planning = false, busy = new Set(),
+}) {
   const rows = phases ?? []
   if (rows.length === 0) return null
   const clocks = new Map((times ?? []).map((entry) => [entry.key, entry]))
@@ -432,7 +430,11 @@ function PhasePlan({ phases, setbacks, owned, here, done, total, now, needs, tim
                     role={role}
                     owned={owned}
                     here={here}
-                    settled={span > 0 && done >= to}
+                    // Con un `to` de verdad: las fases del informe no lo traen, y `0 >= 0` las
+                    // daba por cumplidas antes de abrir la obra.
+                    settled={to > 0 && done >= to}
+                    planning={planning}
+                    busy={busy.has(role)}
                   />
                 ))}
                 {mine.map((setback) => (
@@ -442,7 +444,9 @@ function PhasePlan({ phases, setbacks, owned, here, done, total, now, needs, tim
                     title={`${setback.name}: ${setback.note}`}
                   >
                     <Glyph name="warn" size={9} />
-                    {tradeName(setback.needs)}
+                    {planning
+                      ? `puede haber ${setback.name.toLowerCase()}`
+                      : tradeName(setback.needs)}
                   </span>
                 ))}
                 <PhaseClock entry={clocks.get(phase.key)} role={phase.role} />
@@ -513,10 +517,10 @@ function sweepSize(player, batch) {
  * El trabajo y las fases son los del informe del servidor (`briefing.work`), los mismos que se le
  * congelan a la obra al abrirla: ya llevan la prisa de la apertura y lo que acorte el planeta. No
  * sale de `cellHeat`, que ignora la prisa a propósito para pintar el mapa de calor, y con ella
- * fuera «Con todo» salía más lento que «Trabajo». El ritmo sí es el mismo, `colonyPace`.
+ * fuera «Tardarás» salía más lento que «Con una de cada». El ritmo sí es el mismo, `colonyPace`.
  *
- * Devuelve además **cuántas máquinas** entran en ese suelo, porque «12 min con todo» sin saber si
- * «todo» son dos o nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
+ * Devuelve además **cuántas máquinas** entran en ese suelo, porque «tardarás 12 min» sin saber si
+ * son con dos máquinas o con nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
  * `missing` dice cuáles.
  */
 function workFloor(work, player, config) {
@@ -542,7 +546,7 @@ function workFloor(work, player, config) {
  * Tres colores y ninguna frase, porque las tres respuestas llevan a tres acciones distintas:
  * buscar el chasis por el mapa, mandarlo a esta obra, o nada.
  */
-function Lock({ role, owned, here, settled = false }) {
+function Lock({ role, owned, here, settled = false, planning = false, busy = false }) {
   /*
    * **Una fase cumplida no pide nada.**
    *
@@ -556,7 +560,10 @@ function Lock({ role, owned, here, settled = false }) {
   const label = {
     settled: `${tradeChassis(role)}: su fase ya está hecha, y volvió a casa`,
     ok: `${tradeChassis(role)}: está en la obra`,
-    away: `${tradeChassis(role)}: lo tienes, pero no está aquí. Sin él esta fase no avanza`,
+    // Antes de abrir no hay nadie «aquí» y no es un problema: al abrir va sola una máquina.
+    away: !planning ? `${tradeChassis(role)}: lo tienes, pero no está aquí. Sin él esta fase no avanza`
+      : busy ? `${tradeChassis(role)}: ocupada, sin plazas libres`
+        : `${tradeChassis(role)}: en casa y disponible`,
     missing: `Pide un ${tradeChassis(role)} y no lo tienes: está enterrado por el mapa`,
   }[state]
   return (

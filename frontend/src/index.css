@@ -2280,6 +2280,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--paper-faint);
   border-color: transparent;
   padding-left: 0;
+  /* Si no cabe junto al candado, baja entera a la línea siguiente y no se parte por dentro. */
+  white-space: nowrap;
 }
 
 .phase-pip.is-done { opacity: 0.35; text-decoration: line-through; }
