@@ -1,3 +1,4 @@
+import { formatLeft } from '../game/clock'
 import { STAGE_NAMES, formatPlanet, timeToGoal } from '../game/terraform'
 
 /** El tanto por ciento que un umbral acorta las obras, o cero. */
@@ -51,6 +52,11 @@ export default function PlanetPanel({ planet, onShowSources }) {
             </div>
           ))}
         </dl>
+        {planet.tormenta && (
+          <p className="hud-planet-goal">
+            Tormenta de polvo: la temperatura sube a la mitad, quedan {formatLeft(planet.tormenta.segundos)}
+          </p>
+        )}
         <p className="hud-planet-goal">
           <span>Las celdas llegan hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
           <span>

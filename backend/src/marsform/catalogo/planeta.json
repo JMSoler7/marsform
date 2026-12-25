@@ -10,6 +10,7 @@
       {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
     ],
     "tope_de_etapa": 1,
+    "tormentas": {"cada_horas": 72, "duran_horas": 6, "temperatura": "0.5"},
     "umbrales": [
       {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}, "tope_de_etapa": 2},
       {"key": "aire_denso", "name": "Aire denso", "minimos": {"presion": "18"},
