@@ -44,6 +44,7 @@ es una en la niebla):
   "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
   "umbrales": [],
   "minimos": {"agua_liquida": {"presion": "6"}, "aire_denso": {"presion": "18"}},
+  "personas": 11,
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
     {"x": 0, "y": 0, "estado": "nucleo", "etapa": 1},
@@ -71,6 +72,7 @@ aplica **no viaja**: no llega como `null`.
 | `marte` | Los cuatro parámetros: `temperatura` (°C), `presion` (kPa), `oxigeno` (kPa) y `agua` (km³). Las unidades y los valores de salida están en `catalogo/planeta.json` |
 | `umbrales` | Las claves de los umbrales ya cruzados (`agua_liquida` y `aire_denso`) |
 | `minimos` | Lo que pide cada umbral, cruzado o no: por clave de umbral, el mínimo de cada parámetro |
+| `personas` | La población de la partida (la tripulación más los colonos), la misma cifra que ve la consola. Es un número, no una cadena. Con el umbral `aire_respirable` el visor dibuja ante el portón hasta 12 de ellas |
 | `celdas` | **Todas** las celdas del sector, por filas: primero `y`, dentro `x` |
 | `maquinas` | Una entrada por máquina |
 

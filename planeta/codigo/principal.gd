@@ -3,7 +3,7 @@ extends Node3D
 ##
 ## Argumentos, detrás de `--` y solo fuera del navegador:
 ##   --datos=ruta.json        la partida, como la contesta la API
-##   --vista=dentro|fuera|crater  desde dónde se mira (por defecto, dentro)
+##   --vista=dentro|fuera|porton|crater  desde dónde se mira (por defecto, dentro)
 ##   --parametros=presion:12,agua:8   los parámetros de Marte a la fuerza, para las capturas
 ##
 ## En el navegador, los parámetros se fuerzan igual con `/planeta/?parametros=presion:12,agua:8`.
@@ -61,6 +61,13 @@ func _levantar(partida: Dictionary) -> void:
 		# Ante el portón, mirando a la muralla.
 		var porton: Vector3 = mundo.centro(mundo.porton_celda) + Vector3(0, 0, Mundo.LADO / 2.0)
 		automata.colocar(porton.x + 14.0, porton.z + 30.0, 0.42, 0.02)
+	elif vista == "porton":
+		# Fuera, pegado a la muralla y mirando a lo largo de ella: una loma puede tapar `fuera`.
+		var porton: Vector3 = mundo.centro(mundo.porton_celda) + Vector3(0, 0, Mundo.LADO / 2.0)
+		var pie := porton + Vector3(9.5, 0, 5.0)
+		var ojos: float = mundo.altura(pie.x, pie.z) + Automata.OJOS
+		var bajada := atan2(mundo.altura(porton.x, porton.z + 2.0) + 1.0 - ojos, 10.0)
+		automata.colocar(pie.x, pie.z, atan2(9.5, 3.0), bajada)
 	else:
 		# Dentro, mirando hacia el Núcleo.
 		var salida: Vector3 = mundo.centro(mundo.celda_de_salida()) + Vector3(0.6, 0, 2.0)
