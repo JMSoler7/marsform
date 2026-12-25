@@ -35,6 +35,8 @@ urlpatterns = [
     path('stock/', views.get_stock, name='stock'),
     # Lo que lee el visor 3D, de solo lectura. Ver `docs/planeta-api.md`.
     path('planeta/', views.get_planet, name='planet'),
+    # Lo único que el visor cambia: reconocer a pie con el autómata conectado.
+    path('planeta/reconocer/', views.scout_on_foot, name='scout-on-foot'),
     # El cuello de botella de la brigada: qué oficio se come la obra y qué lo arregla. Ver
     # `views.get_brigade`.
     path('brigade/', views.get_brigade, name='brigade'),

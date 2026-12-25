@@ -7,6 +7,9 @@ extends Node3D
 ##   --parametros=presion:12,agua:8   los parámetros de Marte a la fuerza, para las capturas
 ##   --automata=3             conectarse a esa máquina: se empieza en su celda, y manda sobre `vista`
 ##
+## Conectado a un autómata, al llegar al borde de una celda en la niebla se puede reconocer a pie
+## (reconocer.gd). Al acabar se vuelve a leer la partida y se levanta el mundo otra vez.
+##
 ## En el navegador van en la dirección: `/planeta/?automata=3&parametros=presion:12,agua:8`.
 
 const Datos := preload("res://codigo/datos.gd")
@@ -14,11 +17,17 @@ const Mundo := preload("res://codigo/mundo.gd")
 const Automata := preload("res://codigo/automata.gd")
 const Formas := preload("res://codigo/formas.gd")
 const Clima := preload("res://codigo/clima.gd")
+const Reconocer := preload("res://codigo/reconocer.gd")
 
 var _aviso := Label.new()
 var _argumentos := {}
 var _forzados := Label.new()
 var _conectado := Label.new()
+var _datos := Datos.new()
+var _mundo: Mundo
+var _automata := Automata.new()
+## Solo si se está conectado a una máquina.
+var _reconocer: Reconocer
 
 
 func _ready() -> void:
@@ -28,11 +37,18 @@ func _ready() -> void:
 			_argumentos[partes[0]] = partes[1]
 	_interfaz()
 
-	var datos := Datos.new()
-	add_child(datos)
-	datos.leida.connect(_levantar)
-	datos.fallo.connect(func(mensaje: String) -> void: _aviso.text = mensaje)
-	datos.pedir(_argumentos.get("datos", ""))
+	add_child(_datos)
+	_datos.leida.connect(_levantar)
+	_datos.fallo.connect(_fallar)
+	_datos.pedir(_argumentos.get("datos", ""))
+
+
+## Con el mundo ya levantado, un fallo al volver a leer no tapa la pantalla.
+func _fallar(mensaje: String) -> void:
+	if _mundo == null:
+		_aviso.text = mensaje
+	elif _reconocer != null:
+		_reconocer.no_se_ha_leido(mensaje)
 
 
 func _levantar(partida: Dictionary) -> void:
@@ -43,19 +59,37 @@ func _levantar(partida: Dictionary) -> void:
 	var clima := Clima.new(partida)
 	clima.vestir($Entorno.environment)
 
+	# Si ya había un mundo, es que se ha vuelto a leer: se cambia y el autómata no se mueve.
+	var primera := _mundo == null
+	if not primera:
+		remove_child(_mundo)
+		_mundo.queue_free()
 	var mundo := Mundo.new()
 	mundo.clima = clima
 	add_child(mundo)
 	mundo.construir(partida)
+	_mundo = mundo
 
-	var automata := Automata.new()
+	var automata := _automata
 	automata.mundo = mundo
+	if not primera:
+		if _reconocer != null:
+			_reconocer.cargar(partida)
+		return
 	add_child(automata)
 
 	var maquina := _maquina_pedida(partida)
 	var vista: String = _argumentos.get("vista", "dentro")
 	if not maquina.is_empty():
 		_conectar(automata, mundo, maquina)
+		_reconocer = Reconocer.new()
+		_reconocer.automata = automata
+		_reconocer.maquina = int(maquina["automata"])
+		_reconocer.datos = _datos
+		add_child(_reconocer)
+		_reconocer.vencido.connect(
+			func() -> void: _datos.pedir(_argumentos.get("datos", "")))
+		_reconocer.cargar(partida)
 	elif vista == "crater" and not mundo.crateres.is_empty():
 		# En el labio de un cráter, mirando a la colonia por encima de él.
 		var crater: Dictionary = mundo.crater_a_la_vista()

@@ -241,6 +241,86 @@ class ExploradorApiTests(TestCase):
         self.assertFalse(Exploracion.objects.exists())
 
 
+@override_settings(GAME_NIEBLA=True, GAME_NIEBLA_VECINAS=0, GAME_SCOUT_FOOT_SECONDS=180)
+class ReconocerAPieTests(TestCase):
+
+    setUp = ApiTests.setUp
+    jugador = ExploradorApiTests.jugador
+    adelantar = ExploradorApiTests.adelantar
+
+    def automata(self):
+        return self.client.get(API + 'planeta/').json()['maquinas'][0]['automata']
+
+    def reconocer(self, x=0, y=2, automata=None):
+        return self.client.post(
+            API + 'planeta/reconocer/',
+            {'x': x, 'y': y, 'automata': automata or self.automata()},
+            content_type='application/json')
+
+    def celda(self, x=0, y=2):
+        datos = self.client.get(API + 'planeta/').json()
+        return next(c for c in datos['celdas'] if (c['x'], c['y']) == (x, y))
+
+    def test_dura_poco_y_ocupa_la_maquina_conectada(self):
+        automata = self.automata()
+        self.assertEqual(self.celda(), {'x': 0, 'y': 2, 'estado': 'niebla', 'reconocible': True})
+
+        response = self.reconocer(automata=automata)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json(), {'segundos': 180})
+        viaje = Exploracion.objects.get()
+        self.assertEqual(viaje.soldier_id, automata)
+        self.assertEqual(viaje.ready_at - viaje.started_at, timedelta(seconds=180))
+        explorando = self.celda()['explorando']
+        self.assertEqual(explorando['automata'], automata)
+        self.assertAlmostEqual(explorando['segundos'], 180, delta=5)
+        self.assertNotIn('reconocible', self.celda())
+
+    def test_al_acabar_la_celda_queda_reconocida(self):
+        self.reconocer()
+        self.adelantar(timedelta(seconds=170))
+        self.assertEqual(self.celda()['estado'], 'niebla')
+
+        self.adelantar(timedelta(seconds=11))
+
+        self.assertEqual(self.celda()['estado'], 'reconocida')
+
+    def test_no_reconoce_una_celda_lejana_ni_una_conocida(self):
+        for celda, motivo in (((6, 6), 'tocan'), ((0, 1), 'ya está reconocida')):
+            response = self.reconocer(*celda)
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertIn(motivo, response.json()['error'])
+        self.assertFalse(Exploracion.objects.exists())
+
+    def test_no_va_donde_ya_va_un_explorador(self):
+        self.client.post(API + 'parcels/scout/', {'x': 0, 'y': 2})
+
+        response = self.reconocer()
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Exploracion.objects.count(), 1)
+
+    def test_el_automata_sin_plaza_libre_no_va(self):
+        automata = self.automata()
+        plazas = next(
+            m['slots'] for m in self.jugador()['soldiers'] if m['id'] == automata)
+        for x in range(plazas):
+            self.assertEqual(self.reconocer(x - 1, 2, automata).status_code, 201)
+
+        response = self.reconocer(1, 0, automata)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('Este autómata', response.json()['error'])
+        self.assertEqual(Exploracion.objects.count(), plazas)
+
+    def test_solo_va_un_automata_de_la_colonia(self):
+        for automata in (999999, 'x'):
+            response = self.reconocer(automata=automata)
+            self.assertEqual(response.status_code, 400, response.content)
+        self.assertFalse(Exploracion.objects.exists())
+
+
 class MigracionTests(TransactionTestCase):
 
     def migrar(self, destino):

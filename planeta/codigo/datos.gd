@@ -17,30 +17,52 @@ func pedir(fichero: String) -> void:
 	if fichero != "":
 		_entregar(FileAccess.get_file_as_string(fichero))
 	elif OS.has_feature("web"):
-		_pedir_a_la_api(true)
+		_pedir_a_la_api()
 	else:
 		fallo.emit("Sin partida: fuera del navegador hace falta --datos=fichero.json")
 
 
-func _pedir_a_la_api(se_puede_refrescar: bool) -> void:
-	var token := _guardado(CLAVE_ACCESO)
-	if token == "":
-		fallo.emit(SIN_SESION)
-		return
-	var respuesta: Array = await _peticion(
-		"/api/marsform/planeta/", ["Authorization: Bearer " + token], HTTPClient.METHOD_GET, "")
+func _pedir_a_la_api() -> void:
+	var respuesta: Array = await _con_sesion("/api/marsform/planeta/", HTTPClient.METHOD_GET, "")
 	var codigo: int = respuesta[0]
 	if codigo == 200:
 		_entregar(respuesta[1])
-	elif codigo == 401 and se_puede_refrescar:
-		if await _refrescar():
-			_pedir_a_la_api(false)
-		else:
-			fallo.emit(SIN_SESION)
 	elif codigo == 401:
 		fallo.emit(SIN_SESION)
 	else:
 		fallo.emit("No se ha podido leer la partida (error %d)." % codigo)
+
+
+## Pide al servidor que el autómata reconozca una celda a pie. Devuelve `{"segundos": …}`, lo que
+## va a tardar, o `{"error": …}` con el porqué de que no.
+func reconocer(celda: Vector2i, automata: int) -> Dictionary:
+	if not OS.has_feature("web"):
+		return {"error": "Fuera del navegador no hay servidor al que pedirlo."}
+	var respuesta: Array = await _con_sesion(
+		"/api/marsform/planeta/reconocer/", HTTPClient.METHOD_POST,
+		JSON.stringify({"x": celda.x, "y": celda.y, "automata": automata}))
+	var codigo: int = respuesta[0]
+	if codigo == 401:
+		return {"error": SIN_SESION}
+	var datos: Variant = JSON.parse_string(respuesta[1])
+	if datos is Dictionary and (datos.has("segundos") or datos.has("error")):
+		return datos
+	return {"error": "No se ha podido reconocer la celda (error %d)." % codigo}
+
+
+## Una petición con el token guardado, refrescándolo una vez si ha caducado. 401 si no hay sesión.
+func _con_sesion(ruta: String, metodo: int, cuerpo: String) -> Array:
+	var respuesta: Array = [401, ""]
+	for intento in 2:
+		var token := _guardado(CLAVE_ACCESO)
+		if token == "":
+			break
+		respuesta = await _peticion(
+			ruta, ["Authorization: Bearer " + token, "Content-Type: application/json"],
+			metodo, cuerpo)
+		if respuesta[0] != 401 or intento > 0 or not await _refrescar():
+			break
+	return respuesta
 
 
 ## Un token de acceso nuevo, que queda guardado donde la consola lo busca.

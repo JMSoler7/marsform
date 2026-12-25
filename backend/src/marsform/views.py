@@ -111,6 +111,12 @@ SCOUT_REFUSED = {
     niebla.SIN_MAQUINAS: 'No tienes autómatas que mandar',
     niebla.SIN_PLAZA: 'No queda ninguna máquina libre: espera a que vuelva una',
 }
+# A pie va una máquina concreta, así que lo que falta es suyo.
+SCOUT_FOOT_REFUSED = {
+    **SCOUT_REFUSED,
+    niebla.SIN_MAQUINAS: 'No tienes ese autómata',
+    niebla.SIN_PLAZA: 'Este autómata no tiene ninguna plaza libre',
+}
 
 
 def is_origin(x, y):
@@ -1263,6 +1269,45 @@ def scout_parcel(request):
         player=player, parcel=Parcel.objects.get(game=player, x=x, y=y), soldier=result.maquina,
         started_at=now, ready_at=result.vuelve_en)
     return Response({'player': serialize_player(player, active)}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def scout_on_foot(request):
+    """Reconocer a pie con el autómata conectado desde el 3D. Ver `motor.niebla.reconocer_a_pie`.
+
+    Es una `Exploracion` como la de la consola, más corta, y se resuelve igual.
+    """
+    x, y, error = _target_coords(request)
+    if error:
+        return Response({'error': error}, status=400)
+    try:
+        automata = int(request.data.get('automata'))
+    except (TypeError, ValueError):
+        return Response({'error': 'Falta el autómata'}, status=400)
+
+    player = _player_for_update(request.user)
+    now, _, soldiers = _tick(player)
+    if not player.con_niebla:
+        return Response({'error': SCOUT_FOOT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
+
+    result = niebla.reconocer_a_pie(
+        x, y,
+        reconocidas=player.reconocidas(),
+        en_camino=set(player.exploraciones.filter(returned_at__isnull=True)
+                      .values_list('parcel__x', 'parcel__y')),
+        maquina=next((s for s in soldiers if s.pk == automata), None),
+        now=now,
+        ajustes=settings,
+    )
+    if isinstance(result, niebla.Rechazo):
+        return Response({'error': SCOUT_FOOT_REFUSED[result.motivo]}, status=400)
+
+    Exploracion.objects.create(
+        player=player, parcel=_cell(player, x, y), soldier=result.maquina,
+        started_at=now, ready_at=result.vuelve_en)
+    return Response({'segundos': settings.GAME_SCOUT_FOOT_SECONDS}, status=201)
 
 
 @api_view(['POST'])
