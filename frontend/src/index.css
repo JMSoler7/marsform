@@ -228,7 +228,9 @@ button:disabled {
   position: relative;
   height: 100%;
   display: flex;
-  overflow: hidden;
+  /* `clip` y no `hidden`: con `hidden`, enfocar algo de la consola plegada desplaza la pantalla
+     entera y en estrecho la celda a la que se acaba de ir queda descentrada. */
+  overflow: clip;
 }
 
 /* La capa del HUD no intercepta el ratón: el mapa está debajo y hay que poder arrastrarlo
@@ -1549,6 +1551,14 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 .news-list .note { margin-top: 3px; }
+
+/* Los botones del parte: las celdas en fila, las opciones a lo ancho. */
+.parte-celdas,
+.parte-opciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.parte-opciones { flex-direction: column; flex-wrap: nowrap; }
+/* Con las dos clases: `.franja-item` viene más abajo, y en estrecho la franja calla el detalle. */
+.franja-item.parte-ir { min-height: 40px; align-items: center; align-content: center; }
+.parte-ir .franja-detail { display: inline; }
 
 /* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
 .news-internal .news-name,

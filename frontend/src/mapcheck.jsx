@@ -1291,8 +1291,17 @@ function Harness() {
           onToggle={() => setDockOpen((open) => !open)}
         />
       </div>
-      <Coach step={lesson} mapRect={hintBox} onAck={() => {}} onDismiss={() => {}} />
-      <ColonyReport report={params.has('parte') ? REPORT : null} onClose={() => {}} />
+      <Coach
+        step={params.has('parte') ? null : lesson}
+        mapRect={hintBox}
+        onAck={() => {}}
+        onDismiss={() => {}}
+      />
+      <ColonyReport
+        report={params.has('parte') ? REPORT : null}
+        options={shown.ahora?.opciones}
+        onClose={() => {}}
+      />
     </div>
   )
 }
