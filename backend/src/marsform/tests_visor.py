@@ -90,7 +90,7 @@ class VisorTests(TestCase):
         for maquina in datos['maquinas']:
             self.assertEqual(
                 set(maquina),
-                {'automata', 'chasis', 'oficio', 'nivel', 'en', 'x', 'y', 'taller'})
+                {'automata', 'chasis', 'nombre', 'oficio', 'nivel', 'en', 'x', 'y', 'taller'})
             self.assertEqual(maquina['en'], 'taller')
 
     def test_las_personas_son_la_poblacion_de_la_partida(self):
@@ -158,3 +158,4 @@ class VisorTests(TestCase):
         fuera = [m for m in suyas if m['en'] == 'obra']
         self.assertEqual([(m['x'], m['y']) for m in fuera], [(10, 10)])
         self.assertEqual(fuera[0]['taller'], [taller.x, taller.y])
+        self.assertEqual(fuera[0]['nombre'], automata.soldier_type.name)

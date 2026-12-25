@@ -25,6 +25,14 @@ El visor de `planeta/`, que se exporta con `planeta/scripts/exporta.sh` y se sir
 mirarlo sin navegador, `manage.py volcar_planeta usuario partida.json` escribe esta misma respuesta en
 un fichero y `planeta/scripts/captura.sh` la pinta.
 
+## Conectarse a un autómata
+
+La consola abre `/planeta/?automata=<id>` con el botón «Conectarse» de cada autómata del parque (en el
+móvil no sale: desde el móvil no se ve el 3D). El visor empieza en la celda `x`, `y` de la máquina con
+ese `automata`, mirando a ella, con un rótulo con su `nombre` y si está en el taller o en una obra. Si
+el identificador se repite, elige la que está en obra. Sin el parámetro, o si no hay tal máquina,
+arranca como siempre. En `captura.sh` es `--automata=<id>`, y manda sobre `--vista`.
+
 ## Forzar los parámetros
 
 Para las capturas (y para asomarse a lo que viene), el visor admite
@@ -53,10 +61,10 @@ es una en la niebla):
     {"x": 7, "y": 7, "estado": "niebla"}
   ],
   "maquinas": [
-    {"automata": 1, "chasis": "raso", "oficio": "shooter", "nivel": 1,
-     "en": "taller", "x": 0, "y": 1, "taller": [0, 1]},
-    {"automata": 1, "chasis": "raso", "oficio": "shooter", "nivel": 1,
-     "en": "taller", "x": 0, "y": 1, "taller": [0, 1]}
+    {"automata": 1, "chasis": "raso", "nombre": "Trípode", "oficio": "shooter",
+     "nivel": 1, "en": "taller", "x": 0, "y": 1, "taller": [0, 1]},
+    {"automata": 1, "chasis": "raso", "nombre": "Trípode", "oficio": "shooter",
+     "nivel": 1, "en": "taller", "x": 0, "y": 1, "taller": [0, 1]}
   ]
 }
 ```
@@ -109,6 +117,7 @@ la web es decorativo. El visor genera el relieve por su cuenta.
 | --- | --- |
 | `automata` | Identificador del autómata. **Se repite**: un taller puede tener varias máquinas iguales, y salen una a una |
 | `chasis` | La clave del chasis (`raso`...) |
+| `nombre` | El nombre del chasis, como lo enseña la consola |
 | `oficio` | Su oficio, con la clave interna (`shooter`, `scout`...) |
 | `nivel` | El de su taller |
 | `en` | `taller` (en casa) u `obra` (en una obra de conquista) |
