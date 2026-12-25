@@ -1573,9 +1573,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   letter-spacing: 0.06em;
 }
 
-/* En la Ayuda: el historial entero, con su propio scroll para no empujar el resto. */
-.news-history { max-height: 320px; margin-bottom: 10px; }
-
 /* El aviso de versión nueva: arriba y en medio, por encima de la ventana de novedades. */
 .news-reload {
   position: fixed;
