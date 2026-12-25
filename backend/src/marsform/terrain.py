@@ -15,6 +15,7 @@ from functools import lru_cache
 from django.conf import settings
 
 from . import catalogo
+from .motor import planeta
 
 ZERO = Decimal('0')
 # Defence is reported to one decimal: enough to watch a chipped cell recovering, few
@@ -50,27 +51,37 @@ def cell_ring(x, y):
     return max(abs(x), abs(y))
 
 
-def in_world(x, y):
-    """Si esta celda existe.
+def world_radius(cuerpo=planeta.MARTE):
+    """El radio del sector de este cuerpo, en anillos.
 
-    El mapa es finito: un cuadrado de lado `2·GAME_WORLD_RADIUS + 1` centrado en el módulo de
-    aterrizaje. Fuera de ahí no hay celdas — no «hay celdas imposibles», no hay celdas — y esta
+    El de Marte lo manda `GAME_WORLD_RADIUS`; el de los demás, el `radio` de `catalogo/planeta.json`.
+    """
+    if cuerpo == planeta.MARTE:
+        return settings.GAME_WORLD_RADIUS
+    return planeta.CUERPOS[cuerpo]['radio']
+
+
+def in_world(x, y, cuerpo=planeta.MARTE):
+    """Si esta celda existe en este cuerpo.
+
+    El mapa es finito: un cuadrado de lado `2·radio + 1` centrado en el módulo de aterrizaje (ver
+    `world_radius`). Fuera de ahí no hay celdas — no «hay celdas imposibles», no hay celdas — y esta
     función es la única autoridad sobre eso. La API pregunta aquí antes de dejar asediar, mirar o
     construir, y el cliente tiene su gemela en `frontend/src/game/terrain.js`.
 
-    El radio sale de medir hasta dónde llega una colonia con todo al tope; ver el bloque del
-    sector en `settings/common.py`.
+    El radio de Marte sale de medir hasta dónde llega una colonia con todo al tope; ver el bloque
+    del sector en `settings/common.py`.
     """
-    return cell_ring(x, y) <= settings.GAME_WORLD_RADIUS
+    return cell_ring(x, y) <= world_radius(cuerpo)
 
 
-def world_cells():
-    """Cuántas celdas tiene el sector, contando la del módulo.
+def world_cells(cuerpo=planeta.MARTE):
+    """Cuántas celdas tiene el sector de este cuerpo, contando la del módulo.
 
     Es el denominador del progreso de la partida — «312 de 10.200» — y por tanto la razón por la
     que el mapa es finito: sin un total no hay porcentaje, y sin porcentaje no hay final.
     """
-    side = 2 * settings.GAME_WORLD_RADIUS + 1
+    side = 2 * world_radius(cuerpo) + 1
     return side * side
 
 

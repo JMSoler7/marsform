@@ -2,6 +2,7 @@
   {
     "key": "marte",
     "name": "Marte",
+    "radio": 20,
     "parametros": [
       {"key": "temperatura", "name": "Temperatura", "unidad": "°C", "inicial": "-60"},
       {"key": "presion", "name": "Presión", "unidad": "kPa", "inicial": "0.6"},
@@ -18,5 +19,18 @@
       {"key": "aire_respirable", "name": "Aire respirable",
        "minimos": {"oxigeno": "40", "presion": "90"}, "sale_de_la_muralla": true}
     ]
+  },
+  {
+    "key": "ceniza",
+    "name": "Ceniza",
+    "radio": 10,
+    "parametros": [
+      {"key": "temperatura", "name": "Temperatura", "unidad": "°C", "inicial": "-170"},
+      {"key": "presion", "name": "Presión", "unidad": "kPa", "inicial": "0"},
+      {"key": "oxigeno", "name": "Oxígeno", "unidad": "kPa", "inicial": "0"},
+      {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
+    ],
+    "tope_de_etapa": 1,
+    "umbrales": []
   }
 ]
