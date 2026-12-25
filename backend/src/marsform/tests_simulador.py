@@ -137,8 +137,11 @@ class SesionesTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
-             'reservas', 'sesiones', 'reconocer', 'poblacion'})
+             'reservas', 'sesiones', 'reconocer', 'poblacion', 'tramos'})
         self.assertEqual(resumen['cada_horas'], 2)
+        self.assertEqual(
+            set(resumen['tramos']['2']),
+            {'horas', 'horas_sin_tomar_celda', 'sesiones', 'sesiones_sin_decisiones'})
         self.assertEqual(
             set(resumen['sesiones']),
             {'numero', 'porcentaje_sin_decisiones', 'monedas_perdidas_silos',
@@ -313,6 +316,77 @@ class InvernaderoTests(SimpleTestCase):
         self.assertEqual(len(self.invernaderos(partida)), 1)
 
 
+class TramosTests(SimpleTestCase):
+
+    def anillo(self, numero):
+        return [(x, y) for x in range(-numero, numero + 1) for y in range(-numero, numero + 1)
+                if terrain.cell_ring(x, y) == numero]
+
+    def tomar(self, partida, celdas, horas):
+        """Tomar estas celdas una a una, cada `horas`."""
+        for celda in celdas:
+            if celda not in partida.parcelas:
+                partida.now += timedelta(hours=horas)
+                partida._anexionar(*celda)
+
+    def test_cada_tramo_va_desde_que_se_completa_el_anterior(self):
+        partida = simulador.Partida(semilla=1, radio=2)
+        self.tomar(partida, self.anillo(1), horas=1)
+        primero = partida.resultado.tramos[1]
+        self.assertEqual(primero.segundos, partida.resultado.anillos[1])
+        self.assertEqual(primero.sin_celda, 3600)
+
+        partida.now += timedelta(hours=5)
+        self.tomar(partida, self.anillo(2), horas=2)
+
+        segundo = partida.resultado.tramos[2]
+        self.assertEqual(
+            segundo.segundos, partida.resultado.anillos[2] - partida.resultado.anillos[1])
+        # La primera celda del segundo anillo cae a las 5 h de espera más las 2 h de siempre.
+        self.assertEqual(segundo.sin_celda, 7 * 3600)
+
+    def test_un_anillo_entero_antes_que_el_anterior_dura_cero(self):
+        partida = simulador.Partida(semilla=1, radio=2)
+        self.tomar(partida, self.anillo(2), horas=1)
+        self.assertEqual(partida.resultado.tramos, {})
+
+        self.tomar(partida, self.anillo(1), horas=1)
+
+        self.assertEqual(partida.resultado.tramos[1].segundos, partida.resultado.anillos[1])
+        self.assertEqual(partida.resultado.tramos[2].segundos, 0)
+
+    def test_conectado_el_silencio_no_pasa_de_su_tramo(self):
+        partida = simulador.simular(semilla=1, radio=4)
+        self.assertEqual(sorted(partida.tramos), [1, 2, 3])
+        self.assertEqual(
+            sum(t.segundos for t in partida.tramos.values()), partida.anillos[3])
+        for tramo in partida.tramos.values():
+            self.assertLessEqual(tramo.sin_celda, tramo.segundos)
+            self.assertLessEqual(tramo.sin_decisiones, tramo.segundos)
+            self.assertLessEqual(tramo.sin_decisiones, partida.tramo_sin_decisiones)
+            self.assertIsNone(tramo.sesiones)
+
+    def test_por_sesiones_se_cuentan_las_de_cada_tramo(self):
+        partida = simulador.simular(semilla=1, radio=4, cada=2)
+        self.assertEqual(sorted(partida.tramos), [1, 2, 3])
+        anterior = 0
+        for anillo, tramo in sorted(partida.tramos.items()):
+            fin = partida.anillos[anillo]
+            # Las sesiones son a las horas pares; la que coincide con el cierre es del siguiente.
+            dentro = sum(1 for s in range(0, fin + 1, 7200) if anterior <= s < fin)
+            self.assertIn(tramo.sesiones, (dentro, dentro + 1) if fin % 7200 == 0 else (dentro,))
+            self.assertLessEqual(tramo.sesiones_sin_decision, tramo.sesiones)
+            self.assertIsNone(tramo.sin_decisiones)
+            anterior = fin
+
+    def test_la_salida_de_texto_dice_los_tramos(self):
+        for cada in (None, 2.0):
+            for opciones, frase in (({}, 'tramo del anillo 2:'), ({'partidas': 2}, 'h sin tomar')):
+                salida = StringIO()
+                call_command('simular', radio=3, cada=cada, stdout=salida, **opciones)
+                self.assertIn(frase, salida.getvalue())
+
+
 class ResumenTests(SimpleTestCase):
 
     def test_la_forma_del_json(self):
@@ -323,7 +397,11 @@ class ResumenTests(SimpleTestCase):
         self.assertEqual(
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
-             'atascadas', 'reservas', 'reconocer', 'poblacion'})
+             'atascadas', 'reservas', 'reconocer', 'poblacion', 'tramos'})
+        self.assertEqual(list(resumen['tramos']), ['1', '2', '3'])
+        self.assertEqual(
+            set(resumen['tramos']['2']),
+            {'horas', 'horas_sin_tomar_celda', 'horas_sin_decisiones'})
         self.assertEqual(list(resumen['reservas']), ['24', '72', '168'])
         self.assertEqual(list(resumen['reservas']['24']), ['hielo', 'metales', 'minerales'])
         self.assertEqual((resumen['radio'], resumen['partidas']), (3, 3))

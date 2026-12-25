@@ -78,6 +78,17 @@ reglas del motor y no con lo que decide el jugador simulado: un almacén que nun
 es una decisión. Cancelar y acelerar no cuentan. Como las máquinas solo se liberan cuando el reloj
 da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` segundos tarde.
 
+### Anillo a anillo
+
+De los `ANILLOS_MEDIDOS` primeros anillos se apunta además su **tramo** (`Tramo`): desde que se
+completa el anterior (o desde el aterrizaje) hasta que se completa él. Los tramos van seguidos, sin
+huecos: lo que se tome de fuera mientras tanto cuenta como celda tomada, y si un anillo queda entero
+antes que el anterior, su tramo dura cero. De cada uno se apunta lo que dura, el rato más largo sin
+tomar ninguna celda y, según la política, el tramo más largo sin decisiones (recortado a los bordes
+del tramo) o las sesiones que caen dentro y cuántas no tenían nada que decidir. Una sesión que
+coincide con el paso en el que se cierra un tramo ya es del siguiente. Un anillo sin completar no
+tiene tramo.
+
 ### Lo que no se simula
 
 * **Las cocheras**: el jugador no las construye, así que las plazas son solo las del chasis.
@@ -122,6 +133,9 @@ ACOPIO = 'acopio'
 
 #: Cuántas celdas de la frontera reconocidas y sin obra quiere tener el jugador por delante.
 RECONOCIDAS_DE_MARGEN = 4
+
+#: De cuántos anillos, contando desde la muralla, se mide el tramo. Ver `Tramo`.
+ANILLOS_MEDIDOS = 3
 
 #: Las horas de partida a las que se apunta lo que hay de cada reserva.
 MARCAS_RESERVAS = (24, 72, 168)
@@ -207,6 +221,20 @@ class Planeta:
 
 
 @dataclass
+class Tramo:
+    """Lo que se tarda en completar un anillo, desde que se completa el anterior. En segundos."""
+
+    segundos: int
+    # El rato más largo sin tomar ninguna celda.
+    sin_celda: int
+    # Con el jugador conectado, el tramo más largo sin decisiones (`None` por sesiones).
+    sin_decisiones: int = None
+    # Por sesiones, cuántas ha habido y en cuántas no había nada que decidir (`None` si conectado).
+    sesiones: int = None
+    sesiones_sin_decision: int = None
+
+
+@dataclass
 class Resultado:
     """Lo que ha pasado en una partida. Los tiempos, en segundos desde el aterrizaje."""
 
@@ -214,6 +242,8 @@ class Resultado:
     radio: int
     # Cuándo quedó entero cada anillo, y cuándo se encontró cada chasis.
     anillos: dict = field(default_factory=dict)
+    # El tramo de cada uno de los primeros anillos completados: `{anillo: Tramo}`.
+    tramos: dict = field(default_factory=dict)
     chasis: dict = field(default_factory=dict)
     # Cuándo se cruzó cada umbral del planeta, por `key`.
     umbrales: dict = field(default_factory=dict)
@@ -279,6 +309,19 @@ class Silencios:
             self.decision()
 
 
+@dataclass
+class TramoEnCurso:
+    """La cuenta del tramo que se está jugando."""
+
+    anillo: int = 1
+    inicio: int = 0
+    ultima_toma: int = 0
+    sin_celda: int = 0
+    silencios: Silencios = field(default_factory=Silencios)
+    sesiones: int = 0
+    sesiones_sin_decision: int = 0
+
+
 class Partida:
     """La colonia simulada."""
 
@@ -319,6 +362,7 @@ class Partida:
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
+        self.tramo = TramoEnCurso()
         # Lo que aporta al margen un edificio de cada tipo y nivel.
         self._aportes = {}
         # La defensa de cada celda, que no cambia y se pregunta a cada paso.
@@ -406,6 +450,7 @@ class Partida:
             self.quedan[anillo] -= 1
             if not self.quedan[anillo]:
                 self.resultado.anillos[anillo] = self._segundos()
+        self._apuntar_toma()
         self.frontera.discard((x, y))
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
@@ -414,6 +459,22 @@ class Partida:
                         and terrain.cell_ring(*celda) <= self.radio):
                     self.frontera.add(celda)
         return parcela
+
+    def _apuntar_toma(self):
+        """Se ha tomado una celda: cerrar los tramos de los anillos que hayan quedado enteros."""
+        tramo, ahora = self.tramo, self._segundos()
+        tramo.sin_celda = max(tramo.sin_celda, ahora - tramo.ultima_toma)
+        tramo.ultima_toma = ahora
+        while (tramo.anillo <= min(self.radio, ANILLOS_MEDIDOS)
+               and tramo.anillo in self.resultado.anillos):
+            conectado = self.cada is None
+            self.resultado.tramos[tramo.anillo] = Tramo(
+                segundos=ahora - tramo.inicio,
+                sin_celda=tramo.sin_celda,
+                sin_decisiones=tramo.silencios.mas_largo if conectado else None,
+                sesiones=None if conectado else tramo.sesiones,
+                sesiones_sin_decision=None if conectado else tramo.sesiones_sin_decision)
+            tramo = self.tramo = TramoEnCurso(tramo.anillo + 1, ahora, ahora)
 
     def _montar(self, parcela):
         chasis = self.talleres[parcela.blueprint.key]
@@ -1028,6 +1089,7 @@ class Partida:
             # Se mira antes de que el jugador gaste: si algo se podía, el tramo se corta.
             if self.espera_de_decision() == 0:
                 self.silencios.decision()
+                self.tramo.silencios.decision()
             self.comprar()
             self.abrir_obras()
             self.explorar()
@@ -1036,7 +1098,10 @@ class Partida:
                 if not self._por_delante():
                     break
                 segundos = PASO_MAXIMO
-            self.silencios.pasa(segundos, self.espera_de_decision())
+            espera = self.espera_de_decision()
+            self.silencios.pasa(segundos, espera)
+            # Antes de avanzar: si el paso cierra el tramo, este rato todavía es suyo.
+            self.tramo.silencios.pasa(segundos, espera)
             self.avanzar(segundos)
 
     def _jugar_por_sesiones(self):
@@ -1045,11 +1110,13 @@ class Partida:
         while self._sigue():
             self.cobrar()
             self.resultado.sesiones += 1
+            self.tramo.sesiones += 1
             # Antes de comprar, que es lo que vacía los almacenes.
             if self._almacen_lleno():
                 self.resultado.sesiones_almacen_lleno += 1
             if self.espera_de_decision() != 0:
                 self.resultado.sesiones_sin_decision += 1
+                self.tramo.sesiones_sin_decision += 1
             compras = self.comprar()
             self.abrir_obras()
             self.explorar()
@@ -1126,11 +1193,28 @@ def _cifras(valores):
     return cifras
 
 
+def _resumir_tramos(tramos, cada):
+    """Las cifras del tramo de un anillo en varias partidas de la misma política."""
+    resumen = {
+        'horas': _cifras([t.segundos / 3600 for t in tramos]),
+        'horas_sin_tomar_celda': _cifras([t.sin_celda / 3600 for t in tramos]),
+    }
+    if cada is None:
+        resumen['horas_sin_decisiones'] = _cifras([t.sin_decisiones / 3600 for t in tramos])
+    else:
+        resumen['sesiones'] = _cifras([t.sesiones for t in tramos])
+        resumen['sesiones_sin_decisiones'] = _cifras([t.sesiones_sin_decision for t in tramos])
+    return resumen
+
+
 def resumir(resultados):
     """El resumen de varias partidas del mismo radio y la misma política, listo para pasarlo a JSON.
 
     Por sesiones, `sin_decisiones` (que mide tiempo conectado) deja sitio a `cada_horas` y
     `sesiones`.
+
+    En `tramos`, lo de cada uno de los primeros anillos (ver `Tramo`), solo con las partidas que lo
+    completaron; según la política, trae el tramo sin decisiones o las sesiones.
 
     Los tiempos van en horas. Cada hito resume solo las partidas que llegaron a él (`partidas`), y
     lo mismo cada marca de `reservas` y la primera vez que se llena un almacén.
@@ -1158,6 +1242,12 @@ def resumir(resultados):
             str(anillo): _cifras(
                 [r.anillos[anillo] / 3600 for r in resultados if anillo in r.anillos])
             for anillo in range(1, radio + 1)
+        },
+        'tramos': {
+            str(anillo): _resumir_tramos(
+                [r.tramos[anillo] for r in resultados if anillo in r.tramos],
+                resultados[0].cada)
+            for anillo in range(1, min(radio, ANILLOS_MEDIDOS) + 1)
         },
         'chasis': {
             clave: _cifras([r.chasis[clave] / 3600 for r in resultados if clave in r.chasis])
