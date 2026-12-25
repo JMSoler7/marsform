@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Móvil: cerrar Parque y Ayuda con la misma «×» que el catálogo",
+    "texto": "En el móvil, Parque y Ayuda ocupan toda la pantalla y se cierran con la misma «×» que el catálogo.",
+    "pr": 207,
+    "issue": 205
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Franja «Ahora»: decir siempre qué hay en marcha y cuánto le queda",
     "texto": "La franja de abajo te dice ahora siempre qué tienes en marcha y cuánto le queda, y al tocarlo te lleva a esa celda.",
     "pr": 206,
