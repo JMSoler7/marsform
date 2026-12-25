@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "La historia de Marte: cada umbral cruzado revela un trozo",
+    "texto": "Cada gran cambio en Marte destapa ahora un trozo de su historia, que aparece en el parte de la colonia y puedes releer en el panel del planeta.",
+    "pr": 148,
+    "issue": 146
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Ayuda: poner al día «Recursos» y explicar las reservas, Marte y los colonos",
     "texto": "La Ayuda explica ahora las reservas, los cuatro datos de Marte y cómo llegan los colonos, y menciona los botones + y − del mapa.",
     "pr": 144,
