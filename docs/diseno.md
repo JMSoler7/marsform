@@ -38,6 +38,7 @@
 - [13. La niebla y el reconocimiento](#13-la-niebla-y-el-reconocimiento)
 - [14. El planeta a pie: la consola y el autómata en 3D](#14-el-planeta-a-pie-la-consola-y-el-autómata-en-3d)
 - [15. Todo con Claude: sin servicios de pago](#15-todo-con-claude-sin-servicios-de-pago)
+- [16. Lo que ha visto el dueño jugando](#16-lo-que-ha-visto-el-dueño-jugando)
 
 ---
 
@@ -411,6 +412,10 @@ primera pieza del 3D que **funciona sin el 3D**, y por eso va antes.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 
+> **En revisión (25/12/2026).** El dueño lo ha probado y no le ve sentido: se sale y se mira,
+> pero no aporta nada a la partida. Mientras no se conteste la decisión #196, **no se planifica
+> ni se construye nada más del 3D**.
+
 ### La idea
 
 **No son dos modos de juego, son dos sitios del mismo mundo.**
@@ -480,3 +485,19 @@ El juego lo hacen Claude y quien lo dirige, con la suscripción de Claude y nada
   Playwright, Blender si hiciera falta).
 - **Dependencias**: solo libres y gratuitas. Si una tarea parece pedir algo de pago, se abre una
   issue para hablarlo; no se contrata nada.
+
+## 16. Lo que ha visto el dueño jugando
+
+Lo que ha notado quien juega y que ni los tests ni el simulador ven. Va por delante de cualquier
+plan: antes de añadir contenido, se comprueba y se arregla esto.
+
+- **25/12/2026 — El segundo anillo es un muro.** Al cerrar el primer anillo y pasar al
+  siguiente, toca esperar a una sola celda muchísimo tiempo, y el juego se vuelve aburrido muy
+  pronto. Se decide en la #195. Hasta entonces, cualquier cambio de tiempos o de obra
+  **mide** cuánto rato pasa el jugador sin nada que decidir, sobre todo en ese tramo.
+- **25/12/2026 — El 3D no tiene sentido todavía.** Sales y exploras (y no se puede saltar),
+  pero no aporta nada. Un 3D que no cambia la partida es un capricho. Se decide en la #196.
+
+Para los agentes: **jugad como una persona, no solo con los tests.** El agente UX, en cada
+revisión, mira también el ritmo: cuánto se espera, si al volver hay algo que decidir y en qué
+momento la partida deja de tener interés.
