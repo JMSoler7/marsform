@@ -307,14 +307,15 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
     # lo sabe: van las de todos los anillos, y `build_seconds` es la del primero, la más corta.
     if colony is not None and owned > settings.GAME_BUILD_SHORT_CELLS:
         data['build_seconds_by_ring'] = {
-            anillo: tiempo(anillo) for anillo in range(1, settings.GAME_WORLD_RADIUS + 1)}
+            anillo: tiempo(anillo)
+            for anillo in range(1, terrain.world_radius(player.cuerpo_actual) + 1)}
     if player is not None:
         data['locked'] = not player.knows(blueprint)
         # Una obra a medias cuenta como tenido: si no, el menú ofrecería un segundo arsenal
         # mientras el primero se construye, y el servidor lo rechazaría al pulsar.
         data['built'] = bool(
             blueprint.unique
-            and player.parcels.filter(blueprint=blueprint)
+            and player.terreno().filter(blueprint=blueprint)
             .filter(Q(level__gte=1) | Q(ready_at__isnull=False)).exists()
         )
     # What a soldier post is worth is the soldier it puts on the map, so the build card
@@ -515,12 +516,15 @@ def serialize_food(player, parcels):
     """La comida: las raciones que dan las celdas verdes y los huertos atendidos, y las que se comen
     los colonos. Ver `motor.poblacion`. Es caudal, así que no hay cifra guardada.
 
-    `parcels` son las terminadas.
+    `parcels` son las terminadas de toda la partida (ver `_terminadas`).
     """
     orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
+    verde = 0
+    for cuerpo in player.cuerpos():
+        with player.en(cuerpo):
+            verde += poblacion.comida_producida(player.niveles(), player.tope_de_etapa())
     return {
-        'produccion': (poblacion.comida_producida(player.niveles(), player.tope_de_etapa())
-                       + poblacion.comida_de_huertos(orchards, player.colonos)),
+        'produccion': verde + poblacion.comida_de_huertos(orchards, player.colonos),
         'consumo': player.colonos,
         'por_celda_verde': poblacion.RACIONES_POR_CELDA_VERDE,
     }
@@ -529,7 +533,7 @@ def serialize_food(player, parcels):
 def serialize_population(player, parcels, food):
     """Cuánta gente hay, cuántas plazas quedan y la próxima nave o lo que falta para que salga.
 
-    `parcels` son las terminadas y `food`, lo que da `serialize_food`.
+    `parcels` son las terminadas de toda la partida y `food`, lo que da `serialize_food`.
     """
     beds = poblacion.plazas(len(poblacion.altas(parcels)))
     orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
@@ -559,6 +563,17 @@ def serialize_population(player, parcels, food):
     }
 
 
+def _terminadas(player, parcels):
+    """Las terminadas de todos los planetas, que son las que cuentan para la gente. `parcels` son
+    las del planeta que se mira."""
+    todas = list(parcels)
+    for cuerpo in player.cuerpos():
+        if cuerpo != player.cuerpo_actual:
+            with player.en(cuerpo):
+                todas += player.active_parcels()
+    return todas
+
+
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -573,7 +588,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         soldiers = player.soldiers(parcels)
 
     rates = player.throughput(parcels)
-    owned = player.parcels.count()
+    owned = player.terreno().count()
     works = player.works()
 
     # Lo que hay sin recolectar, que ahora solo puede ser dinero: es lo único que se acumula.
@@ -584,9 +599,10 @@ def serialize_player(player, parcels=None, soldiers=None):
 
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
-    food = serialize_food(player, parcels)
+    everywhere = _terminadas(player, parcels)
+    food = serialize_food(player, everywhere)
     reserves = serialize_reserves(world)
-    operations_open = list(player.operations.filter(
+    operations_open = list(player.obras_de_conquista().filter(
         outcome=Operation.ACTIVE).select_related('parcel'))
 
     return {
@@ -605,7 +621,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'etapas': serialize_stages(player),
         'reservas': reserves,
         'comida': food,
-        'poblacion': serialize_population(player, parcels, food),
+        'poblacion': serialize_population(player, everywhere, food),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,
@@ -659,10 +675,10 @@ class _Machine(NamedTuple):
 def serialize_now(player, *, parcels, soldiers, works, operations_open, world, reserves):
     """Lo que se puede hacer ahora y lo próximo que acaba. Ver `motor.ahora`."""
     now = timezone.now()
-    mine = list(player.parcels.select_related('blueprint__soldier_type'))
+    mine = list(player.terreno().select_related('blueprint__soldier_type'))
     free_ground = {
-        (p.x, p.y): p for p in Parcel.objects.filter(game=player, owner__isnull=True)}
-    trips = list(player.exploraciones.filter(returned_at__isnull=True).select_related('parcel'))
+        (p.x, p.y): p for p in player.celdas().filter(owner__isnull=True)}
+    trips = list(player.viajes().filter(returned_at__isnull=True).select_related('parcel'))
     colony = ahora.Colonia(
         parcelas=mine,
         activas=parcels,
@@ -674,6 +690,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         margen=player.headroom(parcels),
         existencias={clase: getattr(world, clase) for clase in reservas.CLASES},
         semilla=player.map_seed,
+        cuerpo=player.cuerpo_actual,
         estado=world,
         en_obra={(o.parcel.x, o.parcel.y) for o in operations_open},
         reconocidas=player.reconocidas() if player.con_niebla else None,
@@ -694,7 +711,8 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         colony,
         planos=blueprints,
         sabe=player.knows,
-        yacimiento_en=lambda x, y: terrain.yacimiento(x, y, player.map_seed),
+        yacimiento_en=lambda x, y: terrain.yacimiento(
+            x, y, player.map_seed, player.cuerpo_actual),
         en_niebla=hidden,
         defensa_en=defence,
         now=now,
@@ -731,7 +749,7 @@ def serialize_fog(player, now=None):
         return None
     now = now or timezone.now()
     reconocidas = player.reconocidas()
-    radius = settings.GAME_WORLD_RADIUS
+    radius = terrain.world_radius(player.cuerpo_actual)
     known = [
         [x, y]
         for y in range(-radius, radius + 1)
@@ -739,7 +757,7 @@ def serialize_fog(player, now=None):
         if not niebla.en_la_niebla(x, y, reconocidas=reconocidas, ajustes=settings)
     ]
     out, back = [], []
-    for trip in player.exploraciones.filter(seen=False).select_related('parcel'):
+    for trip in player.viajes().filter(seen=False).select_related('parcel'):
         x, y = trip.parcel.x, trip.parcel.y
         if trip.returned_at is None:
             out.append({
@@ -751,7 +769,7 @@ def serialize_fog(player, now=None):
         else:
             back.append({
                 'id': trip.pk, 'x': x, 'y': y, 'fecha': trip.returned_at.isoformat(),
-                'yacimiento': terrain.yacimiento(x, y, player.map_seed),
+                'yacimiento': terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
             })
     return {'conocidas': known, 'exploradores': out, 'vueltas': back}
 
@@ -864,7 +882,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
     # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
     # (la prisa) y del anillo (las fases).
-    celdas = player.parcels.count()
+    celdas = player.terreno().count()
     prisa = operations.haste(colony, celdas)
     work = obra.trabajo_al_abrir(
         parcel.x, parcel.y, defence, celdas, prisa=prisa,
@@ -872,7 +890,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     if work is None:
         work = (operations.work_total(defence) / prisa).quantize(CENTS)
     # La obra abierta conserva la guarnición con la que se abrió.
-    abierta = player.operations.filter(
+    abierta = player.obras_de_conquista().filter(
         outcome=Operation.ACTIVE, parcel__x=parcel.x, parcel__y=parcel.y).first()
     con_plantas = (abierta.con_plantas if abierta
                    else bichos.han_respondido(Planeta.de(player)))

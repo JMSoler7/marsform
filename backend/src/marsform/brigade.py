@@ -136,7 +136,7 @@ def _buy(price, saved, base, extra=None):
     }
 
 
-def reach(roles, celdas, hours=REACH_HOURS, factor=1, con_plantas=False):
+def reach(roles, celdas, hours=REACH_HOURS, factor=1, con_plantas=False, cuerpo=planeta.MARTE):
     """**Hasta dónde llega esta brigada**: el primer anillo cuya obra pasa de una hora.
 
     Es la cifra de una línea que contesta «¿cómo voy?», y hace falta porque el reparto por oficios
@@ -147,7 +147,7 @@ def reach(roles, celdas, hours=REACH_HOURS, factor=1, con_plantas=False):
     Se recorre de dentro hacia fuera y no por bisección: son cincuenta anillos, cada prueba es una
     multiplicación, y un bucle recto no se puede desincronizar de la condición que busca.
     """
-    limit = int(settings.GAME_WORLD_RADIUS)
+    limit = int(terrain.world_radius(cuerpo))
     for ring in range(1, limit + 1):
         seconds = _seconds(
             median_cell(ring), roles, celdas, factor=factor, con_plantas=con_plantas)
@@ -196,7 +196,7 @@ def report(player, soldiers, cell, ring):
     """El informe entero, listo para la pantalla. Ver `views.get_brigade`."""
     x, y = cell
     guarded = terrain.is_guarded(x, y, player.map_seed)
-    celdas = player.parcels.count()
+    celdas = player.terreno().count()
     world = Planeta.de(player)
     factor = planeta.factor_obras(world)
     con_plantas = bichos.han_respondido(world)
@@ -278,7 +278,7 @@ def report(player, soldiers, cell, ring):
         'guarded': guarded,
         'seconds': base,
         # Hasta dónde llega la brigada de ahora, que es la cifra de «cómo voy».
-        'reach': reach(roles, celdas, factor=factor),
+        'reach': reach(roles, celdas, factor=factor, cuerpo=player.cuerpo_actual),
         'fronts': int(settings.GAME_OPERATION_FRONTS),
         'trades': trades,
         'money': money,

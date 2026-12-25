@@ -16,9 +16,9 @@ from .motor import niebla, planeta, poblacion, terraformacion, toma
 
 
 def celdas_en_la_niebla(partida):
-    """Las celdas de esta partida de las que solo se puede decir que existen, como `(x, y)`."""
+    """Las celdas del planeta que se mira de las que solo se puede decir que existen."""
     oculta = partida.niebla()
-    radio = settings.GAME_WORLD_RADIUS
+    radio = terrain.world_radius(partida.cuerpo_actual)
     return {
         (x, y)
         for y in range(-radio, radio + 1)
@@ -28,16 +28,16 @@ def celdas_en_la_niebla(partida):
 
 
 def leer(partida, parcelas_activas, automatas):
-    """El planeta entero de una partida, listo para JSON.
+    """El planeta que mira una partida, entero y listo para JSON.
 
     `parcelas_activas` y `automatas` son los que devuelve el tick, con la partida ya al día.
     """
     obras = list(
-        Operation.objects.filter(player=partida, outcome=Operation.ACTIVE).select_related('parcel'))
+        partida.obras_de_conquista().filter(outcome=Operation.ACTIVE).select_related('parcel'))
     mundo = Planeta.de(partida)
     cruzados = planeta.cruzados(mundo)
     return {
-        'radio': settings.GAME_WORLD_RADIUS,
+        'radio': terrain.world_radius(partida.cuerpo_actual),
         'marte': {
             # Hacia abajo, como en `serialize_planet`.
             key: str(getattr(mundo, key).quantize(Decimal('0.0001'), rounding=ROUND_FLOOR))
@@ -60,7 +60,7 @@ def _celdas(partida, obras, tope):
     """Todas las celdas del sector, por filas."""
     filas = {
         (p.x, p.y): p
-        for p in partida.parcels.select_related('blueprint', 'attached_to')
+        for p in partida.terreno().select_related('blueprint', 'attached_to')
     }
     propias = set(filas)
     en_conquista = {(obra.parcel.x, obra.parcel.y) for obra in obras}
@@ -68,11 +68,11 @@ def _celdas(partida, obras, tope):
     reconocidas = partida.reconocidas()
     viajes = {
         (viaje.parcel.x, viaje.parcel.y): viaje
-        for viaje in partida.exploraciones.filter(returned_at__isnull=True).select_related('parcel')
+        for viaje in partida.viajes().filter(returned_at__isnull=True).select_related('parcel')
     }
     now = timezone.now()
     nucleo = tuple(settings.GAME_ORIGIN)
-    radio = settings.GAME_WORLD_RADIUS
+    radio = terrain.world_radius(partida.cuerpo_actual)
 
     celdas = []
     for y in range(-radio, radio + 1):
@@ -108,7 +108,7 @@ def _celdas(partida, obras, tope):
                 celda['estado'] = 'reconocida'
 
             celda['dureza'] = str(terrain.cell_defence(x, y))
-            yacimiento = terrain.yacimiento(x, y, partida.map_seed)
+            yacimiento = terrain.yacimiento(x, y, partida.map_seed, partida.cuerpo_actual)
             if yacimiento:
                 celda['yacimiento'] = yacimiento
 

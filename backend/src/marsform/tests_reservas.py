@@ -147,7 +147,7 @@ class ReservasDeLaPartidaTests(TestCase):
         if key:
             campos['blueprint'] = BuildingBlueprint.objects.get(key=key)
         return Parcel.objects.create(
-            game=self.player, owner=self.player, x=cell[0], y=cell[1], **campos)
+            planeta=Planeta.de(self.player), owner=self.player, x=cell[0], y=cell[1], **campos)
 
     def construir(self, cell, key):
         return self.post('parcels/build/', x=cell[0], y=cell[1], blueprint=key)

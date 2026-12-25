@@ -101,7 +101,7 @@ class VisorTests(TestCase):
         self.assertEqual(self.leer()['personas'], poblacion.TRIPULACION_INICIAL + 5)
 
     def test_el_planeta_pone_el_tope_a_las_celdas_y_al_nucleo(self):
-        Parcel.objects.filter(game=self.player).update(level=3)
+        Parcel.objects.filter(planeta__partida=self.player).update(level=3)
         propia = self.player.parcels.values_list('x', 'y')[0]
 
         celdas = self.celdas()
@@ -125,9 +125,9 @@ class VisorTests(TestCase):
     def test_el_edificio_y_su_patio(self):
         plano = BuildingBlueprint.objects.get(key='solar')
         esquina = Parcel.objects.create(
-            game=self.player, owner=self.player, x=8, y=8, blueprint=plano, level=2)
+            planeta=Planeta.de(self.player), owner=self.player, x=8, y=8, blueprint=plano, level=2)
         Parcel.objects.create(
-            game=self.player, owner=self.player, x=9, y=8, attached_to=esquina)
+            planeta=Planeta.de(self.player), owner=self.player, x=9, y=8, attached_to=esquina)
 
         celdas = self.celdas()
 
@@ -141,9 +141,9 @@ class VisorTests(TestCase):
         taller = self.player.parcels.filter(blueprint=plano).first()
         if taller is None:
             taller = Parcel.objects.create(
-                game=self.player, owner=self.player, x=4, y=4, blueprint=plano, level=1)
+                planeta=Planeta.de(self.player), owner=self.player, x=4, y=4, blueprint=plano, level=1)
         automata = Soldier.objects.get_or_create(parcel=taller)[0]
-        frente = Parcel.objects.create(game=self.player, x=10, y=10)
+        frente = Parcel.objects.create(planeta=Planeta.de(self.player), x=10, y=10)
         obra = Operation.objects.create(
             player=self.player, parcel=frente, defence=frente.max_defence(),
             # Sin nada que avanzar, para que la lectura no la dé por terminada.

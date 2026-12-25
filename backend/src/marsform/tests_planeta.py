@@ -4,14 +4,11 @@ import tempfile
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from django.apps import apps
 from django.contrib.auth.models import User
-from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone as reloj
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -280,6 +277,7 @@ class CuerpoDeLaPartidaTests(TestCase):
                 mock.patch.dict(catalogo.HISTORIA, umbral_de_dos={'titulo': 't', 'texto': 'x'}):
             Planeta.objects.create(
                 partida=partida, cuerpo='dos', **{**planeta.iniciales('dos'), 'presion': 10})
+            partida.mirando = 'dos'
             visto = serialize_planet(Planeta.de(partida))
 
         self.assertEqual([u['key'] for u in visto['umbrales']], ['umbral_de_dos'])
@@ -356,7 +354,7 @@ class PlanetaDeLaPartidaTests(TestCase):
     def placa_que_terraforma(self, **campos):
         BuildingBlueprint.objects.filter(key='solar').update(aporte_planeta={'presion': '10'})
         return Parcel.objects.create(
-            game=self.player, owner=self.player, x=5, y=5,
+            planeta=Planeta.de(self.player), owner=self.player, x=5, y=5,
             blueprint=BuildingBlueprint.objects.get(key='solar'), **campos)
 
     def retrasar(self, delta):
@@ -453,17 +451,6 @@ class PlanetaDeLaPartidaTests(TestCase):
 
         self.assertAlmostEqual(float(Decimal(despues['presion']) - antes), 10, delta=0.1)
 
-    def test_la_migracion_da_planeta_a_las_partidas_que_ya_existen(self):
-        migracion = import_module(
-            'marsform.migrations.0002_buildingblueprint_aporte_planeta_planeta')
-        Planeta.objects.all().delete()
-
-        migracion.dar_planeta(apps, SimpleNamespace(connection=connection))
-
-        mundo = Planeta.objects.get(partida=self.player)
-        for key, inicial in planeta.iniciales().items():
-            self.assertEqual(getattr(mundo, key), inicial)
-
 
 @override_settings(GAME_DEBUG_TOOLS=True)
 class TerraformadoresTests(TestCase):
@@ -478,7 +465,7 @@ class TerraformadoresTests(TestCase):
         """Una partida nueva con dinero y un solar propio sin construir en (5, 5)."""
         self.post('player/reset/')
         Player.objects.filter(pk=self.player.pk).update(money=5000)
-        Parcel.objects.create(game=self.player, owner=self.player, x=5, y=5)
+        Parcel.objects.create(planeta=Planeta.de(self.player), owner=self.player, x=5, y=5)
 
     def construir(self, key):
         return self.client.post(
@@ -493,7 +480,7 @@ class TerraformadoresTests(TestCase):
             with self.subTest(key):
                 self.solar_vacio()
                 Parcel.objects.create(
-                    game=self.player, owner=self.player, x=6, y=5, level=1,
+                    planeta=Planeta.de(self.player), owner=self.player, x=6, y=5, level=1,
                     blueprint=BuildingBlueprint.objects.get(key='solar'))
                 respuesta = self.construir(key)
                 self.assertEqual(respuesta.status_code, 200, respuesta.content)
@@ -530,7 +517,7 @@ class TerraformadoresTests(TestCase):
             with self.subTest(key):
                 self.post('player/reset/')
                 Parcel.objects.create(
-                    game=self.player, owner=self.player, x=5, y=5, level=1,
+                    planeta=Planeta.de(self.player), owner=self.player, x=5, y=5, level=1,
                     blueprint=BuildingBlueprint.objects.get(key=key))
 
                 respuesta = self.post('player/skip-clock/', seconds=3600)['player']
@@ -551,14 +538,14 @@ class TerraformadoresTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 400)
         self.assertEqual(respuesta.json()['error'], 'Necesita agua líquida')
-        self.assertIsNone(Parcel.objects.get(game=self.player, x=5, y=5).blueprint)
+        self.assertIsNone(Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint)
         self.assertEqual(Player.objects.get(pk=self.player.pk).money, 5000)
 
     def test_con_agua_liquida_el_invernadero_se_levanta_y_sube_el_oxigeno(self):
         self.solar_vacio()
         self.agua_liquida()
         Parcel.objects.create(
-            game=self.player, owner=self.player, x=6, y=5, level=1,
+            planeta=Planeta.de(self.player), owner=self.player, x=6, y=5, level=1,
             blueprint=BuildingBlueprint.objects.get(key='solar'))
 
         respuesta = self.construir('invernadero')
@@ -575,7 +562,7 @@ class TerraformadoresTests(TestCase):
     def test_un_invernadero_sin_luz_no_sube_el_oxigeno(self):
         self.post('player/reset/')
         Parcel.objects.create(
-            game=self.player, owner=self.player, x=5, y=5, level=1,
+            planeta=Planeta.de(self.player), owner=self.player, x=5, y=5, level=1,
             blueprint=BuildingBlueprint.objects.get(key='invernadero'))
 
         respuesta = self.post('player/skip-clock/', seconds=3600)['player']

@@ -72,7 +72,7 @@ class CobroDeReservasTests(TestCase):
 
     def parcela(self, celda, key=None, level=0):
         return Parcel.objects.create(
-            game=self.player, owner=self.player, x=celda[0], y=celda[1], level=level,
+            planeta=Planeta.de(self.player), owner=self.player, x=celda[0], y=celda[1], level=level,
             blueprint=key and BuildingBlueprint.objects.get(key=key))
 
     def dar(self, **cantidades):

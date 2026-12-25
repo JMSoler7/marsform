@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
-from .models import Exploracion, Operation, Parcel, Player
+from .models import Exploracion, Operation, Parcel, Planeta, Player
 from .motor import apertura, niebla
 
 API = '/api/marsform/'
@@ -129,12 +129,12 @@ class ApiTests(TestCase):
         self.assertFalse(Operation.objects.exists())
 
     def test_reconocida_si_se_abre(self):
-        Parcel.objects.create(game=self.player, x=0, y=2, reconocida=True)
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=0, y=2, reconocida=True)
         response = self.abrir()
         self.assertEqual(response.status_code, 201, response.content)
 
     def test_el_mapa_solo_dice_que_existe(self):
-        Parcel.objects.create(game=self.player, x=5, y=5)
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=5, y=5)
         response = self.client.get(API + 'map/')
         self.assertEqual(response.status_code, 200, response.content)
         celdas = {(c['x'], c['y']): c for c in response.json()}
@@ -153,7 +153,7 @@ class ApiTests(TestCase):
         self.assertEqual(celdas[(0, 1)]['estado'], 'conquistada')
 
     def test_reiniciar_vuelve_a_la_niebla(self):
-        Parcel.objects.create(game=self.player, x=5, y=5, reconocida=True)
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=5, y=5, reconocida=True)
         response = self.client.post(API + 'player/reset/')
         self.assertEqual(response.status_code, 200, response.content)
         self.player.refresh_from_db()
@@ -199,7 +199,7 @@ class ExploradorApiTests(TestCase):
         response = self.mandar(1, 0)
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn('libre', response.json()['error'])
-        Parcel.objects.create(game=self.player, x=1, y=1, reconocida=True)
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=1, y=1, reconocida=True)
         response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
         self.assertEqual(response.status_code, 400, response.content)
 
