@@ -22,7 +22,7 @@ export default function DiscoveryNotice({ soldier, onClose }) {
 
   const role = soldier.role ?? 'shooter'
   const name = soldier.type?.name ?? 'Chasis desconocido'
-  const ahead = milestonesAhead(soldier.type?.ladder, soldier.level ?? 1, role, 3)
+  const ahead = milestonesAhead(soldier.type?.ladder, soldier.level ?? 1)
 
   return (
     <div className="notice-scrim" onClick={onClose} role="presentation">

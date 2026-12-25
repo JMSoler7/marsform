@@ -1999,7 +1999,7 @@ def aim_battery(request):
             {'error': f'Fuera de alcance: la batería llega a {support.BATTERY_RANGE} casillas'},
             status=400)
     if is_origin(tx, ty):
-        return Response({'error': 'El Núcleo no se bombardea'}, status=400)
+        return Response({'error': 'Al Núcleo no se le puede apuntar'}, status=400)
     target = Parcel.objects.filter(game=player, x=tx, y=ty).first()
     if target is not None and target.owner_id is not None:
         return Response({'error': 'Esa celda ya está conquistada'}, status=400)
