@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "Puerto (1): el edificio que se paga con reservas tras las primeras plantas",
+    "texto": "Tras las primeras plantas ya puedes levantar un puerto, pagado con monedas, hielo, metales y minerales: es el primer paso para salir de Marte, aunque las naves todavía no salen.",
+    "pr": 197,
+    "issue": 189
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "El planeta a pie: ayudar en una obra con el autómata conectado",
     "texto": "Si bajas al planeta con un autómata que está en una obra, ahora puedes echar una mano y quitar un 20 % de lo que queda, una vez por obra.",
     "pr": 194,
