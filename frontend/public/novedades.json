@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-25",
+    "titulo": "El tutorial, opcional al empezar una partida y una sola vez por cuenta",
+    "texto": "El tutorial ahora es opcional: se pregunta una sola vez por cuenta y puedes volver a verlo desde la Ayuda.",
+    "pr": 231,
+    "issue": 228
+  },
+  {
+    "fecha": "2026-12-25",
     "titulo": "Puerto (2): mandar la primera expedición a Ceniza",
     "texto": "Desde el Puerto ya puedes mandar la primera expedición a Ceniza: pagas la carga en Marte y en unas 8 horas habrá llegado.",
     "pr": 227,
