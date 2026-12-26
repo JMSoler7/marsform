@@ -15,6 +15,7 @@
  *   ?big      una colonia grande: el caso malo de rendimiento, con cientos de celdas libres
  *             a la vista alrededor de un recinto ancho
  *   ?perf     el contador de fotograma (también con la tecla `p`)
+ *   ?bancos   bancos a medias y llenos (la fila de abajo), para ver cuál lleva chapa
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
@@ -273,7 +274,11 @@ const BLOCK = [
     .map(([x, y]) => [x, y, null, 0, false]),
 ]
 
-const CITY = solo ? SOLO : fresh
+// `?bancos`: arriba, tres bancos a medias; abajo, dos llenos (`FULL_BANKS`) y uno a medias.
+const BANKS = [-1, 0, 1].flatMap((x) => [[x, 1, 'banco', 2, false], [x, 2, 'banco', 2, false]])
+const FULL_BANKS = params.has('bancos') ? ['-1,2', '1,2'] : []
+
+const CITY = solo ? SOLO : params.has('bancos') ? BANKS : fresh
   ? [[0, 1, 'raso', 1, false]]
   : params.has('tramos') ? TIERS_ROW
     : bloque ? BLOCK : obras ? OBRAS : parque ? PARQUE : big ? BIG_CITY : [
@@ -449,7 +454,8 @@ CITY.forEach(([x, y, key, level, stopped]) => {
     resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy'
       : key === 'banco' ? 'money' : null),
     level,
-    pending: key === 'banco' ? '512' : '0',
+    pending: key !== 'banco' ? '0'
+      : FULL_BANKS.includes(`${x},${y}`) ? String(600 * 1.75 ** (level - 1)) : '512',
     // Del nivel que tiene, no del 1: con la tabla debajo, un banco de nivel 2 que dijera el caudal
     // del 1 se contradice consigo mismo dentro de la misma tarjeta.
     capacity: key === 'banco' ? String(600 * 1.75 ** (level - 1)) : '0',
