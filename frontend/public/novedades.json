@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "La cochera ya no pide metales",
+    "texto": "La cochera ya solo cuesta monedas, así que puedes sacar una máquina más en los primeros minutos.",
+    "pr": 324,
+    "issue": 318
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "La ventana «mientras no estabas» no sale al despejar niebla mientras juegas",
     "texto": "«Mientras no estabas» ya solo aparece cuando vuelves tras un rato fuera; si un explorador regresa mientras juegas, verás un aviso pequeño que se va solo.",
     "pr": 328,
