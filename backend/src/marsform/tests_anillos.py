@@ -100,30 +100,22 @@ class SegundoAnilloTests(TestCase):
 
         obra = self.hacer(opcion)['operation']
 
-        # «Ahora» ofrece antes lo que no se tiene (#276), así que quien le hace caso levanta la
-        # cadena entera (placa, banco y piezas) y sale de la prisa del tutorial (`learning`): la
-        # celda va ya con la rampa. Sigue por debajo de la espera máxima de la primera hora (§9).
+        # «Ahora» señala antes subir el Trípode que una placa (#326), así que quien le hace caso
+        # cierra el primer anillo con el Trípode en serie 2 y todavía sin banco: sigue en la prisa
+        # del tutorial (`operations.learning`) y la primera celda del segundo anillo cae enseguida.
         self.assertGreater(obra['eta'], 0)
-        self.assertLess(obra['eta'], 120)
-        # Mientras tanto, con las plazas ocupadas, no hay otra celda que abrir ni que reconocer:
-        # solo obra de construcción, cada vez que la cuadrilla se libera.
+        self.assertLess(obra['eta'], 30)
+        # Se hace todo lo que se ofrece y lo siguiente que acaba es ya la celda.
         self.hacerlo_todo('conquistar', 'construir', 'subir', 'reconocer')
         self.assertEqual(self.que()['opciones'], [])
-        abierta_en, ofrecido = self.ahora, set()
-        for _ in range(10):
-            self.pasar_a_lo_proximo()
-            # La consulta es la que pone la partida al día: después se mira si la celda ya cayó.
-            opciones = self.que()['opciones']
-            if celda in self.mias():
-                break
-            ofrecido.update(una['tipo'] for una in opciones)
-            self.hacerlo_todo('construir', 'subir')
+        abierta_en = self.ahora
+        self.pasar_a_lo_proximo()
+        # La consulta es la que pone la partida al día.
+        ofrecido = {una['tipo'] for una in self.que()['opciones']}
         self.assertIn(celda, self.mias())
-        self.assertLess(self.ahora - abierta_en, timedelta(minutes=2))
-        # La espera da para que vuelva un explorador y quede una sonda libre antes de que caiga la
-        # celda: además de obra, hay otra celda que reconocer. Abrirla no: explorar no libera
-        # ninguna máquina, y las del Trípode siguen en sus obras.
-        self.assertEqual(ofrecido, {'construir', 'subir', 'reconocer'})
+        self.assertLess(self.ahora - abierta_en, timedelta(seconds=30))
+        # Y al caer vuelve a haber qué decidir, otra celda incluida.
+        self.assertEqual(ofrecido, {'construir', 'subir', 'conquistar'})
 
     def test_el_segundo_anillo_volviendo_cada_ocho_horas(self):
         """Las cuatro medidas de `simulador.Tramo`, del cierre del primer anillo al del segundo.
@@ -169,5 +161,5 @@ class SegundoAnilloTests(TestCase):
             {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
              'sin_celda': horas(sin_celda), 'sesiones': sesiones,
              'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
-            {'primer_anillo': 0.02, 'horas': 56.03, 'sin_celda': 8.01, 'sesiones': 8,
+            {'primer_anillo': 0.01, 'horas': 56.02, 'sin_celda': 8.01, 'sesiones': 8,
              'sesiones_sin_decision': 0, 'celdas': 24})
