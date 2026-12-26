@@ -176,23 +176,23 @@ export default function ParcelPanel({
 
 /**
  * **La faena**: el paso que admite la tierra de esta celda. Lo que se puede y cuándo lo dice el
- * servidor (`player.faena`, ver `motor.faena`); aquí solo corre la cuenta atrás.
+ * servidor (`player.faena`, ver `motor.faena`).
  */
 function LandWork({ player, land, busy, onWork, primary }) {
   if (!land?.paso) return null
   const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
-  const left = Math.max(0, (player.faena.segundos ?? 0) - since)
+  // Descansando no hay nada que pulsar: el botón no se pinta.
+  if ((player.faena.segundos ?? 0) - since > 0) return null
 
   return (
     <button
       type="button"
-      className={`btn btn-block${primary && left <= 0 ? ' btn-go' : ''}`}
-      disabled={busy || left > 0}
+      className={`btn btn-block${primary ? ' btn-go' : ''}`}
+      disabled={busy}
       onClick={onWork}
     >
       <Glyph name="sprout" size={13} />
       {land.paso}
-      {left > 0 && <span>{formatLeft(left)}</span>}
     </button>
   )
 }
@@ -227,40 +227,32 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
             <FamilyMark familia={parcel.familia} />
             {parcel.blueprint_name}
           </p>
-          <p className="card-sub" style={{ color: '#D9A94A' }}>
-            {raising ? 'En obra' : `En obra · a serie ${parcel.building.to}`}
-          </p>
+          {!raising && (
+            <p className="card-sub" style={{ color: '#D9A94A' }}>→ {parcel.building.to}</p>
+          )}
         </div>
       </div>
 
       <div className="track">
         <div className="track-fill" style={{ background: '#D9A94A', width: `${done * 100}%` }} />
       </div>
-      <div className="stat">
-        <span className="stat-label">Listo en</span>
-        <span className="stat-value" style={{ color: '#D9A94A' }}>{formatLeft(left)}</span>
+      <Stat icon="clock" label="Listo en" color="#D9A94A">{formatLeft(left)}</Stat>
+
+      <div className="work-actions">
+        <button
+          type="button"
+          className="btn btn-block"
+          disabled={busy || !affordable}
+          onClick={onRush}
+        >
+          <Glyph name="fast" size={13} />
+          Ya
+          <AmountTags amounts={{ money: rush }} wallet={balances} />
+        </button>
+        <button type="button" className="btn btn-block" disabled={busy} onClick={onCancel}>
+          Cancelar
+        </button>
       </div>
-
-      <p className="note">
-        La cuadrilla está aquí, así que <strong>no puede estar en otra obra</strong>. Una grúa
-        añade otra.
-      </p>
-
-      <button
-        type="button"
-        className="btn btn-block"
-        disabled={busy || !affordable}
-        onClick={onRush}
-        title="Terminarla ahora. Sale caro a propósito."
-      >
-        <Glyph name="upgrade" size={13} />
-        Terminar ya
-        <AmountTags amounts={{ money: rush }} wallet={balances} />
-      </button>
-      <button type="button" className="btn btn-block" disabled={busy} onClick={onCancel}>
-        Cancelar la obra
-      </button>
-      <p className="note">Al cancelar se devuelve entero lo pagado. Lo que se pierde es el rato.</p>
     </div>
   )
 }
