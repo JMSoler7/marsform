@@ -39,8 +39,8 @@ INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 NO_SOLDIERS = 'No tienes autómatas con los que atacar'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
 OUT_OF_WORLD = 'Ahí no hay nada: esa celda está fuera del sector'
-NO_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta una grúa para '
-           'tener otra.')
+NO_BUILD_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta una grúa para '
+                 'tener otra.')
 ALREADY_WORKING = 'Aquí ya hay una obra en marcha'
 ONLY_ONE = 'La colonia solo puede tener uno de estos'
 NO_DEPOSIT = 'Aquí no hay yacimiento: la perforadora solo se pone encima de uno'
@@ -104,8 +104,8 @@ TOO_MANY_FRONTS = ('Ya tienes {n} obras abiertas, que son todas las que la briga
 # Lo que se contesta a quien intenta abrir una obra sin poder poner **una máquina de cada oficio
 # que la celda pide**. Nombra los chasis que faltan, porque el remedio es distinto según cuál sea:
 # si no lo tienes, está enterrado ahí fuera; si lo tienes, está ocupado en otro frente.
-NO_CREW = ('Esta obra pide {trades} y no tienes plaza libre de {each}. Trae una máquina de vuelta '
-           'de otro frente, o sube el taller para tener más plazas.')
+NO_TRADE_CREW = ('Esta obra pide {trades} y no tienes plaza libre de {each}. Trae una máquina de '
+                 'vuelta de otro frente, o sube el taller para tener más plazas.')
 NO_SLOTS = 'Esa máquina no tiene plazas libres: las tiene todas fuera'
 NOT_ON_SITE = 'Esa máquina no está en esta obra'
 OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
@@ -1125,7 +1125,7 @@ def _construction_refused(rejected):
             construccion.PLANO_DESCONOCIDO: 'Tipo de construcción desconocido',
             construccion.YA_HAY_UNO: ONLY_ONE,
             construccion.YA_HAY_PUERTO: 'Este planeta ya tiene un puerto: solo cabe uno',
-            construccion.SIN_CUADRILLA: NO_CREW,
+            construccion.SIN_CUADRILLA: NO_BUILD_CREW,
             construccion.ES_UN_TALLER: 'Los talleres no se construyen: se encuentran por el mapa',
             construccion.ENTERRADO: BURIED,
             construccion.SIN_APRENDER: NOT_LEARNED,
@@ -1836,7 +1836,7 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
     if isinstance(result, apertura.Rechazo):
         if result.motivo == apertura.SIN_CUADRILLA:
             trades = ', '.join(works_engine.trade_name(role) for role in result.faltan)
-            return None, NO_CREW.format(trades=trades, each=trades)
+            return None, NO_TRADE_CREW.format(trades=trades, each=trades)
         return None, {
             apertura.SIN_MAQUINAS: NO_SOLDIERS,
             apertura.DEMASIADOS_FRENTES: TOO_MANY_FRONTS.format(n=open_fronts),
