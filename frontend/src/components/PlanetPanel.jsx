@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
 import { walletOf } from '../game/resources'
-import { STAGE_NAMES, formatPlanet, paramBar, timeToGoal } from '../game/terraform'
+import { formatPlanet, paramBar, timeToGoal } from '../game/terraform'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 
@@ -106,7 +106,7 @@ function ParamRow({
 
 /**
  * El planeta: una barra por parámetro y, sobre las marcas, el próximo hito (el primero sin conseguir)
- * con un candado delante, para que no se lea como ya logrado. Al tocar la cabecera: qué abre, hasta qué etapa llegan las celdas y la historia.
+ * con un candado delante, para que no se lea como ya logrado. Al tocar la cabecera: qué abre, hasta qué etapa llega el suelo y la historia.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
@@ -135,8 +135,6 @@ export default function PlanetPanel({
   const still = isStill(planet)
   const cap = planet.tope_de_etapa
   const next = planet.metas.find((goal) => !goal.conseguido)
-  // El primer umbral sin cruzar que deja llegar más lejos que hoy.
-  const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
   const toggle = (key) => setOpenKey(openKey === key ? null : key)
   // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
   const toggleHead = () => {
@@ -167,22 +165,19 @@ export default function PlanetPanel({
             <div className="hud-planet-about">
               {next && (
                 <p className="hud-planet-goal">
-                  <b>{next.name}</b>
                   {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
                   {next.desbloquea.length > 0 && (
-                    <span>Desbloquea: {next.desbloquea.join(', ')}</span>
+                    <span className="hud-planet-unlocks">
+                      <Glyph name="unlock" size={12} title="Desbloquea" />
+                      {next.desbloquea.join(', ')}
+                    </span>
                   )}
                   {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
                 </p>
               )}
               {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
               <p className="hud-planet-goal">
-                <span>Celdas hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
-                {raise && (
-                  <span>
-                    A {STAGE_NAMES[raise.tope_de_etapa]} con: {raise.name.toLowerCase()}
-                  </span>
-                )}
+                <span>Suelo {cap}/4</span>
               </p>
               {planet.historia.length > 0 && (
                 <div className="hud-planet-goal">

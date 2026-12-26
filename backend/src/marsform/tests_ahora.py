@@ -5,9 +5,10 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import ahora, planos
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
@@ -147,6 +148,26 @@ class MotorTests(SimpleTestCase):
         una.parcelas.append(obra)
         self.assertEqual(opciones(una, planos_=(PLACA, calefactor))['construir'].plano, 'solar')
 
+    def test_el_primer_terraformador_va_delante(self):
+        almacen, calefactor = CATALOGO['almacen'], CATALOGO['calefactor']
+        extractor = CATALOGO['extractor']
+        self.assertLess(almacen.cost_at(0)['money'], calefactor.cost_at(0)['money'])
+        planos_ = (almacen, extractor, calefactor)
+        margen = {'energy': Decimal('0.05')}
+        # Sin ninguno: el terraformador más barato, aunque haya otra cosa más barata sin construir.
+        self.assertEqual(
+            opciones(colonia(margen=margen), planos_=planos_)['construir'].plano, 'calefactor')
+        # Si no se puede levantar ninguno, lo de siempre.
+        pobre = colonia(margen=margen, monedas=calefactor.cost_at(0)['money'] - 1)
+        self.assertEqual(opciones(pobre, planos_=planos_)['construir'].plano, 'almacen')
+        # Con uno en obra (o ya en pie), vuelve el orden de siempre.
+        for puesto in (
+                Parcela(-1, 1, calefactor, pending_level=1, ready_at=AHORA, pk=3),
+                Parcela(-1, 1, calefactor, level=1, pk=3)):
+            una = colonia(margen=margen)
+            una.parcelas.append(puesto)
+            self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'almacen')
+
     def test_celda_por_reconocer(self):
         que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))
         self.assertGreater(que['reconocer'].cuantas, 0)
@@ -192,3 +213,34 @@ class ApiTests(TestCase):
             '/api/marsform/operations/start/', {'x': donde['x'], 'y': donde['y']})
         self.assertEqual(abierta.status_code, 201, abierta.content)
         self.assertEqual(abierta.json()['player']['ahora']['proximo']['tipo'], 'conquista')
+
+    def test_el_calefactor_se_senala_y_al_terminar_marte_se_mueve(self):
+        user = User.objects.create_user(username='arranque', password='arranque123')
+        self.client.defaults['HTTP_AUTHORIZATION'] = (
+            f'Bearer {RefreshToken.for_user(user).access_token}')
+        self.client.get('/api/marsform/player/')
+        player = Player.objects.get(user=user)
+        Player.objects.filter(pk=player.pk).update(money=10000)
+        mundo = Planeta.de(player)
+        Parcel.objects.create(
+            planeta=mundo, owner=player, x=6, y=5, level=1,
+            blueprint=BuildingBlueprint.objects.get(key='solar'))
+        Parcel.objects.create(planeta=mundo, owner=player, x=5, y=5)
+
+        que = self.client.get('/api/marsform/player/').json()['ahora']
+        donde = next(una for una in que['opciones'] if una['tipo'] == 'construir')
+        self.assertEqual(donde['plano'], 'calefactor')
+
+        obra = self.client.post(
+            '/api/marsform/parcels/build/',
+            {'x': donde['x'], 'y': donde['y'], 'blueprint': donde['plano']},
+            content_type='application/json')
+        self.assertEqual(obra.status_code, 200, obra.content)
+        with override_settings(GAME_DEBUG_TOOLS=True):
+            despues = self.client.post(
+                '/api/marsform/player/skip-clock/', {'seconds': 3600},
+                content_type='application/json').json()['player']
+        # Con un parámetro subiendo, el panel despliega las barras (`PlanetPanel.isStill`).
+        temperatura = next(
+            p for p in despues['planeta']['parametros'] if p['key'] == 'temperatura')
+        self.assertGreater(Decimal(temperatura['por_hora']), 0)
