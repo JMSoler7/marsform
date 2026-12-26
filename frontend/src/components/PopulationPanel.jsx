@@ -38,8 +38,13 @@ function Needs({ missing, stageCap, onShowSources }) {
  * reservas: la cuenta atrás es la de la última.
  *
  * Si faltan plazas, el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
+ *
+ * Con `compact` la cuenta atrás de la nave se queda en su primera unidad («7 h»), para caber en la
+ * misma fila que las reservas.
  */
-export default function PopulationPanel({ population, stageCap, onShowSources }) {
+export default function PopulationPanel({
+  population, stageCap, onShowSources, compact = false,
+}) {
   const [open, setOpen] = useState(false)
   if (!population) return null
   const { personas, tripulacion, colonos, plazas, faltas } = population
@@ -49,6 +54,7 @@ export default function PopulationPanel({ population, stageCap, onShowSources })
   let ship = missing ? 'Sin nave' : 'Nave lista'
   if (left != null) ship = left > 0 ? formatLeft(left) : 'Aterriza'
   const shipLabel = left != null && left > 0 ? `nave en ${ship}` : ship.toLowerCase()
+  const shipShort = compact ? ship.replace(/^(\d+ (?:d|h|min|s)) .*$/, '$1') : ship
 
   return (
     <section className="well hud-planet" aria-label="La población">
@@ -69,7 +75,7 @@ export default function PopulationPanel({ population, stageCap, onShowSources })
               {formatAmount(population.plazas_libres)}/{formatAmount(plazas)}
             </span>
             <span className={missing ? 'is-missing' : undefined}>
-              <Glyph name="nave" size={14} />{ship}
+              <Glyph name="nave" size={14} />{shipShort}
             </span>
           </>
         )}

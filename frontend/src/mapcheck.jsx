@@ -17,7 +17,7 @@
  *   ?perf     el contador de fotograma (también con la tecla `p`)
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
- *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra;
+ *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, franja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
  *             `?ahora=inicio`, una partida recién empezada con una obra abierta
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
@@ -562,6 +562,8 @@ const NOW = params.get('ahora') === 'nada'
 const PLAYER = {
   username: ME,
   ahora: params.has('ahora') ? NOW : null,
+  // `?expedicion`: una nave camino de Ceniza, encima de lo que esté en marcha.
+  expedicion: params.has('expedicion') ? { segundos: 26000, nombre: 'Ceniza' } : null,
   niebla: params.has('niebla') ? FOG : null,
   // La semilla decide dónde cayó cada máquina perdida. Con la 1, el servidor las pone en
   // (-3,3) cryo · (6,8) mortero · (-12,-6) zumbador: es la comprobación de que las dos mitades
@@ -1136,6 +1138,11 @@ function Harness() {
 
   const sheet = narrow && isBuildSection(section)
 
+  const goNow = (option) => {
+    if (option.x != null) setSelected({ x: option.x, y: option.y })
+    if (option.tipo === 'construir') setDockOpen(true)
+  }
+
   return (
     <div
       className="game-shell"
@@ -1243,16 +1250,10 @@ function Harness() {
               setDockOpen(true)
               if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
             }}
+            now={<FranjaAhora player={shown} onGo={goNow} column />}
           />
-          {marked.length === 0 && !lesson && !(narrow && (popup || dockOpen)) && (
-            <FranjaAhora
-              player={shown}
-              onGo={(option) => {
-                if (option.x != null) setSelected({ x: option.x, y: option.y })
-                if (option.tipo === 'construir') setDockOpen(true)
-              }}
-              beside={popup}
-            />
+          {narrow && marked.length === 0 && !lesson && !popup && !dockOpen && (
+            <FranjaAhora player={shown} onGo={goNow} />
           )}
         </div>
 

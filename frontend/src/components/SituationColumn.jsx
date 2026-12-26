@@ -48,7 +48,8 @@ function Reserves({ reserves }) {
 
 /**
  * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás y la gente de la
- * colonia, en ese orden. La fila de arriba se queda con lo que decide si puedes empezar algo ahora.
+ * colonia, en ese orden. En ancho lleva delante `now` (lo que está en marcha y qué hacer) y las
+ * reservas y la gente comparten una fila.
  *
  * Va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se parte.
  *
@@ -58,14 +59,31 @@ function Reserves({ reserves }) {
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
 export default function SituationColumn({
-  player, narrow = false, open = false, onToggle, onShowSources,
+  player, narrow = false, open = false, onToggle, onShowSources, now,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
   const shown = !narrow || open
 
+  // Marte primero: terraformar es el objetivo (diseño §3).
+  const planet = <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
+  const stock = (
+    <>
+      <Reserves reserves={reserves} />
+      <PopulationPanel
+        population={player?.poblacion}
+        stageCap={player?.planeta?.tope_de_etapa}
+        onShowSources={onShowSources}
+        compact={!narrow}
+      />
+    </>
+  )
+
   return (
-    <aside className="plate riveted situation" aria-label="Situación de la colonia">
+    <aside
+      className={`plate riveted situation${narrow ? '' : ' is-wide'}`}
+      aria-label="Situación de la colonia"
+    >
       {narrow && (
         <button
           type="button"
@@ -81,16 +99,9 @@ export default function SituationColumn({
 
       {shown && (
         <div className="situation-body">
-          {/* Marte primero: terraformar es el objetivo (diseño §3). */}
-          <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
-
-          <Reserves reserves={reserves} />
-
-          <PopulationPanel
-            population={player?.poblacion}
-            stageCap={player?.planeta?.tope_de_etapa}
-            onShowSources={onShowSources}
-          />
+          {!narrow && now}
+          {planet}
+          {narrow ? stock : <div className="situation-stock">{stock}</div>}
         </div>
       )}
     </aside>

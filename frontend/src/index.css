@@ -551,6 +551,41 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   font-size: 9px;
 }
 
+/* En ancho lleva además «Ahora», arriba del todo. */
+.situation.is-wide { width: 280px; }
+.situation.is-wide .situation-body { padding-top: 10px; }
+
+.ahora { display: flex; flex-direction: column; gap: 4px; }
+.ahora .franja-item { align-items: center; flex-wrap: nowrap; gap: 10px; min-height: 48px; }
+.ahora .franja-item.is-running { min-height: 56px; font-size: 20px; font-weight: 700; }
+.ahora .franja-empty { padding: 6px 4px; }
+
+/* Las reservas y la gente en una fila, sin caja propia: los envoltorios no pintan. El detalle que se
+   toca baja a su propia línea. */
+.situation-stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
+}
+
+.situation-stock:empty { display: none; }
+.situation-stock > .hud-reserves,
+.situation-stock > .hud-planet { display: contents; }
+.situation-stock .hud-reserve-row { gap: 6px; }
+.situation-stock .hud-reserve { flex: none; gap: 3px; padding: 0; }
+.situation-stock .res-fig { font-size: 11px; }
+.situation-stock .hud-people-line { width: auto; gap: 6px; margin-left: auto; }
+.situation-stock .hud-people-line > span { gap: 3px; }
+.situation-stock .hud-reserve-detail,
+.situation-stock .hud-people-detail { order: 1; }
+
 /* En pantallas bajas hace scroll por dentro en vez de salirse. */
 .situation-body {
   display: flex;
@@ -2183,8 +2218,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 /* ── la franja de «ahora» ─────────────────────────────────────
-   Pegada abajo dentro de `.hud-left`, así que no pisa la columna de situación (que encoge) ni la
-   consola. El margen derecho deja libres los botones del mapa. */
+   Solo en estrecho (en ancho va en la columna de situación). Pegada abajo dentro de `.hud-left`, así
+   que no pisa la columna (que encoge). El margen derecho deja libres los botones del mapa. */
 .franja {
   display: flex;
   flex-wrap: wrap;
@@ -2196,18 +2231,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   max-width: calc(100% - 92px);
   margin: auto 46px 0;
   padding: 7px 10px;
-}
-
-/* Con la ficha de la celda abierta a la derecha, se corre para no quedar debajo. */
-.franja.is-beside {
-  max-width: calc(100% - 346px);
-  margin: auto 346px 0 0;
-}
-
-/* La bandeja de depuración vive abajo a la izquierda: donde está, la franja le deja su sitio. */
-@media (min-width: 701px) {
-  .game-shell:has(.hud-debug) .franja:not(.is-beside) { margin-left: 190px; max-width: calc(100% - 236px); }
-  .game-shell:has(.hud-debug) .franja.is-beside { margin-left: 190px; max-width: calc(100% - 536px); }
 }
 
 .franja-item {
