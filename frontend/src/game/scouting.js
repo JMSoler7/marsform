@@ -43,6 +43,9 @@ export function scoutSeconds(x, y, parcels, username, config) {
   const distance = Math.min(...wall.map((c) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y))))
   const scout = config?.scout
   if (!scout) return null
+  const [origin] = wall
+  const ring = Math.max(Math.abs(x - origin.x), Math.abs(y - origin.y))
+  const grown = scout.min_seconds * Number(scout.ring_growth) ** Math.max(0, ring - 1)
   return Math.max(scout.min_seconds,
-    Math.min(scout.max_seconds, distance * scout.seconds_per_cell))
+    Math.min(scout.max_seconds, Math.floor(grown * Math.max(1, distance))))
 }

@@ -933,11 +933,12 @@ def get_config(request):
                 for roster in bichos.ROSTERS
             ],
             'work': str(settings.GAME_OPERATION_WORK),
-            # Pasadas `cells` celdas las obras duran horas. Ver `operations.trabajo_de_horas`.
+            # Pasadas `cells` celdas la duración crece con el anillo. Ver `operations.trabajo_de_horas`.
             'long': {
                 'cells': settings.GAME_OPERATION_SHORT_CELLS,
                 'min_seconds': settings.GAME_OPERATION_MIN_SECONDS,
                 'max_seconds': settings.GAME_OPERATION_MAX_SECONDS,
+                'ring_growth': str(settings.GAME_OPERATION_RING_GROWTH),
             },
             'fronts': settings.GAME_OPERATION_FRONTS,
             'yield_step': str(settings.GAME_OPERATION_YIELD_STEP),
@@ -981,7 +982,7 @@ def get_config(request):
         'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
         # Lo que tarda el explorador, para decirlo antes de mandarlo. Ver `motor.niebla`.
         'scout': {
-            'seconds_per_cell': settings.GAME_SCOUT_SECONDS_PER_CELL,
+            'ring_growth': str(settings.GAME_SCOUT_RING_GROWTH),
             'min_seconds': settings.GAME_SCOUT_MIN_SECONDS,
             'max_seconds': settings.GAME_SCOUT_MAX_SECONDS,
         },

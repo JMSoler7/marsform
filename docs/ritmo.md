@@ -1,23 +1,68 @@
 # El ritmo: dónde espera el que juega seguido
 
-> Medido el 26/12/2026 (issue #255), sin cambiar nada del juego. Se vuelve a medir con
-> `python backend/manage.py simular --ritmo --partidas 20` (unos 6 minutos) y, espera a espera,
+> Medido el 26/12/2026: primero sin cambiar nada (issue #255) y después de acortar los relojes
+> (issue #256). Se vuelve a medir con `python backend/manage.py simular --ritmo --partidas 20`
+> (ahora tarda bastante más de 10 minutos, porque la colonia crece mucho más) y, espera a espera,
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
 ## En corto
 
-- **Los objetivos no se cumplen.** En las primeras 5 horas la espera más larga es de **30 minutos**
-  (objetivo: 10), y de **59 minutos** si no se cuenta la faena.
-- **La primera espera larga llega al minuto 2**: entre el minuto 2 y la hora, la cuadrilla de obra
-  está libre y los exploradores (**1 hora** como mínimo) tienen ocupadas las tres plazas.
-- Después, en unos **dos tercios** del tiempo de partida se está dentro de una espera de más de
-  10 minutos.
-- **No es falta de dinero.** Las monedas se amontonan (miles desde la hora 3). Faltan **plazas**
-  (un solo taller hasta la hora 14–19, o más), **cuadrillas de obra** (una) y los relojes son de
-  horas: explorar, 1–4 h; obrar y conquistar pasadas las 12 celdas, 1–8 h.
-- La medida que ya tenía el simulador **no veía casi nada de esto** en la primera hora: con una
-  placa solar que sobra ya cuenta como «hay algo que decidir».
+- **Los objetivos de §9 se cumplen**, en las tres lecturas y en las 20 semillas.
+- La primera hora, la espera más larga es de **1 minuto**; en las primeras 5 horas, de **5 min**
+  en la partida mediana y **6** en la peor, con una mediana de **25 s**.
+- El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
+
+## Frente a los objetivos de §9
+
+Con la lectura «nada útil que hacer», y entre paréntesis la peor de las 20 semillas.
+
+| objetivo | antes | después |
+| --- | --- | --- |
+| Primera hora: ninguna espera de más de 2 min | 30 min (30 min) | **1 min (1 min)** |
+| Primeras 5 h: ninguna de más de 10 min | 30 min (30 min) | **5 min (6 min)** |
+| Primeras 5 h: mediana por debajo de 1 min | 1 min | **25 s** |
+| Decisiones por hora, horas 5–24 | 7 | **42** |
+
+## Qué se ha cambiado
+
+Las cifras están en `backend/src/marsform/catalogo/tiempos.json`. Las tres crecen
+multiplicando en cada anillo, sin saltos.
+
+| reloj | antes | ahora | anillo 2 / 5 / 10 / 15 |
+| --- | --- | --- | --- |
+| **Explorar** (pegado a la muralla) | 1 h por paso, de 1 a 4 h | 40 s × 1,45 por anillo, × pasos hasta la muralla, máx. 4 h | 1 min / 3 min / 19 min / 2 h |
+| **Conquistar**, pasadas 12 celdas (una máquina nv1 por oficio) | de 1 a 8 h, en línea recta | 1 min × 1,55 por anillo, máx. 8 h | 1,5 min / 6 min / 52 min / 7,7 h |
+| **Construir**, pasadas 12 celdas (nivel 0) | 1 h + 15 min por nivel + 7,5 min por anillo, máx. 8 h | 1 min × 1,3 por nivel × 1,25 por anillo, máx. 8 h (nunca menos que lo que pide el plano al levantarlo) | 1,3 min / 2,4 min / 7,5 min / 23 min |
+
+La faena sigue igual (descansa 30 min): con lo demás corto ya no hace falta tocarla. El Puerto,
+las naves de colonos, la expedición y los umbrales del planeta tampoco cambian.
+
+## Lo que mueve de paso
+
+Semilla 1, jugador conectado:
+
+- **Los anillos llegan mucho antes:** el 4 a la hora de juego, el 6 a las 4 h y el 9 a las 17 h.
+  Antes, el anillo 4 se cerraba pasado el primer día.
+- **Las monedas se disparan:** unos 3 millones a las 23 h, frente a unas 29.000. Sale del botín
+  de muchas más celdas. Antes ya sobraban; ahora, mucho más (`diseno.md` §12.5, abierto).
+
+## La primera media hora, jugada por la API
+
+Una cuenta de pruebas con el reloj adelantado, que solo pulsa lo que ofrece «ahora»:
+
+| minutos | celdas al acabar | qué hace |
+| --- | --- | --- |
+| 0–5 | 12 | 12 conquistas, 10 placas, 15 subidas, 3 exploraciones, 1 faena |
+| 5–10 | 16 | 5 conquistas, 4 placas, 3 subidas, 4 exploraciones |
+| 10–15 | 20 | 4 conquistas, 4 placas, 3 subidas, 4 exploraciones |
+| 15–20 | 24 | 3 conquistas, 4 placas, 3 subidas, 4 exploraciones |
+| 20–25 | 26 | 3 conquistas, 2 placas, 4 subidas, 2 exploraciones |
+| 25–30 | 29 | 2 conquistas, 2 placas, 3 subidas, 3 exploraciones |
+
+El hueco más largo sin nada que pulsar fue de **76 s**. Ojo: «ahora» solo le propuso construir
+placas solares y el Trípode seguía en serie 1 a la media hora. Hay cosas que pulsar, pero poco
+variadas.
 
 ## Cómo se mide
 
@@ -34,10 +79,22 @@ tres maneras:
 
 La verdad de quien juega está entre las dos primeras, y la tercera dice cuánto tapa la faena.
 
-## Las cifras de hoy
+## Las cifras, después
 
-20 partidas (semillas 1 a 20). Cada celda es **«mediana / más larga (la peor semilla)»**: la
-mediana y la más larga de cada partida, y la mediana de eso entre las 20.
+20 partidas (semillas 1 a 20). Cada celda es **«mediana / más larga (la peor semilla)»**.
+
+| tramo | dura | Nada que pulsar | Nada útil que hacer | Nada útil, sin contar la faena | decisiones/h (sin faena) |
+| --- | --- | --- | --- | --- | --- |
+| primera hora | 1.0 h | 18 s / 1 min (1 min) | 17 s / 1 min (1 min) | 17 s / 1 min (1 min) | 209 (207) |
+| horas 1–5 | 4.0 h | 20 s / 1 min (2 min) | 35 s / 5 min (6 min) | 36 s / 5 min (6 min) | 92 (90) |
+| horas 5–24 | 19.0 h | 46 s / 2 min (3 min) | 2 min / 9 min (11 min) | 2 min / 9 min (11 min) | 42 (40) |
+| primeras 5 horas | 5.0 h | 19 s / 1 min (2 min) | 25 s / 5 min (6 min) | 25 s / 5 min (6 min) | 116 (114) |
+| anillo 1 | 47 s | 9 s / 11 s (11 s) | 10 s / 13 s (13 s) | 10 s / 13 s (13 s) | 1149 (1072) |
+| anillo 2 | 10 min | 18 s / 58 s (58 s) | 17 s / 58 s (58 s) | 17 s / 58 s (58 s) | 219 (219) |
+| anillo 3 | 19 min | 19 s / 38 s (1 min) | 19 s / 38 s (1 min) | 19 s / 38 s (1 min) | 207 (207) |
+| anillo 4 | 31 min | 18 s / 59 s (1 min) | 18 s / 59 s (1 min) | 18 s / 59 s (1 min) | 185 (182) |
+
+## Las cifras, antes
 
 | tramo | dura | Nada que pulsar | Nada útil que hacer | Nada útil, sin contar la faena | decisiones/h (sin faena) |
 | --- | --- | --- | --- | --- | --- |
@@ -50,22 +107,7 @@ mediana y la más larga de cada partida, y la mediana de eso entre las 20.
 | anillo 3 | 12.7 h | 6 min / 30 min (30 min) | 6 min / 30 min (30 min) | 7 min / 48 min (54 min) | 7 (5) |
 | anillo 4 | 13.2 h | 6 min / 29 min (30 min) | 6 min / 29 min (30 min) | 6 min / 36 min (51 min) | 8 (6) |
 
-El anillo 1 se toma en 47 segundos. Las decisiones por hora de ese tramo no dicen nada: son unas
-pocas en menos de un minuto.
-
-### Frente a los objetivos de §9
-
-| objetivo | nada que pulsar | nada útil que hacer | sin contar la faena |
-| --- | --- | --- | --- |
-| Primera hora: ninguna espera de más de 2 min | se cumple en la partida mediana (1 min); la peor, 5 min | **no**: 30 min | **no**: 59 min |
-| Primeras 5 h: ninguna de más de 10 min | **no**: 30 min | **no**: 30 min | **no**: 59 min |
-| Primeras 5 h: mediana por debajo de 1 min | **no**: 2 min | **no**: 1 min, por poco | se cumple (34 s) |
-| Una decisión cada pocos minutos | **a medias**: 7–8 por hora pasada la primera, pero a rachas | | |
-
-La mediana engaña: al acabar algo se hacen varias cosas seguidas, con esperas de segundos, y
-luego viene media hora. **Lo que hay que vigilar es la más larga.**
-
-## Qué provoca las esperas largas
+## Qué provocaba las esperas largas (antes)
 
 Largas: más de 2 min en la primera hora, más de 10 min después. De las 20 partidas:
 
@@ -99,66 +141,6 @@ Las causas, de más a menos:
 5. **La faena** es lo único que rompe esos ratos, y descansa 30 min: por eso la espera más larga
    con faena es casi siempre de 30 min justos.
 6. **Los recursos, no.** Ni monedas ni reservas están entre las causas.
-
-## Las primeras 5 horas, espera a espera (semilla 1, «nada útil que hacer»)
-
-| empieza | dura | en marcha al empezar | la acaba |
-| --- | --- | --- | --- |
-| 0.04 h | 28 min | cuadrilla libre; explorando 59 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 28 min; 322 monedas | descansa la faena |
-| 0.50 h | 30 min | cuadrilla libre; explorando 31 min, 32 min, 32 min; plazas 0/3; reconocidas libres 0; faena 30 min; 488 monedas | descansa la faena |
-| 1.05 h | 12 min | Banco n1 (1 min); explorando 59 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 27 min; 491 monedas | se juntan monedas o reservas |
-| 1.26 h | 15 min | Placa solar n1 (1.1 h); explorando 46 min, 47 min, 48 min; plazas 0/3; reconocidas libres 0; faena 15 min; 580 monedas | descansa la faena |
-| 1.50 h | 30 min | Placa solar n1 (53 min); explorando 32 min, 33 min, 33 min; plazas 0/3; reconocidas libres 0; faena 30 min; 841 monedas | descansa la faena |
-| 2.05 h | 20 min | Placa solar n1 (20 min); conquistas r2 (35 min), r2 (43 min), r2 (43 min); plazas 0/3; reconocidas libres 0; faena 27 min; 1439 monedas | termina Placa solar n1 |
-| 2.77 h | 14 min | Condensador n1 (44 min); explorando 52 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 14 min; 1969 monedas | descansa la faena |
-| 3.00 h | 30 min | Condensador n1 (30 min); explorando 38 min, 46 min, 46 min; plazas 0/3; reconocidas libres 0; faena 30 min; 2217 monedas | descansa la faena |
-| 3.77 h | 14 min | Taller del Trípode n4 (1.5 h); conquistas r2 (40 min), r2 (48 min), r2 (50 min); plazas 0/3; reconocidas libres 0; faena 14 min; 2016 monedas | descansa la faena |
-| 4.00 h | 27 min | Taller del Trípode n4 (1.3 h); conquistas r2 (27 min), r2 (34 min), r2 (36 min); plazas 0/3; reconocidas libres 0; faena 30 min; 2264 monedas | cae una celda del anillo 2 |
-| 4.61 h | 24 min | Taller del Trípode n4 (39 min); explorando 50 min, 58 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 24 min; 4546 monedas | descansa la faena |
-
-## El primer día sin contar la faena (semilla 1)
-
-Aquí se ve qué reloj hay detrás de cada espera.
-
-| empieza | dura | en marcha al empezar | la acaba |
-| --- | --- | --- | --- |
-| 0.04 h | 59 min | cuadrilla libre; explorando 59 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 28 min; 322 monedas | vuelve un explorador |
-| 1.05 h | 12 min | Banco n1 (1 min); explorando 59 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 27 min; 491 monedas | se juntan monedas o reservas |
-| 1.26 h | 46 min | Placa solar n1 (1.1 h); explorando 46 min, 47 min, 48 min; plazas 0/3; reconocidas libres 0; faena 15 min; 580 monedas | vuelve un explorador |
-| 2.05 h | 20 min | Placa solar n1 (20 min); conquistas r2 (35 min), r2 (43 min), r2 (43 min); plazas 0/3; reconocidas libres 0; faena 27 min; 1439 monedas | termina Placa solar n1 |
-| 2.38 h | 15 min | Condensador n1 (1.1 h); conquistas r2 (15 min), r2 (23 min), r2 (23 min); plazas 0/3; reconocidas libres 0; faena 7 min; 795 monedas | cae una celda del anillo 2 |
-| 2.77 h | 44 min | Condensador n1 (44 min); explorando 52 min, 60 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 14 min; 1969 monedas | termina Condensador n1 |
-| 3.77 h | 40 min | Taller del Trípode n4 (1.5 h); conquistas r2 (40 min), r2 (48 min), r2 (50 min); plazas 0/3; reconocidas libres 0; faena 14 min; 2016 monedas | cae una celda del anillo 2 |
-| 4.61 h | 39 min | Taller del Trípode n4 (39 min); explorando 50 min, 58 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 24 min; 4546 monedas | termina Taller del Trípode n4 |
-| 5.26 h | 11 min | Taller del Trípode n5 (2.0 h); explorando 11 min, 19 min, 21 min; plazas 0/3; reconocidas libres 0; faena 15 min; 3856 monedas | vuelve un explorador |
-| 5.61 h | 32 min | Taller del Trípode n5 (1.7 h); conquistas r2 (32 min), r2 (39 min), r2 (43 min); plazas 0/3; reconocidas libres 0; faena 24 min; 4231 monedas | cae una celda del anillo 2 |
-| 6.31 h | 49 min | Taller del Trípode n5 (57 min); explorando 49 min, 57 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 11 min; 6021 monedas | vuelve un explorador |
-| 7.31 h | 27 min | Placa solar n1 (1.1 h); conquistas r2 (27 min), r3 (29 min), r3 (32 min); plazas 0/3; reconocidas libres 0; faena 11 min; 6981 monedas | cae una celda del anillo 2 |
-| 7.85 h | 32 min | Placa solar n1 (32 min); explorando 55 min, 57 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 9 min; 8510 monedas | termina Placa solar n1 |
-| 8.38 h | 23 min | Perforadora n1 (1.1 h); explorando 23 min, 25 min, 28 min; plazas 0/3; reconocidas libres 0; faena 7 min; 8287 monedas | vuelve un explorador |
-| 8.85 h | 27 min | Perforadora n1 (40 min); conquistas r3 (27 min), r3 (29 min), r3 (33 min); plazas 0/3; reconocidas libres 0; faena 9 min; 8790 monedas | cae una celda del anillo 3 |
-| 9.51 h | 47 min | Placa solar n1 (1.1 h); explorando 47 min, 50 min, 53 min; plazas 0/3; reconocidas libres 0; faena 30 min; 10282 monedas | vuelve un explorador |
-| 10.39 h | 14 min | Placa solar n1 (14 min); conquistas r3 (28 min), r3 (33 min), r3 (37 min); plazas 0/3; reconocidas libres 0; faena 6 min; 11238 monedas | termina Placa solar n1 |
-| 10.63 h | 14 min | Fábrica de piezas n1 (1.1 h); conquistas r3 (14 min), r3 (18 min), r3 (23 min); plazas 0/3; reconocidas libres 0; faena 22 min; 11297 monedas | cae una celda del anillo 3 |
-| 11.01 h | 45 min | Fábrica de piezas n1 (45 min); explorando 51 min, 56 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 29 min; 12749 monedas | termina Fábrica de piezas n1 |
-| 12.01 h | 29 min | Taller del Trípode n6 (2.0 h); conquistas r3 (29 min), r3 (34 min), r3 (38 min); plazas 0/3; reconocidas libres 0; faena 29 min; 11946 monedas | cae una celda del anillo 3 |
-| 12.65 h | 50 min | Taller del Trípode n6 (1.4 h); explorando 50 min, 56 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 21 min; 13806 monedas | vuelve un explorador |
-| 13.65 h | 21 min | Taller del Trípode n6 (21 min); conquistas r3 (29 min), r3 (36 min), r3 (42 min); plazas 0/3; reconocidas libres 0; faena 21 min; 14886 monedas | termina Taller del Trípode n6 |
-| 14.30 h | 49 min | Placa solar n1 (50 min); explorando 49 min, 55 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 12 min; 16732 monedas | vuelve un explorador |
-| 15.30 h | 25 min | Taller del Trípode n7 (2.3 h); conquistas r3 (25 min), r3 (31 min), r3 (36 min); plazas 0/3; reconocidas libres 0; faena 12 min; 15270 monedas | cae una celda del anillo 3 |
-| 15.91 h | 49 min | Taller del Trípode n7 (1.7 h); explorando 49 min, 55 min, 1.0 h; plazas 0/3; reconocidas libres 0; faena 6 min; 17284 monedas | vuelve un explorador |
-| 16.91 h | 26 min | Taller del Trípode n7 (44 min); conquistas r3 (26 min), r3 (32 min), r3 (38 min); plazas 0/3; reconocidas libres 0; faena 6 min; 18364 monedas | cae una celda del anillo 3 |
-| 17.63 h | 43 min | Fábrica de piezas n1 (1.1 h); explorando 43 min, 49 min, 54 min; plazas 0/3; reconocidas libres 0; faena 22 min; 20408 monedas | vuelve un explorador |
-| 18.54 h | 13 min | Fábrica de piezas n1 (13 min); conquistas r3 (22 min), r3 (28 min), r3 (34 min); plazas 0/3; reconocidas libres 0; faena 28 min; 21383 monedas | termina Fábrica de piezas n1 |
-| 19.10 h | 47 min | Placa solar n1 (47 min); explorando 48 min, 54 min, 54 min, 1.0 h; plazas 0/4; reconocidas libres 0; faena 24 min; 23366 monedas | termina Placa solar n1 |
-| 20.10 h | 22 min | Taller del Trípode n8 (2.5 h); conquistas r3 (22 min), r4 (25 min), r4 (31 min); explorando 54 min; plazas 0/4; reconocidas libres 1; faena 24 min; 21014 monedas | cae una celda del anillo 3 |
-| 20.63 h | 23 min | Taller del Trípode n8 (2.0 h); conquistas r4 (23 min); explorando 23 min, 54 min, 1.0 h; plazas 0/4; reconocidas libres 0; faena 22 min; 22972 monedas | vuelve un explorador |
-| 21.01 h | 31 min | Taller del Trípode n8 (1.6 h); conquistas r4 (33 min); explorando 31 min, 37 min, 59 min; plazas 0/4; reconocidas libres 0; faena 29 min; 23855 monedas | vuelve un explorador |
-| 21.63 h | 23 min | Taller del Trípode n8 (1.0 h); conquistas r4 (26 min), r4 (33 min); explorando 23 min, 56 min; plazas 0/4; reconocidas libres 0; faena 22 min; 24988 monedas | vuelve un explorador |
-| 22.17 h | 23 min | Taller del Trípode n8 (28 min); conquistas r4 (27 min); explorando 23 min, 50 min, 1.0 h; plazas 0/4; reconocidas libres 0; faena 20 min; 28408 monedas | vuelve un explorador |
-| 22.63 h | 22 min | Placa solar n1 (1.1 h); conquistas r4 (27 min); explorando 22 min, 32 min, 59 min; plazas 0/4; reconocidas libres 0; faena 22 min; 31168 monedas | vuelve un explorador |
-| 23.17 h | 25 min | Placa solar n1 (35 min); conquistas r4 (25 min), r4 (31 min); explorando 27 min, 50 min; plazas 0/4; reconocidas libres 0; faena 20 min; 32264 monedas | cae una celda del anillo 4 |
-| 23.76 h | 15 min | Taller del Trípode n9 (3.0 h); conquistas r4 (22 min); explorando 15 min, 50 min, 56 min; plazas 0/4; reconocidas libres 0; faena 15 min; 29313 monedas | vuelve un explorador |
 
 ## Lo que esta medida no ve
 

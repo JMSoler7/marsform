@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import timedelta
 from decimal import Decimal
@@ -144,6 +145,10 @@ DATABASES = {
 
 # Game balance constants.
 #
+# Los relojes (explorar, conquistar y construir) salen del catálogo, `catalogo/tiempos.json`: crecen
+# poco a poco con la distancia y con el nivel, sin saltos (`docs/diseno.md` §9, `docs/ritmo.md`).
+_TIEMPOS = json.loads(
+    open(os.path.join(BASE_DIR, 'catalogo', 'tiempos.json'), encoding='utf-8').read())
 # Land is taken by force, never bought. A cell's defence grows exponentially with its
 # ring (Chebyshev distance from the origin), so the eight easy cells around the centre
 # run out and the frontier gets harder by itself - no need to tax the player for
@@ -381,18 +386,24 @@ GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 # y el rendimiento por nivel están en `operations.py`.
 GAME_OPERATION_WORK = Decimal(os.environ.get('GAME_OPERATION_WORK', '60'))
 
-# **Pasadas las 12 celdas, conquistar dura horas** (`docs/diseno.md` §9), y la cifra de arriba deja
-# de contar. Con una máquina de nivel 1 por cada oficio que la celda pide, el anillo 1 es 1 h y el
-# borde del sector 8 h, en línea recta con la distancia. Ver `operations.trabajo_de_horas`.
+# **Pasadas las 12 celdas** la cifra de arriba deja de contar (`docs/diseno.md` §9). Con una máquina de
+# nivel 1 por cada oficio que la celda pide, el anillo 1 son `base_segundos` y cada anillo multiplica
+# por `por_anillo`, hasta `max_segundos` (`catalogo/tiempos.json`). Ver `operations.trabajo_de_horas`.
 #
-#     anillo    una de cada, nv1    dos de cada, nv5
-#        2          1 h 22 m             16 m
-#        5          2 h 28 m             28 m
-#       12          5 h 03 m             58 m
-#       20          8 h                  1 h 32 m
+#     anillo    una de cada, nv1
+#        2          1 min 30 s
+#        5          6 min
+#       10          50 min
+#       14          5 h
+#       16 y más    8 h
 GAME_OPERATION_SHORT_CELLS = int(os.environ.get('GAME_OPERATION_SHORT_CELLS', '12'))
-GAME_OPERATION_MIN_SECONDS = int(os.environ.get('GAME_OPERATION_MIN_SECONDS', str(1 * 3600)))
-GAME_OPERATION_MAX_SECONDS = int(os.environ.get('GAME_OPERATION_MAX_SECONDS', str(8 * 3600)))
+GAME_OPERATION_MIN_SECONDS = int(os.environ.get(
+    'GAME_OPERATION_MIN_SECONDS', str(_TIEMPOS['conquista']['base_segundos'])))
+GAME_OPERATION_MAX_SECONDS = int(os.environ.get(
+    'GAME_OPERATION_MAX_SECONDS', str(_TIEMPOS['conquista']['max_segundos'])))
+# Por cuánto se multiplica en cada anillo.
+GAME_OPERATION_RING_GROWTH = Decimal(os.environ.get(
+    'GAME_OPERATION_RING_GROWTH', _TIEMPOS['conquista']['por_anillo']))
 
 # ── La prisa de la apertura ──────────────────────────────────────────────────
 #
@@ -516,20 +527,17 @@ GAME_CREWS = int(os.environ.get('GAME_CREWS', '1'))
 # no frenaba.
 GAME_BUILD_GROWTH = Decimal(os.environ.get('GAME_BUILD_GROWTH', '1.22'))
 
-# **Pasadas las 12 celdas, las obras duran horas** (`docs/diseno.md` §9). Hasta esa cifra, los
-# segundos del plano crecidos a `GAME_BUILD_GROWTH`; de ahí en adelante el plano deja de contar y la
-# obra tarda según el nivel al que se sube y el anillo de la parcela: el mínimo, más un paso por cada
-# nivel por encima del 1 y otro por cada anillo por encima del 1, sin pasar del máximo.
-#
-#     banco nuevo en el anillo 2                    1 h 7 m
-#     taller a serie 5 en el anillo 3               2 h 15 m
-#     taller a serie 10 en el anillo 5              3 h 45 m
-#     taller a serie 20 en el anillo 20             8 h (el tope)
+# **Pasadas las 12 celdas** el plano deja de contar y la obra dura `base_segundos`, multiplicados por
+# `por_nivel` en cada nivel y por `por_anillo` en cada anillo por encima del 1, sin pasar del máximo.
 GAME_BUILD_SHORT_CELLS = int(os.environ.get('GAME_BUILD_SHORT_CELLS', '12'))
-GAME_BUILD_MIN_SECONDS = int(os.environ.get('GAME_BUILD_MIN_SECONDS', str(1 * 3600)))
-GAME_BUILD_MAX_SECONDS = int(os.environ.get('GAME_BUILD_MAX_SECONDS', str(8 * 3600)))
-GAME_BUILD_SECONDS_PER_LEVEL = int(os.environ.get('GAME_BUILD_SECONDS_PER_LEVEL', str(15 * 60)))
-GAME_BUILD_SECONDS_PER_RING = int(os.environ.get('GAME_BUILD_SECONDS_PER_RING', str(450)))
+GAME_BUILD_MIN_SECONDS = int(os.environ.get(
+    'GAME_BUILD_MIN_SECONDS', str(_TIEMPOS['obra']['base_segundos'])))
+GAME_BUILD_MAX_SECONDS = int(os.environ.get(
+    'GAME_BUILD_MAX_SECONDS', str(_TIEMPOS['obra']['max_segundos'])))
+GAME_BUILD_LEVEL_GROWTH = Decimal(os.environ.get(
+    'GAME_BUILD_LEVEL_GROWTH', _TIEMPOS['obra']['por_nivel']))
+GAME_BUILD_RING_GROWTH = Decimal(os.environ.get(
+    'GAME_BUILD_RING_GROWTH', _TIEMPOS['obra']['por_anillo']))
 
 # Terminar una obra pagando. El precio es lo que queda de obra, en proporción de su coste en
 # monedas, multiplicado por esto: **a mal precio a propósito**. Es una salida de emergencia y un
@@ -585,10 +593,14 @@ GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
 # Al empezar se ven la muralla y las celdas a esta distancia de ella (decisión #78).
 GAME_NIEBLA_VECINAS = 1
-# Lo que tarda el explorador: una hora por celda de distancia a la muralla, de 1 a 4 (decisión #78).
-GAME_SCOUT_SECONDS_PER_CELL = int(os.environ.get('GAME_SCOUT_SECONDS_PER_CELL', str(3600)))
-GAME_SCOUT_MIN_SECONDS = int(os.environ.get('GAME_SCOUT_MIN_SECONDS', str(1 * 3600)))
-GAME_SCOUT_MAX_SECONDS = int(os.environ.get('GAME_SCOUT_MAX_SECONDS', str(4 * 3600)))
+# Lo que tarda el explorador: crece con el anillo de la celda y se multiplica por los pasos hasta la
+# muralla. Pegado a ella, lo cercano son segundos; lo lejano, horas.
+GAME_SCOUT_MIN_SECONDS = int(os.environ.get(
+    'GAME_SCOUT_MIN_SECONDS', str(_TIEMPOS['exploracion']['base_segundos'])))
+GAME_SCOUT_MAX_SECONDS = int(os.environ.get(
+    'GAME_SCOUT_MAX_SECONDS', str(_TIEMPOS['exploracion']['max_segundos'])))
+GAME_SCOUT_RING_GROWTH = Decimal(os.environ.get(
+    'GAME_SCOUT_RING_GROWTH', _TIEMPOS['exploracion']['por_anillo']))
 # A pie, con el autómata conectado desde el 3D: poco y siempre lo mismo. Provisional.
 GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)))
 

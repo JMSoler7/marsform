@@ -74,13 +74,18 @@ def se_puede_reconocer(x, y, *, reconocidas, ajustes):
 def segundos_de_reconocimiento(x, y, *, colonia, ajustes):
     """Lo que tarda un explorador en ir a (x, y) y volver.
 
-    Un paso por cada celda de distancia a la muralla (el Núcleo y lo que la colonia tiene, con las
-    diagonales contando como una), entre el mínimo y el máximo.
+    Crece con el anillo de la celda y se multiplica por los pasos que la separan de la muralla (el
+    Núcleo y lo que la colonia tiene, con las diagonales contando como uno), entre el mínimo y el
+    máximo.
     """
     distancia = min(
         max(abs(x - mx), abs(y - my)) for mx, my in (*colonia, ajustes.GAME_ORIGIN))
+    ox, oy = ajustes.GAME_ORIGIN
+    anillo = max(abs(x - ox), abs(y - oy))
+    crece = ajustes.GAME_SCOUT_RING_GROWTH ** max(0, anillo - 1)
     return max(ajustes.GAME_SCOUT_MIN_SECONDS, min(
-        ajustes.GAME_SCOUT_MAX_SECONDS, distancia * ajustes.GAME_SCOUT_SECONDS_PER_CELL))
+        ajustes.GAME_SCOUT_MAX_SECONDS,
+        int(ajustes.GAME_SCOUT_MIN_SECONDS * crece * max(1, distancia))))
 
 
 def reconocer(x, y, *, reconocidas, en_camino, colonia, maquinas, now, ajustes):

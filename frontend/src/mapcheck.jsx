@@ -160,7 +160,7 @@ const CONFIG = {
   // obra instantánea en la esquina del mapa.
   debug: { tools: true },
   support: { watchtower_sight: 7 },
-  scout: { seconds_per_cell: 3600, min_seconds: 3600, max_seconds: 14400 },
+  scout: { ring_growth: '1.45', min_seconds: 40, max_seconds: 14400 },
   // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
   // recalibrado a radio 20 el borde ya se ve jugando, así que el valor por omisión es el de verdad.
   world: (() => {
