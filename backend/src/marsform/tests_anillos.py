@@ -156,10 +156,12 @@ class SegundoAnilloTests(TestCase):
         def horas(rato):
             return round(rato.total_seconds() / 3600, 2)
 
-        # Los valores de hoy: si cambian los tiempos o la obra, cambian estos.
+        # Los valores de hoy: si cambian los tiempos, la obra o lo que señala «ahora», cambian estos.
+        # Con el primer terraformador por delante (#344), la espera más larga sin celda pasó de
+        # 8,01 a 8,02 horas.
         self.assertEqual(
             {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
              'sin_celda': horas(sin_celda), 'sesiones': sesiones,
              'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
-            {'primer_anillo': 0.01, 'horas': 56.02, 'sin_celda': 8.01, 'sesiones': 8,
+            {'primer_anillo': 0.01, 'horas': 56.02, 'sin_celda': 8.02, 'sesiones': 8,
              'sesiones_sin_decision': 0, 'celdas': 24})
