@@ -64,6 +64,11 @@ const PATHS = {
   oxigeno: 'M9 10a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z M17 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M7.5 3.5v.01',
   agua: 'M3 7c3-3 6 3 9 0s6-3 9 0 M3 12.5c3-3 6 3 9 0s6-3 9 0 M3 18c3-3 6 3 9 0s6-3 9 0',
 
+  // La tormenta de polvo (ráfagas), las plazas libres (una casa) y la nave de colonos.
+  tormenta: 'M3 8h11a3 3 0 1 0-3-3 M3 12h15a3 3 0 1 1-3 3 M3 16h7',
+  plaza: 'M3 11 12 4l9 7 M6 10v10h12V10 M10 20v-5h4v5',
+  nave: 'M12 3c4 3 5 8 3 13H9C7 11 8 6 12 3Z M9 13l-4 4v3l4-2 M15 13l4 4v3l-4-2 M12 9v.01 M12 19v2',
+
   // Las familias de instalaciones que no tenían ya icono (ver `game/families.js`): planeta con
   // anillo, pico, dos personas y cabeza de autómata.
   terraformacion: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z '

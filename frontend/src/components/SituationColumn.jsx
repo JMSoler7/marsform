@@ -1,17 +1,56 @@
+import { useState } from 'react'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 import PlanetPanel from './PlanetPanel'
 import PopulationPanel from './PopulationPanel'
+import ResourceIcon from './ResourceIcon'
 
 /**
- * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás — las reservas
- * con su techo — y la gente de la colonia, en ese orden. La fila de arriba se queda con lo que
- * decide si puedes empezar algo ahora.
+ * Las tres reservas en una fila: el icono y lo que hay. Al tocar una, su nombre, su techo y lo que
+ * entra. Una llena se marca en ámbar: ya no entra más. Las cifras son las de la última
+ * sincronización.
+ */
+function Reserves({ reserves }) {
+  const [openKey, setOpenKey] = useState(null)
+  if (reserves.length === 0) return null
+  const open = reserves.find((reserve) => reserve.key === openKey)
+  const textOf = (reserve) => `${reserve.name}: ${formatAmount(reserve.cantidad)} de `
+    + `${formatAmount(reserve.techo)} ${reserve.unidad}`
+    + (reserve.llena
+      ? ' · almacén lleno: una nave de acopio sube el techo'
+      : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)
+
+  return (
+    <div className="well hud-reserves">
+      <div className="hud-reserve-row">
+        {reserves.map((reserve) => (
+          <button
+            type="button"
+            key={reserve.key}
+            className={`hud-reserve${reserve.llena ? ' is-full' : ''}`}
+            title={textOf(reserve)}
+            aria-label={textOf(reserve)}
+            aria-expanded={openKey === reserve.key}
+            onClick={() => setOpenKey(openKey === reserve.key ? null : reserve.key)}
+          >
+            <ResourceIcon resource={reserve.key} size={14} />
+            <b className="res-fig">{formatAmount(reserve.cantidad)}</b>
+          </button>
+        ))}
+      </div>
+      {open && <p className="hud-reserve-detail">{textOf(open)}</p>}
+    </div>
+  )
+}
+
+/**
+ * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás y la gente de la
+ * colonia, en ese orden. La fila de arriba se queda con lo que decide si puedes empezar algo ahora.
  *
  * Va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se parte.
  *
  * En estrecho (`narrow`) se pliega a un botón para dejar ver el mapa. El botón avisa de que hay un
- * almacén lleno, que plegada no se vería. En ancho está siempre abierta.
+ * almacén lleno, que plegada no se vería. En ancho está siempre abierta y sin título.
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
@@ -24,7 +63,7 @@ export default function SituationColumn({
 
   return (
     <aside className="plate riveted situation" aria-label="Situación de la colonia">
-      {narrow ? (
+      {narrow && (
         <button
           type="button"
           className="situation-head"
@@ -35,8 +74,6 @@ export default function SituationColumn({
           Situación
           {full && !shown && <span className="situation-alert">lleno</span>}
         </button>
-      ) : (
-        <h2 className="situation-head">Situación</h2>
       )}
 
       {shown && (
@@ -44,27 +81,7 @@ export default function SituationColumn({
           {/* Marte primero: terraformar es el objetivo (diseño §3). */}
           <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
 
-          {/* Lo que se acumula, se ve en grande y con su techo. Las cifras son las de la última
-              sincronización. Una llena se marca en ámbar: ya no entra más. */}
-          {reserves.map((reserve) => (
-            <div
-              key={reserve.key}
-              className={`well hud-reserve${reserve.llena ? ' is-full' : ''}`}
-              title={`${reserve.name}: ${formatAmount(reserve.cantidad)} de `
-                + `${formatAmount(reserve.techo)} ${reserve.unidad}`
-                + (reserve.llena
-                  ? ' · almacén lleno: una nave de acopio sube el techo'
-                  : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)}
-            >
-              <span className="stencil">{reserve.name}{reserve.llena ? ' · lleno' : ''}</span>
-              <span className="hud-reserve-figs">
-                <b className="res-fig">{formatAmount(reserve.cantidad)}</b>
-                <span className="hud-reserve-cap">
-                  / {formatAmount(reserve.techo)} {reserve.unidad}
-                </span>
-              </span>
-            </div>
-          ))}
+          <Reserves reserves={reserves} />
 
           <PopulationPanel
             population={player?.poblacion}

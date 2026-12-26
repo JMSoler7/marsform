@@ -4,7 +4,7 @@ import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
 import { useNarrow } from '../hooks/useNarrow'
-import { GROUP, buildState, inGroup } from '../game/catalogue'
+import { GROUP, GROUP_NOTE, buildState, inGroup } from '../game/catalogue'
 import { walletOf } from '../game/resources'
 
 export const SECTIONS = {
@@ -124,6 +124,7 @@ export default function SidePanel({
               type="button"
               className={`console-tab${section === tab.id ? ' is-active' : ''}`}
               onClick={() => onSection(tab.id)}
+              title={GROUP_NOTE[tab.id]}
               // El asidero del tutorial: el tour ilumina la pestaña que toca abrir. Ver `Coach.jsx`.
               data-coach={`tab-${tab.id}`}
             >

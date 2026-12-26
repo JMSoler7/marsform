@@ -114,7 +114,7 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
       <Section title="Las reservas">
         <p className="note">
           La <strong>Perforadora</strong>, sobre un yacimiento, saca hielo, metales o minerales
-          mientras tenga luz. Caben hasta el techo que ves junto a cada una; cada{' '}
+          mientras tenga luz. Caben hasta el techo que ves al tocar cada una; cada{' '}
           <strong>Nave de acopio</strong> lo sube 800 t. Lleno no se pierde nada más que lo que
           dejas de sacar.
         </p>
@@ -441,7 +441,8 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
           <p className="note">
             Borra la colonia y vuelve a aterrizar debajo del Núcleo, con un taller y un autómata.
             Se pierden las celdas, los edificios, el parque, el dinero y la experiencia. Tu cuenta
-            no se toca: la contraseña sigue siendo la misma.
+            {player?.username ? ` (${player.username})` : ''} no se toca: la contraseña sigue siendo
+            la misma.
           </p>
           <ResetButton onReset={onReset} busy={busy} />
         </Section>

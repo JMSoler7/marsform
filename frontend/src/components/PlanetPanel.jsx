@@ -16,22 +16,29 @@ function sourceLabel({ name, pide }) {
 
 /**
  * Un parámetro: su icono y su barra hasta el siguiente umbral. Al tocar, el detalle. Lo que no sube
- * se distingue en la barra, sin texto.
+ * se distingue en la barra, sin texto. La marca va en ámbar si es del próximo hito (`next`), el que
+ * se nombra encima de las barras. Con `storm`, el icono de tormenta y lo que le queda.
  */
-function ParamRow({ param, metas, open, onToggle, onShowSources }) {
+function ParamRow({ param, metas, next, storm, open, onToggle, onShowSources }) {
   const { fill, mark } = paramBar(param, metas)
   const rate = Number(param.por_hora)
   const value = `${formatPlanet(param.valor)} ${param.unidad}`
   const missing = mark == null ? 0 : Math.max(0, mark - Number(param.valor))
   const wait = missing > 0 ? timeToGoal(missing, rate) : null
   const detailId = `planet-param-${param.key}`
+  const ofNext = next?.minimos[param.key] != null
+  let markClass = ' is-later'
+  if (!missing) markClass = ' is-reached'
+  else if (ofNext) markClass = ''
+  const stormText = storm ? `tormenta de polvo, quedan ${formatLeft(storm.segundos)}` : null
 
   return (
     <li>
       <button
         type="button"
         className={`hud-planet-bar${rate > 0 ? ' is-rising' : ''}`}
-        aria-label={`${param.name}: ${value}${rate > 0 ? '' : ', no sube'}`}
+        aria-label={`${param.name}: ${value}${rate > 0 ? '' : ', no sube'}`
+          + (stormText ? `, ${stormText}` : '')}
         aria-expanded={open}
         aria-controls={open ? detailId : undefined}
         onClick={onToggle}
@@ -41,8 +48,14 @@ function ParamRow({ param, metas, open, onToggle, onShowSources }) {
         </span>
         <span className="hud-planet-track">
           <span className="hud-planet-fill" style={{ width: `${fill * 100}%` }} />
-          {mark != null && <span className={`hud-planet-mark${missing ? '' : ' is-reached'}`} />}
+          {mark != null && <span className={`hud-planet-mark${markClass}`} />}
         </span>
+        {storm && (
+          <span className="hud-planet-storm">
+            <Glyph name="tormenta" size={13} />
+            {formatLeft(storm.segundos)}
+          </span>
+        )}
       </button>
       {open && (
         <div id={detailId} className="hud-planet-detail">
@@ -51,6 +64,7 @@ function ParamRow({ param, metas, open, onToggle, onShowSources }) {
           {param.resta && (
             <span>{param.resta.name} −{formatPlanet(param.resta.por_hora)}/h</span>
           )}
+          {storm && <span>Tormenta de polvo: sube a la mitad</span>}
           {missing > 0 && (
             <span>
               faltan {formatPlanet(missing)} {param.unidad}
@@ -69,8 +83,8 @@ function ParamRow({ param, metas, open, onToggle, onShowSources }) {
 }
 
 /**
- * El planeta: una barra por parámetro y el próximo hito (el primero sin conseguir). Los demás hitos
- * no ocupan sitio en la columna.
+ * El planeta: una barra por parámetro y el nombre del próximo hito (el primero sin conseguir) sobre
+ * las marcas. Al tocar la cabecera: qué abre, hasta qué etapa llegan las celdas y la historia.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
@@ -79,8 +93,8 @@ function ParamRow({ param, metas, open, onToggle, onShowSources }) {
  * El detalle de cada parámetro dice qué edificio lo sube, y pulsarlo llama a `onShowSources` con
  * la clave del primero. Solo hay un detalle abierto a la vez.
  *
- * Al final, la historia: los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados
- * (los primeros colonos y el Puerto), para releerlos.
+ * La historia son los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados (los
+ * primeros colonos y el Puerto), para releerlos.
  */
 export default function PlanetPanel({ planet, onShowSources }) {
   const [openKey, setOpenKey] = useState(null)
@@ -89,59 +103,72 @@ export default function PlanetPanel({ planet, onShowSources }) {
   const next = planet.metas.find((goal) => !goal.conseguido)
   // El primer umbral sin cruzar que deja llegar más lejos que hoy.
   const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
+  const toggle = (key) => setOpenKey(openKey === key ? null : key)
+  const done = !next && planet.metas.length > 0
 
   return (
     <div className="hud-planet-row">
       <section className="well hud-planet" aria-label="El planeta">
-        <span className="stencil">Marte</span>
+        <button
+          type="button"
+          className="hud-planet-head"
+          aria-expanded={openKey === 'head'}
+          onClick={() => toggle('head')}
+        >
+          <span className="stencil">Marte</span>
+          {next && <b className="hud-planet-next">{next.name}</b>}
+          {done && (
+            <b className="hud-planet-next is-done" aria-label="Todos los hitos conseguidos">✓</b>
+          )}
+        </button>
+        {openKey === 'head' && (
+          <div className="hud-planet-about">
+            {next && (
+              <p className="hud-planet-goal">
+                <b>{next.name}</b>
+                {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
+                {next.desbloquea.length > 0 && (
+                  <span>Desbloquea: {next.desbloquea.join(', ')}</span>
+                )}
+                {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
+              </p>
+            )}
+            {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
+            <p className="hud-planet-goal">
+              <span>Celdas hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
+              {raise && (
+                <span>
+                  A {STAGE_NAMES[raise.tope_de_etapa]} con: {raise.name.toLowerCase()}
+                </span>
+              )}
+            </p>
+            {planet.historia.length > 0 && (
+              <div className="hud-planet-goal">
+                <b>La historia de Marte</b>
+                {planet.historia.map((story) => (
+                  <details key={story.key} className="hud-planet-story">
+                    <summary>{story.titulo}</summary>
+                    <p>{story.texto}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <ul className="hud-planet-params">
           {planet.parametros.map((param) => (
             <ParamRow
               key={param.key}
               param={param}
               metas={planet.metas}
+              next={next}
+              storm={param.key === 'temperatura' ? planet.tormenta : null}
               open={openKey === param.key}
-              onToggle={() => setOpenKey(openKey === param.key ? null : param.key)}
+              onToggle={() => toggle(param.key)}
               onShowSources={onShowSources}
             />
           ))}
         </ul>
-        {planet.tormenta && (
-          <p className="hud-planet-goal">
-            Tormenta de polvo: la temperatura sube a la mitad, quedan {formatLeft(planet.tormenta.segundos)}
-          </p>
-        )}
-        <p className="hud-planet-goal">
-          <span>Las celdas llegan hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
-          <span>
-            {raise
-              ? `Sube a ${STAGE_NAMES[raise.tope_de_etapa]} con: ${raise.name.toLowerCase()}`
-              : 'Ningún umbral conocido la sube más'}
-          </span>
-        </p>
-        {/* Solo el próximo hito: con todos a la vista, las reservas quedaban fuera (#204). */}
-        {next && (
-          <p className="hud-planet-goal">
-            <b>{next.name}</b>
-            {next.sale_de_la_muralla && <span>Con él, las personas podrán salir de la muralla</span>}
-            {next.desbloquea.length > 0 && <span>Desbloquea: {next.desbloquea.join(', ')}</span>}
-            {shorterWorks(next) > 0 && <span>Las obras durarán un {shorterWorks(next)} % menos</span>}
-          </p>
-        )}
-        {!next && planet.metas.length > 0 && (
-          <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>
-        )}
-        {planet.historia.length > 0 && (
-          <div className="hud-planet-goal">
-            <b>La historia de Marte</b>
-            {planet.historia.map((story) => (
-              <details key={story.key} className="hud-planet-story">
-                <summary>{story.titulo}</summary>
-                <p>{story.texto}</p>
-              </details>
-            ))}
-          </div>
-        )}
       </section>
     </div>
   )

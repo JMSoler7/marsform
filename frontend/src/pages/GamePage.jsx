@@ -1120,7 +1120,6 @@ export default function GamePage() {
         <div className="hud-left">
           <ResourceBar
             player={player}
-            config={config}
             spotlight={spotlight}
             onSpotlight={setSpotlight}
           />
