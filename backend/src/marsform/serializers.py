@@ -276,6 +276,7 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
         'icon': blueprint.icon,
         'description': blueprint.description,
         'kind': blueprint.kind,
+        'familia': blueprint.familia,
         'produces': blueprint.produces,
         'build_cost': serialize_amounts(blueprint.cost_at(0)),
         'upkeep_lvl1': serialize_amounts(blueprint.upkeep_at(1)),

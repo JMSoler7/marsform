@@ -7,6 +7,7 @@ import {
   FLOW_ORDER, formatAmount, missingText, perHour, resourceMeta,
 } from '../game/resources'
 import { buildState } from '../game/catalogue'
+import { FAMILIES } from '../game/families'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
 import { useNarrow } from '../hooks/useNarrow'
@@ -51,6 +52,7 @@ export default function BuildingCard({
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
+  const family = FAMILIES[blueprint.familia]
   const narrow = useNarrow()
   // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
   // el suyo, y sin ella el más corto, con un «desde» delante.
@@ -210,7 +212,12 @@ export default function BuildingCard({
         return ready ? onBuild(blueprint.key) : onBlocked?.(reason)
       }}
     >
-      <div className="build-card-art" style={{ borderColor: `${output.color}66` }}>
+      <div className="build-card-art" style={{ borderColor: family?.color }}>
+        {family && (
+          <span className="build-card-family" style={{ color: family.color }}>
+            <Glyph name={family.glyph} size={13} />
+          </span>
+        )}
         <BuildingArt kind={blueprint.key} size={46} />
       </div>
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatLeft } from '../game/clock'
+import { FAMILIES } from '../game/families'
 import { STAGE_NAMES, formatPlanet, paramBar, timeToGoal } from '../game/terraform'
 import Glyph from './Glyph'
 
@@ -35,7 +36,9 @@ function ParamRow({ param, metas, open, onToggle, onShowSources }) {
         aria-controls={open ? detailId : undefined}
         onClick={onToggle}
       >
-        <Glyph name={param.key} size={15} />
+        <span className="hud-planet-icon" style={{ color: FAMILIES.terraformacion.color }}>
+          <Glyph name={param.key} size={15} />
+        </span>
         <span className="hud-planet-track">
           <span className="hud-planet-fill" style={{ width: `${fill * 100}%` }} />
           {mark != null && <span className={`hud-planet-mark${missing ? '' : ' is-reached'}`} />}
