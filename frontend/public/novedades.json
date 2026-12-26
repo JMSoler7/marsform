@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Terraformación: la fuga y la evaporación restan, con suelo",
+    "texto": "Marte ahora pierde un poco de presión por fuga, y agua por evaporación cuando hace mucho frío, pero nunca pierdes un hito que ya habías conseguido.",
+    "pr": 240,
+    "issue": 166
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Inventario de todo lo que hay en pantalla: indicadores, textos y familias",
     "texto": "Se ha hecho un repaso de todo lo que aparece en pantalla, con la lista de lo que conviene quitar o acortar para que el juego se entienda mejor.",
     "pr": 235,
