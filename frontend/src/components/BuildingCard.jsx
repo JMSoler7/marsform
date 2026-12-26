@@ -50,6 +50,16 @@ export default function BuildingCard({
     const offset = card.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 8
     list.scrollTo({ top: list.scrollTop + offset, behavior: still ? 'auto' : 'smooth' })
   }, [pointedAt])
+  // Al abrir el detalle, la lista baja hasta que se ve. Solo la lista, como arriba.
+  useEffect(() => {
+    if (!open) return
+    const list = card.current.closest('.console-body')
+    const box = card.current.getBoundingClientRect()
+    const view = list.getBoundingClientRect()
+    if (box.bottom > view.bottom) {
+      list.scrollTop += Math.min(box.bottom - view.bottom + 8, box.top - view.top - 8)
+    }
+  }, [open])
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
