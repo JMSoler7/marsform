@@ -66,6 +66,9 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         'blueprint_name': parcel.blueprint.name if parcel.blueprint_id else None,
         'blueprint_icon': parcel.blueprint.icon if parcel.blueprint_id else None,
         'blueprint_kind': parcel.blueprint.kind if parcel.blueprint_id else None,
+        # De qué color se pinta en el mapa y en su ficha. Va en la parcela porque el menú de
+        # construcción no trae los talleres ni los edificios enterrados.
+        'familia': parcel.blueprint.familia if parcel.blueprint_id else None,
         # **La huella**, para que el mapa dibuje un edificio de 2×2 una vez y centrado en su
         # cuadrado, y no cuatro veces. Ver `models.BuildingBlueprint.footprint`.
         'footprint': parcel.blueprint.footprint if parcel.blueprint_id else 1,

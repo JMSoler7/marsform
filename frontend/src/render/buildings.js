@@ -24,6 +24,7 @@
  */
 
 import { drawAutomaton } from './automata'
+import { familyRim, familyTag } from './families'
 import { P } from './palette'
 import {
   bolt, contactShadow, ink, plate, poly, roundRect, tierMarks, tierPad, workBar,
@@ -739,7 +740,7 @@ const PAINTERS = {
  * tiene que decir es «aquí están trabajando».
  */
 export function drawWorks(ctx, options) {
-  const { kind, x, y, tile, level = 1, done = 0, clock = 0, span = 1 } = options
+  const { kind, x, y, tile, level = 1, done = 0, clock = 0, span = 1, familia } = options
   const painter = PAINTERS[kind]
 
   // La obra de un edificio grande ocupa su cuadrado desde el primer segundo: el solar, la grúa y el
@@ -764,6 +765,7 @@ export function drawWorks(ctx, options) {
   ctx.beginPath()
   ctx.ellipse(cx, base + tile * 0.03, tile * 0.3, tile * 0.13, 0, 0, Math.PI * 2)
   ctx.fill()
+  familyRim(ctx, cx, base, tile * span, familia)
 
   // ── la grúa ──
   //
@@ -821,12 +823,18 @@ export function drawTags(ctx, options) {
   const {
     x, y, tile, coins = null, full = false, harvest = null,
     works = false, done = 0, seconds = null, blocked = false,
+    kind, familia, span = 1,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
     workBar(ctx, cx, y * tile + tile * 0.12, tile,
             { share: Math.max(0, Math.min(1, done)), seconds, blocked })
     return
+  }
+  // El icono de la familia, abajo a la izquierda. No se apila: ni en un taller, que ya se reconoce
+  // por su oficio, ni en lo que lleva contador (bancos, recolector y Núcleo). Ahí basta el filo.
+  if (coins == null && harvest == null && !WORKSHOP_ROLE[kind]) {
+    familyTag(ctx, x * tile + tile * 0.16, y * tile + tile * (span - 0.17), tile, familia)
   }
   // La señal del recolector lleva **el total de la colonia** y va en ámbar encendido: aquí «lleno»
   // no significa «desperdiciando», significa «pulsa».
@@ -864,7 +872,7 @@ export function drawBuilding(ctx, options) {
     coins = null, full = false,
     // Lo que hay esperando en **toda la colonia**, y solo lo trae el recolector: es la cifra que
     // se cobraría al pulsarlo. Con el reloj, que su señal respira. Ver `harvestSignal`.
-    harvest = null, clock = 0,
+    harvest = null, clock = 0, familia,
   } = options
   const painter = PAINTERS[kind]
   if (!painter) return
@@ -886,6 +894,7 @@ export function drawBuilding(ctx, options) {
   // trozo de suelo dentro de un retrato. La tarjeta enseña el edificio; el tramo lo dice el mapa,
   // y en la tarjeta ya está el nivel escrito.
   const tier = kind === 'core' ? 0 : tierOf(kind, level)
+  familyRim(ctx, cx, base, tile * span, familia, tier)
   if (tier > 1 && tile >= 52) tierPad(ctx, cx, base, tile * span, tier)
 
   ctx.save()

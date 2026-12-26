@@ -1216,6 +1216,12 @@ button:disabled {
   position: relative;
 }
 
+.family-mark {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
 /* El icono de la familia, en la esquina del dibujo. El color lo pone `game/families.js`. */
 .build-card-family {
   position: absolute;
