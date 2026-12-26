@@ -339,6 +339,14 @@ function BuildingPanel({
   const unattended = parcel.blueprint === 'huerto_exterior' && !!player?.poblacion
     && player.poblacion.huertos_atendidos < player.poblacion.huertos
 
+  // Sin notas que abrir no hay «?»: en una placa o un banco sin celda verde no queda ninguna.
+  const hasDetail = green
+    || parcel.blueprint === 'cochera'
+    || (parcel.blueprint === 'huerto_exterior' && !!player?.poblacion)
+    || (isPost && !!soldier)
+    || (parcel.blueprint === 'puerto' && !!player?.expedicion
+      && !player.expedicion.alcanzado && player.expedicion.segundos == null)
+
   return (
     <div className="card">
       <div className="card-head">
@@ -361,7 +369,7 @@ function BuildingPanel({
             )}
           </p>
         </div>
-        <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />
+        {hasDetail && <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />}
       </div>
 
       {/* Lo único que no puede esperar a que lo toquen: que no está haciendo su trabajo. */}
@@ -515,23 +523,19 @@ function BuildingPanel({
                 && ` Plazas de cochera: ${soldier.garage}.`}
             </p>
           )}
-          {next && (
-            <p className="note">
-              Atenuado, lo que haría en {isPost ? 'serie' : 'nivel'} {next.level}.
-            </p>
-          )}
-          <LevelTable
-            rows={ladder}
-            level={parcel.level}
-            wallet={balances}
-            isPost={isPost}
-            resource={parcel.resource}
-            config={config}
-            // La cochera: su escalera se lee en plazas, que es lo único que compra.
-            slots={parcel.blueprint === 'cochera'}
-          />
         </>
       )}
+
+      <LevelTable
+        rows={ladder}
+        level={parcel.level}
+        wallet={balances}
+        isPost={isPost}
+        resource={parcel.resource}
+        config={config}
+        // La cochera: sus niveles se leen en plazas, que es lo único que compra.
+        slots={parcel.blueprint === 'cochera'}
+      />
     </div>
   )
 }
@@ -547,7 +551,7 @@ function FamilyMark({ familia }) {
   )
 }
 
-/** El «?» que abre las notas y la tabla de una ficha. */
+/** El «?» que abre las notas de una ficha. */
 function DetailToggle({ open, onToggle }) {
   return (
     <button

@@ -1,9 +1,14 @@
+import { useState } from 'react'
+import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import { formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 import { workYield } from '../game/operations'
 
 /**
- * **La escalera del edificio**: qué cuesta cada nivel y qué da a cambio, entera.
+ * **Los niveles del edificio**: qué cuesta cada uno y qué da a cambio, todos.
+ *
+ * Plegada tras una fila, «Niveles» («Series» en un taller): el precio del siguiente ya está en el
+ * botón de subir, y la tabla entera es para quien la pide (diseño §17).
  *
  * > «Cuando selecciono un edificio (que se muestra la vista parcela y para subir de nivel y eso),
  * > quiero que abajo se pinte una tabla con nivel, coste y producción.»
@@ -33,8 +38,8 @@ import { workYield } from '../game/operations'
  * * **El nivel de ahora lleva su marca.** Es el único punto fijo de la tabla; sin él, veinte filas
  *   de números no dicen dónde estás.
  * * **El siguiente lleva su precio en color**, y en ámbar si no te llega. Es la fila que el botón de
- *   abajo cobra, así que es la única de la tabla que es un botón disfrazado de fila... y no lo es:
- *   no se pulsa. El botón está debajo, con su glifo, porque una tabla donde una fila hace algo y las
+ *   subir cobra, así que es la única de la tabla que es un botón disfrazado de fila... y no lo es:
+ *   no se pulsa. El botón está aparte, con su glifo, porque una tabla donde una fila hace algo y las
  *   demás no es una trampa.
  *
  * En un taller la tercera columna es **el daño del autómata** y no un caudal: lo que compra el nivel
@@ -64,6 +69,8 @@ function damage(value) {
 export default function LevelTable({
   rows, level, wallet, isPost, resource, config, slots = false,
 }) {
+  // Se pliega sola al abrir otra ficha: `BuildingPanel` lleva la celda de `key`.
+  const [open, setOpen] = useState(false)
   if (!rows || rows.length <= 1) return null
 
   const meta = isPost ? null : resourceMeta(resource)
@@ -76,77 +83,82 @@ export default function LevelTable({
 
   return (
     <div className="ladder-block">
-      <p className="section-title">La escalera</p>
-      <table className="ladder">
-        <thead>
-          <tr>
-            <th className="ladder-lvl">{isPost ? 'Serie' : 'Nivel'}</th>
-            <th className="ladder-cost">
-              <ResourceIcon resource="money" size={12} /> Cuesta
-            </th>
-            <th className="ladder-out">
-              {slots ? 'Plazas' : isPost ? 'Rinde'
-                : <><ResourceIcon resource={resource} size={12} /> Produce</>}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const cost = Number(row.cost?.money ?? 0)
-            const next = row.level === level + 1
-            const now = row.level === level
-            const short = next && lacks('money', cost)
-            const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
-            return (
-              <tr
-                key={row.level}
-                className={[
-                  row.level <= level ? 'is-done' : '',
-                  now ? 'is-now' : '',
-                  next ? 'is-next' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                <td className="ladder-lvl">
-                  {row.level}
-                  {now && <span className="ladder-mark">ahora</span>}
-                </td>
-                <td
-                  className={`ladder-cost${short ? ' is-short' : ''}`}
-                  style={next && !short ? { color: money.color } : undefined}
+      <button
+        type="button"
+        className="ladder-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        {isPost ? 'Series' : 'Niveles'}
+        <Glyph name="chevron" size={12} />
+      </button>
+      {open && (
+        <table className="ladder">
+          <thead>
+            <tr>
+              <th className="ladder-lvl">{isPost ? 'Serie' : 'Nivel'}</th>
+              <th className="ladder-cost">
+                <ResourceIcon resource="money" size={12} /> Cuesta
+              </th>
+              <th className="ladder-out">
+                {slots ? 'Plazas' : isPost ? 'Rinde'
+                  : <><ResourceIcon resource={resource} size={12} /> Produce</>}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const cost = Number(row.cost?.money ?? 0)
+              const next = row.level === level + 1
+              const now = row.level === level
+              const short = next && lacks('money', cost)
+              const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
+              return (
+                <tr
+                  key={row.level}
+                  className={[
+                    row.level <= level ? 'is-done' : '',
+                    now ? 'is-now' : '',
+                    next ? 'is-next' : '',
+                  ].filter(Boolean).join(' ')}
                 >
-                  {formatAmount(cost)}
-                  {reserves.map(([key, amount]) => (
-                    <span
-                      key={key}
-                      className={`tag${next && lacks(key, amount) ? ' is-short' : ''}`}
-                      style={{ '--res': resourceMeta(key).color, marginLeft: 6 }}
-                      title={next && lacks(key, amount)
-                        ? `Te faltan: ${missingText({ [key]: amount }, wallet)}`
-                        : resourceMeta(key).label}
-                    >
-                      <ResourceIcon resource={key} size={11} />
-                      {formatAmount(amount)}
-                    </span>
-                  ))}
-                </td>
-                <td
-                  className="ladder-out"
-                  style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
-                >
-                  {slots ? row.level
-                    : isPost ? `${workYield(row.level, config)}/s`
-                      : `${formatAmount(perHour(row.rate))}/h`}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <p className="note">
-        El precio de cada {isPost ? 'serie' : 'nivel'} es lo que cuesta llegar a{' '}
-        {isPost ? 'ella' : 'él'}: la primera fila es lo que costó levantarlo.
-        {isPost && ' Lo que rinde es por segundo, y su autómata rinde el doble en su fase.'}
-      </p>
+                  <td className="ladder-lvl">
+                    {row.level}
+                    {now && <span className="ladder-mark">ahora</span>}
+                  </td>
+                  <td
+                    className={`ladder-cost${short ? ' is-short' : ''}`}
+                    style={next && !short ? { color: money.color } : undefined}
+                  >
+                    {formatAmount(cost)}
+                    {reserves.map(([key, amount]) => (
+                      <span
+                        key={key}
+                        className={`tag${next && lacks(key, amount) ? ' is-short' : ''}`}
+                        style={{ '--res': resourceMeta(key).color, marginLeft: 6 }}
+                        title={next && lacks(key, amount)
+                          ? `Te faltan: ${missingText({ [key]: amount }, wallet)}`
+                          : resourceMeta(key).label}
+                      >
+                        <ResourceIcon resource={key} size={11} />
+                        {formatAmount(amount)}
+                      </span>
+                    ))}
+                  </td>
+                  <td
+                    className="ladder-out"
+                    style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
+                  >
+                    {slots ? row.level
+                      : isPost ? `${workYield(row.level, config)}/s`
+                        : `${formatAmount(perHour(row.rate))}/h`}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
