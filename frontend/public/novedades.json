@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Parte de la colonia: agrupar obras y celdas en dos fichas",
+    "texto": "Al volver, el parte de la colonia resume las obras en una ficha por edificio y las celdas nuevas en una sola, así que se entiende de un vistazo.",
+    "pr": 289,
+    "issue": 285
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Mapa: la cifra de monedas solo en el banco lleno",
     "texto": "En el mapa, la cifra de monedas solo aparece sobre los bancos llenos (y el total sobre el Recolector), así se ve de un vistazo dónde hay que cobrar.",
     "pr": 288,
