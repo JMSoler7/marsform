@@ -250,8 +250,10 @@ class AguaLiquidaTests(SimpleTestCase):
 class PrimerasPlantasTests(SimpleTestCase):
 
     def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):
-        # El objetivo del dueño (issue #116), y después, los primeros colonos.
-        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+        # El objetivo del dueño (issue #116), y después, los primeros colonos. Con radio 3 el mapa
+        # se acaba antes, así que hay que pedir que la partida siga.
+        partidas = [
+            simulador.simular(semilla, radio=3, cada=8, dias=10) for semilla in range(1, 10)]
 
         resumen = simulador.resumir(partidas)
 

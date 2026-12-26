@@ -17,7 +17,7 @@ const CHASSIS = [
  * Las cuatro entradas del índice. Cada línea es una regla del juego tal como la aplica el servidor:
  * si cambia la regla, cambia la línea.
  */
-function sections({ fronts, green, stipendCap }) {
+function sections({ fronts, green, stipendCap, probes }) {
   const touch = window.matchMedia('(pointer: coarse)').matches
   return [
     {
@@ -27,7 +27,8 @@ function sections({ fronts, green, stipendCap }) {
           : 'Arrastra para moverte y usa la rueda para acercar.',
         'El botón de diana vuelve al Núcleo.',
         'Solo se conquista lo que toca tu muralla, también en diagonal.',
-        'Niebla: pulsa una celda junto a lo conocido y «Reconocer». Tarda de 1 a 4 h y ocupa una máquina.',
+        'Niebla: pulsa una celda junto a lo conocido y «Reconocer». Lo cercano tarda segundos; lo lejano, horas.',
+        `Reconoce una sonda, no tus máquinas. Hasta ${probes} a la vez.`,
         !touch && 'Ctrl+clic marca varias celdas para abrir sus obras a la vez.',
       ],
     },
@@ -75,6 +76,7 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
   const [open, setOpen] = useState(null)
   const top = useRef(null)
   const list = sections({
+    probes: player?.niebla?.plazas ?? 2,
     fronts: Number(config?.conquest?.fronts ?? 8),
     green: (Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
       .toLocaleString('es-ES', { style: 'percent' }),

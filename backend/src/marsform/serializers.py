@@ -845,7 +845,8 @@ def serialize_fog(player, now=None):
     """La niebla de esta partida, o `None` si no tiene.
 
     `conocidas` son todas las celdas que no están en la niebla; `exploradores`, los que siguen
-    fuera, y `vueltas`, los que han vuelto y el jugador todavía no ha visto.
+    fuera; `vueltas`, los que han vuelto y el jugador todavía no ha visto, y `plazas`, cuántos pueden
+    estar fuera a la vez.
     """
     if not player.con_niebla:
         return None
@@ -873,7 +874,10 @@ def serialize_fog(player, now=None):
                 'id': trip.pk, 'x': x, 'y': y, 'fecha': trip.returned_at.isoformat(),
                 'yacimiento': terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
             })
-    return {'conocidas': known, 'exploradores': out, 'vueltas': back}
+    return {
+        'conocidas': known, 'exploradores': out, 'vueltas': back,
+        'plazas': settings.GAME_SCOUT_SLOTS,
+    }
 
 
 def serialize_operation(operation, now=None):

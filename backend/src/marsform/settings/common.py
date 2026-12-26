@@ -593,6 +593,10 @@ GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
 # Al empezar se ven la muralla y las celdas a esta distancia de ella (decisión #78).
 GAME_NIEBLA_VECINAS = 1
+# Cuántas exploraciones puede haber a la vez: las sondas de la colonia, que no son máquinas.
+# Provisional.
+GAME_SCOUT_SLOTS = int(os.environ.get(
+    'GAME_SCOUT_SLOTS', str(_TIEMPOS['exploracion']['plazas'])))
 # Lo que tarda el explorador: crece con el anillo de la celda y se multiplica por los pasos hasta la
 # muralla. Pegado a ella, lo cercano son segundos; lo lejano, horas.
 GAME_SCOUT_MIN_SECONDS = int(os.environ.get(

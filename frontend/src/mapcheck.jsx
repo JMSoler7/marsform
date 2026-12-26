@@ -557,6 +557,7 @@ const FOG = (() => {
   return {
     conocidas: [...known].map((k) => k.split(',').map(Number)),
     exploradores: [{ x: 0, y: -2, left: 2000, total: 3600 }],
+    plazas: 2,
     vueltas: [],
   }
 })()

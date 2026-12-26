@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
-from .models import Exploracion, Operation, Parcel, Planeta, Player
+from .models import Exploracion, Operation, OperationUnit, Parcel, Planeta, Player
 from .motor import apertura, niebla
 
 API = '/api/marsform/'
@@ -48,8 +48,7 @@ class MotorTests(SimpleTestCase):
     def reconocer(self, x, y, **cambios):
         datos = dict(
             reconocidas=set(), en_camino=set(), colonia={(0, 1)},
-            maquinas=[SimpleNamespace(slots=1, busy_count=0)], now=timezone.now(),
-            ajustes=settings)
+            now=timezone.now(), ajustes=settings)
         datos.update(cambios)
         return niebla.reconocer(x, y, **datos)
 
@@ -68,25 +67,20 @@ class MotorTests(SimpleTestCase):
 
         self.assertGreater(segundos({(0, 1)}), segundos({(8, 0)}))
 
-    def test_el_explorador_va_en_la_maquina_con_mas_plazas_libres(self):
-        llena = SimpleNamespace(slots=2, busy_count=2)
-        justa = SimpleNamespace(slots=1, busy_count=0)
-        holgada = SimpleNamespace(slots=2, busy_count=0)
+    def test_cuando_vuelve(self):
         ahora = timezone.now()
 
-        salida = self.reconocer(2, 0, maquinas=[llena, justa, holgada], now=ahora)
+        salida = self.reconocer(2, 0, now=ahora)
 
-        self.assertIs(salida.maquina, holgada)
-        self.assertEqual(salida.vuelve_en, ahora + timedelta(seconds=116))
+        self.assertEqual(salida, niebla.Salida(ahora + timedelta(seconds=116)))
 
     def test_cuando_no_sale(self):
-        ocupada = SimpleNamespace(slots=1, busy_count=1)
+        sondas_fuera = {(-2, y) for y in range(settings.GAME_SCOUT_SLOTS)}
         for motivo, celda, cambios in (
                 (niebla.YA_CONOCIDA, (1, 0), {}),
                 (niebla.YA_EN_CAMINO, (2, 0), {'en_camino': {(2, 0)}}),
                 (niebla.LEJOS, (5, 0), {}),
-                (niebla.SIN_MAQUINAS, (2, 0), {'maquinas': []}),
-                (niebla.SIN_PLAZA, (2, 0), {'maquinas': [ocupada]})):
+                (niebla.SIN_PLAZA, (2, 0), {'en_camino': sondas_fuera})):
             self.assertEqual(self.reconocer(*celda, **cambios), niebla.Rechazo(motivo))
 
     def test_el_simulador_mide_las_horas_de_explorador(self):
@@ -189,28 +183,64 @@ class ExploradorApiTests(TestCase):
     def plazas_fuera(self):
         return sum(maquina['out'] for maquina in self.jugador()['soldiers'])
 
-    def test_mientras_dura_la_maquina_esta_ocupada(self):
+    def un_solo_tripode(self):
+        """Comprueba que la colonia solo tiene el Trípode y deja (1, 1) reconocida."""
+        maquinas = self.jugador()['soldiers']
+        self.assertEqual(len(maquinas), 1)
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=1, y=1, reconocida=True)
+        return maquinas[0]
+
+    def conquistar_con_todo(self, tripode):
+        response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
+        self.assertEqual(response.status_code, 201, response.content)
+        response = self.client.post(
+            API + 'operations/assign/',
+            {'x': 1, 'y': 1, 'soldier': tripode['id'], 'all': True},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def las_dos_cosas_a_la_vez(self, tripode):
+        estado = self.jugador()
+        self.assertEqual(len(estado['niebla']['exploradores']), 1)
+        # La obra se lleva todas las plazas: explorar no le quita ninguna.
+        self.assertEqual(estado['soldiers'][0]['out'], tripode['slots'])
+        self.assertEqual(OperationUnit.objects.count(), tripode['slots'])
+
+    def test_explorar_y_despues_conquistar(self):
+        tripode = self.un_solo_tripode()
+        self.assertEqual(self.mandar().status_code, 201)
+        self.conquistar_con_todo(tripode)
+        self.las_dos_cosas_a_la_vez(tripode)
+
+    def test_conquistar_y_despues_explorar(self):
+        tripode = self.un_solo_tripode()
+        self.conquistar_con_todo(tripode)
+        response = self.mandar()
+        self.assertEqual(response.status_code, 201, response.content)
+        self.las_dos_cosas_a_la_vez(tripode)
+
+    def test_mientras_dura_no_ocupa_ninguna_maquina(self):
         response = self.mandar()
         self.assertEqual(response.status_code, 201, response.content)
 
-        fuera = response.json()['player']['niebla']['exploradores']
+        niebla_ = response.json()['player']['niebla']
+        fuera = niebla_['exploradores']
         self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
         self.assertAlmostEqual(fuera[0]['left'], 58, delta=5)
         self.assertEqual(fuera[0]['total'], 58)
-        self.assertEqual(self.plazas_fuera(), 1)
+        self.assertEqual(niebla_['plazas'], 2)
+        self.assertEqual(self.plazas_fuera(), 0)
         self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])
 
-    def test_sin_plaza_libre_no_se_abre_obra_ni_sale_otro(self):
-        plazas = sum(maquina['slots'] for maquina in self.jugador()['soldiers'])
-        for x in range(plazas):
-            self.assertEqual(self.mandar(x - 1, 2).status_code, 201)
+    def test_sin_sonda_libre_no_sale_otro(self):
+        for x in (-1, 0):
+            self.assertEqual(self.mandar(x, 2).status_code, 201)
 
         response = self.mandar(1, 0)
+
         self.assertEqual(response.status_code, 400, response.content)
-        self.assertIn('libre', response.json()['error'])
-        Parcel.objects.create(planeta=Planeta.de(self.player), x=1, y=1, reconocida=True)
-        response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('sonda', response.json()['error'])
+        self.assertEqual(Exploracion.objects.count(), 2)
 
     def test_al_volver_la_celda_queda_reconocida_y_se_cuenta(self):
         self.mandar()
@@ -255,6 +285,7 @@ class ReconocerAPieTests(TestCase):
 
     setUp = ApiTests.setUp
     jugador = ExploradorApiTests.jugador
+    plazas_fuera = ExploradorApiTests.plazas_fuera
     adelantar = ExploradorApiTests.adelantar
 
     def automata(self):
@@ -270,7 +301,7 @@ class ReconocerAPieTests(TestCase):
         datos = self.client.get(API + 'planeta/').json()
         return next(c for c in datos['celdas'] if (c['x'], c['y']) == (x, y))
 
-    def test_dura_poco_y_ocupa_la_maquina_conectada(self):
+    def test_dura_poco_y_no_ocupa_la_maquina_conectada(self):
         automata = self.automata()
         self.assertEqual(self.celda(), {'x': 0, 'y': 2, 'estado': 'niebla', 'reconocible': True})
 
@@ -279,10 +310,9 @@ class ReconocerAPieTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json(), {'segundos': 180})
         viaje = Exploracion.objects.get()
-        self.assertEqual(viaje.soldier_id, automata)
+        self.assertEqual(self.plazas_fuera(), 0)
         self.assertEqual(viaje.ready_at - viaje.started_at, timedelta(seconds=180))
         explorando = self.celda()['explorando']
-        self.assertEqual(explorando['automata'], automata)
         self.assertAlmostEqual(explorando['segundos'], 180, delta=5)
         self.assertNotIn('reconocible', self.celda())
 
@@ -310,18 +340,16 @@ class ReconocerAPieTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(Exploracion.objects.count(), 1)
 
-    def test_el_automata_sin_plaza_libre_no_va(self):
+    def test_a_pie_tambien_gasta_sonda(self):
         automata = self.automata()
-        plazas = next(
-            m['slots'] for m in self.jugador()['soldiers'] if m['id'] == automata)
-        for x in range(plazas):
-            self.assertEqual(self.reconocer(x - 1, 2, automata).status_code, 201)
+        for x in (-1, 0):
+            self.assertEqual(self.reconocer(x, 2, automata).status_code, 201)
 
         response = self.reconocer(1, 0, automata)
 
         self.assertEqual(response.status_code, 400, response.content)
-        self.assertIn('Este autómata', response.json()['error'])
-        self.assertEqual(Exploracion.objects.count(), plazas)
+        self.assertIn('sonda', response.json()['error'])
+        self.assertEqual(Exploracion.objects.count(), 2)
 
     def test_solo_va_un_automata_de_la_colonia(self):
         for automata in (999999, 'x'):
@@ -351,3 +379,21 @@ class MigracionTests(TransactionTestCase):
             # Solo el campo que se mira: la base está en la 0007 y no tiene las columnas posteriores.
             partida = Player.objects.only('con_niebla').get(user_id=user.pk)
             self.assertFalse(partida.niebla()(19, 19))
+
+    def test_las_exploraciones_en_marcha_siguen(self):
+        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
+        self.addCleanup(self.migrar, ultima)
+        antes = self.migrar('0022_planeta_obras')
+        user = antes.get_model('auth', 'User').objects.create(username='explorando')
+        player = antes.get_model('marsform', 'Player').objects.create(user_id=user.pk)
+        planeta = antes.get_model('marsform', 'Planeta').objects.create(
+            partida=player, semilla=1, temperatura=0, presion=0, oxigeno=0, agua=0)
+        parcel = antes.get_model('marsform', 'Parcel').objects.create(planeta=planeta, x=0, y=2)
+        ahora = timezone.now()
+        antes.get_model('marsform', 'Exploracion').objects.create(
+            player=player, parcel=parcel, started_at=ahora, ready_at=ahora)
+
+        despues = self.migrar('0023_remove_exploracion_soldier')
+
+        viaje = despues.get_model('marsform', 'Exploracion').objects.get()
+        self.assertEqual((viaje.parcel_id, viaje.returned_at), (parcel.pk, None))

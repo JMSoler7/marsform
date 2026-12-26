@@ -94,7 +94,6 @@ def _celdas(partida, obras, tope):
                 if viaje is not None:
                     # Hacia arriba: quien vuelva a leer al acabar la cuenta ya la encuentra hecha.
                     celda['explorando'] = {
-                        'automata': viaje.soldier_id,
                         'segundos': max(0, ceil((viaje.ready_at - now).total_seconds())),
                     }
                 elif niebla.se_puede_reconocer(

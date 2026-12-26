@@ -36,6 +36,14 @@ export function scoutAt(player, x, y) {
   return { ...trip, left: Math.max(0, trip.left - since) }
 }
 
+/** Si no queda ninguna sonda libre, los segundos hasta que vuelve la primera; si queda, `null`. */
+export function probeWait(player) {
+  const trips = player?.niebla?.exploradores ?? []
+  if (trips.length === 0 || trips.length < player.niebla.plazas) return null
+  const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
+  return Math.max(0, Math.min(...trips.map((one) => one.left)) - since)
+}
+
 /** Lo que tardaría un explorador en ir a (x, y). La misma cuenta que `motor/niebla.py`. */
 export function scoutSeconds(x, y, parcels, username, config) {
   const wall = [config?.origin ?? { x: 0, y: 0 }]
