@@ -9,6 +9,7 @@ import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import ColonyReport, { useColonyReport } from '../components/ColonyReport'
 import WallNotice from '../components/WallNotice'
+import ThresholdNotice from '../components/ThresholdNotice'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -36,11 +37,12 @@ import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
   TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
+import { crossedThresholds } from '../game/terraform'
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
-// Lo que dura el aviso de un explorador que vuelve mientras se juega.
-const SCOUT_TOAST_MS = 4000
+// Lo que dura un aviso que se va solo: un explorador que vuelve o un umbral cruzado.
+const TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
@@ -283,7 +285,7 @@ export default function GamePage() {
   }, [returned, scouts, colonyReport.pending])
   useEffect(() => {
     if (!scoutToast) return undefined
-    const timer = setTimeout(() => setScoutToast(null), SCOUT_TOAST_MS)
+    const timer = setTimeout(() => setScoutToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [scoutToast])
 
@@ -300,6 +302,32 @@ export default function GamePage() {
     colonyReport.close()
     if (news.fresh.length > 0) news.markFresh()
   }
+
+  /*
+   * **Un umbral cruzado mientras juegas** es un aviso que se va solo. Con la pestaña oculta o el
+   * parte sin contestar no se compara: la foto anterior se queda, y lo que cuente la ventana de
+   * vuelta no se repite. El de salir de la muralla es de `WallNotice`.
+   */
+  const [thresholdToast, setThresholdToast] = useState(null)
+  const seenPlanet = useRef(null)
+  const toldByReport = useRef(new Set())
+  useEffect(() => {
+    colonyReport.report?.historia.forEach((story) => toldByReport.current.add(story.key))
+    if (!player?.planeta || colonyReport.pending || document.hidden) return
+    const now = { seed: player.map_seed, planet: player.planeta }
+    const fresh = crossedThresholds(seenPlanet.current, now)
+      .filter((goal) => !goal.sale_de_la_muralla && !toldByReport.current.has(goal.key))
+    seenPlanet.current = now
+    if (fresh.length > 0) setThresholdToast(fresh)
+  }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
+  // Con la ventana de vuelta delante, el aviso espera: no se gasta sin verse.
+  useEffect(() => {
+    if (!thresholdToast || returnOpen) return undefined
+    const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [thresholdToast, returnOpen])
+  const crossed = returnOpen ? []
+    : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
 
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
@@ -493,6 +521,8 @@ export default function GamePage() {
       setSelected(null)
       setAiming(null)
       colonyReport.drop()
+      toldByReport.current.clear()
+      setThresholdToast(null)
       setFloatingTexts([])
       // El parque vuelve a ser solo el chasis de salida, así que lo que el aviso de
       // descubrimiento tenía apuntado ya no vale: se olvida para que la partida nueva pueda
@@ -1087,12 +1117,15 @@ export default function GamePage() {
         />
       )}
 
-      {scoutToast && (
-        <div className="aviso-explorador riveted" role="status">
-          {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
-            ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
-        </div>
-      )}
+      <div className="avisos">
+        {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
+        {scoutToast && (
+          <div className="aviso-explorador riveted" role="status">
+            {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
+              ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
+          </div>
+        )}
+      </div>
 
       {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
       <WallNotice

@@ -28,6 +28,7 @@
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  la hoja de situación subida en estrecho (mejor con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
+ *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida) y el del explorador
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
@@ -56,6 +57,7 @@ import { setInstant } from './game/debug'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
+import ThresholdNotice from './components/ThresholdNotice'
 import { useNarrow } from './hooks/useNarrow'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
@@ -1407,6 +1409,13 @@ function Harness() {
         onAck={() => {}}
         onDismiss={() => {}}
       />
+      {/* `?umbral`: el aviso de un umbral recién cruzado, con el del explorador debajo. */}
+      {params.has('umbral') && (
+        <div className="avisos">
+          <ThresholdNotice goals={shown.planeta.metas.slice(0, 1)} />
+          <div className="aviso-explorador riveted" role="status">Explorado (1, -2) · hielo</div>
+        </div>
+      )}
       <ColonyReport
         report={params.has('parte') ? REPORT : null}
         news={params.has('novedades') ? NEWS : []}
