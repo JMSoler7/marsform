@@ -37,7 +37,7 @@ const GROUND = '#8A5A38'
 const BEYOND = '#231A14'
 const PRIZE = '#E0684C'
 
-export default function WorldMap({ config, player, open, onClose, onGo }) {
+export default function WorldMap({ config, player, open, onClose, onGo, onHeat }) {
   // Escape lo cierra, y se apunta solo mientras está abierto: cerrado no tiene nada que deshacer y
   // la tecla es de quien esté encima. Ver `useEscape`.
   useEscape(onClose, open)
@@ -143,15 +143,13 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
       <div
         className="plate riveted world-plate"
         onClick={(event) => event.stopPropagation()}
-        role="presentation"
+        role="dialog"
+        aria-label="El sector"
       >
         <header className="world-head">
-          <div>
-            <p className="world-title">El sector</p>
-            <p className="note world-sub">
-              <strong>{owned}</strong>/{total.toLocaleString('es')}
-            </p>
-          </div>
+          <p className="note world-sub">
+            <strong>{owned}</strong>/{total.toLocaleString('es')}
+          </p>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">
             <Glyph name="close" size={12} />
           </button>
@@ -164,10 +162,20 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
           <canvas ref={canvasRef} className="world-canvas" onClick={jump} />
         </div>
 
-        <p className="note world-legend">
-          <span><i style={{ background: YOURS }} /> Tuyo</span>
-          <span><i style={{ background: PRIZE }} /> Cofres</span>
-        </p>
+        <div className="world-foot">
+          <p className="note world-legend">
+            <span><i style={{ background: YOURS }} /> Tuyo</span>
+            <span><i style={{ background: PRIZE }} /> Cofres</span>
+          </p>
+          {/* Enciende el mapa de calor sobre el mapa de jugar: se cierra esto para verlo. */}
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => { onHeat?.(); onClose?.() }}
+          >
+            Tiempos
+          </button>
+        </div>
       </div>
     </div>
   )

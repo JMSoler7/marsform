@@ -45,6 +45,7 @@ import { resourceMeta } from '../game/resources'
 import { useNarrow } from '../hooks/useNarrow'
 import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
 import { drawWallCell } from '../render/wall'
+import Glyph from './Glyph'
 
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
 // de un cuadro - y la consecuencia buscada es que caben menos celdas en pantalla, así que
@@ -52,7 +53,6 @@ import { drawWallCell } from '../render/wall'
 const BASE_TILE = 96
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 2
-const ZOOM_STEP = 1.25
 
 // Cuánto se frena la cámara al soltar, y cuánto tarda el zoom en llegar a su destino.
 const PAN_DAMPING = 4.5
@@ -108,12 +108,12 @@ export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   aiming, onAim,
   floatingTexts, origin, armed = null, focus = null, hint = null, onHintRect,
-  // El arnés puede arrancar con la capa puesta (`?calor`), que es la única forma de capturarla.
-  heat: heatOn = false,
+  // El mapa de calor. Lo enciende la ventana del sector («Tiempos») y lo apaga su propia leyenda.
+  heat = false, onHeatOff,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
-  // En estrecho, el hueco de la hoja de situación donde van «el sector» y «el calor». Sin él (la hoja
-  // plegada o quitada) no salen: sobre el mapa solo queda el de centrar.
+  // En estrecho, el hueco de la hoja de situación donde va «el sector». Sin él (la hoja plegada o
+  // quitada) no sale: sobre el mapa solo queda el de centrar.
   controlsSlot = null,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
@@ -133,15 +133,11 @@ export default function MapCanvas({
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
   const [size, setSize] = useState({ w: 800, h: 600 })
-  const [zoomLabel, setZoomLabel] = useState(1)
   const [dropTile, setDropTile] = useState(null)
   const [hover, setHover] = useState(null)
   // El edificio levantado esperando destino. Estado y no ref porque cambia el cursor y la
   // capa de interacción, que son cosas de React.
   const [relocating, setRelocating] = useState(null)
-  // El mapa de calor: apagado por defecto. Es una capa de lectura, y una capa de lectura encendida
-  // siempre acaba siendo el mapa — lo que este juego pinta cuando nadie pregunta es el planeta.
-  const [heat, setHeat] = useState(heatOn)
 
   // La cámara vive en un ref, no en estado de React. Escribir estado en cada mousemove era
   // exactamente lo que hacía que el paneo se sintiera como una tabla y no como un mapa.
@@ -1477,7 +1473,6 @@ export default function MapCanvas({
     const c = cam.current
     c.anchor = { sx: sx ?? size.w / 2, sy: sy ?? size.h / 2 }
     c.zoomTarget = clampZoom(c.zoomTarget * factor)
-    setZoomLabel(c.zoomTarget)
   }, [size.w, size.h])
 
   // A mano porque el onWheel de React es pasivo y no puede llamar a preventDefault.
@@ -1685,7 +1680,6 @@ export default function MapCanvas({
     // El zoom se queda donde está: si siguiera llegando a su destino, pelearía con el arrastre.
     const c = cam.current
     c.zoomTarget = c.zoom
-    setZoomLabel(c.zoom)
     const [rest] = [...fingers.current.values()]
     if (rest) startDrag(rest.x, rest.y, true, true)
     return true
@@ -1855,35 +1849,19 @@ export default function MapCanvas({
     // Y el zoom, a su sitio. Sin ancla: la del último pellizco o rueda descentraría la llegada.
     c.anchor = null
     c.zoomTarget = 1
-    setZoomLabel(1)
   }
 
-  // El sector y el calor: en ancho, con los mandos del mapa; en estrecho, en la hoja de situación.
-  const layers = (
-    <>
-      {/* El sector entero en pequeño. Es un mapa: la pregunta que contesta —«¿cómo voy?»— es del
-          mismo orden que «¿dónde estoy?». Ver `WorldMap`. */}
-      <button
-        type="button"
-        className="map-btn"
-        onClick={() => onWorld?.()}
-        title="El sector entero, en pequeño"
-      >
-        ▦
-      </button>
-      {/* El interruptor del calor. Con el mapa apagado se ve el planeta; encendido, lo que cuesta
-          cada celda. Un botón y no una pestaña: es una lectura del mismo mapa. */}
-      <button
-        type="button"
-        className={`map-btn${heat ? ' is-on' : ''}`}
-        onClick={() => setHeat((on) => !on)}
-        title={heat
-          ? 'Quitar el mapa de calor'
-          : 'Mapa de calor: lo que costaría cada celda con la brigada de ahora'}
-      >
-        ♨
-      </button>
-    </>
+  // El sector: en ancho, con los mandos del mapa; en estrecho, en la hoja de situación.
+  // Es un mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo orden que «¿dónde estoy?».
+  const sector = (
+    <button
+      type="button"
+      className="map-btn"
+      onClick={() => onWorld?.()}
+      title="El sector entero, en pequeño"
+    >
+      ▦
+    </button>
   )
 
   return (
@@ -1910,14 +1888,21 @@ export default function MapCanvas({
       />
       <div className="map-controls">
         {/*
-          La leyenda del calor, en la misma placa que usa la mudanza. Una escala de color sin leyenda
+          La leyenda del calor, en la misma placa que usa la mudanza, y es el botón que lo apaga. Una escala de color sin leyenda
           es un acertijo, y ésta además dice **en qué unidad** está midiendo — que es la mitad de la
           información: no es «difícil», es «un cuarto de hora con lo que tienes ahora».
 
           Sale solo con la capa encendida, así que no le quita sitio al mapa el resto del tiempo.
         */}
         {heat && !relocating && (
-          <p className="map-hint map-legend">
+          <button
+            type="button"
+            className="map-hint map-legend"
+            onClick={onHeatOff}
+            title="Quitar los tiempos"
+            aria-label="Quitar los tiempos"
+          >
+            <Glyph name="close" size={9} />
             {BANDS.map((band) => (
               <span key={band.key}>
                 <i style={{ background: band.color }} />
@@ -1928,9 +1913,9 @@ export default function MapCanvas({
               <i style={{ background: LOCKED_COLOUR }} />
               te falta una máquina
             </span>
-          </p>
+          </button>
         )}
-        {narrow ? controlsSlot && createPortal(layers, controlsSlot) : layers}
+        {narrow ? controlsSlot && createPortal(sector, controlsSlot) : sector}
         <button
           type="button"
           className="map-btn"
@@ -1938,25 +1923,6 @@ export default function MapCanvas({
           title={`Centrar en ${origin.name ?? 'el centro'} (${origin.x}, ${origin.y})`}
         >
           ⌖
-        </button>
-        {/* Con el dedo se acerca pellizcando: en táctil estos dos no salen. */}
-        <button
-          type="button"
-          className="map-btn map-btn-zoom"
-          onClick={() => zoomBy(ZOOM_STEP)}
-          disabled={zoomLabel >= MAX_ZOOM}
-          title="Acercar (rueda del ratón)"
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="map-btn map-btn-zoom"
-          onClick={() => zoomBy(1 / ZOOM_STEP)}
-          disabled={zoomLabel <= MIN_ZOOM}
-          title="Alejar (rueda del ratón)"
-        >
-          −
         </button>
       </div>
     </div>

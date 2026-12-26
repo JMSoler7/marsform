@@ -159,15 +159,6 @@ button:disabled {
   gap: 6px;
 }
 
-/* El botón de una capa encendida. En ámbar de instrumento y no en verde: no es una acción que haya
-   salido bien, es una lectura puesta — y mientras esté puesta, el mapa no está enseñando el planeta
-   sino una medida de él. */
-.map-btn.is-on {
-  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
-  color: var(--ink);
-  border-color: var(--hud-edge);
-}
-
 /* La leyenda del calor: las mismas muestras que pinta el mapa, en columna **encima de los mandos**,
    donde no pisa los botones. Sin `z-index`: la ficha de la celda pasa por
    delante. */
@@ -180,7 +171,18 @@ button:disabled {
   z-index: auto;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 5px;
+  /* Es un botón: pulsarla apaga el calor. El margen de la derecha es el sitio de la ✕. */
+  padding-right: 24px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.map-legend > svg {
+  position: absolute;
+  top: 5px;
+  right: 5px;
 }
 
 /* En ancho, con la ficha abierta, la leyenda se corre a su izquierda. */
@@ -228,15 +230,6 @@ button:disabled {
 .map-btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 1px 0 rgba(0, 0, 0, 0.35);
-}
-
-.map-btn:disabled {
-  filter: saturate(0.4) brightness(0.75);
-}
-
-/* Con el dedo se acerca pellizcando. */
-@media (pointer: coarse) {
-  .map-btn-zoom { display: none; }
 }
 
 /* ── la carcasa: el mapa ocupa todo y el HUD va encima ────── */
@@ -2124,7 +2117,7 @@ button:disabled {
   color: var(--paper);
 }
 
-.world-sub { margin: 2px 0 0; }
+.world-sub { margin: 0; }
 
 .world-board {
   display: flex;
@@ -2142,6 +2135,13 @@ button:disabled {
   height: auto;
   image-rendering: pixelated;
   cursor: crosshair;
+}
+
+.world-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .world-legend {
@@ -2902,7 +2902,6 @@ button:disabled {
 
   /* Sobre el mapa solo queda el botón de centrar, justo encima de la hoja. */
   .map-controls { right: 11px; bottom: calc(var(--hoja-h, 0px) + 10px); }
-  .map-btn-zoom { display: none; }
   /* La bandeja de depuración también sube por encima de la hoja. */
   .game-shell:has(.situation.is-sheet) .hud-debug-tray { bottom: calc(var(--hoja-h, 0px) + 64px); }
 
