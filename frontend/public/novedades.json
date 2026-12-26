@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Bichos de Ceniza (1): castas y guarniciones propias en el catálogo, por cuerpo",
+    "texto": "La luna Ceniza ya tiene sus propios bichos preparados, para cuando se pueda colonizar.",
+    "pr": 296,
+    "issue": 291,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Colonia y mapa del sector: fuera las frases",
     "texto": "La Colonia y el mapa del sector se leen de un vistazo, con iconos y cifras en lugar de frases.",
     "pr": 290,
