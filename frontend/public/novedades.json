@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Pantalla principal: pozos, colonia y reservas en una línea, sin textos",
+    "texto": "La pantalla principal está mucho más despejada: iconos y cifras a la vista, y las explicaciones salen al tocar.",
+    "pr": 244,
+    "issue": 237
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Fallos de la interfaz vistos en el inventario",
     "texto": "Los botones del mapa ya se pueden pulsar con la consola abierta, la leyenda del calor no tapa nada y «Piezas» ya no sale en rojo al empezar la partida.",
     "pr": 243,
