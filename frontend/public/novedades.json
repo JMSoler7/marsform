@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "«Ahora»: señalar la subida del Trípode mientras no tenga la tercera plaza",
+    "texto": "Mientras tu Trípode no tenga la tercera plaza, «Ahora» te propone subirlo en cuanto puedas pagarlo y mantenerlo.",
+    "pr": 335,
+    "issue": 326
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "La ficha de la niebla y la ventana del chasis nuevo, sin frases",
     "texto": "La ficha de la niebla y el aviso de máquina nueva van al grano, con etiquetas cortas y solo la siguiente mejora.",
     "pr": 334,
