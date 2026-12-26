@@ -1,7 +1,7 @@
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
-import { ROLE_HINT } from '../render/automata'
 import { milestonesAhead } from '../game/ladder'
+import { tradeName } from '../game/operations'
 
 /**
  * «Has desenterrado un chasis nuevo.»
@@ -13,16 +13,15 @@ import { milestonesAhead } from '../game/ladder'
  * Se enseña **en el mapa**, que es donde está el taller del que habla: el cartel y la cosa de la
  * que habla se ven a la vez.
  *
- * Y dice tres cosas, en este orden: qué es, qué hace, y qué gana si lo sube. La tercera es la que
- * convierte el hallazgo en un plan — un chasis nuevo sin escalera es un juguete; con ella es una
- * razón para farmear.
+ * Y dice lo justo (`docs/diseno.md` §17): qué es, su oficio y la siguiente mejora. Lo demás se
+ * mira en el taller, sin tapar el mapa.
  */
 export default function DiscoveryNotice({ soldier, onClose }) {
   if (!soldier) return null
 
   const role = soldier.role ?? 'shooter'
   const name = soldier.type?.name ?? 'Chasis desconocido'
-  const ahead = milestonesAhead(soldier.type?.ladder, soldier.level ?? 1)
+  const [next] = milestonesAhead(soldier.type?.ladder, soldier.level ?? 1, 1)
 
   return (
     <div className="notice-scrim" onClick={onClose} role="presentation">
@@ -44,30 +43,19 @@ export default function DiscoveryNotice({ soldier, onClose }) {
             <span className="notice-name">{name}</span>
             <span className="notice-role">
               <RoleBadge role={role} size={20} />
-              {ROLE_HINT[role] ?? ''}
+              Oficio: {tradeName(role)}
             </span>
           </span>
         </div>
 
-        {soldier.type?.description && (
-          <p className="note">{soldier.type.description}</p>
-        )}
-
-        <p className="note">
-          Su taller ya está en pie en la parcela que acabas de tomar. Se muda como cualquier otro
-          edificio, así que ponlo donde te haga falta y manda su máquina a una obra.
-        </p>
-
-        {ahead.length > 0 && (
+        {next && (
           <>
-            <span className="notice-eyebrow">Lo que gana si subes su taller</span>
+            <span className="notice-eyebrow">Siguiente mejora</span>
             <ul className="notice-ladder">
-              {ahead.map((step) => (
-                <li key={step.level}>
-                  <span className="notice-level">{step.level}</span>
-                  <span>{step.gains.join(' · ')}</span>
-                </li>
-              ))}
+              <li>
+                <span className="notice-level">{next.level}</span>
+                <span>{next.gains.join(' · ')}</span>
+              </li>
             </ul>
           </>
         )}
