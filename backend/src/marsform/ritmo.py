@@ -79,8 +79,10 @@ class Espera:
 class PartidaRitmo(simulador.Partida):
     """Una partida del jugador conectado, apuntando las esperas."""
 
-    def __init__(self, semilla, radio):
+    def __init__(self, semilla, radio, horas=None):
+        """Con `horas`, la partida se corta ahí; sin ellas, sigue hasta lo que diga `_basta`."""
         super().__init__(semilla, radio)
+        self.corte = horas
         self.nombres = {
             fila['key']: fila['name']
             for fila in catalogo.leer_json(catalogo.DIRECTORIO / catalogo.EDIFICIOS)}
@@ -195,6 +197,8 @@ class PartidaRitmo(simulador.Partida):
 
     def _basta(self):
         segundos = self._segundos()
+        if self.corte is not None:
+            return segundos >= self.corte * 3600
         if segundos >= HORAS_MAXIMAS * 3600:
             return True
         return segundos >= HORAS_MINIMAS * 3600 and min(ANILLOS, self.radio) in self.resultado.anillos
@@ -264,8 +268,8 @@ def causas(partida, lectura):
     return finales, estorbos
 
 
-def jugar(semillas, radio):
-    return [PartidaRitmo(semilla, radio).jugar_ritmo() for semilla in semillas]
+def jugar(semillas, radio, horas=None):
+    return [PartidaRitmo(semilla, radio, horas).jugar_ritmo() for semilla in semillas]
 
 
 def resumir(partidas):
