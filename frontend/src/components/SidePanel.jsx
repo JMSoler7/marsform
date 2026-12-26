@@ -35,8 +35,8 @@ const TABS = [
  * El material es el mismo del HUD - chapa remachada y pozos hundidos - para que las dos
  * cosas sean el mismo objeto.
  *
- * **En estrecho no hay asa lateral**: se cierra con una «×», y se reabre con el botón del catálogo
- * de la hoja de situación (ver `SituationColumn`). El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
+ * Se abre y se cierra con el ☰ de los mandos del mapa (ver `MapCanvas`). **En estrecho** tapa ese
+ * botón, así que se cierra con una «×». El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
  * la vista encima; el parque y la ayuda ocupan la pantalla entera (`is-full`).
  *
  * `onLogout` llega por props en vez de sacarse del contexto, para que el arnés de `mapcheck`
@@ -64,17 +64,6 @@ export default function SidePanel({
 
   return (
     <div className={`dock${narrow ? (full ? ' is-full' : ' is-sheet') : ''}${collapsed ? ' is-collapsed' : ''}`}>
-      {!narrow && (
-        <button
-          type="button"
-          className="dock-handle"
-          onClick={onToggle}
-          title={collapsed ? 'Abrir la consola' : 'Cerrar la consola'}
-          aria-expanded={!collapsed}
-        >
-          <Glyph name="chevron" size={15} />
-        </button>
-      )}
       <aside className="plate riveted console">
       {narrow && (
         <button
