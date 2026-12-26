@@ -91,6 +91,35 @@ class MotorTests(SimpleTestCase):
             faena_lista_en=AHORA + timedelta(hours=1)))
         self.assertEqual(que, {})
 
+    def test_con_luz_de_sobra_no_se_recomienda_la_placa(self):
+        justo = ahora.SOBRA_DESDE * PLACA.rate_at(1)
+        que = opciones(colonia(margen={'energy': justo}))
+        self.assertNotIn('construir', que)
+        self.assertNotIn('subir', que)
+        que = opciones(colonia(margen={'energy': justo - Decimal('0.0001')}))
+        self.assertEqual(que['construir'].plano, 'solar')
+        self.assertEqual(que['subir'].plano, 'solar')
+
+    def test_el_banco_no_se_filtra(self):
+        banco = CATALOGO['banco']
+        puesto = Parcela(0, 1, banco, level=1, pk=1)
+        que = opciones(colonia(
+            parcelas=[puesto, Parcela(1, 1, pk=2)], activas=[puesto],
+            margen={'energy': Decimal('10')}), planos_=(banco,))
+        self.assertEqual(que['construir'].plano, 'banco')
+        self.assertEqual(que['subir'].plano, 'banco')
+
+    def test_antes_un_plano_que_no_se_tiene_que_otro_mas_barato(self):
+        calefactor = CATALOGO['calefactor']
+        margen = {'energy': Decimal('0.05')}
+        que = opciones(colonia(margen=margen), planos_=(PLACA, calefactor))
+        self.assertEqual(que['construir'].plano, 'calefactor')
+        # Con los dos ya en la colonia, manda el precio; la obra abierta también cuenta.
+        obra = Parcela(-1, 1, calefactor, pending_level=1, ready_at=AHORA, pk=3)
+        una = colonia(margen=margen)
+        una.parcelas.append(obra)
+        self.assertEqual(opciones(una, planos_=(PLACA, calefactor))['construir'].plano, 'solar')
+
     def test_celda_por_reconocer(self):
         que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))
         self.assertGreater(que['reconocer'].cuantas, 0)
