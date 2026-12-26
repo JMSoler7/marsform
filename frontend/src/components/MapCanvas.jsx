@@ -1012,8 +1012,8 @@ export default function MapCanvas({
           if (!s.isVisible(x, y)) continue
           if (s.isOrigin(x, y)) {
             // El Núcleo lleva su chapa de monedas como un banco, porque hace lo mismo: acumula la
-            // subvención y se cobra pulsándolo. Era la única moneda del mapa que no se veía en el
-            // mapa. `full` cuando llega al tope, que ahí sí significa «estás desperdiciando».
+            // subvención y se cobra pulsándolo. `full` cuando llega al tope, que significa «estás
+            // desperdiciando» y es cuando sale la chapa.
             const waiting = liveStipend(s.player, s.config?.market)
             standing.push({
               x, y, kind: 'core', level: 5, coins: waiting,

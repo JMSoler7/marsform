@@ -589,14 +589,13 @@ export function tierOf(kind, level) {
 }
 
 /**
- * La chapa de monedas por cobrar de un banco.
+ * La chapa de monedas por cobrar.
  *
- * Una pastilla oscura con la moneda y la cifra, encima del edificio. Cuando el silo está lleno se
- * enciende en ámbar y se le pone un aro: lleno significa que **está desperdiciando producción**, y
- * eso es lo único de aquí que el jugador tiene que atender ya. Mientras no lo está, es información
- * tranquila y va apagada.
+ * Una pastilla oscura con la moneda y la cifra, encendida en ámbar, encima del edificio. Solo sale
+ * cuando pide algo al jugador: un silo lleno —**está desperdiciando producción**— o el total del
+ * recolector, que se pulsa. La cifra de un banco a medias está en su ficha.
  */
-function coinTag(ctx, cx, cy, tile, coins, full) {
+function coinTag(ctx, cx, cy, tile, coins) {
   const label = coins >= 1000 ? `${Math.floor(coins / 100) / 10}k` : String(Math.floor(coins))
   const fontSize = Math.max(9, tile * 0.13)
   ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
@@ -612,11 +611,11 @@ function coinTag(ctx, cx, cy, tile, coins, full) {
   roundRect(ctx, cx - w / 2 + tile * 0.012, cy - h / 2 + tile * 0.016, w, h, h * 0.3)
   ctx.fill()
 
-  ctx.fillStyle = full ? 'rgba(58,40,12,.95)' : 'rgba(24,18,14,.9)'
+  ctx.fillStyle = 'rgba(58,40,12,.95)'
   roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h * 0.3)
   ctx.fill()
-  ctx.strokeStyle = full ? P.amber : 'rgba(224,163,58,.45)'
-  ctx.lineWidth = Math.max(1, tile * (full ? 0.022 : 0.012))
+  ctx.strokeStyle = P.amber
+  ctx.lineWidth = Math.max(1, tile * 0.022)
   ctx.stroke()
 
   // La moneda, del mismo dorado que el recurso en el resto de la interfaz.
@@ -630,7 +629,7 @@ function coinTag(ctx, cx, cy, tile, coins, full) {
   ctx.arc(coinX, cy, icon / 5, 0, Math.PI * 2)
   ctx.fill()
 
-  ctx.fillStyle = full ? '#FFE7A8' : '#E8DCC4'
+  ctx.fillStyle = '#FFE7A8'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(label, coinX + icon / 2 + padding, cy + fontSize * 0.06)
@@ -654,8 +653,8 @@ function coinTag(ctx, cx, cy, tile, coins, full) {
  * 2. **Tres flechas que entran**, deslizándose hacia el tambor y apagándose al llegar. Son los
  *    conductos de su propio dibujo puestos en movimiento: dicen «aquí llega lo de los demás», que
  *    es exactamente lo que hace.
- * 3. **La chapa con el total de la colonia**, en el sitio donde cada banco lleva la suya. La misma
- *    convención: la cifra que se cobraría al pulsar.
+ * 3. **La chapa con el total de la colonia**, en el sitio donde un banco lleno lleva la suya. La
+ *    misma convención: la cifra que se cobraría al pulsar.
  *
  * Y solo cuando hay algo que cobrar. Un aro encendido sobre un recolector vacío sería una etiqueta
  * permanente sobre un edificio —de esas ya se quitaron dos— y encima anunciaría un botón que al
@@ -807,7 +806,7 @@ export function drawWorks(ctx, options) {
  * texto, que era el resto de interfaz que se colaba dentro del mundo.
  */
 /**
- * **Las chapas de una celda**: las monedas por cobrar y la barra de la obra.
+ * **Las chapas de una celda**: las monedas de un silo lleno y la barra de la obra.
  *
  * Van en una pasada aparte, **después de todos los edificios**, y eso es un arreglo de un fallo que
  * se vio en una captura: la chapa de un banco tapaba la barra de la obra de la celda de detrás, así
@@ -836,11 +835,11 @@ export function drawTags(ctx, options) {
   if (coins == null && harvest == null && !WORKSHOP_ROLE[kind]) {
     familyTag(ctx, x * tile + tile * 0.16, y * tile + tile * (span - 0.17), tile, familia)
   }
-  // La señal del recolector lleva **el total de la colonia** y va en ámbar encendido: aquí «lleno»
-  // no significa «desperdiciando», significa «pulsa».
-  const amount = harvest != null && harvest >= 1 ? harvest : coins
+  // El recolector enseña siempre **el total de la colonia**, que es lo que se cobra al pulsarlo.
+  // Un banco o el Núcleo, solo con el silo lleno: las cifras a medias tapaban el mapa.
+  const amount = harvest != null && harvest >= 1 ? harvest : full ? coins : null
   if (amount == null || amount < 1 || tile < 44) return
-  coinTag(ctx, cx, y * tile + tile * 0.16, tile, amount, harvest != null ? true : full)
+  coinTag(ctx, cx, y * tile + tile * 0.16, tile, amount)
 }
 
 /**
@@ -921,8 +920,7 @@ export function drawBuilding(ctx, options) {
   // y en la leyenda de la ayuda. Ver `components/RoleBadge.jsx`.
 
   // Aquí iba un depósito vertical con el nivel del silo. Se ha ido: solo lo llevaba un banco — es
-  // lo único que acumula — y encima del banco ya está el contador, que dice cuánto hay *y* si está
-  // lleno. Dos indicadores para una cosa obligan a mirar los dos para saber cuál manda.
+  // lo único que acumula — y encima del banco ya sale la chapa cuando está lleno. Dos indicadores para una cosa obligan a mirar los dos para saber cuál manda.
 
   // Las chapas —monedas, señal del recolector y barra de obra— **no se pintan aquí**: van en una
   // pasada aparte, después de todos los edificios. Ver `drawTags`.
@@ -934,12 +932,10 @@ export function drawBuilding(ctx, options) {
   // se llena. Colocarlos juntos y cerca del Núcleo pasa a valer algo, y eso convierte la
   // distribución de la colonia — que hasta ahora no tenía ningún efecto — en una decisión.
   //
-  // Solo aparece cuando hay algo que cobrar: un contador a cero es una etiqueta permanente sobre un
-  // edificio, y de esas ya quitamos una.
+  // Solo aparece con el silo lleno (ver `drawTags`): un contador permanente sobre cada edificio
+  // es ruido.
 
-  // La señal del recolector, con la chapa del total de la colonia. En ámbar encendido —el estado
-  // `full` de la chapa— porque aquí no significa «desperdiciando», significa «pulsa»: es la única
-  // chapa del mapa que es un botón.
+  // La señal del recolector. Su chapa con el total de la colonia va en `drawTags`.
   if (harvest != null && harvest >= 1) harvestSignal(ctx, cx, base, tile, clock)
 
   if (stopped) {
