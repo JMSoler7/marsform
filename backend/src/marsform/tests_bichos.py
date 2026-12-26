@@ -170,11 +170,20 @@ class ValidacionTests(SimpleTestCase):
                    lambda datos: datos['marte']['guarniciones'][0].pop('min_ring'))
 
 
-def celda(anillo, guarnicion, cuerpo='marte'):
-    """Una celda de ese anillo a la que le toca esa guarnición en el sorteo."""
-    for y in range(-anillo, anillo + 1):
-        if bichos.pick_roster(anillo, y, anillo, cuerpo=cuerpo)['key'] == guarnicion:
-            return anillo, y
+def celda(anillo, guarnicion, cuerpo='marte', semilla=None):
+    """Una celda de ese anillo a la que le toca esa guarnición en el sorteo.
+
+    Con `semilla`, además sin guardia: en una celda que esconde algo manda la Guardia y no el
+    sorteo, y la semilla cambia con la partida que cree cada test.
+    """
+    lado = range(-anillo, anillo + 1)
+    for x, y in [(anillo, y) for y in lado] + [(x, y) for x in lado for y in lado]:
+        if terrain.cell_ring(x, y) != anillo:
+            continue
+        if semilla is not None and terrain.is_guarded(x, y, semilla):
+            continue
+        if bichos.pick_roster(x, y, anillo, cuerpo=cuerpo)['key'] == guarnicion:
+            return x, y
     raise AssertionError(f'No hay ninguna «{guarnicion}» en el anillo {anillo}')
 
 
@@ -253,7 +262,7 @@ class ApiPorCuerpoTests(TestCase):
 
     def test_el_informe_y_la_obra_usan_el_cuerpo_de_la_celda(self):
         self.mirar('ceniza')
-        x, y = celda(7, 'banquisa', 'ceniza')
+        x, y = celda(7, 'banquisa', 'ceniza', self.player.map_seed)
         parcel = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
         informe = serialize_briefing(parcel, self.player)
         self.assertEqual(informe['guarnicion']['key'], 'banquisa')
@@ -267,7 +276,7 @@ class ObraAbiertaTests(TestCase):
     def test_una_obra_abierta_antes_no_cambia(self):
         user = User.objects.create_user(username='bichos', password='bichos123')
         player = Player.objects.create(user=user)
-        x, y = celda(7, 'falange')
+        x, y = celda(7, 'falange', semilla=player.map_seed)
         parcel = Parcel.objects.create(planeta=Planeta.de(player), x=x, y=y)
         obra = Operation.objects.create(player=player, parcel=parcel, defence=Decimal('100'))
         mundo = Planeta.de(player)
