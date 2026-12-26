@@ -83,14 +83,14 @@ function Handle({ open, full, onToggle }) {
 }
 
 /**
- * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás y la gente de la
- * colonia, en ese orden, con las reservas y la gente en una fila.
+ * La columna de situación: cómo va el planeta, con la gente de la colonia en la fila del próximo
+ * hito, y debajo lo que se acumula mientras no estás.
  *
  * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
  * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
  *
  * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora». Subida (`open`) añade
- * el planeta, las reservas, la gente, los mandos del mapa que `MapCanvas` pinta en `mapSlot` y el
+ * el planeta, la gente, las reservas, los mandos del mapa que `MapCanvas` pinta en `mapSlot` y el
  * botón del catálogo (`onCatalogue`). La hoja publica su alto en `--hoja-h`, que es lo que sube el
  * botón de centrar.
  *
@@ -128,14 +128,16 @@ export default function SituationColumn({
         busy={busy}
         onShowSources={onShowSources}
         onPlanetWork={onPlanetWork}
+        people={(
+          <PopulationPanel
+            population={player?.poblacion}
+            onShowSources={onShowSources}
+            compact
+          />
+        )}
       />
       <div className="situation-stock">
         <Reserves reserves={reserves} />
-        <PopulationPanel
-          population={player?.poblacion}
-          onShowSources={onShowSources}
-          compact
-        />
       </div>
     </>
   )

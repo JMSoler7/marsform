@@ -5,9 +5,6 @@ import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 
-/** Los únicos pozos con rótulo. Los demás se reconocen por su icono. */
-const LABELS = { energy: 'Luz', parts: 'Piezas' }
-
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
@@ -30,7 +27,7 @@ const LABELS = { energy: 'Luz', parts: 'Piezas' }
  * ### Cómo se escribe: el icono y lo que sobra
  *
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
- * Solo Luz y Piezas llevan rótulo. El gasto, la producción y lo demás salen al tocar el pozo, en una
+ * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
  * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
@@ -62,12 +59,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   const consumption = player?.consumption ?? {}
   const money = liveMoney(player)
 
-  const level = player?.level ?? 1
-  const into = Number(player?.xp_into ?? 0)
-  const needed = Number(player?.xp_next ?? 0)
-  // Cero significa «al tope»: la barra se pinta llena y no hay que inventar un infinito.
-  const share = needed > 0 ? Math.max(0, Math.min(1, into / needed)) : 1
-
   // El sector: cuánto mundo llevas de cuánto mundo hay. Sin `config` todavía, se enseña el
   // contador a secas — es lo que había antes — y la barra aparece cuando llega el total.
   // Las cuadrillas, que son el reloj de la colonia.
@@ -95,9 +86,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
     key === 'energy' || Number(production[key] ?? 0) > 0
   ))
   const details = {
-    level: needed > 0
-      ? `Nivel ${level} · ${into} / ${needed} de experiencia`
-      : `Nivel ${level}, el máximo`,
     comida: `${food.label}: comen ${formatAmount(foodDrain)} de ${formatAmount(foodGain)} a la hora`,
     crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${fromPeople}`,
     money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
@@ -110,28 +98,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   return (
     <>
       <div className="hud-bar">
-        {/*
-          El nivel, primero de la fila.
-          
-          Es una cifra del estado de la partida, del mismo orden que la energía o el agua. Y el galón con la barra dice las dos cosas que hay que saber de un nivel -
-          en cuál estás y cuánto falta - sin ningún número que haya que leer.
-        */}
-        <button
-          type="button"
-          className="well hud-level is-tap"
-          title={details.level}
-          aria-label={details.level}
-          aria-expanded={open === 'level'}
-          onClick={() => tapOwn('level')}
-        >
-          <span className="hud-level-badge">{level}</span>
-          <span className="hud-level-body">
-            <span className="hud-xp-track">
-              <span className="hud-xp-fill" style={{ width: `${share * 100}%` }} />
-            </span>
-          </span>
-        </button>
-
         {/*
           Los caudales: **lo que sobra**. No hay una cifra absoluta porque no hay nada que acumular.
           Se colorea en rojo si falta, aunque el servidor no deja llegar ahí.
@@ -155,7 +121,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
               title={`${details[key]} · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
             >
               <ResourceIcon resource={key} size={17} framed />
-              <Figure label={LABELS[key]} value={spare} />
+              <Figure value={spare} />
             </button>
           )
         })}
@@ -235,12 +201,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   )
 }
 
-/** Lo que va a la derecha del icono: la cifra y, en Luz y Piezas, el rótulo encima. */
-function Figure({ label, value }) {
-  return (
-    <span className="res-body">
-      {label && <span className="stencil">{label}</span>}
-      <b className="res-fig">{formatAmount(value)}</b>
-    </span>
-  )
+/** Lo que va a la derecha del icono: la cifra. */
+function Figure({ value }) {
+  return <b className="res-fig">{formatAmount(value)}</b>
 }
