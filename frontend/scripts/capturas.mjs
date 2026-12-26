@@ -38,14 +38,16 @@ const PAGINAS = [
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
-  // La franja de abajo: con cosas que hacer, sin ninguna y con la ficha abierta.
+  // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta.
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-nada', url: 'mapcheck.html?still&ahora=nada&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
   // Una partida recién empezada, con una obra abierta: recursos y franja en una fila en el móvil.
   { nombre: 'inicio', url: 'mapcheck.html?still&ahora=inicio&dock=closed&sel=no', lista: marcada },
   // La pantalla principal de una partida avanzada: tormenta, almacén lleno y algo en marcha.
-  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&comida&sel=no&situacion', lista: marcada },
+  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&comida&sel=no&situacion&dock=closed', lista: marcada },
+  // La columna en su caso más alto: tres botones, una obra y una expedición.
+  { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&comida&sel=no&dock=closed', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
   // El índice de la Ayuda.

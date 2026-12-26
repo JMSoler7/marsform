@@ -57,9 +57,9 @@ export default function GamePage() {
   // La pestaña de la consola: «Construir» por defecto.
   const [section, setSection] = useState(SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
-  // En el móvil la consola tapa el mapa entero, así que allí se empieza con ella plegada.
   const narrow = useNarrow()
-  const [dockOpen, setDockOpen] = useState(() => !narrow)
+  // La consola empieza plegada: se abre con su asa, con «Construir» o al pulsar un solar propio.
+  const [dockOpen, setDockOpen] = useState(false)
   // La columna de situación solo se pliega en estrecho, y allí empieza plegada por lo mismo.
   const [situationOpen, setSituationOpen] = useState(false)
   /*
@@ -385,15 +385,24 @@ export default function GamePage() {
     else answerTutorial(true)
   }
   /*
-   * Y en estrecho, **un paso que señala el mapa lo despeja**: la consola, la ventana de la celda y la
-   * columna de situación lo tapan, y la máscara no deja cerrarlas a mano.
+   * **Un paso que señala el mapa lo despeja**: la ventana de la celda y, en estrecho, la consola y la
+   * columna de situación lo tapan, y la máscara no deja cerrarlas a mano. En ancho la ventana sale
+   * al soltar un edificio y puede caer justo encima de la celda que toca pulsar.
    */
   useEffect(() => {
-    if (!narrow || step?.target !== 'map') return
-    setDockOpen(false)
-    setSituationOpen(false)
+    if (step?.target !== 'map') return
+    if (narrow) {
+      setDockOpen(false)
+      setSituationOpen(false)
+    }
     setSelected(null)
   }, [narrow, step?.key, step?.target, selectedKey])
+  // En ancho, **un paso que señala la consola la abre**: plegada, la ficha que hay que arrastrar
+  // queda fuera de la pantalla.
+  useEffect(() => {
+    if (narrow || !step) return
+    if (step.target === '.dock' || step.key.startsWith('build:')) setDockOpen(true)
+  }, [narrow, step?.key, step?.target, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -900,8 +909,8 @@ export default function GamePage() {
   }
 
   /**
-   * Pulsar una entrada de la franja de abajo: llevar a donde se hace. No es un clic en el mapa, así
-   * que no cobra nada de paso.
+   * Pulsar una entrada de «Ahora» (columna o franja): llevar a donde se hace. No es un clic en el
+   * mapa, así que no cobra nada de paso.
    */
   const handleGoNow = (option) => {
     setError(null)
@@ -1125,11 +1134,13 @@ export default function GamePage() {
             open={situationOpen}
             onToggle={() => setSituationOpen((open) => !open)}
             onShowSources={handleShowSources}
+            now={<FranjaAhora player={player} onGo={handleGoNow} column />}
           />
-          {/* Qué se puede hacer ahora. Se quita cuando otra cosa necesita ese sitio: el tutorial,
-              la cola de marcadas, el barrido y, en estrecho, la ficha y la consola. */}
-          {!step && !reviewStep(review) && marks.length === 0 && !proposal && !(narrow && (popup || dockOpen)) && (
-            <FranjaAhora player={player} onGo={handleGoNow} beside={popup} />
+          {/* En estrecho, qué se puede hacer ahora va en una franja abajo. Se quita cuando otra cosa
+              necesita ese sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la
+              consola. */}
+          {narrow && !step && !reviewStep(review) && marks.length === 0 && !proposal && !popup && !dockOpen && (
+            <FranjaAhora player={player} onGo={handleGoNow} />
           )}
         </div>
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
