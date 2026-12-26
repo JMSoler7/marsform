@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import support
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import ahora, planos
 
@@ -178,6 +179,28 @@ class MotorTests(SimpleTestCase):
         self.assertNotIn('reconocer', opciones(sin_sondas))
         # Y una partida sin niebla no tiene nada que reconocer.
         self.assertNotIn('reconocer', opciones(colonia()))
+
+    def test_cobrar_solo_con_un_banco_lleno_y_va_el_primero(self):
+        banco = CATALOGO['banco']
+        cabe = banco.capacity_at(1)
+        medio = Parcela(0, 1, banco, level=1, stored=cabe - 1, pk=1)
+        solar = Parcela(1, 1, pk=2)
+        self.assertNotIn('cobrar', opciones(colonia(parcelas=[medio, solar], activas=[medio])))
+
+        lleno = Parcela(0, 1, banco, level=1, stored=cabe, pk=1)
+        que = opciones(colonia(parcelas=[lleno, solar], activas=[lleno]))
+        self.assertEqual(list(que)[0], 'cobrar')
+        self.assertEqual(que['cobrar'].cuantas, 1)
+        self.assertIsNone(que['cobrar'].x)
+
+    def test_con_almacen_pegado_la_capacidad_base_no_llena_el_banco(self):
+        banco, nave = CATALOGO['banco'], CATALOGO['almacen']
+        puesto = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
+        al_lado = Parcela(1, 1, nave, level=1, pk=2)
+        parcelas = [puesto, al_lado]
+        self.assertNotIn('cobrar', opciones(colonia(parcelas=parcelas, activas=parcelas)))
+        puesto.stored = banco.capacity_at(1) * support.STORE_FACTOR
+        self.assertIn('cobrar', opciones(colonia(parcelas=parcelas, activas=parcelas)))
 
     def test_almacen_lleno(self):
         acopio = CATALOGO['acopio']

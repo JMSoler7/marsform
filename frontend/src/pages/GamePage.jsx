@@ -590,7 +590,7 @@ export default function GamePage() {
   }
 
   /**
-   * Cobrar toda la colonia de una vez, desde el recolector.
+   * Cobrar toda la colonia de una vez, desde el recolector o desde «Cobrar» en «Ahora».
    *
    * No pasa por `runAction` y no es pereza: `runAction` está escrito para una acción sobre **una**
    * celda —sincroniza al jugador, aplica una parcela y suelta la cifra flotando sobre ella— y esto
@@ -598,8 +598,8 @@ export default function GamePage() {
    * servidor y hace volar una cifra por cada banco que tenía algo, que es lo que enseña de dónde
    * ha salido el dinero. Con una sola cifra en el centro no se vería que cobrar es un reparto.
    *
-   * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige un recolector en pie, así
-   * que no hay forma de cobrar de golpe sin haberlo encontrado.
+   * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige un recolector en pie o
+   * algún banco lleno.
    */
   const handleCollectAll = async () => {
     setBusy(true)
@@ -971,6 +971,11 @@ export default function GamePage() {
   const handleGoNow = (option) => {
     setError(null)
     setArmed(null)
+    // Cobrar se hace aquí mismo, sin mover la cámara.
+    if (option.tipo === 'cobrar') {
+      if (!busy) handleCollectAll()
+      return
+    }
     // Un almacén lleno: lo que hay que abrir es el catálogo, en la nave de acopio.
     if (option.x == null) {
       point(option.plano)
