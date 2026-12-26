@@ -996,7 +996,7 @@ export default function GamePage() {
       // asa, y los controles del mapa se recolocan solos sin saber nada de la consola.
       style={{
         // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
-        '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '348px',
+        '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '380px',
       }}
     >
       <MapCanvas

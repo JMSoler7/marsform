@@ -1119,7 +1119,7 @@ function Harness() {
   return (
     <div
       className="game-shell"
-      style={{ '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '348px' }}
+      style={{ '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '380px' }}
     >
       <MapCanvas
         parcels={world}

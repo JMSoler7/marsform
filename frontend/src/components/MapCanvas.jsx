@@ -1853,27 +1853,6 @@ export default function MapCanvas({
           Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo
         </p>
       )}
-      {/*
-        La leyenda del calor, en la misma placa que usa la mudanza. Una escala de color sin leyenda
-        es un acertijo, y ésta además dice **en qué unidad** está midiendo — que es la mitad de la
-        información: no es «difícil», es «un cuarto de hora con lo que tienes ahora».
-
-        Sale solo con la capa encendida, así que no le quita sitio al mapa el resto del tiempo.
-      */}
-      {heat && !relocating && (
-        <p className="map-hint map-legend">
-          {heatBands(player, config).map((band) => (
-            <span key={band.key}>
-              <i style={{ background: band.color }} />
-              {band.label}
-            </span>
-          ))}
-          <span>
-            <i style={{ background: LOCKED_COLOUR }} />
-            te falta una máquina
-          </span>
-        </p>
-      )}
       <canvas
         ref={canvasRef}
         className={`map-canvas${relocating ? ' is-lifting' : ''}`}
@@ -1890,6 +1869,27 @@ export default function MapCanvas({
         onDrop={handleDrop}
       />
       <div className="map-controls">
+        {/*
+          La leyenda del calor, en la misma placa que usa la mudanza. Una escala de color sin leyenda
+          es un acertijo, y ésta además dice **en qué unidad** está midiendo — que es la mitad de la
+          información: no es «difícil», es «un cuarto de hora con lo que tienes ahora».
+
+          Sale solo con la capa encendida, así que no le quita sitio al mapa el resto del tiempo.
+        */}
+        {heat && !relocating && (
+          <p className="map-hint map-legend">
+            {heatBands(player, config).map((band) => (
+              <span key={band.key}>
+                <i style={{ background: band.color }} />
+                {band.label}
+              </span>
+            ))}
+            <span>
+              <i style={{ background: LOCKED_COLOUR }} />
+              te falta una máquina
+            </span>
+          </p>
+        )}
         {/* El sector entero en pequeño. Va aquí, con el resto de los mandos del mapa, porque es un
             mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo orden que «¿dónde estoy?».
             Ver `WorldMap`. */}

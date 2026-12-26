@@ -49,7 +49,8 @@
   /* Ancho del panel acoplado, y cuánto sitio le deja al mapa. Se separan porque al
      colapsar el panel sigue midiendo lo mismo (se desliza fuera) pero deja de ocupar. */
   --dock-panel: 348px;
-  --dock-w: 348px;
+  /* El panel más el asa y su hueco (26 + 6): sin ellos, el asa tapa los mandos del mapa. */
+  --dock-w: 380px;
 }
 
 *,
@@ -167,15 +168,24 @@ button:disabled {
   border-color: var(--hud-edge);
 }
 
-/* La leyenda del calor: las mismas muestras que pinta el mapa, en una fila. **Abajo**, porque
-   arriba está la fila de recursos y una placa encima de otra no se lee. */
+/* La leyenda del calor: las mismas muestras que pinta el mapa, en columna **encima de los mandos**,
+   donde no pisa ni los botones ni la franja de «Ahora». Sin `z-index`: la ficha de la celda pasa por
+   delante. */
 .map-legend {
   top: auto;
-  bottom: 14px;
+  bottom: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  transform: none;
+  z-index: auto;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* En ancho, con la ficha abierta, la leyenda se corre a su izquierda. */
+@media (min-width: 701px) {
+  .game-shell:has(.parcel-pop) .map-legend { margin-right: 348px; }
 }
 
 .map-legend span {
