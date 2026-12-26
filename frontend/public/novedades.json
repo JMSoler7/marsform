@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Catálogo: cada «?» dice una sola frase corta",
+    "texto": "Al tocar el «?» de un edificio, ahora lees en una frase corta para qué sirve.",
+    "pr": 349,
+    "issue": 345
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Parque: el convoy y la brigada sin frases ni botones «Ver»",
     "texto": "El Parque se lee de un vistazo: toca una máquina o una pieza perdida del convoy y el mapa te lleva hasta ella.",
     "pr": 348,
