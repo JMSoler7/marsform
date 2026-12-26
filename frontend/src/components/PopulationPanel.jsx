@@ -3,51 +3,23 @@ import { formatLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 
-/** La etapa de una celda verde, la única que da comida (ver `motor/terraformacion.py`). */
-const GREEN_STAGE = 4
-
-/**
- * Una línea (o dos) por cada cosa que falta, según `player.poblacion.faltas`. `stageCap` es hasta
- * qué etapa deja llegar hoy el planeta: sin celdas verdes posibles, no se piden.
- */
-function Needs({ missing, stageCap, onShowSources }) {
-  return missing.map((key) => (key === 'plazas' ? (
-    <div key={key} className="hud-people-need">
-      <span>Faltan plazas libres.</span>
-      <div className="hud-planet-detail">
-        <button type="button" onClick={() => onShowSources()}>
-          Lo da: Módulo de vivienda{'\u00a0'}›
-        </button>
-      </div>
-    </div>
-  ) : (
-    <span key={key} className="hud-people-need">
-      {stageCap < GREEN_STAGE
-        ? 'Falta comida: la dan las celdas verdes. Antes, las primeras plantas.'
-        : 'Falta comida: más celdas verdes (edificio de nivel 3 y cinco vecinas tuyas).'}
-    </span>
-  )))
-}
-
 /**
  * La gente de la colonia en una línea: cuántas personas hay, las plazas libres sobre las que hay y
- * la nave. Sin plazas (antes del primer módulo de vivienda), solo las personas. Al tocar, el detalle y
- * lo que falta para que salga la nave.
+ * la nave. Sin plazas (antes del primer módulo de vivienda), solo las personas. Al tocar, el detalle:
+ * una fila por cosa, con su icono y su cifra, y lo que falta para que salga la nave.
  *
  * Todo llega del servidor (`serialize_population`) y se pone al día con la sincronización, como las
  * reservas: la cuenta atrás es la de la última.
  *
- * Si faltan plazas, el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
+ * Si faltan plazas (`faltas`), el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
  *
  * Con `compact` la cuenta atrás de la nave se queda en su primera unidad («7 h»), para caber en la
  * misma fila que las reservas.
  */
-export default function PopulationPanel({
-  population, stageCap, onShowSources, compact = false,
-}) {
+export default function PopulationPanel({ population, onShowSources, compact = false }) {
   const [open, setOpen] = useState(false)
   if (!population) return null
-  const { personas, tripulacion, colonos, plazas, faltas } = population
+  const { personas, plazas, faltas } = population
   const left = population.segundos_para_la_nave
   const missing = faltas.length > 0
   const housed = Number(plazas) > 0
@@ -82,33 +54,30 @@ export default function PopulationPanel({
       </button>
       {open && (
         <div className="hud-people-detail">
-          <dl className="hud-people">
-            <dt title={`${tripulacion} de la tripulación del módulo de aterrizaje, que no gastan `
-              + `comida ni plaza, y ${colonos} llegadas después`}>Personas</dt>
-            <dd>{formatAmount(personas)}</dd>
-            <dt title={`Cada módulo de vivienda da ${population.plazas_por_modulo}`}>
-              Plazas libres
-            </dt>
-            <dd>{formatAmount(population.plazas_libres)} de {formatAmount(plazas)}</dd>
-            {population.huertos > 0 && (
-              <>
-                <dt title={`Cada huerto ocupa ${population.colonos_por_huerto} personas llegadas `
-                  + `y da ${population.raciones_por_huerto} raciones`}>Huertos con gente</dt>
-                <dd>
-                  {formatAmount(population.huertos_atendidos)} de {formatAmount(population.huertos)}
-                </dd>
-              </>
-            )}
-          </dl>
-          <div className="hud-planet-goal">
-            {left != null && !missing && (
-              <span>Trae hasta {population.colonos_por_nave} personas</span>
-            )}
-            {left != null && missing && <span>Si al llegar no hay sitio, no baja nadie.</span>}
-            {missing && (
-              <Needs missing={faltas} stageCap={stageCap} onShowSources={onShowSources} />
+          <div className="hud-people-row">
+            <Glyph name="plaza" size={14} title="Plazas libres" />
+            {formatAmount(population.plazas_libres)}/{formatAmount(plazas)}
+            {faltas.includes('plazas') && (
+              <button type="button" onClick={() => onShowSources()}>Vivienda{'\u00a0'}›</button>
             )}
           </div>
+          {faltas.includes('comida') && (
+            <div className="hud-people-row is-missing">
+              <Glyph name="sprout" size={14} />Sin comida
+            </div>
+          )}
+          {population.huertos > 0 && (
+            <div className="hud-people-row">
+              <Glyph name="harvest" size={14} title="Huertos con gente" />
+              {formatAmount(population.huertos_atendidos)}/{formatAmount(population.huertos)}
+            </div>
+          )}
+          {left != null && !missing && (
+            <div className="hud-people-row">
+              <Glyph name="nave" size={14} title="Personas en la nave" />
+              +{formatAmount(population.colonos_por_nave)}
+            </div>
+          )}
         </div>
       )}
     </section>

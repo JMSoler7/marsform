@@ -133,7 +133,6 @@ export default function SituationColumn({
         <Reserves reserves={reserves} />
         <PopulationPanel
           population={player?.poblacion}
-          stageCap={player?.planeta?.tope_de_etapa}
           onShowSources={onShowSources}
           compact
         />

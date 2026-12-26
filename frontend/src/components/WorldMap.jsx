@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
-import { cacheKey, cellRing, hasChest, inWorld } from '../game/terrain'
+import { cacheKey, hasChest, inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/scouting'
 import Glyph from './Glyph'
 import { useEscape } from '../hooks/useEscape'
@@ -18,9 +18,9 @@ import { useEscape } from '../hooks/useEscape'
  *
  * ### Qué se dibuja, y qué no
  *
- * Cuatro colores y nada más: tu suelo, tus edificios, tus talleres y las obras abiertas. Lo que sí
- * se añade y no es tuyo son **los premios** —hallazgos y cofres— porque son los sitios a los
- * que ir, y en un mapa de «cómo voy» la mitad de la respuesta es «y ahora hacia dónde».
+ * Dos colores y nada más: lo tuyo (suelo, edificios, talleres y obras abiertas, todo igual) y
+ * **los premios** —hallazgos y cofres—, porque son los sitios a los que ir, y en un mapa de «cómo
+ * voy» la mitad de la respuesta es «y ahora hacia dónde».
  *
  * Nada de niveles, silos ni caudales: a dos píxeles por celda no se puede enseñar un nivel, y
  * añadirlo sería un mapa que hay que aprender a leer para contestar una pregunta de un vistazo.
@@ -32,12 +32,7 @@ import { useEscape } from '../hooks/useEscape'
  * sincronización: es una pantalla que se consulta, no un panel que vive encendido.
  */
 
-const COLOURS = {
-  0: '#6B8E4E', // suelo tuyo, nivelado
-  1: '#C9CCD2', // un edificio
-  2: '#7FD8F7', // un taller: donde está tu ejército
-  3: '#D9A94A', // una obra en marcha
-}
+const YOURS = '#6B8E4E' // suelo, edificios, talleres y obras
 const GROUND = '#8A5A38'
 const BEYOND = '#231A14'
 const PRIZE = '#E0684C'
@@ -105,18 +100,11 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
       }
     }
 
-    // Tu colonia.
-    ;(data.cells ?? []).forEach(([x, y, code]) => {
-      ctx.fillStyle = COLOURS[code] ?? COLOURS[0]
+    // Lo tuyo: la colonia y las obras abiertas fuera de ella.
+    ctx.fillStyle = YOURS
+    ;[...(data.cells ?? []), ...(data.fronts ?? [])].forEach(([x, y]) => {
       const [px, py] = at(x, y)
       ctx.fillRect(px, py, cell, cell)
-    })
-
-    // Las obras: fuera de la colonia, y con un punto ámbar que se ve entre el rojo de los premios.
-    ;(data.fronts ?? []).forEach(([x, y]) => {
-      ctx.fillStyle = COLOURS[3]
-      const [px, py] = at(x, y)
-      ctx.fillRect(px - 1, py - 1, cell + 2, cell + 2)
     })
 
     // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
@@ -135,7 +123,6 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
 
   const owned = Number(data?.owned ?? 0)
   const total = Number(data?.total ?? 0)
-  const share = total > 0 ? (owned / total) * 100 : 0
 
   /** Llevar la cámara del mapa grande a donde se pulse aquí. */
   const jump = (event) => {
@@ -162,13 +149,11 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
           <div>
             <p className="world-title">El sector</p>
             <p className="note world-sub">
-              <strong>{owned}</strong> de {total.toLocaleString('es')} celdas
-              {' '}· {share.toFixed(1)} % · anillo más lejano{' '}
-              {Math.max(0, ...(data?.cells ?? []).map(([x, y]) => cellRing(x, y)))}
+              <strong>{owned}</strong>/{total.toLocaleString('es')}
             </p>
           </div>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            <Glyph name="exit" size={12} /> Cerrar
+          <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">
+            <Glyph name="close" size={12} />
           </button>
         </header>
 
@@ -180,12 +165,8 @@ export default function WorldMap({ config, player, open, onClose, onGo }) {
         </div>
 
         <p className="note world-legend">
-          <span><i style={{ background: COLOURS[0] }} /> tu suelo</span>
-          <span><i style={{ background: COLOURS[1] }} /> edificios</span>
-          <span><i style={{ background: COLOURS[2] }} /> talleres</span>
-          <span><i style={{ background: COLOURS[3] }} /> obras</span>
-          <span><i style={{ background: PRIZE }} /> hallazgos y cofres</span>
-          {' '}· pulsa donde sea para llevar la cámara
+          <span><i style={{ background: YOURS }} /> Tuyo</span>
+          <span><i style={{ background: PRIZE }} /> Cofres</span>
         </p>
       </div>
     </div>
