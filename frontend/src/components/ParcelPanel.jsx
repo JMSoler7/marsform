@@ -87,8 +87,11 @@ export default function ParcelPanel({
   if (isFree) {
     return (
       <>
-        <p className="card-title">Celda libre ({selected.x}, {selected.y})</p>
-        {deposit}
+        {/* El yacimiento va en la línea del título: en el móvil la ficha tiene que caber entera. */}
+        <div className="free-head">
+          <p className="card-title">Celda libre</p>
+          {deposit}
+        </div>
         <OperationPanel
           selected={selected}
           briefing={briefing}
@@ -99,7 +102,7 @@ export default function ParcelPanel({
           onOpen={(options) => onOpenWork?.(selected, options)}
           // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
           // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
-          // con un tercero, el tercero se quedaba aquí: el botón «máx» metía una sola máquina y
+          // con un tercero, el tercero se quedaba aquí: el botón de mandarlas todas metía una sola máquina y
           // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
           // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
           onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
@@ -125,7 +128,6 @@ export default function ParcelPanel({
 
       {!working && isMine && parcel?.level < 1 && (
         <>
-          <p className="note">Parcela tuya, nivelada y sin construir.</p>
           <button
             type="button"
             className="btn btn-go btn-block"

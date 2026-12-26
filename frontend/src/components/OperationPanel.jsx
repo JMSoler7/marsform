@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
@@ -128,67 +129,17 @@ export default function OperationPanel({
           </div>
         </div>
 
-        {/*
-          El plan, **con un reloj por fase**. Ver `operations.phaseTimes`: el panel tenía un solo
-          reloj —lo que queda de obra— y con eso la pregunta que se hace uno mirando una obra de
-          veinte minutos no tiene respuesta, que es *¿de quién es la culpa?*. Con el tiempo por fase
-          se ve que la limpieza son dos minutos y el desescombro diecisiete, y la espera pasa a ser
-          una decisión: subir ese taller, o mandar otra máquina.
-        */}
-        <PhasePlan
-          phases={operation.phases} setbacks={operation.setbacks} owned={owned} here={here}
+        <Progress
+          key={`${operation.x},${operation.y}`}
+          operation={operation} config={config} owned={owned} here={here}
           done={done} total={total} now={phase?.key}
-          times={phaseTimes(operation, config)}
         />
-
-        <div className="stat">
-          <span className="stat-label">Trabajo</span>
-          <span className="stat-value">
-            {Math.floor(done)} / {Math.floor(total)}
-            {Number(operation.lost) > 0 && (
-              <span className="stat-next" title="Trabajo perdido en contratiempos">
-                −{Math.floor(Number(operation.lost))}
-              </span>
-            )}
-          </span>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Ritmo</span>
-          <span className="stat-value">
-            {Number(operation.rate) > 0
-              ? `${Number(operation.rate).toFixed(1)} por segundo`
-              : '—'}
-          </span>
-        </div>
-
-        {/*
-          Los avisos que piden algo **ahora**. Van en palabras porque son lo único de la pantalla
-          que cambia lo que hay que hacer en este momento, y una marca de color no basta para decir
-          «ve a por el Rodillo».
-
-          Y son **uno como máximo**. Dos cosas se arreglaron aquí:
-
-          - `blocked` es una **lista** de roles, y una lista vacía es `true` en JavaScript. Así que
-            la línea roja salía en todas las obras, siempre, y como no había rol que nombrar decía
-            «Limpieza no avanza. Manda un  a esta obra». Un aviso rojo que sale cuando no pasa nada
-            es peor que no tener avisos: enseña a no leerlos.
-          - Y el del contratiempo **calla mientras la obra está parada**. Los dos hablan de la misma
-            máquina que falta —en una celda de una sola fase son literalmente el mismo Trípode— y
-            dos líneas rojas para un solo problema se leen como dos problemas.
-
-          **Y el rojo es para lo que va mal, no para lo que falta por hacer.** Una obra recién
-          abierta no tiene brigada, y decirle en rojo «no avanza» a alguien que todavía no ha hecho
-          ningún gesto es acusarle de un error que no ha cometido — el primer paso del juego,
-          además. Así que sin máquinas dentro el aviso es **ámbar y es una invitación**: dice qué
-          oficio pide la fase y que hay que mandarlo. El rojo se guarda para cuando la obra **sí**
-          tiene brigada y aun así no avanza, que es lo único que de verdad es un fallo: trajiste la
-          máquina equivocada, o te la llevaste a otro frente y aquí se está perdiendo el tiempo.
-        */}
       </div>
 
       <Brigade
-        operation={operation} busy={busy} phase={phase} onAssign={onAssign}
-        trades={trades} onCrew={onCrew}
+        operation={operation} busy={busy} onAssign={onAssign}
+        // El número de fase solo casa con algo si hay plan que enseñar.
+        trades={(operation.phases ?? []).length > 1 ? trades : null} onCrew={onCrew}
         // **Solo las que tienen fase donde pelear en esta celda.** Una máquina fuera de su fase
         // rinde cero (ver `operations.machine_yield`), así que listar las seis de la colonia en
         // cualquier obra era ofrecer cinco jugadas que no hacen nada. La lista corta **es** la
@@ -199,36 +150,27 @@ export default function OperationPanel({
       />
 
       {/*
-        **El aviso va debajo de la brigada, y es por el ratón.**
+        **El aviso va debajo de la brigada, y es por el ratón.** Arriba, al desaparecer con la primera
+        máquina mandada, la brigada subía y el `+` se iba de debajo del cursor. Abajo, lo que cambia al
+        asignar queda **después** de los botones.
 
-        Estaba arriba, dentro de la tarjeta de la obra, y ahí hacía algo que no se ve mirando una
-        captura: al mandar la primera máquina el aviso desaparece —ya no falta nada— la brigada
-        entera sube cuarenta píxeles, y el `+` de la segunda plaza se va de debajo del cursor. El
-        jugador está pulsando dos veces seguidas en el mismo sitio y el sitio se mueve entre los dos
-        clics, que es la clase de fallo que se nota en la mano antes que en la cabeza.
+        Es uno como máximo, y `blocked` es una **lista**: vacía también es `true` en JavaScript. El del
+        contratiempo calla mientras la obra está parada, que los dos hablan de la misma máquina.
 
-        Abajo no puede pasar: lo que cambia al asignar queda **después** de los botones, así que
-        nada de lo que se está pulsando se mueve. Y no pierde nada por estar aquí — sigue siendo lo
-        primero que se lee debajo de la brigada, justo encima de la única otra acción de la obra.
+        Sin máquinas dentro va en ámbar —te toca a ti—; en rojo, solo si la obra tiene brigada y aun
+        así no avanza o hay un contratiempo sin cubrir.
       */}
       {stuck.length > 0 ? (
         <p className={empty ? 'alarm is-soft' : 'alarm'} style={{ margin: '10px 0 0' }}>
-          {empty ? (
-            <>
-              <strong>La obra está abierta.</strong> La{' '}
-              {phase?.name?.toLowerCase() ?? 'obra'} la hace un{' '}
-              <strong>{stuck.map(tradeChassis).join(' y un ')}</strong>: mándalo desde la brigada.
-            </>
-          ) : (
-            <>
-              <strong>{phase?.name} no avanza.</strong> Manda un{' '}
-              <strong>{stuck.map(tradeChassis).join(' y un ')}</strong> a esta obra.
-            </>
-          )}
+          <strong>Falta {listOf(stuck.map(tradeChassis))}</strong>
         </p>
       ) : operation.setback && !operation.setback.covered && (
-        <p className="alarm" style={{ margin: '10px 0 0' }}>
-          <strong>{operation.setback.name}.</strong> {operation.setback.note}
+        <p
+          className="alarm"
+          style={{ margin: '10px 0 0' }}
+          title={`${operation.setback.name}. ${operation.setback.note}`}
+        >
+          <strong>Falta {tradeChassis(operation.setback.needs)}</strong>
         </p>
       )}
 
@@ -239,8 +181,54 @@ export default function OperationPanel({
         onClick={() => onAbandon?.(selected)}
         title="El trabajo hecho se queda en la celda, y desde ahí se cura poco a poco"
       >
-        Levantar la obra
+        Abandonar
       </button>
+    </>
+  )
+}
+
+/**
+ * Cuánto lleva la obra: una barra, o el plan de fases si tiene más de una. Lo perdido en
+ * contratiempos solo sale al tocarla.
+ */
+function Progress({ operation, config, owned, here, done, total, now }) {
+  const [open, setOpen] = useState(false)
+  const lost = Number(operation.lost ?? 0)
+  const toggle = lost > 0 ? () => setOpen((was) => !was) : undefined
+  const several = (operation.phases ?? []).length > 1
+
+  return (
+    <>
+      {several ? (
+        <div onClick={toggle}>
+          <PhasePlan
+            phases={operation.phases} setbacks={operation.setbacks} owned={owned} here={here}
+            done={done} total={total} now={now} times={phaseTimes(operation, config)}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="work-bar"
+          aria-label="Avance de la obra"
+          aria-expanded={lost > 0 ? open : undefined}
+          onClick={toggle}
+        >
+          <span className="phase-bar">
+            <span
+              className="phase-bar-fill"
+              style={{ width: `${total > 0 ? Math.min(100, (done / total) * 100) : 0}%` }}
+            />
+          </span>
+        </button>
+      )}
+      {open && lost > 0 && total > 0 && (
+        <p className="card-sub">
+          Perdido: {Math.max(0.01, lost / total).toLocaleString('es-ES', {
+            style: 'percent', maximumFractionDigits: 0,
+          })}
+        </p>
+      )}
     </>
   )
 }
@@ -653,19 +641,12 @@ function crewShort(work, machines) {
 /**
  * La brigada: quién está en el sitio, con un botón por plaza.
  *
- * La cifra que manda en cada ficha es **cuánto rinde en la fase de ahora**, no su daño: en una obra
- * un Trípode de serie 3 no pega, cava. Y el aviso de plazas libres es el que hace visible el coste
- * de repartir — una máquina que está en otro frente no está aquí.
+ * El aviso de plazas libres es el que hace visible el coste de repartir — una máquina que está en
+ * otro frente no está aquí.
  */
-function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew }) {
-  if (machines.length === 0) {
-    return (
-      <p className="note">
-        No tienes máquinas de las que esta celda pide. Los talleres están enterrados por el mapa:
-        tomar su celda es lo que los levanta.
-      </p>
-    )
-  }
+function Brigade({ operation, machines, busy, trades, onAssign, onCrew }) {
+  // Sin ninguna máquina de las que pide la celda, basta con el aviso de debajo.
+  if (machines.length === 0) return null
   // La primera máquina con plaza libre: es la que el tutorial señala, porque es la que hay que
   // mandar. Si no queda ninguna libre, no señala nada y su paso ya habrá pasado.
   const first = machines.find((soldier) => slotsFree(soldier) > 0)
@@ -674,7 +655,6 @@ function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew })
   return (
     <div className="card">
       <div className="brigade-head">
-        <p className="card-title" style={{ margin: 0 }}>La brigada</p>
         {/*
           **Ir con todo.** Abrir una obra manda una máquina de cada oficio —lo justo para que no
           nazca muerta— y ésta es la otra decisión, la de después: toda la brigada aquí. Una celda de
@@ -698,12 +678,11 @@ function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew })
       {machines.map((soldier) => {
         const count = onSite(operation, soldier.id)
         const free = slotsFree(soldier)
-        const isTrade = phase && phase.role === soldier.role
         return (
           <div className="brigade-row" key={soldier.id}>
             {/* El número de su fase, el mismo que lleva esa fila en el plan de arriba: las dos
                 listas van en el mismo orden, así que casarlas es mirar dos números iguales. */}
-            <span className="phase-step">{trades?.get(soldier.role)?.step ?? '·'}</span>
+            {trades && <span className="phase-step">{trades.get(soldier.role)?.step ?? '·'}</span>}
             <AutomatonArt size={34} level={soldier.level} role={soldier.role} />
             <span className="brigade-body">
               <span className="brigade-name">
@@ -714,28 +693,12 @@ function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew })
                 */}
                 <RoleBadge role={soldier.role} size={17} />
                 {soldier.type?.name ?? soldier.role}
-                {/* «×2 aquí» decía esto cuando una máquina fuera de su fase rendía la mitad. Ya no
-                    rinde nada, así que el doble no es una ventaja comparativa: es **la** que
-                    trabaja. La chapa lo dice así. */}
-                {isTrade && (
-                  <span
-                    className="brigade-trade"
-                    title="Es su fase: ahora mismo es la única que trabaja aquí"
-                  >
-                    ahora
-                  </span>
-                )}
               </span>
               <span className="brigade-sub">
                 {count} aquí · {free}/{soldier.slots} libres
               </span>
             </span>
-            {/*
-              El asidero del tutorial es **el grupo de botones** y no el `+`: con el foco puesto
-              solo en el `+`, la máscara del tour dejaba «máx» apagado justo en el paso que enseña a
-              mandar máquinas — enseñarle un botón nuevo al jugador y no dejarle usarlo. El paso se
-              cierra igual cuando las dos plazas están dentro, se llegue con dos clics o con uno.
-            */}
+            {/* El asidero del tutorial es **el grupo de botones** y no solo el `+`. */}
             <span
               className="brigade-controls"
               data-coach={soldier.id === first?.id ? 'assign' : undefined}
@@ -757,39 +720,6 @@ function Brigade({ operation, machines, busy, phase, trades, onAssign, onCrew })
                 title="Mandarla a la obra"
               >
                 +
-              </button>
-              {/*
-                **Y dejar una sola.** Es la jugada de recoger sin parar la obra: con una máquina la
-                fase sigue avanzando, así que la celda se completa igual —más despacio— y las plazas
-                que vuelven abren otro frente. Con el `−` se llega contando de uno en uno y con el
-                riesgo de pasarse: quitar la última para la obra en seco.
-              */}
-              <button
-                type="button"
-                className="btn btn-sm brigade-word"
-                disabled={busy || count < 2}
-                onClick={() => onAssign?.(soldier.id, { min: true })}
-                title="Dejar una sola aquí y traer las demás de vuelta"
-              >
-                mín
-              </button>
-              {/*
-                **Y el taller entero, de un golpe.** Es la jugada normal —«este chasis, todo, aquí»—
-                y hacerla a base de pulsar el + una vez por plaza es tres clics para una decisión.
-
-                Va **siempre puesto y apagado cuando no hace nada**, en vez de aparecer solo cuando
-                sobra más de una plaza: un botón que aparece y desaparece mueve a sus vecinos justo
-                cuando el jugador está pulsándolos, que es el mismo fallo que sacó el aviso ámbar de
-                esta tarjeta.
-              */}
-              <button
-                type="button"
-                className={`btn btn-sm brigade-word${free > 1 ? ' btn-go' : ''}`}
-                disabled={busy || free < 2}
-                onClick={() => onAssign?.(soldier.id, { all: true })}
-                title="Mandar todas las plazas libres de este taller"
-              >
-                máx
               </button>
             </span>
           </div>

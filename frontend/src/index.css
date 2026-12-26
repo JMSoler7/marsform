@@ -1972,6 +1972,38 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 .phase-name { font-size: 12.5px; color: var(--paper); }
 
+/* La cabecera de la celda libre: el título y, a la derecha, lo que hay debajo. El margen deja sitio
+   a la cruz de cerrar. */
+.free-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding-right: 22px;
+}
+
+.free-head .card-title { margin: 0; }
+
+.yacimiento {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--paper);
+}
+
+/* La obra de una sola fase: su barra, a todo el ancho y con sitio para el dedo. */
+.work-bar {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 /* La barra de la fase: su ancho es su parte del trabajo, así que las cuatro juntas leen el peso de
    cada una sin un porcentaje. Ámbar, que es el color con el que este juego habla del reloj — el
    mismo que el anillo que la obra dibuja en el mapa, para que el panel y el sitio hablen igual. */
@@ -2534,8 +2566,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--paper);
 }
 
-/* «Su fase»: la única pista de que esta máquina rinde el doble ahora mismo. Verde de obra, y
-   pequeña — es una ayuda, no un aviso. */
+/* La marca pequeña junto al nombre de un frente, en el parque. */
 .brigade-trade {
   font-family: var(--mono);
   font-size: 9px;
@@ -2555,19 +2586,16 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--paper-faint);
 }
 
-/* Cuatro botones en una columna de 355 píxeles no caben en fila: **se apilan en dos por dos**.
-   El ancho fijo es lo que hace que la fila mida siempre lo mismo — con `flex-wrap` a secas, la
-   cuadrícula cambiaba de forma según el nombre del chasis y los botones se movían bajo el cursor,
-   que es el fallo que ya nos costó el «máx» una vez. */
-/* La cabecera de la brigada: el título a la izquierda y «todo» a la derecha. */
+/* La cabecera de la brigada: «todo», a la derecha. */
 .brigade-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   margin-bottom: 6px;
 }
 
+/* El ancho fijo hace que la fila mida siempre lo mismo y los botones no se muevan bajo el cursor. */
 .brigade-controls {
   display: flex;
   flex-wrap: wrap;
@@ -2591,21 +2619,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   padding-right: 5px;
   justify-content: center;
   font-weight: 700;
-}
-
-/* «mín» y «máx» llevan tres letras donde los otros llevan un signo, así que van con el cuerpo
-   pequeño de las chapas y ni un píxel de más: **en una columna de 355, el botón que lleva palabra
-   no puede mandar**. Con tres botones el nombre y el «0 aquí · 1/1 libres» se partían en dos líneas
-   cada uno; con esto, el `nowrap` de la línea de abajo y el ancho fijo de la cuadrícula, la fila
-   mide siempre lo mismo. */
-.brigade-controls .brigade-word {
-  min-width: 29px;
-  padding-left: 3px;
-  padding-right: 3px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0;
-  text-transform: uppercase;
 }
 
 /* ═══════════════════════════ el tutorial ═══════════════════════════

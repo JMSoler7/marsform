@@ -89,7 +89,7 @@ export const CHAIN = [
  */
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y abre la obra.'],
-  ['La brigada', 'Manda máquinas: sin ellas la obra no avanza.'],
+  ['Máquinas', 'Manda máquinas: sin ellas la obra no avanza.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Cobrar', 'Pulsa el banco para pasar sus monedas a tu cartera.'],
   ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
@@ -229,15 +229,15 @@ function takeStep(state, step, read, link) {
        * verla. Con el foco clavado en el plan, la pantalla se quedaba bloqueada media docena de
        * segundos sin que el jugador pudiera tocar nada — y «no puedo empezar a jugar» es justo la
        * queja que este tour viene a arreglar. Iluminando la consola se puede mirar la barra, mandar
-       * la otra plaza del Trípode o leer lo que pide cada fase; lo que no se puede es irse.
+       * la otra plaza del Trípode; lo que no se puede es irse.
        */
       // En estrecho no hay foco: la consola está plegada, y la obra se mira en la ventana de la celda.
       target: narrow ? null : '.dock',
       at: there,
       title: first ? 'Ya está trabajando' : 'En marcha',
       text: first
-        ? 'La fase encendida es la que se está haciendo, y su barra es lo que lleva. Avanza con el '
-          + 'reloj aunque cierres el juego: cuando llegue al final, la celda y su botín son tuyos.'
+        ? 'La barra es lo que lleva. Avanza con el reloj aunque cierres el juego: cuando llegue al '
+          + 'final, la celda y su botín son tuyos.'
         : 'Cuando el trabajo llegue al final, la celda es tuya.',
     }
   }
