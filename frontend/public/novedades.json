@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Construir: pestañas por familia, para que no haga falta scroll",
+    "texto": "«Construir» tiene ahora una pestaña por familia, con su icono y su color, y ya no hay que desplazarse para ver las fichas.",
+    "pr": 260,
+    "issue": 254
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Situación: enseñar solo lo que ya existe",
     "texto": "La columna de situación ya no enseña reservas vacías ni plazas antes de tener vivienda, y el próximo hito de Marte lleva un candado para que se vea que aún no está conseguido.",
     "pr": 253,
