@@ -1839,7 +1839,8 @@ button:disabled {
 .help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 
-.news-reload {
+.news-reload,
+.aviso-explorador {
   position: fixed;
   top: 14px;
   left: 50%;

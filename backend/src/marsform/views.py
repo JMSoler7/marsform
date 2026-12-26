@@ -29,7 +29,8 @@ from .motor import (apertura, construccion, expedicion, faena, niebla, obra, obr
                     reparto, reservas, talleres, toma)
 from . import brigade
 from .serializers import (
-    blueprint_levels, serialize_blueprint, serialize_briefing, serialize_game, serialize_operation,
+    blueprint_levels, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
+    serialize_operation,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
     serialize_story,
 )
@@ -487,6 +488,10 @@ def _guardar_foto(player, parcels, now):
 def get_report(request):
     """**El parte de la colonia**: qué ha cambiado desde la última visita, o nulo.
 
+    La «última visita» es la última señal de que el jugador estaba delante: el cliente la renueva
+    mientras se juega (`close_report`). `vueltas` son los exploradores que se le cuentan al volver,
+    y solo van si ha pasado fuera al menos `GAME_PARTE_SEGUNDOS`.
+
     No renueva la foto: eso pasa al cerrarlo (`close_report`). Solo la toma si todavía no hay
     ninguna, así que una partida nueva no enseña un parte.
     """
@@ -496,15 +501,18 @@ def get_report(request):
     if visit is None:
         if not needs_bootstrap(player):
             _guardar_foto(player, active, now)
-        return Response({'parte': None})
+        return Response({'parte': None, 'vueltas': []})
 
     seconds = int((now - visit.tomada_en).total_seconds())
+    vueltas = []
+    if seconds >= settings.GAME_PARTE_SEGUNDOS and player.con_niebla:
+        vueltas = serialize_fog(player, now)['vueltas']
     report = parte.parte(
         visit.foto, _foto(player, active), segundos=seconds,
         minimo_segundos=settings.GAME_PARTE_SEGUNDOS, cuerpo=Planeta.de(player).cuerpo,
         enterrados=terrain.buried_keys())
     if report is None:
-        return Response({'parte': None})
+        return Response({'parte': None, 'vueltas': vueltas})
 
     names = dict(BuildingBlueprint.objects.values_list('key', 'name'))
     for work in report['obras']:
@@ -527,17 +535,18 @@ def get_report(request):
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
     report['cuadrillas_libres'] = max(0, player.crews(active) - len(player.works()))
-    return Response({'parte': report})
+    return Response({'parte': report, 'vueltas': vueltas})
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def close_report(request):
-    """El jugador ha cerrado el parte: la foto pasa a ser la de ahora."""
+    """El jugador está delante, o ha cerrado el parte: la foto pasa a ser la de ahora."""
     player = _player_for_update(request.user)
     now, active, _ = _tick(player)
-    _guardar_foto(player, active, now)
+    if not needs_bootstrap(player):
+        _guardar_foto(player, active, now)
     return Response({})
 
 
@@ -887,18 +896,6 @@ def get_config(request):
             'defence': str(settings.GAME_BOSS_DEFENCE),
             'loot': str(settings.GAME_BOSS_LOOT),
         },
-        # Lo que hay enterrado por el mapa: los seis chasis, las tres grúas, las tres vigías y el
-        # recolector. Cada cosa está en un sitio distinto para cada colonia — son piezas de tu
-        # propio convoy, ver `terrain.cache_map` — así que el cliente necesita las bandas *y* la
-        # semilla para calcular las mismas celdas que el servidor. Las bandas viajan porque son la
-        # curva de progresión: qué hay a qué distancia es información que el jugador tiene que
-        # poder leer del mapa.
-        # **El sector, y su tamaño.** El cliente lo necesita para dos cosas distintas: para no
-        # dibujar mundo donde no hay mundo, y para poder decir «has conquistado 312 de 10.200»,
-        # que es la frase que convierte una partida sin final en una campaña.
-        # Cuánto tiene que haber pasado para que haya parte: el cliente lo usa para saber cuándo
-        # volver a pedirlo al recuperar la pestaña.
-        'report_seconds': settings.GAME_PARTE_SEGUNDOS,
         'world': {
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),

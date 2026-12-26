@@ -39,6 +39,8 @@ import {
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
+// Lo que dura el aviso de un explorador que vuelve mientras se juega.
+const SCOUT_TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
@@ -119,7 +121,7 @@ export default function GamePage() {
   const knownChassis = useRef(null)
   const nextFloatId = useRef(0)
   // El parte de la colonia al volver. Ver `ColonyReport`.
-  const colonyReport = useColonyReport(config?.report_seconds)
+  const colonyReport = useColonyReport()
 
   const origin = config?.origin ?? DEFAULT_ORIGIN
 
@@ -259,9 +261,33 @@ export default function GamePage() {
     wasInFog.current = selectedInFog ? selectedKey : null
   }, [selectedKey, selectedInFog, loadBriefing])
 
-  // Las vueltas de explorador sin ver, para la ventana de vuelta.
-  const [seenScouts, setSeenScouts] = useState(() => new Set())
-  const scouts = (player?.niebla?.vueltas ?? []).filter((one) => !seenScouts.has(one.id))
+  // Las vueltas de explorador ya contadas, para no repetirlas antes de que conteste el servidor.
+  const seenScouts = useRef(new Set())
+  const { scouts } = colonyReport
+  const markScouts = (list) => {
+    const ids = list.map((one) => one.id)
+    ids.forEach((id) => seenScouts.current.add(id))
+    api.post('/marsform/parcels/scout/seen/', { ids })
+      .then((res) => syncPlayer(res.data.player))
+      .catch(() => {})
+  }
+
+  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana.
+  const [scoutToast, setScoutToast] = useState(null)
+  const returned = player?.niebla?.vueltas
+  useEffect(() => {
+    if (colonyReport.pending || document.hidden) return
+    const live = (returned ?? []).filter((one) => (
+      !seenScouts.current.has(one.id) && !scouts.some((told) => told.id === one.id)))
+    if (live.length === 0) return
+    markScouts(live)
+    setScoutToast(live)
+  }, [returned, scouts, colonyReport.pending])
+  useEffect(() => {
+    if (!scoutToast) return undefined
+    const timer = setTimeout(() => setScoutToast(null), SCOUT_TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [scoutToast])
 
   /*
    * **La ventana de vuelta.** Solo sale si hay parte de la colonia o exploradores de vuelta: las
@@ -272,15 +298,9 @@ export default function GamePage() {
   const returnOpen = returnReady
     && !!(colonyReport.report || scouts.length > 0)
   const closeReturn = () => {
-    if (colonyReport.report) colonyReport.close()
+    if (scouts.length > 0) markScouts(scouts)
+    colonyReport.close()
     if (news.fresh.length > 0) news.markFresh()
-    if (scouts.length > 0) {
-      const ids = scouts.map((one) => one.id)
-      setSeenScouts((prev) => new Set([...prev, ...ids]))
-      api.post('/marsform/parcels/scout/seen/', { ids })
-        .then((res) => syncPlayer(res.data.player))
-        .catch(() => {})
-    }
   }
 
   /*
@@ -1062,6 +1082,13 @@ export default function GamePage() {
           onClose={closeReturn}
           onGo={handleGoNow}
         />
+      )}
+
+      {scoutToast && (
+        <div className="aviso-explorador riveted" role="status">
+          {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
+            ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
+        </div>
       )}
 
       {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
