@@ -52,6 +52,13 @@ const READ_PLAN = 1
  * apunta quien cobra — ver `GamePage` — que es la única que sabe que acaba de pasar.
  */
 const COLLECTED = 2
+/*
+ * Las tarjetas de la niebla y de Marte van entre cobrar y terminar. Son decimales a propósito: en
+ * los navegadores ya hay guardados un 2 (cobrado) y un 3 (terminado) que tienen que seguir
+ * queriendo decir lo mismo.
+ */
+const READ_FOG = 2.4
+const READ_MARS = 2.7
 const FINISHED = 3
 
 export const TUTORIAL_COLLECTED = COLLECTED
@@ -93,6 +100,8 @@ const REVIEW = [
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Cobrar', 'Pulsa el banco para pasar sus monedas a tu cartera.'],
   ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
+  ['Niebla', 'Reconoce una celda para ver qué hay.'],
+  ['Marte', 'Calefactor, gas y agua lo cambian.'],
   ['El mapa', 'Cada taller que desentierras abre otro anillo.'],
 ]
 
@@ -103,9 +112,10 @@ export function reviewStep(index) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: cuatro celdas, cuatro edificios, cobrar, subir y salir. */
+/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, cobrar, subir, niebla,
+ * Marte y salir. */
 export function total() {
-  return CHAIN.length * 2 + 3
+  return CHAIN.length * 2 + 5
 }
 
 /** Hasta qué aviso ha llegado este navegador. */
@@ -146,14 +156,18 @@ export function tutorialStep(state) {
     mine.filter((parcel) => parcel.level >= 1 && parcel.blueprint).map((p) => p.blueprint),
   )
 
-  // ── el final: cobrar, subir el taller y salir a explorar ────────────────
+  // ── el final: cobrar, subir el taller, niebla, Marte y salir ────────────
   if (CHAIN.every((link) => built.has(link.key))) {
     const post = mine.find((parcel) => parcel.soldier)
-    if (Number(post?.level ?? 1) > 1) return { ...LAST, goal: total() - 1 }
+    if (Number(post?.level ?? 1) > 1) {
+      if (read < READ_FOG) return { ...FOG, goal: total() - 3 }
+      if (read < READ_MARS) return { ...MARS, goal: total() - 2 }
+      return { ...LAST, goal: total() - 1 }
+    }
     // Cobrar va **siempre** antes de subir, y no solo cuando falta dinero. Es la única forma de
     // convertir un banco en monedas, y una colonia que no lo sepa se queda parada con la cadena
     // montada — que es el estado en el que más fácil es abandonar un juego.
-    if (read < COLLECTED) return { ...COLLECT, goal: total() - 3, at: bank(mine) }
+    if (read < COLLECTED) return { ...COLLECT, goal: total() - 5, at: bank(mine) }
     /*
      * **Y si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
      * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
@@ -164,8 +178,8 @@ export function tutorialStep(state) {
      */
     const price = Number(post?.next_upgrade_cost?.money ?? 0)
     const short = price - Number(player?.money ?? 0)
-    if (short > 0) return { ...shortStep(short), goal: total() - 3, at: bank(mine) }
-    return { ...onCell(UPGRADE, post, state), goal: total() - 2 }
+    if (short > 0) return { ...shortStep(short), goal: total() - 5, at: bank(mine) }
+    return { ...onCell(UPGRADE, post, state), goal: total() - 4 }
   }
 
   // ── la cadena: una celda y su eslabón, cuatro veces ─────────────────────
@@ -374,8 +388,29 @@ const UPGRADE = {
   text: 'Súbelo: la máquina rendirá más.',
 }
 
+/*
+ * Las tres tarjetas del cierre: solo se leen, sin foco, y con `closing`, que dice que ya no queda
+ * nada por hacer en la partida.
+ */
+const FOG = {
+  key: 'fog',
+  closing: true,
+  ack: READ_FOG,
+  title: 'Niebla',
+  text: 'Reconoce una celda para ver qué hay.',
+}
+
+const MARS = {
+  key: 'mars',
+  closing: true,
+  ack: READ_MARS,
+  title: 'Marte',
+  text: 'Calefactor, gas y agua lo cambian.',
+}
+
 const LAST = {
   key: 'explore',
+  closing: true,
   ack: FINISHED,
   title: 'Ahora, el mapa',
   text: 'Toma celdas con talleres enterrados: traen máquinas nuevas.',

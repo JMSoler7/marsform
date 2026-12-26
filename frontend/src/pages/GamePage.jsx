@@ -406,7 +406,7 @@ export default function GamePage() {
     setSelected(null)
     if (narrow) setDockOpen(false)
     const live = tutorialStep({ ...tour, selected: null, parcel: null, seen: 0 })
-    if (!live || live.key === 'explore') setReview(0)
+    if (!live || live.closing) setReview(0)
     else answerTutorial(true)
   }
   /*
