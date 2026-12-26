@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Indicadores de Marte: cuatro mini barras con icono",
+    "texto": "El panel del planeta es ahora cuatro barras con icono que se leen de un vistazo; toca una para ver cuánto falta y qué la hace subir.",
+    "pr": 241,
+    "issue": 233
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Terraformación: la fuga y la evaporación restan, con suelo",
     "texto": "Marte ahora pierde un poco de presión por fuga, y agua por evaporación cuando hace mucho frío, pero nunca pierdes un hito que ya habías conseguido.",
     "pr": 240,
