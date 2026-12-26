@@ -95,7 +95,7 @@ class SegundoAnilloTests(TestCase):
     def test_la_primera_obra_del_segundo_anillo(self):
         self.que()   # El aterrizaje.
         self.cerrar_el_primer_anillo()
-        # Antes de gastar plazas en exploradores: la obra.
+        # La obra.
         opcion = self.siguiente('conquistar')
         celda = (opcion['x'], opcion['y'])
         self.assertEqual(terrain.cell_ring(*celda), 2)
@@ -125,9 +125,10 @@ class SegundoAnilloTests(TestCase):
             self.hacerlo_todo('construir', 'subir')
         self.assertIn(celda, self.mias())
         self.assertLess(self.ahora - abierta_en, timedelta(minutes=2))
-        # La espera da para que vuelva un explorador y deje una plaza libre antes de que caiga la
-        # celda: además de obra, hay otra celda que abrir y que reconocer.
-        self.assertEqual(ofrecido, {'construir', 'subir', 'conquistar', 'reconocer'})
+        # La espera da para que vuelva un explorador y quede una sonda libre antes de que caiga la
+        # celda: además de obra, hay otra celda que reconocer. Abrirla no: explorar no libera
+        # ninguna máquina, y las del Trípode siguen en sus obras.
+        self.assertEqual(ofrecido, {'construir', 'subir', 'reconocer'})
 
     def test_el_segundo_anillo_volviendo_cada_ocho_horas(self):
         """Las cuatro medidas de `simulador.Tramo`, del cierre del primer anillo al del segundo.
@@ -173,5 +174,5 @@ class SegundoAnilloTests(TestCase):
             {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
              'sin_celda': horas(sin_celda), 'sesiones': sesiones,
              'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
-            {'primer_anillo': 0.02, 'horas': 112.02, 'sin_celda': 8.02, 'sesiones': 15,
+            {'primer_anillo': 0.02, 'horas': 56.03, 'sin_celda': 8.01, 'sesiones': 8,
              'sesiones_sin_decision': 0, 'celdas': 24})

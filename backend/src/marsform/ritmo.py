@@ -108,7 +108,7 @@ class PartidaRitmo(simulador.Partida):
                 self.activas(), self.obras(), self.colonos),
             frentes=[(terrain.cell_ring(f.obra.x, f.obra.y),
                       obra.eta(f.obra, f.brigada(), ajustes=settings)) for f in self.frentes],
-            exploradores=[int((v - self.now).total_seconds()) for _, _, v in self.exploradores],
+            exploradores=[int((v - self.now).total_seconds()) for _, v in self.exploradores],
             plazas_libres=sum(m.slots - m.busy_count for m in self.maquinas),
             plazas=sum(m.slots for m in self.maquinas),
             reconocidas_libres=sum(

@@ -123,9 +123,11 @@ class MotorTests(SimpleTestCase):
     def test_celda_por_reconocer(self):
         que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))
         self.assertGreater(que['reconocer'].cuantas, 0)
-        # Sin máquina libre no sale el explorador.
+        # El explorador no ocupa máquinas: sale aunque estén todas fuera, pero no sin sonda libre.
         ocupada = colonia(reconocidas={(0, 1), (1, 1)}, maquinas=[Maquina(Chasis(), busy_count=2)])
-        self.assertNotIn('reconocer', opciones(ocupada))
+        self.assertIn('reconocer', opciones(ocupada))
+        sin_sondas = colonia(reconocidas={(0, 1), (1, 1)}, explorando={(-2, 0), (-2, 1)})
+        self.assertNotIn('reconocer', opciones(sin_sondas))
         # Y una partida sin niebla no tiene nada que reconocer.
         self.assertNotIn('reconocer', opciones(colonia()))
 

@@ -1,11 +1,10 @@
 import { formatLeft } from '../game/clock'
-import { slotsFree } from '../game/operations'
-import { canScout, scoutAt, scoutSeconds } from '../game/scouting'
+import { canScout, probeWait, scoutAt, scoutSeconds } from '../game/scouting'
 
 /** La ventana de una celda en la niebla: lo único que se puede hacer es mandar un explorador. */
 export default function ScoutPanel({ selected, known, parcels, player, config, busy, onScout }) {
   const trip = scoutAt(player, selected.x, selected.y)
-  const free = (player?.soldiers ?? []).some((soldier) => slotsFree(soldier) > 0)
+  const wait = probeWait(player)
   const seconds = scoutSeconds(selected.x, selected.y, parcels, player?.username, config)
 
   return (
@@ -22,19 +21,18 @@ export default function ScoutPanel({ selected, known, parcels, player, config, b
         </p>
       ) : (
         <>
-          <p className="note">
-            No se sabe qué hay aquí. Reconócela antes de conquistarla: el explorador ocupa una
-            máquina hasta que vuelve.
-          </p>
+          <p className="note">No se sabe qué hay aquí. Reconócela antes de conquistarla.</p>
           <button
             type="button"
             className="btn btn-go btn-block"
-            disabled={busy || !free}
+            disabled={busy || wait != null}
             onClick={() => onScout?.(selected)}
           >
             Reconocer{seconds ? ` · ${formatLeft(seconds)}` : ''}
           </button>
-          {!free && <p className="note">No queda ninguna máquina libre.</p>}
+          {wait != null && (
+            <p className="note">Sin sondas libres. La primera vuelve en {formatLeft(wait)}.</p>
+          )}
         </>
       )}
     </>

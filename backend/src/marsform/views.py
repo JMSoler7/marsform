@@ -118,14 +118,12 @@ SCOUT_REFUSED = {
     niebla.YA_CONOCIDA: 'Esa celda ya está reconocida',
     niebla.YA_EN_CAMINO: 'Ya va un explorador hacia esa celda',
     niebla.LEJOS: 'El explorador solo llega a las celdas que tocan una ya reconocida',
-    niebla.SIN_MAQUINAS: 'No tienes autómatas que mandar',
-    niebla.SIN_PLAZA: 'No queda ninguna máquina libre: espera a que vuelva una',
+    niebla.SIN_PLAZA: 'No queda ninguna sonda libre: espera a que vuelva una',
 }
-# A pie va una máquina concreta, así que lo que falta es suyo.
+# A pie va una máquina concreta, que tiene que ser de la colonia.
 SCOUT_FOOT_REFUSED = {
     **SCOUT_REFUSED,
     niebla.SIN_MAQUINAS: 'No tienes ese autómata',
-    niebla.SIN_PLAZA: 'Este autómata no tiene ninguna plaza libre',
 }
 
 
@@ -1315,7 +1313,7 @@ def scout_parcel(request):
         return Response({'error': error}, status=400)
 
     player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
+    now, active, _ = _tick(player)
     if not player.con_niebla:
         return Response({'error': SCOUT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
 
@@ -1325,7 +1323,6 @@ def scout_parcel(request):
         en_camino=set(player.viajes().filter(returned_at__isnull=True)
                       .values_list('parcel__x', 'parcel__y')),
         colonia=player.cells_held(),
-        maquinas=soldiers,
         now=now,
         ajustes=settings,
     )
@@ -1333,7 +1330,7 @@ def scout_parcel(request):
         return Response({'error': SCOUT_REFUSED[result.motivo]}, status=400)
 
     Exploracion.objects.create(
-        player=player, parcel=_cell(player, x, y), soldier=result.maquina,
+        player=player, parcel=_cell(player, x, y),
         started_at=now, ready_at=result.vuelve_en)
     return Response({'player': serialize_player(player, active)}, status=201)
 
@@ -1372,7 +1369,7 @@ def scout_on_foot(request):
         return Response({'error': SCOUT_FOOT_REFUSED[result.motivo]}, status=400)
 
     Exploracion.objects.create(
-        player=player, parcel=_cell(player, x, y), soldier=result.maquina,
+        player=player, parcel=_cell(player, x, y),
         started_at=now, ready_at=result.vuelve_en)
     return Response({'segundos': settings.GAME_SCOUT_FOOT_SECONDS}, status=201)
 

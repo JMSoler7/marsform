@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
+import { probeWait } from '../game/scouting'
 import Glyph from './Glyph'
 
 /** Lo que dice cada opción: el verbo y el detalle. El detalle solo sale al posarse en el botón. */
@@ -29,6 +30,9 @@ const OPTION_GLYPHS = {
   construir: 'build', subir: 'upgrade', conquistar: 'flag', reconocer: 'target',
   faena: 'sprout', almacen: 'warn',
 }
+
+/** Las opciones que, en el orden del servidor, van por delante de reconocer. */
+const BEFORE_SCOUT = ['construir', 'subir', 'conquistar']
 
 /** Cuántos botones caben en la columna y en la hoja; salen los primeros, en el orden del servidor. */
 const MAX_OPTIONS = 3
@@ -65,8 +69,14 @@ function runningText(one) {
 export default function FranjaAhora({ player, onGo, column = false }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
-  const options = (column ? all : all.filter((option) => option.tipo !== 'almacen'))
-    .slice(0, MAX_OPTIONS)
+  const listed = column ? [...all] : all.filter((option) => option.tipo !== 'almacen')
+  // Sin sondas libres, «Reconocer» se queda en su sitio, apagado y con lo que falta.
+  const wait = now ? probeWait(player) : null
+  if (wait != null && !listed.some((option) => option.tipo === 'reconocer')) {
+    const at = listed.filter((option) => BEFORE_SCOUT.includes(option.tipo)).length
+    listed.splice(at, 0, { tipo: 'reconocer', wait })
+  }
+  const options = listed.slice(0, MAX_OPTIONS)
   const trip = player?.expedicion?.segundos != null
     ? { ...player.expedicion, tipo: 'expedicion' }
     : null
@@ -87,7 +97,10 @@ export default function FranjaAhora({ player, onGo, column = false }) {
   const leftOf = (one) => formatLeft(one.segundos - since)
 
   const buttons = options.map((option) => {
-    const [verb, detail] = textOf(option)
+    const off = option.wait != null
+    const [verb, detail] = off
+      ? ['Reconocer', `sin sondas libres, la primera vuelve en ${formatLeft(option.wait)}`]
+      : textOf(option)
     return (
       <button
         key={option.tipo}
@@ -95,10 +108,12 @@ export default function FranjaAhora({ player, onGo, column = false }) {
         className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}`}
         title={`${verb}: ${detail}`}
         aria-label={`${verb}: ${detail}`}
+        disabled={off}
         onClick={() => onGo?.(option)}
       >
         <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />
         <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
+        {off && <span>{formatLeft(option.wait)}</span>}
       </button>
     )
   })

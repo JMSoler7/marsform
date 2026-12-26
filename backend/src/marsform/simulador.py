@@ -33,8 +33,8 @@ En cada sesión, o a cada paso si está conectado, el jugador da una faena si la
 
 ### La niebla
 
-Solo se conquista lo reconocido. Con las plazas que sobran después de abrir obras, el jugador manda
-exploradores hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se
+Solo se conquista lo reconocido. Mientras le queden sondas libres, que no ocupan máquinas, el jugador
+manda exploradores hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se
 apuntan las salidas, las horas que suman y el rato sin ninguna obra abierta por estar explorando.
 
 ### El Puerto
@@ -385,7 +385,7 @@ class Partida:
         self.frontera = set()
         # Las celdas reconocidas o conquistadas. Ver `motor.niebla`.
         self.reconocidas = set()
-        # Los exploradores que están fuera: `(celda, máquina, cuándo vuelve)`.
+        # Los exploradores que están fuera: `(celda, cuándo vuelve)`.
         self.exploradores = []
         self.colonos = 0
         self.proxima_nave = None
@@ -830,14 +830,14 @@ class Partida:
         """Lo que dice el motor si se manda un explorador a (x, y) ahora. No lo manda."""
         return niebla.reconocer(
             x, y, reconocidas=self.reconocidas,
-            en_camino={celda for celda, _, _ in self.exploradores},
-            colonia=self.parcelas.keys(), maquinas=self.maquinas, now=self.now, ajustes=settings)
+            en_camino={celda for celda, _ in self.exploradores},
+            colonia=self.parcelas.keys(), now=self.now, ajustes=settings)
 
     def _en_la_niebla(self, x, y):
         return niebla.en_la_niebla(x, y, reconocidas=self.reconocidas, ajustes=settings)
 
     def explorar(self):
-        """Mandar exploradores con las plazas que sobran después de abrir obras.
+        """Mandar exploradores mientras queden sondas libres.
 
         Solo mientras queden menos de `RECONOCIDAS_DE_MARGEN` celdas de la frontera reconocidas, sin
         obra y con chasis para ellas, contando las que ya están de camino.
@@ -853,8 +853,7 @@ class Partida:
                 return
             salida = self._salida(x, y)
             if isinstance(salida, niebla.Salida):
-                salida.maquina.busy_count += 1
-                self.exploradores.append(((x, y), salida.maquina, salida.vuelve_en))
+                self.exploradores.append(((x, y), salida.vuelve_en))
                 self.resultado.exploraciones += 1
                 self.resultado.segundos_reconociendo += int(
                     (salida.vuelve_en - self.now).total_seconds())
@@ -862,10 +861,9 @@ class Partida:
 
     def _volver_exploradores(self):
         for salida in list(self.exploradores):
-            celda, maquina, vuelve_en = salida
+            celda, vuelve_en = salida
             if vuelve_en <= self.now:
                 self.exploradores.remove(salida)
-                maquina.busy_count -= 1
                 self.reconocidas.add(celda)
 
     # ── la faena ──────────────────────────────────────────────────────────
@@ -1042,7 +1040,7 @@ class Partida:
     def paso(self):
         """Cuántos segundos faltan para lo siguiente que pasa, o `None` si no va a pasar nada."""
         esperas = [construccion.segundos_restantes(p, self.now) for p in self.obras()]
-        esperas += [int((vuelve - self.now).total_seconds()) for _, _, vuelve in self.exploradores]
+        esperas += [int((vuelve - self.now).total_seconds()) for _, vuelve in self.exploradores]
         for frente in self.frentes:
             queda = obra.eta(frente.obra, frente.brigada(), ajustes=settings)
             if queda is not None:

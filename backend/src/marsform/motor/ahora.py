@@ -9,7 +9,7 @@ No hay reglas propias: cada opción se pregunta a la misma función que valida l
 * **La colonia:** ver `Colonia`.
 * **La parcela:** lo que piden `construccion.py` y `talleres.py`, y además `stored` y `faenas`.
 * **El plano:** lo que pide `construccion.py`, y además `footprint` y `sube_techo`.
-* **La máquina:** lo que piden `apertura.py` y `niebla.py`.
+* **La máquina:** lo que pide `apertura.py`.
 """
 
 from dataclasses import dataclass, field
@@ -203,7 +203,7 @@ def reconocer(colonia, *, now, ajustes):
             continue
         salida = niebla.reconocer(
             x, y, reconocidas=colonia.reconocidas, en_camino=colonia.explorando,
-            colonia=tomadas, maquinas=colonia.maquinas, now=now, ajustes=ajustes)
+            colonia=tomadas, now=now, ajustes=ajustes)
         if isinstance(salida, niebla.Salida):
             posibles.append((salida.vuelve_en, terrain.cell_ring(x, y), x, y))
     if not posibles:
