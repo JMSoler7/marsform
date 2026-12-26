@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Obras de planeta: gastar las monedas que sobran en empujar Marte",
+    "texto": "Las monedas que te sobran ya sirven para empujar Marte: toca un indicador del planeta y paga una obra que sube su temperatura, presión, oxígeno o agua, cada vez un poco más cara.",
+    "pr": 284,
+    "issue": 280
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "«Ahora» deja de pedir placas solares cuando sobra luz",
     "texto": "Cuando ya te sobra mucha luz o componentes, «Construir» y «Subir» dejan de pedirte más de lo mismo, y «Construir» te propone primero lo que todavía no tienes.",
     "pr": 279,
