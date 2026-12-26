@@ -1017,6 +1017,8 @@ export default function MapCanvas({
             const waiting = liveStipend(s.player, s.config?.market)
             standing.push({
               x, y, kind: 'core', level: 5, coins: waiting,
+              // No sale del catálogo: lo que da son monedas.
+              familia: 'dinero',
               full: waiting >= Number(s.config?.market?.stipend_cap ?? 0) * 0.999,
               // El Núcleo se enciende con las monedas: la subvención también es dinero, y se cobra
               // pulsándolo igual que un banco. Dejarlo apagado con los bancos encendidos diría que
@@ -1035,6 +1037,7 @@ export default function MapCanvas({
           if (parcel.building) {
             standing.push({
               x, y, kind: parcel.blueprint, level: parcel.building.to,
+              familia: parcel.familia,
               span: parcel.footprint ?? 1,
               // Y **lo que le queda**, que es lo que la barra escribe. Extrapolado en el cliente
               // como el progreso: los dos salen del mismo reloj y tienen que decir lo mismo.
@@ -1065,6 +1068,7 @@ export default function MapCanvas({
           }
           standing.push({
             x, y, kind: parcel.blueprint, level: parcel.level, coins, full, harvest,
+            familia: parcel.familia,
             // La huella, para que un edificio de 2×2 se dibuje **una vez y centrado en su
             // cuadrado**. Ver `buildingSpot`.
             span: parcel.footprint ?? 1,

@@ -30,6 +30,10 @@ const ESPERA_MS = 15000
 const marcada = () => document.documentElement.dataset.listo === '1'
 const PAGINAS = [
   { nombre: 'mapcheck', url: 'mapcheck.html?still', lista: marcada },
+  // Las familias de instalaciones: de cerca, con su icono, y de lejos, solo el color.
+  { nombre: 'familias', url: 'mapcheck.html?still&dock=closed&sel=no', lista: marcada },
+  { nombre: 'familias-lejos', url: 'mapcheck.html?still&dock=closed&sel=no&out=3', lista: marcada },
+  { nombre: 'familias-ficha', url: 'mapcheck.html?still&dock=closed&sel=-1,3', lista: marcada },
   // La niebla: una celda que se puede reconocer, una reconociéndose y una ya reconocida.
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
   { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },

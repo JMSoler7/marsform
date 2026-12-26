@@ -294,6 +294,11 @@ const CITY = solo ? SOLO : fresh
     [-1, 2, 'cochera', 1, false],
     [0, 3, 'raso', 3, false],
     [1, 3, null, 0, false],
+    // Con los de arriba, al menos una instalación de cada familia.
+    [-1, 3, 'depuradora', 1, false],
+    [-2, 0, 'perforadora', 1, false],
+    [-2, 1, 'vivienda', 1, false],
+    [-2, 3, 'calefactor', 1, false],
   ]
 
 const ROLES = {
@@ -332,6 +337,18 @@ const NAMES = {
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
 }
+
+/** A qué familia va cada plano, como en `catalogo/edificios.json`. */
+const FAMILY_OF = Object.fromEntries(Object.entries({
+  energia: ['solar'],
+  terraformacion: ['calefactor', 'extractor', 'condensador', 'invernadero'],
+  extraccion: ['perforadora', 'acopio'],
+  poblacion: ['vivienda', 'huerto_exterior'],
+  obra: ['grua', 'depuradora', 'bunker', 'arsenal', 'vigia', 'cargas', 'bateria', 'puerto'],
+  dinero: ['banco', 'recolector', 'almacen'],
+  maquinas: ['piezas', 'refrigerante', 'explosivos', 'opticas', 'hidraulica', 'remaches', 'cochera',
+    'raso', 'cryo', 'mortero', 'zumbador', 'rodillo', 'remachadora'],
+}).flatMap(([familia, keys]) => keys.map((key) => [key, familia])))
 
 /*
  * Lo que valdría el nivel siguiente, como lo manda el servidor.
@@ -428,6 +445,7 @@ CITY.forEach(([x, y, key, level, stopped]) => {
     x, y, owner: ME, blueprint: key, blueprint_name: NAMES[key] ?? key, blueprint_icon: '',
     blueprint_kind: WORKSHOP_KEYS.has(key) ? 'soldier' : 'producer',
     footprint: 1,
+    familia: FAMILY_OF[key],
     resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy'
       : key === 'banco' ? 'money' : null),
     level,
@@ -499,12 +517,12 @@ if (obras) {
 // Dos obras: una a medias y otra recién empezada, para ver el andamio a dos alturas.
 if (obras) {
   parcels.set('2,1', {
-    x: 2, y: 1, owner: ME, blueprint: 'banco', blueprint_name: 'Banco',
+    x: 2, y: 1, owner: ME, blueprint: 'banco', blueprint_name: 'Banco', familia: 'dinero',
     blueprint_kind: 'producer', resource: 'money', level: 0, pending: '0', capacity: '0',
     rate: '0.2', building: { to: 1, left: 1800, total: 3600, rush: '900' }, _syncedAt: now,
   })
   parcels.set('2,2', {
-    x: 2, y: 2, owner: ME, blueprint: 'vigia', blueprint_name: 'Torre de vigía',
+    x: 2, y: 2, owner: ME, blueprint: 'vigia', blueprint_name: 'Torre de vigía', familia: 'obra',
     blueprint_kind: 'support', resource: null, level: 0, pending: '0', capacity: '0',
     rate: '0', building: { to: 1, left: 13000, total: 14400, rush: '4200' }, _syncedAt: now,
   })
@@ -935,7 +953,7 @@ function colonyFor(tour) {
   const put = (x, y, extra) => cells.set(`${x},${y}`, {
     x, y, owner: ME, level: 1, blueprint: null, blueprint_kind: 'producer',
     pending: '0', capacity: '0', rate: '0', upkeep: {}, running: true,
-    _syncedAt: now, ...extra,
+    _syncedAt: now, ...extra, familia: FAMILY_OF[extra.blueprint],
   })
   // El taller de aterrizaje, con su autómata y su precio de subida.
   put(0, 1, {

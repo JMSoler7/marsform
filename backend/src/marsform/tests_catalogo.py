@@ -17,9 +17,9 @@ from rest_framework.test import APIClient
 
 from . import catalogo
 from .apps import cargar_tras_migrar
-from .models import BuildingBlueprint, Familia, SoldierType
+from .models import BuildingBlueprint, Familia, Parcel, Player, SoldierType
 from .motor import planos
-from .serializers import serialize_blueprint
+from .serializers import serialize_blueprint, serialize_parcel
 
 
 def foto():
@@ -136,6 +136,13 @@ class FamiliasTests(TestCase):
             with self.subTest(edificio=edificio.key):
                 self.assertIn(edificio.familia, Familia.values)
                 self.assertEqual(serialize_blueprint(edificio, factor=Decimal('1'))['familia'], edificio.familia)
+
+    def test_la_parcela_manda_la_familia(self):
+        # La usan el mapa y la ficha, también con los planos que el menú no trae.
+        jugador = Player.objects.create(user=get_user_model().objects.create_user('mapa', password='x'))
+        taller = BuildingBlueprint.objects.get(key='raso')
+        parcela = Parcel.objects.create(x=1, y=1, owner=jugador, blueprint=taller, level=1)
+        self.assertEqual(serialize_parcel(parcela, jugador)['familia'], 'maquinas')
 
     def test_el_menu_de_construccion_manda_la_familia(self):
         usuario = get_user_model().objects.create_user('colona', password='x')

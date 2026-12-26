@@ -8,6 +8,7 @@ import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
+import { FAMILIES } from '../game/families'
 import { liveHarvest, liveStipend, liveMoney, livePending } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
@@ -218,11 +219,14 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
   return (
     <div className="card">
       <div className="card-head">
-        <div className="card-frame" style={{ borderColor: '#B8862F66' }}>
+        <div className="card-frame" style={{ borderColor: FAMILIES[parcel.familia]?.color }}>
           <BuildingArt kind={parcel.blueprint} size={40} level={parcel.building.to} />
         </div>
         <div style={{ minWidth: 0 }}>
-          <p className="card-title">{parcel.blueprint_name}</p>
+          <p className="card-title">
+            <FamilyMark familia={parcel.familia} />
+            {parcel.blueprint_name}
+          </p>
           <p className="card-sub" style={{ color: '#D9A94A' }}>
             {raising ? 'En obra' : `En obra · a serie ${parcel.building.to}`}
           </p>
@@ -382,11 +386,14 @@ function BuildingPanel({
   return (
     <div className="card">
       <div className="card-head">
-        <div className="card-frame" style={{ borderColor: `${output.color}66` }}>
+        <div className="card-frame" style={{ borderColor: FAMILIES[parcel.familia]?.color }}>
           <BuildingArt kind={parcel.blueprint} size={40} level={parcel.level} />
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <p className="card-title">{parcel.blueprint_name}</p>
+          <p className="card-title">
+            <FamilyMark familia={parcel.familia} />
+            {parcel.blueprint_name}
+          </p>
           {/* En un taller el nivel es su **serie**, que es lo que decide lo que pega la máquina. */}
           <p className="card-sub" style={{ color: output.color }}>
             {isPost ? 'Serie' : 'Nivel'} {parcel.level}
@@ -574,6 +581,17 @@ function BuildingPanel({
   )
 }
 
+/** El icono de la familia, en su color, delante del nombre (diseño §17.4). */
+function FamilyMark({ familia }) {
+  const family = FAMILIES[familia]
+  if (!family) return null
+  return (
+    <span className="family-mark" role="img" aria-label={family.name} style={{ color: family.color }}>
+      <Glyph name={family.glyph} size={14} />
+    </span>
+  )
+}
+
 /** El «?» que abre las notas y la tabla de una ficha. */
 function DetailToggle({ open, onToggle }) {
   return (
@@ -699,7 +717,10 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
         <div className="card-frame">
           <BuildingArt kind="core" size={40} />
         </div>
-        <p className="card-title" style={{ flex: 1 }}>{origin.name}</p>
+        <p className="card-title" style={{ flex: 1 }}>
+          <FamilyMark familia="dinero" />
+          {origin.name}
+        </p>
         <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />
       </div>
 

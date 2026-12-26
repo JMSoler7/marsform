@@ -105,6 +105,12 @@ const PATHS = {
   trophy: 'M7 4h10v4a5 5 0 0 1-10 0V4Z M7 6H4.5V8a3 3 0 0 0 2.5 3 M17 6h2.5V8a3 3 0 0 1-2.5 3 M12 13v4 M8.5 20h7',
 }
 
+/** El trazado de un icono, para quien lo pinta en el lienzo del mapa (`render/families.js`). */
+export function glyphPath(name) {
+  const d = SOLID[name] ?? PATHS[name]
+  return d ? { d, solid: name in SOLID } : null
+}
+
 export default function Glyph({ name, size = 16, className, title }) {
   const solid = SOLID[name]
   const path = solid ?? PATHS[name]
