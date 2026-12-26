@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Botón «Cobrar» en «Ahora» cuando hay un banco lleno",
+    "texto": "Cuando se llena un banco, aparece el botón «Cobrar» en «Ahora» y recoges las monedas de todos de un toque.",
+    "pr": 362,
+    "issue": 356
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ficha de edificio: la tabla de niveles, plegada",
     "texto": "La ficha de un edificio es más corta: la tabla de niveles queda plegada y se abre al tocar «Niveles» o «Series».",
     "pr": 361,
