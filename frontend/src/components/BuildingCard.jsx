@@ -4,13 +4,12 @@ import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
 import {
-  FLOW_ORDER, formatAmount, missingText, perHour, resourceMeta,
+  FLOW_ORDER, formatAmount, perHour, resourceMeta,
 } from '../game/resources'
 import { buildState } from '../game/catalogue'
 import { FAMILIES } from '../game/families'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
-import { useNarrow } from '../hooks/useNarrow'
 
 /**
  * Qué caudal falta, dicho como lo dice la barra de arriba: «falta luz», «faltan piezas», «falta luz
@@ -64,7 +63,6 @@ export default function BuildingCard({
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
   const family = FAMILIES[blueprint.familia]
-  const narrow = useNarrow()
   // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
   // el suyo, y sin ella el más corto, con un «desde» delante.
   const byRing = blueprint.build_seconds_by_ring
@@ -98,32 +96,10 @@ export default function BuildingCard({
   const reason = needs ? `${needs}.`
     : taken ? 'La colonia solo puede tener uno.'
     : !supported ? `No te da la producción: te ${missing}.`
-    : !affordable ? `Te faltan: ${missingText(blueprint.build_cost, wallet)}.`
     : !free ? 'Todas tus cuadrillas están ocupadas.'
-    : !target
-      // Con el dedo no hay ni arrastre ni Ctrl.
-      ? (narrow ? 'Toca antes una parcela tuya vacía.' : 'Arrástralo a una parcela tuya vacía.')
-      : null
-
-  const tooltip = [
-    blueprint.description,
-    needs ? `${needs}.` : null,
-    makes
-      ? `Produce ${formatAmount(perHour(blueprint.rate_lvl1))} de `
-        + `${output.label.toLowerCase()} a la hora.`
-      : null,
-    missing ? `No te da la producción: te ${missing}` : null,
-    `La obra tarda ${duration}.`,
-    taken ? 'Ya tienes uno, y la colonia solo puede tener uno.' : null,
-    free ? null : 'Todas tus cuadrillas están ocupadas.',
-    target
-      ? (affordable ? 'Pulsa para construirlo en la parcela seleccionada.'
-        : `Te faltan: ${missingText(blueprint.build_cost, wallet)}.`)
-      : 'Arrástralo sobre una parcela tuya vacía.',
-    armed
-      ? 'La tienes en la mano: pulsa en el mapa para plantar otro. Escape la suelta.'
-      : 'Ctrl + clic la deja en la mano para plantar varios.',
-  ].filter(Boolean).join('\n')
+    // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
+    : affordable && !target ? 'Elige parcela'
+    : null
 
   return (
     <div
@@ -132,7 +108,7 @@ export default function BuildingCard({
         + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
         + `${open ? ' is-open' : ''}`
         + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
-      title={tooltip}
+      title={blueprint.description}
       // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
       // `Coach.jsx`; la clave del plano es la misma que usa el resto del juego.
       data-coach={`build-${blueprint.key}`}

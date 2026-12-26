@@ -126,6 +126,18 @@ class PlanosDelMotorTests(TestCase):
                         modelo.build_time(nivel))
 
 
+class DescripcionesTests(TestCase):
+
+    def test_cada_descripcion_es_una_frase_de_seis_palabras_como_mucho(self):
+        # Las cifras y sus unidades no cuentan.
+        for edificio in BuildingBlueprint.objects.all():
+            with self.subTest(edificio=edificio.key):
+                palabras = [p for p in edificio.description.split()
+                            if any(c.isalpha() for c in p) and p != 't']
+                self.assertTrue(palabras)
+                self.assertLessEqual(len(palabras), 6, edificio.description)
+
+
 class FamiliasTests(TestCase):
 
     def test_todos_los_edificios_tienen_familia_y_la_ficha_la_manda(self):
