@@ -1044,7 +1044,6 @@ export default function GamePage() {
           scouts={scouts}
           news={news.fresh}
           more={news.more}
-          options={player?.ahora?.opciones}
           onClose={closeReturn}
           onGo={handleGoNow}
         />

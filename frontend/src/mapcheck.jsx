@@ -1356,7 +1356,6 @@ function Harness() {
       <ColonyReport
         report={params.has('parte') ? REPORT : null}
         news={params.has('novedades') ? NEWS : []}
-        options={shown.ahora?.opciones}
         onClose={() => {}}
       />
     </div>

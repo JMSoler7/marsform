@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
 import Glyph from './Glyph'
 
-/** Lo que dice cada opción: el verbo y el detalle. Los botones callan el detalle; el parte, no. */
+/** Lo que dice cada opción: el verbo y el detalle. El detalle solo sale al posarse en el botón. */
 export function textOf(option) {
   const more = option.cuantas > 1 ? ` y ${option.cuantas - 1} más` : ''
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`

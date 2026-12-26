@@ -1769,12 +1769,16 @@ button:disabled {
 
 .news-list .note { margin-top: 3px; }
 
-/* Los botones del parte: las celdas en fila, las opciones a lo ancho. */
-.parte-celdas,
-.parte-opciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.parte-opciones { flex-direction: column; flex-wrap: nowrap; }
+/* Los botones del parte, en fila. */
+.parte-celdas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* Con las dos clases: `.franja-item` viene más abajo. */
-.franja-item.parte-ir { min-height: 40px; align-items: center; align-content: center; }
+.franja-item.parte-ir {
+  justify-content: center;
+  align-items: center;
+  align-content: center;
+  min-width: 48px;
+  min-height: 40px;
+}
 
 /* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
 .news-internal .news-name,
@@ -2289,7 +2293,6 @@ button:disabled {
 
 .franja-item:hover { border-color: var(--amber); }
 .franja-item.is-full b { color: var(--amber); }
-.franja-detail { color: var(--paper-dim); }
 /* Lo que está en marcha: el icono de lo que es y el tiempo, con el borde en ámbar. */
 .franja-item.is-running { align-items: center; border-color: var(--amber); }
 .franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
