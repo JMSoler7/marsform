@@ -91,7 +91,8 @@ def _total(cell, celdas, factor=1):
     return (operations.work_total(defence) if largo is None else largo) * factor
 
 
-def _seconds(cell, roles, celdas, guarded=False, factor=1, con_plantas=False):
+def _seconds(cell, roles, celdas, guarded=False, factor=1, con_plantas=False,
+             cuerpo=planeta.MARTE):
     """Lo que tarda esa celda con esta brigada, o `None` si le falta un oficio.
 
     **Con las fases de la celda**, y ése es el detalle que no se puede olvidar: `operations.eta`
@@ -102,15 +103,16 @@ def _seconds(cell, roles, celdas, guarded=False, factor=1, con_plantas=False):
     """
     x, y = cell
     total = _total(cell, celdas, factor)
-    phases = operations.phases_for(x, y, guarded, con_plantas)
-    needs = operations.requirements(x, y, guarded, con_plantas)
+    phases = operations.phases_for(x, y, guarded, con_plantas, cuerpo)
+    needs = operations.requirements(x, y, guarded, con_plantas, cuerpo)
     left = operations.eta(Decimal('0'), total, roles, needs, phases=phases)
     return None if left is None else int(left)
 
 
-def _saving(cell, base, roles, celdas, guarded=False, factor=1, con_plantas=False):
+def _saving(cell, base, roles, celdas, guarded=False, factor=1, con_plantas=False,
+            cuerpo=planeta.MARTE):
     """Segundos que ahorra una brigada mejorada. Cero si la obra estaba bloqueada."""
-    after = _seconds(cell, roles, celdas, guarded, factor, con_plantas)
+    after = _seconds(cell, roles, celdas, guarded, factor, con_plantas, cuerpo)
     if base is None or after is None:
         return 0
     return max(0, base - after)
@@ -150,19 +152,20 @@ def reach(roles, celdas, hours=REACH_HOURS, factor=1, con_plantas=False, cuerpo=
     limit = int(terrain.world_radius(cuerpo))
     for ring in range(1, limit + 1):
         seconds = _seconds(
-            median_cell(ring), roles, celdas, factor=factor, con_plantas=con_plantas)
+            median_cell(ring), roles, celdas, factor=factor, con_plantas=con_plantas,
+            cuerpo=cuerpo)
         if seconds is None or seconds > hours * 3600:
             # **El anillo anterior es el que llega**: éste es justo el que ya no. Con una brigada
             # incompleta el corte es «aquí te falta un chasis», que es otra frase y otra decisión.
             return {
                 'ring': max(1, ring - 1),
                 'seconds': _seconds(median_cell(max(1, ring - 1)), roles, celdas, factor=factor,
-                                    con_plantas=con_plantas),
+                                    con_plantas=con_plantas, cuerpo=cuerpo),
                 'wall': ring, 'blocked': seconds is None,
             }
     return {'ring': limit,
             'seconds': _seconds(median_cell(limit), roles, celdas, factor=factor,
-                                con_plantas=con_plantas),
+                                con_plantas=con_plantas, cuerpo=cuerpo),
             'wall': None, 'blocked': False}
 
 
@@ -202,7 +205,8 @@ def report(player, soldiers, cell, ring):
     con_plantas = bichos.han_respondido(world)
     total = _total(cell, celdas, factor)
     roles = _roles(soldiers)
-    base = _seconds(cell, roles, celdas, guarded, factor, con_plantas)
+    cuerpo = player.cuerpo_actual
+    base = _seconds(cell, roles, celdas, guarded, factor, con_plantas, cuerpo)
 
     by_role = {
         soldier.soldier_type.role: soldier
@@ -211,7 +215,7 @@ def report(player, soldiers, cell, ring):
 
     # El trabajo de cada fase, en absoluto: los pesos se normalizan sobre las fases que la celda
     # tiene, así que esto ya viene repartido por `operations.bands`.
-    phases = operations.phases_for(x, y, guarded, con_plantas)
+    phases = operations.phases_for(x, y, guarded, con_plantas, cuerpo)
     spans = {key: end - start for key, start, end in operations.bands(total, phases)}
 
     trades = []
@@ -246,7 +250,8 @@ def report(player, soldiers, cell, ring):
                 row['garage'] = _buy(
                     price,
                     _saving(
-                        cell, base, _roles(soldiers, extra_role=role), celdas, guarded, factor),
+                        cell, base, _roles(soldiers, extra_role=role), celdas, guarded, factor,
+                        cuerpo=cuerpo),
                     base, garage)
             # **Una serie más**: lo mismo con el taller.
             shop = soldier.parcel
@@ -255,7 +260,7 @@ def report(player, soldiers, cell, ring):
                     shop.blueprint.cost_at(shop.level),
                     _saving(
                         cell, base, _roles(soldiers, extra_role=role, extra_level=1),
-                        celdas, guarded, factor),
+                        celdas, guarded, factor, cuerpo=cuerpo),
                     base, {'level': shop.level + 1},
                 )
         trades.append(row)
@@ -278,7 +283,7 @@ def report(player, soldiers, cell, ring):
         'guarded': guarded,
         'seconds': base,
         # Hasta dónde llega la brigada de ahora, que es la cifra de «cómo voy».
-        'reach': reach(roles, celdas, factor=factor, cuerpo=player.cuerpo_actual),
+        'reach': reach(roles, celdas, factor=factor, cuerpo=cuerpo),
         'fronts': int(settings.GAME_OPERATION_FRONTS),
         'trades': trades,
         'money': money,

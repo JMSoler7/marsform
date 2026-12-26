@@ -443,6 +443,8 @@ def serialize_planet(world):
                 source['pide'] = pending[blueprint.pide_umbral]
             sources[key].append(source)
     return {
+        # El cliente vuelve a pedir `/config/` cuando cambia.
+        'cuerpo': world.cuerpo,
         'parametros': [
             {
                 'key': parametro['key'],
@@ -983,8 +985,9 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         outcome=Operation.ACTIVE, parcel__x=parcel.x, parcel__y=parcel.y).first()
     con_plantas = (abierta.con_plantas if abierta
                    else bichos.han_respondido(Planeta.de(player)))
-    phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas)
-    roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas)
+    cuerpo = player.cuerpo_actual
+    phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
+    roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
 
     return {
         'x': parcel.x,
@@ -1017,7 +1020,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
             'total': str(work),
             # Qué fase pide qué rol en **esta** celda. Es la cerradura, y el panel la enseña antes
             # de abrir la obra: un requisito que se descubre a mitad de la fase es una emboscada.
-            'needs': operations.requirements(parcel.x, parcel.y, guarded, con_plantas),
+            'needs': operations.requirements(parcel.x, parcel.y, guarded, con_plantas, cuerpo),
             # **Las fases de esta celda**, que ya no son siempre cuatro: son las que su anillo ha
             # abierto. Con su parte del trabajo ya normalizada, que es lo que el panel dibuja como
             # ancho de barra.
@@ -1037,7 +1040,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
                  'note': operations.setback_named(setback['key'])['note'],
                  'needs': setback['needs']}
                 for setback in operations.setbacks(
-                    parcel.x, parcel.y, guarded, con_plantas=con_plantas)
+                    parcel.x, parcel.y, guarded, con_plantas=con_plantas, cuerpo=cuerpo)
             ],
         },
         # Whether this cell touches the city's wall. Only the frontier can be taken, so

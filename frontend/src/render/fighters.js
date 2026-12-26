@@ -130,6 +130,20 @@ export const CASTES = {
   },
 }
 
+/*
+ * Las castas de Ceniza. **Dibujo provisional**: cada una reutiliza el de una de Marte hasta que
+ * tenga el suyo.
+ */
+Object.assign(CASTES, {
+  escarchado: { ...CASTES.milicia, name: 'Escarchado' },
+  patinador: { ...CASTES.corredor, name: 'Patinador' },
+  picahielo: { ...CASTES.soldado, name: 'Picahielo' },
+  tempano: { ...CASTES.bruto, name: 'Témpano' },
+  barrenero: { ...CASTES.zapador, name: 'Barrenero' },
+  matriarca: { ...CASTES.reina, name: 'Matriarca de hielo' },
+  espejado: { ...CASTES.velado, name: 'Espejado' },
+})
+
 /**
  * Cuánto sobresale el morro de un bicho por delante de su centro, como fracción del `tile` que
  * se le pasa a `drawAttacker`.

@@ -12,7 +12,8 @@
  * Así que se calcula igual que se calcula la defensa, el nido de jefe o la máquina enterrada: **de
  * las coordenadas**. Lo único que hace falta del servidor es la tabla de guarniciones, que viaja en
  * `/config/` con lo que pide cada una — la tabla es del servidor y el sorteo se repite aquí, que es
- * lo contrario de duplicar el diseño.
+ * lo contrario de duplicar el diseño. Son las del cuerpo que se mira: al cambiar de cuerpo se vuelve
+ * a pedir `/config/`.
  *
  * Cuando los bichos responden al planeta, la guarnición sorteada se cambia por otra según
  * `config.conquest.response`: de ahí el `withPlants` de estas funciones (ver `bugsResponded`).
@@ -42,7 +43,8 @@ const SALT = 907
  * caché, la segunda vez es una búsqueda en un mapa.
  */
 let memo = new Map()
-let stamp = null
+let stampConfig = null
+let stampSeed = null
 
 /**
  * Si en (x, y) toca la guarnición de después de que los bichos respondieran al planeta. La celda con
@@ -65,11 +67,11 @@ export function cellNeeds(x, y, config, seed, withPlants = false) {
   const rosters = config?.conquest?.rosters
   if (!rosters?.length) return []
   // La caché se tira si cambia la partida o la configuración, que es lo único que puede cambiar la
-  // respuesta. Comparar la semilla y el número de guarniciones basta y cuesta nada.
-  const mark = `${seed}|${rosters.length}`
-  if (mark !== stamp) {
+  // respuesta: dos cuerpos pueden tener las mismas cuentas, así que se compara la configuración.
+  if (config !== stampConfig || seed !== stampSeed) {
     memo = new Map()
-    stamp = mark
+    stampConfig = config
+    stampSeed = seed
   }
   const key = `${x},${y},${withPlants}`
   const known = memo.get(key)

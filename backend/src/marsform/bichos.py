@@ -8,6 +8,11 @@ al arrancar. Si el fichero está mal escrito, el arranque falla con un `Catalogo
 
 ## El fichero
 
+Es un objeto con una entrada por cuerpo (las `key` de `catalogo/planeta.json`), ni una más ni una
+menos, y cada cuerpo tiene las suyas: `castas`, `guarniciones`, `guardia` y, si responde al planeta,
+`respuesta`. La `key` de una casta no se repite entre cuerpos, porque el arte del cliente va por ella,
+y ningún cuerpo puede usar las de otro.
+
 `castas` es una lista de castas, cada una con su `key` y sus `traits`. Las claves son las mismas que
 las del arte del cliente (render/fighters.js: CASTES), que es lo que hace que el jugador pueda *ver*
 lo que viene.
@@ -33,6 +38,8 @@ la que repetir una es su peso. Todas las castas que aparecen en ellas ponen sus 
 
 ## La respuesta al planeta
 
+Es opcional: sin `respuesta`, los bichos de ese cuerpo no cambian.
+
 `respuesta` dice qué hacen los bichos al cruzarse su `umbral` (`docs/diseno.md` §7). Primero se
 sortea como siempre y después se cambia una guarnición por otra: con la tabla `cerca` hasta el anillo
 `anillo_cercano`, y con la `lejos` más allá. La que no está en la tabla se queda como está, y la
@@ -41,6 +48,8 @@ Guardia no cambia nunca.
 Los cambios de `lejos` van a una guarnición cuya llave es el oficio que ya pedía la de partida, y así
 la llave sigue enterrada antes que la cerradura.
 """
+
+from typing import NamedTuple
 
 from . import catalogo
 from .motor import planeta
@@ -65,46 +74,81 @@ BROOD_CASTE = 'corredor'
 
 _CAMPOS_CASTA = {'key', 'traits'}
 _CAMPOS_GUARNICION = {'key', 'name', 'min_ring', 'needs', 'note', 'waves'}
+_SECCIONES = {'castas', 'guarniciones', 'guardia'}
+
+
+class Cuerpo(NamedTuple):
+    """Los bichos de un cuerpo."""
+
+    castas: dict
+    guarniciones: tuple
+    guardia: dict
+    # `None` si no responden al planeta.
+    respuesta: dict = None
 
 
 def cargar(ruta=FICHERO):
-    """Lee el fichero y devuelve (CASTES, ROSTERS, GUARD, RESPUESTA).
+    """Lee el fichero y devuelve `{cuerpo: Cuerpo}`.
 
     Los rasgos y los `needs` los comprueba aparte `comprobar_cerraduras`, porque las cerraduras y
     los oficios son de `operations`, que importa este módulo.
     """
     datos = catalogo.leer_json(ruta)
-    secciones = {'castas', 'guarniciones', 'respuesta', 'guardia'}
-    if not isinstance(datos, dict) or set(datos) != secciones:
-        raise catalogo.CatalogoError(
-            f'{ruta.name}: tiene que ser un objeto con {", ".join(sorted(secciones))}')
+    if not isinstance(datos, dict):
+        raise catalogo.CatalogoError(f'{ruta.name}: tiene que ser un objeto con una entrada por cuerpo')
+    for cuerpo in datos:
+        if cuerpo not in planeta.CUERPOS:
+            raise catalogo.CatalogoError(f'{ruta.name}: el cuerpo «{cuerpo}» no existe')
+    for cuerpo in planeta.CUERPOS:
+        if cuerpo not in datos:
+            raise catalogo.CatalogoError(f'{ruta.name}: falta el cuerpo «{cuerpo}»')
 
-    castas = catalogo.comprobar_entradas(datos['castas'], _CAMPOS_CASTA, ruta.name)
-    castes = {casta['key']: {'traits': tuple(casta['traits'])} for casta in castas}
+    # Primero las castas de todos, para poder decir de una que es de otro cuerpo.
+    castas, duenos = {}, {}
+    for cuerpo, suyo in datos.items():
+        donde = f'{ruta.name}, {cuerpo}'
+        if not isinstance(suyo, dict) or set(suyo) - {'respuesta'} != _SECCIONES:
+            raise catalogo.CatalogoError(
+                f'{donde}: tiene que ser un objeto con {", ".join(sorted(_SECCIONES))} '
+                'y, si quiere, respuesta')
+        entradas = catalogo.comprobar_entradas(suyo['castas'], _CAMPOS_CASTA, donde)
+        castas[cuerpo] = {casta['key']: {'traits': tuple(casta['traits'])} for casta in entradas}
+        for key in castas[cuerpo]:
+            if key in duenos:
+                raise catalogo.CatalogoError(
+                    f'{donde}, «{key}»: esa casta ya es de «{duenos[key]}»')
+            duenos[key] = cuerpo
 
-    # La guardia va en la misma comprobación: su clave tampoco se puede repetir.
-    if not isinstance(datos['guarniciones'], list):
-        raise catalogo.CatalogoError(f'{ruta.name}: «guarniciones» tiene que ser una lista')
-    todas = catalogo.comprobar_entradas(
-        datos['guarniciones'] + [datos['guardia']], _CAMPOS_GUARNICION, ruta.name)
-    for guarnicion in todas:
-        for oleada in guarnicion['waves']:
-            for casta in oleada:
-                if casta not in castes:
-                    raise catalogo.CatalogoError(
-                        f'{ruta.name}, «{guarnicion["key"]}»: la casta «{casta}» no existe')
-        guarnicion['waves'] = tuple(tuple(oleada) for oleada in guarnicion['waves'])
+    cuerpos = {}
+    for cuerpo, suyo in datos.items():
+        donde = f'{ruta.name}, {cuerpo}'
+        # La guardia va en la misma comprobación: su clave tampoco se puede repetir.
+        if not isinstance(suyo['guarniciones'], list):
+            raise catalogo.CatalogoError(f'{donde}: «guarniciones» tiene que ser una lista')
+        todas = catalogo.comprobar_entradas(
+            suyo['guarniciones'] + [suyo['guardia']], _CAMPOS_GUARNICION, donde)
+        for guarnicion in todas:
+            for oleada in guarnicion['waves']:
+                for casta in oleada:
+                    if casta not in castas[cuerpo]:
+                        falta = (f'es de «{duenos[casta]}»' if casta in duenos else 'no existe')
+                        raise catalogo.CatalogoError(
+                            f'{donde}, «{guarnicion["key"]}»: la casta «{casta}» {falta}')
+            guarnicion['waves'] = tuple(tuple(oleada) for oleada in guarnicion['waves'])
+        respuesta = None
+        if 'respuesta' in suyo:
+            respuesta = _comprobar_respuesta(
+                suyo['respuesta'], cuerpo, castas[cuerpo], todas[:-1], donde)
+        cuerpos[cuerpo] = Cuerpo(castas[cuerpo], tuple(todas[:-1]), todas[-1], respuesta)
+    return cuerpos
 
-    respuesta = _comprobar_respuesta(datos['respuesta'], castes, todas[:-1], ruta.name)
-    return castes, tuple(todas[:-1]), todas[-1], respuesta
 
-
-def _comprobar_respuesta(respuesta, castes, guarniciones, fichero):
+def _comprobar_respuesta(respuesta, cuerpo, castes, guarniciones, fichero):
     donde = f'{fichero}, «respuesta»'
     campos = {'umbral', 'anillo_cercano', 'cerca', 'lejos'}
     if not isinstance(respuesta, dict) or set(respuesta) != campos:
         raise catalogo.CatalogoError(f'{donde}: tiene que tener {", ".join(sorted(campos))}')
-    if respuesta['umbral'] not in planeta.todos_los_umbrales():
+    if respuesta['umbral'] not in {u['key'] for u in planeta.CUERPOS[cuerpo]['umbrales']}:
         raise catalogo.CatalogoError(f'{donde}: «{respuesta["umbral"]}» no es un umbral')
     if type(respuesta['anillo_cercano']) is not int or respuesta['anillo_cercano'] < 1:
         raise catalogo.CatalogoError(f'{donde}: «anillo_cercano» tiene que ser un entero desde 1')
@@ -120,22 +164,26 @@ def _comprobar_respuesta(respuesta, castes, guarniciones, fichero):
     return respuesta
 
 
-def comprobar_cerraduras(castes, guarniciones, cerraduras, oficios):
+def comprobar_cerraduras(cuerpos, cerraduras, oficios):
     """Que cada rasgo tenga su cerradura y cada `needs` sea un oficio."""
-    for key, casta in castes.items():
-        for rasgo in casta['traits']:
-            if rasgo not in cerraduras:
+    for cuerpo, suyo in cuerpos.items():
+        donde = f'{FICHERO.name}, {cuerpo}'
+        for key, casta in suyo.castas.items():
+            for rasgo in casta['traits']:
+                if rasgo not in cerraduras:
+                    raise catalogo.CatalogoError(
+                        f'{donde}, «{key}»: el rasgo «{rasgo}» no tiene cerradura en '
+                        'operations.LOCKS')
+        for guarnicion in suyo.guarniciones + (suyo.guardia,):
+            needs = guarnicion['needs']
+            if needs is not None and needs not in oficios:
                 raise catalogo.CatalogoError(
-                    f'{FICHERO.name}, «{key}»: el rasgo «{rasgo}» no tiene cerradura en '
-                    'operations.LOCKS')
-    for guarnicion in guarniciones:
-        needs = guarnicion['needs']
-        if needs is not None and needs not in oficios:
-            raise catalogo.CatalogoError(
-                f'{FICHERO.name}, «{guarnicion["key"]}»: «{needs}» no es un oficio')
+                    f'{donde}, «{guarnicion["key"]}»: «{needs}» no es un oficio')
 
 
-CASTES, ROSTERS, GUARD, RESPUESTA = cargar()
+CUERPOS = cargar()
+# Las castas de todos los cuerpos juntas: las claves no se repiten.
+CASTES = {key: casta for suyo in CUERPOS.values() for key, casta in suyo.castas.items()}
 
 
 # ---------------------------------------------------------------- el sorteo
@@ -161,12 +209,15 @@ def han_respondido(estado):
 
     Sin `estado`, no.
     """
-    return estado is not None and any(
-        umbral['key'] == RESPUESTA['umbral'] for umbral in planeta.cruzados(estado))
+    if estado is None:
+        return False
+    respuesta = CUERPOS[estado.cuerpo].respuesta
+    return respuesta is not None and any(
+        umbral['key'] == respuesta['umbral'] for umbral in planeta.cruzados(estado))
 
 
-def pick_roster(x, y, ring, guarded=False, con_plantas=False):
-    """Qué guarnición defiende esta celda. Determinista y estable para siempre.
+def pick_roster(x, y, ring, guarded=False, con_plantas=False, cuerpo=planeta.MARTE):
+    """Qué guarnición de su cuerpo defiende esta celda. Determinista y estable para siempre.
 
     Del hash de la celda, no de la oleada ni del reloj: una celda que te echó vuelve a echarte
     con lo mismo, que es lo que permite volver con otra colocación en vez de con otra suerte.
@@ -177,14 +228,16 @@ def pick_roster(x, y, ring, guarded=False, con_plantas=False):
     normales con un dibujo distinto.
 
     `con_plantas` dice si está cruzado el umbral de la respuesta (ver `han_respondido`), y cambia la
-    guarnición sorteada según las tablas de `RESPUESTA`.
+    guarnición sorteada según las tablas de la `respuesta` del cuerpo, si tiene.
     """
+    suyo = CUERPOS[cuerpo]
     if guarded:
-        return GUARD
-    eligible = [r for r in ROSTERS if ring >= r['min_ring']] or [ROSTERS[0]]
+        return suyo.guardia
+    rosters = suyo.guarniciones
+    eligible = [r for r in rosters if ring >= r['min_ring']] or [rosters[0]]
     roster = eligible[_cell_pick(x, y, 907, len(eligible))]
-    if not con_plantas:
+    if not con_plantas or suyo.respuesta is None:
         return roster
-    tabla = RESPUESTA['cerca' if ring <= RESPUESTA['anillo_cercano'] else 'lejos']
+    tabla = suyo.respuesta['cerca' if ring <= suyo.respuesta['anillo_cercano'] else 'lejos']
     key = tabla.get(roster['key'], roster['key'])
-    return next(r for r in ROSTERS if r['key'] == key)
+    return next(r for r in rosters if r['key'] == key)

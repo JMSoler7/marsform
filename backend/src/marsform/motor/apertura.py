@@ -56,12 +56,16 @@ class Obra:
     lost: Decimal = Decimal('0')
     # Si los bichos ya habían respondido al planeta al abrirla. Ver `bichos.han_respondido`.
     con_plantas: bool = False
+    # La `key` del cuerpo en el que está la celda: de él salen sus guarniciones.
+    cuerpo: str = planeta.MARTE
 
     def needs(self):
-        return operations.requirements(self.x, self.y, self.guardada, self.con_plantas)
+        return operations.requirements(
+            self.x, self.y, self.guardada, self.con_plantas, self.cuerpo)
 
     def phase_list(self):
-        return operations.phases_for(self.x, self.y, self.guardada, self.con_plantas)
+        return operations.phases_for(
+            self.x, self.y, self.guardada, self.con_plantas, self.cuerpo)
 
 
 class Apertura(NamedTuple):
@@ -142,8 +146,9 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
 
     guardada = terrain.is_guarded(x, y, semilla)
     con_plantas = bichos.han_respondido(estado)
+    cuerpo = planeta.MARTE if estado is None else estado.cuerpo
     elegidas, faltan = cuadrilla(
-        operations.roles_needed(x, y, guardada, con_plantas), maquinas)
+        operations.roles_needed(x, y, guardada, con_plantas, cuerpo), maquinas)
     if faltan:
         return Rechazo(SIN_CUADRILLA, tuple(faltan))
 
@@ -173,8 +178,9 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
             # trae rasgos, y sin pasarlo el plan de contratiempos hablaba de fases que esta obra
             # no tiene.
             setbacks=operations.setbacks(
-                x, y, guardada, ajustes=ajustes, con_plantas=con_plantas),
+                x, y, guardada, ajustes=ajustes, con_plantas=con_plantas, cuerpo=cuerpo),
             con_plantas=con_plantas,
+            cuerpo=cuerpo,
             advanced_at=now,
         ),
         cuadrilla=elegidas,

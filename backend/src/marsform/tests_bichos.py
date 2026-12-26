@@ -8,11 +8,15 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
+from rest_framework.test import APIClient
 
-from . import bichos, catalogo, operations
+from . import bichos, catalogo, operations, terrain
 from .models import Operation, Parcel, Planeta, Player
 from .motor import planeta
 from .serializers import serialize_briefing
+
+MARTE = bichos.CUERPOS['marte']
+CENIZA = bichos.CUERPOS['ceniza']
 
 # Anotado con las guarniciones escritas en Python, antes de pasarlas al fichero.
 CELDAS = ((0, 0), (1, 0), (0, -1), (3, 2), (-4, 5), (7, -7), (-12, -3), (20, 11), (-19, -20),
@@ -46,6 +50,67 @@ class SorteoTests(SimpleTestCase):
                 self.assertEqual(bichos.pick_roster(x, y, ring, guarded=True)['key'], 'guardia')
 
 
+class CenizaTests(SimpleTestCase):
+    """Las reglas de las guarniciones de Ceniza, celda a celda."""
+
+    def celdas(self):
+        radio = terrain.world_radius('ceniza')
+        for x in range(-radio, radio + 1):
+            for y in range(-radio, radio + 1):
+                yield x, y
+
+    def test_cada_cuerpo_sortea_solo_lo_suyo(self):
+        for x, y in self.celdas():
+            ring = terrain.cell_ring(x, y)
+            for guarded in (False, True):
+                for con_plantas in (False, True):
+                    suyas = CENIZA.guarniciones + (CENIZA.guardia,)
+                    self.assertIn(
+                        operations.roster_of(x, y, guarded, con_plantas, 'ceniza'), suyas)
+                    self.assertIn(
+                        operations.roster_of(x, y, guarded, con_plantas),
+                        MARTE.guarniciones + (MARTE.guardia,))
+
+    def test_todas_las_celdas_cumplen_las_reglas(self):
+        # Desde qué anillo sale en Marte cada oficio pedido y cada rasgo.
+        desde_oficio, desde_rasgo = {}, {}
+        for roster in MARTE.guarniciones:
+            if roster['needs']:
+                anterior = desde_oficio.get(roster['needs'], roster['min_ring'])
+                desde_oficio[roster['needs']] = min(anterior, roster['min_ring'])
+            for caste in {c for bag in roster['waves'] for c in bag}:
+                for trait in bichos.traits_of(caste):
+                    desde_rasgo[trait] = min(
+                        desde_rasgo.get(trait, roster['min_ring']), roster['min_ring'])
+
+        salen = set()
+        for x, y in self.celdas():
+            ring = terrain.cell_ring(x, y)
+            roster = operations.roster_of(x, y, cuerpo='ceniza')
+            salen.add(roster['key'])
+            with self.subTest(celda=(x, y), guarnicion=roster['key']):
+                self.assertLessEqual(roster['min_ring'], ring)
+                if roster['needs']:
+                    self.assertGreaterEqual(roster['min_ring'], desde_oficio[roster['needs']])
+                for trait in operations.cell_traits(x, y, cuerpo='ceniza'):
+                    self.assertIn(trait, ('velo', 'coraza', 'prole'))
+                    self.assertGreaterEqual(roster['min_ring'], desde_rasgo[trait])
+        # Todas salen en alguna celda, y ninguna pide más anillos de los que hay.
+        self.assertEqual(salen, {r['key'] for r in CENIZA.guarniciones})
+        for roster in CENIZA.guarniciones:
+            self.assertLessEqual(roster['min_ring'], terrain.world_radius('ceniza'))
+
+    def test_siempre_hay_por_donde_empujar(self):
+        self.assertTrue(any(
+            r['min_ring'] == 0 and not operations.roster_needs(r) for r in CENIZA.guarniciones))
+        self.assertEqual(operations.roster_needs(CENIZA.guardia), [])
+
+    def test_los_bichos_no_responden_al_planeta(self):
+        estado = SimpleNamespace(cuerpo='ceniza', **planeta.iniciales('ceniza'))
+        self.assertIsNone(CENIZA.respuesta)
+        self.assertFalse(bichos.han_respondido(estado))
+
+
 class ValidacionTests(SimpleTestCase):
 
     def falla(self, mensaje, cambio):
@@ -56,43 +121,59 @@ class ValidacionTests(SimpleTestCase):
             ruta = Path(temporal) / bichos.FICHERO.name
             ruta.write_text(json.dumps(datos), encoding='utf-8')
             with self.assertRaisesMessage(catalogo.CatalogoError, mensaje):
-                castes, rosters, guard, _ = bichos.cargar(ruta)
                 bichos.comprobar_cerraduras(
-                    castes, rosters + (guard,), operations.LOCKS, operations.TRADES)
+                    bichos.cargar(ruta), operations.LOCKS, operations.TRADES)
 
     def test_casta_desconocida_en_una_oleada(self):
         self.falla('«horda»: la casta «fantasma» no existe',
-                   lambda datos: datos['guarniciones'][0]['waves'][1].append('fantasma'))
+                   lambda datos: datos['marte']['guarniciones'][0]['waves'][1].append('fantasma'))
         self.falla('«guardia»: la casta «fantasma» no existe',
-                   lambda datos: datos['guardia']['waves'][2].append('fantasma'))
+                   lambda datos: datos['marte']['guardia']['waves'][2].append('fantasma'))
 
     def test_rasgo_sin_cerradura(self):
         self.falla('«milicia»: el rasgo «alas» no tiene cerradura',
-                   lambda datos: datos['castas'][0]['traits'].append('alas'))
+                   lambda datos: datos['marte']['castas'][0]['traits'].append('alas'))
 
     def test_needs_que_no_es_un_oficio(self):
         self.falla('«horda»: «cocina» no es un oficio',
-                   lambda datos: datos['guarniciones'][0].update(needs='cocina'))
+                   lambda datos: datos['marte']['guarniciones'][0].update(needs='cocina'))
         self.falla('«guardia»: «cocina» no es un oficio',
-                   lambda datos: datos['guardia'].update(needs='cocina'))
+                   lambda datos: datos['marte']['guardia'].update(needs='cocina'))
 
     def test_clave_repetida(self):
         self.falla('«milicia»: la key está repetida',
-                   lambda datos: datos['castas'].append(datos['castas'][0]))
+                   lambda datos: datos['marte']['castas'].append(datos['marte']['castas'][0]))
         self.falla('«horda»: la key está repetida',
-                   lambda datos: datos['guarniciones'].append(datos['guarniciones'][0]))
+                   lambda datos: datos['marte']['guarniciones'].append(datos['marte']['guarniciones'][0]))
         self.falla('«horda»: la key está repetida',
-                   lambda datos: datos['guardia'].update(key='horda'))
+                   lambda datos: datos['marte']['guardia'].update(key='horda'))
+
+    def test_cuerpo_que_no_existe(self):
+        self.falla('el cuerpo «fobos» no existe',
+                   lambda datos: datos.update(fobos=datos['ceniza']))
+
+    def test_cuerpo_que_falta(self):
+        self.falla('falta el cuerpo «ceniza»', lambda datos: datos.pop('ceniza'))
+
+    def test_casta_de_otro_cuerpo(self):
+        self.falla('«escarcha»: la casta «milicia» es de «marte»',
+                   lambda datos: datos['ceniza']['guarniciones'][0]['waves'][0].append('milicia'))
+        self.falla('«milicia»: esa casta ya es de «marte»',
+                   lambda datos: datos['ceniza']['castas'].append(datos['marte']['castas'][0]))
+
+    def test_respuesta_a_un_umbral_que_el_cuerpo_no_tiene(self):
+        self.falla('«primeras_plantas» no es un umbral',
+                   lambda datos: datos['ceniza'].update(respuesta=datos['marte']['respuesta']))
 
     def test_campo_que_falta(self):
         self.falla('«horda»: falta el campo: min_ring',
-                   lambda datos: datos['guarniciones'][0].pop('min_ring'))
+                   lambda datos: datos['marte']['guarniciones'][0].pop('min_ring'))
 
 
-def celda(anillo, guarnicion):
+def celda(anillo, guarnicion, cuerpo='marte'):
     """Una celda de ese anillo a la que le toca esa guarnición en el sorteo."""
     for y in range(-anillo, anillo + 1):
-        if bichos.pick_roster(anillo, y, anillo)['key'] == guarnicion:
+        if bichos.pick_roster(anillo, y, anillo, cuerpo=cuerpo)['key'] == guarnicion:
             return anillo, y
     raise AssertionError(f'No hay ninguna «{guarnicion}» en el anillo {anillo}')
 
@@ -134,9 +215,9 @@ class RespuestaTests(SimpleTestCase):
     def test_ninguna_mutacion_pide_una_llave_enterrada_mas_lejos(self):
         chasis = {'velo': 'zumbador', 'coraza': 'mortero', 'prole': 'rodillo'}
         bandas = {banda[2]: banda[1] for banda in settings.GAME_CACHE_BANDS}
-        por_clave = {roster['key']: roster for roster in bichos.ROSTERS}
-        for antes, despues in bichos.RESPUESTA['lejos'].items():
-            desde = max(por_clave[antes]['min_ring'], bichos.RESPUESTA['anillo_cercano'] + 1)
+        por_clave = {roster['key']: roster for roster in MARTE.guarniciones}
+        for antes, despues in MARTE.respuesta['lejos'].items():
+            desde = max(por_clave[antes]['min_ring'], MARTE.respuesta['anillo_cercano'] + 1)
             with self.subTest(antes):
                 self.assertLessEqual(bandas[chasis[despues]], desde)
 
@@ -146,6 +227,39 @@ class RespuestaTests(SimpleTestCase):
         self.assertFalse(bichos.han_respondido(estado))
         estado.temperatura, estado.agua = Decimal('-46'), Decimal('14')
         self.assertTrue(bichos.han_respondido(estado))
+
+
+class ApiPorCuerpoTests(TestCase):
+
+    def setUp(self):
+        user = User.objects.create_user(username='luna', password='bichos123')
+        self.player = Player.objects.create(user=user, active=True)
+        self.api = APIClient()
+        self.api.force_authenticate(user)
+
+    def mirar(self, cuerpo):
+        self.player.mirando = cuerpo
+        self.player.save()
+
+    def test_config_da_las_guarniciones_del_cuerpo_que_se_mira(self):
+        for cuerpo in ('marte', 'ceniza'):
+            with self.subTest(cuerpo):
+                self.mirar(cuerpo)
+                conquista = self.api.get('/api/marsform/config/').json()['conquest']
+                self.assertEqual(
+                    [r['key'] for r in conquista['rosters']],
+                    [r['key'] for r in bichos.CUERPOS[cuerpo].guarniciones])
+                self.assertEqual(conquista['response'], bichos.CUERPOS[cuerpo].respuesta)
+
+    def test_el_informe_y_la_obra_usan_el_cuerpo_de_la_celda(self):
+        self.mirar('ceniza')
+        x, y = celda(7, 'banquisa', 'ceniza')
+        parcel = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
+        informe = serialize_briefing(parcel, self.player)
+        self.assertEqual(informe['guarnicion']['key'], 'banquisa')
+        obra = Operation.objects.create(player=self.player, parcel=parcel, defence=Decimal('100'))
+        self.assertEqual(
+            obra.needs(), operations.requirements(x, y, obra.guarded, cuerpo='ceniza'))
 
 
 class ObraAbiertaTests(TestCase):

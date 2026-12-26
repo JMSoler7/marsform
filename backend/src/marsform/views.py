@@ -866,6 +866,8 @@ def get_map(request):
 @permission_classes([IsAuthenticated])
 def get_config(request):
     origin_x, origin_y = settings.GAME_ORIGIN
+    # Las guarniciones son las del cuerpo que se mira.
+    garrisons = bichos.CUERPOS[_active_player(request.user).cuerpo_actual]
     return Response({
         # The map is mostly cells nobody has touched, which have no row in the database,
         # so the client works out their defence from these numbers. It only shades tiles
@@ -931,12 +933,12 @@ def get_config(request):
             # sorteo es por índice.
             # Qué guarnición se cambia por cuál cuando los bichos responden al planeta: el cliente
             # repite el cambio después del sorteo. Ver `bichos.pick_roster`.
-            'response': bichos.RESPUESTA,
+            'response': garrisons.respuesta,
             'rosters': [
                 {'key': roster['key'], 'name': roster['name'],
                  'min_ring': roster['min_ring'],
                  'forces': works_engine.roster_forces(roster)}
-                for roster in bichos.ROSTERS
+                for roster in garrisons.guarniciones
             ],
             'work': str(settings.GAME_OPERATION_WORK),
             # Pasadas `cells` celdas la duración crece con el anillo. Ver `operations.trabajo_de_horas`.
@@ -1618,7 +1620,8 @@ def sweep_operations(request):
 
     def roles_of(cell):
         return works_engine.roles_needed(
-            cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], seed), con_plantas)
+            cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], seed), con_plantas,
+            player.cuerpo_actual)
 
     def open_ground(cell):
         """Lo que el barrido puede coger, además de no ser tuyo.
@@ -1715,7 +1718,7 @@ def _sweep_plan(player, area, soldiers, active, now):
                 ajustes=settings),
             setbacks=works_engine.setbacks(
                 cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed),
-                con_plantas=con_plantas),
+                con_plantas=con_plantas, cuerpo=world.cuerpo),
             con_plantas=con_plantas,
             haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
         )
@@ -1755,7 +1758,7 @@ def _sites(player, cells):
     return [
         reparto.Tajo(x, y, works_engine.roles_needed(
             x, y, terrain.is_guarded(x, y, player.map_seed),
-            abiertas.get((x, y), con_plantas)))
+            abiertas.get((x, y), con_plantas), player.cuerpo_actual))
         for x, y in cells
     ]
 
