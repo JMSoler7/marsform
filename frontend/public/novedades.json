@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "La ventana de vuelta cuenta solo lo que ha pasado: fuera «Por decidir»",
+    "texto": "Al volver, el parte de la colonia cuenta solo lo que ha pasado, y cada celda ganada tiene su botón de bandera para ir a verla.",
+    "pr": 270,
+    "issue": 266
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Móvil: una sola grúa en la hoja, y cada reloj con el icono de lo que es",
     "texto": "En el móvil, el reloj de una conquista lleva ahora una bandera, y el catálogo se abre con el botón de tres rayas al subir la hoja, dejando más mapa a la vista.",
     "pr": 269,
