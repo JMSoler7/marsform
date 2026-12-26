@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Parque: el convoy y la brigada sin frases ni botones «Ver»",
+    "texto": "El Parque se lee de un vistazo: toca una máquina o una pieza perdida del convoy y el mapa te lleva hasta ella.",
+    "pr": 348,
+    "issue": 346
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Que Marte arranque: «Ahora» señala el primer terraformador y el detalle del hito se queda en dos líneas",
     "texto": "Si aún no tienes ningún terraformador, «Ahora» te lleva a levantar el primero para que Marte empiece a cambiar, y el detalle del próximo hito se lee de un vistazo.",
     "pr": 347,
