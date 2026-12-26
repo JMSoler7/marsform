@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Mandos del mapa: de cinco botones a dos",
+    "texto": "El mapa tiene solo dos botones; los tiempos por celda se encienden con «Tiempos» desde la vista del sector y se apagan tocando su leyenda.",
+    "pr": 313,
+    "issue": 309
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Explorar y conquistar en paralelo: el explorador no ocupa ninguna máquina",
     "texto": "Ya puedes explorar y conquistar a la vez: el explorador es una sonda de la colonia y no te quita ninguna máquina (dos a la vez).",
     "pr": 312,
