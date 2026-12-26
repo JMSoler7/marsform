@@ -15,7 +15,7 @@
 | **Qué cambia** | El juego deja de ser un mapa que se completa y pasa a ser un planeta que se transforma, y después otros |
 | **Qué se queda** | La ficción, los autómatas, la obra por oficios, el arte hecho con código y la costumbre de medir |
 | **Qué se va** | El asedio (tower defence), la arena con WASD y el robot de la Fragua |
-| **El ritmo** | De horas. Se vuelve a un juego en el que vuelves y eres un poco más rico |
+| **El ritmo** | De sesión: se puede estar media hora o una hora jugando, con esperas cortas. Lo largo, solo para lo grande (sección 9, cambiado el 26/12/2026) |
 | **Quién lo construye** | Tú, y agentes que trabajan de noche en un servidor de casa (sección 10) |
 
 ---
@@ -90,7 +90,7 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
    parte del juego que no se puede medir ni equilibrar con una simulación. Se van la arena, la
    Fragua y el robot. Lo que escondían las celdas de arena (artefactos, cofres) pasa a ser un
    hallazgo de la obra, como los chasis enterrados.
-4. **El ritmo es de horas.** Se vuelve a la idea de «volver y ser un poco más rico» (sección 9).
+4. **El ritmo es de sesión** (cambiado el 26/12/2026; antes era «de horas»). Se puede jugar un rato largo seguido; volver más tarde y ser un poco más rico sigue existiendo, pero no es lo único (sección 9).
 5. **No hay final.** Terraformar Marte entero no acaba el juego: hay otros planetas (sección 8).
 6. **El juego crece de noche.** Agentes en un servidor de casa proponen, construyen y miden
    contenido; tú decides qué entra (sección 10).
@@ -261,26 +261,37 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 
 ---
 
-## 9. El ritmo: un juego de volver
+## 9. El ritmo: un juego para jugar, no solo para volver
 
-### Qué quiere decir «de horas»
+> **Cambiado el 26/12/2026.** El dueño, jugando: «no quiero 1 minuto para hacer 4 acciones y
+> esperar un día entero; quiero que puedas estar tiempo en el juego». El marco mental no es el
+> de un juego de móvil de esperas largas, sino un juego **más síncrono, con esperas cortas**.
+> Esta sección sustituye al «ritmo de horas».
 
-- **Una sesión dura unos minutos**: recoger, ver qué ha cambiado, decidir las obras y las
-  compras de las próximas horas, irse.
-- **Las obras, las construcciones y los envíos duran horas**, y lo que cuenta es lo que pasa
-  entre sesiones.
-- **La terraformación y la población se cuentan en días y semanas.**
+### Qué quiere decir
+
+- **Una sesión puede durar media hora o una hora** y en toda ella hay cosas que hacer: casi
+  siempre hay algo a punto de acabar y algo que decidir.
+- **Las esperas normales son de segundos a pocos minutos**: construir, subir de nivel,
+  conquistar una celda cercana, reconocer la niebla cercana.
+- **Lo largo es poco y es grande**: un hito del planeta, una celda lejana, una nave de colonos.
+  Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
+- **La terraformación sigue siendo lenta**, pero se ve moverse mientras juegas.
 
 ### Las reglas del ritmo
 
-1. **Al volver siempre hay algo que decidir**, nunca sólo algo que recoger.
-2. **Volver tiene premio, pero no volver no tiene castigo.** No hay ataques mientras no estás:
-   en el peor caso, un almacén lleno deja de llenarse. El techo es una razón para volver, no
-   una amenaza.
-3. **Nunca hay que esperar sin poder hacer nada.** Si una obra tarda seis horas, en esas seis
-   horas hay otras cosas que decidir.
-4. **La apertura sí va rápida.** La primera hora enseña el juego con tiempos cortos
-   (`la-brigada.md` §2 ya lo hacía), y después el ritmo se alarga solo.
+1. **Nunca se espera sin poder hacer nada.** Es la regla que manda. Si todo lo que hay en
+   marcha tarda más de unos minutos, al jugador le faltan cosas que hacer: hay que dárselas
+   (más obras en paralelo, tareas cortas, cosas que decidir), no alargar la espera.
+2. **Las esperas crecen poco a poco con el avance y con la distancia**, nunca de golpe. El paso
+   de un anillo al siguiente no puede ser un muro.
+3. **Volver tiene premio, pero no volver no tiene castigo.**
+4. **Las cifras se miden.** El simulador, con un jugador «conectado» que juega sin parar:
+   - en la primera hora, **ninguna espera sin nada que decidir de más de 2 minutos**;
+   - en las primeras 5 horas de juego, **ninguna de más de 10 minutos**, y la mediana, por
+     debajo de 1 minuto;
+   - una decisión al menos cada pocos minutos durante toda la sesión.
+   Son provisionales: se ajustan jugando.
 
 ### El modelo de tiempo se queda
 
@@ -403,8 +414,8 @@ han reconocido no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay 
 
 Una celda se reconoce de dos maneras, y las dos llevan al mismo sitio:
 
-- **Desde la consola**: mandas un **explorador**. Tarda unas horas, como el resto del ritmo
-  (sección 9), y ocupa una máquina mientras tanto.
+- **Desde la consola**: mandas un **explorador**. Cerca de la muralla tarda minutos, y más
+  lejos, más (sección 9); ocupa una máquina mientras tanto.
 - **A pie** (sección 14): vas tú con el autómata y la reconoces en unos minutos, viendo lo que
   hay.
 
@@ -506,6 +517,11 @@ plan: antes de añadir contenido, se comprueba y se arregla esto.
   son intuitivos. Hay que revisar **todos** los indicadores y textos (sección 17).
 - **25/12/2026 — El tutorial cansa.** Sale en cada partida nueva. Pasa a ser **opcional al
   empezar una partida**, y quien ya lo ha visto o lo ha rechazado no lo vuelve a ver.
+- **26/12/2026 — El ritmo sigue siendo de móvil.** Muy pronto tocan esperas muy largas: un
+  minuto para hacer cuatro cosas y esperar un día. El dueño quiere un juego en el que se pueda
+  estar un rato largo. La sección 9 cambia: ritmo de sesión, esperas cortas.
+- **26/12/2026 — El minimalismo funciona.** La interfaz más limpia ha dado frutos: seguir por
+  ese camino (sección 17).
 - **25/12/2026 — Después del primer anillo solo queda esperar a la niebla.** Tenía que haber
   cosas que hacer, pero la sensación es que te comes la hora de reconocer. Va con la #195.
 
