@@ -15,6 +15,9 @@ Las parcelas que se pasan son las **terminadas**: una obra no produce ni consume
 consumir llega aparte, en `pending`.
 
 `verdes` son las celdas en las que el edificio rinde más (ver `terraformacion.py`).
+
+`rinde` es lo que da en este turno cada plano que no rinde entero, `{key: fracción}`: de noche, las
+placas (ver `planeta.Ciclo`). Sin él, es de día.
 """
 
 from decimal import ROUND_DOWN, Decimal
@@ -61,7 +64,7 @@ def total_upkeep(parcels, pending=()):
     return {resource: amount for resource, amount in totals.items() if amount > 0}
 
 
-def total_production(parcels, verdes=frozenset()):
+def total_production(parcels, verdes=frozenset(), rinde=None):
     """Per-second output of a set of built parcels, keyed by resource.
 
     Not every building is a producer - a soldier's post houses one soldier instead - so
@@ -72,12 +75,16 @@ def total_production(parcels, verdes=frozenset()):
         resource = parcel.blueprint.produces
         if not resource:
             continue
-        totals[resource] = totals.get(resource, ZERO) + (
+        amount = (
             parcel.blueprint.rate_at(parcel.level) * terraformacion.rendimiento(parcel, verdes))
+        if rinde:
+            amount *= rinde.get(parcel.blueprint.key, 1)
+        totals[resource] = totals.get(resource, ZERO) + amount
     return totals
 
 
-def throughput(parcels, *, pending=(), origin_power, origin_parts, verdes=frozenset()):
+def throughput(parcels, *, pending=(), origin_power, origin_parts, verdes=frozenset(),
+               rinde=None):
     """Lo que la colonia produce y lo que consume, por recurso y por segundo.
 
     **Electricidad y componentes no son monedas, son capacidad.** No se acumulan y no se gastan:
@@ -89,7 +96,7 @@ def throughput(parcels, *, pending=(), origin_power, origin_parts, verdes=frozen
     `pending` es lo que van a consumir las obras cuando terminen, cobrado ya: es lo que impide que
     dos obras aprobadas por separado dejen la colonia en déficit al terminar juntas.
     """
-    production = total_production(parcels, verdes)
+    production = total_production(parcels, verdes, rinde)
     # **El reactor del módulo de aterrizaje.** Sin él, una colonia recién aterrizada estaría en
     # déficit desde el primer segundo — el taller con el que llega consume energía y no hay nada
     # que la produzca — y no podría construir nada. Es el suelo del que sale todo lo demás.
@@ -101,7 +108,7 @@ def throughput(parcels, *, pending=(), origin_power, origin_parts, verdes=frozen
 
 
 def headroom(parcels, *, pending=(), origin_power, origin_parts, extra=None,
-             verdes=frozenset()):
+             verdes=frozenset(), rinde=None):
     """Margen por recurso: lo que se produce menos lo que se consume.
 
     `extra` es un consumo que todavía no existe — el del edificio que se quiere levantar — y se
@@ -109,7 +116,7 @@ def headroom(parcels, *, pending=(), origin_power, origin_parts, extra=None,
     """
     rates = throughput(
         parcels, pending=pending, origin_power=origin_power, origin_parts=origin_parts,
-        verdes=verdes)
+        verdes=verdes, rinde=rinde)
     production = rates['production']
     consumption = dict(rates['consumption'])
     for resource, amount in (extra or {}).items():
@@ -195,11 +202,16 @@ def elapsed_seconds(colony, now):
     return elapsed if elapsed >= MIN_TICK_SECONDS else ZERO
 
 
-def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset()):
+def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset(),
+            trabajado=None):
     """Poner la colonia al día: los bancos llenan su silo y la subvención acumula.
 
     El consumo y la producción de caudal se cancelan en el momento, así que no hay nada que cobrar:
     lo único que se acumula es dinero (y las cargas de un silo de demolición).
+
+    `trabajado` son los segundos que cada parcela, `(x, y)`, ha tenido energía (ver
+    `tramos.segundos_en_marcha`): los bancos y los silos de cargas no cuentan el resto. Sin él, o si
+    una parcela no está, ha trabajado todo el intervalo.
 
     Cambia la colonia y las parcelas en memoria. Devuelve `(tocadas, calladas)`: las parcelas cuyo
     `stored` ha cambiado y las baterías que han dejado de disparar por falta de dinero.
@@ -217,6 +229,7 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
 
     touched = []
     silenced = []
+    trabajado = trabajado or {}
 
     # ── la munición de las baterías ───────────────────────────────────
     #
@@ -251,7 +264,7 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
     for parcel in parcels:
         if parcel.blueprint.key != support.MAGAZINE:
             continue
-        made = elapsed / (support.MAGAZINE_HOURS * Decimal('3600'))
+        made = trabajado.get((parcel.x, parcel.y), elapsed) / (support.MAGAZINE_HOURS * Decimal('3600'))
         stock = min(Decimal(support.MAGAZINE_STOCK), parcel.stored + made)
         if stock != parcel.stored:
             parcel.stored = stock.quantize(CENTS, rounding=ROUND_DOWN)
@@ -262,7 +275,8 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
             continue
         filled = min(
             silo_capacity(parcel, parcels),
-            parcel.stored + (parcel.blueprint.rate_at(parcel.level) * elapsed
+            parcel.stored + (parcel.blueprint.rate_at(parcel.level)
+                             * trabajado.get((parcel.x, parcel.y), elapsed)
                              * terraformacion.rendimiento(parcel, verdes)),
         ).quantize(CENTS, rounding=ROUND_DOWN)
         if filled != parcel.stored:

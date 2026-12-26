@@ -36,6 +36,7 @@
       {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
     ],
     "tope_de_etapa": 1,
+    "noche": {"dia_minutos": 20, "noche_minutos": 8, "rinde": {"solar": "0"}},
     "umbrales": []
   }
 ]

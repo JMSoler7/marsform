@@ -281,11 +281,11 @@ def _advance_planet(player, now, verdes):
     reservas.avanzar(
         world, parcels, world.avanzado_en, now, semilla=player.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=verdes, cuerpo=world.cuerpo)
+        verdes=verdes, cuerpo=world.cuerpo, ciclo=world.ciclo())
     contributions = planeta.aportes(
         parcels, world.avanzado_en, now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=verdes)
+        verdes=verdes, ciclo=world.ciclo())
     planeta.avanzar(world, contributions, now, semilla=world.semilla)
     world.save()
 
@@ -2110,7 +2110,7 @@ def build_on_parcel(request):
             return Response({'error': str(bad)}, status=400)
 
     price = construccion.precio_de_levantar(
-        blueprint, monedas=player.money, margen=player.headroom(), existencias=player.reserves())
+        blueprint, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves())
     if isinstance(price, construccion.Rechazo):
         return _construction_refused(price)
 
@@ -2507,7 +2507,7 @@ def upgrade_parcel(request):
     collected = parcel.collect(player)
 
     price = construccion.precio_de_subir(
-        parcel, monedas=player.money, margen=player.headroom(), existencias=player.reserves())
+        parcel, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves())
     if isinstance(price, construccion.Rechazo):
         return _construction_refused(price)
 
