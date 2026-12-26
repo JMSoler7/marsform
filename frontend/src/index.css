@@ -594,28 +594,75 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 .hud-planet-params {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  column-gap: 12px;
+  min-width: 170px;
   margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.hud-planet-params > div { display: contents; }
-.hud-planet-params dt { color: var(--paper-dim); }
-.hud-planet-params dd { margin: 0; text-align: right; }
-.hud-planet-params dd + dd { color: var(--paper-faint); }
-.hud-planet-params dd.is-rising { color: var(--green-new); }
-.hud-planet-params dd.hud-planet-loss { grid-column: 1 / -1; color: var(--paper-faint); }
+/* Una fila por parámetro: el icono y la barra. Toda ella se pulsa. */
+.hud-planet-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 4px 0 0;
+  background: none;
+  border: 0;
+  color: var(--paper-dim);
+  cursor: pointer;
+}
 
-/* «Lo sube: …»: ocupa las tres columnas y parte la línea en vez de ensanchar la columna. */
-.hud-planet-params dd.hud-planet-source {
-  grid-column: 1 / -1;
+.hud-planet-bar svg { flex-shrink: 0; }
+.hud-planet-bar:hover, .hud-planet-bar[aria-expanded="true"] { color: var(--paper); }
+
+/* Lo que no sube: el carril a trazos y el relleno apagado. Se ve también con la barra vacía. */
+.hud-planet-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border: 1px dashed rgba(230, 201, 164, 0.4);
+}
+
+.hud-planet-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--paper-faint);
+}
+
+.hud-planet-bar.is-rising .hud-planet-track {
+  border-style: solid;
+  background: rgba(230, 201, 164, 0.14);
+}
+
+.hud-planet-bar.is-rising .hud-planet-fill { background: var(--green-new); }
+
+/* La marca del siguiente umbral, al final de la barra. */
+.hud-planet-mark {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  bottom: -4px;
+  width: 3px;
+  background: var(--amber);
+}
+
+.hud-planet-mark.is-reached { background: var(--green-new); }
+
+/* El detalle parte la línea en vez de ensanchar la columna. */
+.hud-planet-detail {
+  display: flex;
+  flex-direction: column;
   width: 0;
   min-width: 100%;
   margin-bottom: 4px;
+  color: var(--paper-dim);
 }
 
-.hud-planet-source button {
+.hud-planet-detail b { color: var(--paper); }
+
+.hud-planet-detail button {
   width: 100%;
   min-height: 32px;
   padding: 3px 8px;
@@ -628,7 +675,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   cursor: pointer;
 }
 
-.hud-planet-source button:hover { background: rgba(230, 201, 164, 0.22); }
+.hud-planet-detail button:hover { background: rgba(230, 201, 164, 0.22); }
 
 .hud-people {
   display: grid;

@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { formatLeft } from '../game/clock'
-import { STAGE_NAMES, formatPlanet, timeToGoal } from '../game/terraform'
+import { STAGE_NAMES, formatPlanet, paramBar, timeToGoal } from '../game/terraform'
+import Glyph from './Glyph'
 
 /** El tanto por ciento que un umbral acorta las obras, o cero. */
 function shorterWorks(goal) {
@@ -12,22 +14,74 @@ function sourceLabel({ name, pide }) {
 }
 
 /**
- * El planeta: sus cuatro parámetros, lo que se mueven por hora (con lo que les resta) y cuánto falta para el próximo hito (el
- * primero sin conseguir). Los demás no ocupan sitio en la columna.
+ * Un parámetro: su icono y su barra hasta el siguiente umbral. Al tocar, el detalle. Lo que no sube
+ * se distingue en la barra, sin texto.
+ */
+function ParamRow({ param, metas, open, onToggle, onShowSources }) {
+  const { fill, mark } = paramBar(param, metas)
+  const rate = Number(param.por_hora)
+  const value = `${formatPlanet(param.valor)} ${param.unidad}`
+  const missing = mark == null ? 0 : Math.max(0, mark - Number(param.valor))
+  const wait = missing > 0 ? timeToGoal(missing, rate) : null
+  const detailId = `planet-param-${param.key}`
+
+  return (
+    <li>
+      <button
+        type="button"
+        className={`hud-planet-bar${rate > 0 ? ' is-rising' : ''}`}
+        aria-label={`${param.name}: ${value}${rate > 0 ? '' : ', no sube'}`}
+        aria-expanded={open}
+        aria-controls={open ? detailId : undefined}
+        onClick={onToggle}
+      >
+        <Glyph name={param.key} size={15} />
+        <span className="hud-planet-track">
+          <span className="hud-planet-fill" style={{ width: `${fill * 100}%` }} />
+          {mark != null && <span className={`hud-planet-mark${missing ? '' : ' is-reached'}`} />}
+        </span>
+      </button>
+      {open && (
+        <div id={detailId} className="hud-planet-detail">
+          <b>{param.name}</b>
+          <span>{value} · {rate < 0 ? '' : '+'}{formatPlanet(rate)}/h</span>
+          {param.resta && (
+            <span>{param.resta.name} −{formatPlanet(param.resta.por_hora)}/h</span>
+          )}
+          {missing > 0 && (
+            <span>
+              faltan {formatPlanet(missing)} {param.unidad}
+              {wait ? ` · ${wait}` : ''}
+            </span>
+          )}
+          {param.la_suben?.length > 0 && (
+            <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
+              Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/**
+ * El planeta: una barra por parámetro y el próximo hito (el primero sin conseguir). Los demás hitos
+ * no ocupan sitio en la columna.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
  * extrapolarlas entre medias.
  *
- * Lo que no sube dice debajo qué edificio lo sube, y pulsarlo llama a `onShowSources` con la
- * clave del primero.
+ * El detalle de cada parámetro dice qué edificio lo sube, y pulsarlo llama a `onShowSources` con
+ * la clave del primero. Solo hay un detalle abierto a la vez.
  *
  * Al final, la historia: los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados
  * (los primeros colonos y el Puerto), para releerlos.
  */
 export default function PlanetPanel({ planet, onShowSources }) {
+  const [openKey, setOpenKey] = useState(null)
   if (!planet) return null
-  const params = new Map(planet.parametros.map((param) => [param.key, param]))
   const cap = planet.tope_de_etapa
   const next = planet.metas.find((goal) => !goal.conseguido)
   // El primer umbral sin cruzar que deja llegar más lejos que hoy.
@@ -37,29 +91,18 @@ export default function PlanetPanel({ planet, onShowSources }) {
     <div className="hud-planet-row">
       <section className="well hud-planet" aria-label="El planeta">
         <span className="stencil">Marte</span>
-        <dl className="hud-planet-params">
+        <ul className="hud-planet-params">
           {planet.parametros.map((param) => (
-            <div key={param.key}>
-              <dt>{param.name}</dt>
-              <dd>{formatPlanet(param.valor)} {param.unidad}</dd>
-              <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
-                {Number(param.por_hora) < 0 ? '' : '+'}{formatPlanet(param.por_hora)}/h
-              </dd>
-              {param.resta && (
-                <dd className="hud-planet-loss">
-                  {param.resta.name} −{formatPlanet(param.resta.por_hora)}/h
-                </dd>
-              )}
-              {Number(param.por_hora) <= 0 && param.la_suben?.length > 0 && (
-                <dd className="hud-planet-source">
-                  <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
-                    Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
-                  </button>
-                </dd>
-              )}
-            </div>
+            <ParamRow
+              key={param.key}
+              param={param}
+              metas={planet.metas}
+              open={openKey === param.key}
+              onToggle={() => setOpenKey(openKey === param.key ? null : param.key)}
+              onShowSources={onShowSources}
+            />
           ))}
-        </dl>
+        </ul>
         {planet.tormenta && (
           <p className="hud-planet-goal">
             Tormenta de polvo: la temperatura sube a la mitad, quedan {formatLeft(planet.tormenta.segundos)}
@@ -80,19 +123,6 @@ export default function PlanetPanel({ planet, onShowSources }) {
             {next.sale_de_la_muralla && <span>Con él, las personas podrán salir de la muralla</span>}
             {next.desbloquea.length > 0 && <span>Desbloquea: {next.desbloquea.join(', ')}</span>}
             {shorterWorks(next) > 0 && <span>Las obras durarán un {shorterWorks(next)} % menos</span>}
-            {Object.entries(next.minimos).map(([key, minimum]) => {
-              const param = params.get(key)
-              const missing = Math.max(0, Number(minimum) - Number(param.valor))
-              // Lo que ya llega a su mínimo no tiene nada que contar.
-              if (!missing) return null
-              const wait = timeToGoal(missing, Number(param.por_hora))
-              return (
-                <span key={key}>
-                  faltan {formatPlanet(missing)} {param.unidad} de {param.name.toLowerCase()}
-                  {wait ? ` · ${wait}` : ''}
-                </span>
-              )
-            })}
           </p>
         )}
         {!next && planet.metas.length > 0 && (

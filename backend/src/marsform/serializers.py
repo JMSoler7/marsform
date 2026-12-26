@@ -442,6 +442,8 @@ def serialize_planet(world):
                 'key': parametro['key'],
                 'name': parametro['name'],
                 'unidad': parametro['unidad'],
+                # Con lo que empieza el planeta: de ahí arranca su barra en el panel.
+                'inicial': str(parametro['inicial']),
                 # Hacia abajo: que no se lea como alcanzado un mínimo al que todavía no se llega.
                 'valor': str(getattr(world, parametro['key']).quantize(
                     Decimal('0.0001'), rounding=ROUND_FLOOR)),
