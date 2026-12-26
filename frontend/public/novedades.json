@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "El primer cambio de Marte llega en la primera sesión, hacia la hora",
+    "texto": "El agua líquida, el primer gran cambio de Marte, ya llega en tu primera sesión, hacia la hora de juego.",
+    "pr": 360,
+    "issue": 354
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Aviso breve cuando Marte cruza un umbral mientras juegas",
     "texto": "Cuando Marte cruza un umbral mientras juegas, un aviso breve dice cuál es y qué edificios se abren.",
     "pr": 359,
