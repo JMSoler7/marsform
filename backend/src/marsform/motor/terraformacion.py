@@ -1,8 +1,8 @@
 """En qué etapa de terraformación está una celda (`docs/diseno.md` §3).
 
 0 regolito crudo, 1 explanada, 2 suelo húmedo, 3 líquenes y 4 verde con agua. No se guarda: sale de
-si la celda es tuya, del nivel de lo que tiene y de cuántas vecinas tuyas la rodean, sin pasar del
-tope que pone el planeta (`planeta.tope_de_etapa`).
+si la celda es tuya, del nivel de lo que tiene, de cuántas vecinas tuyas la rodean y de las faenas
+que lleva (ver `faena.py`), sin pasar del tope que pone el planeta (`planeta.tope_de_etapa`).
 
 Es la única regla: el mapa web y el visor 3D pintan la etapa que les manda el servidor.
 
@@ -37,7 +37,7 @@ def vecinas_propias(x, y, propias):
     )
 
 
-def etapa(x, y, nivel, propias, tope):
+def etapa(x, y, nivel, propias, tope, faenas=0):
     """La etapa de la celda (x, y), como mucho `tope`. Una que no está en `propias` es regolito."""
     if (x, y) not in propias:
         return 0
@@ -48,20 +48,25 @@ def etapa(x, y, nivel, propias, tope):
         resultado = 3
     if vecinas_propias(x, y, propias) >= 5:
         resultado += 1
+    resultado += faenas
     return min(ETAPA_VERDE, tope, resultado)
 
 
-def etapas(niveles, tope):
-    """La etapa de cada celda de la colonia. `niveles` es `{(x, y): nivel}` de las conquistadas."""
-    return {(x, y): etapa(x, y, nivel, niveles, tope) for (x, y), nivel in niveles.items()}
+def etapas(niveles, tope, faenas=None):
+    """La etapa de cada celda de la colonia. `niveles` es `{(x, y): nivel}` de las conquistadas y
+    `faenas`, `{(x, y): cuántas}` lleva cada una."""
+    faenas = faenas or {}
+    return {
+        (x, y): etapa(x, y, nivel, niveles, tope, faenas.get((x, y), 0))
+        for (x, y), nivel in niveles.items()}
 
 
-def verdes(niveles, tope):
+def verdes(niveles, tope, faenas=None):
     """Las celdas de la colonia en etapa verde."""
     if tope < ETAPA_VERDE:
         return frozenset()
     return frozenset(
-        celda for celda, valor in etapas(niveles, tope).items() if valor == ETAPA_VERDE)
+        celda for celda, valor in etapas(niveles, tope, faenas).items() if valor == ETAPA_VERDE)
 
 
 def rendimiento(parcela, verdes):

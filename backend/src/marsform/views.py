@@ -25,7 +25,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, expedicion, niebla, obra, parte, planeta, poblacion,
+from .motor import (apertura, construccion, expedicion, faena, niebla, obra, parte, planeta, poblacion,
                     reparto, reservas, talleres, toma)
 from . import brigade
 from .serializers import (
@@ -67,6 +67,11 @@ GARAGE_NEEDS_HOST = ('Una cochera es parte de un taller: tiene que tocar uno. Po
                      'pegada al taller cuyas máquinas quieras doblar.')
 GARAGE_NOT_TOUCHING = 'Esa casilla no toca ese taller'
 NOT_A_GARAGE = 'Eso no es una cochera'
+FAENA_REFUSED = {
+    faena.SIN_TOMAR: 'No tienes esa parcela',
+    faena.AL_MAXIMO: 'Esta tierra ya está trabajada del todo',
+    faena.DESCANSANDO: 'La cuadrilla de faena está descansando',
+}
 NOT_A_WORKSHOP = 'Eso no es un taller'
 GARAGE_LEAVES_HOST = ('Una cochera no se separa de su taller. Muévela a otra casilla pegada a él, o '
                       'muda el taller y se irá con él.')
@@ -2512,6 +2517,35 @@ def upgrade_parcel(request):
         'parcel': parcel_data,
         'collected': str(collected),
         'collected_resource': parcel.blueprint.produces,
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def work_parcel(request):
+    """Trabajar la tierra de una celda conquistada. Ver `motor.faena`."""
+    x, y = _coords(request)
+
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+    world = Planeta.de(player)
+    order = faena.trabajar(
+        x, y, niveles=player.niveles(), faenas=player.faenas(),
+        lista_en=world.faena_lista_en, now=now)
+    if isinstance(order, faena.Rechazo):
+        status = 404 if order.motivo == faena.SIN_TOMAR else 400
+        return Response({'error': FAENA_REFUSED[order.motivo]}, status=status)
+
+    parcel = _get_owned_parcel(player, x, y)
+    parcel.faenas = order.faenas
+    parcel.save(update_fields=['faenas'])
+    world.faena_lista_en = order.lista_en
+    world.save(update_fields=['faena_lista_en'])
+
+    return Response({
+        'player': serialize_player(player),
+        'parcel': serialize_parcel(parcel, player, colony=player.active_parcels()),
     })
 
 

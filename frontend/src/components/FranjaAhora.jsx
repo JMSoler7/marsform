@@ -11,6 +11,7 @@ export function textOf(option) {
     case 'subir': return ['Subir de nivel', `${option.nombre}${more}`]
     case 'conquistar': return ['Conquistar', cells]
     case 'reconocer': return ['Reconocer', cells]
+    case 'faena': return ['Trabajar la tierra', cells]
     case 'almacen': return [
       'Almacén lleno', option.reservas.map((name) => name.toLowerCase()).join(', '),
     ]
@@ -21,7 +22,7 @@ export function textOf(option) {
 /** El verbo corto de la franja. */
 const SHORT_VERBS = {
   construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
-  almacen: 'Lleno',
+  faena: 'Trabajar', almacen: 'Lleno',
 }
 
 /** Lo que puede estar en marcha. */

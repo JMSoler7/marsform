@@ -27,7 +27,7 @@ export default function ParcelPanel({
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
-  onAttach, onScout, onSendExpedition,
+  onAttach, onScout, onSendExpedition, onWork,
 }) {
   useTicker(500)
 
@@ -138,6 +138,13 @@ export default function ParcelPanel({
         </>
       )}
 
+      {isMine && (
+        <LandWork
+          player={player} land={player.faena?.celdas?.[cellKey(selected.x, selected.y)]}
+          busy={busy} onWork={onWork}
+        />
+      )}
+
       {hasBuilding && parcel.battery && (
         <BatteryPanel
           parcel={parcel} busy={busy} aiming={aiming}
@@ -155,6 +162,34 @@ export default function ParcelPanel({
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * **La faena**: el paso que admite la tierra de esta celda. Lo que se puede y cuándo lo dice el
+ * servidor (`player.faena`, ver `motor.faena`); aquí solo corre la cuenta atrás.
+ */
+function LandWork({ player, land, busy, onWork }) {
+  if (!land) return null
+  const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
+  const left = Math.max(0, (player.faena.segundos ?? 0) - since)
+
+  return (
+    <>
+      {land.paso && (
+        <button
+          type="button"
+          className={`btn btn-block${left > 0 ? '' : ' btn-go'}`}
+          disabled={busy || left > 0}
+          onClick={onWork}
+        >
+          <Glyph name="sprout" size={13} />
+          {land.paso}
+          {left > 0 && <span>{formatLeft(left)}</span>}
+        </button>
+      )}
+      {land.pendiente && <p className="card-sub">Espera al clima</p>}
     </>
   )
 }
