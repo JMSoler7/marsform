@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Pantalla principal: fuera el nivel y la fila suelta de la gente",
+    "texto": "La pantalla principal queda más limpia: sin nivel ni rótulos arriba, la gente junto al próximo hito y el botón de centrar solo cuando pierdes de vista el Núcleo.",
+    "pr": 339,
+    "issue": 336
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "«Ahora»: señalar la subida del Trípode mientras no tenga la tercera plaza",
     "texto": "Mientras tu Trípode no tenga la tercera plaza, «Ahora» te propone subirlo en cuanto puedas pagarlo y mantenerlo.",
     "pr": 335,
