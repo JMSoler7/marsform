@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Limpiar el marco del mapa: menos botones, franja sin contadores y arriba una fila en móvil",
+    "texto": "La pantalla del mapa está más despejada, sobre todo en el móvil: menos botones, sin cifras en la barra de abajo y lo que tienes en marcha se reconoce por su icono.",
+    "pr": 251,
+    "issue": 249
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Una sola ventana al volver, y la Ayuda como índice",
     "texto": "Al volver ves una sola ventana, con el parte de tu colonia y las novedades plegadas debajo, y la Ayuda es ahora un índice corto de cuatro secciones.",
     "pr": 246,
