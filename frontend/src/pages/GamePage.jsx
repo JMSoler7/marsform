@@ -61,12 +61,10 @@ export default function GamePage() {
   const [section, setSection] = useState(SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
   const narrow = useNarrow()
-  // La consola empieza plegada: se abre con su asa, con «Construir» o al pulsar un solar propio.
+  // La consola empieza plegada: se abre con el ☰, con «Construir» o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
   // En estrecho la columna de situación es una hoja baja, que empieza plegada por lo mismo.
   const [situationOpen, setSituationOpen] = useState(false)
-  // El hueco de la hoja subida donde el mapa pinta sus mandos. Ver `MapCanvas`.
-  const [mapSlot, setMapSlot] = useState(null)
   /*
    * **La ficha que se queda en la mano.**
    *
@@ -1017,16 +1015,23 @@ export default function GamePage() {
   /** En estrecho el catálogo es una hoja inferior. Ver `SidePanel`. */
   const sheet = narrow && isBuildSection(section)
 
+  /*
+   * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
+   * sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la consola. ▦ y ☰ van con ella.
+   */
+  const showColumn = !narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
+    && !popup && !dockOpen)
+
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
   return (
     <div
       className="game-shell"
-      // --dock-w es lo que la consola le quita al mapa. Al colapsar baja a lo que mide el
-      // asa, y los controles del mapa se recolocan solos sin saber nada de la consola.
+      // --dock-w es lo que la consola le quita al mapa. Plegada no quita nada, y los controles del
+      // mapa se recolocan solos sin saber nada de la consola.
       style={{
         // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
-        '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '380px',
+        '--dock-w': dockOpen && !narrow ? 'var(--dock-panel)' : '0px',
       }}
     >
       <MapCanvas
@@ -1058,7 +1063,9 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
-        controlsSlot={mapSlot}
+        mandos={showColumn}
+        consoleOpen={dockOpen}
+        onConsole={() => setDockOpen((open) => !open)}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
         // una flecha en la pantalla porque lo que hay que aprender a mirar es el mapa.
         hint={hint}
@@ -1168,10 +1175,7 @@ export default function GamePage() {
             spotlight={spotlight}
             onSpotlight={setSpotlight}
           />
-          {/* En estrecho la columna es una hoja baja. Se quita cuando otra cosa necesita ese sitio:
-              el tutorial, la cola de marcadas, el barrido, la ficha y la consola. */}
-          {(!narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
-            && !popup && !dockOpen)) && (
+          {showColumn && (
             <SituationColumn
               player={player}
               narrow={narrow}
@@ -1182,11 +1186,6 @@ export default function GamePage() {
               onPlanetWork={(parametro) => runAction(
                 () => api.post('/marsform/planeta/obra/', { parametro }), origin)}
               onGo={handleGoNow}
-              onCatalogue={() => {
-                setSection(SECTIONS.BUILD)
-                setDockOpen(true)
-              }}
-              mapSlot={setMapSlot}
             />
           )}
         </div>

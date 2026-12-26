@@ -90,14 +90,13 @@ function Handle({ open, full, onToggle }) {
  * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
  *
  * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora». Subida (`open`) añade
- * el planeta, la gente, las reservas, los mandos del mapa que `MapCanvas` pinta en `mapSlot` y el
- * botón del catálogo (`onCatalogue`). La hoja publica su alto en `--hoja-h`, que es lo que sube el
- * botón de centrar.
+ * el planeta, la gente, las reservas y, con un almacén lleno, su atajo. La hoja publica su alto en
+ * `--hoja-h`, que es lo que sube los mandos del mapa (ver `MapCanvas`).
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
 export default function SituationColumn({
-  player, narrow = false, open = false, onToggle, onShowSources, onGo, onCatalogue, mapSlot,
+  player, narrow = false, open = false, onToggle, onShowSources, onGo,
   busy, onPlanetWork,
 }) {
   const reserves = player?.reservas ?? []
@@ -155,9 +154,9 @@ export default function SituationColumn({
           {open && (
             <div className="situation-body">
               {body}
-              <div className="hoja-mandos">
-                {/* El atajo a la nave de acopio, que plegada no sale. */}
-                {storage && (
+              {/* El atajo a la nave de acopio, que plegada no sale. */}
+              {storage && (
+                <div className="hoja-mandos">
                   <button
                     type="button"
                     className="franja-item hoja-almacen"
@@ -167,18 +166,8 @@ export default function SituationColumn({
                   >
                     <Glyph name="warn" size={18} />
                   </button>
-                )}
-                <div ref={mapSlot} className="hoja-mapa" />
-                <button
-                  type="button"
-                  className="map-btn hoja-catalogo"
-                  onClick={onCatalogue}
-                  title="Catálogo"
-                  aria-label="Catálogo"
-                >
-                  <Glyph name="menu" size={20} />
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           )}
         </>

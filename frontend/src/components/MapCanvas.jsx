@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 // Volvió con el color del marco de objetivo: se fue el día que se quitaron los postes de
 // dificultad, y hace falta otra vez porque el color se mide contra el parque de ahora mismo.
 import {
@@ -138,9 +137,10 @@ export default function MapCanvas({
   heat = false, onHeatOff,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
-  // En estrecho, el hueco de la hoja de situación donde va «el sector». Sin él (la hoja plegada o
-  // quitada) no sale: sobre el mapa solo queda el de centrar, si hace falta.
-  controlsSlot = null,
+  // ▦ y ☰. En estrecho se quitan cuando otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
+  mandos = true,
+  consoleOpen = false,
+  onConsole,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
   // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
@@ -1885,19 +1885,6 @@ export default function MapCanvas({
     c.zoomTarget = 1
   }
 
-  // El sector: en ancho, con los mandos del mapa; en estrecho, en la hoja de situación.
-  // Es un mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo orden que «¿dónde estoy?».
-  const sector = (
-    <button
-      type="button"
-      className="map-btn"
-      onClick={() => onWorld?.()}
-      title="El sector entero, en pequeño"
-    >
-      ▦
-    </button>
-  )
-
   return (
     <div ref={containerRef} className="map-shell">
       {relocating && (
@@ -1949,7 +1936,6 @@ export default function MapCanvas({
             </span>
           </button>
         )}
-        {narrow ? controlsSlot && createPortal(sector, controlsSlot) : sector}
         {lost && (
           <button
             type="button"
@@ -1960,6 +1946,30 @@ export default function MapCanvas({
           >
             ⌖
           </button>
+        )}
+        {mandos && (
+          <>
+            {/* El sector entero. Es un mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo
+                orden que «¿dónde estoy?». */}
+            <button
+              type="button"
+              className="map-btn"
+              onClick={() => onWorld?.()}
+              title="El sector entero, en pequeño"
+            >
+              ▦
+            </button>
+            {/* La única entrada a la consola, en la esquina. */}
+            <button
+              type="button"
+              className="map-btn"
+              onClick={onConsole}
+              aria-label="Consola"
+              aria-expanded={consoleOpen}
+            >
+              <Glyph name="menu" size={20} />
+            </button>
+          </>
         )}
       </div>
     </div>

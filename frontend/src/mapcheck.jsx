@@ -1063,7 +1063,6 @@ function Harness() {
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
   const narrow = useNarrow()
   const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
-  const [mapSlot, setMapSlot] = React.useState(null)
   // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
   // La ventana pide `/marsform/overview/`: sin servidor sale con su aviso de error.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
@@ -1179,6 +1178,9 @@ function Harness() {
 
   const sheet = narrow && isBuildSection(section)
 
+  // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
+  const showColumn = !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
+
   const goNow = (option) => {
     if (option.x != null) setSelected({ x: option.x, y: option.y })
     if (option.tipo === 'construir') setDockOpen(true)
@@ -1187,7 +1189,7 @@ function Harness() {
   return (
     <div
       className="game-shell"
-      style={{ '--dock-w': !dockOpen ? '48px' : narrow ? '0px' : '380px' }}
+      style={{ '--dock-w': dockOpen && !narrow ? 'var(--dock-panel)' : '0px' }}
     >
       <MapCanvas
         parcels={world}
@@ -1208,7 +1210,9 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
-        controlsSlot={mapSlot}
+        mandos={showColumn}
+        consoleOpen={dockOpen}
+        onConsole={() => setDockOpen((open) => !open)}
         onDropBuild={() => {}}
         onRelocate={(from, to) => {
           /*
@@ -1290,7 +1294,7 @@ function Harness() {
             spotlight={spot}
             onSpotlight={setSpot}
           />
-          {(!narrow || (marked.length === 0 && !lesson && !popup && !dockOpen)) && (
+          {showColumn && (
             <SituationColumn
               player={shown}
               narrow={narrow}
@@ -1303,11 +1307,6 @@ function Harness() {
                 if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
               }}
               onGo={goNow}
-              onCatalogue={() => {
-                setSection(SECTIONS.BUILD)
-                setDockOpen(true)
-              }}
-              mapSlot={setMapSlot}
             />
           )}
         </div>
