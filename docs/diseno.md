@@ -415,7 +415,10 @@ han reconocido no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay 
 Una celda se reconoce de dos maneras, y las dos llevan al mismo sitio:
 
 - **Desde la consola**: mandas un **explorador**. Cerca de la muralla tarda minutos, y más
-  lejos, más (sección 9); ocupa una máquina mientras tanto.
+  lejos, más (sección 9). **No ocupa ninguna máquina** (cambiado el 26/12/2026): explorar y
+  conquistar van en paralelo. El explorador es una **sonda de la colonia**, con sus propias
+  plazas (1 o 2 exploraciones a la vez al empezar, ampliables más adelante), para que
+  reconocer siga siendo una decisión y no algo gratis e infinito.
 - **A pie** (sección 14): vas tú con el autómata y la reconoces en unos minutos, viendo lo que
   hay.
 
