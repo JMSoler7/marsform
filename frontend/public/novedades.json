@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Bug: el mensaje sin cuadrilla sale con {trades} y {each} sin rellenar",
+    "texto": "Cuando no te quedan cuadrillas libres para construir, el aviso ahora se entiende en vez de salir con palabras sin rellenar.",
+    "pr": 331,
+    "issue": 323
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Quitar la faena (regar y sembrar)",
     "texto": "Ya no hay que regar ni sembrar: la tierra que conquistas se va volviendo verde sola, desde la muralla hacia fuera, cuando el clima lo permite.",
     "pr": 330,
