@@ -16,6 +16,13 @@ function sourceLabel({ name, pide }) {
   return pide ? `${name} (pide ${pide.toLowerCase()})` : name
 }
 
+/** Si el planeta no se ha movido: ningún hito, y ningún parámetro que suba o tenga avance. */
+function isStill({ parametros, metas }) {
+  return metas.length > 0 && !metas.some((goal) => goal.conseguido) && parametros.every(
+    (param) => !(Number(param.por_hora) > 0) && paramBar(param, metas).fill === 0,
+  )
+}
+
 /**
  * Un parámetro: su icono y su barra hasta el siguiente umbral. Al tocar, el detalle. Lo que no sube
  * se distingue en la barra, sin texto. La marca va en ámbar si es del próximo hito (`next`), el que
@@ -115,17 +122,28 @@ function ParamRow({
  *
  * La historia son los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados (los
  * primeros colonos y el Puerto), para releerlos.
+ *
+ * Mientras nada sube ni ha avanzado y no hay ningún hito (`isStill`), las barras van plegadas: tocar
+ * la cabecera las despliega, con el detalle del hito, y volver a tocarla las pliega.
  */
 export default function PlanetPanel({
   planet, player, busy, onShowSources, onPlanetWork, people,
 }) {
   const [openKey, setOpenKey] = useState(null)
+  const [unfolded, setUnfolded] = useState(false)
   if (!planet) return null
+  const still = isStill(planet)
   const cap = planet.tope_de_etapa
   const next = planet.metas.find((goal) => !goal.conseguido)
   // El primer umbral sin cruzar que deja llegar más lejos que hoy.
   const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
   const toggle = (key) => setOpenKey(openKey === key ? null : key)
+  // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
+  const toggleHead = () => {
+    if (!still) return toggle('head')
+    setUnfolded(!unfolded)
+    setOpenKey(unfolded ? null : 'head')
+  }
   const done = !next && planet.metas.length > 0
   const wallet = walletOf(player)
 
@@ -137,8 +155,8 @@ export default function PlanetPanel({
             type="button"
             className="hud-planet-head"
             aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
-            aria-expanded={openKey === 'head'}
-            onClick={() => toggle('head')}
+            aria-expanded={still ? unfolded : openKey === 'head'}
+            onClick={toggleHead}
           >
             {next && (
               <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
@@ -181,23 +199,25 @@ export default function PlanetPanel({
           )}
           {people}
         </div>
-        <ul className="hud-planet-params">
-          {planet.parametros.map((param) => (
-            <ParamRow
-              key={param.key}
-              param={param}
-              metas={planet.metas}
-              next={next}
-              storm={param.key === 'temperatura' ? planet.tormenta : null}
-              open={openKey === param.key}
-              onToggle={() => toggle(param.key)}
-              onShowSources={onShowSources}
-              wallet={wallet}
-              busy={busy}
-              onPlanetWork={onPlanetWork}
-            />
-          ))}
-        </ul>
+        {(!still || unfolded) && (
+          <ul className="hud-planet-params">
+            {planet.parametros.map((param) => (
+              <ParamRow
+                key={param.key}
+                param={param}
+                metas={planet.metas}
+                next={next}
+                storm={param.key === 'temperatura' ? planet.tormenta : null}
+                open={openKey === param.key}
+                onToggle={() => toggle(param.key)}
+                onShowSources={onShowSources}
+                wallet={wallet}
+                busy={busy}
+                onPlanetWork={onPlanetWork}
+              />
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   )
