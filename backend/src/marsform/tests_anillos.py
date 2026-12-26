@@ -51,8 +51,6 @@ class SegundoAnilloTests(TestCase):
             return self.orden('parcels/build/', blueprint=opcion['plano'], **celda)
         if opcion['tipo'] == 'subir':
             return self.orden('parcels/upgrade/', **celda)
-        if opcion['tipo'] == 'faena':
-            return self.orden('parcels/faena/', **celda)
         return self.orden('parcels/scout/', **celda)
 
     def siguiente(self, *tipos):
@@ -108,11 +106,8 @@ class SegundoAnilloTests(TestCase):
         self.assertGreater(obra['eta'], 0)
         self.assertLess(obra['eta'], 120)
         # Mientras tanto, con las plazas ocupadas, no hay otra celda que abrir ni que reconocer:
-        # solo obra de construcción, cada vez que la cuadrilla se libera, y la tierra ya tomada.
+        # solo obra de construcción, cada vez que la cuadrilla se libera.
         self.hacerlo_todo('conquistar', 'construir', 'subir', 'reconocer')
-        # Con todo lo demás ocupado queda la faena (#221), y al darla la cuadrilla descansa.
-        self.assertEqual([una['tipo'] for una in self.que()['opciones']], ['faena'])
-        self.hacerlo_todo('faena')
         self.assertEqual(self.que()['opciones'], [])
         abierta_en, ofrecido = self.ahora, set()
         for _ in range(10):

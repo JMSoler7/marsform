@@ -14,7 +14,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, faena, niebla, obra, obras_de_planeta, planeta, planos, poblacion, reparto, reservas,
+    ahora, construccion, expedicion, niebla, obra, obras_de_planeta, planeta, planos, poblacion, reparto, reservas,
     terraformacion, toma)
 
 
@@ -580,30 +580,11 @@ def serialize_stages(player):
     """La etapa de cada celda de la colonia y la del Núcleo, por `"x,y"`. El mapa solo las pinta."""
     tope = player.tope_de_etapa()
     levels = player.niveles()
-    stages = terraformacion.etapas(levels, tope, player.faenas())
+    stages = terraformacion.etapas(levels, tope, player.madurado())
     origin = tuple(settings.GAME_ORIGIN)
     if toma.toca_colonia(*origin, levels):
         stages[origin] = min(terraformacion.ETAPA_DEL_NUCLEO, tope)
     return {f'{x},{y}': stage for (x, y), stage in stages.items()}
-
-
-def serialize_work_of_land(player, world, now=None):
-    """La faena: los segundos de descanso que le quedan a la cuadrilla y, por `"x,y"`, el paso que
-    admite cada celda y si tiene algo trabajado que el clima todavía no deja ver. Ver `motor.faena`."""
-    levels = player.niveles()
-    done = player.faenas()
-    cap = planeta.tope_de_etapa(world)
-    cells = {}
-    for (x, y), level in levels.items():
-        step = faena.paso(x, y, levels, done)
-        waiting = faena.suelo(x, y, levels, done) > terraformacion.etapa(
-            x, y, level, levels, cap, done.get((x, y), 0))
-        if step or waiting:
-            cells[f'{x},{y}'] = {'paso': step, 'pendiente': waiting}
-    return {
-        'segundos': faena.espera(world.faena_lista_en, now or timezone.now()),
-        'celdas': cells,
-    }
 
 
 def serialize_food(player, parcels):
@@ -617,7 +598,7 @@ def serialize_food(player, parcels):
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             verde += poblacion.comida_producida(
-                player.niveles(), player.tope_de_etapa(), player.faenas())
+                player.niveles(), player.tope_de_etapa(), player.madurado())
     return {
         'produccion': verde + poblacion.comida_de_huertos(orchards, player.colonos),
         'consumo': player.colonos,
@@ -717,7 +698,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         'planeta': serialize_planet(world),
         'expedicion': serialize_expedition(player),
         'etapas': serialize_stages(player),
-        'faena': serialize_work_of_land(player, world),
         'reservas': reserves,
         'comida': food,
         'poblacion': serialize_population(player, everywhere, food),
@@ -797,7 +777,6 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         reconocidas=player.reconocidas() if player.con_niebla else None,
         explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
         llenas=[one['name'] for one in reserves if one['llena']],
-        faena_lista_en=world.faena_lista_en,
     )
 
     def defence(x, y):

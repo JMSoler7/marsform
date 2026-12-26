@@ -2,31 +2,28 @@
 decidir»).
 
 No hay reglas propias: cada opción se pregunta a la misma función que valida la orden
-(`construccion`, `apertura`, `niebla`, `faena`), y solo sale si la orden se aceptaría en este momento.
+(`construccion`, `apertura`, `niebla`), y solo sale si la orden se aceptaría en este momento.
 
 ### Qué tienen que tener los objetos
 
 * **La colonia:** ver `Colonia`.
-* **La parcela:** lo que piden `construccion.py` y `talleres.py`, y además `stored` y `faenas`.
+* **La parcela:** lo que piden `construccion.py` y `talleres.py`, y además `stored`.
 * **El plano:** lo que pide `construccion.py`, y además `footprint` y `sube_techo`.
 * **La máquina:** lo que pide `apertura.py`.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import (apertura, construccion, economia, faena, niebla, planeta, talleres,
-               terraformacion)
+from . import apertura, construccion, economia, niebla, planeta, talleres
 
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
 CONQUISTAR = 'conquistar'
 RECONOCER = 'reconocer'
 ALMACEN = 'almacen'
-FAENA = 'faena'
 
 # Con un sobrante de este caudal de tantas veces lo que da un productor de nivel 1, no se recomienda
 # ni levantar ni subir otro. Solo cambia lo que se señala: la orden se sigue aceptando.
@@ -62,8 +59,6 @@ class Colonia:
     explorando: set = field(default_factory=set)
     # Los nombres de las reservas que están en el techo.
     llenas: list = field(default_factory=list)
-    # Cuándo vuelve a estar libre la cuadrilla de faena (`None` si no ha salido).
-    faena_lista_en: datetime = None
 
     def celdas(self):
         return {(p.x, p.y) for p in self.parcelas}
@@ -227,25 +222,6 @@ def almacen(colonia, planos):
     )
 
 
-def trabajar(colonia, *, now):
-    """Las celdas en las que hoy se acepta una faena. Señala antes una en la que se vea ya."""
-    niveles = {(p.x, p.y): p.level for p in colonia.parcelas}
-    faenas = {(p.x, p.y): p.faenas for p in colonia.parcelas}
-    tope = 1 if colonia.estado is None else planeta.tope_de_etapa(colonia.estado)
-    posibles = []
-    for x, y in niveles:
-        orden = faena.trabajar(
-            x, y, niveles=niveles, faenas=faenas, lista_en=colonia.faena_lista_en, now=now)
-        if isinstance(orden, faena.Faena):
-            llega = terraformacion.etapa(x, y, niveles[(x, y)], niveles, tope, orden.faenas)
-            ahora_ = terraformacion.etapa(x, y, niveles[(x, y)], niveles, tope, faenas[(x, y)])
-            posibles.append((llega == ahora_, terrain.cell_ring(x, y), x, y))
-    if not posibles:
-        return None
-    *_, x, y = min(posibles)
-    return Opcion(FAENA, x, y, cuantas=len(posibles))
-
-
 def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now, ajustes):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
 
@@ -258,7 +234,6 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now
         conquistar(
             colonia, en_niebla=en_niebla, defensa_en=defensa_en, now=now, ajustes=ajustes),
         reconocer(colonia, now=now, ajustes=ajustes),
-        trabajar(colonia, now=now),
         almacen(colonia, planos),
     )
     return [una for una in posibles if una is not None]

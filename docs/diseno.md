@@ -147,6 +147,10 @@ primeras plantas → verde. Una celda avanza de etapa según lo que tiene alrede
 parámetros del planeta, no sólo por lo que construyes en ella. El mapa entero va cambiando de
 color con los días, y al abrir el juego se nota cuánto has hecho.
 
+**El suelo madura solo** (decisión #320, 26/12/2026): no hay orden de trabajar la tierra. Las
+celdas conquistadas suben de etapa por sí mismas, poco a poco y empezando por la muralla, hasta
+donde deje el clima.
+
 ---
 
 ## 4. Para qué sirve el terreno
@@ -277,6 +281,8 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 - **Lo largo es poco y es grande**: un hito del planeta, una celda lejana, una nave de colonos.
   Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
 - **La terraformación sigue siendo lenta**, pero se ve moverse mientras juegas.
+- **No hay toques de relleno** (decisión #320): la faena (un toque cada 30 minutos) se quitó. No
+  se entendía y muchas veces no cambiaba nada a la vista. Lo que daba pasa solo (§3).
 
 ### Las reglas del ritmo
 
@@ -539,7 +545,8 @@ momento la partida deja de tener interés.
   - El **segundo Trípode** pide demasiado hielo para lo pronto que se necesita.
   - Cada vez que se despeja niebla sale la ventana de «mientras no estabas», aunque estés
     jugando. Esa ventana es solo para cuando vuelves de verdad.
-  - **No se entiende la mecánica de regar** (la faena: regar y sembrar).
+  - **No se entiende la mecánica de regar** (la faena: regar y sembrar). Resuelto en la #320:
+    **quitada**.
 
 ## 17. La interfaz: menos es más
 

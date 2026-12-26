@@ -57,8 +57,6 @@ class SinDecisionesTests(SimpleTestCase):
         partida = simulador.Partida(semilla=1, radio=2)
         taller = partida.maquinas[0].parcela
         coste = taller.blueprint.cost_at(1)['money']
-        # Sin tierra por trabajar, que sería otra decisión.
-        taller.faenas = 3
         # Con caudal de sobra, para que lo único que falte sea el dinero.
         sobrado = dict.fromkeys(partida.margen(), Decimal('100'))
         partida._margen = sobrado
@@ -125,8 +123,6 @@ class SesionesTests(SimpleTestCase):
         partida = simulador.Partida(semilla=1, radio=2, cada=8)
         taller = partida.maquinas[0].parcela
         taller.level = taller.blueprint.max_level
-        # Ni tierra por trabajar.
-        taller.faenas = 3
         partida._cambio()
 
         resultado = partida.jugar()
@@ -547,15 +543,14 @@ class RitmoTests(SimpleTestCase):
 
         partida.esperas['util'] = [espera(0, 60), espera(600, 120), espera(3000, 7200),
                                    espera(4 * 3600, 30)]
-        partida.decisiones = [(0, False), (10, True), (3700, False)]
+        partida.decisiones = [0, 3700]
 
         cifras = ritmo.medir(partida)
 
         self.assertEqual(cifras['primera hora']['util'], {'mediana': 120, 'maxima': 7200})
         self.assertEqual(cifras['horas 1–5']['util'], {'mediana': 30, 'maxima': 30})
         self.assertEqual(cifras['horas 5–24']['util'], {'mediana': 0, 'maxima': 0})
-        self.assertEqual(cifras['primera hora']['decisiones_por_hora'], 2)
-        self.assertEqual(cifras['primera hora']['sin_faena_por_hora'], 1)
+        self.assertEqual(cifras['primera hora']['decisiones_por_hora'], 1)
 
     def test_larga_es_mas_de_dos_minutos_la_primera_hora_y_de_diez_despues(self):
         self.assertFalse(ritmo.Espera(0, 120, None, []).larga)

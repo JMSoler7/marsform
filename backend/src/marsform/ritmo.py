@@ -2,17 +2,16 @@
 
 Es el jugador conectado del simulador, con las mismas decisiones en el mismo orden, pero que actúa
 **en cuanto puede**: el reloj no da pasos de más de `PASO` segundos y para justo cuando se junta el
-dinero o descansa la faena. Las cifras y lo que significan, en `docs/ritmo.md`; se vuelven a sacar
+dinero. Las cifras y lo que significan, en `docs/ritmo.md`; se vuelven a sacar
 con `manage.py simular --ritmo`.
 
-### Tres lecturas de «esperar»
+### Dos lecturas de «esperar»
 
 * `pulsar`: no hay **nada que pulsar**. Es la medida de siempre del simulador
   (`Partida.espera_de_decision`): vale cualquier obra que las reglas dejen empezar, aunque sea
   una placa solar que sobra.
 * `util`: el jugador simulado **no hace nada**: no hay nada que le sirva a la colonia. Es el rato
   entre una decisión suya y la siguiente.
-* `sin_faena`: lo mismo sin contar la faena, que es un toque cada media hora.
 
 Cada espera es un rato seguido y cuenta en el tramo en el que **empieza**, entera.
 """
@@ -24,7 +23,7 @@ from statistics import median
 from django.conf import settings
 
 from . import catalogo, simulador, terrain
-from .motor import construccion, faena, niebla, obra
+from .motor import construccion, niebla, obra
 
 #: El paso más largo del reloj, en segundos. Acota lo tarde que se ve una plaza que queda libre.
 PASO = 30
@@ -36,7 +35,6 @@ HORAS_MAXIMAS = 168
 LECTURAS = {
     'pulsar': 'Nada que pulsar',
     'util': 'Nada útil que hacer',
-    'sin_faena': 'Nada útil, sin contar la faena',
 }
 
 #: Los tramos por horas de partida: `(nombre, desde, hasta)`. El de 0 a 5 h es el del objetivo.
@@ -59,7 +57,6 @@ class Foto:
     plazas_libres: int
     plazas: int
     reconocidas_libres: int   # celdas de la frontera reconocidas y sin obra
-    faena: int        # segundos de descanso, o None si no queda tierra
     monedas: int
 
 
@@ -87,20 +84,17 @@ class PartidaRitmo(simulador.Partida):
             fila['key']: fila['name']
             for fila in catalogo.leer_json(catalogo.DIRECTORIO / catalogo.EDIFICIOS)}
         self.esperas = {lectura: [] for lectura in LECTURAS}
-        # Cuándo se ha decidido algo, y si era una faena: `(segundos, es_faena)`.
+        # Cuándo se ha decidido algo, en segundos.
         self.decisiones = []
 
     def _actuar(self):
-        """Todo lo que la política quiera hacer ahora. Devuelve `(decisiones, faenas)`."""
+        """Todo lo que la política quiera hacer ahora. Devuelve cuántas decisiones han sido."""
         compras = self.comprar()
         frentes = len(self.frentes)
         self.abrir_obras()
         salidas = self.resultado.exploraciones
         self.explorar()
-        lista_en = self.planeta.faena_lista_en
-        self.trabajar()
-        return (compras + len(self.frentes) - frentes + self.resultado.exploraciones - salidas,
-                int(self.planeta.faena_lista_en != lista_en))
+        return compras + len(self.frentes) - frentes + self.resultado.exploraciones - salidas
 
     def _foto(self):
         return Foto(
@@ -117,7 +111,6 @@ class PartidaRitmo(simulador.Partida):
                 1 for c in self.frontera
                 if not niebla.en_la_niebla(*c, reconocidas=self.reconocidas, ajustes=settings)
                 and c not in {(f.obra.x, f.obra.y) for f in self.frentes}),
-            faena=self._espera_de_faena(),
             monedas=int(self.cartera.money),
         )
 
@@ -129,7 +122,6 @@ class PartidaRitmo(simulador.Partida):
         plazas = sum(m.slots - m.busy_count for m in self.maquinas)
         umbrales = len(self.resultado.umbrales)
         colonos = self.colonos
-        descansaba = faena.espera(self.planeta.faena_lista_en, self.now)
 
         self.avanzar(segundos)
 
@@ -148,8 +140,6 @@ class PartidaRitmo(simulador.Partida):
             pasado.append(('planeta', 'se cruza un umbral'))
         if self.colonos > colonos:
             pasado.append(('colonos', 'llegan colonos'))
-        if descansaba and not faena.espera(self.planeta.faena_lista_en, self.now):
-            pasado.append(('faena', 'descansa la faena'))
         return pasado
 
     def jugar_ritmo(self):
@@ -169,22 +159,18 @@ class PartidaRitmo(simulador.Partida):
         while self._sigue() and not self._basta():
             if self.espera_de_decision() == 0:
                 cerrar('pulsar')
-            decisiones, faenas = self._actuar()
+            decisiones = self._actuar()
             ahora = self._segundos()
-            if decisiones or faenas:
-                self.decisiones += [(ahora, False)] * decisiones + [(ahora, True)] * faenas
-                cerrar('util')
             if decisiones:
-                cerrar('sin_faena')
-            foto = self._foto()
-            for lectura in ('util', 'sin_faena'):
-                abiertas.setdefault(lectura, (ahora, foto))
+                self.decisiones += [ahora] * decisiones
+                cerrar('util')
+            abiertas.setdefault('util', (ahora, self._foto()))
             espera = self.espera_de_decision()
             if espera != 0:
-                abiertas.setdefault('pulsar', (ahora, foto))
+                abiertas.setdefault('pulsar', (ahora, self._foto()))
 
             siguiente = self.paso()
-            esperas = [s for s in (siguiente, espera, self._espera_de_faena()) if s]
+            esperas = [s for s in (siguiente, espera) if s]
             if not esperas:
                 break
             pasado = self._avanzar_apuntando(min(PASO, *esperas))
@@ -227,12 +213,10 @@ def medir(partida):
     cifras = {}
     for nombre, desde, hasta in tramos(partida):
         horas = (hasta - desde) / 3600
-        dentro = [d for d in partida.decisiones if desde <= d[0] < hasta]
+        dentro = [d for d in partida.decisiones if desde <= d < hasta]
         fila = {
             'horas': horas,
             'decisiones_por_hora': len(dentro) / horas if horas else None,
-            'sin_faena_por_hora': (
-                sum(1 for _, es_faena in dentro if not es_faena) / horas if horas else None),
         }
         for lectura, esperas in partida.esperas.items():
             duraciones = [e.duracion for e in esperas if desde <= e.inicio < hasta]
@@ -261,8 +245,7 @@ def causas(partida, lectura):
                 ('cuadrilla', not foto.cuadrilla_libre),
                 ('plazas', foto.plazas_libres == 0),
                 ('explorando', bool(foto.exploradores)),
-                ('niebla', foto.reconocidas_libres == 0),
-                ('faena', foto.faena != 0)):
+                ('niebla', foto.reconocidas_libres == 0)):
             if hay:
                 estorbos[nombre] += espera.duracion
     return finales, estorbos
@@ -281,9 +264,8 @@ def resumir(partidas):
         filas = [m[nombre] for m in medidas if nombre in m]
         horas = [f['horas'] for f in filas]
         tramo = {'partidas': len(filas), 'horas': median(horas)}
-        for clave in ('decisiones_por_hora', 'sin_faena_por_hora'):
-            valores = [f[clave] for f in filas if f[clave] is not None]
-            tramo[clave] = median(valores) if valores else None
+        valores = [f['decisiones_por_hora'] for f in filas if f['decisiones_por_hora'] is not None]
+        tramo['decisiones_por_hora'] = median(valores) if valores else None
         for lectura in LECTURAS:
             tramo[lectura] = {
                 'mediana': median(f[lectura]['mediana'] for f in filas),
@@ -330,12 +312,11 @@ def texto(resumen):
     partes = [f'{resumen["partidas"]} partidas, semillas {resumen["semillas"][0]} a '
               f'{resumen["semillas"][-1]}. Cada celda es «mediana / más larga (peor semilla)».']
     partes.append(_tabla(
-        ['tramo', 'dura', *LECTURAS.values(), 'decisiones/h (sin faena)'],
+        ['tramo', 'dura', *LECTURAS.values(), 'decisiones/h'],
         [[nombre, duracion(t['horas'] * 3600),
           *(f'{duracion(t[lec]["mediana"])} / {duracion(t[lec]["maxima"])} '
             f'({duracion(t[lec]["peor"])})' for lec in LECTURAS),
-          '—' if t['decisiones_por_hora'] is None else
-          f'{t["decisiones_por_hora"]:.0f} ({t["sin_faena_por_hora"]:.0f})']
+          '—' if t['decisiones_por_hora'] is None else f'{t["decisiones_por_hora"]:.0f}']
          for nombre, t in resumen['tramos'].items()]))
     for lectura, datos in resumen['causas'].items():
         partes.append(
@@ -358,8 +339,6 @@ def _en_marcha(foto):
         partes.append('explorando ' + ', '.join(duracion(q) for q in foto.exploradores))
     partes.append(f'plazas {foto.plazas_libres}/{foto.plazas}')
     partes.append(f'reconocidas libres {foto.reconocidas_libres}')
-    partes.append(
-        'sin tierra para faena' if foto.faena is None else f'faena {duracion(foto.faena)}')
     partes.append(f'{foto.monedas} monedas')
     return '; '.join(partes)
 

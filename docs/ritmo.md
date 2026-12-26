@@ -8,10 +8,33 @@
 
 ## En corto
 
-- **Los objetivos de §9 se cumplen**, en las tres lecturas y en las 20 semillas.
-- La primera hora, la espera más larga es de **1 minuto**; en las primeras 5 horas, de **5 min**
-  en la partida mediana y **6** en la peor, con una mediana de **25 s**.
+- **Los objetivos de §9 se cumplen** en las 20 semillas, ya sin la faena (#322).
+- La primera hora, la espera más larga es de **93 s** en la partida mediana (116 s en la peor); en
+  las primeras 5 horas, de **3 min** (4,3), con una mediana de **33 s**.
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
+
+## Sin la faena (#322)
+
+Medido el 26/12/2026, al quitar la faena (decisión #320). Semillas 1 a 20, radio 20. Las tablas
+que hay más abajo son anteriores y todavía la cuentan.
+
+**El suelo madura solo:** un paso cada 30 min (`segundos_por_paso`, en `catalogo/etapas.json`) para
+una celda del planeta, empezando por la muralla y cada una hasta el verde. Es la cadencia de quien
+daba la faena cada vez que podía (la del jugador conectado del simulador), así que el verde llega
+más o menos igual. Quien entraba solo de vez en cuando ahora tiene más verde que antes, porque el
+tiempo fuera también cuenta.
+
+**Un reloj retocado:** sin la faena, la semilla 1 esperaba 122 s en la primera hora y la peor, 124 s.
+La exploración base (`catalogo/tiempos.json`) baja de 40 a **37 s**.
+
+| «nada útil que hacer» | espera más larga: mediana (peor) | mediana de las esperas |
+| --- | --- | --- |
+| primera hora | 93 s (116 s); semilla 1: 93 s | 24 s |
+| horas 1–5 | 3 min (4,3 min) | 40 s |
+| primeras 5 horas | 3 min (4,3 min) | 33 s |
+
+Los objetivos de §9 para la primera hora y las primeras 5 horas se cumplen en las 20 semillas. De
+la hora 5 en adelante no se ha vuelto a medir.
 
 ## La primera hora, después de explorar en paralelo
 
@@ -49,7 +72,7 @@ multiplicando en cada anillo, sin saltos.
 | **Conquistar**, pasadas 12 celdas (una máquina nv1 por oficio) | de 1 a 8 h, en línea recta | 1 min × 1,55 por anillo, máx. 8 h | 1,5 min / 6 min / 52 min / 7,7 h |
 | **Construir**, pasadas 12 celdas (nivel 0) | 1 h + 15 min por nivel + 7,5 min por anillo, máx. 8 h | 1 min × 1,3 por nivel × 1,25 por anillo, máx. 8 h (nunca menos que lo que pide el plano al levantarlo) | 1,3 min / 2,4 min / 7,5 min / 23 min |
 
-La faena sigue igual (descansa 30 min): con lo demás corto ya no hace falta tocarla. El Puerto,
+La faena no se tocó entonces (se quitó después, en la #322). El Puerto,
 las naves de colonos, la expedición y los umbrales del planeta tampoco cambian.
 
 ## Lo que mueve de paso
@@ -83,15 +106,15 @@ variadas.
 El jugador es el conectado del simulador (mismas decisiones, mismo orden), actuando en cuanto
 puede: el reloj no salta más de 30 segundos. Radio 20, hasta completar el anillo 4 (y al menos
 24 h). Una **espera** es un rato seguido, y cuenta entera en el tramo en el que empieza. Se lee de
-tres maneras:
+dos maneras:
 
 | lectura | se espera mientras… | para qué sirve |
 | --- | --- | --- |
 | **Nada que pulsar** | las reglas no dejan empezar nada | el suelo: ni queriendo se puede hacer algo |
 | **Nada útil que hacer** | el jugador simulado no hace nada | lo que nota quien juega con cabeza |
-| **Sin contar la faena** | lo mismo, sin la faena (un toque cada 30 min) | cuánto hay de obra, conquista y niebla |
 
-La verdad de quien juega está entre las dos primeras, y la tercera dice cuánto tapa la faena.
+La verdad de quien juega está entre las dos. Hasta la #322 había una tercera, «sin contar la
+faena», que es la que sale en las tablas antiguas.
 
 ## Las cifras, después
 

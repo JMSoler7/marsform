@@ -480,18 +480,18 @@ class Player(models.Model):
         """El nivel de cada celda conquistada, por `(x, y)`."""
         return {(x, y): level for x, y, level in self.terreno().values_list('x', 'y', 'level')}
 
-    def faenas(self):
-        """Las faenas que lleva cada celda trabajada, por `(x, y)`."""
+    def madurado(self):
+        """Los pasos que ha madurado el suelo de cada celda, por `(x, y)`."""
         return {
-            (x, y): faenas
-            for x, y, faenas in self.terreno().filter(faenas__gt=0).values_list('x', 'y', 'faenas')}
+            (x, y): pasos for x, y, pasos in
+            self.terreno().filter(madurado__gt=0).values_list('x', 'y', 'madurado')}
 
     def verdes(self):
         """Las celdas en las que hoy el edificio rinde más. Ver `motor.terraformacion`."""
         tope = self.tope_de_etapa()
         if tope < terraformacion.ETAPA_VERDE:
             return frozenset()
-        return terraformacion.verdes(self.niveles(), tope, self.faenas())
+        return terraformacion.verdes(self.niveles(), tope, self.madurado())
 
     def verdes_por_cuerpo(self):
         """Las celdas verdes de cada planeta, `{cuerpo: celdas}`."""
@@ -587,8 +587,8 @@ class Planeta(models.Model):
     hielo = _reserva()
     metales = _reserva()
     minerales = _reserva()
-    # Cuándo vuelve a estar libre la cuadrilla de faena. Ver `motor.faena`.
-    faena_lista_en = models.DateTimeField(null=True, blank=True)
+    # Hasta cuándo está contada la maduración del suelo. Ver `motor.terraformacion.madurar`.
+    suelo_desde = models.DateTimeField(null=True, blank=True)
     # Cuántas veces se ha comprado cada obra de planeta. Ver `motor.obras_de_planeta`.
     obras = models.JSONField(default=dict, blank=True)
 
@@ -901,8 +901,8 @@ class Parcel(models.Model):
         default=0, help_text='El nivel que tendrá al terminar la obra')
     obra_segundos = models.PositiveIntegerField(
         default=0, help_text='Lo que dura entera la obra, apuntado al empezarla')
-    faenas = models.PositiveSmallIntegerField(
-        default=0, help_text='Las veces que se ha trabajado esta tierra. Ver `motor.faena`')
+    madurado = models.PositiveSmallIntegerField(
+        default=0, help_text='Los pasos que ha madurado su suelo. Ver `motor.terraformacion`')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es
