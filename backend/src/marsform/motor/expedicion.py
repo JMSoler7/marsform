@@ -26,6 +26,14 @@ SIN_PUERTO = 'sin_puerto'
 SIN_DINERO = 'sin_dinero'
 SIN_RESERVAS = 'sin_reservas'
 
+# Los motivos para no fundar la colonia en el destino, en el orden en el que se miran.
+SIN_ALCANZAR = 'sin_alcanzar'
+YA_FUNDADA = 'ya_fundada'
+SIN_MAQUINA = 'sin_maquina'
+EN_OBRA = 'en_obra'
+EXPLORANDO = 'explorando'
+ULTIMA_DE_MARTE = 'ultima_de_marte'
+
 
 class Salida(NamedTuple):
     """Una expedición que se puede mandar."""
@@ -57,3 +65,24 @@ def mandar(*, hay_puerto, en_camino, alcanzado, monedas, existencias, now):
     if faltas := construccion.reservas_que_faltan(CARGA, existencias):
         return Rechazo(SIN_RESERVAS, faltas)
     return Salida(dict(CARGA), now + timedelta(hours=HORAS))
+
+
+def fundar(*, alcanzado, fundada, hay_maquina, en_obra, explorando, maquinas_en_marte):
+    """El motivo para no fundar con la máquina elegida, o `None` si se puede (decisión #272).
+
+    `en_obra` es si alguna de sus plazas está en una conquista o su taller en obra, y
+    `maquinas_en_marte`, los talleres terminados de Marte, contando el suyo.
+    """
+    if not alcanzado:
+        return SIN_ALCANZAR
+    if fundada:
+        return YA_FUNDADA
+    if not hay_maquina:
+        return SIN_MAQUINA
+    if en_obra:
+        return EN_OBRA
+    if explorando:
+        return EXPLORANDO
+    if maquinas_en_marte <= 1:
+        return ULTIMA_DE_MARTE
+    return None
