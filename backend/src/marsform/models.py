@@ -566,6 +566,8 @@ class Planeta(models.Model):
     minerales = _reserva()
     # Cuándo vuelve a estar libre la cuadrilla de faena. Ver `motor.faena`.
     faena_lista_en = models.DateTimeField(null=True, blank=True)
+    # Cuántas veces se ha comprado cada obra de planeta. Ver `motor.obras_de_planeta`.
+    obras = models.JSONField(default=dict, blank=True)
 
     class Meta:
         unique_together = ('partida', 'cuerpo')

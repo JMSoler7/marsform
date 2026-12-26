@@ -1144,6 +1144,9 @@ export default function GamePage() {
               open={situationOpen}
               onToggle={setSituationOpen}
               onShowSources={handleShowSources}
+              busy={busy}
+              onPlanetWork={(parametro) => runAction(
+                () => api.post('/marsform/planeta/obra/', { parametro }), origin)}
               onGo={handleGoNow}
               onCatalogue={() => {
                 setSection(SECTIONS.BUILD)

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
+import { walletOf } from '../game/resources'
 import { STAGE_NAMES, formatPlanet, paramBar, timeToGoal } from '../game/terraform'
+import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 
 /** El tanto por ciento que un umbral acorta las obras, o cero. */
@@ -19,7 +21,9 @@ function sourceLabel({ name, pide }) {
  * se distingue en la barra, sin texto. La marca va en ámbar si es del próximo hito (`next`), el que
  * se nombra encima de las barras. Con `storm`, el icono de tormenta y lo que le queda.
  */
-function ParamRow({ param, metas, next, storm, open, onToggle, onShowSources }) {
+function ParamRow({
+  param, metas, next, storm, open, onToggle, onShowSources, wallet, busy, onPlanetWork,
+}) {
   const { fill, mark } = paramBar(param, metas)
   const rate = Number(param.por_hora)
   const value = `${formatPlanet(param.valor)} ${param.unidad}`
@@ -71,6 +75,17 @@ function ParamRow({ param, metas, next, storm, open, onToggle, onShowSources }) 
               {wait ? ` · ${wait}` : ''}
             </span>
           )}
+          {param.obra && onPlanetWork && (
+            <button
+              type="button"
+              className="hud-planet-work"
+              disabled={busy || wallet.money < Number(param.obra.precio)}
+              onClick={() => onPlanetWork(param.key)}
+            >
+              <span>{param.obra.name} +{formatPlanet(param.obra.sube)} {param.unidad}</span>
+              <AmountTags amounts={{ money: param.obra.precio }} wallet={wallet} />
+            </button>
+          )}
           {param.la_suben?.length > 0 && (
             <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
               Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
@@ -93,10 +108,13 @@ function ParamRow({ param, metas, next, storm, open, onToggle, onShowSources }) 
  * El detalle de cada parámetro dice qué edificio lo sube, y pulsarlo llama a `onShowSources` con
  * la clave del primero. Solo hay un detalle abierto a la vez.
  *
+ * Con `obra` (solo en Marte), el detalle tiene además el botón de la obra de planeta, que llama a
+ * `onPlanetWork` con la clave del parámetro. `player` da las monedas con las que se paga.
+ *
  * La historia son los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados (los
  * primeros colonos y el Puerto), para releerlos.
  */
-export default function PlanetPanel({ planet, onShowSources }) {
+export default function PlanetPanel({ planet, player, busy, onShowSources, onPlanetWork }) {
   const [openKey, setOpenKey] = useState(null)
   if (!planet) return null
   const cap = planet.tope_de_etapa
@@ -105,6 +123,7 @@ export default function PlanetPanel({ planet, onShowSources }) {
   const raise = planet.metas.find((goal) => !goal.conseguido && goal.tope_de_etapa > cap)
   const toggle = (key) => setOpenKey(openKey === key ? null : key)
   const done = !next && planet.metas.length > 0
+  const wallet = walletOf(player)
 
   return (
     <div className="hud-planet-row">
@@ -166,6 +185,9 @@ export default function PlanetPanel({ planet, onShowSources }) {
               open={openKey === param.key}
               onToggle={() => toggle(param.key)}
               onShowSources={onShowSources}
+              wallet={wallet}
+              busy={busy}
+              onPlanetWork={onPlanetWork}
             />
           ))}
         </ul>

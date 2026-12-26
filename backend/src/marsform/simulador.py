@@ -19,6 +19,13 @@ parámetro del planeta, primero los que pide el umbral pendiente que va antes en
 sube si el plano deja. Los que piden un umbral los levanta cuando ya está cruzado. Si no le llega para
 uno, no ahorra: sigue con lo demás.
 
+### Las obras de planeta
+
+Con lo que sobra después de comprar, el jugador paga obras de planeta (ver
+`motor/obras_de_planeta.py`), la más barata cada vez. Sobra lo que pasa de lo más caro que podría
+querer comprar (`_precio_mas_caro`). Con todos los umbrales cruzados deja de comprarlas. No cuentan
+como decisión en el rato sin decisiones.
+
 ### La faena
 
 En cada sesión, o a cada paso si está conectado, el jugador da una faena si la cuadrilla está libre
@@ -122,8 +129,8 @@ from django.conf import settings
 
 from . import bichos, bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import (apertura, construccion, economia, faena, niebla, obra, planeta, planos, poblacion,
-                    reservas, talleres, terraformacion, toma)
+from .motor import (apertura, construccion, economia, faena, niebla, obra, obras_de_planeta, planeta,
+                    planos, poblacion, reservas, talleres, terraformacion, toma)
 
 ZERO = Decimal('0')
 
@@ -235,6 +242,7 @@ class Planeta:
         self.__dict__.update(dict.fromkeys(reservas.CLASES, ZERO))
         self.avanzado_en = avanzado_en
         self.faena_lista_en = None
+        self.obras = {}
 
 
 @dataclass
@@ -297,6 +305,9 @@ class Resultado:
     # tripulación del aterrizaje.
     primer_colono: int = None
     colonos: int = 0
+    # Las obras de planeta: cuántas se han comprado de cada parámetro y las monedas que han costado.
+    obras_de_planeta: dict = field(default_factory=dict)
+    monedas_en_obras: float = 0
 
     @property
     def anillo_atascado(self):
@@ -756,6 +767,32 @@ class Partida:
             compras += 1
         return compras
 
+    def _precio_mas_caro(self):
+        """Las monedas de lo más caro que se podría levantar o subir."""
+        precios = [p.cost_at(0) for p in self.planos.values()]
+        precios += [p.blueprint.cost_at(p.level) for p in self.activas()]
+        return max(Decimal(precio.get(economia.MONEY, 0)) for precio in precios)
+
+    def comprar_obras_de_planeta(self):
+        """Gastar lo que sobra en obras de planeta, la más barata cada vez."""
+        if not self._pendientes():
+            return
+        reserva = self._precio_mas_caro()
+        while True:
+            parametro = min(
+                planeta.PARAMETROS,
+                key=lambda k: obras_de_planeta.precio(k, self.planeta.obras.get(k, 0)))
+            compra = obras_de_planeta.comprar(
+                self.planeta, parametro, self.cartera.money - reserva)
+            if isinstance(compra, obras_de_planeta.Rechazo):
+                return
+            obras_de_planeta.aplicar(self.planeta, compra)
+            self.cartera.money -= compra.precio
+            self.resultado.monedas_en_obras += float(compra.precio)
+            self._apuntar_umbrales(planeta.cruzados(self.planeta))
+            # Lo verde depende de los umbrales, y lo que se puede pagar, de la cartera.
+            self._cambio()
+
     def _abrir(self, x, y):
         """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
         return apertura.abrir(
@@ -1080,8 +1117,11 @@ class Partida:
             parcelas, self.planeta.avanzado_en, self.now,
             origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
             verdes=verdes)
-        for umbral in planeta.avanzar(
-                self.planeta, aportes, self.now, semilla=self.semilla):
+        self._apuntar_umbrales(planeta.avanzar(
+            self.planeta, aportes, self.now, semilla=self.semilla))
+
+    def _apuntar_umbrales(self, cruzados):
+        for umbral in cruzados:
             if umbral['key'] not in self.resultado.umbrales:
                 self.resultado.umbrales[umbral['key']] = self._segundos()
                 # Lo que se desbloquea cambia lo que se puede decidir, y el tope, lo verde.
@@ -1171,6 +1211,7 @@ class Partida:
             self.abrir_obras()
             self.explorar()
             self.trabajar()
+            self.comprar_obras_de_planeta()
             segundos = self.paso()
             if segundos is None:
                 if not self._por_delante():
@@ -1199,6 +1240,7 @@ class Partida:
             self.abrir_obras()
             self.explorar()
             self.trabajar()
+            self.comprar_obras_de_planeta()
             if (not compras and not self._por_delante() and self.paso() is None
                     and self._esperar_no_sirve()):
                 break
@@ -1224,10 +1266,7 @@ class Partida:
         if any(por_hora[c] and getattr(self.planeta, c) < techo for c in reservas.CLASES):
             return False
         # Con dinero para pagar cualquier precio, tener más no cambia lo que hace el jugador.
-        precios = [p.cost_at(0) for p in self.planos.values()]
-        precios += [p.blueprint.cost_at(p.level) for p in self.activas()]
-        return self.cartera.money >= max(
-            Decimal(precio.get(economia.MONEY, 0)) for precio in precios)
+        return self.cartera.money >= self._precio_mas_caro()
 
     def jugar(self):
         """Jugar hasta tomar todas las celdas, o hasta que no quede nada que hacer."""
@@ -1241,6 +1280,7 @@ class Partida:
         resultado.completada = self._entera()
         resultado.segundos = self._segundos()
         resultado.colonos = self.colonos
+        resultado.obras_de_planeta = dict(self.planeta.obras)
         resultado.sin_decisiones = self.silencios.total
         resultado.tramo_sin_decisiones = self.silencios.mas_largo
         resultado.perdido_silos = round(float(self.perdido_silos), 2)
@@ -1352,6 +1392,10 @@ def resumir(resultados):
             'primer_colono_horas': _cifras(
                 [r.primer_colono / 3600 for r in resultados if r.primer_colono is not None]),
             'colonos_al_final': _cifras([r.colonos for r in resultados]),
+        },
+        'obras_de_planeta': {
+            'compradas': _cifras([sum(r.obras_de_planeta.values()) for r in resultados]),
+            'monedas': _cifras([r.monedas_en_obras for r in resultados]),
         },
         'reconocer': {
             'salidas': _cifras([r.exploraciones for r in resultados]),

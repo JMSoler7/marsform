@@ -25,7 +25,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, expedicion, faena, niebla, obra, parte, planeta, poblacion,
+from .motor import (apertura, construccion, expedicion, faena, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
                     reparto, reservas, talleres, toma)
 from . import brigade
 from .serializers import (
@@ -134,6 +134,12 @@ EXPEDITION_REFUSED = {
     expedicion.YA_EN_CAMINO: 'Ya hay una expedición en camino',
     expedicion.SIN_PUERTO: 'Hace falta un puerto terminado en Marte',
     expedicion.SIN_DINERO: INSUFFICIENT_RESOURCES,
+}
+
+
+PLANET_WORK_REFUSED = {
+    obras_de_planeta.OTRO_CUERPO: 'Las obras de planeta solo se hacen en Marte',
+    obras_de_planeta.SIN_MONEDAS: 'No te llegan las monedas',
 }
 
 
@@ -2519,6 +2525,30 @@ def upgrade_parcel(request):
         'collected': str(collected),
         'collected_resource': parcel.blueprint.produces,
     })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def buy_planet_work(request):
+    """Pagar una obra de planeta: el parámetro sube al momento. Ver `motor.obras_de_planeta`."""
+    parametro = request.data.get('parametro')
+    if parametro not in planeta.PARAMETROS:
+        return Response({'error': 'Esa obra no existe'}, status=400)
+
+    player = _player_for_update(request.user)
+    # Primero al día: lo que ha pasado hasta ahora se cuenta sin la subida.
+    _tick(player)
+    world = Planeta.de(player)
+    purchase = obras_de_planeta.comprar(world, parametro, player.money)
+    if isinstance(purchase, obras_de_planeta.Rechazo):
+        return Response({'error': PLANET_WORK_REFUSED[purchase.motivo]}, status=400)
+
+    obras_de_planeta.aplicar(world, purchase)
+    world.save(update_fields=[parametro, 'obras'])
+    player.money -= purchase.precio
+    player.save(update_fields=['money'])
+    return Response({'player': serialize_player(player)})
 
 
 @api_view(['POST'])

@@ -1,0 +1,6 @@
+[
+  {"key": "temperatura", "name": "Espejo orbital", "coste": "5000", "factor": "1.2", "sube": "0.15"},
+  {"key": "presion", "name": "Voladura polar", "coste": "5000", "factor": "1.2", "sube": "0.15"},
+  {"key": "oxigeno", "name": "Siembra de algas", "coste": "5000", "factor": "1.2", "sube": "0.15"},
+  {"key": "agua", "name": "Cometa de hielo", "coste": "5000", "factor": "1.2", "sube": "0.15"}
+]
