@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Quitar la faena (regar y sembrar)",
+    "texto": "Ya no hay que regar ni sembrar: la tierra que conquistas se va volviendo verde sola, desde la muralla hacia fuera, cuando el clima lo permite.",
+    "pr": 330,
+    "issue": 322
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "La cochera ya no pide metales",
     "texto": "La cochera ya solo cuesta monedas, así que puedes sacar una máquina más en los primeros minutos.",
     "pr": 324,
