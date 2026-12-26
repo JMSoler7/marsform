@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Una sola ventana al volver, y la Ayuda como índice",
+    "texto": "Al volver ves una sola ventana, con el parte de tu colonia y las novedades plegadas debajo, y la Ayuda es ahora un índice corto de cuatro secciones.",
+    "pr": 246,
+    "issue": 239
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Una pestaña «Construir» con fichas mínimas, y fichas de edificio sin explicaciones",
     "texto": "Todo lo que se construye está ahora en una sola pestaña, ordenado por familias, y las fichas muestran lo justo: toca el «?» para saber más.",
     "pr": 245,
