@@ -903,6 +903,46 @@ function perforadora(ctx, cx, base, u, g) {
   ink(ctx, Math.max(1.4, 2 * u))
 }
 
+/* ─────────────────────────────── la pila de isótopos ─────────────────────────────── */
+
+/**
+ * La fuente de Ceniza que no mira al sol: una cápsula en pie sobre tres patas, con discos de
+ * radiador y una mirilla al rojo.
+ *
+ * La silueta es **un huso con costillas a los dos lados**: el calefactor tiene las aletas en
+ * vertical y sobre una losa, y aquí van en horizontal y levantadas del suelo.
+ */
+function pila(ctx, cx, base, u, g) {
+  const h = 52 * u * g
+  const w = 22 * u * g
+  contactShadow(ctx, cx, base + 3 * u, 30 * u, 10 * u)
+
+  // Las patas, abiertas.
+  for (const side of [-1, 1, 0]) {
+    plate(ctx, cx + side * 14 * u - 2.5 * u, base - 13 * u, 5 * u, side ? 14 * u : 11 * u, 1.5 * u,
+      DARK, STEEL, Math.max(1.4, 2 * u))
+  }
+
+  // La cápsula, rematada en redondo.
+  plate(ctx, cx - w / 2, base - h, w, h - 10 * u, w * 0.45, STEEL, STEEL_HI,
+    Math.max(1.8, 2.6 * u))
+
+  // Los discos del radiador, más anchos abajo.
+  for (const [alto, ancho] of [[0.68, 38], [0.51, 44], [0.34, 50]]) {
+    const span = ancho * u * g
+    plate(ctx, cx - span / 2, base - h * alto, span, 5 * u, 2 * u, DARK, STEEL,
+      Math.max(1.4, 2 * u))
+  }
+
+  // La mirilla: lo que sigue caliente de noche.
+  ctx.beginPath()
+  ctx.arc(cx, base - h * 0.84, 4.5 * u * g, 0, Math.PI * 2)
+  ctx.fillStyle = '#E07A3C'
+  ctx.fill()
+  ink(ctx, Math.max(1.3, 1.9 * u))
+  stripes(ctx, cx - w / 2, base - h * 0.24, w, 5 * u, 6 * u)
+}
+
 /* ─────────────────────────────── la nave de acopio ─────────────────────────────── */
 
 /**
@@ -1150,6 +1190,7 @@ function puerto(ctx, cx, base, u, g) {
 
 /** Por su clave de plano. Se registran en `buildings.js`. */
 export const WORK_PAINTERS = {
+  pila,
   recolector,
   grua,
   almacen,

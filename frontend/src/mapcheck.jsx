@@ -214,7 +214,7 @@ const OBRAS = [
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
   [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
   [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
-  [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
+  [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false], [0, 7, 'pila', 1, false],
   [0, 6, 'huerto_exterior', 1, false], [1, 6, 'puerto', 1, false],
 ]
 
@@ -327,7 +327,7 @@ const FACTORY_OF = {
 
 /** Lo que el servidor manda como nombre. Aquí a mano, para que la captura no mienta. */
 const NAMES = {
-  solar: 'Placa solar', banco: 'Banco',
+  solar: 'Placa solar', pila: 'Pila de isótopos', banco: 'Banco',
   piezas: 'Fábrica de piezas', refrigerante: 'Planta de refrigerante',
   explosivos: 'Fábrica de explosivos', opticas: 'Taller óptico',
   hidraulica: 'Planta hidráulica', remaches: 'Forja de remaches',
@@ -345,7 +345,7 @@ const NAMES = {
 
 /** A qué familia va cada plano, como en `catalogo/edificios.json`. */
 const FAMILY_OF = Object.fromEntries(Object.entries({
-  energia: ['solar'],
+  energia: ['solar', 'pila'],
   terraformacion: ['calefactor', 'extractor', 'condensador', 'invernadero'],
   extraccion: ['perforadora', 'acopio'],
   poblacion: ['vivienda', 'huerto_exterior'],

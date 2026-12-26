@@ -146,13 +146,14 @@ class Plano:
     extrae_por_hora: Decimal = ZERO
     sube_techo: Decimal = ZERO
     pide_umbral: str = ''
+    cuerpo: str = ''
 
     @classmethod
     def desde_fila(cls, fila):
         """Desde una entrada de `edificios.json`. Los campos que las reglas no miran se ignoran."""
         # Estos son opcionales en el catálogo; los demás tienen que estar.
         opcionales = {'aporte_planeta': None, 'extrae_por_hora': '0', 'sube_techo': '0',
-                      'pide_umbral': ''}
+                      'pide_umbral': '', 'cuerpo': ''}
         valores = {
             campo.name: fila.get(campo.name, opcionales[campo.name])
             if campo.name in opcionales else fila[campo.name]

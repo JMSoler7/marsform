@@ -718,7 +718,8 @@ def get_stock(request):
             left[key] += 1
 
     rows = []
-    for blueprint in BuildingBlueprint.objects.order_by('order', 'id'):
+    for blueprint in (BuildingBlueprint.objects
+                      .filter(cuerpo__in=('', player.cuerpo_actual)).order_by('order', 'id')):
         total = buried.get(blueprint.key)
         if total is None and blueprint.unique:
             total = 1
@@ -1023,6 +1024,9 @@ def list_blueprints(request):
                  .exclude(key__in=terrain.buried_keys()))
     # Ni los retirados, que no hacen **nada**. Ver `support.RETIRED`.
     buildable = buildable.exclude(key__in=support.RETIRED)
+    # Ni los de otro cuerpo.
+    buildable = buildable.filter(
+        cuerpo__in=('', player.cuerpo_actual if player else planeta.MARTE))
     # La colonia, para que cada ficha diga **lo que va a tardar de verdad**: en la apertura las
     # obras llevan prisa, y una ficha que prometa el reloj de una partida en marcha miente justo
     # cuando el jugador está aprendiendo. Ver `operations.opening_build`.
@@ -1133,6 +1137,7 @@ def _construction_refused(rejected):
             construccion.SIN_DINERO: INSUFFICIENT_RESOURCES,
             construccion.SIN_OBRA: NO_WORK,
             construccion.SIN_YACIMIENTO: NO_DEPOSIT,
+            construccion.OTRO_CUERPO: 'Aquí no se puede levantar',
         }[rejected.motivo]
     return Response({'error': message}, status=400)
 

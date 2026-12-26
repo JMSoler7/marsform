@@ -147,6 +147,30 @@ class MotorDeNocheTests(SimpleTestCase):
         self.assertGreater(subidas[0], 0)
         self.assertAlmostEqual(subidas[1], subidas[0] * 40 / 56, places=6)
 
+    def test_de_noche_rinde_lo_mismo_mientras_la_placa_falla(self):
+        parcelas = [
+            Parcela(planos.leer()[key], x, 20)
+            for x, key in enumerate(('solar', 'pila'))]
+        dia, noche = (
+            economia.throughput(
+                parcelas, origin_power=Decimal('0'), origin_parts=Decimal('0'),
+                rinde=CICLO.rinde(cuando))['production']['energy']
+            for cuando in (AMANECE, AMANECE + DIA))
+        placa, pila = (planos.leer()[key].rate_at(1) for key in ('solar', 'pila'))
+
+        self.assertEqual((dia, noche), (placa + pila, pila))
+
+    def test_cuesta_mas_que_la_placa_por_unidad_de_luz_y_no_consume(self):
+        placa, pila = (planos.leer()[key] for key in ('solar', 'pila'))
+
+        def precio(plano):
+            return plano.cost_at(0)['money'] / plano.rate_at(1)
+
+        self.assertGreaterEqual(precio(pila), 2 * precio(placa))
+        self.assertEqual(pila.base_upkeep, {})
+        # Solo monedas: una colonia sin reservas también la levanta.
+        self.assertEqual(set(pila.cost_at(0)), {'money'})
+
 
 class PartidaDeNocheTests(TestCase):
 
@@ -250,3 +274,68 @@ class PartidaDeNocheTests(TestCase):
         for banco in bancos:
             banco.refresh_from_db()
             self.assertGreater(banco.stored, 0)
+
+    def catalogo(self):
+        return {card['key'] for card in self.client.get(API + 'blueprints/').json()}
+
+    def mirar(self, cuerpo):
+        self.player.mirando = cuerpo
+        self.player.save(update_fields=['mirando'])
+
+    def test_se_levanta_en_ceniza_y_no_en_marte(self):
+        self.celda(None, 6, 6)
+        self.assertIn('pila', self.catalogo())
+
+        self.mirar('marte')
+        self.assertNotIn('pila', self.catalogo())
+        self.assertIn('solar', self.catalogo())
+        marte = self.player.celdas().filter(level=0).first() or Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=6, y=6)
+        respuesta = self.construir('pila', marte.x, marte.y)
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertEqual(respuesta.json()['error'], 'Aquí no se puede levantar')
+
+        self.mirar('ceniza')
+        respuesta = self.construir('pila', 6, 6)
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+    def test_ahora_solo_la_propone_en_ceniza(self):
+        # Con placa ya en pie, lo más barato que falta por tener puede ser cualquier cosa: se deja
+        # el catálogo en la placa y la pila.
+        BuildingBlueprint.objects.exclude(key__in=('solar', 'pila')).delete()
+        self.celda('solar', 5, 5)
+        self.celda(None, 6, 6)
+        with self.a_las(self.dia):
+            opciones = self.partida()['ahora']['opciones']
+
+        self.assertIn('pila', [una['plano'] for una in opciones])
+
+        self.mirar('marte')
+        with self.a_las(self.dia):
+            opciones = self.partida()['ahora']['opciones']
+
+        self.assertNotIn('pila', [una['plano'] for una in opciones])
+
+    def test_una_colonia_sin_luz_de_noche_la_levanta_y_no_se_queda_bloqueada(self):
+        # Tres bancos piden más de lo que da el Núcleo: de noche, con la placa parada, falta luz.
+        for x in (5, 6, 7):
+            self.celda('banco', x, 5)
+        self.celda('solar', 5, 6)
+        self.celda(None, 6, 6)
+        # Sin reservas y sin dinero de sobra: justo lo que cuesta.
+        self.player.money = Decimal('360')
+        self.player.save(update_fields=['money'])
+
+        with self.a_las(self.noche):
+            antes = self.partida()
+            respuesta = self.construir('pila', 6, 6)
+
+        self.assertLess(
+            Decimal(antes['production']['energy']), Decimal(antes['consumption']['energy']))
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+
+        despues = self.noche + MINUTO
+        with self.a_las(despues, desde=self.noche):
+            produce = Decimal(self.partida()['production']['energy'])
+
+        self.assertGreater(produce, Decimal(antes['production']['energy']))
