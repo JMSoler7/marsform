@@ -5,6 +5,8 @@
     manage.py simular --partidas 100 --radio 8 --json  # lo mismo, para comparar
     manage.py simular --partidas 100 --radio 8 --cada 8  # un jugador que vuelve cada 8 horas
     manage.py simular --radio 8 --dias 28              # sin acabar antes del día 28
+    manage.py simular --ritmo --partidas 20            # las esperas del que juega seguido
+    manage.py simular --ritmo --semilla 1              # y una partida, espera a espera
 """
 import json
 import math
@@ -12,7 +14,7 @@ import math
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from marsform import simulador
+from marsform import ritmo, simulador
 from marsform.motor import planeta
 
 
@@ -33,6 +35,8 @@ class Command(BaseCommand):
         parser.add_argument('--dias', type=float,
                             help='La partida no acaba antes de este día, aunque el mapa ya esté '
                                  'entero: para ver los umbrales que tardan semanas.')
+        parser.add_argument('--ritmo', action='store_true',
+                            help='Medir las esperas del jugador conectado (ver `docs/ritmo.md`).')
         parser.add_argument('--json', action='store_true', help='El resumen, en JSON.')
 
     def handle(self, *args, **options):
@@ -49,6 +53,12 @@ class Command(BaseCommand):
         if dias is not None and not (math.isfinite(dias) and 0 < dias <= 365):
             raise CommandError('Los días van de más de 0 a 365.')
 
+        if options['ritmo']:
+            if cada is not None or dias is not None:
+                raise CommandError('--ritmo es del jugador conectado: sin --cada ni --dias.')
+            self._ritmo(semilla, partidas, radio, options['json'])
+            return
+
         if partidas is None and not options['json']:
             self._una(simulador.simular(semilla, radio, cada, dias))
             return
@@ -60,6 +70,18 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps(resumen, indent=2, ensure_ascii=False))
         else:
             self._muchas(resumen)
+
+    def _ritmo(self, semilla, partidas, radio, en_json):
+        jugadas = ritmo.jugar(range(semilla, semilla + (partidas or 1)), radio)
+        resumen = ritmo.resumir(jugadas)
+        if en_json:
+            self.stdout.write(json.dumps(resumen, indent=2, ensure_ascii=False))
+            return
+        self.stdout.write(ritmo.texto(resumen))
+        if partidas is None:
+            for lectura, nombre in ritmo.LECTURAS.items():
+                self.stdout.write(f'\n### {nombre}: esperas largas\n')
+                self.stdout.write(ritmo.detalle(jugadas[0], lectura))
 
     def _una(self, partida):
         self.stdout.write(self.style.MIGRATE_HEADING(
