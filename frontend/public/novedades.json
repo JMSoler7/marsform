@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Mapa: el banco lleno enseña una moneda, sin la cifra",
+    "texto": "Los bancos y el Núcleo llenos ya no enseñan un número, solo una moneda; el Recolector sigue mostrando cuánto vas a cobrar.",
+    "pr": 311,
+    "issue": 307
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ceniza (4): la noche en el motor, las placas fallan por turnos",
     "texto": "En Ceniza ya cae la noche: cada 20 minutos de luz llegan 8 a oscuras en los que las placas solares no dan nada y lo que se quede sin energía para hasta el amanecer.",
     "pr": 305,
