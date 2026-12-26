@@ -4,11 +4,10 @@ import Glyph from './Glyph'
 
 /** Lo que dice cada opción: el verbo y el detalle. El detalle solo sale al posarse en el botón. */
 export function textOf(option) {
-  const more = option.cuantas > 1 ? ` y ${option.cuantas - 1} más` : ''
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`
   switch (option.tipo) {
-    case 'construir': return ['Construir', `${option.nombre}${more}`]
-    case 'subir': return ['Subir de nivel', `${option.nombre}${more}`]
+    case 'construir': return ['Construir', option.nombre]
+    case 'subir': return ['Subir de nivel', option.nombre]
     case 'conquistar': return ['Conquistar', cells]
     case 'reconocer': return ['Reconocer', cells]
     case 'faena': return ['Trabajar la tierra', cells]

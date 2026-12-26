@@ -28,6 +28,10 @@ RECONOCER = 'reconocer'
 ALMACEN = 'almacen'
 FAENA = 'faena'
 
+# Con un sobrante de este caudal de tantas veces lo que da un productor de nivel 1, no se recomienda
+# ni levantar ni subir otro. Solo cambia lo que se señala: la orden se sigue aceptando.
+SOBRA_DESDE = 5
+
 VECINAS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -89,13 +93,27 @@ def _huecos(parcela, plano, colonia, origen):
     return lado <= 1 or construccion.huella(parcela, lado, colonia.parcelas, origen) is not None
 
 
+def _sobra(colonia, plano):
+    """Si el plano da un caudal (luz o componentes) del que ya sobra de largo."""
+    if plano.produces not in economia.FLOWS:
+        return False
+    return colonia.margen.get(plano.produces, 0) >= SOBRA_DESDE * plano.rate_at(1)
+
+
 def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
-    """Lo que se puede levantar ya en algún solar, o `None`. Señala lo más barato."""
+    """Lo que se puede levantar ya en algún solar, o `None`.
+
+    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. No cuenta los
+    productores de lo que ya sobra.
+    """
     solares = sorted(
         (p for p in colonia.parcelas if p.level < 1 and not construccion.en_marcha(p)),
         key=lambda p: (terrain.cell_ring(p.x, p.y), p.x, p.y))
+    tiene = {p.blueprint.key for p in colonia.parcelas if p.blueprint}
     posibles = []
     for plano in planos:
+        if _sobra(colonia, plano):
+            continue
         precio = construccion.precio_de_levantar(
             plano, monedas=colonia.monedas, margen=colonia.margen, existencias=colonia.existencias)
         if isinstance(precio, construccion.Rechazo):
@@ -107,18 +125,23 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
                 colonos=colonia.colonos)
             if rechazo is None and _huecos(parcela, plano, colonia, tuple(ajustes.GAME_ORIGIN)):
                 posibles.append((
-                    Decimal(precio.coste.get(economia.MONEY, 0)), plano.key, plano, parcela))
+                    plano.key in tiene, Decimal(precio.coste.get(economia.MONEY, 0)), plano.key,
+                    plano, parcela))
                 break
     if not posibles:
         return None
-    _, _, plano, parcela = min(posibles, key=lambda uno: uno[:2])
+    *_, plano, parcela = min(posibles, key=lambda uno: uno[:3])
     return Opcion(CONSTRUIR, parcela.x, parcela.y, plano.key, len(posibles))
 
 
 def subir(colonia):
-    """El ascenso más barato que se puede pagar y sostener, o `None`."""
+    """El ascenso más barato que se puede pagar y sostener, o `None`. No cuenta los productores de
+    lo que ya sobra.
+    """
     posibles = []
     for parcela in colonia.activas:
+        if _sobra(colonia, parcela.blueprint):
+            continue
         if construccion.puede_subir(
                 parcela, activas=colonia.activas, obras=colonia.obras, colonos=colonia.colonos):
             continue
