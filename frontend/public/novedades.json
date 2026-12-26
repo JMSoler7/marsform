@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Bichos de Ceniza (2): el dibujo de las castas nuevas",
+    "texto": "Los bichos de Ceniza ya tienen dibujo propio, aunque todavía no salen en la partida.",
+    "pr": 300,
+    "issue": 292,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Bichos de Ceniza (1): castas y guarniciones propias en el catálogo, por cuerpo",
     "texto": "La luna Ceniza ya tiene sus propios bichos preparados, para cuando se pueda colonizar.",
     "pr": 296,
