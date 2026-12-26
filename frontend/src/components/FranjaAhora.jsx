@@ -7,6 +7,7 @@ import Glyph from './Glyph'
 export function textOf(option) {
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`
   switch (option.tipo) {
+    case 'cobrar': return ['Cobrar', option.cuantas > 1 ? 'bancos llenos' : 'banco lleno']
     case 'construir': return ['Construir', option.nombre]
     case 'subir': return ['Subir de nivel', option.nombre]
     case 'conquistar': return ['Conquistar', cells]
@@ -20,18 +21,18 @@ export function textOf(option) {
 
 /** El verbo corto del botón. */
 const SHORT_VERBS = {
-  construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
+  cobrar: 'Cobrar', construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
   almacen: 'Lleno',
 }
 
 /** El icono de cada botón en la columna. */
 const OPTION_GLYPHS = {
-  construir: 'build', subir: 'upgrade', conquistar: 'flag', reconocer: 'target',
+  cobrar: 'coins', construir: 'build', subir: 'upgrade', conquistar: 'flag', reconocer: 'target',
   almacen: 'warn',
 }
 
 /** Las opciones que, en el orden del servidor, van por delante de reconocer. */
-const BEFORE_SCOUT = ['construir', 'subir', 'conquistar']
+const BEFORE_SCOUT = ['cobrar', 'construir', 'subir', 'conquistar']
 
 /** Cuántos botones caben en la columna y en la hoja; salen los primeros, en el orden del servidor. */
 const MAX_OPTIONS = 3
@@ -54,7 +55,7 @@ function runningText(one) {
  * **Qué está en marcha y qué se puede hacer ahora** (`docs/diseno.md` §9).
  *
  * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada es un verbo,
- * sin cifras; al pulsarla lleva a donde se hace (`onGo`). De lo que está en marcha, su icono y lo
+ * sin cifras; al pulsarla lleva a donde se hace, o cobra (`onGo`). De lo que está en marcha, su icono y lo
  * que le queda: lo primero que va a acabar, y la expedición en camino (`player.expedicion`), que sale
  * siempre.
  *

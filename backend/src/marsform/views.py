@@ -25,7 +25,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
+from .motor import (apertura, construccion, economia, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
     reparto, reservas, talleres, toma, terraformacion)
 from . import brigade
 from .serializers import (
@@ -2589,19 +2589,20 @@ def collect_parcel(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def collect_all(request):
-    """Recolectar todos los bancos de una vez, más la subvención. **Solo con un recolector.**
+    """Recolectar todos los bancos de una vez, más la subvención. **Con un recolector en pie o con
+    algún banco lleno** (el botón «Cobrar» de «Ahora», ver `motor.ahora`).
 
     Solo los bancos tienen algo que recolectar: es lo único que se acumula. Los demás edificios
     producen un caudal que se consume en el momento, así que no hay nada dentro que sacar.
 
-    Este extremo existía y no tenía puerta: el botón de «Recolectar todo» se quitó del HUD porque
-    con él dónde estuvieran los bancos daba exactamente igual. Vuelve detrás de un edificio, que es
-    la diferencia entre una comodidad de serie y una que se gana — ver `support.HARVESTER`.
+    El recolector deja cobrar de golpe en cualquier momento (ver `support.HARVESTER`); sin él, solo
+    cuando hay un banco que ya no produce.
     """
     player = _player_for_update(request.user)
     _, parcels, _ = _tick(player)
 
-    if not support.harvests(parcels):
+    if not (support.harvests(parcels)
+            or any(economia.banco_lleno(parcel, parcels) for parcel in parcels)):
         return Response({'error': NO_HARVESTER}, status=400)
 
     collected = []

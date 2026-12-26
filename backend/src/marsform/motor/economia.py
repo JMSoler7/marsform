@@ -196,6 +196,13 @@ def silo_capacity(parcel, parcels=()):
     return parcel.blueprint.capacity_at(parcel.level) * support.capacity_factor(parcel, parcels)
 
 
+def banco_lleno(parcel, parcels=()):
+    """Si es un banco terminado y ya no le cabe más. `stored` se guarda truncado a céntimos."""
+    if parcel.blueprint_id is None or parcel.level < 1 or parcel.blueprint.produces != MONEY:
+        return False
+    return parcel.stored >= silo_capacity(parcel, parcels).quantize(CENTS, rounding=ROUND_DOWN)
+
+
 def elapsed_seconds(colony, now):
     """Segundos desde el último tick, o cero si todavía no toca contarlos."""
     elapsed = Decimal(str(max(0.0, (now - colony.last_tick_at).total_seconds())))

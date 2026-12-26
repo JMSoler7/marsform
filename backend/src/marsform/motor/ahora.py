@@ -19,6 +19,7 @@ from typing import NamedTuple
 from .. import support, terrain
 from . import apertura, construccion, economia, niebla, planeta, talleres
 
+COBRAR = 'cobrar'
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
 CONQUISTAR = 'conquistar'
@@ -76,12 +77,14 @@ class Opcion(NamedTuple):
     """Algo que se puede hacer, y dónde."""
 
     tipo: str
-    # La celda a la que ir. `None` en los almacenes llenos, que llevan al catálogo.
+    # La celda a la que ir. `None` al cobrar, que no lleva a ninguna, y en los almacenes llenos, que
+    # llevan al catálogo.
     x: int = None
     y: int = None
     # La `key` del plano del que se habla.
     plano: str = None
-    # Cuántas hay de esta clase: planos que construir, edificios que subir, celdas o almacenes.
+    # Cuántas hay de esta clase: bancos llenos, planos que construir, edificios que subir, celdas o
+    # almacenes.
     cuantas: int = 1
     # Los nombres de las reservas llenas.
     reservas: tuple = ()
@@ -101,6 +104,12 @@ def _sobra(colonia, plano):
     if plano.produces not in economia.FLOWS:
         return False
     return colonia.margen.get(plano.produces, 0) >= SOBRA_DESDE * plano.rate_at(1)
+
+
+def cobrar(colonia):
+    """Los bancos llenos, o `None`. No señala celda: se cobran todos a la vez."""
+    llenos = sum(economia.banco_lleno(p, colonia.activas) for p in colonia.activas)
+    return Opcion(COBRAR, cuantas=llenos) if llenos else None
 
 
 def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
@@ -246,6 +255,7 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now
     `(x, y)` dicen qué yacimiento hay, si está en la niebla y qué defensa tiene ahora.
     """
     posibles = (
+        cobrar(colonia),
         construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),
         subir(colonia),
         conquistar(

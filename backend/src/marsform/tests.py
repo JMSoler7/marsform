@@ -4924,7 +4924,8 @@ class HarvesterTests(ColonyTests):
     """El recolector: la comodidad que se gana.
 
     Cobrar es ir al banco, y eso no cambia — lo que cambia es que hay una celda ahí fuera que compra
-    la excepción. Así que lo que se prueba es la puerta: sin recolector no se cobra de golpe.
+    la excepción. Así que lo que se prueba es la puerta: sin recolector no se cobra de golpe, salvo
+    que algún banco esté lleno.
     """
 
     def bank_with_coins(self, stored='300'):
@@ -4942,6 +4943,24 @@ class HarvesterTests(ColonyTests):
 
         self.assertIn('error', answer)
         self.assertIn('recolector', answer['error'])
+
+    def test_sin_recolector_un_banco_lleno_deja_cobrarlos_todos(self):
+        lleno = self.bank_with_coins()
+        lleno.stored = lleno.silo_capacity(self.player.active_parcels())
+        lleno.save()
+        otro = self.bank_with_coins('120')
+        before = self.player.money
+
+        answer = self.post('parcels/collect-all/')
+
+        self.assertNotIn('error', answer)
+        lleno_antes = lleno.stored
+        lleno.refresh_from_db()
+        otro.refresh_from_db()
+        self.assertEqual(lleno.stored, Decimal('0'))
+        self.assertEqual(otro.stored, Decimal('0'))
+        self.player.refresh_from_db()
+        self.assertGreaterEqual(self.player.money, before + lleno_antes + Decimal('120'))
 
     def test_with_one_standing_it_empties_every_bank(self):
         first = self.bank_with_coins('300')
