@@ -64,6 +64,14 @@ const PATHS = {
   oxigeno: 'M9 10a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z M17 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M7.5 3.5v.01',
   agua: 'M3 7c3-3 6 3 9 0s6-3 9 0 M3 12.5c3-3 6 3 9 0s6-3 9 0 M3 18c3-3 6 3 9 0s6-3 9 0',
 
+  // Las familias de instalaciones que no tenían ya icono (ver `game/families.js`): planeta con
+  // anillo, pico, dos personas y cabeza de autómata.
+  terraformacion: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z '
+    + 'M6.3 10.5C3 13 2 15 3.5 16c2.5 1.5 8-.5 12.5-3.5s6.5-6 4.5-7c-.8-.4-2-.2-3.5.3',
+  extraccion: 'M14.5 9.5 4 20 M7 4c7-1 14 6 13 13',
+  poblacion: 'M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M3 20c0-8 12-8 12 0 M16 5a3 3 0 0 1 0 6 M18 14.5c2 .8 3 2.8 3 5.5',
+  maquinas: 'M5 8h14v11H5z M12 8V4 M12 4v.01 M9 12.5v.01 M15 12.5v.01 M9 16h6',
+
   // Guerra
   shield: 'M12 21s7-3.2 7-9V6l-7-3-7 3v6c0 5.8 7 9 7 9Z',
   sword: 'M14.5 3H21v6.5L11 19.5 4.5 13 14.5 3Z M9 15l-4 4 M4 19l1 1',

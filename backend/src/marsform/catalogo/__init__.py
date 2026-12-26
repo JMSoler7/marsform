@@ -46,7 +46,7 @@ class CatalogoError(Exception):
 
 def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
     """Lleva los dos ficheros a la base, entero o nada. Devuelve (chasis, edificios) cargados."""
-    from ..models import BuildingBlueprint, SoldierType
+    from ..models import BuildingBlueprint, Familia, SoldierType
 
     directorio = Path(directorio)
     chasis = _leer(directorio / CHASIS, SoldierType)
@@ -71,6 +71,9 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: aporte_planeta solo admite '
                     f'{", ".join(planeta.PARAMETROS)}')
+            if fila['familia'] not in Familia.values:
+                raise CatalogoError(
+                    f'{EDIFICIOS}, «{fila["key"]}»: familia solo admite {", ".join(Familia.values)}')
             umbrales = list(planeta.todos_los_umbrales())
             if fila['pide_umbral'] not in ('', *umbrales):
                 raise CatalogoError(

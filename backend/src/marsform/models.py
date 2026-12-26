@@ -615,6 +615,20 @@ class BuildingKind(models.TextChoices):
     SUPPORT = 'support', 'Apoyo'
 
 
+class Familia(models.TextChoices):
+    """A qué familia pertenece un edificio: su color y su icono en la interfaz (diseño §17.4).
+
+    El color y el icono viven en el frontend, en `game/families.js`.
+    """
+    ENERGIA = 'energia', 'Energía'
+    TERRAFORMACION = 'terraformacion', 'Terraformación'
+    EXTRACCION = 'extraccion', 'Extracción'
+    POBLACION = 'poblacion', 'Población'
+    OBRA = 'obra', 'Obra'
+    DINERO = 'dinero', 'Dinero'
+    MAQUINAS = 'maquinas', 'Máquinas'
+
+
 class BuildingBlueprint(models.Model):
     """Something that can be built on a parcel (e.g. 'huerto', 'raso').
 
@@ -628,6 +642,7 @@ class BuildingBlueprint(models.Model):
     icon = models.CharField(max_length=8, default='🏗️')
     description = models.CharField(max_length=200, blank=True)
     kind = models.CharField(max_length=20, choices=BuildingKind.choices, default=BuildingKind.PRODUCER)
+    familia = models.CharField(max_length=20, choices=Familia.choices)
     produces = models.CharField(max_length=20, choices=Resource.choices, null=True, blank=True,
                                 default=Resource.ENERGY,
                                 help_text='Null for buildings that produce nothing')

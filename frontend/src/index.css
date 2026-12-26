@@ -614,7 +614,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   cursor: pointer;
 }
 
-.hud-planet-bar svg { flex-shrink: 0; }
+.hud-planet-icon { display: flex; flex-shrink: 0; }
 .hud-planet-bar:hover, .hud-planet-bar[aria-expanded="true"] { color: var(--paper); }
 
 /* Lo que no sube: el carril a trazos y el relleno apagado. Se ve también con la barra vacía. */
@@ -1166,6 +1166,15 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   border: 2px solid var(--hud-edge);
   background: rgba(0, 0, 0, 0.32);
   margin-bottom: 7px;
+  position: relative;
+}
+
+/* El icono de la familia, en la esquina del dibujo. El color lo pone `game/families.js`. */
+.build-card-family {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
 }
 
 /* Los que no producen: a todo lo ancho, con el dibujo a la izquierda y lo que hacen a la derecha. */
@@ -1239,7 +1248,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .build-card.is-locked,
 .build-card.is-built { cursor: default; }
 
-.build-card:is(.is-locked, .is-built) :is(.build-card-art, .build-card-cost) {
+.build-card:is(.is-locked, .is-built) :is(.build-card-art > canvas, .build-card-cost) {
   opacity: 0.5;
   filter: saturate(0.35);
 }
