@@ -30,16 +30,24 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
 - Las migraciones: si cambias modelos, crea la migración con
   `python manage.py makemigrations marsform` y comprueba que `migrate` pasa.
 
-## Cómo se comprueba (tiene que pasar antes de acabar)
+## Cómo se comprueba
 
-Desde la raíz del repositorio, con el entorno que ya tienes preparado (en el
-torno de noche, `PYTHONPATH` ya apunta a `backend/src`; **no uses `cd`**):
+La batería entera de tests tarda varios minutos. **En el torno de noche, la comprobación final
+(tests enteros, migraciones y build) la pasa el torno al acabar**: tú no la repitas.
+
+Mientras trabajas, desde la raíz del repositorio (`PYTHONPATH` ya apunta a `backend/src`):
 
 ```bash
-python backend/manage.py test marsform                                  # los tests del juego
-python backend/manage.py makemigrations --check --dry-run marsform      # no falta ninguna migración
-npm --prefix frontend run build                                         # el frontend compila
+python backend/manage.py test marsform.tests_visor            # solo el módulo de tests de lo que tocas
+python backend/manage.py test marsform -k reservas            # o los tests cuyo nombre lo contiene
+python backend/manage.py makemigrations --check --dry-run marsform   # si has tocado modelos
+npm --prefix frontend run build                                # solo si has tocado frontend/, una vez al final
 ```
+
+- **Tests:** solo los de lo que cambias, y los que escribas nuevos. La batería entera, nunca en
+  el torno (la pasa él); fuera del torno, una vez al final, con `--parallel 4`.
+- **Simulador:** solo si la tarea cambia tiempos, costes o equilibrio, o la issue lo pide.
+- **Build del frontend:** solo si has tocado `frontend/`, y una vez.
 
 Si tocas `planeta/` (el 3D en Godot), además:
 
