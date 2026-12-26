@@ -503,6 +503,17 @@ class CuerpoDeLaPartidaTests(TestCase):
         partida = Player.objects.create(user=User.objects.create_user('nueva'))
         self.assertEqual(Planeta.de(partida).cuerpo, 'marte')
 
+    def test_la_api_manda_el_valor_inicial_de_cada_parametro(self):
+        partida = Player.objects.create(user=User.objects.create_user('barras'))
+        Planeta.objects.create(partida=partida, cuerpo='ceniza', **planeta.iniciales('ceniza'))
+        for cuerpo in ('marte', 'ceniza'):
+            with self.subTest(cuerpo):
+                partida.mirando = cuerpo
+                visto = serialize_planet(Planeta.de(partida))
+                self.assertEqual(
+                    {p['key']: Decimal(p['inicial']) for p in visto['parametros']},
+                    planeta.iniciales(cuerpo))
+
     def test_la_api_cuenta_las_reglas_del_cuerpo_del_planeta(self):
         partida = Player.objects.create(user=User.objects.create_user('lejos'))
         with mock.patch.dict(planeta.CUERPOS, leer_cuerpos(DOS)), \

@@ -58,6 +58,12 @@ const PATHS = {
   stipend: 'M4 10 12 4l8 6 M6 10v9 M18 10v9 M4 19h16 M10 19v-5h4v5',
   coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 8v8 M9.5 10a2.5 2.5 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2.5 0 0 0 5 0',
 
+  // Los cuatro parámetros del planeta, con su clave: termómetro, manómetro, burbujas y olas.
+  temperatura: 'M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0Z M12 9.5v7.5',
+  presion: 'M5.6 19a9 9 0 1 1 12.8 0 M12 13l4-4 M12 13v.01',
+  oxigeno: 'M9 10a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z M17 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M7.5 3.5v.01',
+  agua: 'M3 7c3-3 6 3 9 0s6-3 9 0 M3 12.5c3-3 6 3 9 0s6-3 9 0 M3 18c3-3 6 3 9 0s6-3 9 0',
+
   // Guerra
   shield: 'M12 21s7-3.2 7-9V6l-7-3-7 3v6c0 5.8 7 9 7 9Z',
   sword: 'M14.5 3H21v6.5L11 19.5 4.5 13 14.5 3Z M9 15l-4 4 M4 19l1 1',

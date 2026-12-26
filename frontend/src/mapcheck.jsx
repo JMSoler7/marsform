@@ -568,8 +568,10 @@ const PLAYER = {
       : params.has('plantas') ? 3 : params.has('agua') ? 1 : 0
     const water = done > 0
     const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
+    // Los valores de partida de Marte, como en `catalogo/planeta.json`.
+    const start = { temperatura: '-60', presion: '0.6', oxigeno: '0', agua: '0' }
     const param = (key, name, unidad, valor, rate, la_suben) => ({
-      key, name, unidad, valor, por_hora: rate, la_suben,
+      key, name, unidad, inicial: start[key], valor, por_hora: rate, la_suben,
     })
     // `?parado`: una colonia sin terraformadores.
     const rising = (rate) => (params.has('parado') ? '0.0000' : rate)
