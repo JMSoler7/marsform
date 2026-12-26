@@ -102,9 +102,11 @@ class SegundoAnilloTests(TestCase):
 
         obra = self.hacer(opcion)['operation']
 
-        # Todavía es la apertura acelerada: con nueve celdas, la obra dura segundos.
+        # «Ahora» ofrece antes lo que no se tiene (#276), así que quien le hace caso levanta la
+        # cadena entera (placa, banco y piezas) y sale de la prisa del tutorial (`learning`): la
+        # celda va ya con la rampa. Sigue por debajo de la espera máxima de la primera hora (§9).
         self.assertGreater(obra['eta'], 0)
-        self.assertLess(obra['eta'], 60)
+        self.assertLess(obra['eta'], 120)
         # Mientras tanto, con las plazas ocupadas, no hay otra celda que abrir ni que reconocer:
         # solo obra de construcción, cada vez que la cuadrilla se libera, y la tierra ya tomada.
         self.hacerlo_todo('conquistar', 'construir', 'subir', 'reconocer')
@@ -122,8 +124,10 @@ class SegundoAnilloTests(TestCase):
             ofrecido.update(una['tipo'] for una in opciones)
             self.hacerlo_todo('construir', 'subir')
         self.assertIn(celda, self.mias())
-        self.assertLess(self.ahora - abierta_en, timedelta(minutes=1))
-        self.assertEqual(ofrecido, {'construir', 'subir'})
+        self.assertLess(self.ahora - abierta_en, timedelta(minutes=2))
+        # La espera da para que vuelva un explorador y deje una plaza libre antes de que caiga la
+        # celda: además de obra, hay otra celda que abrir y que reconocer.
+        self.assertEqual(ofrecido, {'construir', 'subir', 'conquistar', 'reconocer'})
 
     def test_el_segundo_anillo_volviendo_cada_ocho_horas(self):
         """Las cuatro medidas de `simulador.Tramo`, del cierre del primer anillo al del segundo.
@@ -169,5 +173,5 @@ class SegundoAnilloTests(TestCase):
             {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
              'sin_celda': horas(sin_celda), 'sesiones': sesiones,
              'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
-            {'primer_anillo': 0.01, 'horas': 112.03, 'sin_celda': 8.02, 'sesiones': 15,
+            {'primer_anillo': 0.02, 'horas': 112.02, 'sin_celda': 8.02, 'sesiones': 15,
              'sesiones_sin_decision': 0, 'celdas': 24})
