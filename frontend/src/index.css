@@ -591,24 +591,9 @@ button:disabled {
   padding: 6px 4px;
 }
 
-.hoja-catalogo {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
-  padding: 0;
-  background: var(--hud-well);
-  color: var(--paper);
-  border: 2px solid var(--hud-edge);
-  border-radius: 5px;
-  cursor: pointer;
-}
-
 .hoja-mandos { display: flex; justify-content: center; gap: 10px; }
 .hoja-mapa { display: flex; gap: 10px; }
-.hoja-mapa .map-btn, .hoja-almacen { justify-content: center; width: 44px; height: 44px; }
+.hoja-mapa .map-btn, .hoja-catalogo, .hoja-almacen { justify-content: center; width: 44px; height: 44px; }
 .hoja-mandos .hoja-almacen { align-items: center; color: var(--amber); }
 
 /* Las reservas y la gente en una fila, sin caja propia: los envoltorios no pintan. El detalle que se
