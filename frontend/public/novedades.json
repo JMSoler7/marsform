@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Colonia y mapa del sector: fuera las frases",
+    "texto": "La Colonia y el mapa del sector se leen de un vistazo, con iconos y cifras en lugar de frases.",
+    "pr": 290,
+    "issue": 287
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Parte de la colonia: agrupar obras y celdas en dos fichas",
     "texto": "Al volver, el parte de la colonia resume las obras en una ficha por edificio y las celdas nuevas en una sola, así que se entiende de un vistazo.",
     "pr": 289,
