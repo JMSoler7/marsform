@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Entrada: las novedades solas ya no abren ventana",
+    "texto": "Al entrar ya no salta una ventana solo para contarte cambios del juego; los tienes plegados en el parte de la colonia y siempre en la Ayuda.",
+    "pr": 314,
+    "issue": 308
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Mandos del mapa: de cinco botones a dos",
     "texto": "El mapa tiene solo dos botones; los tiempos por celda se encienden con «Tiempos» desde la vista del sector y se apagan tocando su leyenda.",
     "pr": 313,
