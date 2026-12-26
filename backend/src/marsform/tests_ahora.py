@@ -13,6 +13,7 @@ from .motor import ahora, planos
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 CATALOGO = planos.leer()
 PLACA = CATALOGO['solar']
+TRIPODE = CATALOGO['raso']
 
 
 @dataclass
@@ -56,6 +57,16 @@ def colonia(**cambios):
     }
     datos.update(cambios)
     return ahora.Colonia(**datos)
+
+
+def colonia_con_tripode(serie, **cambios):
+    """Una placa y el taller del Trípode en esa serie, con caudal y metales para subir los dos."""
+    placa = Parcela(0, 1, PLACA, level=1, pk=1)
+    taller = Parcela(-1, 1, TRIPODE, level=serie, pk=3)
+    return colonia(
+        parcelas=[placa, taller], activas=[placa, taller],
+        margen={'energy': Decimal('0.05'), 'parts': Decimal('0.05')},
+        existencias={'metales': Decimal('1000')}, **cambios)
 
 
 def opciones(una, planos_=(PLACA,)):
@@ -106,6 +117,24 @@ class MotorTests(SimpleTestCase):
             margen={'energy': Decimal('10')}), planos_=(banco,))
         self.assertEqual(que['construir'].plano, 'banco')
         self.assertEqual(que['subir'].plano, 'banco')
+
+    def test_subir_senala_el_tripode_hasta_la_tercera_plaza(self):
+        for serie in (1, 2):
+            que = opciones(colonia_con_tripode(serie))['subir']
+            self.assertEqual((que.x, que.y, que.plano), (-1, 1, 'raso'))
+            self.assertEqual(que.cuantas, 2)
+
+    def test_sin_dinero_para_el_tripode_senala_la_placa(self):
+        precio = TRIPODE.cost_at(1)['money']
+        self.assertLess(PLACA.cost_at(1)['money'], precio)
+        que = opciones(colonia_con_tripode(1, monedas=Decimal(precio) - 1))['subir']
+        self.assertEqual(que.plano, 'solar')
+        self.assertEqual(que.cuantas, 1)
+
+    def test_con_la_tercera_plaza_senala_el_mas_barato(self):
+        que = opciones(colonia_con_tripode(3))['subir']
+        self.assertEqual(que.plano, 'solar')
+        self.assertEqual(que.cuantas, 2)
 
     def test_antes_un_plano_que_no_se_tiene_que_otro_mas_barato(self):
         calefactor = CATALOGO['calefactor']

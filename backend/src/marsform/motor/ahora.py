@@ -29,6 +29,11 @@ ALMACEN = 'almacen'
 # ni levantar ni subir otro. Solo cambia lo que se señala: la orden se sigue aceptando.
 SOBRA_DESDE = 5
 
+# La serie del taller de partida que da la tercera plaza (ver `catalogo/chasis.json`). Mientras no
+# llegue a ella, su ascenso se señala antes que otro más barato.
+TRIPODE = 'raso'
+SERIE_TERCERA_PLAZA = 3
+
 VECINAS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -130,8 +135,11 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
 
 
 def subir(colonia):
-    """El ascenso más barato que se puede pagar y sostener, o `None`. No cuenta los productores de
-    lo que ya sobra.
+    """Un ascenso que se puede pagar y sostener, o `None`. No cuenta los productores de lo que ya
+    sobra.
+
+    Señala el del taller del Trípode mientras no tenga la tercera plaza (`docs/diseno.md` §9) y, si
+    no, el más barato.
     """
     posibles = []
     for parcela in colonia.activas:
@@ -147,11 +155,13 @@ def subir(colonia):
             existencias=colonia.existencias)
         if isinstance(precio, construccion.Rechazo):
             continue
+        da_plaza = parcela.blueprint.key == TRIPODE and parcela.level < SERIE_TERCERA_PLAZA
         posibles.append((
-            Decimal(precio.coste.get(economia.MONEY, 0)), parcela.x, parcela.y, parcela))
+            not da_plaza, Decimal(precio.coste.get(economia.MONEY, 0)), parcela.x, parcela.y,
+            parcela))
     if not posibles:
         return None
-    *_, parcela = min(posibles, key=lambda uno: uno[:3])
+    *_, parcela = min(posibles, key=lambda uno: uno[:4])
     return Opcion(
         SUBIR, parcela.x, parcela.y, parcela.blueprint.key, len(posibles))
 
