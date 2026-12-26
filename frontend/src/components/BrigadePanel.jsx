@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../api/client'
 import Glyph from './Glyph'
 import AmountTags from './AmountTags'
-import { formatLeft } from '../game/clock'
 
 /**
  * **Dónde invertir**: la mejor compra para la brigada, en una línea, y hasta dónde llega.
@@ -52,27 +51,21 @@ export default function BrigadePanel() {
         <p className="note">Nada que comprar.</p>
       )}
 
-      {/* El alcance, que es la cifra de «cómo voy». */}
-      <div className="stat">
-        <span className="stat-label">Alcance</span>
-        <span className="stat-value">
-          anillo {data.reach?.ring}
-          <span className="stat-next">
-            {/* Dos cortes distintos: o la obra se hace larga, o a partir de ahí las celdas piden un
-                chasis que no tienes. La segunda no se arregla con dinero. */}
-            {data.reach?.blocked
-              ? `en el ${data.reach.wall} te falta un chasis`
-              : `${formatLeft(data.reach?.seconds ?? 0)} por celda`}
+      {/* El alcance, que es la cifra de «cómo voy». El candado: a partir de ahí las celdas piden un
+          chasis que no tienes, y eso no se arregla con dinero. */}
+      <p className="advice-reach">
+        <span className="stat-label">Alcance</span> · anillo {data.reach?.ring}
+        {data.reach?.blocked && (
+          <span
+            className="advice-lock"
+            role="img"
+            aria-label={`Falta un chasis en el anillo ${data.reach.wall}`}
+            title={`Falta un chasis en el anillo ${data.reach.wall}`}
+          >
+            <Glyph name="lock" size={13} />
           </span>
-        </span>
-      </div>
-      <div className="stat">
-        <span className="stat-label">Tu frontera</span>
-        <span className="stat-value">
-          anillo {data.ring}
-          <span className="stat-next">{formatLeft(data.seconds ?? 0)} por celda</span>
-        </span>
-      </div>
+        )}
+      </p>
     </div>
   )
 }

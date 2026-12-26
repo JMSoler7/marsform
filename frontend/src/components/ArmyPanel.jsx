@@ -1,21 +1,8 @@
-import Glyph from './Glyph'
 import BrigadePanel from './BrigadePanel'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import { livePhase, tradeName } from '../game/operations'
-import { convoy } from '../game/convoy'
-
-/**
- * Lo que rinde una máquina por segundo en una obra, fuera de su fase.
- *
- * Del mismo sitio que lo calcula el servidor —`GAME_OPERATION_YIELD_STEP`, que viaja en
- * `/config/`— y sin el doble del oficio: aquí no hay fase, así que lo que se enseña es su
- * rendimiento base. El doble se ve en el panel de la obra, que es donde hay una fase.
- */
-function yieldOf(soldier, config) {
-  const step = Number(config?.conquest?.yield_step ?? 0.4)
-  return (1 + (Number(soldier.level ?? 1) - 1) * step).toFixed(1)
-}
+import { bearingArrow, convoy } from '../game/convoy'
 
 /** La fase de una obra, con su nombre. Extrapolada, igual que la barra de su panel. */
 function phaseName(operation) {
@@ -63,14 +50,20 @@ export default function ArmyPanel({
         Con la brigada repartida entre varias obras, «¿dónde está mi Oruga?» es la pregunta más
         frecuente del modo — y la respuesta no se puede dar en el mapa sin barrerlo. Así que la
         lista de frentes vive donde vive el parque: al lado de las máquinas que hay que repartir,
-        con un botón para ir a cada uno. Sin cifras de progreso: eso lo cuenta el panel de la obra,
+        y cada fila lleva a su obra. Sin cifras de progreso: eso lo cuenta el panel de la obra,
         y repetirlo aquí sería una segunda verdad que puede quedarse vieja.
       */}
       {fronts.length > 0 && (
         <div className="card">
           <p className="card-title" style={{ marginBottom: 6 }}>Frentes abiertos</p>
           {fronts.map((front) => (
-            <div className="brigade-row" key={front.id}>
+            <button
+              type="button"
+              className="brigade-row park-row"
+              key={front.id}
+              onClick={() => onShowSoldier?.(front.x, front.y)}
+              title="Llevar el mapa a la obra"
+            >
               <span className="brigade-body">
                 <span className="brigade-name">
                   {phaseName(front)}
@@ -84,19 +77,10 @@ export default function ArmyPanel({
                 </span>
                 <span className="brigade-sub">
                   {(front.machines ?? []).length} máquina
-                  {(front.machines ?? []).length === 1 ? '' : 's'} en el sitio
+                  {(front.machines ?? []).length === 1 ? '' : 's'}
                 </span>
               </span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onShowSoldier?.(front.x, front.y)}
-                title="Llevar el mapa a la obra"
-              >
-                <Glyph name="target" size={12} />
-                Ver
-              </button>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -110,101 +94,66 @@ export default function ArmyPanel({
         sino porque nada decía que estuvieran ahí.
 
         Las máquinas ya se dibujan en el mapa, niebla incluida, pero eso solo sirve si el jugador
-        mira. Esto es lo que le dice que mire: cuántas celdas faltan, en qué dirección, y un botón
-        para llevar la cámara. Y la ficción lo sostiene — son piezas de tu propio convoy, así que la
+        mira. Esto es lo que le dice que mire: cuántas celdas faltan y en qué dirección, y la fila
+        entera lleva la cámara. Y la ficción lo sostiene — son piezas de tu propio convoy, así que la
         colonia sabe lo que traía; lo que no sabe es en qué duna acabó.
       */}
       {lost.length > 0 && (
         <div className="card">
-          <p className="card-title" style={{ marginBottom: 6 }}>El convoy perdido</p>
           {lost.slice(0, 4).map((one) => {
             const type = (soldierTypes ?? []).find((t) => t.key === one.key)
+            const name = type?.name ?? one.key
+            const distance = one.steps === 0 ? 'en tu frontera'
+              : `a ${one.steps} ${one.steps === 1 ? 'celda' : 'celdas'}`
             return (
-              <div className="brigade-row" key={one.key}>
+              <button
+                type="button"
+                className="brigade-row park-row"
+                key={one.key}
+                onClick={() => onShowSoldier?.(one.x, one.y)}
+                aria-label={`${name}, ${tradeName(type?.role)}, ${distance}, ${one.bearing}`}
+                title="Llevar el mapa a la celda donde está enterrada"
+              >
                 <span className="unit-art" style={{ width: 30, height: 30 }}>
                   <AutomatonArt size={30} level={1} role={type?.role} />
                 </span>
-                <span className="brigade-body">
-                  <span className="brigade-name">
-                    {type?.name ?? one.key}
-                    <span className="brigade-trade">{tradeName(type?.role)}</span>
-                  </span>
-                  <span className="brigade-sub">
-                    {one.steps === 0 ? 'en tu frontera' : `a ${one.steps} celdas`} · {one.bearing}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onShowSoldier?.(one.x, one.y)}
-                  title="Llevar el mapa a la celda donde está enterrada"
-                >
-                  <Glyph name="target" size={12} />
-                  Ver
-                </button>
-              </div>
+                <RoleBadge role={type?.role} size={18} />
+                <span className="brigade-body brigade-name">{name}</span>
+                <span className="park-distance">{one.steps} {bearingArrow(one.bearing)}</span>
+              </button>
             )
           })}
         </div>
       )}
 
-      {soldiers.map((soldier) => (
-        <div key={soldier.id} className="unit-card">
-          <span className="unit-art">
-            <AutomatonArt size={42} level={soldier.level} role={soldier.role} />
-          </span>
-
-          <span className="unit-body">
-            <span className="unit-head">
-              {/* La chapa antes del nombre: es la misma que el mapa le pone encima a su taller,
-                  así que la lista del parque y la ciudad se leen con el mismo vocabulario.
-                  Agrupada con el nombre, porque la cabecera reparte por los extremos y suelta
-                  dejaría el nombre flotando en el medio. */}
-              <span className="unit-title">
-                <RoleBadge role={soldier.role} size={18} />
-                <span className="unit-name">{soldier.type.name}</span>
-                {/* Las plazas, cuando hay más de una. Con talleres únicos esta cifra *es* el
-                    tamaño del ejército, así que va arriba y no entre las estadísticas. */}
-                {Number(soldier.slots ?? 1) > 1 && (
-                  <span className="unit-slots">
-                    {soldier.out ?? 0}/{soldier.slots} fuera
-                  </span>
-                )}
-              </span>
-              <span className="unit-level">{soldier.level}</span>
+      {soldiers.map((soldier) => {
+        const slots = Number(soldier.slots ?? 1)
+        const out = soldier.out ?? 0
+        return (
+          <button
+            type="button"
+            key={soldier.id}
+            className="unit-card"
+            onClick={() => onShowSoldier?.(soldier.x, soldier.y)}
+            aria-label={`${soldier.type.name}, ${tradeName(soldier.role)}, serie ${soldier.level}${
+              slots > 1 ? `, ${out} de ${slots} fuera` : ''}`}
+            title="Centrar el mapa en su taller"
+          >
+            <span className="unit-art">
+              <AutomatonArt size={42} level={soldier.level} role={soldier.role} />
             </span>
-
-            <span className="troop-stats">
-              <span><Glyph name="build" size={11} /> rinde {yieldOf(soldier, config)}</span>
-              <span><Glyph name="target" size={11} /> {tradeName(soldier.role)}</span>
+            {/* La chapa antes del nombre: es la misma que el mapa le pone encima a su taller,
+                así que la lista del parque y la ciudad se leen con el mismo vocabulario. */}
+            <span className="unit-title">
+              <RoleBadge role={soldier.role} size={18} />
+              <span className="unit-name">{soldier.type.name}</span>
+              {/* Las plazas, cuando hay más de una: fuera / las que hay. */}
+              {slots > 1 && <span className="unit-slots">{out}/{slots}</span>}
             </span>
-
-            <span className="unit-foot">
-              {/* Aquí había un primer caso, «Taller sin suministro», para cuando un edificio se
-                  quedaba parado por falta de recursos. Con los recursos convertidos en caudal eso
-                  no existe: lo que no se puede sostener no se puede construir. Y como el campo
-                  `supplied` dejó de viajar, la condición se cumplía siempre y todos los talleres
-                  se anunciaban sin suministro. */}
-              <span className="stencil">
-                {soldier.deployed ? 'Fuera'
-                  : (soldier.out ?? 0) > 0 ? 'Con plaza libre'
-                    : 'En su taller'}
-              </span>
-              <span className="unit-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onShowSoldier?.(soldier.x, soldier.y)}
-                  title="Centrar el mapa en su taller"
-                >
-                  <Glyph name="target" size={12} />
-                  Ver
-                </button>
-              </span>
-            </span>
-          </span>
-        </div>
-      ))}
+            <span className="unit-level">{soldier.level}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
