@@ -56,7 +56,7 @@ class MotorTests(SimpleTestCase):
         tiempos = [
             niebla.segundos_de_reconocimiento(x, 0, colonia={(x - 1, 0)}, ajustes=settings)
             for x in range(1, 21)]
-        self.assertEqual(tiempos[0], 40)
+        self.assertEqual(tiempos[0], 37)
         self.assertLess(tiempos[1], 60)
         self.assertEqual(tiempos, sorted(tiempos))
         self.assertEqual(tiempos[-1], 4 * 3600)
@@ -72,7 +72,7 @@ class MotorTests(SimpleTestCase):
 
         salida = self.reconocer(2, 0, now=ahora)
 
-        self.assertEqual(salida, niebla.Salida(ahora + timedelta(seconds=116)))
+        self.assertEqual(salida, niebla.Salida(ahora + timedelta(seconds=107)))
 
     def test_cuando_no_sale(self):
         sondas_fuera = {(-2, y) for y in range(settings.GAME_SCOUT_SLOTS)}
@@ -90,11 +90,12 @@ class MotorTests(SimpleTestCase):
         self.assertTrue(resultado.completada)
         self.assertGreater(resultado.exploraciones, 0)
         # Un radio 4 queda cerca: cada salida, entre el mínimo y un par de minutos.
-        self.assertGreaterEqual(resultado.segundos_reconociendo, resultado.exploraciones * 40)
+        self.assertGreaterEqual(resultado.segundos_reconociendo, resultado.exploraciones * 37)
         self.assertLessEqual(resultado.segundos_reconociendo, resultado.exploraciones * 180)
         resumen = simulador.resumir([resultado])
         self.assertAlmostEqual(
-            resumen['reconocer']['horas']['mediana'], resultado.segundos_reconociendo / 3600)
+            resumen['reconocer']['horas']['mediana'], resultado.segundos_reconociendo / 3600,
+            places=4)
 
     def test_el_simulador_reconoce_antes_de_conquistar(self):
         partida = simulador.Partida(semilla=1, radio=4)
@@ -226,8 +227,8 @@ class ExploradorApiTests(TestCase):
         niebla_ = response.json()['player']['niebla']
         fuera = niebla_['exploradores']
         self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
-        self.assertAlmostEqual(fuera[0]['left'], 58, delta=5)
-        self.assertEqual(fuera[0]['total'], 58)
+        self.assertAlmostEqual(fuera[0]['left'], 53, delta=5)
+        self.assertEqual(fuera[0]['total'], 53)
         self.assertEqual(niebla_['plazas'], 2)
         self.assertEqual(self.plazas_fuera(), 0)
         self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])

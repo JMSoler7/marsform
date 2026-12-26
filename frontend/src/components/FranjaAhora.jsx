@@ -11,7 +11,6 @@ export function textOf(option) {
     case 'subir': return ['Subir de nivel', option.nombre]
     case 'conquistar': return ['Conquistar', cells]
     case 'reconocer': return ['Reconocer', cells]
-    case 'faena': return ['Trabajar la tierra', cells]
     case 'almacen': return [
       'Almacén lleno', option.reservas.map((name) => name.toLowerCase()).join(', '),
     ]
@@ -22,13 +21,13 @@ export function textOf(option) {
 /** El verbo corto del botón. */
 const SHORT_VERBS = {
   construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
-  faena: 'Trabajar', almacen: 'Lleno',
+  almacen: 'Lleno',
 }
 
 /** El icono de cada botón en la columna. */
 const OPTION_GLYPHS = {
   construir: 'build', subir: 'upgrade', conquistar: 'flag', reconocer: 'target',
-  faena: 'sprout', almacen: 'warn',
+  almacen: 'warn',
 }
 
 /** Las opciones que, en el orden del servidor, van por delante de reconocer. */

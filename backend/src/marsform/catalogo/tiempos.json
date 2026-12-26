@@ -1,5 +1,5 @@
 {
-  "exploracion": {"base_segundos": 40, "por_anillo": "1.45", "max_segundos": 14400, "plazas": 2},
+  "exploracion": {"base_segundos": 37, "por_anillo": "1.45", "max_segundos": 14400, "plazas": 2},
   "conquista": {"base_segundos": 60, "por_anillo": "1.55", "max_segundos": 28800},
   "obra": {"base_segundos": 60, "por_nivel": "1.3", "por_anillo": "1.25", "max_segundos": 28800}
 }

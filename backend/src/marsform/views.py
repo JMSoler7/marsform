@@ -25,8 +25,8 @@ from .models import (
     BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, expedicion, faena, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
-                    reparto, reservas, talleres, toma)
+from .motor import (apertura, construccion, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
+    reparto, reservas, talleres, toma, terraformacion)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
@@ -68,11 +68,6 @@ GARAGE_NEEDS_HOST = ('Una cochera es parte de un taller: tiene que tocar uno. Po
                      'pegada al taller cuyas máquinas quieras doblar.')
 GARAGE_NOT_TOUCHING = 'Esa casilla no toca ese taller'
 NOT_A_GARAGE = 'Eso no es una cochera'
-FAENA_REFUSED = {
-    faena.SIN_TOMAR: 'No tienes esa parcela',
-    faena.AL_MAXIMO: 'Esta tierra ya está trabajada del todo',
-    faena.DESCANSANDO: 'La cuadrilla de faena está descansando',
-}
 NOT_A_WORKSHOP = 'Eso no es un taller'
 GARAGE_LEAVES_HOST = ('Una cochera no se separa de su taller. Muévela a otra casilla pegada a él, o '
                       'muda el taller y se irá con él.')
@@ -220,6 +215,8 @@ def _tick(player):
             # el mismo orden y por el mismo motivo que las obras de construcción de la línea de
             # arriba.
             _advance_operations(player, now)
+            # Después de las conquistas, para que las celdas recién tomadas entren en la cuenta.
+            _mature_soil(player, now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
     touched = player.advance(now, parcels, verdes)
@@ -287,6 +284,16 @@ def _advance_planet(player, now, verdes):
         verdes=verdes, ciclo=world.ciclo())
     planeta.avanzar(world, contributions, now, semilla=world.semilla)
     world.save()
+
+
+def _mature_soil(player, now):
+    """El suelo del planeta que se mira madura solo. Ver `terraformacion.madurar`."""
+    world = Planeta.de(player)
+    changed, world.suelo_desde = terraformacion.madurar(
+        player.niveles(), player.madurado(), world.suelo_desde, now)
+    for (x, y), steps in changed.items():
+        player.terreno().filter(x=x, y=y).update(madurado=steps)
+    world.save(update_fields=['suelo_desde'])
 
 
 def _advance_operations(player, now):
@@ -2548,35 +2555,6 @@ def buy_planet_work(request):
     player.money -= purchase.precio
     player.save(update_fields=['money'])
     return Response({'player': serialize_player(player)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def work_parcel(request):
-    """Trabajar la tierra de una celda conquistada. Ver `motor.faena`."""
-    x, y = _coords(request)
-
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    world = Planeta.de(player)
-    order = faena.trabajar(
-        x, y, niveles=player.niveles(), faenas=player.faenas(),
-        lista_en=world.faena_lista_en, now=now)
-    if isinstance(order, faena.Rechazo):
-        status = 404 if order.motivo == faena.SIN_TOMAR else 400
-        return Response({'error': FAENA_REFUSED[order.motivo]}, status=status)
-
-    parcel = _get_owned_parcel(player, x, y)
-    parcel.faenas = order.faenas
-    parcel.save(update_fields=['faenas'])
-    world.faena_lista_en = order.lista_en
-    world.save(update_fields=['faena_lista_en'])
-
-    return Response({
-        'player': serialize_player(player),
-        'parcel': serialize_parcel(parcel, player, colony=player.active_parcels()),
-    })
 
 
 @api_view(['POST'])

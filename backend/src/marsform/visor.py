@@ -122,7 +122,7 @@ def _celdas(partida, obras, tope):
             if parcela is None:
                 continue
             celda['etapa'] = terraformacion.etapa(
-                x, y, parcela.level, propias, tope, parcela.faenas)
+                x, y, parcela.level, propias, tope, parcela.madurado)
             if parcela.blueprint_id:
                 celda['edificio'] = {
                     'clave': parcela.blueprint.key,

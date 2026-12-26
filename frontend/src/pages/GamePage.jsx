@@ -380,11 +380,7 @@ export default function GamePage() {
     dockOpen,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
-  // Un solar con faena disponible también tiene ficha: es donde está el botón. En estrecho sale al
-  // cerrar el catálogo, que ocupa el mismo sitio.
-  const solarWithWork = selectedAction === CELL.BUILD && !step && !(narrow && dockOpen)
-    && toBuild !== selectedKey && !!player?.faena?.celdas?.[selectedKey]?.paso
-  const popup = !!selected && (opensDetail(selectedAction) || solarWithWork)
+  const popup = !!selected && opensDetail(selectedAction)
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -957,7 +953,7 @@ export default function GamePage() {
     }
     const { x, y } = option
     const action = cellAction(parcels.get(`${x},${y}`), { username: player.username, origin, x, y })
-    const catalogue = opensCatalogue(action) && option.tipo !== 'faena'
+    const catalogue = opensCatalogue(action)
     setSelected({ x, y })
     setToBuild(catalogue ? `${x},${y}` : null)
     setFocus({ x, y, at: Date.now() })
@@ -1214,7 +1210,6 @@ export default function GamePage() {
             onCrew={handleCrew}
             onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
-            onWork={withSelected(({ x, y }) => api.post('/marsform/parcels/faena/', { x, y }))}
             onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
             onCollectAll={handleCollectAll}
             colony={parcels}

@@ -28,7 +28,7 @@ export default function ParcelPanel({
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
-  onAttach, onScout, onSendExpedition, onWork,
+  onAttach, onScout, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
 }) {
@@ -78,13 +78,6 @@ export default function ParcelPanel({
   // Una obra en marcha manda sobre todo lo demás: mientras dura, lo único que se puede hacer con
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
-  const land = isMine ? player.faena?.celdas?.[cellKey(selected.x, selected.y)] : null
-  const landWork = (
-    <LandWork
-      player={player} land={land} busy={busy} onWork={onWork} primary={!hasBuilding && !working}
-    />
-  )
-
   // En la ficha de un edificio el yacimiento va solo con su dibujo.
   const deposit = (
     <Yacimiento
@@ -147,8 +140,6 @@ export default function ParcelPanel({
         </button>
       )}
 
-      {!hasBuilding && landWork}
-
       {hasBuilding && parcel.battery && (
         <BatteryPanel
           parcel={parcel} busy={busy} aiming={aiming}
@@ -164,36 +155,9 @@ export default function ParcelPanel({
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
           ladder={ladders?.[parcel.blueprint] ?? null}
-          waitingClimate={!!land?.pendiente}
         />
       )}
-
-      {/* Con edificio, la faena va debajo: lo primero de la ficha es el edificio. */}
-      {hasBuilding && landWork}
     </>
-  )
-}
-
-/**
- * **La faena**: el paso que admite la tierra de esta celda. Lo que se puede y cuándo lo dice el
- * servidor (`player.faena`, ver `motor.faena`).
- */
-function LandWork({ player, land, busy, onWork, primary }) {
-  if (!land?.paso) return null
-  const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
-  // Descansando no hay nada que pulsar: el botón no se pinta.
-  if ((player.faena.segundos ?? 0) - since > 0) return null
-
-  return (
-    <button
-      type="button"
-      className={`btn btn-block${primary ? ' btn-go' : ''}`}
-      disabled={busy}
-      onClick={onWork}
-    >
-      <Glyph name="sprout" size={13} />
-      {land.paso}
-    </button>
   )
 }
 
@@ -329,7 +293,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
-  onAttach, ladder, onSendExpedition, waitingClimate,
+  onAttach, ladder, onSendExpedition,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
@@ -520,7 +484,6 @@ function BuildingPanel({
 
       {open && (
         <>
-          {waitingClimate && <p className="note">Espera al clima</p>}
           {green && (
             <p className="note">
               <strong>Celda verde.</strong>{' '}

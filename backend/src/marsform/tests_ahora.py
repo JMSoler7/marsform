@@ -26,7 +26,6 @@ class Parcela:
     stored: Decimal = Decimal('0')
     attached_to_id: int = None
     pk: int = None
-    faenas: int = 0
 
     @property
     def blueprint_id(self):
@@ -87,8 +86,7 @@ class MotorTests(SimpleTestCase):
         placa = Parcela(0, 1, PLACA, level=1, pk=1)
         que = opciones(colonia(
             parcelas=[placa, obra, Parcela(-1, 1, pk=3)], activas=[placa], obras=[obra],
-            maquinas=[Maquina(Chasis(), busy_count=2)],
-            faena_lista_en=AHORA + timedelta(hours=1)))
+            maquinas=[Maquina(Chasis(), busy_count=2)]))
         self.assertEqual(que, {})
 
     def test_con_luz_de_sobra_no_se_recomienda_la_placa(self):
@@ -140,8 +138,7 @@ class MotorTests(SimpleTestCase):
 
     def test_nada_que_hacer_y_lo_proximo(self):
         que = opciones(colonia(
-            parcelas=[Parcela(0, 1, pk=1)], activas=[], maquinas=[], monedas=Decimal('0'),
-            faena_lista_en=AHORA + timedelta(hours=1)))
+            parcelas=[Parcela(0, 1, pk=1)], activas=[], maquinas=[], monedas=Decimal('0')))
         self.assertEqual(que, {})
         pendientes = [ahora.Pendiente(900, 'conquista', 2, 2), ahora.Pendiente(60, 'obra', 0, 1)]
         self.assertEqual(ahora.proximo(pendientes).tipo, 'obra')
