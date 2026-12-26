@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ritmo (2): esperas cortas, hasta cumplir los objetivos de §9",
+    "texto": "Se acabaron las esperas de horas al principio: explorar, construir y conquistar cerca tarda segundos o pocos minutos, y solo lo lejano sigue pidiendo horas.",
+    "pr": 262,
+    "issue": 256
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ritmo (1): medir dónde espera el jugador que juega seguido",
     "texto": "Ahora se puede medir cuánto espera sin nada que hacer quien juega seguido, y por qué; las primeras cifras dicen que se espera demasiado.",
     "pr": 261,
