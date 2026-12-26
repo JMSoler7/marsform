@@ -53,6 +53,8 @@ export default function GamePage() {
   const [ladders, setLadders] = useState({})
   const [soldierTypes, setSoldierTypes] = useState([])
   const [selected, setSelected] = useState(null)
+  // La celda a la que se ha llegado con «Construir»: su ventana no sale, basta el catálogo.
+  const [toBuild, setToBuild] = useState(null)
   // La pestaña de la consola: «Construir» por defecto.
   const [section, setSection] = useState(SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
@@ -350,10 +352,10 @@ export default function GamePage() {
     dockOpen,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
-  // Un solar con faena también tiene ficha: es donde está el botón. En estrecho sale al cerrar el
-  // catálogo, que ocupa el mismo sitio.
+  // Un solar con faena disponible también tiene ficha: es donde está el botón. En estrecho sale al
+  // cerrar el catálogo, que ocupa el mismo sitio.
   const solarWithWork = selectedAction === CELL.BUILD && !step && !(narrow && dockOpen)
-    && !!player?.faena?.celdas?.[`${selected.x},${selected.y}`]
+    && toBuild !== selectedKey && !!player?.faena?.celdas?.[selectedKey]?.paso
   const popup = !!selected && (opensDetail(selectedAction) || solarWithWork)
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
@@ -854,6 +856,7 @@ export default function GamePage() {
     }
 
     setSelected({ x, y })
+    setToBuild(null)
     setError(null)
 
     const parcel = parcels.get(`${x},${y}`)
@@ -926,11 +929,13 @@ export default function GamePage() {
     }
     const { x, y } = option
     const action = cellAction(parcels.get(`${x},${y}`), { username: player.username, origin, x, y })
+    const catalogue = opensCatalogue(action) && option.tipo !== 'faena'
     setSelected({ x, y })
+    setToBuild(catalogue ? `${x},${y}` : null)
     setFocus({ x, y, at: Date.now() })
     setBriefing(null)
     if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
-    if (opensCatalogue(action) && option.tipo !== 'faena') {
+    if (catalogue) {
       point(option.plano)
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
@@ -1172,6 +1177,7 @@ export default function GamePage() {
             onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
             onCollectAll={handleCollectAll}
             colony={parcels}
+            catalogueOpen={dockOpen && isBuildSection(section)}
             aiming={aiming}
             onAimStart={setAiming}
             onCease={withSelected(({ x, y }) => api.post('/marsform/parcels/aim/', { x, y }))}
