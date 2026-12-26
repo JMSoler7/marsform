@@ -13,63 +13,94 @@ function hasSomethingToTell(report) {
   return ['obras', 'celdas', 'reservas', 'planeta', 'historia'].some((key) => report[key].length > 0)
 }
 
+/** Cada cuánto se le dice al servidor que se sigue jugando. */
+const BEAT_MS = 60 * 1000
+
 /**
- * El parte que toca enseñar, o `null`. Qué ha cambiado y si toca lo decide el servidor
- * (`views.get_report`).
+ * Lo que toca contar al volver: el parte (o `null`) y los exploradores que han vuelto fuera.
  *
- * Se pide al entrar en el mapa y al volver a una pestaña que ha estado oculta `seconds` o más (en el
- * móvil se vuelve sin recargar). No con cada sincronización: saldría a media partida.
+ * Se pide al abrir el mapa y al volver a la pestaña; si ha pasado bastante rato fuera lo decide el
+ * servidor (`views.get_report`). Para que «fuera» sea de verdad fuera, mientras se juega y al
+ * ocultar la pestaña se renueva la última visita. Con la ventana pendiente de cerrar no se renueva.
  */
-export function useColonyReport(seconds) {
+export function useColonyReport() {
   const [report, setReport] = useState(null)
+  const [scouts, setScouts] = useState([])
   // Si el servidor ya ha contestado: hasta entonces la ventana de vuelta espera, para salir entera.
   const [loaded, setLoaded] = useState(false)
+  // Preguntando: aún no se sabe si un explorador de vuelta es de la ventana o de la partida en curso.
+  const [pending, setPending] = useState(true)
+  const asking = useRef(true)
+  const holding = useRef(false)
+  const lastBeat = useRef(Date.now())
+
+  const renew = useCallback(() => {
+    lastBeat.current = Date.now()
+    api.post('/marsform/parte/cerrar/').catch(() => {})
+  }, [])
 
   const load = useCallback(() => {
+    asking.current = true
+    lastBeat.current = Date.now()
+    setPending(true)
     api.get('/marsform/parte/')
       .then((res) => {
-        const { parte } = res.data
-        if (parte && !hasSomethingToTell(parte)) {
-          // Sin nada que contar no sale la ventana, y se da por leído.
-          setReport(null)
-          return api.post('/marsform/parte/cerrar/')
-        }
-        setReport(parte)
-        return undefined
+        const { parte, vueltas } = res.data
+        const shown = parte && hasSomethingToTell(parte) ? parte : null
+        setReport(shown)
+        setScouts(vueltas)
+        holding.current = !!shown || vueltas.length > 0
+        if (!holding.current) renew()
       })
       .catch(() => {})
-      .finally(() => setLoaded(true))
-  }, [])
+      .finally(() => {
+        asking.current = false
+        setPending(false)
+        setLoaded(true)
+      })
+  }, [renew])
 
   useEffect(() => { load() }, [load])
 
   useEffect(() => {
-    let hiddenAt = null
+    const busy = () => asking.current || holding.current
     const onChange = () => {
-      if (document.hidden) hiddenAt = Date.now()
-      else if (hiddenAt !== null && seconds != null && Date.now() - hiddenAt >= seconds * 1000) load()
+      if (!document.hidden) load()
+      else if (!busy()) renew()
     }
+    const timer = setInterval(() => {
+      if (document.hidden || busy()) return
+      // Si el reloj ha dado un salto, el equipo ha estado dormido: eso es volver.
+      if (Date.now() - lastBeat.current > 5 * BEAT_MS) load()
+      else renew()
+    }, BEAT_MS)
     document.addEventListener('visibilitychange', onChange)
-    return () => document.removeEventListener('visibilitychange', onChange)
-  }, [load, seconds])
-
-  /** Cerrarlo es lo que renueva la foto de la última visita. */
-  const close = useCallback(() => {
-    setReport(null)
-    api.post('/marsform/parte/cerrar/').catch(() => {})
-  }, [])
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onChange)
+    }
+  }, [load, renew])
 
   /** Quitarlo sin darlo por leído: al reiniciar la partida ya no vale. */
-  const drop = useCallback(() => setReport(null), [])
+  const drop = useCallback(() => {
+    holding.current = false
+    setReport(null)
+    setScouts([])
+  }, [])
 
-  return { report, loaded, close, drop }
+  const close = useCallback(() => {
+    drop()
+    renew()
+  }, [drop, renew])
+
+  return { report, scouts, loaded, pending, close, drop }
 }
 
 /**
  * **La ventana de vuelta, una sola**: el parte de la colonia arriba y, debajo y plegadas, las
  * novedades del juego. Las novedades solas no la abren. Recibe todo por props para que `mapcheck` la monte sin servidor.
  *
- * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`).
+ * `scouts` son los exploradores que han vuelto mientras no estabas y `news`, las novedades sin ver (`useNews`).
  *
  * Las obras van en una ficha por edificio y las celdas en una sola. Cada ficha y cada vuelta de
  * explorador es un botón: cierra la ventana, que queda leída, y lleva allí (`onGo`); una ficha de

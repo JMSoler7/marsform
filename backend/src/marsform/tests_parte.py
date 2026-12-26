@@ -7,7 +7,7 @@ from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import BuildingBlueprint, Parcel, Planeta, Player, Visita
+from .models import BuildingBlueprint, Exploracion, Parcel, Planeta, Player, Visita
 from .motor import parte
 
 API = '/api/marsform/'
@@ -143,6 +143,33 @@ class ApiTests(TestCase):
         self.obra_terminada()
         self.pasar(minutes=29)
         self.assertIsNone(self.pedir())
+
+    def explorador_de_vuelta(self):
+        """Un explorador que ha vuelto y el jugador aún no ha visto."""
+        now = Player.objects.get(pk=self.player.pk).last_tick_at
+        parcel = Parcel.objects.create(planeta=Planeta.de(self.player), x=0, y=3)
+        Exploracion.objects.create(
+            player=self.player, parcel=parcel, started_at=now - timedelta(minutes=5),
+            ready_at=now - timedelta(seconds=1), returned_at=now - timedelta(seconds=1))
+
+    def vueltas(self):
+        return [(v['x'], v['y']) for v in self.client.get(API + 'parte/').json()['vueltas']]
+
+    def test_jugando_un_explorador_de_vuelta_no_es_de_la_ventana(self):
+        self.pedir()
+        self.pasar(hours=1)
+        self.cerrar()  # la señal de que se sigue jugando
+        self.explorador_de_vuelta()
+
+        self.assertIsNone(self.pedir())
+        self.assertEqual(self.vueltas(), [])
+
+    def test_al_volver_tras_un_rato_fuera_van_los_exploradores(self):
+        self.pedir()
+        self.explorador_de_vuelta()
+        self.pasar(minutes=31)
+
+        self.assertEqual(self.vueltas(), [(0, 3)])
 
     def test_reiniciar_olvida_la_visita(self):
         self.pedir()

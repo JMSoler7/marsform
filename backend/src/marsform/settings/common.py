@@ -613,7 +613,7 @@ GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)
 GAME_HELP_SHARE = Decimal(os.environ.get('GAME_HELP_SHARE', '0.2'))
 
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
-GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(30 * 60)))
+GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(10 * 60)))
 
 # ── los cofres ───────────────────────────────────────────────────────────────
 #
