@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
@@ -28,16 +28,17 @@ function missingFlows(keys) {
 }
 
 /**
- * Una ficha del menú de construcción: icono, nombre, lo que da, lo que come y lo que cuesta.
+ * Una ficha del menú de construcción: dibujo, icono de familia, nombre y precio. Lo demás —qué
+ * hace, qué da, qué come, cuánto tarda y por qué no se puede— sale al tocar.
  *
- * Sin botón. La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela
- * seleccionada donde cabe. Un botón que casi siempre decía «Arrastra» ocupaba el mismo sitio
- * que una línea de datos y no hacía nada que la propia ficha no hiciera.
+ * La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela seleccionada donde
+ * cabe. Cuando no se puede levantar, pulsarla abre el detalle; y el «?» lo abre siempre.
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
-  onBuild, onArm, onBlocked, goals, pointedAt = null,
+  onBuild, onArm, goals, pointedAt = null,
 }) {
+  const [open, setOpen] = useState(false)
   // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
   // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
   const card = useRef(null)
@@ -61,8 +62,7 @@ export default function BuildingCard({
   const duration = byRing && exact == null
     ? `desde ${formatLeft(blueprint.build_seconds)}`
     : formatLeft(exact ?? blueprint.build_seconds)
-  // Los de apoyo no producen nada, así que su ficha no puede hablar de producción: lo que dicen
-  // en su lugar es **lo que hacen**, que está en la descripción, y lo que tardan.
+  // Los de apoyo no producen nada: su detalle no habla de producción.
   const makes = !!blueprint.produces
   // Las condiciones para levantarlo, que son las mismas que cuenta la chapa de la pestaña. La
   // cuadrilla libre es la que convierte el tiempo de obra en una decisión: con una sola, empezar
@@ -84,37 +84,16 @@ export default function BuildingCard({
   const missing = missingFlows(short.map(([key]) => key))
   const ready = !!target && can && !busy
 
-  /*
-   * **Por qué no se puede, en una frase.**
-   *
-   * La ficha ya dice el motivo en una chapa de dos palabras y en el `title`, y no bastaba: sin
-   * cuadrilla la tarjeta no se puede arrastrar y el clic no hace nada, así que el jugador hacía el
-   * gesto y **no pasaba absolutamente nada**. Un gesto sin respuesta se lee como un juego roto, no
-   * como una regla — y encima la regla es de las que se pueden arreglar (esperar, acelerar o
-   * cancelar la obra que hay en marcha).
-   *
-   * Así que un clic en una ficha que no está lista contesta con esto. El orden importa: se dice lo
-   * que hay que arreglar primero, no todo lo que falla.
-   */
+  // Por qué no se puede, dicho en el detalle. Se dice lo que hay que arreglar primero.
   const reason = needs ? `${needs}.`
-    : taken ? `La colonia solo puede tener un ${blueprint.name.toLowerCase()}.`
-    : !supported
-        ? `No te da la producción: te ${missing}. Levanta lo que lo produzca antes.`
-        : !affordable ? `No te llega: ${blueprint.name} cuesta `
-          + Object.entries(blueprint.build_cost ?? {})
-            .map(([key, amount]) => `${formatAmount(amount)} de ${resourceMeta(key).label
-              .toLowerCase()}`).join(' y ')
-          + `. Te faltan: ${missingText(blueprint.build_cost, wallet)}.`
-          : !free
-            ? 'Todas tus cuadrillas están ocupadas. Espera a que acabe la obra que tienes en '
-              + 'marcha, acelérala con dinero o cancélala — y una grúa te da otra cuadrilla.'
-            : !target
-              ? narrow
-                // Con el dedo no hay ni arrastre ni Ctrl.
-                ? 'Toca primero una parcela tuya vacía y después la ficha.'
-                : 'Arrástralo sobre una parcela tuya vacía, o selecciona una y vuelve a pulsar. Con '
-                + 'Ctrl se queda en la mano y se planta con un clic.'
-              : null
+    : taken ? 'La colonia solo puede tener uno.'
+    : !supported ? `No te da la producción: te ${missing}.`
+    : !affordable ? `Te faltan: ${missingText(blueprint.build_cost, wallet)}.`
+    : !free ? 'Todas tus cuadrillas están ocupadas.'
+    : !target
+      // Con el dedo no hay ni arrastre ni Ctrl.
+      ? (narrow ? 'Toca antes una parcela tuya vacía.' : 'Arrástralo a una parcela tuya vacía.')
+      : null
 
   const tooltip = [
     blueprint.description,
@@ -139,8 +118,9 @@ export default function BuildingCard({
   return (
     <div
       ref={card}
-      className={`build-card${makes ? '' : ' is-wide'}${ready ? ' is-ready' : ''}`
+      className={`build-card${ready ? ' is-ready' : ''}`
         + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
+        + `${open ? ' is-open' : ''}`
         + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
       title={tooltip}
       // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
@@ -205,11 +185,11 @@ export default function BuildingCard({
           if (ready) onBuild(blueprint.key, true)
           // Con una parcela elegida y aun así sin poder, el motivo importa. Sin parcela elegida no
           // hay nada que explicar: cogerla **es** lo que se ha pedido.
-          else if (target) onBlocked?.(reason)
+          else if (target) setOpen(true)
           return
         }
         if (armed) return onArm?.(null)
-        return ready ? onBuild(blueprint.key) : onBlocked?.(reason)
+        return ready ? onBuild(blueprint.key) : setOpen((was) => !was)
       }}
     >
       <div className="build-card-art" style={{ borderColor: family?.color }}>
@@ -219,43 +199,47 @@ export default function BuildingCard({
           </span>
         )}
         <BuildingArt kind={blueprint.key} size={46} />
-      </div>
-
-      <p className="build-card-name">
-        {blueprint.name}
-        {/* El motivo por el que no se puede, en pocas palabras. Si es el caudal, se dice cuál falta:
-            con el dedo no hay `title` donde mirarlo. */}
-        {needs ? <span className="build-card-tag">{needs}</span>
-          : armed ? <span className="build-card-tag is-armed">en mano</span>
-          : taken ? <span className="build-card-tag">ya tienes uno</span>
-            : !supported ? <span className="build-card-tag">{missing}</span>
-              : !free ? <span className="build-card-tag">sin cuadrilla</span>
-                : blueprint.unique ? <span className="build-card-tag">único</span> : null}
-      </p>
-
-      {/* Los que no producen se distinguen por lo que hacen, así que va escrito en la ficha y entero:
-          en el `title` no se puede leer con el dedo. */}
-      {!makes && <p className="build-card-desc">{blueprint.description}</p>}
-
-      {/* Producción y consumo, los dos por hora: son las mismas unidades que los indicadores de
-          arriba, y elegir qué construir es compararlas. */}
-      <div className="build-card-rates">
-        {makes ? (
-          <span style={{ color: output.color }}>
-            ▲ {formatAmount(perHour(blueprint.rate_lvl1))}/h
-          </span>
-        ) : (
-          // El reloj en lugar de la producción. Es la cifra que decide entre dos edificios de
-          // apoyo, porque los dos compiten por la misma cuadrilla.
-          <span className="build-card-time">
-            <Glyph name="clock" size={12} />
-            {duration}
+        {/* Por qué no se puede, con un icono: si es el caudal, el del recurso que falta. El precio
+            que no llega ya sale en rojo. */}
+        {(sealed || taken || !supported || !free) && (
+          <span className="build-card-badge" role="img" aria-label={reason} title={reason}>
+            {sealed ? <Glyph name="lock" size={12} />
+              : taken ? <Glyph name="check" size={12} />
+              : !supported ? short.map(([key]) => (
+                <ResourceIcon key={key} resource={key} size={13} />
+              ))
+                : <Glyph name="pause" size={12} />}
           </span>
         )}
-        <span>
-          {upkeep.length === 0
-            ? <span className="tag is-muted">▼ nada</span>
-            : (
+        <button
+          type="button"
+          className="build-card-info"
+          aria-label={`Qué es: ${blueprint.name}`}
+          aria-expanded={open}
+          onClick={(event) => { event.stopPropagation(); setOpen((was) => !was) }}
+        >
+          <Glyph name="help" size={12} />
+        </button>
+      </div>
+
+      <p className="build-card-name">{blueprint.name}</p>
+
+      <div className="build-card-cost">
+        <AmountTags amounts={blueprint.build_cost} wallet={wallet} />
+      </div>
+
+      {open && (
+        <div className="build-card-detail">
+          <p className="build-card-desc">{blueprint.description}</p>
+          {reason && <p className="build-card-reason">{reason}</p>}
+          {/* Producción y consumo, los dos por hora: las mismas unidades que los indicadores. */}
+          <div className="build-card-rates">
+            {makes && (
+              <span style={{ color: output.color }}>
+                ▲ {formatAmount(perHour(blueprint.rate_lvl1))}/h
+              </span>
+            )}
+            {upkeep.length > 0 && (
               <span className="tags">
                 <span style={{ color: '#E0684C' }}>▼</span>
                 {upkeep.map(([key, rate]) => {
@@ -274,20 +258,13 @@ export default function BuildingCard({
                 })}
               </span>
             )}
-        </span>
-      </div>
-
-      <div className="build-card-cost">
-        <AmountTags amounts={blueprint.build_cost} wallet={wallet} />
-        {/* En los productores el tiempo va aquí abajo, junto al precio: son las dos cosas que
-            cuesta. En los de apoyo ya está arriba, donde iría la producción que no tienen. */}
-        {makes && (
-          <span className="build-card-time">
-            <Glyph name="clock" size={12} />
-            {duration}
-          </span>
-        )}
-      </div>
+            <span className="build-card-time">
+              <Glyph name="clock" size={12} />
+              {duration}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -18,7 +18,6 @@ import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
 import { useNarrow } from '../hooks/useNarrow'
 import { usePointedCard } from '../hooks/usePointedCard'
-import { groupOf } from '../game/catalogue'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
 import { formatAmount, resourceMeta } from '../game/resources'
@@ -55,9 +54,8 @@ export default function GamePage() {
   const [ladders, setLadders] = useState({})
   const [soldierTypes, setSoldierTypes] = useState([])
   const [selected, setSelected] = useState(null)
-  // La sección del menú de construcción: recursos por defecto, que es la que se abre veinte veces
-  // por partida. Ver `catalogue.js`.
-  const [section, setSection] = useState(SECTIONS.RESOURCES)
+  // La pestaña de la consola: «Construir» por defecto.
+  const [section, setSection] = useState(SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
   // En el móvil la consola tapa el mapa entero, así que allí se empieza con ella plegada.
   const narrow = useNarrow()
@@ -289,9 +287,6 @@ export default function GamePage() {
     })
     : null
   const popup = !!selected && opensDetail(selectedAction)
-  /** La última sección de catálogo que se miró: es la que se reabre al pulsar un solar. */
-  const buildSection = isBuildSection(section) ? section : SECTIONS.RESOURCES
-
   /*
    * **Escape, la capa de abajo.**
    *
@@ -349,8 +344,7 @@ export default function GamePage() {
     config,
     parcels,
     section,
-    // El catálogo, para que el paso de construir sepa **en qué sección** vive la ficha que toca: el
-    // menú tiene tres y señalar la pestaña equivocada es peor que no señalar. Ver `buildStep`.
+    // El catálogo, para que el paso de construir sepa cómo se llama la ficha que toca.
     blueprints,
     selected,
     parcel: selectedParcel,
@@ -474,7 +468,7 @@ export default function GamePage() {
       setDiscovery(null)
       // El tutorial no vuelve: es de la cuenta, no de la partida. Está en la Ayuda.
       setReview(null)
-      setSection(SECTIONS.RESOURCES)
+      setSection(SECTIONS.BUILD)
       setArmed(null)
       await loadMap()
       setFocus({ ...origin, at: Date.now() })
@@ -862,13 +856,11 @@ export default function GamePage() {
     /*
      * **Y la celda abre lo que hace falta**, que ahora son dos superficies distintas.
      *
-     * Una parcela tuya vacía es una pregunta de catálogo: abre la consola en la sección de
-     * construcción donde estuvieras —no te devuelve a Recursos, que quien está poniendo la cadena de
-     * piezas la abre veinte veces seguidas—. Cualquier otra celda abre su popup, y para eso no hace
+     * Una parcela tuya vacía es una pregunta de catálogo: abre la consola en «Construir». Cualquier otra celda abre su popup, y para eso no hace
      * falta tocar la consola: si la tenías cerrada para ver el mapa, sigue cerrada.
      */
     if (opensCatalogue(action)) {
-      setSection(buildSection)
+      setSection(SECTIONS.BUILD)
       setDockOpen(true)
     } else if (sheet && opensDetail(action)) {
       // La ficha de la celda es otra hoja inferior: ocupa el sitio de la del catálogo.
@@ -917,8 +909,8 @@ export default function GamePage() {
     setArmed(null)
     // Un almacén lleno: lo que hay que abrir es el catálogo, en la nave de acopio.
     if (option.x == null) {
-      const blueprint = blueprints.find((one) => one.key === option.plano)
-      setSection(blueprint ? groupOf(blueprint) : SECTIONS.OTHER)
+      point(option.plano)
+      setSection(SECTIONS.BUILD)
       setSelected(null)
       setDockOpen(true)
       return
@@ -930,8 +922,8 @@ export default function GamePage() {
     setBriefing(null)
     if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
     if (opensCatalogue(action)) {
-      const blueprint = blueprints.find((one) => one.key === option.plano)
-      setSection(blueprint ? groupOf(blueprint) : buildSection)
+      point(option.plano)
+      setSection(SECTIONS.BUILD)
       setDockOpen(true)
     } else {
       // La ficha de la celda se abre sola; con la consola abierta taparía la celda recién centrada.
@@ -944,7 +936,7 @@ export default function GamePage() {
     point(key)
     setError(null)
     setArmed(null)
-    setSection(SECTIONS.OTHER)
+    setSection(SECTIONS.BUILD)
     setDockOpen(true)
     // En estrecho no caben a la vez: se apartan la columna de situación y la ficha de la celda.
     if (narrow) {
@@ -1167,7 +1159,7 @@ export default function GamePage() {
             onAttach={handleAttach}
             onClaim={() => runAction(() => api.post('/marsform/origin/claim/'), origin)}
             onShowBuildings={() => {
-              setSection(buildSection)
+              setSection(SECTIONS.BUILD)
               setDockOpen(true)
               // En estrecho las dos son hojas inferiores: se quita la de la celda.
               if (narrow) setSelected(null)
@@ -1190,9 +1182,6 @@ export default function GamePage() {
           onShowSoldier={handleShowSoldier}
           onBuild={handleBuild}
           onArm={setArmed}
-          // Y el porqué cuando no se puede: una ficha que no se puede arrastrar ni pulsar tiene
-          // que **contestar** al gesto. Va al mismo sitio que los errores del servidor.
-          onBuildBlocked={setError}
           colony={parcels}
           onLogout={logout}
           onReset={handleReset}

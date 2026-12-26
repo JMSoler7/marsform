@@ -143,9 +143,20 @@ function rectOf(selector) {
   if (!selector) return null
   const node = document.querySelector(selector)
   if (!node) return null
+  reveal(node)
   const box = node.getBoundingClientRect()
   if (box.width <= 0 || box.height <= 0) return null
   return { x: box.left, y: box.top, w: box.width, h: box.height }
+}
+
+/** Una ficha del catálogo que ha quedado fuera de la lista se trae a la vista antes de iluminarla. */
+function reveal(node) {
+  const list = node.closest('.console-body')
+  if (!list || list === node) return
+  const box = node.getBoundingClientRect()
+  const view = list.getBoundingClientRect()
+  if (box.top < view.top) list.scrollTop -= view.top - box.top + 8
+  else if (box.bottom > view.bottom) list.scrollTop += Math.min(box.bottom - view.bottom, box.top - view.top) + 8
 }
 
 /**

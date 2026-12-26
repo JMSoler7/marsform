@@ -5,7 +5,7 @@
  * monta MapCanvas con props a mano y el servidor de Vite lo sirve sin tocar configuración.
  * Borrar cuando el mapa esté cerrado - no forma parte de `vite build`.
  *
- *   ?tab=…    la sección de la consola, en castellano: recursos | piezas | otros | parque | ayuda
+ *   ?tab=…    la sección de la consola, en castellano: construir | parque | ayuda
  *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
  *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
@@ -995,19 +995,11 @@ function Harness() {
       const [x, y] = raw.split(',').map(Number)
       return { x, y }
     }))
-  /*
-   * `?tab=` en castellano, que es como se escribe una query a mano: las secciones se llaman por
-   * dentro `resources`/`parts`/`other` —el mismo identificador que el grupo del catálogo— y aquí se
-   * traducen. Sin esto `?tab=piezas` dejaba la consola **en blanco**, que es lo que pasa cuando una
-   * sección que no existe no coincide con ninguna.
-   */
-  const TABS_ES = {
-    recursos: SECTIONS.RESOURCES, piezas: SECTIONS.PARTS, otros: SECTIONS.OTHER,
-    parque: SECTIONS.ARMY, ayuda: SECTIONS.HELP,
-  }
+  // `?tab=` en castellano, que es como se escribe una query a mano.
+  const TABS_ES = { construir: SECTIONS.BUILD, parque: SECTIONS.ARMY, ayuda: SECTIONS.HELP }
   const asked = params.get('tab')
   const [section, setSection] = React.useState(
-    TABS_ES[asked] ?? asked ?? SECTIONS.RESOURCES)
+    TABS_ES[asked] ?? SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
   // `?mano=<clave>` deja una ficha cogida, que es la única forma de fotografiar el modo de plantar
   // a clics: la marca en la ficha del catálogo y el cuadrado verde bajo el cursor. Ver `BuildingCard`.
@@ -1136,7 +1128,7 @@ function Harness() {
             username: ME, origin: CONFIG.origin, x, y,
           })
           if (opensCatalogue(action)) {
-            setSection(isBuildSection(section) ? section : SECTIONS.RESOURCES)
+            setSection(SECTIONS.BUILD)
             setDockOpen(true)
           }
         }}
@@ -1221,7 +1213,7 @@ function Harness() {
             onToggle={() => setSituationOpen((open) => !open)}
             onShowSources={(key) => {
               point(key)
-              setSection(SECTIONS.OTHER)
+              setSection(SECTIONS.BUILD)
               setDockOpen(true)
               if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
             }}
@@ -1290,7 +1282,7 @@ function Harness() {
             onUpgrade={() => {}}
             onCollect={() => {}}
             onClaim={() => {}}
-            onShowBuildings={() => { setSection(SECTIONS.RESOURCES); setDockOpen(true) }}
+            onShowBuildings={() => { setSection(SECTIONS.BUILD); setDockOpen(true) }}
           />
         )}
         <SidePanel

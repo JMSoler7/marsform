@@ -40,7 +40,6 @@
  */
 
 import { cacheKey, cellDefence } from './terrain'
-import { groupOf } from './catalogue'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
 const STORE = 'marsform:tutorial'
@@ -306,24 +305,15 @@ function buildStep(link, state, empty, step) {
       text: 'Toca la celda marcada.',
     }
   }
-  /*
-   * **En qué sección del catálogo vive esta ficha**, que desde que el menú tiene tres ya no es una
-   * sola pestaña: la placa y el banco están en Recursos y la fábrica de piezas en Piezas.
-   *
-   * Se pregunta al plano de verdad (`groupOf`) en vez de escribirlo en la cadena: una segunda copia
-   * de la regla dejaría al tour señalando la pestaña equivocada el día que la regla cambie, y un
-   * tour que señala donde no está es peor que ningún tour.
-   */
-  const home = groupOf(card)
-  if (section !== home) {
+  if (section !== 'build') {
     return {
       key: `build:${link.key}:tab`,
-      target: `[data-coach="tab-${home}"]`,
+      target: '[data-coach="tab-build"]',
       at: { x: empty.x, y: empty.y },
       title: first ? 'La celda ya es tuya' : `Ahora ${link.article} ${link.name}`,
       text: first
         ? 'El nido está limpio y el suelo nivelado: ahí se puede construir. Abre el catálogo.'
-        : `${cap(link.name)}: ${link.why}. Está en esta sección del catálogo.`,
+        : `${cap(link.name)}: ${link.why}. Abre «Construir».`,
     }
   }
   if (narrow) {
