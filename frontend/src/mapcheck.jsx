@@ -19,6 +19,7 @@
  *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
+ *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
@@ -1305,6 +1306,9 @@ function Harness() {
           onShowSoldier={(x, y) => setSelected({ x, y })}
           onBuild={() => {}}
           onLogout={() => {}}
+          onReset={() => {}}
+          onNews={() => {}}
+          onTutorial={() => {}}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
         />
@@ -1317,12 +1321,19 @@ function Harness() {
       />
       <ColonyReport
         report={params.has('parte') ? REPORT : null}
+        news={params.has('novedades') ? NEWS : []}
         options={shown.ahora?.opciones}
         onClose={() => {}}
       />
     </div>
   )
 }
+
+// `?novedades` añade novedades sin ver a la ventana de vuelta.
+const NEWS = [
+  { fecha: '2026-12-26', titulo: 'a', texto: 'Todo lo que se construye está ahora en una sola pestaña, ordenado por familias.' },
+  { fecha: '2026-12-25', titulo: 'b', texto: 'Desde el Puerto ya puedes mandar la primera expedición a Ceniza.' },
+]
 
 // `?parte` enseña el parte de la colonia, como lo manda `views.get_report`.
 const REPORT = {

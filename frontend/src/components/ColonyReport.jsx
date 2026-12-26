@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
 import { formatLeft } from '../game/clock'
-import { formatAmount } from '../game/resources'
+import { formatAmount, resourceMeta } from '../game/resources'
 import { formatPlanet } from '../game/terraform'
 import { textOf } from './FranjaAhora'
-import { useNewsBusy } from './News'
+import { BriefEntry } from './News'
 
 /**
  * El parte que toca enseñar, o `null`. Qué ha cambiado y si toca lo decide el servidor
@@ -16,11 +16,14 @@ import { useNewsBusy } from './News'
  */
 export function useColonyReport(seconds) {
   const [report, setReport] = useState(null)
+  // Si el servidor ya ha contestado: hasta entonces la ventana de vuelta espera, para salir entera.
+  const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(() => {
     api.get('/marsform/parte/')
       .then((res) => setReport(res.data.parte))
       .catch(() => {})
+      .finally(() => setLoaded(true))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -44,22 +47,27 @@ export function useColonyReport(seconds) {
   /** Quitarlo sin darlo por leído: al reiniciar la partida ya no vale. */
   const drop = useCallback(() => setReport(null), [])
 
-  return { report, close, drop }
+  return { report, loaded, close, drop }
 }
 
 /**
- * «El parte de la colonia»: lo primero que se ve al volver.
+ * **La ventana de vuelta, una sola**: el parte de la colonia arriba y, debajo y plegadas, las
+ * novedades del juego. Recibe todo por props para que `mapcheck` la monte sin servidor.
  *
- * Espera a que la ventana de «Mientras no estabas» esté cerrada, para no pisarse con ella. Recibe el
- * parte por props para que `mapcheck` lo monte sin servidor.
+ * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`). Si no
+ * hay nada de la colonia, las novedades salen desplegadas: no hay otra cosa que mirar.
  *
  * Cada obra, celda y opción de `options` (las de la franja, `player.ahora.opciones`) es un botón:
- * cierra el parte, que queda leído, y lleva a donde se hace (`onGo`).
+ * cierra la ventana, que queda leída, y lleva a donde se hace (`onGo`).
  */
-export default function ColonyReport({ report, options, onClose, onGo }) {
-  const waiting = useNewsBusy()
-  if (!report || waiting) return null
-  return <ReportCard report={report} options={options} onClose={onClose} onGo={onGo} />
+export default function ColonyReport({ report, scouts = [], news = [], more = 0, options, onClose, onGo }) {
+  if (!report && scouts.length === 0 && news.length === 0) return null
+  return (
+    <ReturnCard
+      report={report} scouts={scouts} news={news} more={more}
+      options={options} onClose={onClose} onGo={onGo}
+    />
+  )
 }
 
 function Section({ title, lines = [], children }) {
@@ -73,13 +81,27 @@ function Section({ title, lines = [], children }) {
   )
 }
 
-function ReportCard({ report, options = [], onClose, onGo }) {
+function ReturnCard({ report, scouts, news, more, options = [], onClose, onGo }) {
   const button = useRef(null)
   useEscape(onClose)
   useEffect(() => { button.current.focus() }, [])
 
-  const idle = report.cuadrillas_libres
-  const full = report.llenos.map((name) => `Almacén de ${name.toLowerCase()} lleno: ya no entra más.`)
+  const colony = !!report || scouts.length > 0
+  const title = report ? 'Parte de la colonia' : 'Mientras no estabas'
+  const entries = (
+    <ul className="well news-list">
+      {news.map((entry) => <BriefEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />)}
+      {more > 0 && (
+        <li className="note">
+          {more === 1 ? 'Y 1 cambio más, en la Ayuda.' : `Y ${more} cambios más, en la Ayuda.`}
+        </li>
+      )}
+    </ul>
+  )
+
+  const idle = report?.cuadrillas_libres ?? 0
+  const full = (report?.llenos ?? []).map(
+    (name) => `Almacén de ${name.toLowerCase()} lleno: ya no entra más.`)
   const pending = [
     ...full,
     ...(idle > 0
@@ -110,11 +132,25 @@ function ReportCard({ report, options = [], onClose, onGo }) {
 
   return (
     <div className="notice-scrim" role="presentation">
-      <div className="notice-card riveted news-card" role="dialog" aria-label="Parte de la colonia">
-        <span className="notice-eyebrow">Desde hace {formatLeft(report.segundos)}</span>
-        <h2 className="news-title">Parte de la colonia</h2>
+      <div className="notice-card riveted news-card" role="dialog" aria-label={title}>
+        <span className="notice-eyebrow">
+          {report ? `Desde hace ${formatLeft(report.segundos)}` : 'Registro de la colonia'}
+        </span>
+        <h2 className="news-title">{title}</h2>
 
-        <ul className="well news-list">
+        {colony && <ul className="well news-list">
+          {scouts.map((one) => (
+            <li key={one.id}>
+              <span className="stencil">Explorador de vuelta</span>
+              <div className="parte-celdas">
+                <button type="button" className="franja-item parte-ir" onClick={() => go({ x: one.x, y: one.y })}>
+                  ({one.x}, {one.y}){one.yacimiento
+                    && ` · yacimiento de ${resourceMeta(one.yacimiento).label.toLowerCase()}`} ›
+                </button>
+              </div>
+            </li>
+          ))}
+          {report && <>
           {report.historia.map((story) => (
             <li key={story.key}>
               <span className="stencil">{story.name}: {story.titulo}</span>
@@ -157,7 +193,15 @@ function ReportCard({ report, options = [], onClose, onGo }) {
               </div>
             )}
           </Section>
-        </ul>
+          </>}
+        </ul>}
+
+        {news.length > 0 && (colony ? (
+          <details className="news-fold">
+            <summary>Novedades del juego · {news.length + more}</summary>
+            {entries}
+          </details>
+        ) : entries)}
 
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>
           Entendido

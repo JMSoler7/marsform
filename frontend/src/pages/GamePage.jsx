@@ -9,7 +9,7 @@ import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import ColonyReport, { useColonyReport } from '../components/ColonyReport'
 import WallNotice from '../components/WallNotice'
-import { useColonyNews, useNews } from '../components/News'
+import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
 import MapCanvas from '../components/MapCanvas'
@@ -44,7 +44,7 @@ const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
   const navigate = useNavigate()
-  const openNews = useNews()
+  const news = useNews()
   const { player, syncPlayer, refreshPlayer, logout } = useAuth()
   const [parcels, setParcels] = useState(new Map())
   const [config, setConfig] = useState(null)
@@ -249,33 +249,28 @@ export default function GamePage() {
     wasInFog.current = selectedInFog ? selectedKey : null
   }, [selectedKey, selectedInFog, loadBriefing])
 
-  // Las vueltas de explorador, a «Mientras no estabas».
-  const reportColonyNews = useColonyNews()
-  const dismissed = useRef(new Set())
-  const returns = player?.niebla?.vueltas
-  useEffect(() => {
-    const fresh = (returns ?? []).filter((one) => !dismissed.current.has(one.id))
-    if (fresh.length === 0) return
-    const ids = fresh.map((one) => one.id)
-    reportColonyNews({
-      entries: fresh.map((one) => ({
-        fecha: one.fecha,
-        titulo: `El explorador ha vuelto de (${one.x}, ${one.y})`,
-        texto: 'La celda está reconocida: ya se puede conquistar en cuanto toque la muralla.'
-          + (one.yacimiento
-            ? ` Tiene un yacimiento de ${resourceMeta(one.yacimiento).label.toLowerCase()}.`
-            : ''),
-      })),
-      onSeen: () => {
-        ids.forEach((id) => dismissed.current.add(id))
-        api.post('/marsform/parcels/scout/seen/', { ids })
-          .then((res) => syncPlayer(res.data.player))
-          .catch(() => {})
-      },
-    })
-  }, [returns, reportColonyNews, syncPlayer])
-  // Al salir del mapa, lo que no se haya dado por visto vuelve a salir al entrar.
-  useEffect(() => () => reportColonyNews(null), [reportColonyNews])
+  // Las vueltas de explorador sin ver, para la ventana de vuelta.
+  const [seenScouts, setSeenScouts] = useState(() => new Set())
+  const scouts = (player?.niebla?.vueltas ?? []).filter((one) => !seenScouts.has(one.id))
+
+  /*
+   * **La ventana de vuelta.** Espera a tener el parte y las novedades, para salir una sola vez y
+   * entera, y al anuncio de chasis: una ventana cada vez.
+   */
+  const returnReady = !discovery && colonyReport.loaded && news.checked
+  const returnOpen = returnReady
+    && !!(colonyReport.report || scouts.length > 0 || news.fresh.length > 0)
+  const closeReturn = () => {
+    if (colonyReport.report) colonyReport.close()
+    if (news.fresh.length > 0) news.markFresh()
+    if (scouts.length > 0) {
+      const ids = scouts.map((one) => one.id)
+      setSeenScouts((prev) => new Set([...prev, ...ids]))
+      api.post('/marsform/parcels/scout/seen/', { ids })
+        .then((res) => syncPlayer(res.data.player))
+        .catch(() => {})
+    }
+  }
 
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
@@ -1027,19 +1022,24 @@ export default function GamePage() {
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
 
-      {/* El parte de la colonia. Espera también al anuncio de chasis: una ventana cada vez. */}
-      <ColonyReport
-        report={discovery ? null : colonyReport.report}
-        options={player?.ahora?.opciones}
-        onClose={colonyReport.close}
-        onGo={handleGoNow}
-      />
+      {/* Al volver: el parte de la colonia y las novedades del juego. */}
+      {returnOpen && (
+        <ColonyReport
+          report={colonyReport.report}
+          scouts={scouts}
+          news={news.fresh}
+          more={news.more}
+          options={player?.ahora?.opciones}
+          onClose={closeReturn}
+          onGo={handleGoNow}
+        />
+      )}
 
       {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
       <WallNotice
         planet={player?.planeta}
         seed={player?.map_seed}
-        waiting={Boolean(discovery || colonyReport.report)}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen}
       />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
@@ -1047,7 +1047,7 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={colonyReport.report ? null : reviewStep(review) ?? step}
+        step={returnOpen ? null : reviewStep(review) ?? step}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
         onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
@@ -1055,7 +1055,7 @@ export default function GamePage() {
 
       <TutorialQuestion
         ask={player?.tutorial === ''}
-        waiting={Boolean(discovery || colonyReport.report)}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen}
         busy={busy}
         error={error}
         onAnswer={answerTutorial}
@@ -1185,7 +1185,7 @@ export default function GamePage() {
           colony={parcels}
           onLogout={logout}
           onReset={handleReset}
-          onNews={openNews}
+          onNews={news.reread}
           onTutorial={replayTutorial}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
