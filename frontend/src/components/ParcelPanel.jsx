@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import AmountTags from './AmountTags'
 import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
+import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
@@ -74,7 +76,12 @@ export default function ParcelPanel({
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
 
-  const deposit = <Yacimiento cell={selected} config={config} seed={player?.map_seed} />
+  // En la ficha de un edificio el yacimiento va solo con su dibujo.
+  const deposit = (
+    <Yacimiento
+      cell={selected} config={config} seed={player?.map_seed} compact={isMine && parcel?.level >= 1}
+    />
+  )
 
   // El suelo libre se lleva el panel entero.
   if (isFree) {
@@ -140,6 +147,7 @@ export default function ParcelPanel({
 
       {hasBuilding && (
         <BuildingPanel
+          key={`${parcel.x},${parcel.y}`}
           parcel={parcel} player={player} balances={balances} config={config}
           busy={busy} onCollect={onCollect} onCollectAll={onCollectAll} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
@@ -325,10 +333,14 @@ function BuildingPanel({
    * Los vecinos sí se cuentan aquí, porque son solo los candidatos de un botón: los talleres que la
    * tocan y que no son ya su dueño. Si el servidor no está de acuerdo, lo dice al pulsar.
    */
+  const [open, setOpen] = useState(false)
   const host = parcel.blueprint === 'cochera' ? (parcel.attached_to ?? null) : null
   const elsewhere = parcel.blueprint === 'cochera'
     ? workshopsTouching(parcel, colony).filter((shop) => shop.x !== host?.x || shop.y !== host?.y)
     : []
+
+  const unattended = parcel.blueprint === 'huerto_exterior' && !!player?.poblacion
+    && player.poblacion.huertos_atendidos < player.poblacion.huertos
 
   return (
     <div className="card">
@@ -336,177 +348,90 @@ function BuildingPanel({
         <div className="card-frame" style={{ borderColor: `${output.color}66` }}>
           <BuildingArt kind={parcel.blueprint} size={40} level={parcel.level} />
         </div>
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <p className="card-title">{parcel.blueprint_name}</p>
-          {/*
-            El nivel, en los dos. En un taller es su **serie**, que es lo que decide lo que pega la
-            máquina; en un productor es cuánto rinde la celda. Aquí estaba escrito que un edificio
-            de recursos no subía de nivel y que la única forma de producir más era conquistar y
-            poner otro: dejó de ser verdad cuando los productores abrieron escalera, y ahora las
-            dos formas de producir más conviven — más celdas o mejores celdas.
-          */}
+          {/* En un taller el nivel es su **serie**, que es lo que decide lo que pega la máquina. */}
           <p className="card-sub" style={{ color: output.color }}>
             {isPost ? 'Serie' : 'Nivel'} {parcel.level}
+            {isPost && soldier && <RoleBadge role={soldier.role} size={18} />}
+            {green && (
+              <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
+                <Glyph name="sprout" size={13} />
+              </span>
+            )}
           </p>
         </div>
+        <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />
       </div>
 
-      {/*
-        **Una cochera dice de quién es.** No es una vecina del taller: es una parte suya. Da su plaza
-        a ése y a ninguno más, se muda con él, y si toca dos talleres el juego tiene que decir cuál
-        de los dos se la queda — porque el reparto por omisión (el que va corto de plazas) acierta a
-        menudo, pero no siempre. De ahí el botón: cambiar de taller es gratis y no derriba nada.
+      {/* Lo único que no puede esperar a que lo toquen: que no está haciendo su trabajo. */}
+      {parcel.blueprint === 'cochera' && !host && <p className="alarm">Sin taller</p>}
+      {unattended && <p className="alarm">Sin gente</p>}
 
-        En el mapa la misma cosa se ve sin leer: la rampa de hormigón va de la cochera a su taller.
-      */}
-      {parcel.blueprint === 'cochera' && (
-        <div className="garage-note">
-          {host ? (
-            <p className="note">
-              Forma parte del <strong>{host.name ?? 'taller'}</strong>: le da{' '}
-              {/* **Las plazas de su nivel**, no «una plaza». Desde que se amplían, una cochera de
-                  nivel 3 vale tres máquinas más a la vez, y decir «una» donde el juego cuenta tres
-                  es la clase de texto que hace que nadie se crea el panel. */}
-              <strong>{parcel.level} plaza{parcel.level === 1 ? '' : 's'}</strong> y se muda con él.
-              {parcel.next_upgrade_cost && ' Ampliarla da una más.'}
-            </p>
-          ) : (
-            <p className="alarm">
-              <strong>No es de ningún taller</strong>, así que no da ninguna plaza. Múdala a una
-              casilla pegada a uno — diagonales incluidas.
-            </p>
-          )}
-          {elsewhere.length > 0 && onAttach && (
-            <p className="note">
-              {host ? 'Pasarla a' : 'Adherirla a'}:{' '}
-              {elsewhere.map((shop) => (
-                <button
-                  key={`${shop.x},${shop.y}`}
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => onAttach({ x: parcel.x, y: parcel.y }, { x: shop.x, y: shop.y })}
-                >
-                  {shop.name}
-                </button>
-              ))}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/*
-        Aquí iba el aviso de «parado por falta de suministro». Se ha ido con el modelo: un edificio
-        que no se puede sostener ya no se puede construir, así que estar parado dejó de ser un
-        estado alcanzable. El aviso llega antes, en el botón de construir.
-      */}
-
-      {green && (
+      {parcel.blueprint === 'cochera' && elsewhere.length > 0 && onAttach && (
         <p className="note">
-          <strong>Celda verde.</strong>{' '}
-          {parcel.produce_algo ? (
-            <>
-              Lo que produce este edificio rinde un{' '}
-              <strong>{bonus.toLocaleString('es-ES', { style: 'percent' })} más</strong>, y consume lo
-              mismo. La tabla de niveles da las cifras sin esa mejora.
-            </>
-          ) : parcel.blueprint === 'huerto_exterior' ? (
-            <>El huerto da las mismas raciones que en cualquier otra celda.</>
-          ) : (
-            <>
-              En ella se produce un {bonus.toLocaleString('es-ES', { style: 'percent' })} más, pero
-              este edificio no produce nada.
-            </>
-          )}
+          {elsewhere.map((shop) => (
+            <button
+              key={`${shop.x},${shop.y}`}
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              title={host ? 'Pasarla a este taller' : 'Adherirla a este taller'}
+              onClick={() => onAttach({ x: parcel.x, y: parcel.y }, { x: shop.x, y: shop.y })}
+            >
+              → {shop.name}
+            </button>
+          ))}
         </p>
       )}
 
       {parcel.blueprint === 'puerto' && player?.expedicion && (
         <ExpeditionSection
-          player={player} balances={balances} busy={busy} onSend={onSendExpedition}
+          player={player} balances={balances} busy={busy} onSend={onSendExpedition} open={open}
         />
-      )}
-
-      {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
-        <p className={player.poblacion.huertos_atendidos < player.poblacion.huertos
-          ? 'alarm' : 'note'}
-        >
-          Cada huerto pide <strong>{player.poblacion.colonos_por_huerto} hortelanos</strong>, de la
-          gente llegada en las naves, y da{' '}
-          <strong>{player.poblacion.raciones_por_huerto} raciones</strong>. Tienen gente{' '}
-          <strong>
-            {player.poblacion.huertos_atendidos} de {player.poblacion.huertos}
-          </strong>{' '}
-          de tus huertos; los que no, no producen.
-        </p>
       )}
 
       {isPost ? (
         <SoldierStats soldier={soldier} next={next} config={config} />
-      ) : banks ? (
+      ) : (
         <>
-          <div className="track">
-            <div
-              className="track-fill"
-              style={{
-                background: output.color,
-                width: `${capacity > 0 ? Math.min(100, (pending / capacity) * 100) : 0}%`,
-              }}
-            />
-          </div>
-          <div className="stat">
-            <span className="stat-label">En el silo</span>
-            <span className="stat-value" style={{ color: output.color }}>
-              {formatAmount(pending)} / {formatAmount(capacity)}
-              {next && <span className="stat-next">→ {formatAmount(next.capacity)}</span>}
-            </span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Produce</span>
-            <span className="stat-value" style={{ color: output.color }}>
+          {banks && (
+            <>
+              <div className="track">
+                <div
+                  className="track-fill"
+                  style={{
+                    background: output.color,
+                    width: `${capacity > 0 ? Math.min(100, (pending / capacity) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+              <Stat icon="harvest" label="En el silo" color={output.color}>
+                {formatAmount(pending)} / {formatAmount(capacity)}
+                {next && <span className="stat-next">→ {formatAmount(next.capacity)}</span>}
+              </Stat>
+            </>
+          )}
+          {parcel.resource && (
+            <Stat mark="▲" label="Produce" color={output.color}>
               {formatAmount(perHour(parcel.rate))}/h
               {next && <span className="stat-next">→ {formatAmount(perHour(next.rate))}/h</span>}
-            </span>
-          </div>
+            </Stat>
+          )}
         </>
-      ) : parcel.resource ? (
-        <div className="stat">
-          <span className="stat-label">Produce</span>
-          <span className="stat-value" style={{ color: output.color }}>
-            {formatAmount(perHour(parcel.rate))}/h
-            {next && <span className="stat-next">→ {formatAmount(perHour(next.rate))}/h</span>}
-          </span>
-        </div>
-      ) : null}
+      )}
 
-      {/* Por hora, como los indicadores de arriba: son las mismas cifras y hay que poder
-          compararlas sin multiplicar nada. */}
-      <div className="stat">
-        <span className="stat-label">Consume</span>
-        <span className="stat-value">
+      {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
+      {Object.keys(parcel.upkeep ?? {}).length > 0 && (
+        <Stat mark="▼" label="Consume">
           <AmountTags amounts={parcel.upkeep} perHour />
           {next && Object.keys(next.upkeep).length > 0 && (
             <span className="stat-next">
               → <AmountTags amounts={next.upkeep} perHour muted />
             </span>
           )}
-        </span>
-      </div>
-
-      {next && (
-        <p className="note">
-          Atenuado, lo que haría en{' '}
-          <strong>{isPost ? 'serie' : 'nivel'} {next.level}</strong>.
-        </p>
+        </Stat>
       )}
-
-      {/*
-        Y aquí iba la nota de «un edificio de recursos no sube de nivel: conquista otra parcela y
-        pon otro». Se ha ido con el techo: los cuatro productores llegan al nivel 10, y subir es la
-        otra mitad de la respuesta a «quiero producir más». La nota que falta ahora la dice el
-        propio trato, que está justo encima: más producción por más consumo, y un precio que crece
-        más deprisa que las dos.
-      */}
 
       {banks && (
         <button
@@ -521,17 +446,8 @@ function BuildingPanel({
       )}
 
       {/*
-        El recolector: su panel **es** el botón... y ya no es el único.
-
-        Cobra todos los bancos de la colonia de una vez, que es lo único que hace. Va aquí y no en el
-        HUD a propósito: cuando el botón estaba arriba, dónde tuvieras los bancos daba exactamente
-        igual. Estando en el edificio hay que ir a él — o al menos pulsarlo — y sobre todo hay que
-        **haberlo encontrado**, que es lo que convierte la comodidad en un premio.
-
-        Lo que ha cambiado es que **pulsar el edificio en el mapa ya cobra**, sin pasar por aquí: el
-        premio era ahorrar clics y este panel cobraba tres por los que ahorraba. Ver
-        `harvestsOnClick`. Este botón se queda porque es donde se lee la cifra exacta antes de
-        decidir, que en el mapa solo se ve como chapa.
+        El recolector cobra todos los bancos de la colonia de una vez. Pulsarlo en el mapa ya cobra
+        (ver `harvestsOnClick`); aquí se lee la cifra exacta antes de decidir.
       */}
       {parcel.blueprint === 'recolector' && (
         <button
@@ -542,10 +458,11 @@ function BuildingPanel({
           title="Cobra de golpe todos los bancos de la colonia"
         >
           <Glyph name="harvest" size={13} />
-          Cobrar toda la colonia {waiting >= 1 ? `(+${formatAmount(waiting)})` : ''}
+          Cobrar todo {waiting >= 1 ? `(+${formatAmount(waiting)})` : ''}
         </button>
       )}
 
+      {/* Subir: la flecha, el nivel al que se llega y su precio, en rojo si no llega. */}
       {parcel.next_upgrade_cost && (
         <button
           type="button"
@@ -553,35 +470,100 @@ function BuildingPanel({
           disabled={busy || !canAfford(balances, parcel.next_upgrade_cost)}
           onClick={onUpgrade}
           data-coach="upgrade"
+          aria-label={`${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`}
+          title={canAfford(balances, parcel.next_upgrade_cost)
+            ? `${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`
+            : `Te faltan: ${missingText(parcel.next_upgrade_cost, balances)}`}
         >
           <Glyph name="upgrade" size={13} />
-          {isPost ? 'Ascender a' : 'Nivel'} {parcel.level + 1}
+          {parcel.level + 1}
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
         </button>
       )}
-      {parcel.next_upgrade_cost && !canAfford(balances, parcel.next_upgrade_cost) && (
-        <p className="note">Te faltan: {missingText(parcel.next_upgrade_cost, balances)}.</p>
-      )}
 
-      {/* Y **abajo**, la escalera entera: nivel, coste y producción. Va la última porque es
-          consulta y no acción — lo que se hace con esta parcela está arriba y a un dedo — y
-          justo debajo del botón porque la fila del siguiente nivel es la que ese botón cobra. */}
-      <LevelTable
-        rows={ladder}
-        level={parcel.level}
-        wallet={balances}
-        isPost={isPost}
-        resource={parcel.resource}
-        config={config}
-        // La cochera: su escalera se lee en plazas, que es lo único que compra.
-        slots={parcel.blueprint === 'cochera'}
-      />
+      {open && (
+        <>
+          {green && (
+            <p className="note">
+              <strong>Celda verde.</strong>{' '}
+              {parcel.produce_algo
+                ? `Produce un ${bonus.toLocaleString('es-ES', { style: 'percent' })} más; la tabla `
+                  + 'no lo cuenta.'
+                : 'Este edificio no gana nada con ella.'}
+            </p>
+          )}
+          {parcel.blueprint === 'cochera' && (
+            <p className="note">
+              {host
+                ? `Es del ${host.name ?? 'taller'}: le da ${parcel.level} `
+                  + `plaza${parcel.level === 1 ? '' : 's'} y se muda con él.`
+                : 'Múdala a una casilla pegada a un taller para que dé plaza.'}
+            </p>
+          )}
+          {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
+            <p className="note">
+              Cada huerto pide {player.poblacion.colonos_por_huerto} hortelanos y da{' '}
+              {player.poblacion.raciones_por_huerto} raciones. Tienen gente{' '}
+              {player.poblacion.huertos_atendidos} de {player.poblacion.huertos}.
+            </p>
+          )}
+          {isPost && soldier && (
+            <p className="note">
+              Oficio: {tradeName(soldier.role)}. Rinde el doble en su fase.
+              {Number(soldier.garage ?? 0) > 0
+                && ` Plazas de cochera: ${soldier.garage}.`}
+            </p>
+          )}
+          {next && (
+            <p className="note">
+              Atenuado, lo que haría en {isPost ? 'serie' : 'nivel'} {next.level}.
+            </p>
+          )}
+          <LevelTable
+            rows={ladder}
+            level={parcel.level}
+            wallet={balances}
+            isPost={isPost}
+            resource={parcel.resource}
+            config={config}
+            // La cochera: su escalera se lee en plazas, que es lo único que compra.
+            slots={parcel.blueprint === 'cochera'}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** El «?» que abre las notas y la tabla de una ficha. */
+function DetailToggle({ open, onToggle }) {
+  return (
+    <button
+      type="button"
+      className="detail-toggle"
+      aria-label="Detalle"
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <Glyph name="help" size={14} />
+    </button>
+  )
+}
+
+/** Una cifra de la ficha con su icono; el rótulo no se pinta. */
+function Stat({ icon, mark, label, color, children }) {
+  return (
+    <div className="stat">
+      <span className="stat-label" role="img" aria-label={label} title={label}>
+        {icon ? <Glyph name={icon} size={13} /> : mark}
+      </span>
+      <span className="stat-value" style={{ color }}>{children}</span>
     </div>
   )
 }
 
 /** La expedición del Puerto: la carga y el botón, la cuenta atrás y, al final, el destino. */
-function ExpeditionSection({ player, balances, busy, onSend }) {
+function ExpeditionSection({ player, balances, busy, onSend, open }) {
   const trip = player.expedicion
 
   if (trip.alcanzado) {
@@ -606,25 +588,21 @@ function ExpeditionSection({ player, balances, busy, onSend }) {
   const affordable = canAfford(balances, trip.carga)
   return (
     <>
-      <p className="note">
-        Desde aquí sale la primera expedición a <strong>{trip.nombre}</strong>. Tarda{' '}
-        {trip.horas} h y la carga se paga al salir.
-      </p>
-      <div className="stat">
-        <span className="stat-label">Carga</span>
-        <span className="stat-value">
-          <AmountTags amounts={trip.carga} wallet={balances} />
-        </span>
-      </div>
+      {open && (
+        <p className="note">
+          Primera expedición a {trip.nombre}: tarda {trip.horas} h y la carga se paga al salir.
+        </p>
+      )}
       <button
         type="button"
         className={`btn btn-block${affordable ? ' btn-go' : ''}`}
         disabled={busy || !affordable}
         onClick={onSend}
+        title={affordable ? undefined : `Te faltan: ${missingText(trip.carga, balances)}`}
       >
-        Mandar la expedición
+        Expedición
+        <AmountTags amounts={trip.carga} wallet={balances} />
       </button>
-      {!affordable && <p className="note">Te faltan: {missingText(trip.carga, balances)}.</p>}
     </>
   )
 }
@@ -662,31 +640,10 @@ function SoldierStats({ soldier, next, config }) {
   const yields = (level) => workYield(level, config)
 
   return (
-    <>
-      <div className="stat">
-        <span className="stat-label">Rinde</span>
-        <span className="stat-value" style={{ color: '#FFB894' }}>
-          {`${yields(soldier.level)} por segundo`}
-          {next && <span className="stat-next">→ {yields(next.level)}</span>}
-        </span>
-      </div>
-      <div className="stat">
-        <span className="stat-label">Oficio</span>
-        <span className="stat-value">{tradeName(soldier.role)}</span>
-      </div>
-      <p className="note">
-        El doble en su fase, y sube con la serie. Las <strong>plazas</strong> son cuántas máquinas
-        puede tener fuera a la vez.
-        {Number(soldier.garage ?? 0) > 0 && (
-          <>
-            {' '}De ésas, <strong>{soldier.garage}</strong> {soldier.garage === 1 ? 'la da' : 'las dan'}{' '}
-            {soldier.garage === 1 ? 'una cochera' : 'sus cocheras'} — las que son{' '}
-            <strong>suyas</strong>: forman parte del taller, se ven unidas a él por una rampa y se
-            mudan con él.
-          </>
-        )}
-      </p>
-    </>
+    <Stat icon="build" label="Rinde por segundo" color="#FFB894">
+      {yields(soldier.level)}/s
+      {next && <span className="stat-next">→ {yields(next.level)}/s</span>}
+    </Stat>
   )
 }
 
@@ -695,6 +652,7 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
   const stipend = liveStipend(player, market)
   const cap = Number(market?.stipend_cap ?? 0)
   const money = resourceMeta('money')
+  const [open, setOpen] = useState(false)
 
   return (
     <>
@@ -702,33 +660,27 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
         <div className="card-frame">
           <BuildingArt kind="core" size={40} />
         </div>
-        <p className="card-title">{origin.name}</p>
+        <p className="card-title" style={{ flex: 1 }}>{origin.name}</p>
+        <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />
       </div>
-      <p className="note">
-        El centro de la colonia: terreno neutral y permanente que nadie puede conquistar,
-        dentro de tu muralla. Siempre sirve de referencia.
-      </p>
+
+      {open && (
+        <p className="note">
+          Nadie puede conquistarlo. Da {formatAmount(perHour(market?.stipend_rate))} monedas a la
+          hora, hasta {formatAmount(cap)}.
+        </p>
+      )}
 
       <div className="card" style={{ marginTop: 10 }}>
-        <p className="section-title">
-          <Glyph name="stipend" size={13} /> Subvención
-        </p>
-        <p className="note">
-          Ingreso mínimo garantizado, para que la colonia nunca se quede sin salida. Rinde{' '}
-          {formatAmount(perHour(market?.stipend_rate))} monedas a la hora hasta {formatAmount(cap)}.
-        </p>
         <div className="track">
           <div
             className="track-fill"
             style={{ background: money.color, width: `${cap > 0 ? Math.min(100, (stipend / cap) * 100) : 0}%` }}
           />
         </div>
-        <div className="stat">
-          <span className="stat-label">Acumulado</span>
-          <span className="stat-value" style={{ color: money.color }}>
-            {formatAmount(stipend)} / {formatAmount(cap)}
-          </span>
-        </div>
+        <Stat icon="stipend" label="Subvención" color={money.color}>
+          {formatAmount(stipend)} / {formatAmount(cap)}
+        </Stat>
         <button
           type="button"
           className={`btn btn-block pop-principal${stipend >= 1 ? ' btn-go' : ''}`}
