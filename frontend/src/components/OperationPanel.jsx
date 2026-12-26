@@ -246,20 +246,22 @@ function Report({
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
   const softened = Number(briefing?.softened ?? 0) > 0
-  // Con botones, el tiempo va escrito en ellos y la fila «Tardarás» sobra.
+  // Con botón, el tiempo va escrito en él y la fila «Tardarás» sobra.
   const openable = !full && briefing?.adjacent !== false && short.length === 0
-  // Si quedan plazas libres útiles además de las que van al abrir, hay dos formas de abrir.
+  // Cuando lo que impide abrir es un oficio, el aviso ya lo dice y la fila «Tardarás» lo repetiría.
+  const lacking = !full && briefing?.adjacent !== false && short.length > 0
+  // Si quedan plazas libres útiles además de la cuadrilla mínima, al abrir van todas.
   const spare = floor.crew > single.crew
 
   return (
     <>
       <div className="card">
         {/*
-          Sin botones que lo digan (brigada repartida, fuera de la muralla o falta un oficio), aquí
-          va **lo que tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. Con botones solo
+          Sin botón que lo diga (brigada repartida o fuera de la muralla), aquí
+          va **lo que tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. Con botón solo
           queda la marca de que una batería ha ablandado la celda, que es lo que acorta.
         */}
-        {!openable && (
+        {!openable && !lacking && (
           <div className="stat">
             <span className="stat-label">Tardarás</span>
             <span
@@ -277,7 +279,7 @@ function Report({
             </span>
           </div>
         )}
-        {openable && softened && (
+        {(openable || lacking) && softened && (
           <div className="stat">
             <span className="stat-label">Defensa</span>
             <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
@@ -304,50 +306,32 @@ function Report({
       </div>
 
       {Number(briefing?.chest ?? 0) > 0 && (
-        <p className="note">
-          <strong>Aquí hay un cofre.</strong> Se abre al terminar la obra y trae{' '}
-          {formatAmount(briefing.chest)} monedas además del botín.
-        </p>
-      )}
-
-      {briefing?.guarded && (
-        <div className="alarm">
-          <strong>Aquí hay algo enterrado, y lo guardan.</strong> El nido está crecido: esta celda
-          es la obra más larga que vas a ver a esta distancia del Núcleo.
+        <div className="stat">
+          <span className="stat-label">Cofre</span>
+          <span className="stat-value" style={{ color: '#E0A33A' }}>
+            <ResourceIcon resource="money" size={14} />
+            +{formatAmount(briefing.chest)}
+          </span>
         </div>
       )}
+
+      {briefing?.guarded && <p className="alarm">Enterrado</p>}
 
       {full ? (
-        <div className="alarm">
-          <strong>La brigada está repartida.</strong> Ya tienes {fronts} obras abiertas, que son
-          todas las que puede atender.
-        </div>
+        <p className="alarm">Brigada ocupada</p>
       ) : briefing?.adjacent === false ? (
-        <div className="alarm">
-          <strong>Fuera de la muralla.</strong> Solo celdas pegadas a lo que ya tienes.
-        </div>
+        <p className="alarm">Fuera de la muralla</p>
       ) : short.length > 0 ? (
         /*
           **Abrir una obra es mandar la cuadrilla**, así que sin una máquina de cada oficio que la
-          celda pide no hay obra que abrir — y el botón no se apaga a secas, dice por qué. El
-          servidor rechaza lo mismo (ver `views.start_operation`); esto es para que el jugador no
-          tenga que pulsar para enterarse.
-
-          Y distingue los dos motivos, porque el remedio no es el mismo: si el chasis no lo tienes,
-          está enterrado ahí fuera; si lo tienes y no hay plaza, está trabajando en otro frente.
+          celda pide no hay obra que abrir, y en el sitio del botón va cuál falta. El servidor
+          rechaza lo mismo (ver `views.start_operation`).
         */
-        <div className="alarm">
-          <strong>Falta cuadrilla.</strong> Esta obra pide{' '}
-          <strong>{listOf(short.map(({ role }) => tradeChassis(role)))}</strong>
-          {short.every(({ owned: has }) => has)
-            ? ' y todas tus plazas están ocupadas en otros frentes.'
-            : ' y no lo tienes: está enterrado ahí fuera.'}
-        </div>
+        <p className="alarm">Falta {listOf(short.map(({ role }) => tradeChassis(role)))}</p>
       ) : (
         /*
-          Cada botón dice lo que va a tardar **lo que hace**: el principal abre y manda todas las
-          plazas libres que le sirven; el otro abre solo con la cuadrilla mínima, la que pone el
-          servidor. Sin plazas de sobra las dos cosas son la misma, y hay un botón.
+          Un solo botón: abre y manda todas las plazas libres que le sirven. Las que sobren se
+          quitan después con «−» en la ficha de la obra.
 
           `data-coach` es el asidero del tutorial: es lo que su máscara deja pulsable en este paso.
           Va en el marcado y no en una referencia porque el tutorial vive fuera de este componente
@@ -362,20 +346,8 @@ function Report({
             data-coach="open"
           >
             <Glyph name="build" size={13} />
-            {spare
-              ? `Abrir con ${floor.crew} máquinas · ${formatLeft(floor.seconds)}`
-              : `Abrir la obra · ${formatLeft(single.seconds)}`}
+            Abrir · {formatLeft(spare ? floor.seconds : single.seconds)}
           </button>
-          {spare && (
-            <button
-              type="button"
-              className="btn btn-block"
-              disabled={busy}
-              onClick={() => onOpen?.({ all: false })}
-            >
-              Abrir con {single.crew} · {formatLeft(single.seconds)}
-            </button>
-          )}
         </div>
       )}
     </>
@@ -661,8 +633,7 @@ function Brigade({ operation, machines, busy, trades, onAssign, onCrew }) {
           tres fases con dos Trípodes, una Nevera y una Oruga libres se llena con esto en un clic en
           vez de en seis.
 
-          El informe ofrece lo mismo al abrir («Abrir con N máquinas»); este es para después,
-          cuando vuelve una máquina de otro frente.
+          Al abrir ya van todas; este es para después, cuando vuelve una máquina de otro frente.
         */}
         <button
           type="button"

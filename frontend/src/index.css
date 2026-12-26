@@ -2620,11 +2620,16 @@ button:disabled {
   width: 66px;
 }
 
-/* Las formas de abrir una obra, apiladas. El hueco deja sitio al relieve de los botones. */
+/* El botón de abrir una obra. El hueco deja sitio a su relieve. */
 .open-actions {
+  padding-bottom: 3px;
+}
+
+/* Apurar y cancelar, en una fila: la ficha de una obra tiene que ser baja en el móvil. */
+.work-actions {
   display: flex;
-  flex-direction: column;
   gap: 8px;
+  margin-top: 8px;
   padding-bottom: 3px;
 }
 
