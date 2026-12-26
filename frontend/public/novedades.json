@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "«Ahora» primero (1): una sola columna a la izquierda y el catálogo cerrado",
+    "texto": "En el ordenador, lo que está en marcha y lo que puedes hacer están ahora juntos a la izquierda, con Marte debajo, y el catálogo solo se abre cuando lo pides.",
+    "pr": 263,
+    "issue": 257
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ritmo (2): esperas cortas, hasta cumplir los objetivos de §9",
     "texto": "Se acabaron las esperas de horas al principio: explorar, construir y conquistar cerca tarda segundos o pocos minutos, y solo lo lejano sigue pidiendo horas.",
     "pr": 262,
