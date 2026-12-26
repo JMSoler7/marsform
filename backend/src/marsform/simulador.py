@@ -530,7 +530,7 @@ class Partida:
     def yacimiento(self, parcela):
         celda = (parcela.x, parcela.y)
         if celda not in self._yacimientos:
-            self._yacimientos[celda] = terrain.yacimiento(*celda, self.semilla)
+            self._yacimientos[celda] = terrain.yacimiento(*celda, self.semilla, self.planeta.cuerpo)
         return self._yacimientos[celda]
 
     def _solar_para(self, plano, clase=None):
@@ -1108,6 +1108,7 @@ class Partida:
         # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
         reservas.avanzar(
             self.planeta, parcelas, self.planeta.avanzado_en, self.now, semilla=self.semilla,
+            cuerpo=self.planeta.cuerpo,
             origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
             verdes=verdes)
         if not self._pendientes():
@@ -1139,6 +1140,7 @@ class Partida:
             copia = SimpleNamespace(**self._existencias())
             reservas.avanzar(
                 copia, parcelas, self.planeta.avanzado_en, marca, semilla=self.semilla,
+                cuerpo=self.planeta.cuerpo,
                 origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
                 verdes=verdes)
             self.resultado.reservas[horas] = {

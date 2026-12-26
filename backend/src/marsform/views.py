@@ -281,7 +281,7 @@ def _advance_planet(player, now, verdes):
     reservas.avanzar(
         world, parcels, world.avanzado_en, now, semilla=player.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=verdes)
+        verdes=verdes, cuerpo=world.cuerpo)
     contributions = planeta.aportes(
         parcels, world.avanzado_en, now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
@@ -866,8 +866,10 @@ def get_map(request):
 @permission_classes([IsAuthenticated])
 def get_config(request):
     origin_x, origin_y = settings.GAME_ORIGIN
-    # Las guarniciones son las del cuerpo que se mira.
-    garrisons = bichos.CUERPOS[_active_player(request.user).cuerpo_actual]
+    # Las guarniciones, el tamaño del sector y el reparto de yacimientos son los del cuerpo que se
+    # mira.
+    cuerpo = _active_player(request.user).cuerpo_actual
+    garrisons = bichos.CUERPOS[cuerpo]
     return Response({
         # The map is mostly cells nobody has touched, which have no row in the database,
         # so the client works out their defence from these numbers. It only shades tiles
@@ -900,8 +902,8 @@ def get_config(request):
         # volver a pedirlo al recuperar la pestaña.
         'report_seconds': settings.GAME_PARTE_SEGUNDOS,
         'world': {
-            'radius': settings.GAME_WORLD_RADIUS,
-            'cells': terrain.world_cells(),
+            'radius': terrain.world_radius(cuerpo),
+            'cells': terrain.world_cells(cuerpo),
         },
         # **Los números de la obra**: el panel los usa para decir cuánto va a tardar antes de
         # abrirla.
@@ -973,7 +975,7 @@ def get_config(request):
         },
         # Las clases de yacimiento, sus frecuencias y la zona garantizada: el cliente calcula con
         # esto lo mismo que `terrain.yacimiento`.
-        'yacimientos': terrain.YACIMIENTOS,
+        'yacimientos': terrain.yacimientos_de(cuerpo),
         'caches': {
             'bands': [
                 {'from': band[0], 'to': band[1], 'key': band[2],

@@ -76,6 +76,22 @@ class MotorDeReservasTests(SimpleTestCase):
         avanzar(mundo, [perforadora('hielo')], 1, desde=AHORA + 2 * HORA)
         self.assertEqual((mundo.hielo, mundo.metales), (75, 50))
 
+    def test_en_ceniza_acumula_la_clase_que_hay_en_ceniza(self):
+        # Una celda que en Ceniza tiene hielo y en Marte otra cosa o nada.
+        x, y = next(
+            c for c in celdas(SEMILLA, con_yacimiento=False)
+            if terrain.yacimiento(*c, SEMILLA, 'ceniza') == 'hielo')
+        parcela = Parcela(planos.leer()['perforadora'], x, y)
+        mundo = estado()
+        reservas.avanzar(
+            mundo, [parcela], AHORA, AHORA + HORA, semilla=SEMILLA, cuerpo='ceniza',
+            origin_power=Decimal('1'), origin_parts=Decimal('1'))
+        self.assertEqual((mundo.hielo, mundo.metales, mundo.minerales), (25, 0, 0))
+        _, por_hora = reservas.situacion(
+            [parcela], AHORA, semilla=SEMILLA, cuerpo='ceniza',
+            origin_power=Decimal('1'), origin_parts=Decimal('1'))
+        self.assertEqual(por_hora['hielo'], 25)
+
     def test_no_pasan_del_techo(self):
         mundo = estado()
         avanzar(mundo, [perforadora()], 100)

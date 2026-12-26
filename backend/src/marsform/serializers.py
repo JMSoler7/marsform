@@ -550,7 +550,7 @@ def serialize_reserves(world):
     ceiling, per_hour = reservas.situacion(
         Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes())
+        verdes=world.partida.verdes(), cuerpo=world.cuerpo)
     return [
         {
             'key': clase['key'],

@@ -1,8 +1,8 @@
 {
   "anillo_cercano": 3,
   "clases": [
-    {"key": "hielo", "name": "Hielo", "por_mil": 70},
-    {"key": "metales", "name": "Metales", "por_mil": 60},
-    {"key": "minerales", "name": "Minerales", "por_mil": 50}
+    {"key": "hielo", "name": "Hielo", "por_mil": {"marte": 70, "ceniza": 200}},
+    {"key": "metales", "name": "Metales", "por_mil": {"marte": 60, "ceniza": 20}},
+    {"key": "minerales", "name": "Minerales", "por_mil": {"marte": 50, "ceniza": 50}}
   ]
 }
