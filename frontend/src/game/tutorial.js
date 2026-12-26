@@ -76,11 +76,11 @@ export const TUTORIAL_FINISHED = FINISHED
  */
 export const CHAIN = [
   { key: 'solar', name: 'placa solar', article: 'una',
-    why: 'no consume nada, así que siempre se puede empezar por ahí' },
+    why: 'da luz sin consumir nada' },
   { key: 'banco', name: 'banco', article: 'un',
-    why: 'bebe luz, y es lo único que hace monedas' },
+    why: 'hace monedas' },
   { key: 'piezas', name: 'fábrica de piezas', article: 'una',
-    why: 'tu Trípode se mantiene con piezas, y sin ellas no puede subir de serie' },
+    why: 'sin piezas el Trípode no sube' },
 ]
 
 /*
@@ -213,11 +213,10 @@ function takeStep(state, step, read, link) {
         key: 'send',
         target: '[data-coach="assign"]',
         at: there,
-        title: first ? 'Una obra sin máquinas no avanza' : 'Manda la brigada',
+        title: first ? 'Sin máquinas no avanza' : 'Manda la brigada',
         text: first
-          ? 'Tu taller tiene dos plazas: mándalas las dos y la obra irá al doble de rápido. Una '
-            + 'máquina que trabaja aquí no está en otro frente: ésa es la decisión de todo el juego.'
-          : 'Mándale las dos plazas del Trípode.',
+          ? 'Manda las dos plazas: la obra irá el doble de rápido.'
+          : 'Manda las dos plazas del Trípode.',
       }
     }
     return {
@@ -236,9 +235,8 @@ function takeStep(state, step, read, link) {
       at: there,
       title: first ? 'Ya está trabajando' : 'En marcha',
       text: first
-        ? 'La barra es lo que lleva. Avanza con el reloj aunque cierres el juego: cuando llegue al '
-          + 'final, la celda y su botín son tuyos.'
-        : 'Cuando el trabajo llegue al final, la celda es tuya.',
+        ? 'Avanza sola, aunque cierres. Al terminar, la celda es tuya.'
+        : 'Al terminar, la celda es tuya.',
     }
   }
 
@@ -252,10 +250,8 @@ function takeStep(state, step, read, link) {
         key: 'plan',
         ack: READ_PLAN,
         target: '[data-coach="plan"]',
-        title: 'Tomarla es una obra, y ésta tiene una sola fase',
-        text: 'Limpieza: vaciar el nido. La hace el Trípode, y es la única fase que tienen las '
-          + 'celdas de aquí cerca. Más lejos las obras tienen más fases —romper el suelo, enfriar '
-          + 'los túneles, prospectar— y cada una pide su propia máquina.',
+        title: 'Una sola fase',
+        text: 'Limpieza: el Trípode vacía el nido.',
       }
     }
     return {
@@ -263,20 +259,18 @@ function takeStep(state, step, read, link) {
       target: '[data-coach="open"]',
       title: 'Abre la obra',
       text: first
-        ? 'La brigada se planta en la celda y empieza a trabajar. Lo vas a ver ahí fuera, en el '
-          + 'mapa: no hay otra pantalla.'
-        : `Hace falta sitio para levantar ${link.article} ${link.name}.`,
+        ? 'Pulsa el botón marcado: la brigada empieza.'
+        : `Sitio para ${link.article} ${link.name}.`,
     }
   }
   return {
     key: 'pick',
     target: 'map',
     at: state.hint ?? null,
-    title: first ? 'Ahí fuera está todo infestado' : 'Otra celda',
+    title: first ? 'Todo está infestado' : 'Otra celda',
     text: first
-      ? 'Cada celda del desierto es un nido, y se toman de una en una: solo las que tocan tu '
-        + 'muralla. Para vaciarlas hay que mandar máquinas. Empieza por la que está marcada.'
-      : 'Pulsa la celda marcada para tomarla.',
+      ? 'Pulsa la celda marcada para tomarla.'
+      : 'Pulsa la celda marcada.',
   }
 }
 
@@ -301,7 +295,7 @@ function buildStep(link, state, empty, step) {
       key: `build:${link.key}:cell`,
       target: 'map',
       at: { x: empty.x, y: empty.y },
-      title: first ? 'La celda ya es tuya' : `Ahora ${link.article} ${link.name}`,
+      title: first ? 'La celda es tuya' : cap(link.name),
       text: 'Toca la celda marcada.',
     }
   }
@@ -310,9 +304,9 @@ function buildStep(link, state, empty, step) {
       key: `build:${link.key}:tab`,
       target: '[data-coach="tab-build"]',
       at: { x: empty.x, y: empty.y },
-      title: first ? 'La celda ya es tuya' : `Ahora ${link.article} ${link.name}`,
+      title: first ? 'La celda es tuya' : cap(link.name),
       text: first
-        ? 'El nido está limpio y el suelo nivelado: ahí se puede construir. Abre el catálogo.'
+        ? 'Ya puedes construir. Abre «Construir».'
         : `${cap(link.name)}: ${link.why}. Abre «Construir».`,
     }
   }
@@ -332,15 +326,15 @@ function buildStep(link, state, empty, step) {
    * cómo se construye el resto de la partida. Así que el tour no selecciona la celda —sin selección
    * el atajo no existe— e ilumina **las dos cosas**: la ficha de donde sale y la celda donde cae.
    */
+  const pronoun = link.article === 'un' ? 'lo' : 'la'
   return {
     key: `build:${link.key}:drag`,
     targets: [`[data-coach="build-${link.key}"]`, 'map'],
     at: { x: empty.x, y: empty.y },
-    title: `${cap(link.name)}`,
+    title: cap(link.name),
     text: first
-      ? 'Arrástralo desde el catálogo hasta la celda marcada. Se construye al momento: mientras la '
-        + 'colonia no se sostenga, las obras no tardan nada.'
-      : `${cap(link.why)}. Arrástralo a la celda marcada.`,
+      ? 'Arrastra la ficha a la celda marcada.'
+      : `${cap(link.why)}. Arrástra${pronoun} a la celda marcada.`,
   }
 }
 
@@ -359,9 +353,8 @@ function onCell(step, post, state) {
 const COLLECT = {
   key: 'collect',
   target: 'map',
-  title: 'El banco no se cobra solo',
-  text: 'Hace monedas y las guarda en su silo. Púlsalo en el mapa para pasarlas a tu cartera: es la '
-    + 'única forma de cobrar, así que dónde pongas los bancos importa.',
+  title: 'Cobra el banco',
+  text: 'Púlsalo en el mapa: las monedas van a tu cartera.',
 }
 
 /** Cobrar otra vez, cuando el ascenso todavía no se puede pagar. */
@@ -370,27 +363,22 @@ function shortStep(missing) {
     key: 'collect',
     target: 'map',
     title: 'Falta caja',
-    text: `Subir el taller cuesta ${Math.ceil(missing)} monedas más de las que tienes, y el banco `
-      + 'es lo único que las hace. Púlsalo cada vez que su silo tenga algo.',
+    text: `Faltan monedas: ${Math.ceil(missing)}. Pulsa el banco cuando tenga.`,
   }
 }
 
 const UPGRADE = {
   key: 'upgrade',
   target: '[data-coach="upgrade"]',
-  title: 'Sube el taller del Trípode',
-  text: 'Una serie más es una máquina que rinde más, y es en lo que se gasta el dinero de una '
-    + 'colonia. Súbelo.',
+  title: 'Sube el taller',
+  text: 'Súbelo: la máquina rendirá más.',
 }
 
 const LAST = {
   key: 'explore',
   ack: FINISHED,
-  title: 'Y ahora, el mapa',
-  text: 'Cuanto más lejos, más fases tiene una obra y más máquinas pide. Las celdas que piden una '
-    + 'que no tienes llevan su chapa con un candado, y los talleres están medio enterrados en la '
-    + 'arena con la óptica encendida: tomar esa celda es conseguirlo. De eso va el juego — cada '
-    + 'máquina que encuentras abre un anillo más de mapa.',
+  title: 'Ahora, el mapa',
+  text: 'Toma celdas con talleres enterrados: traen máquinas nuevas.',
 }
 
 /** Las parcelas de esta colonia, como lista. */
