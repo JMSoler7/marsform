@@ -27,6 +27,29 @@ con la partida cortada poco después de la primera hora. Las tablas de más abaj
 El límite de 2 min de §9 lo vigila un test (`RitmoTests`, en `tests_simulador.py`) con la
 semilla 1 y la lectura «nada útil que hacer». La peor semilla se queda a 9 s del límite.
 
+## El segundo Trípode (issue #318)
+
+«Segundo Trípode» puede ser dos cosas, porque el taller es único y lo que se gana son **plazas**.
+Ninguna de las dos pide hielo. Medido el 26/12/2026.
+
+| qué | pide | antes | después |
+| --- | --- | --- | --- |
+| Dos a la vez (2 plazas) | nada: el taller aterriza con ellas | minuto 0 | minuto 0 |
+| Tercera plaza (serie 3) | solo monedas, dos subidas (567 y 765) y caudal de piezas y luz | minuto 3 | minuto 3 |
+| Plaza de cochera | antes 2.200 monedas y **100 t de metales**; ahora solo las monedas (más caudal) | no antes de horas | **minuto 6,5–7** |
+
+- **Las reservas, antes:** 100 t de metales son **4 h** de una perforadora (25 t/h), que además tiene
+  que caer en un yacimiento de metales y costar 800 monedas. En la partida por la API, al minuto 20
+  no había ni 1 t.
+- **Las monedas:** se juntan en los primeros 5 minutos. No eran el freno.
+- **Partida por la API** (cuentas nuevas, con niebla, reloj adelantado de 15 en 15 s, tres partidas):
+  pulsa lo que ofrece «ahora», sube el Trípode en cuanto puede y, con serie 3, guarda cuadrilla y
+  monedas para la cochera. Se coloca hacia el minuto 4 y está en pie entre el 6,5 y el 7.
+- **Simulador** (20 semillas): la tercera plaza llega en el minuto 2,5 de mediana y en el 6 la peor.
+  El jugador simulado no pone cocheras, así que ni mide la cuarta plaza ni cambia su ritmo.
+- **Ojo:** el precio es el mismo para todas las cocheras, así que ninguna pide ya metales; las
+  frenan las monedas, el suelo junto al taller, la luz y las piezas.
+
 ## Frente a los objetivos de §9
 
 Con la lectura «nada útil que hacer», y entre paréntesis la peor de las 20 semillas.

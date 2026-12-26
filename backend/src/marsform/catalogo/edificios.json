@@ -422,7 +422,7 @@
     "familia": "maquinas",
     "produces": null,
     "soldier_type": null,
-    "base_build_cost": {"money": "2200", "metales": "100"},
+    "base_build_cost": {"money": "2200"},
     "base_upgrade_cost": {"money": "2200"},
     "base_upkeep": {"parts": "0.0014", "energy": "0.0139"},
     "base_capacity": "0.00",
