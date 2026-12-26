@@ -13,6 +13,20 @@
   en la partida mediana y **6** en la peor, con una mediana de **25 s**.
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## La primera hora, después de explorar en paralelo
+
+Medido el 26/12/2026, ya con la #310 (el explorador no ocupa máquina). Semillas 1 a 20, radio 20,
+con la partida cortada poco después de la primera hora. Las tablas de más abajo son de antes.
+
+| primera hora | semilla 1: más larga | 20 semillas: la más larga, mediana (peor) |
+| --- | --- | --- |
+| Nada que pulsar | 76 s | 72 s (111 s) |
+| **Nada útil que hacer** | **76 s** | **72 s (111 s)** |
+| Nada útil, sin contar la faena | 122 s | 76 s (124 s) |
+
+El límite de 2 min de §9 lo vigila un test (`RitmoTests`, en `tests_simulador.py`) con la
+semilla 1 y la lectura «nada útil que hacer». La peor semilla se queda a 9 s del límite.
+
 ## Frente a los objetivos de §9
 
 Con la lectura «nada útil que hacer», y entre paréntesis la peor de las 20 semillas.

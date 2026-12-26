@@ -563,6 +563,18 @@ class RitmoTests(SimpleTestCase):
         self.assertFalse(ritmo.Espera(3600, 600, None, []).larga)
         self.assertTrue(ritmo.Espera(3600, 601, None, []).larga)
 
+    def test_en_la_primera_hora_no_se_espera_mas_de_dos_minutos(self):
+        # `docs/diseno.md` §9. Se juega un poco más de la hora: si se cortara justo ahí, una espera
+        # que empieza al final saldría recortada y pasaría sin serlo.
+        margen = ritmo.LARGA_PRIMERA_HORA + ritmo.PASO
+        (partida,) = ritmo.jugar([1], radio=20, horas=1 + margen / 3600)
+        self.assertGreaterEqual(partida._segundos(), 3600 + margen)
+        primera_hora = [e for e in partida.esperas['util'] if e.inicio < 3600]
+        self.assertTrue(primera_hora)
+        self.assertLessEqual(
+            max(e.duracion for e in primera_hora), ritmo.LARGA_PRIMERA_HORA,
+            '\n' + ritmo.detalle(partida, 'util', horas=1))
+
     def test_la_orden_saca_las_tablas_y_el_detalle(self):
         salida = StringIO()
         call_command('simular', ritmo=True, radio=3, stdout=salida)
