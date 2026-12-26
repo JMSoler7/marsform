@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Una pestaña «Construir» con fichas mínimas, y fichas de edificio sin explicaciones",
+    "texto": "Todo lo que se construye está ahora en una sola pestaña, ordenado por familias, y las fichas muestran lo justo: toca el «?» para saber más.",
+    "pr": 245,
+    "issue": 238
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Pantalla principal: pozos, colonia y reservas en una línea, sin textos",
     "texto": "La pantalla principal está mucho más despejada: iconos y cifras a la vista, y las explicaciones salen al tocar.",
     "pr": 244,
