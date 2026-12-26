@@ -33,7 +33,7 @@
     "cuerpo": "ceniza",
     "soldier_type": null,
     "base_build_cost": {"money": "360"},
-    "base_upgrade_cost": {"money": "270", "minerales": "12"},
+    "base_upgrade_cost": {"money": "270", "minerales": "5"},
     "base_upkeep": {},
     "base_capacity": "0.00",
     "base_rate": "0.0167",
