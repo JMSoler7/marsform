@@ -332,57 +332,6 @@ button:disabled {
   flex-wrap: wrap;
 }
 
-/* El nivel del jugador: galón y barra de experiencia.
-
-   Primero de la fila porque es
-   una cifra del estado de la partida y no un adorno de perfil. Sin números a la vista: el galón
-   dice en cuál estás y la barra cuánto falta, que es todo lo que hay que saber de un nivel. */
-.hud-level {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 5px;
-}
-
-.hud-level-badge {
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.42);
-  border: 1.5px solid rgba(0, 0, 0, 0.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 700;
-  color: #ffd08a;
-}
-
-.hud-level-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 58px;
-}
-
-.hud-xp-track {
-  display: block;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(0, 0, 0, 0.55);
-  overflow: hidden;
-}
-
-.hud-xp-fill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(180deg, #ffd08a, #d9932f);
-  transition: width var(--slow) var(--ease-out);
-}
-
 .res {
   display: flex;
   align-items: center;
@@ -418,14 +367,6 @@ button:disabled {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--ink);
-}
-
-/* A la derecha del icono: la cifra, y en Luz y Piezas el rótulo encima. */
-.res-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.15;
 }
 
 .res-fig {
@@ -502,7 +443,7 @@ button:disabled {
   gap: 4px;
 }
 
-/* ── la columna de situación: planeta y reservas ──────────── */
+/* ── la columna de situación: planeta, gente y reservas ───── */
 
 .situation {
   display: flex;
@@ -589,8 +530,8 @@ button:disabled {
 .hoja-mapa .map-btn, .hoja-catalogo, .hoja-almacen { justify-content: center; width: 44px; height: 44px; }
 .hoja-mandos .hoja-almacen { align-items: center; color: var(--amber); }
 
-/* Las reservas y la gente en una fila, sin caja propia: los envoltorios no pintan. El detalle que se
-   toca baja a su propia línea. */
+/* Las reservas en una fila, sin caja propia: los envoltorios no pintan. El detalle que se toca baja a
+   su propia línea. */
 .situation-stock {
   display: flex;
   flex-wrap: wrap;
@@ -605,15 +546,11 @@ button:disabled {
 }
 
 .situation-stock:empty { display: none; }
-.situation-stock > .hud-reserves,
-.situation-stock > .hud-planet { display: contents; }
+.situation-stock > .hud-reserves { display: contents; }
 .situation-stock .hud-reserve-row { gap: 6px; }
 .situation-stock .hud-reserve { flex: none; gap: 3px; padding: 0; }
 .situation-stock .res-fig { font-size: 11px; }
-.situation-stock .hud-people-line { width: auto; gap: 6px; margin-left: auto; }
-.situation-stock .hud-people-line > span { gap: 3px; }
-.situation-stock .hud-reserve-detail,
-.situation-stock .hud-people-detail { order: 1; }
+.situation-stock .hud-reserve-detail { order: 1; }
 
 /* En pantallas bajas hace scroll por dentro en vez de salirse. */
 .situation-body {
@@ -693,7 +630,22 @@ button:disabled {
 .hud-planet-mark.is-later { background: var(--paper-faint); }
 .hud-planet-mark.is-reached { background: var(--green-new); }
 
-/* La cabecera: el planeta y, sobre las marcas, el nombre del próximo hito. */
+/* El próximo hito a la izquierda y la gente a la derecha. Si no caben, la gente baja de línea; los
+   detalles que se tocan van debajo de las dos. */
+.hud-planet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+.hud-planet-top > .hud-people { display: contents; }
+.hud-planet-top .hud-planet-head { width: auto; }
+.hud-planet-top .hud-people-line { width: auto; gap: 6px; margin-left: auto; }
+.hud-planet-top .hud-people-line > span { gap: 3px; }
+.hud-planet-top .hud-planet-about,
+.hud-planet-top .hud-people-detail { order: 1; }
+
+/* La cabecera: el nombre del próximo hito. */
 .hud-planet-head,
 .hud-people-line {
   display: flex;
@@ -2890,13 +2842,8 @@ button:disabled {
  * mapa si la celda cae debajo de la hoja).
  */
 @media (max-width: 700px) {
-  /* Los pozos, más prietos: con el rótulo, piezas, obras y monedas no cabrían en una fila. */
+  /* Los pozos, más prietos: para que quepan en una fila. */
   .res { gap: 5px; padding: 4px 6px 4px 4px; }
-  .res-body .stencil { letter-spacing: 0.06em; }
-
-  /* Del nivel, solo el número. */
-  .hud-level { padding: 4px 5px; }
-  .hud-level-body { display: none; }
 
   /* Con el catálogo cerrado, los recursos se quedan con el ancho. */
   .game-shell:has(.dock.is-sheet.is-collapsed) .hud-left { padding-right: 14px; }

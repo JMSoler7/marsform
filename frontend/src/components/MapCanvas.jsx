@@ -104,6 +104,32 @@ function levelOfDetail(tile) {
   return 'ciudad'
 }
 
+/**
+ * Si la celda del Núcleo ha quedado fuera de lo que se ve: fuera del lienzo, o lo que asoma, entero
+ * bajo un panel. Un panel que tape el centro del lienzo no cuenta: ahí deja el Núcleo «centrar», y
+ * el botón no se iría nunca.
+ */
+function originHidden(canvas, camera, origin) {
+  const box = canvas.getBoundingClientRect()
+  const tile = BASE_TILE * camera.zoom
+  const midX = box.left + box.width / 2
+  const midY = box.top + box.height / 2
+  const x = midX + (origin.x - camera.x) * tile
+  const y = midY + (origin.y - camera.y) * tile
+  const left = Math.max(x, box.left)
+  const right = Math.min(x + tile, box.right)
+  const top = Math.max(y, box.top)
+  const bottom = Math.min(y + tile, box.bottom)
+  if (left >= right || top >= bottom) return true
+  const panels = document.querySelectorAll('.situation, .parcel-pop, .dock:not(.is-collapsed)')
+  return [...panels].some((panel) => {
+    const r = panel.getBoundingClientRect()
+    const coversMiddle = r.left <= midX && r.right >= midX && r.top <= midY && r.bottom >= midY
+    return !coversMiddle
+      && r.left <= left && r.right >= right && r.top <= top && r.bottom >= bottom
+  })
+}
+
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   aiming, onAim,
@@ -113,7 +139,7 @@ export default function MapCanvas({
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
   // En estrecho, el hueco de la hoja de situación donde va «el sector». Sin él (la hoja plegada o
-  // quitada) no sale: sobre el mapa solo queda el de centrar.
+  // quitada) no sale: sobre el mapa solo queda el de centrar, si hace falta.
   controlsSlot = null,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
@@ -138,6 +164,8 @@ export default function MapCanvas({
   // El edificio levantado esperando destino. Estado y no ref porque cambia el cursor y la
   // capa de interacción, que son cosas de React.
   const [relocating, setRelocating] = useState(null)
+  // Con el Núcleo fuera de la vista sale el botón de centrar. Lo mira el bucle de dibujo.
+  const [lost, setLost] = useState(false)
 
   // La cámara vive en un ref, no en estado de React. Escribir estado en cada mousemove era
   // exactamente lo que hacía que el paneo se sintiera como una tabla y no como un mapa.
@@ -511,6 +539,7 @@ export default function MapCanvas({
     let raf = 0
     let last = 0
     let alive = true
+    let looked = 0
 
     const step = (now) => {
       if (!alive) return
@@ -563,6 +592,11 @@ export default function MapCanvas({
       // El fotograma medido es lo que ajusta el presupuesto de bichos: si la máquina no llega,
       // hay menos bichos y el mapa sigue fluido. Ver render/perf.js.
       frame(performance.now() - started, dt)
+      // Medir paneles cuesta: unas pocas veces por segundo basta.
+      if (now - looked > 150) {
+        looked = now
+        setLost(originHidden(canvas, c, scene.current.origin))
+      }
       raf = requestAnimationFrame(step)
     }
 
@@ -1916,14 +1950,17 @@ export default function MapCanvas({
           </button>
         )}
         {narrow ? controlsSlot && createPortal(sector, controlsSlot) : sector}
-        <button
-          type="button"
-          className="map-btn"
-          onClick={recentre}
-          title={`Centrar en ${origin.name ?? 'el centro'} (${origin.x}, ${origin.y})`}
-        >
-          ⌖
-        </button>
+        {lost && (
+          <button
+            type="button"
+            className="map-btn"
+            onClick={recentre}
+            title={`Centrar en ${origin.name ?? 'el centro'} (${origin.x}, ${origin.y})`}
+            aria-label={`Centrar en ${origin.name ?? 'el centro'}`}
+          >
+            ⌖
+          </button>
+        )}
       </div>
     </div>
   )

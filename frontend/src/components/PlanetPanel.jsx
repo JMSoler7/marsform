@@ -111,10 +111,14 @@ function ParamRow({
  * Con `obra` (solo en Marte), el detalle tiene además el botón de la obra de planeta, que llama a
  * `onPlanetWork` con la clave del parámetro. `player` da las monedas con las que se paga.
  *
+ * `people` es la línea de la gente (`PopulationPanel`), que va en la misma fila que la cabecera.
+ *
  * La historia son los fragmentos de los umbrales ya cruzados y de los hitos ya alcanzados (los
  * primeros colonos y el Puerto), para releerlos.
  */
-export default function PlanetPanel({ planet, player, busy, onShowSources, onPlanetWork }) {
+export default function PlanetPanel({
+  planet, player, busy, onShowSources, onPlanetWork, people,
+}) {
   const [openKey, setOpenKey] = useState(null)
   if (!planet) return null
   const cap = planet.tope_de_etapa
@@ -128,52 +132,55 @@ export default function PlanetPanel({ planet, player, busy, onShowSources, onPla
   return (
     <div className="hud-planet-row">
       <section className="well hud-planet" aria-label="El planeta">
-        <button
-          type="button"
-          className="hud-planet-head"
-          aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
-          aria-expanded={openKey === 'head'}
-          onClick={() => toggle('head')}
-        >
-          {next && (
-            <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
-          )}
-          {done && <b className="hud-planet-next is-done">✓</b>}
-        </button>
-        {openKey === 'head' && (
-          <div className="hud-planet-about">
+        <div className="hud-planet-top">
+          <button
+            type="button"
+            className="hud-planet-head"
+            aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
+            aria-expanded={openKey === 'head'}
+            onClick={() => toggle('head')}
+          >
             {next && (
-              <p className="hud-planet-goal">
-                <b>{next.name}</b>
-                {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
-                {next.desbloquea.length > 0 && (
-                  <span>Desbloquea: {next.desbloquea.join(', ')}</span>
-                )}
-                {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
-              </p>
+              <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
             )}
-            {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
-            <p className="hud-planet-goal">
-              <span>Celdas hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
-              {raise && (
-                <span>
-                  A {STAGE_NAMES[raise.tope_de_etapa]} con: {raise.name.toLowerCase()}
-                </span>
+            {done && <b className="hud-planet-next is-done">✓</b>}
+          </button>
+          {openKey === 'head' && (
+            <div className="hud-planet-about">
+              {next && (
+                <p className="hud-planet-goal">
+                  <b>{next.name}</b>
+                  {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
+                  {next.desbloquea.length > 0 && (
+                    <span>Desbloquea: {next.desbloquea.join(', ')}</span>
+                  )}
+                  {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
+                </p>
               )}
-            </p>
-            {planet.historia.length > 0 && (
-              <div className="hud-planet-goal">
-                <b>La historia de Marte</b>
-                {planet.historia.map((story) => (
-                  <details key={story.key} className="hud-planet-story">
-                    <summary>{story.titulo}</summary>
-                    <p>{story.texto}</p>
-                  </details>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+              {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
+              <p className="hud-planet-goal">
+                <span>Celdas hasta: {STAGE_NAMES[cap]} (etapa {cap} de 4)</span>
+                {raise && (
+                  <span>
+                    A {STAGE_NAMES[raise.tope_de_etapa]} con: {raise.name.toLowerCase()}
+                  </span>
+                )}
+              </p>
+              {planet.historia.length > 0 && (
+                <div className="hud-planet-goal">
+                  <b>La historia de Marte</b>
+                  {planet.historia.map((story) => (
+                    <details key={story.key} className="hud-planet-story">
+                      <summary>{story.titulo}</summary>
+                      <p>{story.texto}</p>
+                    </details>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {people}
+        </div>
         <ul className="hud-planet-params">
           {planet.parametros.map((param) => (
             <ParamRow

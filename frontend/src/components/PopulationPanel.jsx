@@ -14,7 +14,7 @@ import Glyph from './Glyph'
  * Si faltan plazas (`faltas`), el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
  *
  * Con `compact` la cuenta atrás de la nave se queda en su primera unidad («7 h»), para caber en la
- * misma fila que las reservas.
+ * misma fila que la cabecera del hito (ver `PlanetPanel`).
  */
 export default function PopulationPanel({ population, onShowSources, compact = false }) {
   const [open, setOpen] = useState(false)
@@ -29,7 +29,7 @@ export default function PopulationPanel({ population, onShowSources, compact = f
   const shipShort = compact ? ship.replace(/^(\d+ (?:d|h|min|s)) .*$/, '$1') : ship
 
   return (
-    <section className="well hud-planet" aria-label="La población">
+    <section className="hud-people" aria-label="La población">
       <button
         type="button"
         className="hud-people-line"
