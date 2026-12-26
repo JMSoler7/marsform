@@ -21,6 +21,8 @@
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
  *             `?ahora=libre`, con cosas que hacer y nada en marcha;
  *             `?ahora=inicio`, una partida recién empezada con una obra abierta
+ *   ?marte=quieto  Marte sin mover: ningún parámetro sube ni ha avanzado (lo mismo que `?ahora=inicio`)
+ *   ?marte=sube    Marte en sus valores de partida, con solo la temperatura subiendo
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
@@ -606,15 +608,19 @@ const PLAYER = {
   money: '1840',
   // El planeta, como lo manda `serialize_planet`.
   planeta: (() => {
+    // `?marte=quieto|sube`: los valores de partida, sin hitos. Una partida recién empezada, quieta.
+    const marte = params.get('marte') ?? (INICIO ? 'quieto' : null)
     // Cuántos hitos van conseguidos, en el orden del catálogo.
-    const done = params.has('terraformado') ? 4
+    const done = marte ? 0 : params.has('terraformado') ? 4
       : params.has('plantas') ? 3 : params.has('agua') ? 1 : 0
     const water = done > 0
     const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
     // Los valores de partida de Marte, como en `catalogo/planeta.json`.
     const start = { temperatura: '-60', presion: '0.6', oxigeno: '0', agua: '0' }
+    const still = (key) => (marte === 'sube' && key === 'temperatura' ? '0.1000' : '0.0000')
     const param = (key, name, unidad, valor, rate, la_suben) => ({
-      key, name, unidad, inicial: start[key], valor, por_hora: rate, la_suben,
+      key, name, unidad, inicial: start[key], valor: marte ? start[key] : valor,
+      por_hora: marte ? still(key) : rate, la_suben,
     })
     // `?parado`: una colonia sin terraformadores.
     const rising = (rate) => (params.has('parado') ? '0.0000' : rate)

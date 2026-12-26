@@ -56,6 +56,10 @@ const PAGINAS = [
   { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&comida&sel=no&situacion&dock=closed', lista: marcada },
   // La columna en su caso más alto: tres botones, una obra y una expedición.
   { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&comida&sel=no&dock=closed', lista: marcada },
+  // Marte sin moverse (plegado), ya tocado (las cuatro barras) y con un parámetro subiendo.
+  { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
+  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.hud-planet-head' },
+  { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
   // El índice de la Ayuda.
@@ -139,6 +143,7 @@ async function capturar(navegador, base, pagina, tamano) {
         waitUntil: 'networkidle', timeout: ESPERA_MS,
       })
       await page.waitForFunction(pagina.lista, null, { timeout: ESPERA_MS })
+      if (pagina.pulsa) await page.click(pagina.pulsa, { timeout: ESPERA_MS })
       // Dos fotogramas para que lo último que ha cambiado llegue a la pantalla.
       await page.evaluate(() => new Promise((ok) => {
         requestAnimationFrame(() => requestAnimationFrame(ok))
@@ -148,7 +153,7 @@ async function capturar(navegador, base, pagina, tamano) {
     }
 
     // Aunque haya fallado, la captura se guarda: es la mejor pista de qué ha pasado.
-    // La página tal como se abre, antes de tocar nada.
+    // La página tal como se abre, o tras el toque que pida con `pulsa`.
     const fichero = `${pagina.nombre}-${tamano.nombre}.png`
     await page.screenshot({ path: join(SALIDA, fichero), fullPage: true })
 
