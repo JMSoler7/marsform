@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Los metales se confunden con hielo",
+    "texto": "El hielo, los metales y los minerales ya no se confunden: un cubo cian, lingotes de cobre y cristales magenta, igual en los precios, en la colonia y en el mapa.",
+    "pr": 332,
+    "issue": 329
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Bug: el mensaje sin cuadrilla sale con {trades} y {each} sin rellenar",
     "texto": "Cuando no te quedan cuadrillas libres para construir, el aviso ahora se entiende en vez de salir con palabras sin rellenar.",
     "pr": 331,
