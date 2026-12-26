@@ -532,6 +532,15 @@ Para los agentes: **jugad como una persona, no solo con los tests.** El agente U
 revisión, mira también el ritmo: cuánto se espera, si al volver hay algo que decidir y en qué
 momento la partida deja de tener interés.
 
+- **(26/12/2026) El foco es el principio del juego.** Se está creando mucho contenido de
+  más adelante (otros planetas, Ceniza…) mientras el principio aún no está atado. **Hasta
+  nuevo aviso, el diseñador no planifica contenido nuevo de más allá del primer planeta**: las
+  tareas son pulir las primeras horas. Lo que ha visto el dueño:
+  - El **segundo Trípode** pide demasiado hielo para lo pronto que se necesita.
+  - Cada vez que se despeja niebla sale la ventana de «mientras no estabas», aunque estés
+    jugando. Esa ventana es solo para cuando vuelves de verdad.
+  - **No se entiende la mecánica de regar** (la faena: regar y sembrar).
+
 ## 17. La interfaz: menos es más
 
 Decidido el 25/12/2026, después de que el dueño viera la aplicación «muy compleja». Manda sobre
