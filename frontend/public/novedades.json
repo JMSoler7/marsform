@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Un solo ☰ junto a ▦ para abrir la consola",
+    "texto": "El catálogo, el Parque y la Ayuda se abren ahora con un botón ☰ abajo a la derecha, junto al mapa del sector.",
+    "pr": 342,
+    "issue": 340
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Pantalla principal: fuera el nivel y la fila suelta de la gente",
     "texto": "La pantalla principal queda más limpia: sin nivel ni rótulos arriba, la gente junto al próximo hito y el botón de centrar solo cuando pierdes de vista el Núcleo.",
     "pr": 339,
