@@ -32,6 +32,20 @@ export function paramBar(param, metas) {
   return { fill: Math.min(1, Math.max(0, done)), mark }
 }
 
+/**
+ * Los umbrales que se han cruzado entre dos sincronizaciones, como entradas de `metas`.
+ *
+ * `before` y `after` son `{ seed, planet }`: la semilla del mapa y `player.planeta`. Sin foto
+ * anterior (la primera carga) o si es otra partida u otro planeta, no hay ninguno.
+ */
+export function crossedThresholds(before, after) {
+  if (!before?.planet || !after?.planet) return []
+  if (before.seed !== after.seed || before.planet.cuerpo !== after.planet.cuerpo) return []
+  const had = new Set(before.planet.umbrales.map((one) => one.key))
+  const fresh = new Set(after.planet.umbrales.map((one) => one.key).filter((key) => !had.has(key)))
+  return after.planet.metas.filter((goal) => fresh.has(goal.key))
+}
+
 /** Cuánto se tarda en subir `missing` a `perHour`, o `null` si no sube. */
 export function timeToGoal(missing, perHour) {
   if (!(perHour > 0)) return null
