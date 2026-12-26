@@ -34,7 +34,7 @@ const PAGINAS = [
   { nombre: 'familias', url: 'mapcheck.html?still&dock=closed&sel=no', lista: marcada },
   { nombre: 'familias-lejos', url: 'mapcheck.html?still&dock=closed&sel=no&out=3', lista: marcada },
   { nombre: 'familias-ficha', url: 'mapcheck.html?still&dock=closed&sel=-1,3', lista: marcada },
-  // Las chapas de monedas: solo sobre los silos llenos.
+  // Los silos llenos: una moneda, sin cifra.
   { nombre: 'bancos', url: 'mapcheck.html?still&bancos&dock=closed&sel=no', lista: marcada },
   // La niebla: una celda que se puede reconocer, una reconociéndose y una ya reconocida.
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
