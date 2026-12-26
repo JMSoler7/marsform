@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ficha de la obra y del solar: fuera cifras repetidas y frases",
+    "texto": "La ficha de una obra es más corta: fase, tiempo, una barra y tus máquinas, y en el móvil cabe entera cuando la obra es de una sola fase.",
+    "pr": 264,
+    "issue": 259
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "«Ahora» primero (1): una sola columna a la izquierda y el catálogo cerrado",
     "texto": "En el ordenador, lo que está en marcha y lo que puedes hacer están ahora juntos a la izquierda, con Marte debajo, y el catálogo solo se abre cuando lo pides.",
     "pr": 263,
