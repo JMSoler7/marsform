@@ -130,8 +130,11 @@ class FirstHourTests(TestCase):
 
         def upgrade_post(clock, parcels):
             """Subir el taller si se puede pagar y sostener. Devuelve la jugada o None."""
+            # A igual nivel, el más antiguo (el `raso` de salida). Sin desempate lo elegía la base de
+            # datos, y si salía el `cryo`, que sin refrigerante no se puede subir, el robot no subía
+            # ningún taller y la prueba fallaba a ratos.
             post = player.parcels.filter(
-                blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('level').first()
+                blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('level', 'pk').first()
             if post is None or post.working or post.level >= post.blueprint.max_level:
                 return None
             cost = post.blueprint.cost_at(post.level)
