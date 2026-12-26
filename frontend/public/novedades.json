@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Tutorial: los dos últimos pasos enseñan a reconocer la niebla y para qué es Marte",
+    "texto": "El tutorial explica ahora que hay que reconocer las celdas para ver qué esconden y qué cambia Marte.",
+    "pr": 353,
+    "issue": 352
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Catálogo: cada «?» dice una sola frase corta",
     "texto": "Al tocar el «?» de un edificio, ahora lees en una frase corta para qué sirve.",
     "pr": 349,
