@@ -18,6 +18,7 @@
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
+ *             `?ahora=libre`, con cosas que hacer y nada en marcha;
  *             `?ahora=inicio`, una partida recién empezada con una obra abierta
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
@@ -557,6 +558,7 @@ const NOW = params.get('ahora') === 'nada'
     // La conquista abierta del arnés, en (2, 1).
     proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
   }
+if (params.get('ahora') === 'libre') NOW.proximo = null
 
 const PLAYER = {
   username: ME,

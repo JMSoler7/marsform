@@ -39,7 +39,7 @@ const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador
 
 /** El icono de lo que está en marcha. */
 const RUNNING_GLYPHS = {
-  obra: 'build', conquista: 'build', explorador: 'target', expedicion: 'nave',
+  obra: 'build', conquista: 'flag', explorador: 'target', expedicion: 'nave',
 }
 
 /** Lo que está en marcha, en pocas palabras. */
@@ -58,12 +58,12 @@ function runningText(one) {
  *
  * Tiene dos formas, las dos dentro de `SituationColumn`: primero lo que está en marcha y debajo hasta
  * tres botones. Con `column` (ancho) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
- * enseña la hoja plegada: una fila con lo que está en marcha y `aside` (el botón del catálogo) a la
- * derecha, y otra con los botones. El almacén lleno no es botón allí: lo marca el asa de la hoja.
+ * enseña la hoja plegada: una fila con lo que está en marcha (solo si hay algo, o «Nada pendiente»)
+ * y otra con los botones. El almacén lleno no es botón allí: lo marca el asa de la hoja.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
-export default function FranjaAhora({ player, onGo, column = false, aside = null }) {
+export default function FranjaAhora({ player, onGo, column = false }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
   const options = (column ? all : all.filter((option) => option.tipo !== 'almacen'))
@@ -131,11 +131,12 @@ export default function FranjaAhora({ player, onGo, column = false, aside = null
         </>
       ) : (
         <>
-          <div className="hoja-marcha">
-            {clocks}
-            {empty}
-            {aside}
-          </div>
+          {(running || empty) && (
+            <div className="hoja-marcha">
+              {clocks}
+              {empty}
+            </div>
+          )}
           {buttons.length > 0 && <div className="hoja-botones">{buttons}</div>}
         </>
       )}

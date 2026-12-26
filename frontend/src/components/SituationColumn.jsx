@@ -89,10 +89,10 @@ function Handle({ open, full, onToggle }) {
  * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
  * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
  *
- * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora» (con el botón del
- * catálogo, `onCatalogue`). Subida (`open`) añade el planeta, las reservas, la gente y los mandos del
- * mapa que `MapCanvas` pinta en `mapSlot`. La hoja publica su alto en `--hoja-h`, que es lo que sube
- * el botón de centrar.
+ * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora». Subida (`open`) añade
+ * el planeta, las reservas, la gente, los mandos del mapa que `MapCanvas` pinta en `mapSlot` y el
+ * botón del catálogo (`onCatalogue`). La hoja publica su alto en `--hoja-h`, que es lo que sube el
+ * botón de centrar.
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
@@ -143,21 +143,7 @@ export default function SituationColumn({
       {narrow ? (
         <>
           <Handle open={open} full={full} onToggle={onToggle} />
-          <FranjaAhora
-            player={player}
-            onGo={onGo}
-            aside={(
-              <button
-                type="button"
-                className="hoja-catalogo"
-                onClick={onCatalogue}
-                title="Catálogo"
-                aria-label="Catálogo"
-              >
-                <Glyph name="build" size={20} />
-              </button>
-            )}
-          />
+          <FranjaAhora player={player} onGo={onGo} />
           {open && (
             <div className="situation-body">
               {body}
@@ -175,6 +161,15 @@ export default function SituationColumn({
                   </button>
                 )}
                 <div ref={mapSlot} className="hoja-mapa" />
+                <button
+                  type="button"
+                  className="map-btn hoja-catalogo"
+                  onClick={onCatalogue}
+                  title="Catálogo"
+                  aria-label="Catálogo"
+                >
+                  <Glyph name="menu" size={20} />
+                </button>
               </div>
             </div>
           )}
