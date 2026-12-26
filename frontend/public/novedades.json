@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ceniza (4): la noche en el motor, las placas fallan por turnos",
+    "texto": "En Ceniza ya cae la noche: cada 20 minutos de luz llegan 8 a oscuras en los que las placas solares no dan nada y lo que se quede sin energía para hasta el amanecer.",
+    "pr": 305,
+    "issue": 299
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ceniza (3): su subsuelo, mucho hielo y poco metal",
     "texto": "Ceniza tiene ahora su propio subsuelo, con mucho hielo y poco metal, y al menos un yacimiento de cada clase cerca del aterrizaje.",
     "pr": 304,
