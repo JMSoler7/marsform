@@ -16,7 +16,8 @@
  *   ?perf     el contador de fotograma (también con la tecla `p`)
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
- *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra
+ *   ?ahora    la franja de abajo; `?ahora=nada`, sin nada que hacer y esperando a una obra;
+ *             `?ahora=inicio`, una partida recién empezada con una obra abierta
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
@@ -534,9 +535,17 @@ const FOG = (() => {
 })()
 
 // `?ahora`: lo que manda `serialize_now`.
+const INICIO = params.get('ahora') === 'inicio'
 const NOW = params.get('ahora') === 'nada'
   ? { opciones: [], proximo: { segundos: 4500, tipo: 'obra', x: 1, y: 1 } }
-  : {
+  : INICIO ? {
+    opciones: [
+      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 10, reservas: [] },
+      { tipo: 'subir', x: 0, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 9, reservas: [] },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, reservas: [] },
+    ],
+    proximo: { segundos: 1740, tipo: 'obra', x: 1, y: 1 },
+  } : {
     opciones: [
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
       { tipo: 'subir', x: 0, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 2, reservas: [] },
@@ -642,8 +651,8 @@ const PLAYER = {
   // Producción y consumo por hora, como los manda el servidor.
   // Tres pozos de caudal y no siete: la barra solo enseña los componentes que la colonia toca, y
   // esta ciudad de prueba tiene fábrica de piezas y de refrigerante. Ver `ResourceBar`.
-  production: { energy: '180.0', parts: '80.0', coolant: '40.0' },
-  consumption: { energy: '96.0', parts: '35.0', coolant: '10.0' },
+  production: { energy: '180.0', parts: '80.0', ...(!INICIO && { coolant: '40.0' }) },
+  consumption: { energy: '96.0', parts: '35.0', ...(!INICIO && { coolant: '10.0' }) },
   // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
   headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
   stipend: '42', buildings: CITY.length,

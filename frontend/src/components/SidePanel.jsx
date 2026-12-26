@@ -3,7 +3,6 @@ import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
 import { useNarrow } from '../hooks/useNarrow'
-import { buildState } from '../game/catalogue'
 import { walletOf } from '../game/resources'
 
 export const SECTIONS = {
@@ -64,9 +63,6 @@ export default function SidePanel({
   const wallet = walletOf(player)
   const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
   const goals = player?.planeta?.metas
-  // Cuántas fichas se pueden levantar ahora. Va en la chapa de «Construir».
-  const ready = (blueprints ?? []).filter((blueprint) => buildState(
-    blueprint, { wallet, headroom: player?.headroom, crewsFree, goals }).can).length
 
   return (
     <div className={`dock${narrow ? (full ? ' is-full' : ' is-sheet') : ''}${collapsed ? ' is-collapsed' : ''}`}>
@@ -82,9 +78,15 @@ export default function SidePanel({
         </button>
       )}
       {narrow && collapsed && (
-        <button type="button" className="sheet-open" onClick={reopen} aria-expanded={false}>
-          <Glyph name="build" size={18} />
-          Catálogo
+        <button
+          type="button"
+          className="sheet-open"
+          onClick={reopen}
+          title="Catálogo"
+          aria-label="Catálogo"
+          aria-expanded={false}
+        >
+          <Glyph name="build" size={20} />
         </button>
       )}
       <aside className="plate riveted console">
@@ -111,11 +113,6 @@ export default function SidePanel({
           >
             <Glyph name={tab.glyph} size={15} className="console-tab-glyph" />
             {tab.label}
-            {isBuildSection(tab.id) && ready > 0 && (
-              <span className="console-tab-count" title={`Se pueden levantar ahora: ${ready}`}>
-                {ready}
-              </span>
-            )}
           </button>
         ))}
       </nav>
