@@ -2,9 +2,10 @@
 
 Las cifras (provisionales) están en `catalogo/planeta.json`, que es una lista de cuerpos: cada uno
 con su radio, sus valores de salida, su tope de etapa y sus umbrales. Están Marte, donde empieza
-toda partida, y Ceniza (nombre provisional), una luna seca y sin aire que se alcanza con la
-expedición del Puerto (ver `expedicion`) y que todavía no se puede mirar ni colonizar. El radio de Marte lo manda `GAME_WORLD_RADIUS` (ver `terrain.world_radius`). Ver
-`docs/diseno.md` §3 y §8.
+toda partida, y Ceniza (nombre provisional), una luna helada y sin aire, con mucho hielo y poco
+metal (ver `yacimientos.json`), que se alcanza con la expedición del Puerto (ver `expedicion`) y que
+todavía no se puede mirar ni colonizar. El radio de Marte lo manda `GAME_WORLD_RADIUS` (ver
+`terrain.world_radius`). Ver `docs/diseno.md` §3 y §8.
 
 ### Qué tienen que tener los objetos
 

@@ -17,7 +17,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from .. import terrain
-from . import planos
+from . import planeta, planos
 from .tramos import tramos
 
 FICHERO = Path(__file__).resolve().parent.parent / 'catalogo' / 'reservas.json'
@@ -44,21 +44,21 @@ def _techo(en_pie):
         (planos.techo_at(p.blueprint, p.level) for p in en_pie), ZERO)
 
 
-def _por_hora(en_pie, semilla):
+def _por_hora(en_pie, semilla, cuerpo):
     """Lo que sacan por hora las perforadoras en pie y con energía, por clase."""
     total = dict.fromkeys(CLASES, ZERO)
     for p in en_pie:
         cantidad = planos.extraccion_at(p.blueprint, p.level)
         if not cantidad or p.callado:
             continue
-        clase = terrain.yacimiento(p.x, p.y, semilla)
+        clase = terrain.yacimiento(p.x, p.y, semilla, cuerpo)
         if clase is not None:
             total[clase] += cantidad * p.rinde
     return total
 
 
 def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts,
-            verdes=frozenset()):
+            verdes=frozenset(), cuerpo=planeta.MARTE):
     """Sumar al estado lo extraído entre `desde` y `now`, sin pasar del techo de cada tramo.
 
     El reloj no es suyo: `desde` es hasta cuándo está contado el planeta, y ponerlo en `now` es cosa
@@ -72,7 +72,7 @@ def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts
             verdes=verdes):
         techo = _techo(en_pie)
         tramo = (b - a) // timedelta(microseconds=1)
-        for clase, cantidad in _por_hora(en_pie, semilla).items():
+        for clase, cantidad in _por_hora(en_pie, semilla, cuerpo).items():
             if not cantidad:
                 continue
             antes = getattr(estado, clase)
@@ -80,8 +80,9 @@ def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts
             setattr(estado, clase, max(antes, despues).quantize(PASO, rounding=ROUND_HALF_UP))
 
 
-def situacion(parcelas, now, *, semilla, origin_power, origin_parts, verdes=frozenset()):
+def situacion(parcelas, now, *, semilla, origin_power, origin_parts, verdes=frozenset(),
+              cuerpo=planeta.MARTE):
     """El techo y lo que se extrae **por hora** en este momento: `(techo, {clase: por_hora})`."""
     ((_, _, en_pie),) = tramos(
         parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts, verdes=verdes)
-    return _techo(en_pie), _por_hora(en_pie, semilla)
+    return _techo(en_pie), _por_hora(en_pie, semilla, cuerpo)

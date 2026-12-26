@@ -110,7 +110,8 @@ def leer_json(ruta):
 
 
 def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
-    """Las clases de yacimiento y hasta qué anillo se garantiza una de cada."""
+    """Las clases de yacimiento, con su frecuencia en cada cuerpo, y hasta qué anillo se garantiza
+    una de cada."""
     datos = leer_json(ruta)
     if not isinstance(datos, dict) or set(datos) != {'anillo_cercano', 'clases'}:
         raise CatalogoError(f'{ruta.name}: tiene que tener «anillo_cercano» y «clases»')
@@ -118,10 +119,17 @@ def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
     anillo = datos['anillo_cercano']
     if type(anillo) is not int or anillo < 1:
         raise CatalogoError(f'{ruta.name}: «anillo_cercano» tiene que ser un entero desde 1')
-    if not all(type(clase['por_mil']) is int and clase['por_mil'] >= 0 for clase in clases):
-        raise CatalogoError(f'{ruta.name}: «por_mil» tiene que ser un entero desde 0')
-    if sum(clase['por_mil'] for clase in clases) > 1000:
-        raise CatalogoError(f'{ruta.name}: las frecuencias suman más de 1000 por mil')
+    for clase in clases:
+        por_mil = clase['por_mil']
+        if not isinstance(por_mil, dict) or set(por_mil) != set(planeta.CUERPOS):
+            raise CatalogoError(
+                f'{ruta.name}: «por_mil» tiene que traer justo estos cuerpos: '
+                f'{", ".join(planeta.CUERPOS)}')
+        if not all(type(valor) is int and valor >= 0 for valor in por_mil.values()):
+            raise CatalogoError(f'{ruta.name}: «por_mil» tiene que ser un entero desde 0')
+    for cuerpo in planeta.CUERPOS:
+        if sum(clase['por_mil'][cuerpo] for clase in clases) > 1000:
+            raise CatalogoError(f'{ruta.name}: las frecuencias de {cuerpo} suman más de 1000 por mil')
     return datos
 
 

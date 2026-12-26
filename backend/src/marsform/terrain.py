@@ -21,7 +21,7 @@ ZERO = Decimal('0')
 # Defence is reported to one decimal: enough to watch a chipped cell recovering, few
 # enough digits to read on a map tile.
 STEP = Decimal('0.1')
-# Las clases de yacimiento y sus frecuencias (cifras provisionales).
+# Las clases de yacimiento y sus frecuencias en cada cuerpo (cifras provisionales).
 YACIMIENTOS = catalogo.leer_yacimientos()
 
 
@@ -304,6 +304,14 @@ def cache_key(x, y, seed):
     return cache_map(seed).get((x, y))
 
 
+def yacimientos_de(cuerpo):
+    """El reparto de este cuerpo, con cada `por_mil` ya en número: lo que recibe el cliente."""
+    return {
+        **YACIMIENTOS,
+        'clases': [{**clase, 'por_mil': clase['por_mil'][cuerpo]} for clase in YACIMIENTOS['clases']],
+    }
+
+
 def yacimiento(x, y, seed, cuerpo=planeta.MARTE):
     """La clase de yacimiento que hay bajo esta celda (`'hielo'`, `'metales'`...), o `None`.
 
@@ -313,10 +321,10 @@ def yacimiento(x, y, seed, cuerpo=planeta.MARTE):
     """
     if cell_ring(x, y) < 1 or not in_world(x, y, cuerpo):
         return None
-    return _garantizados(seed).get((x, y)) or _natural(x, y, seed)
+    return _garantizados(seed, cuerpo).get((x, y)) or _natural(x, y, seed, cuerpo)
 
 
-def _natural(x, y, seed):
+def _natural(x, y, seed, cuerpo=planeta.MARTE):
     """El yacimiento que le toca a la celda por sorteo, sin contar la garantía."""
     # Tres pasadas del hash, y la semilla entra en la segunda: sumada a la coordenada, dos semillas
     # darían el mismo mapa desplazado.
@@ -326,14 +334,14 @@ def _natural(x, y, seed):
     roll = mixed * 1000 // 4294967296
     tope = 0
     for clase in YACIMIENTOS['clases']:
-        tope += clase['por_mil']
+        tope += clase['por_mil'][cuerpo]
         if roll < tope:
             return clase['key']
     return None
 
 
 @lru_cache(maxsize=64)
-def _garantizados(seed):
+def _garantizados(seed, cuerpo=planeta.MARTE):
     """Los yacimientos que se ponen a mano para que no falte ninguna clase cerca: `{(x, y): key}`.
 
     Si el sorteo no ha dejado una clase en los anillos 1 a `anillo_cercano`, se pone en una celda
@@ -345,7 +353,7 @@ def _garantizados(seed):
         for ring in range(1, YACIMIENTOS['anillo_cercano'] + 1)
         for step in range(8 * ring)
     ]
-    hay = {cell: _natural(*cell, seed) for cell in cerca}
+    hay = {cell: _natural(*cell, seed, cuerpo) for cell in cerca}
     puestos = {}
     for index, clase in enumerate(YACIMIENTOS['clases']):
         if clase['key'] in hay.values():
