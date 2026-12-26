@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Fallos de la interfaz vistos en el inventario",
+    "texto": "Los botones del mapa ya se pueden pulsar con la consola abierta, la leyenda del calor no tapa nada y «Piezas» ya no sale en rojo al empezar la partida.",
+    "pr": 243,
+    "issue": 236
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Familias (1): color e icono en las fichas del catálogo y en los indicadores",
     "texto": "Cada instalación del menú de construcción lleva ahora el color y el icono de su familia, para reconocerla de un vistazo.",
     "pr": 242,
