@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Mapa: la cifra de monedas solo en el banco lleno",
+    "texto": "En el mapa, la cifra de monedas solo aparece sobre los bancos llenos (y el total sobre el Recolector), así se ve de un vistazo dónde hay que cobrar.",
+    "pr": 288,
+    "issue": 286
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Obras de planeta: gastar las monedas que sobran en empujar Marte",
     "texto": "Las monedas que te sobran ya sirven para empujar Marte: toca un indicador del planeta y paga una obra que sube su temperatura, presión, oxígeno o agua, cada vez un poco más cara.",
     "pr": 284,
