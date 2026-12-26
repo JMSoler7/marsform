@@ -47,6 +47,9 @@ urlpatterns = [
     path('games/delete/', views.delete_game, name='game-delete'),
     # La expedición que sale del Puerto. Ver `motor.expedicion`.
     path('expedicion/mandar/', views.send_expedition, name='send-expedition'),
+    # Fundar la colonia a la que ha llegado la expedición, y cambiar el planeta que se mira.
+    path('colonia/fundar/', views.found_colony, name='found-colony'),
+    path('colonia/mirar/', views.look_at_planet, name='look-at-planet'),
     path('parcels/build/', views.build_on_parcel, name='build'),
     # Trabajar la tierra ya tomada. Ver `motor.faena`.
     path('parcels/faena/', views.work_parcel, name='work'),

@@ -116,11 +116,12 @@ def _land(player):
 
 
 def needs_bootstrap(player):
-    """True for a colony with no soldier's post of its own.
+    """True for a colony with no soldier's post of its own on Mars, which is where it lands.
 
     Land is the test, not the soldier: a post is the only thing that raises one
     and gives him somewhere to stand, so a colony without one has no legal move and no way
     back - it needs landing just as much as an empty account does.
     """
     return not player.parcels.filter(
-        blueprint__kind=BuildingKind.SOLDIER, level__gte=1).exists()
+        planeta__cuerpo=planeta.MARTE, blueprint__kind=BuildingKind.SOLDIER,
+        level__gte=1).exists()

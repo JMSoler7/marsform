@@ -135,6 +135,15 @@ EXPEDITION_REFUSED = {
     expedicion.SIN_PUERTO: 'Hace falta un puerto terminado en Marte',
     expedicion.SIN_DINERO: INSUFFICIENT_RESOURCES,
 }
+FOUNDING_REFUSED = {
+    expedicion.SIN_ALCANZAR: 'La expedición todavía no ha llegado',
+    expedicion.YA_FUNDADA: 'Esa colonia ya está fundada',
+    expedicion.SIN_MAQUINA: 'En esa parcela de Marte no hay ninguna máquina',
+    expedicion.EN_OBRA: 'Esa máquina está en una obra',
+    expedicion.EXPLORANDO: 'Esa máquina está explorando',
+    expedicion.ULTIMA_DE_MARTE: 'Es la última máquina de Marte: no se puede ir',
+}
+NOT_FOUNDED = 'Ahí no hay ninguna colonia'
 
 
 def is_origin(x, y):
@@ -1440,6 +1449,81 @@ def send_expedition(request):
     Expedicion.objects.create(
         partida=player, destino=expedicion.DESTINO, salio_en=now, llega_en=departure.llega_en)
     player.save()
+    return Response({'player': serialize_player(player)})
+
+
+def _founded(player, cuerpo):
+    """Si la partida tiene colonia en ese cuerpo. La de Marte está siempre."""
+    return cuerpo == planeta.MARTE or player.parcels.filter(planeta__cuerpo=cuerpo).exists()
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def found_colony(request):
+    """Fundar la colonia del destino de la expedición con una máquina de Marte: `{"x", "y"}`, la
+    parcela de su taller. Se traslada con su nivel a la celda de aterrizaje. No cambia el planeta
+    que se mira: eso es `look_at_planet`. Ver `motor.expedicion.fundar`.
+    """
+    x, y = _coords(request)
+    if x is None:
+        return Response({'error': 'Faltan coordenadas'}, status=400)
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+
+    with player.en(planeta.MARTE):
+        posts = player.posts()
+        source = next((p for p in posts if (p.x, p.y) == (x, y)), None)
+        machine = next(
+            (s for s in player.soldiers(posts) if source and s.parcel_id == source.pk), None)
+        rejected = expedicion.fundar(
+            alcanzado=Planeta.objects.filter(
+                partida=player, cuerpo=expedicion.DESTINO).exists(),
+            fundada=_founded(player, expedicion.DESTINO),
+            hay_maquina=machine is not None,
+            en_obra=machine is not None and (source.working or machine.assigned_count > 0),
+            explorando=machine is not None
+            and machine.exploraciones.filter(returned_at__isnull=True).exists(),
+            maquinas_en_marte=len(posts),
+        )
+    if rejected:
+        return Response({'error': FOUNDING_REFUSED[rejected]}, status=400)
+
+    with player.en(expedicion.DESTINO):
+        landing = _cell(player, *niebla.celda_de_aterrizaje(ajustes=settings))
+        landing.capture(player, now)
+        landing.blueprint = source.blueprint
+        landing.level = source.level
+        landing.save()
+    machine.parcel = landing
+    machine.save(update_fields=['parcel'])
+
+    # El suelo de Marte sigue siendo de la colonia. Las cocheras se quedan allí, sin taller.
+    Parcel.objects.filter(attached_to=source).update(attached_to=None)
+    source.blueprint = None
+    source.level = 0
+    source.save(update_fields=['blueprint', 'level'])
+
+    return Response({'player': serialize_player(player)}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def look_at_planet(request):
+    """Cambiar el planeta que se mira: `{"cuerpo"}`. Solo entre los que ya tienen colonia."""
+    cuerpo = request.data.get('cuerpo')
+    player = _player_for_update(request.user)
+    _tick(player)
+    if not isinstance(cuerpo, str) or not _founded(player, cuerpo):
+        return Response({'error': NOT_FOUNDED}, status=400)
+    if cuerpo != player.mirando:
+        player.mirando = cuerpo
+        player.save(update_fields=['mirando'])
+        # La foto de la última visita es de un solo planeta: se toma la del que se pasa a mirar,
+        # para que el parte no compare uno con otro.
+        now, active, _ = _tick(player)
+        _guardar_foto(player, active, now)
     return Response({'player': serialize_player(player)})
 
 
