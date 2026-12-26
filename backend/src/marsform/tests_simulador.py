@@ -8,7 +8,7 @@ from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
-from . import simulador, terrain
+from . import ritmo, simulador, terrain
 from .motor import planeta
 
 
@@ -514,3 +514,59 @@ class ResumenTests(SimpleTestCase):
             resumen['atascadas'], {'total': 1, 'por_anillo': {'2': 1}, 'semillas': [2]})
         self.assertEqual(resumen['anillos']['2']['partidas'], 1)
         self.assertEqual(resumen['sin_decisiones']['porcentaje_del_tiempo']['maximo'], 25)
+
+
+class RitmoTests(SimpleTestCase):
+
+    def test_la_misma_semilla_da_las_mismas_esperas(self):
+        una, otra = ritmo.jugar([1, 1], radio=3)
+        self.assertEqual(una.esperas, otra.esperas)
+        self.assertEqual(una.decisiones, otra.decisiones)
+
+    def test_las_esperas_van_seguidas_y_dentro_de_la_partida(self):
+        (partida,) = ritmo.jugar([1], radio=3)
+        for lectura, esperas in partida.esperas.items():
+            self.assertTrue(esperas, lectura)
+            fin = 0
+            for espera in esperas:
+                self.assertGreater(espera.duracion, 0)
+                self.assertGreaterEqual(espera.inicio, fin)
+                fin = espera.inicio + espera.duracion
+            self.assertLessEqual(fin, partida._segundos())
+
+    def test_cada_espera_cuenta_en_el_tramo_en_el_que_empieza(self):
+        partida = ritmo.PartidaRitmo(1, radio=2)
+        partida.now += timedelta(hours=10)
+
+        def espera(inicio, duracion):
+            return ritmo.Espera(inicio, duracion, None, [])
+
+        partida.esperas['util'] = [espera(0, 60), espera(600, 120), espera(3000, 7200),
+                                   espera(4 * 3600, 30)]
+        partida.decisiones = [(0, False), (10, True), (3700, False)]
+
+        cifras = ritmo.medir(partida)
+
+        self.assertEqual(cifras['primera hora']['util'], {'mediana': 120, 'maxima': 7200})
+        self.assertEqual(cifras['horas 1–5']['util'], {'mediana': 30, 'maxima': 30})
+        self.assertEqual(cifras['horas 5–24']['util'], {'mediana': 0, 'maxima': 0})
+        self.assertEqual(cifras['primera hora']['decisiones_por_hora'], 2)
+        self.assertEqual(cifras['primera hora']['sin_faena_por_hora'], 1)
+
+    def test_larga_es_mas_de_dos_minutos_la_primera_hora_y_de_diez_despues(self):
+        self.assertFalse(ritmo.Espera(0, 120, None, []).larga)
+        self.assertTrue(ritmo.Espera(0, 121, None, []).larga)
+        self.assertFalse(ritmo.Espera(3600, 600, None, []).larga)
+        self.assertTrue(ritmo.Espera(3600, 601, None, []).larga)
+
+    def test_la_orden_saca_las_tablas_y_el_detalle(self):
+        salida = StringIO()
+        call_command('simular', ritmo=True, radio=3, stdout=salida)
+        texto = salida.getvalue()
+        for nombre in ritmo.LECTURAS.values():
+            self.assertIn(f'### {nombre}: esperas largas', texto)
+        self.assertIn('| primera hora |', texto)
+
+    def test_el_ritmo_es_solo_del_jugador_conectado(self):
+        with self.assertRaises(CommandError):
+            call_command('simular', ritmo=True, radio=2, cada=8.0, stdout=StringIO())
