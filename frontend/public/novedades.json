@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Móvil: una sola grúa en la hoja, y cada reloj con el icono de lo que es",
+    "texto": "En el móvil, el reloj de una conquista lleva ahora una bandera, y el catálogo se abre con el botón de tres rayas al subir la hoja, dejando más mapa a la vista.",
+    "pr": 269,
+    "issue": 267
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "«Ahora» primero (2): en móvil, una hoja baja en vez de «Situación», franja y botón suelto",
     "texto": "En el móvil, lo que está en marcha y lo que puedes hacer está ahora en una hoja abajo; súbela para ver cómo va Marte, tus reservas y tu gente.",
     "pr": 265,
