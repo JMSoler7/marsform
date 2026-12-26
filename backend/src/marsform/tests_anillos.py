@@ -169,5 +169,5 @@ class SegundoAnilloTests(TestCase):
             {'primer_anillo': horas(inicio - self.inicio), 'horas': horas(ultima_toma - inicio),
              'sin_celda': horas(sin_celda), 'sesiones': sesiones,
              'sesiones_sin_decision': sin_decision, 'celdas': tomadas},
-            {'primer_anillo': 0.01, 'horas': 113.51, 'sin_celda': 9.01, 'sesiones': 15,
+            {'primer_anillo': 0.01, 'horas': 112.03, 'sin_celda': 8.02, 'sesiones': 15,
              'sesiones_sin_decision': 0, 'celdas': 24})

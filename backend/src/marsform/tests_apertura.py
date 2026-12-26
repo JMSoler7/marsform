@@ -156,25 +156,28 @@ class DuracionesTests(SimpleTestCase):
             self.segundos(self.abierta(*terrain.ring_cell(anillo, paso), celdas))
             for paso in range(8 * anillo)]
 
-    def test_con_13_celdas_la_mas_cercana_ronda_la_hora(self):
+    def test_con_13_celdas_la_mas_cercana_son_un_par_de_minutos(self):
         # Con trece celdas, el anillo 1 está lleno y lo más cercano es el 2.
         for segundos in self.anillo(2, 13):
-            self.assertGreaterEqual(segundos, self.HORA)
-            self.assertLessEqual(segundos, 1.75 * self.HORA)
+            self.assertGreaterEqual(segundos, 60)
+            self.assertLessEqual(segundos, 3 * 60)
 
     def test_en_el_anillo_20_rondan_las_ocho_horas(self):
         tiempos = self.anillo(20, 13)
         self.assertEqual(max(tiempos), 8 * self.HORA)
         self.assertGreaterEqual(min(tiempos), 7.5 * self.HORA)
 
-    def test_crece_con_la_distancia_y_no_se_sale_de_1_a_8_horas(self):
+    def test_crece_con_la_distancia_hasta_las_8_horas(self):
         medias = []
         for anillo in range(1, 21):
             tiempos = self.anillo(anillo, 13)
-            self.assertGreaterEqual(min(tiempos), self.HORA)
+            self.assertGreaterEqual(min(tiempos), 60)
             self.assertLessEqual(max(tiempos), 8 * self.HORA)
             medias.append(sum(tiempos) / len(tiempos))
-        self.assertEqual(medias, sorted(set(medias)))
+        self.assertEqual(medias, sorted(medias))
+        # Poco a poco: ningún anillo dura el doble que el anterior.
+        for antes, despues in zip(medias, medias[1:]):
+            self.assertLess(despues, antes * 2)
 
     def test_subir_el_taller_la_acorta(self):
         una = self.abierta(5, 0, 13)

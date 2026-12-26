@@ -339,17 +339,24 @@ class TiemposDeObraTests(SimpleTestCase):
                         self.segundos(plano, desde, celdas=celdas, anillo=5),
                         plano.build_time(desde, crecimiento=settings.GAME_BUILD_GROWTH))
 
-    def test_con_13_o_mas_entre_una_y_ocho_horas(self):
+    def test_con_13_o_mas_de_un_minuto_a_ocho_horas(self):
         for plano in self.PLANOS.values():
             for desde in range(plano.max_level):
                 for anillo in range(1, settings.GAME_WORLD_RADIUS + 1):
                     segundos = self.segundos(plano, desde, celdas=13, anillo=anillo)
-                    self.assertGreaterEqual(segundos, 3600)
-                    self.assertLessEqual(segundos, 8 * 3600)
+                    self.assertGreaterEqual(segundos, 60)
+                    self.assertLessEqual(segundos, max(8 * 3600, plano.build_seconds))
+
+    def test_lo_cercano_son_minutos_y_no_hay_salto_entre_anillos(self):
+        taller = self.PLANOS['raso']
+        por_anillo = [self.segundos(taller, 2, celdas=13, anillo=a) for a in range(1, 11)]
+        self.assertLess(por_anillo[2], 5 * 60)
+        for antes, despues in zip(por_anillo, por_anillo[1:]):
+            self.assertLessEqual(despues, antes * 1.3)
 
     def test_crecen_con_el_nivel_y_con_el_anillo(self):
         taller = self.PLANOS['raso']
-        por_nivel = [self.segundos(taller, desde, celdas=13, anillo=3) for desde in range(20)]
+        por_nivel = [self.segundos(taller, desde, celdas=13, anillo=3) for desde in range(15)]
         por_anillo = [self.segundos(taller, 4, celdas=13, anillo=a) for a in range(1, 21)]
         for tiempos in (por_nivel, por_anillo):
             self.assertEqual(tiempos, sorted(set(tiempos)))
@@ -367,9 +374,9 @@ class TiemposDeObraTests(SimpleTestCase):
         segundos = self.segundos(solar, 1, celdas=13, anillo=3)
         self.assertEqual(parcela.ready_at, AHORA + timedelta(seconds=segundos))
 
-    def test_acelerar_una_obra_de_horas_cuesta_como_mucho_lo_de_siempre(self):
+    def test_acelerar_una_obra_cuesta_como_mucho_lo_de_siempre(self):
         solar = self.PLANOS['solar']
-        parcela = ParcelaDeObra(2, 0)
+        parcela = ParcelaDeObra(1, 0)
         construccion.levantar(
             parcela, solar, activas=[], celdas=13, now=AHORA, ajustes=settings)
         entero = Decimal('120') * settings.GAME_RUSH_FACTOR

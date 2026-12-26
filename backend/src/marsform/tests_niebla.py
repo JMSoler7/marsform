@@ -53,13 +53,20 @@ class MotorTests(SimpleTestCase):
         datos.update(cambios)
         return niebla.reconocer(x, y, **datos)
 
-    def test_tarda_de_una_a_cuatro_horas_segun_la_distancia_a_la_muralla(self):
-        horas = [
-            niebla.segundos_de_reconocimiento(x, 0, colonia={(0, 1)}, ajustes=settings) / 3600
-            for x in (1, 2, 3, 4, 9)]
-        self.assertEqual(horas, [1, 2, 3, 4, 4])
-        self.assertEqual(
-            niebla.segundos_de_reconocimiento(9, 0, colonia={(8, 0)}, ajustes=settings), 3600)
+    def test_tarda_mas_cuanto_mas_lejos_y_lo_cercano_menos_de_un_minuto(self):
+        tiempos = [
+            niebla.segundos_de_reconocimiento(x, 0, colonia={(x - 1, 0)}, ajustes=settings)
+            for x in range(1, 21)]
+        self.assertEqual(tiempos[0], 40)
+        self.assertLess(tiempos[1], 60)
+        self.assertEqual(tiempos, sorted(tiempos))
+        self.assertEqual(tiempos[-1], 4 * 3600)
+
+    def test_tarda_mas_cuanto_mas_lejos_de_la_muralla(self):
+        def segundos(colonia):
+            return niebla.segundos_de_reconocimiento(9, 0, colonia=colonia, ajustes=settings)
+
+        self.assertGreater(segundos({(0, 1)}), segundos({(8, 0)}))
 
     def test_el_explorador_va_en_la_maquina_con_mas_plazas_libres(self):
         llena = SimpleNamespace(slots=2, busy_count=2)
@@ -70,7 +77,7 @@ class MotorTests(SimpleTestCase):
         salida = self.reconocer(2, 0, maquinas=[llena, justa, holgada], now=ahora)
 
         self.assertIs(salida.maquina, holgada)
-        self.assertEqual(salida.vuelve_en, ahora + timedelta(hours=2))
+        self.assertEqual(salida.vuelve_en, ahora + timedelta(seconds=116))
 
     def test_cuando_no_sale(self):
         ocupada = SimpleNamespace(slots=1, busy_count=1)
@@ -88,10 +95,12 @@ class MotorTests(SimpleTestCase):
 
         self.assertTrue(resultado.completada)
         self.assertGreater(resultado.exploraciones, 0)
-        # En la simulación siempre se reconoce pegado a la muralla: una hora por salida.
-        self.assertEqual(resultado.segundos_reconociendo, resultado.exploraciones * 3600)
+        # Un radio 4 queda cerca: cada salida, entre el mínimo y un par de minutos.
+        self.assertGreaterEqual(resultado.segundos_reconociendo, resultado.exploraciones * 40)
+        self.assertLessEqual(resultado.segundos_reconociendo, resultado.exploraciones * 180)
         resumen = simulador.resumir([resultado])
-        self.assertEqual(resumen['reconocer']['horas']['mediana'], resultado.exploraciones)
+        self.assertAlmostEqual(
+            resumen['reconocer']['horas']['mediana'], resultado.segundos_reconociendo / 3600)
 
     def test_el_simulador_reconoce_antes_de_conquistar(self):
         partida = simulador.Partida(semilla=1, radio=4)
@@ -186,8 +195,8 @@ class ExploradorApiTests(TestCase):
 
         fuera = response.json()['player']['niebla']['exploradores']
         self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
-        self.assertAlmostEqual(fuera[0]['left'], 3600, delta=5)
-        self.assertEqual(fuera[0]['total'], 3600)
+        self.assertAlmostEqual(fuera[0]['left'], 58, delta=5)
+        self.assertEqual(fuera[0]['total'], 58)
         self.assertEqual(self.plazas_fuera(), 1)
         self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])
 
@@ -222,9 +231,9 @@ class ExploradorApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['player']['niebla']['vueltas'], [])
 
-    def test_antes_de_la_hora_sigue_en_la_niebla(self):
+    def test_antes_de_volver_sigue_en_la_niebla(self):
         self.mandar()
-        self.adelantar(timedelta(minutes=59))
+        self.adelantar(timedelta(seconds=40))
         self.assertTrue(Player.objects.get(pk=self.player.pk).niebla()(0, 2))
         self.assertEqual(len(self.jugador()['niebla']['exploradores']), 1)
 

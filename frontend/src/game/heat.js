@@ -36,29 +36,16 @@ import { cellDefence } from './terrain'
 
 /** Los tramos del color, en segundos de obra con la brigada de ahora. */
 export const BANDS = [
-  { max: 60, key: 'rapida', color: '#3E9E5A', label: 'menos de un minuto' },
-  { max: 240, key: 'media', color: '#A8A02E', label: 'unos minutos' },
-  { max: 900, key: 'larga', color: '#C07A1E', label: 'un cuarto de hora' },
-  { max: Infinity, key: 'lenta', color: '#A83E28', label: 'mucho' },
+  { max: 120, key: 'rapida', color: '#3E9E5A', label: 'un par de minutos' },
+  { max: 600, key: 'media', color: '#A8A02E', label: 'unos minutos' },
+  { max: 3600, key: 'larga', color: '#C07A1E', label: 'menos de una hora' },
+  { max: Infinity, key: 'lenta', color: '#A83E28', label: 'horas' },
 ]
 
-/** Los mismos colores cuando las obras ya duran horas. Ver `longWorks`. */
-export const LONG_BANDS = [
-  { max: 3600, key: 'rapida', color: '#3E9E5A', label: 'menos de una hora' },
-  { max: 2 * 3600, key: 'media', color: '#A8A02E', label: 'una o dos horas' },
-  { max: 4 * 3600, key: 'larga', color: '#C07A1E', label: 'de dos a cuatro horas' },
-  { max: Infinity, key: 'lenta', color: '#A83E28', label: 'más de cuatro horas' },
-]
-
-/** Si la colonia ya es tan grande que conquistar dura horas. */
-function longWorks(player, config) {
+/** Si la colonia ya ha pasado la apertura y la duración sale del anillo. */
+function pastOpening(player, config) {
   const long = config?.conquest?.long
   return long != null && Number(player?.parcels_owned ?? 0) > Number(long.cells)
-}
-
-/** La escala que toca: la de minutos o la de horas. */
-export function heatBands(player, config) {
-  return longWorks(player, config) ? LONG_BANDS : BANDS
 }
 
 /**
@@ -78,12 +65,12 @@ function workFactor(planet) {
 
 function baseWork(x, y, { config, player, origin }) {
   const defence = cellDefence(x, y, config, origin)
-  if (!longWorks(player, config)) return Number(config?.conquest?.work ?? 60) * defence
-  const { min_seconds: min, max_seconds: max } = config.conquest.long
+  if (!pastOpening(player, config)) return Number(config?.conquest?.work ?? 60) * defence
+  const { min_seconds: min, max_seconds: max, ring_growth: growth } = config.conquest.long
   const ring = 1 + Math.log(defence / Number(config.defence.base))
     / Math.log(Number(config.defence.growth))
-  const far = Math.min(1, Math.max(0, (ring - 1) / Math.max(1, Number(config.world.radius) - 1)))
-  return (min + (max - min) * far) * Number(config.conquest.verb_factor ?? 2)
+  const seconds = Math.min(max, min * Number(growth) ** Math.max(0, ring - 1))
+  return seconds * Number(config.conquest.verb_factor ?? 2)
 }
 
 /**
@@ -146,6 +133,6 @@ export function cellHeat(x, y, { config, player, seed, pace, origin }) {
 }
 
 /** El tramo de color que le toca a una estimación. */
-export function heatBand(seconds, bands = BANDS) {
-  return bands.find((band) => seconds <= band.max) ?? bands[bands.length - 1]
+export function heatBand(seconds) {
+  return BANDS.find((band) => seconds <= band.max) ?? BANDS[BANDS.length - 1]
 }

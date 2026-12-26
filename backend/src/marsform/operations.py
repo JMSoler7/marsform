@@ -468,11 +468,12 @@ def work_total(defence, ajustes=settings):
 
 
 def trabajo_de_horas(x, y, defensa, celdas, ajustes=settings):
-    """El trabajo de (x, y) en una colonia de `celdas` celdas cuando las obras ya duran horas.
+    """El trabajo de (x, y) en una colonia de `celdas` celdas, pasada la apertura.
 
     `None` hasta `GAME_OPERATION_SHORT_CELLS`: ahí vale `work_total` con su prisa. Con más, lo que
     cuenta es cuánto tarda **una máquina de nivel 1 de cada oficio** que la celda pide: de
-    `GAME_OPERATION_MIN_SECONDS` en el anillo 1 a `..._MAX_SECONDS` en el borde del sector. Como las
+    `GAME_OPERATION_MIN_SECONDS` en el anillo 1, multiplicados por `GAME_OPERATION_RING_GROWTH` en cada
+    anillo, sin pasar de `..._MAX_SECONDS`. Como las
     fases se trabajan una detrás de otra y cada una la hace su oficio, el número de fases no cambia
     ese tiempo, y subir los talleres o mandar más máquinas lo acorta.
 
@@ -485,9 +486,9 @@ def trabajo_de_horas(x, y, defensa, celdas, ajustes=settings):
     entera = terrain.cell_defence(x, y)
     anillo = 1 + (math.log(entera / ajustes.GAME_DEFENCE_BASE)
                   / math.log(ajustes.GAME_DEFENCE_GROWTH))
-    lejos = min(1.0, max(0.0, (anillo - 1) / max(1, ajustes.GAME_WORLD_RADIUS - 1)))
-    minimo = ajustes.GAME_OPERATION_MIN_SECONDS
-    segundos = minimo + (ajustes.GAME_OPERATION_MAX_SECONDS - minimo) * Decimal(str(lejos))
+    crece = float(ajustes.GAME_OPERATION_RING_GROWTH) ** max(0.0, anillo - 1)
+    segundos = Decimal(str(min(
+        float(ajustes.GAME_OPERATION_MAX_SECONDS), ajustes.GAME_OPERATION_MIN_SECONDS * crece)))
     # Lo que rinde una máquina de nivel 1 en su fase es el factor del oficio. Ver `machine_yield`.
     trabajo = segundos * ajustes.GAME_OPERATION_VERB_FACTOR
     return (trabajo * Decimal(defensa) / entera).quantize(CENTS)

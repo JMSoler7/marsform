@@ -12,6 +12,8 @@ con su valor de ahí, que es el mismo en todas las bases.
 Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
 Ver `docs/diseno.md` §10.
 
+`tiempos.json` son los relojes de explorar, conquistar y construir: lo lee `settings/common.py`.
+
 Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a la base: lo lee
 `bichos.py` al arrancar, con las mismas comprobaciones de campos y claves. Y `yacimientos.json`, las
 clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
