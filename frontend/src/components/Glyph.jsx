@@ -35,9 +35,9 @@ const SOLID = {
   coins: 'M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm0 3.6a5.6 5.6 0 1 1 0 11.2 '
     + '5.6 5.6 0 0 1 0-11.2Z',
   // Las tres reservas, con la forma de su yacimiento en el mapa (ver `render/yacimiento.js`):
-  // placas angulosas, nódulos redondos y prismas de pie.
-  ice: 'M3 14l4-5 6 1 2 6-7 3-5-5Z M14 7l4-3 4 4-2 5-5-1-1-5Z',
-  ore: 'M8 9a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z M16.5 5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
+  // un cubo de hielo, tres lingotes apilados y prismas en punta.
+  ice: 'M12 2.5 19.5 6.5 12 10.5 4.5 6.5Z M3.5 9 10.8 13v8.5L3.5 17.5Z M20.5 9 13.2 13v8.5l7.3-4Z',
+  ingot: 'M9 5h6l2 6H7l2-6Z M4 14h5l2 6H2l2-6Z M15 14h5l2 6h-9l2-6Z',
   crystal: 'M9 3l3.5 5v13h-7V8L9 3Z M17 9l3 4v8h-6v-8l3-4Z',
 }
 
