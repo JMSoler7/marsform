@@ -131,17 +131,53 @@ export const CASTES = {
 }
 
 /*
- * Las castas de Ceniza. **Dibujo provisional**: cada una reutiliza el de una de Marte hasta que
- * tenga el suyo.
+ * ── las castas de Ceniza ────────────────────────────────────────────────────
+ *
+ * Otra luna, otro cuerpo: donde las de Marte son un abdomen alzado con espolones y cabeza en
+ * cuña, éstas son **caparazones de placas con hielo encima** y van en frío —azules, verdes de
+ * agua y violetas con la cresta de escarcha—, con los ojos claros en vez de encendidos. `body`
+ * dice cuál de las siluetas de `ICE_BODIES` es la suya, y ninguna se repite. La escala sigue
+ * significando lo mismo que en Marte: cuánto aguanta.
+ *
+ * El rasgo, en cambio, se dibuja **igual** que allí (`veil`): lo que se aprendió en un planeta
+ * sirve en el otro.
  */
 Object.assign(CASTES, {
-  escarchado: { ...CASTES.milicia, name: 'Escarchado' },
-  patinador: { ...CASTES.corredor, name: 'Patinador' },
-  picahielo: { ...CASTES.soldado, name: 'Picahielo' },
-  tempano: { ...CASTES.bruto, name: 'Témpano' },
-  barrenero: { ...CASTES.zapador, name: 'Barrenero' },
-  matriarca: { ...CASTES.reina, name: 'Matriarca de hielo' },
-  espejado: { ...CASTES.velado, name: 'Espejado' },
+  // La referencia de Ceniza: una cochinilla baja, con pinzas.
+  escarchado: {
+    name: 'Escarchado', body: 'placas', scale: 1,
+    carapace: '#2E4A66', ridge: '#9CC7DE', belly: '#1A2C40', eye: '#7DF3FF',
+  },
+  // Zancudo: cuerpo fino en alto sobre cuatro patas con cuchillas.
+  patinador: {
+    name: 'Patinador', body: 'patin', scale: 0.8,
+    carapace: '#1F6468', ridge: '#8FE3D8', belly: '#123A3E', eye: '#E9FF8A',
+  },
+  // Caparazón en punta y un pico de hielo por delante.
+  picahielo: {
+    name: 'Picahielo', body: 'pico', scale: 1.1,
+    carapace: '#3B3766', ridge: '#ABA6E6', belly: '#221F40', eye: '#7DF3FF',
+  },
+  // El tanque: carga un témpano a la espalda.
+  tempano: {
+    name: 'Témpano', body: 'tempano', scale: 1.45,
+    carapace: '#27405A', ridge: '#CDEAF6', belly: '#16263A', eye: '#7DF3FF',
+  },
+  // Cava: una broca por cabeza y dos palas.
+  barrenero: {
+    name: 'Barrenero', body: 'broca', scale: 0.95,
+    carapace: '#54305F', ridge: '#C096D0', belly: '#2E1A36', eye: '#E9FF8A',
+  },
+  // El jefe: la mayor, pálida de puro vieja, con una corona de cristales.
+  matriarca: {
+    name: 'Matriarca de hielo', body: 'corona', scale: 1.6,
+    carapace: '#7FA6BC', ridge: '#EAF8FF', belly: '#365570', eye: '#FF4FC8',
+  },
+  // Velo: la quitina pulida a facetas, desvaída, y el mismo velo que el acechador.
+  espejado: {
+    name: 'Espejado', body: 'espejo', scale: 0.95, veil: true,
+    carapace: '#8B9BA6', ridge: '#DDE9EE', belly: '#56646E', eye: '#C6A46A',
+  },
 })
 
 /**
@@ -204,59 +240,8 @@ function leg(ctx, hx, hy, dir, span, lift, drop, width, colour) {
   ctx.stroke()
 }
 
-/**
- * Un bicho. `px`/`py` van en píxeles porque se interpola entre ticks.
- *
- * `phase` mueve las patas: cada una desfasada un tercio de ciclo, así que a lo largo de un
- * paso el conjunto tijeretea como un insecto de verdad. Es lo que más aporta por línea escrita
- * de todo este fichero — un bicho quieto con patas quietas parece un icono, y uno con las
- * patas alternando parece que corre.
- */
-export function drawAttacker(ctx, px, py, tile, options = {}) {
-  const {
-    ratio = 1, kind = 'milicia', facing = -1, hit = false, phase = 0, chilled = false,
-    // `angle` gira el bicho entero sobre su punto de apoyo. Lo usa el asalto a la muralla: un
-    // bicho trepando tiene que apuntar *al muro*, y en una vista cenital eso significa ponerse
-    // en vertical cuando el muro corre en horizontal. Sin girarlo, un bicho tumbado al lado de
-    // una muralla horizontal se lee como un bicho paseando, no como uno intentando subirla.
-    angle = 0,
-    // Los bichos del mapa no están en una pelea, así que no llevan barra: veinte barritas rojas
-    // repartidas por el desierto son veinte cosas que dicen algo que nadie está mirando.
-    bar = true,
-    // Si proyecta sombra de contacto. Por defecto la lleva salvo cuando va girado, porque uno
-    // encaramado a un muro no apoya en el suelo. Se puede forzar porque el atlas prerenderiza
-    // el bicho sin girar y aplica el giro después: necesita poder pedir la versión sin sombra
-    // sin pasar un ángulo. Ver render/atlas.js.
-    shadow = !angle,
-  } = options
-  const c = CASTES[kind] ?? CASTES.milicia
-  const u = tile / BASE_UNIT
-  // Unidad del bicho: algo más grande que el soldado, porque son bajos y anchos y necesitan
-  // huella para leerse.
-  const s = tile * 0.23 * c.scale
-  const ground = py + tile * 0.2
-
-  // El destello de impacto aclara su propio caparazón en vez de sustituirlo por casi blanco:
-  // con el blanco el bicho parecía otra criatura durante un tick, y lo que tiene que leerse es
-  // «a este le acaban de dar», no «ha aparecido uno nuevo».
-  const carapace = hit ? c.ridge : chilled ? '#4A5E74' : c.carapace
-  const ridge = hit ? '#C29A72' : chilled ? '#7EA0BE' : c.ridge
-  const belly = hit ? c.carapace : chilled ? '#2E3C4C' : c.belly
-
-  ctx.save()
-  // Un bicho encaramado a un muro no apoya en el suelo, así que no proyecta sombra de contacto.
-  if (shadow) contactShadow(ctx, px, ground + 1.5 * u, s * 1.9, s * 0.5)
-  if (angle) {
-    ctx.translate(px, ground)
-    ctx.rotate(angle)
-    ctx.translate(-px, -ground)
-  }
-
-  ctx.save()
-  ctx.translate(px, ground)
-  ctx.scale(facing, 1)
-  ctx.translate(-px, -ground)
-
+/** El artrópodo de Marte: abdomen alzado, espolones y cabeza en cuña. */
+function martianBody(ctx, { c, px, ground, s, u, phase, carapace, ridge, belly }) {
   const headX = px + s * 1.15 * c.head
   const abdomenX = px - s * 1.0
   const abdomenY = ground - s * 1.15 * c.abdomen
@@ -465,6 +450,323 @@ export function drawAttacker(ctx, px, py, tile, options = {}) {
     ctx.arc(ex, ey, s * 0.11, 0, Math.PI * 2)
     ctx.fill()
   }
+
+  return abdomenY - abdomenR * 1.15
+}
+
+/* ── los cuerpos de Ceniza ── */
+
+/*
+ * Todos caben en la misma caja que los de Marte, que es la que recorta el atlas (`render/atlas.js`):
+ * 2,9·s a cada lado, 4,2·s hacia arriba, y el morro no pasa de 2,2·s (`bugNose`).
+ */
+
+/** Rellena y entinta un polígono. */
+function shard(ctx, points, fill, width) {
+  poly(ctx, points)
+  ctx.fillStyle = fill
+  ctx.fill()
+  ink(ctx, width)
+}
+
+function oval(ctx, x, y, rx, ry, fill, width = 0, angle = 0) {
+  ctx.beginPath()
+  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2)
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (width) ink(ctx, width)
+}
+
+/** `pairs` patas por lado, con el mismo tijereteo que las de Marte. */
+function iceLegs(ctx, { px, ground, s, phase }, { pairs, hip, span, lift, width, colour, offset = 0 }) {
+  for (let i = 0; i < pairs; i++) {
+    const t = phase * Math.PI * 2 + i * 2.1 + offset
+    const hx = px + s * (0.55 - i * (1.1 / Math.max(1, pairs - 1)))
+    const swing = Math.sin(t) * s * 0.24
+    ;[1, -1].forEach((dir) => {
+      leg(
+        ctx, hx, ground - s * hip, dir, s * span + swing * dir,
+        s * (lift + Math.cos(t) * 0.14 * dir), s * hip, Math.max(1.2, s * width), colour,
+      )
+    })
+  }
+}
+
+/** El caparazón: media cúpula de placas, con la escarcha arriba. */
+function shell(ctx, { s, u, ridge }, cx, base, rx, ry, fill, plates) {
+  const dome = () => {
+    ctx.beginPath()
+    ctx.ellipse(cx, base, rx, ry, 0, Math.PI, Math.PI * 2)
+    ctx.closePath()
+  }
+  dome()
+  ctx.fillStyle = fill
+  ctx.fill()
+  ctx.save()
+  dome()
+  ctx.clip()
+  oval(ctx, cx - rx * 0.18, base - ry * 0.92, rx * 0.78, ry * 0.34, ridge)
+  ctx.strokeStyle = 'rgba(12,20,32,.6)'
+  ctx.lineWidth = Math.max(1, s * 0.12)
+  for (let i = 1; i < plates; i++) {
+    const x = cx - rx + (i * 2 * rx) / plates
+    ctx.beginPath()
+    ctx.moveTo(x, base)
+    ctx.quadraticCurveTo(x + rx * 0.22, base - ry * 0.6, x, base - ry * 1.1)
+    ctx.stroke()
+  }
+  ctx.restore()
+  dome()
+  ink(ctx, Math.max(1.6, 2.5 * u))
+}
+
+/** Cabeza roma con los ojos en fila. */
+function iceHead(ctx, { c, s, u }, x, y, r, fill, eyes) {
+  oval(ctx, x, y, r, r * 0.82, fill, Math.max(1.5, 2.3 * u))
+  for (let i = 0; i < eyes; i++) {
+    const ex = x + r * (0.55 - i * 0.48)
+    const ey = y - r * 0.18
+    ctx.globalAlpha = 0.35
+    oval(ctx, ex, ey, s * 0.2, s * 0.2, c.eye)
+    ctx.globalAlpha = 1
+    oval(ctx, ex, ey, s * 0.1, s * 0.1, c.eye)
+  }
+}
+
+const ICE_BODIES = {
+  // Escarchado: cochinilla baja de cuatro placas, con dos pinzas.
+  placas(ctx, g) {
+    const { px, ground, s, u, carapace, ridge, belly } = g
+    iceLegs(ctx, g, { pairs: 3, hip: 0.45, span: 1.55, lift: 0.3, width: 0.2, colour: belly })
+    shell(ctx, g, px - s * 0.35, ground - s * 0.35, s * 1.55, s * 1.35, carapace, 4)
+    iceHead(ctx, g, px + s * 1.25, ground - s * 0.62, s * 0.55, carapace, 2)
+    ;[-1, 1].forEach((side) => {
+      const x = px + s * 1.6
+      const y = ground - s * 0.45 + side * s * 0.22
+      shard(ctx, [
+        [x, y - s * 0.12], [x + s * 0.55, y + side * s * 0.14], [x + s * 0.34, y + side * s * 0.04],
+        [x, y + s * 0.12],
+      ], ridge, Math.max(1, 1.5 * u))
+    })
+    return ground - s * 1.9
+  },
+
+  // Patinador: huso fino en alto, cuatro zancos y una cuchilla en cada pie.
+  patin(ctx, g) {
+    const { px, ground, s, u, phase, carapace, ridge, belly } = g
+    const high = ground - s * 1.55
+    ;[-1, 1].forEach((dir) => {
+      ;[0, 1].forEach((far) => {
+        const swing = Math.sin(phase * Math.PI * 2 + far * Math.PI) * s * 0.22
+        const hx = px + s * (far ? -0.35 : 0.35)
+        const fx = px + dir * s * (far ? 1.5 : 2.15) + swing
+        const fy = ground + s * (far ? -0.1 : 0.22)
+        ctx.strokeStyle = far ? belly : carapace
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = Math.max(1.2, s * 0.17)
+        ctx.beginPath()
+        ctx.moveTo(hx, high)
+        ctx.lineTo((hx + fx) / 2 + dir * s * 0.2, high - s * 0.95)
+        ctx.lineTo(fx, fy)
+        ctx.stroke()
+        ctx.strokeStyle = ridge
+        ctx.lineWidth = Math.max(1.2, s * 0.2)
+        ctx.beginPath()
+        ctx.moveTo(fx - s * 0.42, fy)
+        ctx.lineTo(fx + s * 0.42, fy)
+        ctx.stroke()
+      })
+    })
+    oval(ctx, px - s * 0.35, high, s * 1.3, s * 0.38, carapace, Math.max(1.5, 2.3 * u), -0.12)
+    oval(ctx, px - s * 0.55, high - s * 0.12, s * 0.8, s * 0.12, ridge, 0, -0.12)
+    iceHead(ctx, g, px + s * 1.2, high + s * 0.08, s * 0.46, carapace, 2)
+    return high - s * 1.3
+  },
+
+  // Picahielo: caparazón en pirámide y un pico curvo de hielo por delante.
+  pico(ctx, g) {
+    const { px, ground, s, u, carapace, ridge, belly } = g
+    const w = Math.max(1.6, 2.4 * u)
+    iceLegs(ctx, g, { pairs: 3, hip: 0.6, span: 1.45, lift: 0.55, width: 0.2, colour: belly })
+    shard(ctx, [
+      [px - s * 1.9, ground - s * 0.45], [px - s * 0.75, ground - s * 2.45],
+      [px + s * 0.85, ground - s * 0.95], [px + s * 0.6, ground - s * 0.4],
+    ], carapace, w)
+    shard(ctx, [
+      [px - s * 0.75, ground - s * 2.45], [px - s * 1.5, ground - s * 1.15],
+      [px - s * 0.65, ground - s * 1.35],
+    ], ridge, Math.max(1, 1.5 * u))
+    iceHead(ctx, g, px + s * 0.9, ground - s * 0.85, s * 0.58, carapace, 2)
+    shard(ctx, [
+      [px + s * 0.85, ground - s * 1.55], [px + s * 1.85, ground - s * 1.45],
+      [px + s * 2.2, ground + s * 0.15], [px + s * 1.65, ground - s * 0.85],
+      [px + s * 1.05, ground - s * 1.1],
+    ], '#E6E3FF', w)
+    return ground - s * 2.7
+  },
+
+  // Témpano: patas cortas y gruesas bajo un bloque de hielo de tres picos.
+  tempano(ctx, g) {
+    const { px, ground, s, u, carapace, ridge, belly } = g
+    const w = Math.max(1.6, 2.5 * u)
+    iceLegs(ctx, g, { pairs: 3, hip: 0.55, span: 1.6, lift: 0.35, width: 0.32, colour: belly })
+    shell(ctx, g, px - s * 0.2, ground - s * 0.35, s * 1.65, s * 1.05, carapace, 3)
+    shard(ctx, [
+      [px - s * 1.75, ground - s * 1.05], [px - s * 1.6, ground - s * 2.4],
+      [px - s * 1.0, ground - s * 2.1], [px - s * 0.55, ground - s * 3.25],
+      [px + s * 0.1, ground - s * 2.3], [px + s * 0.6, ground - s * 2.7],
+      [px + s * 0.95, ground - s * 1.15],
+    ], ridge, w)
+    // La cara en sombra del bloque: el sol está arriba a la izquierda.
+    ctx.globalAlpha = 0.6
+    poly(ctx, [
+      [px - s * 0.55, ground - s * 3.15], [px + s * 0.05, ground - s * 2.25],
+      [px + s * 0.55, ground - s * 2.55], [px + s * 0.85, ground - s * 1.2],
+      [px - s * 0.3, ground - s * 1.2],
+    ])
+    ctx.fillStyle = '#5E93B4'
+    ctx.fill()
+    ctx.globalAlpha = 1
+    iceHead(ctx, g, px + s * 1.5, ground - s * 0.65, s * 0.6, carapace, 2)
+    return ground - s * 3.5
+  },
+
+  // Barrenero: tres segmentos a ras de suelo, palas de cavar y una broca por cabeza.
+  broca(ctx, g) {
+    const { px, ground, s, u, phase, carapace, ridge, belly } = g
+    const w = Math.max(1.5, 2.3 * u)
+    iceLegs(ctx, g, { pairs: 2, hip: 0.4, span: 1.5, lift: 0.3, width: 0.2, colour: belly })
+    ;[[-1.65, 0.45], [-0.95, 0.62], [-0.1, 0.78]].forEach(([dx, r]) => {
+      oval(ctx, px + s * dx, ground - s * (r + 0.1), s * r, s * r, carapace, w)
+      oval(ctx, px + s * (dx - r * 0.2), ground - s * (r * 1.55 + 0.1), s * r * 0.5, s * r * 0.22, ridge)
+    })
+    // La broca: un cono con la rosca girando.
+    const cone = [
+      [px + s * 0.45, ground - s * 1.6], [px + s * 2.2, ground - s * 0.8],
+      [px + s * 0.45, ground - s * 0.15],
+    ]
+    shard(ctx, cone, ridge, w)
+    ctx.save()
+    poly(ctx, cone)
+    ctx.clip()
+    ctx.strokeStyle = belly
+    ctx.lineWidth = Math.max(1, s * 0.17)
+    for (let i = 0; i < 4; i++) {
+      const x = px + s * (0.4 + ((i * 0.5 + phase) % 2))
+      ctx.beginPath()
+      ctx.moveTo(x + s * 0.35, ground - s * 1.7)
+      ctx.lineTo(x, ground)
+      ctx.stroke()
+    }
+    ctx.restore()
+    // La pala del lado cercano.
+    shard(ctx, [
+      [px + s * 0.1, ground - s * 0.7], [px + s * 1.15, ground - s * 0.25],
+      [px + s * 1.25, ground + s * 0.3], [px + s * 0.9, ground + s * 0.05],
+      [px + s * 0.65, ground + s * 0.35], [px + s * 0.25, ground - s * 0.1],
+    ], carapace, w)
+    iceHead(ctx, g, px + s * 0.25, ground - s * 1.05, s * 0.44, carapace, 3)
+    return ground - s * 1.9
+  },
+
+  // Matriarca: un abanico de cristales sobre dos caparazones.
+  corona(ctx, g) {
+    const { px, ground, s, u, carapace, ridge, belly } = g
+    iceLegs(ctx, g, { pairs: 3, hip: 0.7, span: 1.8, lift: 0.7, width: 0.24, colour: belly })
+    const hubX = px - s * 0.55
+    const hubY = ground - s * 1.25
+    ;[[-2.75, 1.9], [-2.25, 2.35], [-1.65, 2.7], [-1.05, 2.3], [-0.5, 1.7]].forEach(([a, len]) => {
+      const tip = [hubX + Math.cos(a) * s * len, hubY + Math.sin(a) * s * len]
+      const side = (d) => [
+        hubX + Math.cos(a + d) * s * len * 0.6, hubY + Math.sin(a + d) * s * len * 0.6,
+      ]
+      shard(ctx, [[hubX, hubY], side(-0.2), tip, side(0.2)], ridge, Math.max(1.1, 1.8 * u))
+    })
+    shell(ctx, g, px - s * 0.75, ground - s * 0.45, s * 1.45, s * 1.5, carapace, 4)
+    shell(ctx, g, px + s * 0.55, ground - s * 0.45, s * 0.85, s * 1.05, carapace, 2)
+    iceHead(ctx, g, px + s * 1.5, ground - s * 0.75, s * 0.6, carapace, 3)
+    ;[-1, 1].forEach((side) => {
+      shard(ctx, [
+        [px + s * 1.75, ground - s * 0.55 + side * s * 0.15],
+        [px + s * 2.2, ground - s * 0.2 + side * s * 0.3],
+        [px + s * 1.7, ground - s * 0.3 + side * s * 0.15],
+      ], ridge, Math.max(1, 1.4 * u))
+    })
+    return ground - s * 4.1
+  },
+
+  // Espejado: un caparazón tallado en facetas, unas claras y otras no.
+  espejo(ctx, g) {
+    const { px, ground, s, u, carapace, ridge, belly } = g
+    iceLegs(ctx, g, { pairs: 3, hip: 0.75, span: 1.6, lift: 0.8, width: 0.16, colour: belly })
+    const at = (dx, dy) => [px + s * dx, ground - s * dy]
+    const hull = [at(-1.9, 1.1), at(-1.25, 2.1), at(0.05, 2.1), at(0.75, 1.1), at(0.05, 0.45), at(-1.25, 0.45)]
+    shard(ctx, hull, carapace, Math.max(1.6, 2.4 * u))
+    ;[[at(-1.9, 1.1), at(-1.25, 2.1), at(-0.6, 1.3)], [at(0.05, 2.1), at(0.75, 1.1), at(-0.6, 1.3)]]
+      .forEach((face) => shard(ctx, face, ridge, Math.max(1, 1.3 * u)))
+    shard(ctx, [at(-1.25, 0.45), at(-0.6, 1.3), at(0.05, 0.45)], belly, Math.max(1, 1.3 * u))
+    iceHead(ctx, g, px + s * 1.2, ground - s * 0.95, s * 0.5, carapace, 3)
+    return ground - s * 2.4
+  },
+}
+
+/**
+ * Un bicho. `px`/`py` van en píxeles porque se interpola entre ticks.
+ *
+ * `phase` mueve las patas: cada una desfasada un tercio de ciclo, así que a lo largo de un
+ * paso el conjunto tijeretea como un insecto de verdad. Es lo que más aporta por línea escrita
+ * de todo este fichero — un bicho quieto con patas quietas parece un icono, y uno con las
+ * patas alternando parece que corre.
+ */
+export function drawAttacker(ctx, px, py, tile, options = {}) {
+  const {
+    ratio = 1, kind = 'milicia', facing = -1, hit = false, phase = 0, chilled = false,
+    // `angle` gira el bicho entero sobre su punto de apoyo. Lo usa el asalto a la muralla: un
+    // bicho trepando tiene que apuntar *al muro*, y en una vista cenital eso significa ponerse
+    // en vertical cuando el muro corre en horizontal. Sin girarlo, un bicho tumbado al lado de
+    // una muralla horizontal se lee como un bicho paseando, no como uno intentando subirla.
+    angle = 0,
+    // Los bichos del mapa no están en una pelea, así que no llevan barra: veinte barritas rojas
+    // repartidas por el desierto son veinte cosas que dicen algo que nadie está mirando.
+    bar = true,
+    // Si proyecta sombra de contacto. Por defecto la lleva salvo cuando va girado, porque uno
+    // encaramado a un muro no apoya en el suelo. Se puede forzar porque el atlas prerenderiza
+    // el bicho sin girar y aplica el giro después: necesita poder pedir la versión sin sombra
+    // sin pasar un ángulo. Ver render/atlas.js.
+    shadow = !angle,
+  } = options
+  const c = CASTES[kind] ?? CASTES.milicia
+  const u = tile / BASE_UNIT
+  // Unidad del bicho: algo más grande que el soldado, porque son bajos y anchos y necesitan
+  // huella para leerse.
+  const s = tile * 0.23 * c.scale
+  const ground = py + tile * 0.2
+
+  // El destello de impacto aclara su propio caparazón en vez de sustituirlo por casi blanco:
+  // con el blanco el bicho parecía otra criatura durante un tick, y lo que tiene que leerse es
+  // «a este le acaban de dar», no «ha aparecido uno nuevo».
+  const carapace = hit ? c.ridge : chilled ? '#4A5E74' : c.carapace
+  const ridge = hit ? '#C29A72' : chilled ? '#7EA0BE' : c.ridge
+  const belly = hit ? c.carapace : chilled ? '#2E3C4C' : c.belly
+
+  ctx.save()
+  // Un bicho encaramado a un muro no apoya en el suelo, así que no proyecta sombra de contacto.
+  if (shadow) contactShadow(ctx, px, ground + 1.5 * u, s * 1.9, s * 0.5)
+  if (angle) {
+    ctx.translate(px, ground)
+    ctx.rotate(angle)
+    ctx.translate(-px, -ground)
+  }
+
+  ctx.save()
+  ctx.translate(px, ground)
+  ctx.scale(facing, 1)
+  ctx.translate(-px, -ground)
+
+  const draw = ICE_BODIES[c.body] ?? martianBody
+  // Cada cuerpo se pinta y dice dónde acaba por arriba, que es donde va la barra.
+  const top = draw(ctx, { c, px, ground, s, u, phase, carapace, ridge, belly })
   ctx.restore()
 
   // Corta y pegada al caparazón: a lo ancho de la casilla se leía como un palo rosa flotando
@@ -514,7 +816,7 @@ export function drawAttacker(ctx, px, py, tile, options = {}) {
     ctx.globalAlpha = 1
   }
 
-  if (bar) healthBar(ctx, px, abdomenY - abdomenR * 1.15, tile * 0.28, ratio, '#E8734F')
+  if (bar) healthBar(ctx, px, top, tile * 0.28, ratio, '#E8734F')
   ctx.restore()
 }
 
