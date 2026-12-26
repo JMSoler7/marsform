@@ -774,15 +774,29 @@ button:disabled {
   cursor: default;
 }
 
-.hud-people {
-  display: grid;
-  grid-template-columns: auto auto;
-  column-gap: 12px;
-  margin: 3px 0 0;
+.hud-people-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  white-space: nowrap;
 }
 
-.hud-people dt { color: var(--paper-dim); }
-.hud-people dd { margin: 0; text-align: right; }
+.hud-people-row.is-missing { color: var(--amber); }
+
+.hud-people-row button {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid rgba(230, 201, 164, 0.4);
+  border-radius: 4px;
+  background: rgba(230, 201, 164, 0.1);
+  font: inherit;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.hud-people-row button:hover { background: rgba(230, 201, 164, 0.22); }
 
 .hud-planet-goal {
   display: flex;
@@ -793,7 +807,6 @@ button:disabled {
 }
 
 .hud-planet-goal span { color: var(--paper-dim); }
-.hud-people-need { margin-top: 4px; }
 .hud-planet-story summary { min-height: 32px; line-height: 32px; cursor: pointer; }
 /* Sin ensanchar la columna: el texto parte la línea en el ancho que ya tiene el panel. */
 .hud-planet-story p { width: 0; min-width: 100%; margin: 0 0 6px; color: var(--paper-dim); }
