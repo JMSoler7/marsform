@@ -183,6 +183,10 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
           líquida). Al cruzar un umbral cambian las reglas; el panel «Marte» dice cuánto falta.
         </p>
         <p className="note">
+          La <strong>fuga</strong> resta presión. La <strong>evaporación</strong> resta agua por
+          debajo de −50 °C. Nunca bajan de como empezó Marte ni de un umbral ya cruzado.
+        </p>
+        <p className="note">
           Con las <strong>primeras plantas</strong> los bichos responden: cerca del Núcleo algunas
           guarniciones se repliegan a una más floja, y lejos algunas mutan y traen velo, coraza o
           prole, así que la celda puede pedir una máquina más. La ficha de la celda dice quién la

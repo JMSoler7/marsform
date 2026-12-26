@@ -11,6 +11,10 @@
     ],
     "tope_de_etapa": 1,
     "tormentas": {"cada_horas": 72, "duran_horas": 6, "temperatura": "0.5"},
+    "perdidas": {
+      "presion": {"name": "Fuga", "por_hora": "0.02", "suelo": "0.6"},
+      "agua": {"name": "Evaporación", "por_hora": "0.01", "suelo": "0", "bajo_temperatura": "-50"}
+    },
     "umbrales": [
       {"key": "agua_liquida", "name": "Agua líquida", "minimos": {"presion": "6"}, "tope_de_etapa": 2},
       {"key": "aire_denso", "name": "Aire denso", "minimos": {"presion": "18"},

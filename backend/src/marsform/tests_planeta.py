@@ -53,7 +53,17 @@ def avanzar(mundo, parcelas, hasta, luz=Decimal('1')):
     return planeta.avanzar(mundo, aportes, hasta)
 
 
+def sin_perdidas(test):
+    """Quitar la fuga y la evaporación en este test: comprueba lo que suma, con cifras exactas."""
+    parche = mock.patch.dict(planeta.CUERPOS[planeta.MARTE], perdidas={})
+    parche.start()
+    test.addCleanup(parche.stop)
+
+
 class MotorDelPlanetaTests(SimpleTestCase):
+
+    def setUp(self):
+        sin_perdidas(self)
 
     def test_dos_avances_cortos_dan_lo_mismo_que_uno_largo(self):
         # Con una obra que termina dentro del primer tramo corto, y un reparto que no sale exacto.
@@ -158,6 +168,9 @@ class TormentasTests(SimpleTestCase):
     SEMILLA = 7
     MES = AHORA + timedelta(days=30)
 
+    def setUp(self):
+        sin_perdidas(self)
+
     def calefactor(self):
         return [planeta.Aporte({'temperatura': Decimal('1.3'), 'presion': Decimal('1')})]
 
@@ -222,7 +235,7 @@ class TormentasTests(SimpleTestCase):
 
         def ritmo(cuando):
             total = planeta.ritmo(
-                parcelas, cuando, origin_power=Decimal('1'), origin_parts=Decimal('1'),
+                estado(), parcelas, cuando, origin_power=Decimal('1'), origin_parts=Decimal('1'),
                 semilla=self.SEMILLA)
             return total['temperatura'], total['agua']
 
@@ -237,6 +250,126 @@ class TormentasTests(SimpleTestCase):
         planeta.avanzar(mundo, self.calefactor(), self.MES, semilla=self.SEMILLA)
         self.assertEqual(
             mundo.temperatura, planeta.iniciales('ceniza')['temperatura'] + Decimal('1.3') * 720)
+
+
+class PerdidasTests(SimpleTestCase):
+    """La fuga y la evaporación, con las cifras redondas de `PERDIDAS`."""
+
+    PERDIDAS = {
+        'presion': {'name': 'Fuga', 'por_hora': Decimal('0.5'), 'suelo': Decimal('0.6')},
+        'agua': {'name': 'Evaporación', 'por_hora': Decimal('0.25'), 'suelo': Decimal('0'),
+                 'bajo_temperatura': Decimal('-50')},
+    }
+
+    def setUp(self):
+        parche = mock.patch.dict(planeta.CUERPOS[planeta.MARTE], perdidas=self.PERDIDAS)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def pasan(self, mundo, horas, **por_hora):
+        aportes = [planeta.Aporte({k: Decimal(v) for k, v in por_hora.items()})]
+        planeta.avanzar(mundo, aportes, mundo.avanzado_en + horas * HORA)
+        return mundo
+
+    def neto(self, mundo, **por_hora):
+        parcelas = [Parcela(plano('solar', **por_hora))] if por_hora else []
+        return planeta.balance(
+            mundo, parcelas, AHORA, origin_power=Decimal('1'), origin_parts=Decimal('1'))
+
+    def test_la_presion_baja_sin_extractores(self):
+        mundo = estado(presion=Decimal('5'))
+        planeta.avanzar(mundo, [], AHORA + 2 * HORA)
+        self.assertEqual(mundo.presion, Decimal('4'))
+        self.assertEqual(mundo.avanzado_en, AHORA + 2 * HORA)
+
+    def test_no_baja_del_suelo_del_catalogo(self):
+        mundo = self.pasan(estado(presion=Decimal('5')), 100)
+        self.assertEqual(mundo.presion, Decimal('0.6'))
+        # Y con menos de lo que se pierde subiendo, se queda ahí.
+        self.assertEqual(self.pasan(mundo, 10, presion='0.2').presion, Decimal('0.6'))
+        self.assertEqual(self.pasan(mundo, 10, presion='0.7').presion, Decimal('2.6'))
+
+    def test_por_debajo_del_suelo_no_se_pierde_nada(self):
+        mundo = self.pasan(estado(presion=Decimal('0.1')), 1, presion='0.2')
+        self.assertEqual(mundo.presion, Decimal('0.3'))
+
+    def test_un_umbral_cruzado_no_se_pierde(self):
+        mundo = self.pasan(estado(presion=Decimal('20')), 100)
+        self.assertEqual(mundo.presion, Decimal('18'))
+        mundo = self.pasan(estado(presion=Decimal('17')), 100)
+        self.assertEqual(mundo.presion, Decimal('6'))
+
+    def test_el_umbral_que_se_cruza_a_mitad_tambien_queda(self):
+        mundo = self.pasan(estado(presion=Decimal('5')), 2, presion='1.5')
+        self.assertEqual(mundo.presion, Decimal('7'))
+        self.assertEqual(self.pasan(mundo, 100).presion, Decimal('6'))
+
+    def test_el_agua_solo_se_evapora_con_frio(self):
+        frio = self.pasan(estado(agua=Decimal('10')), 4)
+        self.assertEqual(frio.agua, Decimal('9'))
+        for temperatura in ('-50', '-20'):
+            templado = estado(agua=Decimal('10'), temperatura=Decimal(temperatura))
+            self.assertEqual(self.pasan(templado, 4).agua, Decimal('10'), temperatura)
+
+    def test_la_evaporacion_para_en_cuanto_deja_de_hacer_frio(self):
+        # A 2 °C por hora, de -54 a -50 son dos horas.
+        mundo = self.pasan(
+            estado(agua=Decimal('10'), temperatura=Decimal('-54')), 10, temperatura='2')
+        self.assertEqual(mundo.agua, Decimal('9.5'))
+
+    def test_el_suelo_del_agua_llega_con_la_temperatura(self):
+        # Las primeras plantas piden -46 y 14: con el calor, el agua que queda ya no se pierde.
+        with mock.patch.dict(self.PERDIDAS['agua'], bajo_temperatura=Decimal('0')):
+            con_agua = estado(agua=Decimal('15'), temperatura=Decimal('-47'))
+            self.pasan(con_agua, 100, temperatura='1')
+            self.assertEqual(con_agua.agua, Decimal('14'))
+            tarde = estado(agua=Decimal('14'), temperatura=Decimal('-47'))
+            self.pasan(tarde, 4, temperatura='1')
+            self.assertEqual(tarde.agua, Decimal('13'))
+
+    def test_de_una_vez_o_a_trozos_da_lo_mismo(self):
+        # Por el camino: deja de hacer frío, se toca el suelo, termina una obra y hay tormentas.
+        parcelas = [
+            Parcela(plano('solar', temperatura='0.3')),
+            Parcela(plano('solar', agua='0.9'), level=0, pending_level=1,
+                    ready_at=AHORA + 30 * HORA, x=3),
+        ]
+        fin = AHORA + timedelta(days=5)
+        salida = {'presion': Decimal('9'), 'agua': Decimal('3')}
+        de_una, a_trozos = estado(**salida), estado(**salida)
+
+        def hasta(mundo, cuando):
+            aportes = planeta.aportes(
+                parcelas, mundo.avanzado_en, cuando,
+                origin_power=Decimal('1'), origin_parts=Decimal('1'))
+            planeta.avanzar(mundo, aportes, cuando, semilla=7)
+
+        hasta(de_una, fin)
+        while a_trozos.avanzado_en < fin:
+            hasta(a_trozos, min(fin, a_trozos.avanzado_en + timedelta(seconds=4321)))
+
+        for key in planeta.PARAMETROS:
+            self.assertAlmostEqual(getattr(a_trozos, key), getattr(de_una, key), places=7, msg=key)
+        self.assertEqual(de_una.presion, Decimal('6'))
+        self.assertGreater(de_una.temperatura, Decimal('-50'))
+        self.assertGreater(de_una.agua, Decimal('3'))
+
+    def test_el_ritmo_da_el_neto_y_lo_que_resta(self):
+        netos, restas = self.neto(estado(presion=Decimal('5')), presion='2')
+        self.assertEqual((netos['presion'], restas['presion']), (Decimal('1.5'), Decimal('0.5')))
+        netos, restas = self.neto(estado(presion=Decimal('5'), agua=Decimal('1')))
+        self.assertEqual((netos['presion'], netos['agua']), (Decimal('-0.5'), Decimal('-0.25')))
+
+    def test_en_el_suelo_solo_resta_lo_que_se_sube(self):
+        netos, restas = self.neto(estado())
+        self.assertEqual((netos['presion'], restas), (0, {}))
+        netos, restas = self.neto(estado(), presion='0.2')
+        self.assertEqual((netos['presion'], restas), (0, {'presion': Decimal('0.2')}))
+
+    def test_sin_frio_el_ritmo_no_resta_agua(self):
+        netos, restas = self.neto(estado(agua=Decimal('1'), temperatura=Decimal('-20')))
+        self.assertEqual(netos['agua'], 0)
+        self.assertNotIn('agua', restas)
 
 
 def cuerpo_de_prueba(key, *, presion, minimo, tope, tope_del_umbral):
@@ -306,6 +439,14 @@ class CuerposTests(SimpleTestCase):
         for cambio in ({'duran_horas': 72}, {'cada_horas': '72'}, {'temperatura': '-0.5'}):
             with self.subTest(cambio), self.assertRaisesMessage(ValueError, 'tormentas'):
                 leer_cuerpos({**UNO, 'tormentas': {**buena, **cambio}})
+
+    def test_no_se_admiten_perdidas_sin_sentido(self):
+        fuga = {'name': 'Fuga', 'por_hora': '0.1', 'suelo': '0'}
+        sin_suelo = {'name': 'Fuga', 'por_hora': '0.1'}
+        for perdidas in ({'temperatura': fuga}, {'presio': fuga}, {'presion': sin_suelo},
+                         {'presion': {**fuga, 'por_hora': '-1'}}):
+            with self.subTest(perdidas), self.assertRaisesMessage(ValueError, 'perdidas'):
+                leer_cuerpos({**UNO, 'perdidas': perdidas})
 
     def test_no_se_admiten_dos_cuerpos_con_la_misma_key(self):
         with self.assertRaisesMessage(ValueError, 'repetida'):
@@ -495,6 +636,18 @@ class PlanetaDeLaPartidaTests(TestCase):
         parcela.refresh_from_db()
         self.assertEqual(parcela.level, 1)
 
+    def test_la_api_da_el_neto_y_dice_que_resta(self):
+        mundo = Planeta.de(self.player)
+        mundo.presion = Decimal('3')
+        mundo.save()
+
+        respuesta = self.client.get('/api/marsform/player/').json()
+
+        parametros = {p['key']: p for p in respuesta['planeta']['parametros']}
+        self.assertEqual(parametros['presion']['por_hora'], '-0.0200')
+        self.assertEqual(parametros['presion']['resta'], {'name': 'Fuga', 'por_hora': '0.0200'})
+        self.assertNotIn('resta', parametros['agua'])
+
     def test_la_api_marca_el_umbral_cruzado(self):
         self.placa_que_terraforma(level=1)
         self.retrasar(HORA)
@@ -567,6 +720,8 @@ class TerraformadoresTests(TestCase):
         parche = mock.patch.dict(planeta.CUERPOS[planeta.MARTE], tormentas=None)
         parche.start()
         self.addCleanup(parche.stop)
+        # Ni de la fuga ni de la evaporación: aquí se mira lo que sube cada edificio.
+        sin_perdidas(self)
 
     post = PlanetaDeLaPartidaTests.post
 

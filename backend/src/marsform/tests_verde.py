@@ -2,6 +2,7 @@
 import copy
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -63,8 +64,9 @@ class MotorVerdeTests(SimpleTestCase):
     def test_la_perforadora_y_los_terraformadores_tambien_rinden_mas(self):
         origen = {'origin_power': Decimal('1'), 'origin_parts': Decimal('1')}
         calefactor = [parcela('calefactor', level=1)]
-        normal = planeta.ritmo(calefactor, AHORA, **origen)
-        verde = planeta.ritmo(calefactor, AHORA, verdes=VERDE, **origen)
+        marte = SimpleNamespace(**planeta.iniciales(), cuerpo=planeta.MARTE)
+        normal = planeta.ritmo(marte, calefactor, AHORA, **origen)
+        verde = planeta.ritmo(marte, calefactor, AHORA, verdes=VERDE, **origen)
         self.assertEqual(verde['temperatura'], normal['temperatura'] * BONO)
 
         perforadora = [parcela('perforadora', level=1)]

@@ -577,8 +577,8 @@ const PLAYER = {
       parametros: [
         param('temperatura', 'Temperatura', '°C', '-57.6000', rising('0.1000'),
           [source('calefactor')]),
-        param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', rising('0.0500'),
-          [source('extractor')]),
+        { ...param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', rising('0.0500'),
+          [source('extractor')]), resta: { name: 'Fuga', por_hora: '0.0200' } },
         param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000',
           [source('invernadero', !water && 'Agua líquida')]),
         param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),

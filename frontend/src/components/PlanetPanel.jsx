@@ -12,7 +12,7 @@ function sourceLabel({ name, pide }) {
 }
 
 /**
- * El planeta: sus cuatro parámetros, lo que suben por hora y cuánto falta para el próximo hito (el
+ * El planeta: sus cuatro parámetros, lo que se mueven por hora (con lo que les resta) y cuánto falta para el próximo hito (el
  * primero sin conseguir). Los demás no ocupan sitio en la columna.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
@@ -43,9 +43,14 @@ export default function PlanetPanel({ planet, onShowSources }) {
               <dt>{param.name}</dt>
               <dd>{formatPlanet(param.valor)} {param.unidad}</dd>
               <dd className={Number(param.por_hora) > 0 ? 'is-rising' : ''}>
-                +{formatPlanet(param.por_hora)}/h
+                {Number(param.por_hora) < 0 ? '' : '+'}{formatPlanet(param.por_hora)}/h
               </dd>
-              {Number(param.por_hora) === 0 && param.la_suben?.length > 0 && (
+              {param.resta && (
+                <dd className="hud-planet-loss">
+                  {param.resta.name} −{formatPlanet(param.resta.por_hora)}/h
+                </dd>
+              )}
+              {Number(param.por_hora) <= 0 && param.la_suben?.length > 0 && (
                 <dd className="hud-planet-source">
                   <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
                     Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›

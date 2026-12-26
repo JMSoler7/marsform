@@ -402,21 +402,22 @@ def serialize_game(player):
 
 
 def serialize_planet(world):
-    """Los parámetros del planeta, lo que suben ahora y los umbrales.
+    """Los parámetros del planeta, lo que se mueven ahora y los umbrales.
 
     `la_suben`, en cada parámetro, son los edificios que lo suben; los que piden un umbral aún sin
     cruzar llevan en `pide` su nombre.
     `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
+    `por_hora` es el neto; `resta`, solo en el que ahora pierde algo, dice qué y cuánto.
     `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
     `historia` son los fragmentos de los umbrales cruzados y de los hitos alcanzados: los demás no
     salen del servidor.
     """
     now = timezone.now()
-    per_hour = planeta.ritmo(
-        Planeta.parcelas_de(world.partida), now,
+    per_hour, losses = planeta.balance(
+        world, Planeta.parcelas_de(world.partida), now,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes(), semilla=world.semilla, cuerpo=world.cuerpo)
+        verdes=world.partida.verdes(), semilla=world.semilla)
     storm = planeta.tormenta_en(world.semilla, now, world.cuerpo)
     reached = planeta.cruzados(world)
     pending = {
@@ -446,6 +447,11 @@ def serialize_planet(world):
                     Decimal('0.0001'), rounding=ROUND_FLOOR)),
                 'por_hora': str(per_hour[parametro['key']].quantize(Decimal('0.0001'))),
                 'la_suben': sources[parametro['key']],
+                # Solo si ahora mismo le está restando: la fuga o la evaporación.
+                **({'resta': {
+                    'name': planeta.reglas(world)['perdidas'][parametro['key']]['name'],
+                    'por_hora': str(losses[parametro['key']].quantize(Decimal('0.0001'))),
+                }} if parametro['key'] in losses else {}),
             }
             for parametro in planeta.reglas(world)['parametros']
         ],
