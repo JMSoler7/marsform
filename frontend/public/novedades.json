@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Familias (1): color e icono en las fichas del catálogo y en los indicadores",
+    "texto": "Cada instalación del menú de construcción lleva ahora el color y el icono de su familia, para reconocerla de un vistazo.",
+    "pr": 242,
+    "issue": 234
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Indicadores de Marte: cuatro mini barras con icono",
     "texto": "El panel del planeta es ahora cuatro barras con icono que se leen de un vistazo; toca una para ver cuánto falta y qué la hace subir.",
     "pr": 241,
