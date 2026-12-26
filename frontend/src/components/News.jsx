@@ -1,19 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+} from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useEscape } from '../hooks/useEscape'
 import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/news'
 
-const NewsContext = createContext(null)
-// Lo que ha pasado en la colonia, que lo cuenta la pantalla del mapa. Ver `useColonyNews`.
-const ColonyNewsContext = createContext(() => {})
+const NewsContext = createContext({
+  reread: null, checked: true, fresh: [], more: 0, markFresh: () => {},
+})
 // Si la ventana está abierta o puede abrirse enseguida. Ver `useNewsBusy`.
 const NewsBusyContext = createContext(false)
 
 /** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
 const CHECK_EVERY_MS = 2 * 60 * 1000
 const RELOAD_AFTER_MS = 5000
-/** Cuántas novedades del juego enseña como mucho la ventana que sale sola. */
+/** Cuántas novedades del juego enseña como mucho la ventana de vuelta. */
 const AUTO_MAX = 3
 /** Las pantallas de entrada: en ellas no sale la ventana. */
 const DOOR_PATHS = ['/login', '/register']
@@ -26,31 +28,25 @@ function formatDate(fecha) {
 }
 
 /**
- * «Mientras no estabas».
+ * Las novedades del juego.
  *
- * La ventana que sale sola solo cuenta lo que se nota jugando, en pocas líneas; releerlas (desde la
- * barra o la Ayuda) lo enseña todo.
+ * Las que no se han visto salen al volver, plegadas, en la misma ventana que el parte de la colonia
+ * (ver `ColonyReport`); aquí solo se llevan y se marcan como vistas. La Ayuda abre su propia
+ * ventana para releerlas todas.
  *
- * Vive por encima de las rutas y no dentro de una pantalla: tiene que salir en la selección de
- * partida y en el mapa. En la entrada y el registro no: a quien no tiene cuenta no le dice nada y
- * tapa el formulario. Sale al llegar a la primera pantalla con sesión, y hasta que no se cierra no
- * se marca como vista.
- *
- * Y como el juego cambia con la pestaña abierta, vuelve a mirar cada poco: si arriba hay otra
- * entrada que al cargar, recarga la página (la partida vive en el servidor, no se pierde nada).
- *
- * Da a quien cuelgue de él una función para releerlas todas, o `null` si no hay nada que releer.
+ * Vive por encima de las rutas y no dentro de una pantalla: el juego cambia con la pestaña abierta,
+ * así que vuelve a mirar cada poco y, si arriba hay otra entrada que al cargar, recarga la página (la
+ * partida vive en el servidor, no se pierde nada).
  */
 export function NewsProvider({ children }) {
-  // Las novedades del juego que enseña la ventana, `{ title, entries, brief }`, o `null` si no hay.
-  // `brief` es la que sale sola.
-  const [shown, setShown] = useState(null)
+  // Si está abierta la ventana de releerlas.
+  const [reading, setReading] = useState(false)
   const [news, setNews] = useState([])
+  // Las que no se han visto y se notan jugando.
+  const [fresh, setFresh] = useState([])
   const [reloading, setReloading] = useState(false)
   // Si ya se ha mirado si hay novedades sin ver.
   const [checked, setChecked] = useState(false)
-  // `{ entries, onSeen }` de la partida, o `null`. Sale en la misma ventana que las del juego.
-  const [colony, setColony] = useState(null)
   const { player } = useAuth()
   const { pathname } = useLocation()
   // Las dos condiciones: sin sesión, `/` se pinta un instante antes de mandar a la entrada.
@@ -76,14 +72,11 @@ export function NewsProvider({ children }) {
       if (loaded === null) {
         loaded = list
         setNews(list)
-        const fresh = unseenNews(list, readSeen())
-        const visible = fresh.filter((entry) => !entry.interno)
-        if (visible.length > 0) {
-          setShown({ title: 'Mientras no estabas', entries: visible, brief: true })
-        } else if (fresh.length > 0) {
-          // Todo lo nuevo es interno: no hay nada que contar, y queda visto.
-          markSeen(list)
-        }
+        const unseen = unseenNews(list, readSeen())
+        const visible = unseen.filter((entry) => !entry.interno)
+        setFresh(visible)
+        // Todo lo nuevo es interno: no hay nada que contar, y queda visto.
+        if (visible.length === 0 && unseen.length > 0) markSeen(list)
         return
       }
 
@@ -110,39 +103,34 @@ export function NewsProvider({ children }) {
     }
   }, [])
 
-  const close = useCallback(() => {
-    if (shown) markSeen(news)
-    colony?.onSeen()
-    setShown(null)
-    setColony(null)
-  }, [news, shown, colony])
+  const markFresh = useCallback(() => {
+    markSeen(news)
+    setFresh([])
+  }, [news])
 
-  const open = inside && (!!shown || !!colony)
+  const close = useCallback(() => {
+    markFresh()
+    setReading(false)
+  }, [markFresh])
+
+  const open = inside && reading
   useEscape(close, open)
 
-  const reread = news.length > 0
-    ? () => setShown({ title: 'Novedades', entries: news })
-    : null
-
-  const limit = shown?.brief ? AUTO_MAX : Infinity
+  const value = useMemo(() => ({
+    // `null` si no hay nada que releer.
+    reread: news.length > 0 ? () => setReading(true) : null,
+    checked,
+    fresh: fresh.slice(0, AUTO_MAX),
+    more: Math.max(0, fresh.length - AUTO_MAX),
+    markFresh,
+  }), [news, checked, fresh, markFresh])
 
   return (
-    <NewsContext.Provider value={reread}>
-      <ColonyNewsContext.Provider value={setColony}>
-        <NewsBusyContext.Provider value={!checked || open}>
-          {children}
-        </NewsBusyContext.Provider>
-      </ColonyNewsContext.Provider>
-      {open && (
-        <NewsNotice
-          title={shown?.title ?? 'Mientras no estabas'}
-          colonyEntries={colony?.entries}
-          entries={shown?.entries.slice(0, limit)}
-          brief={shown?.brief}
-          more={Math.max(0, (shown?.entries.length ?? 0) - limit)}
-          onClose={close}
-        />
-      )}
+    <NewsContext.Provider value={value}>
+      <NewsBusyContext.Provider value={!checked || open || fresh.length > 0}>
+        {children}
+      </NewsBusyContext.Provider>
+      {open && <NewsNotice entries={news} onClose={close} />}
       {reloading && (
         <div className="news-reload riveted" role="status">
           Hay una versión nueva: recargando…
@@ -152,16 +140,12 @@ export function NewsProvider({ children }) {
   )
 }
 
+/** `{ reread, checked, fresh, more, markFresh }`. */
 export function useNews() {
   return useContext(NewsContext)
 }
 
-/** Para contar lo de la colonia: se le pasa `{ entries, onSeen }`, o `null` para retirarlo. */
-export function useColonyNews() {
-  return useContext(ColonyNewsContext)
-}
-
-/** Si hay que esperar para abrir otra ventana: la de novedades está abierta o por decidir. */
+/** Si hay que esperar para abrir otra ventana: hay una de novedades abierta o por salir. */
 export function useNewsBusy() {
   return useContext(NewsBusyContext)
 }
@@ -183,8 +167,8 @@ function NewsEntry({ entry }) {
   )
 }
 
-/** La entrada en la ventana que sale sola: la fecha y la frase para el jugador, sin el título. */
-function BriefEntry({ entry }) {
+/** La entrada en la ventana de vuelta: la fecha y la frase para el jugador, sin el título. */
+export function BriefEntry({ entry }) {
   return (
     <li>
       <span className="stencil">{formatDate(entry.fecha)}</span>
@@ -193,35 +177,20 @@ function BriefEntry({ entry }) {
   )
 }
 
-function NewsNotice({ title, colonyEntries = [], entries = [], brief, more, onClose }) {
+function NewsNotice({ entries, onClose }) {
   const button = useRef(null)
-  const { pathname } = useLocation()
-  const Entry = brief ? BriefEntry : NewsEntry
-
-  // Con el foco puesto: si no, Intro seguiría pulsando lo que quedó detrás. Y otra vez al cambiar
-  // de pantalla, porque la nueva puede llegar después que la ventana y llevárselo.
-  useEffect(() => {
-    button.current.focus()
-  }, [pathname])
+  useEffect(() => { button.current.focus() }, [])
 
   return (
     <div className="notice-scrim news-scrim" role="presentation">
-      <div className="notice-card riveted news-card" role="dialog" aria-label={title}>
+      <div className="notice-card riveted news-card" role="dialog" aria-label="Novedades">
         <span className="notice-eyebrow">Registro de la colonia</span>
-        <h2 className="news-title">{title}</h2>
+        <h2 className="news-title">Novedades</h2>
 
         <ul className="well news-list">
-          {colonyEntries.map((entry) => (
+          {entries.map((entry) => (
             <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
           ))}
-          {entries.map((entry) => (
-            <Entry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
-          ))}
-          {more > 0 && (
-            <li className="note">
-              {more === 1 ? 'Y 1 cambio más, en la Ayuda.' : `Y ${more} cambios más, en la Ayuda.`}
-            </li>
-          )}
         </ul>
 
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>

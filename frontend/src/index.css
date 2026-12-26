@@ -1737,6 +1737,24 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 }
 
 /* El aviso de versión nueva: arriba y en medio, por encima de la ventana de novedades. */
+/* Las novedades, plegadas debajo del parte. */
+.news-fold summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--paper);
+}
+.news-fold summary::before { content: '›'; }
+.news-fold[open] summary::before { content: '⌄'; }
+
+/* La Ayuda: el índice y sus entradas. */
+.help-index { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.help-index .btn { min-height: 48px; justify-content: flex-start; }
+.help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.help-tools .btn { flex: 1 1 auto; min-height: 40px; }
+
 .news-reload {
   position: fixed;
   top: 14px;
