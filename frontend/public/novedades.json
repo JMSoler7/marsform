@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "La ventana «mientras no estabas» no sale al despejar niebla mientras juegas",
+    "texto": "«Mientras no estabas» ya solo aparece cuando vuelves tras un rato fuera; si un explorador regresa mientras juegas, verás un aviso pequeño que se va solo.",
+    "pr": 328,
+    "issue": 319
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ritmo: un test que vigile que en la primera hora no se espera más de 2 minutos",
     "texto": "Una comprobación automática vigila ahora que en la primera hora de partida no haya que esperar más de dos minutos sin nada que hacer.",
     "pr": 321,
