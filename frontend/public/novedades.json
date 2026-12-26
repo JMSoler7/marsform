@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Situación: enseñar solo lo que ya existe",
+    "texto": "La columna de situación ya no enseña reservas vacías ni plazas antes de tener vivienda, y el próximo hito de Marte lleva un candado para que se vea que aún no está conseguido.",
+    "pr": 253,
+    "issue": 250
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Segundo anillo: trabajar la tierra ya tomada en cada visita",
     "texto": "Ya puedes regar y sembrar la tierra que has tomado mientras esperas las obras; lo que el clima aún no deja ver queda guardado para más adelante.",
     "pr": 252,
