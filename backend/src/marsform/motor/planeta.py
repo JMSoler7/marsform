@@ -37,6 +37,13 @@ Un cuerpo con `tormentas` tiene una en cada ventana de `cada_horas`, de `duran_h
 dura lo que sube la temperatura se multiplica por `temperatura`. Solo frenan: no restan ni tocan
 nada más. No se guardan ni se sortean en vivo: dónde cae cada una dentro de su ventana sale de la
 semilla del planeta y del número de ventana (ver `tormentas`).
+
+### El día y la noche
+
+Un cuerpo con `noche` alterna `dia_minutos` de día y `noche_minutos` de noche, sin parar. De noche,
+cada edificio de `rinde` (por `key` de plano) produce solo esa fracción de lo suyo: en Ceniza, las
+placas solares, nada. Como las tormentas, no se guarda: en qué punto del ciclo está cada planeta sale
+de su semilla (ver `ciclo`).
 """
 
 import json
@@ -67,7 +74,7 @@ def leer(ruta=FICHERO):
     """Los cuerpos del catálogo, `{key: cuerpo}`, con las cifras ya en `Decimal`.
 
     Falla si hay dos cuerpos con la misma `key`, si uno no trae un `radio` entero desde 1, si no
-    trae justo los `PARAMETROS` o si sus `tormentas` no tienen sentido.
+    trae justo los `PARAMETROS` o si sus `tormentas` o su `noche` no tienen sentido.
     """
     cuerpos = {}
     for datos in json.loads(Path(ruta).read_text(encoding='utf-8')):
@@ -93,6 +100,17 @@ def leer(ruta=FICHERO):
             tormenta['temperatura'] = Decimal(tormenta['temperatura'])
             if not 0 <= tormenta['temperatura'] <= 1:
                 raise ValueError(f'{donde}: en «tormentas», «temperatura» va de 0 a 1')
+        noche = datos.get('noche')
+        if noche is not None:
+            minutos = noche.get('dia_minutos'), noche.get('noche_minutos')
+            if not all(type(uno) is int and uno > 0 for uno in minutos):
+                raise ValueError(
+                    f'{donde}: en «noche», «dia_minutos» y «noche_minutos» tienen que ser enteros '
+                    'mayores que cero')
+            noche['rinde'] = {
+                key: Decimal(valor) for key, valor in noche.get('rinde', {}).items()}
+            if not noche['rinde'] or not all(0 <= valor <= 1 for valor in noche['rinde'].values()):
+                raise ValueError(f'{donde}: en «noche», «rinde» pide algún plano, de 0 a 1')
         datos.setdefault('perdidas', {})
         for clave, perdida in datos['perdidas'].items():
             if clave not in PARAMETROS or clave == 'temperatura':
@@ -217,6 +235,54 @@ def tormenta_en(semilla, now, cuerpo=MARTE):
     return encima[0] if encima else None
 
 
+class Ciclo(NamedTuple):
+    """El día y la noche de un planeta. Cada vuelta empieza con el día."""
+
+    dia: timedelta
+    noche: timedelta
+    # Lo que rinde de noche cada plano que la nota, `{key: fracción}`.
+    rinde_de_noche: dict
+    # Cuánto va corrido este planeta respecto a `EPOCA`.
+    desfase: timedelta
+
+    def _amanecer(self, instante):
+        """Cuándo empezó la vuelta en la que cae este instante."""
+        return instante - (instante - EPOCA - self.desfase) % (self.dia + self.noche)
+
+    def es_de_noche(self, instante):
+        return instante - self._amanecer(instante) >= self.dia
+
+    def cambio(self, instante):
+        """El primer amanecer o anochecer después de `instante`."""
+        amanecer = self._amanecer(instante)
+        if instante < amanecer + self.dia:
+            return amanecer + self.dia
+        return amanecer + self.dia + self.noche
+
+    def cambios(self, desde, hasta):
+        """Los amaneceres y anocheceres que caen dentro del intervalo, sin sus extremos."""
+        borde = self.cambio(desde)
+        while borde < hasta:
+            yield borde
+            borde = self.cambio(borde)
+
+    def rinde(self, instante):
+        """Lo que rinde en `instante` cada plano que no rinde entero, `{key: fracción}`."""
+        return self.rinde_de_noche if self.es_de_noche(instante) else {}
+
+
+def ciclo(semilla, cuerpo=MARTE):
+    """El `Ciclo` del planeta de esta `semilla`, o `None` sin ella o en un cuerpo sin `noche`."""
+    datos = CUERPOS[cuerpo].get('noche')
+    if datos is None or semilla is None:
+        return None
+    dia = timedelta(minutes=datos['dia_minutos'])
+    noche = timedelta(minutes=datos['noche_minutos'])
+    sorteo = int.from_bytes(sha256(f'{semilla}:turno'.encode()).digest()[:8], 'big')
+    desfase = timedelta(seconds=sorteo % ((dia + noche) // timedelta(seconds=1)))
+    return Ciclo(dia, noche, datos['rinde'], desfase)
+
+
 def _frenada(cuerpo, key, cantidad):
     """Lo que queda de `cantidad` por hora durante una tormenta. Solo frena lo que sube."""
     if key != 'temperatura' or cantidad <= 0:
@@ -299,6 +365,10 @@ def avanzar(estado, aportes, now, *, semilla=None):
     for empieza, acaba in encima:
         cortes |= {borde for borde in (empieza, acaba) if inicio < borde < now}
     cortes = sorted(cortes)
+    # Se recorren a la vez los cortes y los aportes por orden de llegada: con la noche hay un aporte
+    # por edificio y turno, y mirarlos todos en cada corte crecería con el cuadrado de la ausencia.
+    vivos.sort(key=lambda vivo: vivo[0])
+    activos, siguiente = [], 0
 
     # Se cuenta en (unidades × microsegundos por hora), que es exacto, y se divide una sola vez.
     escala = MICROSEGUNDOS_POR_HORA
@@ -307,13 +377,16 @@ def avanzar(estado, aportes, now, *, semilla=None):
     for a, b in zip(cortes, cortes[1:]):
         en_tormenta = any(empieza <= a < acaba for empieza, acaba in encima)
         ganancias = dict.fromkeys(PARAMETROS, ZERO)
-        for desde, hasta, por_hora in vivos:
-            if desde <= a and b <= hasta:
-                for key, cantidad in por_hora.items():
-                    cantidad = Decimal(cantidad)
-                    if en_tormenta:
-                        cantidad = _frenada(estado.cuerpo, key, cantidad)
-                    ganancias[key] += cantidad
+        while siguiente < len(vivos) and vivos[siguiente][0] <= a:
+            activos.append(vivos[siguiente])
+            siguiente += 1
+        activos = [vivo for vivo in activos if vivo[1] >= b]
+        for _, _, por_hora in activos:
+            for key, cantidad in por_hora.items():
+                cantidad = Decimal(cantidad)
+                if en_tormenta:
+                    cantidad = _frenada(estado.cuerpo, key, cantidad)
+                ganancias[key] += cantidad
         quedan = (b - a) // timedelta(microseconds=1)
         while quedan:
             netos, suelos = _netos(estado.cuerpo, valores, ganancias, escala)
@@ -348,12 +421,12 @@ def balance(estado, parcelas, now, *, origin_power, origin_parts, verdes=frozens
     `netos` es lo que suben los edificios, con las mismas reglas que `aportes`, menos las pérdidas;
     salen todos los parámetros. `restas` es lo que las pérdidas quitan de verdad, solo de los que
     pierden algo: en el suelo, como mucho lo que suban los edificios. Si en `now` hay una tormenta
-    de `semilla`, lo que sube sale frenado.
+    de `semilla`, lo que sube sale frenado, y si es de noche, no suma lo que se queda sin energía.
     """
     total = dict.fromkeys(PARAMETROS, ZERO)
     for aporte in aportes(
             parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts,
-            verdes=verdes):
+            verdes=verdes, ciclo=ciclo(semilla, estado.cuerpo)):
         if aporte.silenciado:
             continue
         for key, cantidad in aporte.por_hora.items():
@@ -370,11 +443,12 @@ def ritmo(estado, parcelas, now, **datos):
     return balance(estado, parcelas, now, **datos)[0]
 
 
-def aportes(parcelas, desde, now, *, origin_power, origin_parts, verdes=frozenset()):
+def aportes(parcelas, desde, now, *, origin_power, origin_parts, verdes=frozenset(), ciclo=None):
     """Los `Aporte` de una colonia entre `desde` y `now`.
 
     `parcelas` son las terminadas **y las que están en obra**, antes de cerrar las vencidas: el
-    intervalo se parte donde termina cada obra (ver `tramos.tramos`).
+    intervalo se parte donde termina cada obra y en cada cambio de turno de `ciclo` (ver
+    `tramos.tramos`).
 
     Está sin sostener, y callado, el edificio que consume un recurso cuyo margen es negativo en ese
     tramo.
@@ -384,7 +458,7 @@ def aportes(parcelas, desde, now, *, origin_power, origin_parts, verdes=frozense
     resultado = []
     for a, b, en_pie in tramos(
             parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts,
-            verdes=verdes):
+            verdes=verdes, ciclo=ciclo):
         for p in en_pie:
             por_hora = planos.aporte_at(p.blueprint, p.level)
             if por_hora:

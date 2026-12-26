@@ -11,6 +11,7 @@ from . import levels, operations, support, terrain
 from .motor import (
     construccion, economia, niebla, obra, planeta, planos, reservas, talleres, terraformacion, toma)
 from .motor.planos import RATE, scaled_amounts
+from .motor.tramos import segundos_en_marcha
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -444,19 +445,32 @@ class Player(models.Model):
             'origin_parts': settings.GAME_ORIGIN_PARTS,
         }
 
-    def throughput(self, parcels=None):
-        """Lo que la colonia produce y lo que consume. Ver `economia.throughput`."""
-        parcels, inputs = self._flow_inputs(parcels)
-        return economia.throughput(parcels, verdes=self.verdes(), **inputs)
+    def _rinde_ahora(self):
+        """Lo que rinde en este turno cada plano del planeta que se mira. Ver `planeta.Ciclo`."""
+        ciclo = Planeta.de(self).ciclo()
+        return None if ciclo is None else ciclo.rinde(timezone.now())
 
-    def headroom(self, parcels=None, extra=None):
-        """Margen por recurso. Ver `economia.headroom`."""
+    def throughput(self, parcels=None):
+        """Lo que la colonia produce y lo que consume en este turno. Ver `economia.throughput`."""
         parcels, inputs = self._flow_inputs(parcels)
-        return economia.headroom(parcels, extra=extra, verdes=self.verdes(), **inputs)
+        return economia.throughput(
+            parcels, verdes=self.verdes(), rinde=self._rinde_ahora(), **inputs)
+
+    def headroom(self, parcels=None, extra=None, de_dia=False):
+        """Margen por recurso en este turno. Ver `economia.headroom`.
+
+        Con `de_dia`, el de día sea la hora que sea: es con el que se decide si se puede construir,
+        para que la noche no cierre el catálogo ni deje levantar lo que de día no se sostiene.
+        """
+        parcels, inputs = self._flow_inputs(parcels)
+        return economia.headroom(
+            parcels, extra=extra, verdes=self.verdes(),
+            rinde=None if de_dia else self._rinde_ahora(), **inputs)
 
     def can_support(self, upkeep, parcels=None, credit=None):
         """Si la colonia puede sostener este consumo. Ver `economia.can_support`."""
-        return economia.can_support(self.headroom(parcels), upkeep, credit=credit)
+        return economia.can_support(
+            self.headroom(parcels, de_dia=True), upkeep, credit=credit)
 
     def tope_de_etapa(self):
         """Hasta qué etapa deja hoy llegar el planeta a las celdas."""
@@ -515,6 +529,14 @@ class Player(models.Model):
                 suyas = parcels
                 if suyas is None or cuerpo != mirado:
                     suyas = self.active_parcels()
+                # De noche, los bancos sin energía no suman.
+                trabajado = None
+                ciclo = Planeta.de(self).ciclo()
+                if ciclo is not None:
+                    trabajado = segundos_en_marcha(
+                        suyas, desde, now, origin_power=settings.GAME_ORIGIN_POWER,
+                        origin_parts=settings.GAME_ORIGIN_PARTS,
+                        verdes=verdes.get(cuerpo, frozenset()), ciclo=ciclo)
             # El mismo intervalo para todos, y la subvención, que es de la partida, una sola vez.
             self.last_tick_at = desde
             touched, silenced = economia.advance(
@@ -522,6 +544,7 @@ class Player(models.Model):
                 stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
                 stipend_cap=settings.GAME_STIPEND_CAP,
                 verdes=verdes.get(cuerpo, frozenset()),
+                trabajado=trabajado,
             )
             cambiadas.extend(touched)
             for parcel in silenced:
@@ -574,6 +597,10 @@ class Planeta(models.Model):
 
     def __str__(self):
         return f'{self.cuerpo} de {self.partida}'
+
+    def ciclo(self):
+        """Su día y su noche (ver `motor.planeta.Ciclo`), o `None` si su cuerpo no tiene."""
+        return planeta.ciclo(self.semilla, self.cuerpo)
 
     def save(self, *args, **kwargs):
         if self.semilla is None:

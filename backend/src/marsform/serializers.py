@@ -414,6 +414,7 @@ def serialize_planet(world):
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
     `por_hora` es el neto; `resta`, solo en el que ahora pierde algo, dice qué y cuánto.
     `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
+    `turno` es `None` en los cuerpos sin noche; si no, dice si es `de_noche` y cuándo cambia.
     `obra`, en cada parámetro y solo en Marte, es la obra de planeta que lo sube, con el precio de la
     siguiente compra.
     `historia` son los fragmentos de los umbrales cruzados y de los hitos alcanzados: los demás no
@@ -425,6 +426,8 @@ def serialize_planet(world):
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
         verdes=world.partida.verdes(), semilla=world.semilla)
     storm = planeta.tormenta_en(world.semilla, now, world.cuerpo)
+    cycle = world.ciclo()
+    change = cycle and cycle.cambio(now)
     reached = planeta.cruzados(world)
     pending = {
         umbral['key']: umbral['name']
@@ -480,6 +483,12 @@ def serialize_planet(world):
         'tormenta': None if storm is None else {
             'hasta': storm[1].isoformat(),
             'segundos': math.ceil((storm[1] - now).total_seconds()),
+        },
+        # El día y la noche: cuándo llega el próximo amanecer o anochecer.
+        'turno': None if cycle is None else {
+            'de_noche': cycle.es_de_noche(now),
+            'hasta': change.isoformat(),
+            'segundos': math.ceil((change - now).total_seconds()),
         },
         'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
         'metas': [
@@ -550,7 +559,7 @@ def serialize_reserves(world):
     ceiling, per_hour = reservas.situacion(
         Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes(), cuerpo=world.cuerpo)
+        verdes=world.partida.verdes(), cuerpo=world.cuerpo, ciclo=world.ciclo())
     return [
         {
             'key': clase['key'],
@@ -728,7 +737,9 @@ def serialize_player(player, parcels=None, soldiers=None):
         # que decide si se puede construir y no tiene por qué calcularla el cliente.
         'production': serialize_rates(rates['production']),
         'consumption': serialize_rates(rates['consumption']),
-        'headroom': serialize_rates(player.headroom(parcels)),
+        # El margen **de día**, que es con el que se construye: la web decide con él qué se puede
+        # levantar. Lo que pasa en este turno está en `production` y `consumption`.
+        'headroom': serialize_rates(player.headroom(parcels, de_dia=True)),
         # Monedas sin recolectar, sumando los silos de los bancos.
         'pending': str(pending.quantize(Decimal('0.01'))),
         # **Las cuadrillas.** Cuántas obras puede llevar a la vez y cuántas lleva. Es una cifra de
@@ -777,7 +788,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         frentes=reparto.frentes(operation.batch for operation in operations_open),
         colonos=player.colonos,
         monedas=player.money,
-        margen=player.headroom(parcels),
+        margen=player.headroom(parcels, de_dia=True),
         existencias={clase: getattr(world, clase) for clase in reservas.CLASES},
         semilla=player.map_seed,
         cuerpo=player.cuerpo_actual,
