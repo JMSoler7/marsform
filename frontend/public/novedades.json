@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Marte plegado en una fila mientras nada sube",
+    "texto": "Mientras Marte no cambia, su panel ocupa una sola fila; tócala para ver las cuatro barras, que aparecen solas en cuanto algo empieza a subir.",
+    "pr": 343,
+    "issue": 341
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Un solo ☰ junto a ▦ para abrir la consola",
     "texto": "El catálogo, el Parque y la Ayuda se abren ahora con un botón ☰ abajo a la derecha, junto al mapa del sector.",
     "pr": 342,
