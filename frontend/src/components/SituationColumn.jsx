@@ -98,6 +98,7 @@ function Handle({ open, full, onToggle }) {
  */
 export default function SituationColumn({
   player, narrow = false, open = false, onToggle, onShowSources, onGo, onCatalogue, mapSlot,
+  busy, onPlanetWork,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
@@ -121,7 +122,13 @@ export default function SituationColumn({
   // Marte primero: terraformar es el objetivo (diseño §3).
   const body = (
     <>
-      <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
+      <PlanetPanel
+        planet={player?.planeta}
+        player={player}
+        busy={busy}
+        onShowSources={onShowSources}
+        onPlanetWork={onPlanetWork}
+      />
       <div className="situation-stock">
         <Reserves reserves={reserves} />
         <PopulationPanel

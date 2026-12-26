@@ -14,7 +14,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, faena, niebla, obra, planeta, planos, poblacion, reparto, reservas,
+    ahora, construccion, expedicion, faena, niebla, obra, obras_de_planeta, planeta, planos, poblacion, reparto, reservas,
     terraformacion, toma)
 
 
@@ -414,6 +414,8 @@ def serialize_planet(world):
     llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
     `por_hora` es el neto; `resta`, solo en el que ahora pierde algo, dice qué y cuánto.
     `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
+    `obra`, en cada parámetro y solo en Marte, es la obra de planeta que lo sube, con el precio de la
+    siguiente compra.
     `historia` son los fragmentos de los umbrales cruzados y de los hitos alcanzados: los demás no
     salen del servidor.
     """
@@ -458,6 +460,12 @@ def serialize_planet(world):
                     'name': planeta.reglas(world)['perdidas'][parametro['key']]['name'],
                     'por_hora': str(losses[parametro['key']].quantize(Decimal('0.0001'))),
                 }} if parametro['key'] in losses else {}),
+                **({'obra': {
+                    'name': obras_de_planeta.OBRAS[parametro['key']]['name'],
+                    'precio': str(obras_de_planeta.precio(
+                        parametro['key'], world.obras.get(parametro['key'], 0))),
+                    'sube': str(obras_de_planeta.OBRAS[parametro['key']]['sube']),
+                }} if world.cuerpo == planeta.MARTE else {}),
             }
             for parametro in planeta.reglas(world)['parametros']
         ],

@@ -201,6 +201,10 @@ class Command(BaseCommand):
                 ('colonos al final', 'colonos_al_final')):
             self._fila(nombre, resumen['poblacion'][clave], resumen['partidas'])
 
+        self._cabecera('obras de planeta')
+        for nombre, clave in (('compradas', 'compradas'), ('monedas gastadas', 'monedas')):
+            self._fila(nombre, resumen['obras_de_planeta'][clave], resumen['partidas'])
+
         self._cabecera('reconocer')
         for nombre, clave in (
                 ('salidas', 'salidas'), ('horas de explorador', 'horas'),

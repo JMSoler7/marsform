@@ -761,6 +761,19 @@ button:disabled {
 
 .hud-planet-detail button:hover { background: rgba(230, 201, 164, 0.22); }
 
+.hud-planet-detail button.hud-planet-work {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.hud-planet-detail button.hud-planet-work:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .hud-people {
   display: grid;
   grid-template-columns: auto auto;
