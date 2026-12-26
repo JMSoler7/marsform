@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Explorar y conquistar en paralelo: el explorador no ocupa ninguna máquina",
+    "texto": "Ya puedes explorar y conquistar a la vez: el explorador es una sonda de la colonia y no te quita ninguna máquina (dos a la vez).",
+    "pr": 312,
+    "issue": 310
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Mapa: el banco lleno enseña una moneda, sin la cifra",
     "texto": "Los bancos y el Núcleo llenos ya no enseñan un número, solo una moneda; el Recolector sigue mostrando cuánto vas a cobrar.",
     "pr": 311,
