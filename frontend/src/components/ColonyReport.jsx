@@ -4,6 +4,7 @@ import { useEscape } from '../hooks/useEscape'
 import { formatLeft } from '../game/clock'
 import { formatAmount, resourceMeta } from '../game/resources'
 import { formatPlanet } from '../game/terraform'
+import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import { BriefEntry } from './News'
 
@@ -71,8 +72,9 @@ export function useColonyReport(seconds) {
  * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`). Si no
  * hay nada de la colonia, las novedades salen desplegadas: no hay otra cosa que mirar.
  *
- * Cada obra, celda y vuelta de explorador es un botón: cierra la ventana, que queda leída, y lleva
- * allí (`onGo`).
+ * Las obras van en una ficha por edificio y las celdas en una sola. Cada ficha y cada vuelta de
+ * explorador es un botón: cierra la ventana, que queda leída, y lleva allí (`onGo`); una ficha de
+ * varias lleva a la primera.
  */
 export default function ColonyReport({ report, scouts = [], news = [], more = 0, onClose, onGo }) {
   if (!report && scouts.length === 0 && news.length === 0) return null
@@ -84,15 +86,25 @@ export default function ColonyReport({ report, scouts = [], news = [], more = 0,
   )
 }
 
-function Section({ title, lines = [], children }) {
-  if (lines.length === 0 && !children) return null
+function Section({ title, lines }) {
+  if (lines.length === 0) return null
   return (
     <li>
       <span className="stencil">{title}</span>
       {lines.map((line) => <p key={line} className="note">{line}</p>)}
-      {children}
     </li>
   )
+}
+
+/** Las obras del parte juntas por edificio, en el orden en que sale cada uno. */
+function byBuilding(works) {
+  const groups = new Map()
+  for (const work of works) {
+    const group = groups.get(work.nombre)
+    if (group) group.push(work)
+    else groups.set(work.nombre, [work])
+  }
+  return [...groups.values()]
 }
 
 function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
@@ -117,22 +129,21 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
     onClose()
     onGo?.(target)
   }
-  /** Los botones de las celdas y las obras, en fila. `name` es lo que se lee si no basta con verlo. */
-  const places = (list, label, name) => list.length > 0 && (
-    <div className="parte-celdas">
-      {list.map((one) => (
-        <button
-          key={`${one.x},${one.y},${one.nivel ?? ''}`}
-          type="button"
-          className="franja-item parte-ir"
-          aria-label={name?.(one)}
-          onClick={() => go({ x: one.x, y: one.y })}
-        >
-          {label(one)} ›
-        </button>
-      ))}
-    </div>
+  /** La ficha de un grupo de obras o de celdas. `name` es lo que se lee sin ver el dibujo. */
+  const chip = (key, [first], name, icon, text) => (
+    <button
+      key={key}
+      type="button"
+      className="franja-item parte-ir"
+      aria-label={name}
+      onClick={() => go({ x: first.x, y: first.y })}
+    >
+      {icon}
+      <span>{text} ›</span>
+    </button>
   )
+  const works = report ? byBuilding(report.obras) : []
+  const cells = report?.celdas ?? []
 
   return (
     <div className="notice-scrim" role="presentation">
@@ -161,16 +172,28 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
               <p className="note">{story.texto}</p>
             </li>
           ))}
-          <Section title="Obras terminadas">
-            {places(report.obras, (work) => `${work.nombre} (${work.x}, ${work.y}), nivel ${work.nivel}`)}
-          </Section>
-          <Section title="Celdas">
-            {report.celdas.length > 0 && places(
-              report.celdas,
-              () => <Glyph name="flag" size={18} />,
-              (cell) => `Ir a la celda (${cell.x}, ${cell.y})`,
-            )}
-          </Section>
+          {(works.length > 0 || cells.length > 0) && (
+            <li className="parte-celdas">
+              {works.map((group) => {
+                const [{ nombre, plano, nivel }] = group
+                const alone = group.length === 1
+                return chip(
+                  nombre,
+                  group,
+                  alone ? `${nombre}, nivel ${nivel}` : `${group.length} obras de ${nombre}`,
+                  <BuildingArt kind={plano} size={40} level={nivel} />,
+                  alone ? `${nombre} ${nivel}` : `${nombre} ×${group.length}`,
+                )
+              })}
+              {cells.length > 0 && chip(
+                'celdas',
+                cells,
+                cells.length === 1 ? '1 celda nueva' : `${cells.length} celdas nuevas`,
+                <Glyph name="flag" size={18} />,
+                `+${cells.length}`,
+              )}
+            </li>
+          )}
           <Section
             title="Reservas"
             lines={report.reservas.map(
