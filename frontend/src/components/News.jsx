@@ -9,7 +9,7 @@ import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/new
 const NewsContext = createContext({
   reread: null, checked: true, fresh: [], more: 0, markFresh: () => {},
 })
-// Si la ventana está abierta o puede abrirse enseguida. Ver `useNewsBusy`.
+// Si la ventana de releerlas está abierta o aún no se sabe qué hay. Ver `useNewsBusy`.
 const NewsBusyContext = createContext(false)
 
 /** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
@@ -30,9 +30,9 @@ function formatDate(fecha) {
 /**
  * Las novedades del juego.
  *
- * Las que no se han visto salen al volver, plegadas, en la misma ventana que el parte de la colonia
- * (ver `ColonyReport`); aquí solo se llevan y se marcan como vistas. La Ayuda abre su propia
- * ventana para releerlas todas.
+ * Las que no se han visto van plegadas en la ventana del parte de la colonia, cuando sale (ver
+ * `ColonyReport`): solas no abren ninguna. Aquí solo se llevan y se marcan como vistas. La Ayuda
+ * abre su propia ventana para releerlas todas.
  *
  * Vive por encima de las rutas y no dentro de una pantalla: el juego cambia con la pestaña abierta,
  * así que vuelve a mirar cada poco y, si arriba hay otra entrada que al cargar, recarga la página (la
@@ -127,7 +127,7 @@ export function NewsProvider({ children }) {
 
   return (
     <NewsContext.Provider value={value}>
-      <NewsBusyContext.Provider value={!checked || open || fresh.length > 0}>
+      <NewsBusyContext.Provider value={!checked || open}>
         {children}
       </NewsBusyContext.Provider>
       {open && <NewsNotice entries={news} onClose={close} />}
@@ -145,7 +145,7 @@ export function useNews() {
   return useContext(NewsContext)
 }
 
-/** Si hay que esperar para abrir otra ventana: hay una de novedades abierta o por salir. */
+/** Si hay que esperar para abrir otra ventana: la de novedades abierta, o aún sin mirar si hay. */
 export function useNewsBusy() {
   return useContext(NewsBusyContext)
 }

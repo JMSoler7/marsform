@@ -67,17 +67,16 @@ export function useColonyReport(seconds) {
 
 /**
  * **La ventana de vuelta, una sola**: el parte de la colonia arriba y, debajo y plegadas, las
- * novedades del juego. Recibe todo por props para que `mapcheck` la monte sin servidor.
+ * novedades del juego. Las novedades solas no la abren. Recibe todo por props para que `mapcheck` la monte sin servidor.
  *
- * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`). Si no
- * hay nada de la colonia, las novedades salen desplegadas: no hay otra cosa que mirar.
+ * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`).
  *
  * Las obras van en una ficha por edificio y las celdas en una sola. Cada ficha y cada vuelta de
  * explorador es un botón: cierra la ventana, que queda leída, y lleva allí (`onGo`); una ficha de
  * varias lleva a la primera.
  */
 export default function ColonyReport({ report, scouts = [], news = [], more = 0, onClose, onGo }) {
-  if (!report && scouts.length === 0 && news.length === 0) return null
+  if (!report && scouts.length === 0) return null
   return (
     <ReturnCard
       report={report} scouts={scouts} news={news} more={more}
@@ -112,19 +111,7 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
   useEscape(onClose)
   useEffect(() => { button.current.focus() }, [])
 
-  const colony = !!report || scouts.length > 0
   const title = report ? 'Parte de la colonia' : 'Mientras no estabas'
-  const entries = (
-    <ul className="well news-list">
-      {news.map((entry) => <BriefEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />)}
-      {more > 0 && (
-        <li className="note">
-          {more === 1 ? 'Y 1 cambio más, en la Ayuda.' : `Y ${more} cambios más, en la Ayuda.`}
-        </li>
-      )}
-    </ul>
-  )
-
   const go = (target) => {
     onClose()
     onGo?.(target)
@@ -153,7 +140,7 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
         </span>
         <h2 className="news-title">{title}</h2>
 
-        {colony && <ul className="well news-list">
+        <ul className="well news-list">
           {scouts.map((one) => (
             <li key={one.id}>
               <span className="stencil">Explorador de vuelta</span>
@@ -205,14 +192,23 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
               (one) => `+${formatPlanet(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
           />
           </>}
-        </ul>}
+        </ul>
 
-        {news.length > 0 && (colony ? (
+        {news.length > 0 && (
           <details className="news-fold">
             <summary>Novedades del juego · {news.length + more}</summary>
-            {entries}
+            <ul className="well news-list">
+              {news.map((entry) => (
+                <BriefEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+              ))}
+              {more > 0 && (
+                <li className="note">
+                  {more === 1 ? 'Y 1 cambio más, en la Ayuda.' : `Y ${more} cambios más, en la Ayuda.`}
+                </li>
+              )}
+            </ul>
           </details>
-        ) : entries)}
+        )}
 
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>
           Entendido

@@ -1410,7 +1410,8 @@ function Harness() {
   )
 }
 
-// `?novedades` añade novedades sin ver a la ventana de vuelta.
+// `?novedades` añade novedades sin ver, plegadas, a la ventana de vuelta: con `?parte`, porque solas
+// no la abren.
 const NEWS = [
   { fecha: '2026-12-26', titulo: 'a', texto: 'Todo lo que se construye está ahora en una sola pestaña, ordenado por familias.' },
   { fecha: '2026-12-25', titulo: 'b', texto: 'Desde el Puerto ya puedes mandar la primera expedición a Ceniza.' },

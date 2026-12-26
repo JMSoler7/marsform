@@ -264,12 +264,13 @@ export default function GamePage() {
   const scouts = (player?.niebla?.vueltas ?? []).filter((one) => !seenScouts.has(one.id))
 
   /*
-   * **La ventana de vuelta.** Espera a tener el parte y las novedades, para salir una sola vez y
-   * entera, y al anuncio de chasis: una ventana cada vez.
+   * **La ventana de vuelta.** Solo sale si hay parte de la colonia o exploradores de vuelta: las
+   * novedades van dentro, pero solas no la abren. Espera a tener el parte y las novedades, para salir
+   * una sola vez y entera, y al anuncio de chasis: una ventana cada vez.
    */
   const returnReady = !discovery && colonyReport.loaded && news.checked
   const returnOpen = returnReady
-    && !!(colonyReport.report || scouts.length > 0 || news.fresh.length > 0)
+    && !!(colonyReport.report || scouts.length > 0)
   const closeReturn = () => {
     if (colonyReport.report) colonyReport.close()
     if (news.fresh.length > 0) news.markFresh()
@@ -1051,7 +1052,7 @@ export default function GamePage() {
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
 
-      {/* Al volver: el parte de la colonia y las novedades del juego. */}
+      {/* Al volver: el parte de la colonia y, plegadas, las novedades del juego. */}
       {returnOpen && (
         <ColonyReport
           report={colonyReport.report}
