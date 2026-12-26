@@ -52,6 +52,8 @@ export default function SidePanel({
   armed,
   // La ficha que hay que dejar a la vista y señalada. Ver `usePointedCard`.
   pointed,
+  // La ficha que el tutorial está pidiendo, para abrir su familia.
+  coached,
 }) {
   const narrow = useNarrow()
   // En estrecho, el parque y la ayuda abiertos. Cerrada, la consola es siempre el mismo botón.
@@ -131,6 +133,9 @@ export default function SidePanel({
             busy={busy}
             armed={armed}
             pointed={pointed}
+            coached={coached}
+            collapsed={collapsed}
+            loaded={!!player}
             crewsFree={crewsFree}
             onBuild={onBuild}
             onArm={onArm}

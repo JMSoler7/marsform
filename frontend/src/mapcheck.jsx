@@ -10,6 +10,7 @@
  *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
  *   ?mano=k   una ficha cogida: el modo de plantar a clics, con su marca en el catálogo
+ *   ?avanzada el catálogo entero, con las fábricas y lo que piden los hitos
  *   ?fresh    una colonia recién aterrizada, con una sola parcela
  *   ?big      una colonia grande: el caso malo de rendimiento, con cientos de celdas libres
  *             a la vista alrededor de un recinto ancho
@@ -862,6 +863,17 @@ const BLUEPRINTS = [
   { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Tubos de algas en agua templada. Sube el oxígeno del planeta.', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
+// `?avanzada`: todo lo que el servidor puede llegar a ofrecer, el caso más largo del catálogo.
+if (params.has('avanzada')) BLUEPRINTS.push(
+  { key: 'refrigerante', name: 'Planta de refrigerante', familia: 'maquinas', produces: 'coolant', description: '', build_cost: { money: '350' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 60 },
+  { key: 'explosivos', name: 'Fábrica de explosivos', familia: 'maquinas', produces: 'blast', description: '', build_cost: { money: '500' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 75 },
+  { key: 'opticas', name: 'Taller óptico', familia: 'maquinas', produces: 'optics', description: '', build_cost: { money: '650' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 90 },
+  { key: 'hidraulica', name: 'Planta hidráulica', familia: 'maquinas', produces: 'fluid', description: '', build_cost: { money: '800' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 105 },
+  { key: 'remaches', name: 'Forja de remaches', familia: 'maquinas', produces: 'rivets', description: '', build_cost: { money: '950' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 120 },
+  { key: 'huerto_exterior', name: 'Huerto al aire libre', familia: 'poblacion', kind: 'support', produces: null, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'aire_respirable', description: '', build_cost: { money: '1500' }, build_seconds: 180 },
+  { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: '', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
+)
+
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
 const BRIEFING = (() => {
   return {
@@ -1303,6 +1315,7 @@ function Harness() {
           section={section}
           onSection={(next) => { point(); setSection(next) }}
           pointed={pointed}
+          coached={lesson?.key?.match(/^build:([^:]+):/)?.[1]}
           error={null}
           player={shown}
           config={CONFIG}

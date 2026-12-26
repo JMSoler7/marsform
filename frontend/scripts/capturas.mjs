@@ -58,6 +58,8 @@ const PAGINAS = [
   { nombre: 'colonia-plantas', url: 'mapcheck.html?still&sinplazas&plantas&situacion&dock=closed&sel=no', lista: marcada },
   // Sin perforadora ni vivienda: ni fila de reservas, ni plazas, ni nave.
   { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
+  // «Construir» con todo el catálogo: ninguna pestaña puede necesitar scroll.
+  { nombre: 'construir', url: 'mapcheck.html?still&avanzada&plantas&sel=no', lista: marcada, sinScroll: true },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.
@@ -136,8 +138,25 @@ async function capturar(navegador, base, pagina, tamano) {
     }
 
     // Aunque haya fallado, la captura se guarda: es la mejor pista de qué ha pasado.
+    // La página tal como se abre, antes de tocar nada.
     const fichero = `${pagina.nombre}-${tamano.nombre}.png`
     await page.screenshot({ path: join(SALIDA, fichero), fullPage: true })
+
+    // Cada pestaña de familia, una captura; y si alguna necesita scroll, es un error.
+    if (pagina.sinScroll) {
+      const pestanas = await page.locator('.family-tab').all()
+      for (const pestana of pestanas.length > 0 ? pestanas : [null]) {
+        const familia = await pestana?.getAttribute('data-familia')
+        await pestana?.click()
+        const sobra = await page.locator('.console-body').evaluate((e) => e.scrollHeight - e.clientHeight)
+        console.log(`  ${tamano.nombre} ${familia ?? 'lista'}: sobran ${sobra} px`)
+        if (sobra > 0) errores.push(`scroll: ${familia ?? 'lista'} · ${sobra} px`)
+        if (familia) {
+          await page.screenshot({ path: join(SALIDA, `${pagina.nombre}-${familia}-${tamano.nombre}.png`) })
+        }
+      }
+    }
+
     return {
       pagina: pagina.nombre,
       tamano: tamano.nombre,

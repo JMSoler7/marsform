@@ -51,6 +51,22 @@ export function byReadiness(blueprints, colony) {
 }
 
 
+/** Si en un grupo de `byFamily` hay algo que levantar ahora. */
+export function hasBuildable(group, colony) {
+  return !!group && group.cards.some((blueprint) => buildState(blueprint, colony).can)
+}
+
+/**
+ * La familia en la que se abre «Construir»: la primera con algo que levantar; si no hay ninguna, la
+ * primera que no esté entera tras un umbral.
+ */
+export function defaultFamily(groups, colony) {
+  const unsealed = (group) => group.cards.some((blueprint) => !buildState(blueprint, colony).sealed)
+  const group = groups.find((one) => hasBuildable(one, colony))
+    ?? groups.find(unsealed) ?? groups[0]
+  return group?.familia ?? null
+}
+
 /** El catálogo agrupado por familia, sin las familias vacías. */
 export function byFamily(blueprints, colony) {
   return FAMILY_ORDER

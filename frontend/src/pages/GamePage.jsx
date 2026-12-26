@@ -1176,6 +1176,7 @@ export default function GamePage() {
           // Elegir pestaña a mano deja de señalar.
           onSection={(next) => { point(); setSection(next) }}
           pointed={pointed}
+          coached={step?.key?.match(/^build:([^:]+):/)?.[1]}
           error={error}
           player={player}
           config={config}
