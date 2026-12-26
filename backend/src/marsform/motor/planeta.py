@@ -1,4 +1,4 @@
-"""El planeta: sus cuatro parámetros, lo que los sube y los umbrales que se cruzan.
+"""El planeta: sus cuatro parámetros, lo que los sube y los baja, y los umbrales que se cruzan.
 
 Las cifras (provisionales) están en `catalogo/planeta.json`, que es una lista de cuerpos: cada uno
 con su radio, sus valores de salida, su tope de etapa y sus umbrales. Están Marte, donde empieza
@@ -21,6 +21,15 @@ hasta qué etapa deja llegar a las celdas (`tope_de_etapa`) y traer un `efecto`;
 El que lleva `sale_de_la_muralla` es el gran hito (`docs/diseno.md` §3): con él cruzado las personas
 pueden salir. De momento solo se avisa.
 
+### Las pérdidas y su suelo
+
+Un cuerpo puede traer `perdidas`, por parámetro: lo que se pierde `por_hora`, el nombre con el que
+se cuenta, su `suelo` y, si solo pasa con frío, `bajo_temperatura` (actúa mientras la temperatura
+está por debajo). Una pérdida nunca baja un valor de su suelo, que es el mayor entre el `suelo` del
+catálogo y el mínimo de cada umbral cruzado: lo ya conseguido no se pierde (decisión #164). Como un
+umbral puede pedir dos parámetros, el suelo de uno sube en el momento en que llega el otro. La
+temperatura no tiene pérdidas: de ella depende el frío.
+
 ### Las tormentas de polvo
 
 Un cuerpo con `tormentas` tiene una en cada ventana de `cada_horas`, de `duran_horas`, y mientras
@@ -31,7 +40,7 @@ semilla del planeta y del número de ventana (ver `tormentas`).
 
 import json
 from datetime import datetime, timedelta, timezone
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple
@@ -83,6 +92,17 @@ def leer(ruta=FICHERO):
             tormenta['temperatura'] = Decimal(tormenta['temperatura'])
             if not 0 <= tormenta['temperatura'] <= 1:
                 raise ValueError(f'{donde}: en «tormentas», «temperatura» va de 0 a 1')
+        datos.setdefault('perdidas', {})
+        for clave, perdida in datos['perdidas'].items():
+            if clave not in PARAMETROS or clave == 'temperatura':
+                raise ValueError(f'{donde}: en «perdidas» no puede estar «{clave}»')
+            for campo in ('por_hora', 'suelo', 'bajo_temperatura'):
+                if campo in perdida:
+                    perdida[campo] = Decimal(perdida[campo])
+            if not (perdida.get('name') and 'suelo' in perdida and perdida.get('por_hora', 0) > 0):
+                raise ValueError(
+                    f'{donde}: cada una de las «perdidas» pide «name», «suelo» y un «por_hora» '
+                    'mayor que cero')
         for umbral in datos['umbrales']:
             umbral['minimos'] = {
                 clave: Decimal(minimo) for clave, minimo in umbral['minimos'].items()}
@@ -203,11 +223,59 @@ def _frenada(cuerpo, key, cantidad):
     return cantidad * CUERPOS[cuerpo]['tormentas']['temperatura']
 
 
+def _netos(cuerpo, valores, ganancias, escala=1):
+    """Lo que se mueve cada parámetro por hora: lo ganado menos las pérdidas que actúan.
+
+    `valores` van multiplicados por `escala`, y los suelos salen igual. Devuelve
+    `(netos, suelos)`; `suelos`, solo de las pérdidas que actúan y no dejan bajar de él.
+    """
+    datos = CUERPOS[cuerpo]
+    netos = dict(ganancias)
+    suelos = {}
+    conseguidos = [
+        umbral['minimos'] for umbral in datos['umbrales']
+        if all(valores[key] >= minimo * escala for key, minimo in umbral['minimos'].items())
+    ]
+    for key, perdida in datos['perdidas'].items():
+        limite = perdida.get('bajo_temperatura')
+        if limite is not None:
+            frio = limite * escala - valores['temperatura']
+            # Justo en el límite solo hace frío si la temperatura va a menos.
+            if frio < 0 or (frio == 0 and ganancias['temperatura'] >= 0):
+                continue
+        suelo = escala * max(
+            [perdida['suelo']] + [minimos[key] for minimos in conseguidos if key in minimos])
+        # Por debajo del suelo no hay nada que perder; en él, como mucho se queda donde está.
+        if valores[key] < suelo:
+            suelos[key] = suelo
+            continue
+        neto = ganancias[key] - perdida['por_hora']
+        if valores[key] == suelo and neto < 0:
+            neto = min(ganancias[key], ZERO)
+        netos[key] = neto
+        suelos[key] = suelo
+    return netos, suelos
+
+
+def _niveles(cuerpo, key, suelos, escala):
+    """Los valores de `key` en los que puede cambiar lo que se mueve algún parámetro."""
+    datos = CUERPOS[cuerpo]
+    niveles = [
+        umbral['minimos'][key] * escala for umbral in datos['umbrales'] if key in umbral['minimos']]
+    if key == 'temperatura':
+        niveles += [
+            perdida['bajo_temperatura'] * escala for perdida in datos['perdidas'].values()
+            if 'bajo_temperatura' in perdida]
+    if key in suelos:
+        niveles.append(suelos[key])
+    return niveles
+
+
 def avanzar(estado, aportes, now, *, semilla=None):
-    """Sumar al estado lo aportado desde `estado.avanzado_en` hasta `now`.
+    """Poner al estado lo aportado y lo perdido desde `estado.avanzado_en` hasta `now`.
 
     Cada aporte se parte en los bordes de las tormentas de `semilla` (ver `tormentas`); sin ella,
-    no hay ninguna.
+    no hay ninguna. Las pérdidas del cuerpo cuentan aunque no haya aportes (ver `_netos`).
 
     Cambia el estado en memoria y devuelve los umbrales cruzados.
     """
@@ -215,9 +283,9 @@ def avanzar(estado, aportes, now, *, semilla=None):
     if now <= inicio:
         return cruzados(estado)
 
-    # Se acumula en (unidades por hora × microsegundos), que es exacto, y se divide una sola vez.
-    sumas = {}
     encima = tormentas(semilla, inicio, now, estado.cuerpo)
+    vivos = []
+    cortes = {inicio, now}
     for aporte in aportes:
         if aporte.silenciado:
             continue
@@ -225,31 +293,61 @@ def avanzar(estado, aportes, now, *, semilla=None):
         hasta = min(now, aporte.hasta or now)
         if hasta <= desde:
             continue
-        tramo = (hasta - desde) // timedelta(microseconds=1)
-        en_tormenta = sum(
-            max(timedelta(), min(hasta, acaba) - max(desde, empieza))
-            // timedelta(microseconds=1)
-            for empieza, acaba in encima)
-        for key, cantidad in aporte.por_hora.items():
-            cantidad = Decimal(cantidad)
-            suma = cantidad * tramo
-            if en_tormenta:
-                suma -= (cantidad - _frenada(estado.cuerpo, key, cantidad)) * en_tormenta
-            sumas[key] = sumas.get(key, ZERO) + suma
+        vivos.append((desde, hasta, aporte.por_hora))
+        cortes |= {desde, hasta}
+    for empieza, acaba in encima:
+        cortes |= {borde for borde in (empieza, acaba) if inicio < borde < now}
+    cortes = sorted(cortes)
 
-    for key, suma in sumas.items():
-        valor = getattr(estado, key) + suma / MICROSEGUNDOS_POR_HORA
-        setattr(estado, key, valor.quantize(PASO, rounding=ROUND_HALF_UP))
+    # Se cuenta en (unidades × microsegundos por hora), que es exacto, y se divide una sola vez.
+    escala = MICROSEGUNDOS_POR_HORA
+    valores = {key: getattr(estado, key) * escala for key in PARAMETROS}
+    antes = dict(valores)
+    for a, b in zip(cortes, cortes[1:]):
+        en_tormenta = any(empieza <= a < acaba for empieza, acaba in encima)
+        ganancias = dict.fromkeys(PARAMETROS, ZERO)
+        for desde, hasta, por_hora in vivos:
+            if desde <= a and b <= hasta:
+                for key, cantidad in por_hora.items():
+                    cantidad = Decimal(cantidad)
+                    if en_tormenta:
+                        cantidad = _frenada(estado.cuerpo, key, cantidad)
+                    ganancias[key] += cantidad
+        quedan = (b - a) // timedelta(microseconds=1)
+        while quedan:
+            netos, suelos = _netos(estado.cuerpo, valores, ganancias, escala)
+            # Hasta el primer nivel que se alcance: ahí se vuelve a mirar.
+            paso = quedan
+            for key, neto in netos.items():
+                if not neto:
+                    continue
+                for nivel in _niveles(estado.cuerpo, key, suelos, escala):
+                    falta = nivel - valores[key]
+                    if falta * neto > 0:
+                        paso = min(paso, int((falta / neto).to_integral_value(ROUND_CEILING)))
+            for key, neto in netos.items():
+                valor = valores[key] + neto * paso
+                if key in suelos and valor < suelos[key] < valores[key]:
+                    valor = suelos[key]
+                valores[key] = valor
+            quedan -= paso
+
+    for key, valor in valores.items():
+        if valor != antes[key]:
+            setattr(estado, key, (valor / escala).quantize(PASO, rounding=ROUND_HALF_UP))
     estado.avanzado_en = now
     return cruzados(estado)
 
 
-def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset(), semilla=None,
-          cuerpo=MARTE):
-    """Lo que sube cada parámetro **por hora** en este momento, con las mismas reglas que `aportes`.
+def balance(estado, parcelas, now, *, origin_power, origin_parts, verdes=frozenset(),
+            semilla=None):
+    """Lo que se mueve cada parámetro de `estado` **por hora** en este momento, como
+    `(netos, restas)`.
 
-    Salen todos los parámetros, también los que no tienen ninguna fuente. Si en `now` hay una
-    tormenta de `semilla` sobre `cuerpo`, sale la cifra frenada.
+    `netos` es lo que suben los edificios, con las mismas reglas que `aportes`, menos las pérdidas;
+    salen todos los parámetros. `restas` es lo que las pérdidas quitan de verdad, solo de los que
+    pierden algo: en el suelo, como mucho lo que suban los edificios. Si en `now` hay una tormenta
+    de `semilla`, lo que sube sale frenado.
     """
     total = dict.fromkeys(PARAMETROS, ZERO)
     for aporte in aportes(
@@ -259,9 +357,16 @@ def ritmo(parcelas, now, *, origin_power, origin_parts, verdes=frozenset(), semi
             continue
         for key, cantidad in aporte.por_hora.items():
             total[key] += cantidad
-    if tormenta_en(semilla, now, cuerpo):
-        total = {key: _frenada(cuerpo, key, cantidad) for key, cantidad in total.items()}
-    return total
+    if tormenta_en(semilla, now, estado.cuerpo):
+        total = {key: _frenada(estado.cuerpo, key, cantidad) for key, cantidad in total.items()}
+    valores = {key: getattr(estado, key) for key in PARAMETROS}
+    netos = _netos(estado.cuerpo, valores, total)[0]
+    return netos, {key: total[key] - netos[key] for key in PARAMETROS if total[key] > netos[key]}
+
+
+def ritmo(estado, parcelas, now, **datos):
+    """Los netos de `balance`."""
+    return balance(estado, parcelas, now, **datos)[0]
 
 
 def aportes(parcelas, desde, now, *, origin_power, origin_parts, verdes=frozenset()):
