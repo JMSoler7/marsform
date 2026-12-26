@@ -67,7 +67,7 @@ const PAGINAS = [
   // escriben otra cosa, se agota la espera y sale como error.
   {
     nombre: 'probe',
-    url: 'probe.html?on=still%26apertura%26plazas%26sel=2,1&click=.brigade-word.btn-go',
+    url: 'probe.html?on=still%26apertura%26plazas%26sel=2,1&click=.brigade-head%20.btn-go',
     lista: () => document.getElementById('out').textContent.includes('pidió:'),
   },
   {

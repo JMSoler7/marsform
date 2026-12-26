@@ -38,14 +38,9 @@ export default function Yacimiento({ cell, config, seed, compact = false }) {
   }
 
   return (
-    <div className="card-head">
-      <div className="card-frame">
-        <canvas ref={canvasRef} style={{ width: LADO, height: LADO }} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <p className="card-title">Yacimiento de {nombre.toLowerCase()}</p>
-        <p className="card-sub">Bajo esta parcela. Se extrae con una perforadora.</p>
-      </div>
+    <div className="yacimiento">
+      <canvas ref={canvasRef} style={{ width: 28, height: 28 }} />
+      <span>{nombre}</span>
     </div>
   )
 }
