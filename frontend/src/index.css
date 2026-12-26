@@ -234,8 +234,9 @@ button:disabled {
   filter: saturate(0.4) brightness(0.75);
 }
 
-.map-btn-wide {
-  font-size: 11px;
+/* Con el dedo se acerca pellizcando. */
+@media (pointer: coarse) {
+  .map-btn-zoom { display: none; }
 }
 
 /* ── la carcasa: el mapa ocupa todo y el HUD va encima ────── */
@@ -855,24 +856,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   display: block;
 }
 
-/* Cuántas fichas se pueden levantar ahora. En el verde de `.build-card.is-ready`, y
-   fuera del flujo para que no le quite sitio al rótulo. */
-.console-tab-count {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-  border-radius: 8px;
-  background: var(--green-new);
-  color: var(--ink);
-  font-size: 10px;
-  line-height: 16px;
-  letter-spacing: 0;
-  text-align: center;
-}
-
 .console-error {
   flex-shrink: 0;
   margin: 0;
@@ -1413,27 +1396,22 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   cursor: pointer;
 }
 
-/* Cerrada, el dock es solo el botón de reabrir: a la derecha de los mandos del mapa. */
+/* Cerrada, el dock es solo el botón de reabrir, en la esquina de abajo. */
 .dock.is-sheet.is-collapsed { left: auto; bottom: 14px; z-index: auto; }
 .dock.is-sheet.is-collapsed .console { display: none; }
 
 .sheet-open {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 56px;
-  padding: 9px 3px 7px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   background: var(--hud-plate);
   color: var(--ink);
   border: 2px solid var(--hud-edge);
   border-radius: 5px;
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
 }
 
 /* Y el mapa, al volver, se asienta: viene de un poco más lejos. */
@@ -2231,8 +2209,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .franja-item:hover { border-color: var(--amber); }
 .franja-item.is-full b { color: var(--amber); }
 .franja-detail { color: var(--paper-dim); }
-/* Lo que ya está en marcha no es una orden: sin pozo y con el borde discontinuo. */
-.franja-item.is-running { background: transparent; border-style: dashed; color: var(--ink); }
+/* Lo que está en marcha: el icono de lo que es y el tiempo, con el borde en ámbar. */
+.franja-item.is-running { align-items: center; border-color: var(--amber); }
 .franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
 
 /* ── la entrada y el registro ─────────────────────────────────
@@ -2810,8 +2788,24 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   .res { gap: 5px; padding: 4px 6px 4px 4px; }
   .res-body .stencil { letter-spacing: 0.06em; }
 
-  /* La franja, sin el detalle que trae el parte: está en la ficha a la que lleva. */
-  .franja { max-width: calc(100% - 46px); margin: auto 46px 0 0; padding: 6px; }
+  /* Del nivel, solo el número. */
+  .hud-level { padding: 4px 5px; }
+  .hud-level-body { display: none; }
+
+  /* Con el catálogo cerrado, los mandos del mapa van encima de su botón, en la misma columna, y los
+     recursos y la franja se quedan con el ancho. */
+  .game-shell:has(.dock.is-sheet.is-collapsed) .hud-left { padding-right: 14px; }
+  .game-shell:has(.dock.is-sheet.is-collapsed) .map-controls { right: 11px; bottom: 68px; }
+
+  /* La franja, sin el detalle que trae el parte: está en la ficha a la que lleva. Deja libre la
+     esquina del botón del catálogo. */
+  .franja {
+    max-width: calc(100% - 44px);
+    margin: auto 44px 0 0;
+    gap: 4px;
+    padding: 5px;
+  }
+  .franja .franja-item { padding: 6px 7px; }
   .franja-detail { display: none; }
   /* Aquí no caben de lado: la bandeja de depuración sube por encima de la franja. */
   .game-shell:has(.franja) .hud-debug-tray { bottom: 240px; }

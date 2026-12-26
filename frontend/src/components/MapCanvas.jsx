@@ -1844,6 +1844,10 @@ export default function MapCanvas({
     c.goY = origin.y + 0.5
     c.vx = 0
     c.vy = 0
+    // Y el zoom, a su sitio. Sin ancla: la del último pellizco o rueda descentraría la llegada.
+    c.anchor = null
+    c.zoomTarget = 1
+    setZoomLabel(1)
   }
 
   return (
@@ -1921,9 +1925,10 @@ export default function MapCanvas({
         >
           ⌖
         </button>
+        {/* Con el dedo se acerca pellizcando: en táctil estos dos no salen. */}
         <button
           type="button"
-          className="map-btn"
+          className="map-btn map-btn-zoom"
           onClick={() => zoomBy(ZOOM_STEP)}
           disabled={zoomLabel >= MAX_ZOOM}
           title="Acercar (rueda del ratón)"
@@ -1932,20 +1937,12 @@ export default function MapCanvas({
         </button>
         <button
           type="button"
-          className="map-btn"
+          className="map-btn map-btn-zoom"
           onClick={() => zoomBy(1 / ZOOM_STEP)}
           disabled={zoomLabel <= MIN_ZOOM}
           title="Alejar (rueda del ratón)"
         >
           −
-        </button>
-        <button
-          type="button"
-          className="map-btn map-btn-wide"
-          onClick={() => { cam.current.zoomTarget = 1; setZoomLabel(1) }}
-          title="Restablecer el zoom al 100%"
-        >
-          {Math.round(zoomLabel * 100)}%
         </button>
       </div>
     </div>

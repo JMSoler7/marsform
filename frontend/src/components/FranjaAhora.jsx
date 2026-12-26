@@ -27,6 +27,11 @@ const SHORT_VERBS = {
 /** Lo que puede estar en marcha. */
 const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador' }
 
+/** El icono de lo que está en marcha. */
+const RUNNING_GLYPHS = {
+  obra: 'build', conquista: 'build', explorador: 'target', expedicion: 'nave',
+}
+
 /** Lo que está en marcha, en pocas palabras. */
 function runningText(one) {
   if (one.tipo === 'expedicion') return `expedición a ${one.nombre}`
@@ -36,9 +41,9 @@ function runningText(one) {
 /**
  * **La franja de abajo: qué se puede hacer ahora** (`docs/diseno.md` §9).
  *
- * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada es un verbo y
- * cuántas hay; al pulsarla lleva a donde se hace (`onGo`). Lo que está en marcha va detrás, como un
- * reloj y lo que le queda: lo primero que va a acabar, y la expedición en camino
+ * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada es un verbo,
+ * sin cifras; al pulsarla lleva a donde se hace (`onGo`). Lo que está en marcha va detrás, con su
+ * icono y lo que le queda: lo primero que va a acabar, y la expedición en camino
  * (`player.expedicion`), que sale siempre.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor. Va dentro de `.hud-left`,
@@ -70,7 +75,6 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
     <nav className={`plate franja${beside ? ' is-beside' : ''}`} aria-label="Qué puedes hacer ahora">
       {options.map((option) => {
         const [verb, detail] = textOf(option)
-        const count = option.tipo === 'almacen' ? option.reservas.length : option.cuantas
         return (
           <button
             key={option.tipo}
@@ -81,7 +85,6 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
             onClick={() => onGo?.(option)}
           >
             <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
-            <span>{count}</span>
           </button>
         )
       })}
@@ -94,7 +97,7 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
           aria-label={`En marcha: ${runningText(one)}, ${leftOf(one)}`}
           onClick={() => onGo?.(one)}
         >
-          <Glyph name="clock" size={13} />
+          <Glyph name={RUNNING_GLYPHS[one.tipo] ?? 'clock'} size={14} />
           <span>{leftOf(one)}</span>
         </button>
       ))}
