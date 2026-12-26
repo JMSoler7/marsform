@@ -102,6 +102,9 @@ export default function GamePage() {
   const [marks, setMarks] = useState([])
   // Si el sector entero está abierto. Ver `WorldMap`.
   const [world, setWorld] = useState(false)
+  // El mapa de calor: apagado por defecto. Se enciende en la ventana del sector y se apaga en su
+  // leyenda, sobre el mapa.
+  const [heat, setHeat] = useState(false)
   /*
    * **El barrido propuesto**: el área que Mayús+clic ha pedido, con su plan, esperando un sí.
    *
@@ -1018,6 +1021,8 @@ export default function GamePage() {
         onSweep={proposeSweep}
         onCrewSweep={crewSweep}
         onWorld={() => setWorld(true)}
+        heat={heat}
+        onHeatOff={() => setHeat(false)}
         parcels={parcels}
         username={player.username}
         player={player}
@@ -1108,6 +1113,7 @@ export default function GamePage() {
         open={world}
         onClose={() => setWorld(false)}
         onGo={(x, y) => setFocus({ x, y, at: Date.now() })}
+        onHeat={() => setHeat(true)}
       />
 
       {/* El barrido propuesto: sus cifras aquí y su forma en el mapa. Ver `SweepDialog`. */}

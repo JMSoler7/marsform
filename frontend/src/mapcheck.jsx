@@ -45,6 +45,7 @@ import MarkQueue from './components/MarkQueue'
 import SweepDialog from './components/SweepDialog'
 import { planFronts } from './game/operations'
 import MapCanvas from './components/MapCanvas'
+import WorldMap from './components/WorldMap'
 import DebugToggle from './components/DebugToggle'
 import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
@@ -1063,14 +1064,26 @@ function Harness() {
   const narrow = useNarrow()
   const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
   const [mapSlot, setMapSlot] = React.useState(null)
+  // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
+  // La ventana pide `/marsform/overview/`: sin servidor sale con su aviso de error.
+  const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
+  const [heat, setHeat] = React.useState(params.has('calor'))
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
-  // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es pulsarle el botón.
+  // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es girarle la rueda.
   React.useEffect(() => {
     const steps = Number(params.get('out') ?? 0)
     if (!steps) return
-    const button = [...document.querySelectorAll('.map-btn')].find((b) => b.textContent === '−')
-    for (let i = 0; i < steps; i++) button?.click()
+    const canvas = document.querySelector('.map-canvas')
+    if (!canvas) return
+    const box = canvas.getBoundingClientRect()
+    // Cada paso divide el zoom por 1,25.
+    canvas.dispatchEvent(new WheelEvent('wheel', {
+      deltaY: steps * Math.log(1.25) / 0.0015,
+      clientX: box.left + box.width / 2,
+      clientY: box.top + box.height / 2,
+      cancelable: true,
+    }))
   }, [])
   const [texts, setTexts] = React.useState([])
 
@@ -1232,7 +1245,9 @@ function Harness() {
         }}
         floatingTexts={texts}
         origin={CONFIG.origin}
-        heat={params.has('calor')}
+        onWorld={() => setSectorOpen(true)}
+        heat={heat}
+        onHeatOff={() => setHeat(false)}
         spotlight={spot}
         // `?marcas=2,1;3,1` deja celdas marcadas con Ctrl: es como se fotografía la cola.
         proposal={proposal?.cells ?? null}
@@ -1244,6 +1259,13 @@ function Harness() {
           : [...prev, { x, y }]))}
         hint={hint}
         onHintRect={(box) => { hintBox.current = box }}
+      />
+      <WorldMap
+        config={CONFIG}
+        player={shown}
+        open={sectorOpen}
+        onClose={() => setSectorOpen(false)}
+        onHeat={() => setHeat(true)}
       />
       <SweepDialog
         proposal={proposal}
