@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "«Ahora» primero (2): en móvil, una hoja baja en vez de «Situación», franja y botón suelto",
+    "texto": "En el móvil, lo que está en marcha y lo que puedes hacer está ahora en una hoja abajo; súbela para ver cómo va Marte, tus reservas y tu gente.",
+    "pr": 265,
+    "issue": 258
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Ficha de la obra y del solar: fuera cifras repetidas y frases",
     "texto": "La ficha de una obra es más corta: fase, tiempo, una barra y tus máquinas, y en el móvil cabe entera cuando la obra es de una sola fase.",
     "pr": 264,
