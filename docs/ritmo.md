@@ -13,6 +13,33 @@
   las primeras 5 horas, de **3 min** (4,3), con una mediana de **33 s**.
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## El primer cambio de Marte (#354)
+
+Medido el 26/12/2026. «Agua líquida» pide **0,8 kPa** de presión (antes, 6). Marte sale con 0,6 y el
+extractor sube 0,2 por hora, menos 0,02 de fuga. Radio 20. Hay dos jugadores conectados, y se
+distinguen en que solo el de `simular` compra obras de planeta:
+
+| cuándo cruza «Agua líquida» | antes (6 kPa) | ahora (0,8 kPa) |
+| --- | --- | --- |
+| conectado de `ritmo`, semillas 1 a 20 | no en la primera hora y media | minuto **67–70** (mediana 68) |
+| conectado de `simular`, semillas 1 a 5 | 16,5–16,8 h | minuto **35–51** (mediana 45) |
+| cada 8 horas, radio 3, semillas 1 a 9 | 38 h | 9 h |
+
+- Los dos ponen el extractor en el primer minuto. El de `simular` se adelanta porque compra una
+  «Voladura polar» (+0,15 kPa). Sin ella no se baja de la hora.
+- El test (`AguaLiquidaTests`) usa el de `ritmo`, semillas 1 a 5, y pide entre 45 y 90 min.
+- La espera más larga de la primera hora no cambia: 93 s de mediana y 116 s en la peor.
+
+Los hitos siguientes apenas se mueven:
+
+| | conectado (`simular`, semilla 1): antes → ahora | cada 8 h, radio 3: antes → ahora |
+| --- | --- | --- |
+| Aire denso | 74,3 h → 74,4 h | 105 h → 105 h |
+| Primeras plantas | 103 h → 103 h | 182 h → 181 h |
+| Aire respirable (semilla 1) | 386 h → 386 h | 441 h → 441 h |
+
+Del primer cambio al segundo pasan unos **3 días** de juego conectado.
+
 ## Sin la faena (#322)
 
 Medido el 26/12/2026, al quitar la faena (decisión #320). Semillas 1 a 20, radio 20. Las tablas

@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+from statistics import median
 
 from django.conf import settings
 from django.core.management import CommandError, call_command
@@ -224,17 +225,15 @@ class ReservasTests(SimpleTestCase):
 
 class AguaLiquidaTests(SimpleTestCase):
 
-    def test_llega_entre_el_dia_1_y_el_2_al_que_vuelve_cada_8_horas(self):
-        # El objetivo del dueño (`docs/diseno.md` §10). Con radio 3 basta: en las primeras 48 horas
-        # la colonia todavía no ha salido de los dos primeros anillos.
-        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+    def test_llega_entre_los_minutos_45_y_90_al_jugador_conectado(self):
+        # El objetivo del dueño (decisión #350): el primer cambio de Marte, en la primera sesión y
+        # hacia la hora. La partida se corta a los 90 minutos.
+        partidas = ritmo.jugar(range(1, 6), 20, horas=1.5)
 
-        resumen = simulador.resumir(partidas)
-
-        cifras = resumen['umbrales']['agua_liquida']
-        self.assertEqual(cifras['partidas'], len(partidas))
-        self.assertGreaterEqual(cifras['mediana'], 24)
-        self.assertLessEqual(cifras['mediana'], 48)
+        llegadas = [p.resultado.umbrales.get('agua_liquida') for p in partidas]
+        self.assertNotIn(None, llegadas)
+        self.assertGreaterEqual(median(llegadas), 45 * 60)
+        self.assertLessEqual(median(llegadas), 90 * 60)
 
     def test_la_salida_de_texto_dice_el_hito(self):
         for opciones in ({}, {'partidas': 2}):
