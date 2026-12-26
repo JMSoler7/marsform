@@ -91,6 +91,7 @@ const PATHS = {
   // convierte en una mancha.
   check: 'M4.5 12.5 10 18 19.5 6.5',
   lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9H6z M8.5 11V7a3.5 3.5 0 0 1 7 0',
   // La cruz de cerrar. No vale la puerta de `exit`: ésa dice «me voy del juego», y en la esquina de
   // una ventana eso es lo único que no hay que insinuar.
   close: 'M6 6l12 12 M18 6 6 18',

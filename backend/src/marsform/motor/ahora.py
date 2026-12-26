@@ -34,6 +34,9 @@ SOBRA_DESDE = 5
 TRIPODE = 'raso'
 SERIE_TERCERA_PLAZA = 3
 
+# La familia de los edificios que mueven el planeta (`docs/diseno.md` §3).
+TERRAFORMACION = 'terraformacion'
+
 VECINAS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -103,13 +106,16 @@ def _sobra(colonia, plano):
 def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
     """Lo que se puede levantar ya en algún solar, o `None`.
 
-    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. No cuenta los
-    productores de lo que ya sobra.
+    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. Mientras la
+    colonia no tenga ningún terraformador, ni en pie ni en obra, van delante los terraformadores
+    (`docs/diseno.md` §3). No cuenta los productores de lo que ya sobra.
     """
     solares = sorted(
         (p for p in colonia.parcelas if p.level < 1 and not construccion.en_marcha(p)),
         key=lambda p: (terrain.cell_ring(p.x, p.y), p.x, p.y))
     tiene = {p.blueprint.key for p in colonia.parcelas if p.blueprint}
+    sin_terraformar = not any(
+        p.blueprint.familia == TERRAFORMACION for p in colonia.parcelas if p.blueprint)
     posibles = []
     for plano in planos:
         if _sobra(colonia, plano):
@@ -125,12 +131,13 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
                 colonos=colonia.colonos)
             if rechazo is None and _huecos(parcela, plano, colonia, tuple(ajustes.GAME_ORIGIN)):
                 posibles.append((
+                    not (sin_terraformar and plano.familia == TERRAFORMACION),
                     plano.key in tiene, Decimal(precio.coste.get(economia.MONEY, 0)), plano.key,
                     plano, parcela))
                 break
     if not posibles:
         return None
-    *_, plano, parcela = min(posibles, key=lambda uno: uno[:3])
+    *_, plano, parcela = min(posibles, key=lambda uno: uno[:4])
     return Opcion(CONSTRUIR, parcela.x, parcela.y, plano.key, len(posibles))
 
 
