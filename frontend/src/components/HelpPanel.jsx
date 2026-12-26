@@ -86,9 +86,8 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
           Al pulsar una parcela tuya con un edificio, se recolecta sola.
         </p>
         <p className="note">
-          <strong>El mapa no tiene cuadrícula</strong> a propósito: es terreno. La rejilla
-          aparece sola cuando abres <strong>Construir</strong>, y solo en las parcelas donde
-          cabe algo.
+          <strong>El mapa no tiene cuadrícula</strong> a propósito: es terreno. Al arrastrar una
+          ficha, la celda sale en verde si cabe y en rojo si no.
         </p>
       </Section>
 
@@ -159,8 +158,8 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
         <p className="note">
           Y el <strong>banco</strong> es lo único que llena un
           depósito. Cada banco lleva su contador encima:{' '}
-          <strong>púlsalo para cobrar</strong>. No hay un botón que los cobre todos, así que
-          tenerlos juntos y cerca del Núcleo te ahorra viajes.
+          <strong>púlsalo para cobrar</strong>. El <strong>Recolector</strong> los cobra todos de
+          golpe.
         </p>
         <p className="note">
           Para producir más tienes <strong>dos caminos</strong>, y cuestan cosas distintas: pon otro

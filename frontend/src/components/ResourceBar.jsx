@@ -22,7 +22,7 @@ const SHORT_LABELS = { energy: 'Luz' }
  *
  * **Y no salen los siete.** La escalera de los componentes tiene seis escalones y una colonia recién
  * aterrizada solo conoce el primero, así que la fila enseña la electricidad y **los componentes que
- * esta colonia ya produce o consume**. Seis huecos a cero no informan de nada: son seis cosas que el
+ * esta colonia ya produce**. Seis huecos a cero no informan de nada: son seis cosas que el
  * jugador todavía no puede hacer, ocupando el sitio de las dos que sí. Cada fábrica que levanta
  * añade su pozo, y la fila crece con la partida.
  *
@@ -124,10 +124,9 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         */}
         {FLOW_ORDER.filter((key) => (
           // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
-          // Los componentes, en cuanto la colonia los toca por un lado o por el otro.
-          key === 'energy'
-          || Number(production[key] ?? 0) > 0
-          || Number(consumption[key] ?? 0) > 0
+          // Los componentes, en cuanto la colonia los produce. Antes no: el chasis con el que se
+          // aterriza ya consume piezas, y eso pintaba un déficit sin que se hubiera construido nada.
+          key === 'energy' || Number(production[key] ?? 0) > 0
         )).map((key) => {
           const meta = resourceMeta(key)
           const gain = Number(production[key] ?? 0)
