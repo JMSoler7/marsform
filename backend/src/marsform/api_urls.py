@@ -48,6 +48,8 @@ urlpatterns = [
     # La expedición que sale del Puerto. Ver `motor.expedicion`.
     path('expedicion/mandar/', views.send_expedition, name='send-expedition'),
     path('parcels/build/', views.build_on_parcel, name='build'),
+    # Trabajar la tierra ya tomada. Ver `motor.faena`.
+    path('parcels/faena/', views.work_parcel, name='work'),
     path('parcels/upgrade/', views.upgrade_parcel, name='upgrade'),
     path('parcels/relocate/', views.relocate_building, name='relocate'),
     # A qué taller pertenece una cochera. Ver `models.Parcel.attached_to`.

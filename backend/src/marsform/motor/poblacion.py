@@ -56,9 +56,9 @@ FALTAN_PLAZAS = 'plazas'
 FALTA_COMIDA = 'comida'
 
 
-def comida_producida(niveles, tope):
+def comida_producida(niveles, tope, faenas=None):
     """Las raciones de las celdas verdes. `niveles` es `{(x, y): nivel}` de todas las celdas propias."""
-    return RACIONES_POR_CELDA_VERDE * len(terraformacion.verdes(niveles, tope))
+    return RACIONES_POR_CELDA_VERDE * len(terraformacion.verdes(niveles, tope, faenas))
 
 
 def huertos_atendidos(huertos, colonos):

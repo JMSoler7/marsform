@@ -466,12 +466,18 @@ class Player(models.Model):
         """El nivel de cada celda conquistada, por `(x, y)`."""
         return {(x, y): level for x, y, level in self.terreno().values_list('x', 'y', 'level')}
 
+    def faenas(self):
+        """Las faenas que lleva cada celda trabajada, por `(x, y)`."""
+        return {
+            (x, y): faenas
+            for x, y, faenas in self.terreno().filter(faenas__gt=0).values_list('x', 'y', 'faenas')}
+
     def verdes(self):
         """Las celdas en las que hoy el edificio rinde más. Ver `motor.terraformacion`."""
         tope = self.tope_de_etapa()
         if tope < terraformacion.ETAPA_VERDE:
             return frozenset()
-        return terraformacion.verdes(self.niveles(), tope)
+        return terraformacion.verdes(self.niveles(), tope, self.faenas())
 
     def verdes_por_cuerpo(self):
         """Las celdas verdes de cada planeta, `{cuerpo: celdas}`."""
@@ -558,6 +564,8 @@ class Planeta(models.Model):
     hielo = _reserva()
     metales = _reserva()
     minerales = _reserva()
+    # Cuándo vuelve a estar libre la cuadrilla de faena. Ver `motor.faena`.
+    faena_lista_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ('partida', 'cuerpo')
@@ -864,6 +872,8 @@ class Parcel(models.Model):
         default=0, help_text='El nivel que tendrá al terminar la obra')
     obra_segundos = models.PositiveIntegerField(
         default=0, help_text='Lo que dura entera la obra, apuntado al empezarla')
+    faenas = models.PositiveSmallIntegerField(
+        default=0, help_text='Las veces que se ha trabajado esta tierra. Ver `motor.faena`')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es

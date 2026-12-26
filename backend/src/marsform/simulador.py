@@ -19,6 +19,11 @@ parámetro del planeta, primero los que pide el umbral pendiente que va antes en
 sube si el plano deja. Los que piden un umbral los levanta cuando ya está cruzado. Si no le llega para
 uno, no ahorra: sigue con lo demás.
 
+### La faena
+
+En cada sesión, o a cada paso si está conectado, el jugador da una faena si la cuadrilla está libre
+(ver `motor/faena.py`), antes a una celda en la que se vea ya.
+
 ### La niebla
 
 Solo se conquista lo reconocido. Con las plazas que sobran después de abrir obras, el jugador manda
@@ -80,7 +85,7 @@ arregla: ahorrar de una sesión a otra no es estar atascado.
 ### El rato sin decisiones (jugador conectado)
 
 El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, ni mandar un
-explorador, mirado con las
+explorador ni dar una faena, mirado con las
 reglas del motor y no con lo que decide el jugador simulado: un almacén que nunca compraría también
 es una decisión. Cancelar y acelerar no cuentan. Como las máquinas solo se liberan cuando el reloj
 da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` segundos tarde.
@@ -117,7 +122,7 @@ from django.conf import settings
 
 from . import bichos, bootstrap, catalogo, operations, support, terrain
 from .models import Player
-from .motor import (apertura, construccion, economia, niebla, obra, planeta, planos, poblacion,
+from .motor import (apertura, construccion, economia, faena, niebla, obra, planeta, planos, poblacion,
                     reservas, talleres, terraformacion, toma)
 
 ZERO = Decimal('0')
@@ -165,6 +170,7 @@ class Parcela:
     attached_to: object = None
     attached_to_id: int = None
     stored: Decimal = ZERO
+    faenas: int = 0
     target_x: int = None
     target_y: int = None
     aimed_at: datetime = None
@@ -228,6 +234,7 @@ class Planeta:
         self.__dict__.update(planeta.iniciales(self.cuerpo))
         self.__dict__.update(dict.fromkeys(reservas.CLASES, ZERO))
         self.avanzado_en = avanzado_en
+        self.faena_lista_en = None
 
 
 @dataclass
@@ -408,7 +415,7 @@ class Partida:
         if self._verdes is None:
             self._verdes = terraformacion.verdes(
                 {celda: p.level for celda, p in self.parcelas.items()},
-                planeta.tope_de_etapa(self.planeta))
+                planeta.tope_de_etapa(self.planeta), self._faenas())
         return self._verdes
 
     def activas(self):
@@ -824,10 +831,47 @@ class Partida:
                 maquina.busy_count -= 1
                 self.reconocidas.add(celda)
 
+    # ── la faena ──────────────────────────────────────────────────────────
+
+    def _niveles(self):
+        return {celda: p.level for celda, p in self.parcelas.items()}
+
+    def _faenas(self):
+        return {celda: p.faenas for celda, p in self.parcelas.items() if p.faenas}
+
+    def trabajar(self):
+        """Dar la faena a una celda, si la cuadrilla está libre: antes, a una en la que se vea ya."""
+        if faena.espera(self.planeta.faena_lista_en, self.now):
+            return
+        niveles, faenas = self._niveles(), self._faenas()
+        celdas = faena.por_trabajar(niveles, faenas)
+        if not celdas:
+            return
+        tope = planeta.tope_de_etapa(self.planeta)
+
+        def turno(celda):
+            etapa = terraformacion.etapa(
+                *celda, niveles[celda], niveles, tope, faenas.get(celda, 0))
+            return (etapa >= tope, terrain.cell_ring(*celda), celda)
+
+        x, y = min(celdas, key=turno)
+        orden = faena.trabajar(
+            x, y, niveles=niveles, faenas=faenas, lista_en=self.planeta.faena_lista_en,
+            now=self.now)
+        self.parcelas[(x, y)].faenas = orden.faenas
+        self.planeta.faena_lista_en = orden.lista_en
+        self._cambio()
+
+    def _espera_de_faena(self):
+        """Segundos hasta que se pueda dar una faena, o `None` si no queda tierra por trabajar."""
+        if not faena.por_trabajar(self._niveles(), self._faenas()):
+            return None
+        return faena.espera(self.planeta.faena_lista_en, self.now)
+
     # ── lo que el jugador puede decidir ───────────────────────────────────
 
-    def espera_de_decision(self):
-        """Segundos hasta que el jugador puede levantar, subir o abrir algo.
+    def espera_de_decision(self, con_faena=True):
+        """Segundos hasta que el jugador puede levantar, subir, abrir o trabajar algo.
 
         Cero si ya puede. `None` si esperando no basta: hace falta que termine una obra. Entre dos
         pasos del reloj solo cambian el dinero y las reservas, así que la espera es la de juntar lo
@@ -836,6 +880,12 @@ class Partida:
         if self._precios is None:
             self._precios = self._precios_posibles()
         esperas = []
+        if con_faena:
+            espera = self._espera_de_faena()
+            if espera == 0:
+                return 0
+            if espera is not None:
+                esperas.append(espera)
         for coste in self._precios:
             espera = self._espera_de(coste)
             if espera == 0:
@@ -1120,6 +1170,7 @@ class Partida:
             self.comprar()
             self.abrir_obras()
             self.explorar()
+            self.trabajar()
             segundos = self.paso()
             if segundos is None:
                 if not self._por_delante():
@@ -1147,6 +1198,7 @@ class Partida:
             compras = self.comprar()
             self.abrir_obras()
             self.explorar()
+            self.trabajar()
             if (not compras and not self._por_delante() and self.paso() is None
                     and self._esperar_no_sirve()):
                 break
@@ -1164,7 +1216,8 @@ class Partida:
 
     def _esperar_no_sirve(self):
         """Sin nada en marcha, si por más sesiones que pasen no se va a poder empezar nada."""
-        if self.espera_de_decision() is None or self._caudal_de_monedas() <= ZERO:
+        # La faena se acaba sola y no empieza nada: no desatasca.
+        if self.espera_de_decision(con_faena=False) is None or self._caudal_de_monedas() <= ZERO:
             return True
         # Mientras entren reservas, esperar puede abrir una compra.
         techo, por_hora = self.situacion()

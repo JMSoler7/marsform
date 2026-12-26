@@ -281,7 +281,6 @@ export default function GamePage() {
       username: player.username, origin, x: selected.x, y: selected.y,
     })
     : null
-  const popup = !!selected && opensDetail(selectedAction)
   /*
    * **Escape, la capa de abajo.**
    *
@@ -350,6 +349,11 @@ export default function GamePage() {
     dockOpen,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
+  // Un solar con faena también tiene ficha: es donde está el botón. En estrecho sale al cerrar el
+  // catálogo, que ocupa el mismo sitio.
+  const solarWithWork = selectedAction === CELL.BUILD && !step && !(narrow && dockOpen)
+    && !!player?.faena?.celdas?.[`${selected.x},${selected.y}`]
+  const popup = !!selected && (opensDetail(selectedAction) || solarWithWork)
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -916,7 +920,7 @@ export default function GamePage() {
     setFocus({ x, y, at: Date.now() })
     setBriefing(null)
     if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
-    if (opensCatalogue(action)) {
+    if (opensCatalogue(action) && option.tipo !== 'faena') {
       point(option.plano)
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
@@ -1148,6 +1152,7 @@ export default function GamePage() {
             onCrew={handleCrew}
             onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
+            onWork={withSelected(({ x, y }) => api.post('/marsform/parcels/faena/', { x, y }))}
             onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
             onCollectAll={handleCollectAll}
             colony={parcels}

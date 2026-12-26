@@ -57,6 +57,8 @@ class SinDecisionesTests(SimpleTestCase):
         partida = simulador.Partida(semilla=1, radio=2)
         taller = partida.maquinas[0].parcela
         coste = taller.blueprint.cost_at(1)['money']
+        # Sin tierra por trabajar, que sería otra decisión.
+        taller.faenas = 3
         # Con caudal de sobra, para que lo único que falte sea el dinero.
         sobrado = dict.fromkeys(partida.margen(), Decimal('100'))
         partida._margen = sobrado
@@ -123,6 +125,8 @@ class SesionesTests(SimpleTestCase):
         partida = simulador.Partida(semilla=1, radio=2, cada=8)
         taller = partida.maquinas[0].parcela
         taller.level = taller.blueprint.max_level
+        # Ni tierra por trabajar.
+        taller.faenas = 3
         partida._cambio()
 
         resultado = partida.jugar()
