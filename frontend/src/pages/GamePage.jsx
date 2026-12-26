@@ -130,10 +130,14 @@ export default function GamePage() {
 
   useEffect(() => {
     loadMap()
-    api.get('/marsform/config/').then((res) => setConfig(res.data))
     api.get('/marsform/blueprints/ladders/').then((res) => setLadders(res.data))
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
   }, [loadMap])
+
+  // Las guarniciones son las del cuerpo que se mira: al cambiar de cuerpo se vuelve a pedir.
+  useEffect(() => {
+    api.get('/marsform/config/').then((res) => setConfig(res.data))
+  }, [player?.planeta?.cuerpo])
 
   // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia y con los
   // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.

@@ -9,7 +9,7 @@ from unittest import skipUnless
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from . import catalogo, terrain, views
@@ -96,11 +96,12 @@ class CatalogoTests(SimpleTestCase):
 
 
 @skipUnless(shutil.which('node'), 'hace falta node para ejecutar el cliente')
-class ClienteTests(SimpleTestCase):
+# Con base de datos: `/config/` lee la partida para saber qué cuerpo se mira.
+class ClienteTests(TestCase):
     def test_el_cliente_calcula_lo_mismo_que_el_servidor(self):
         # Con la configuración que de verdad manda `/config/`.
         peticion = APIRequestFactory().get('/marsform/config/')
-        force_authenticate(peticion, user=get_user_model()(username='prueba'))
+        force_authenticate(peticion, user=get_user_model().objects.create_user('prueba'))
         config = views.get_config(peticion).data
 
         # Entre ellas, semillas en las que la garantía tiene que poner algo.

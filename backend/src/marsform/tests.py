@@ -2367,7 +2367,7 @@ class TraitTests(TestCase):
         keys = {'velo': ('zumbador', 'mortero', 'rodillo'),
                 'coraza': ('mortero', 'rodillo'),
                 'prole': ('mortero',)}
-        for roster in bichos.ROSTERS:
+        for roster in bichos.CUERPOS['marte'].guarniciones:
             if roster['key'] not in keys:
                 continue
             with self.subTest(roster['key']):

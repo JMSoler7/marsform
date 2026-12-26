@@ -1467,10 +1467,16 @@ class Operation(models.Model):
             roles.append((kind.role, unit.soldier.level))
         return roles
 
+    @property
+    def cuerpo(self):
+        """La `key` del cuerpo de su celda. Una celda sin planeta es de Marte."""
+        mundo = self.parcel.planeta
+        return planeta.MARTE if mundo is None else mundo.cuerpo
+
     def needs(self):
         """Qué rol pide cada fase de esta celda para poder avanzar."""
         return operations.requirements(
-            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas)
+            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas, self.cuerpo)
 
     def phase_list(self):
         """Las fases que tiene esta celda, en orden.
@@ -1480,7 +1486,7 @@ class Operation(models.Model):
         quedaría viejo el día que la escalera de fases se toque.
         """
         return operations.phases_for(
-            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas)
+            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas, self.cuerpo)
 
     @property
     def phase(self):
