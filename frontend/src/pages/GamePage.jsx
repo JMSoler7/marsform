@@ -625,15 +625,18 @@ export default function GamePage() {
    * incluido cuando ya estaba cogida, así que un clic sin Ctrl en el mapa planta **el último** y
    * vuelve a seleccionar, que es cómo se sale de plantar en fila sin buscar ninguna tecla.
    *
-   * Aquí también se cambiaba de pestaña al acabar, para enseñar la parcela recién construida. Ya no
-   * hace falta: la parcela vive en su propio popup y no le quita el sitio al catálogo.
+   * Al acabar sin Ctrl se vuelve al mapa sin paneles: la obra ya se ve en la celda y en «Ahora».
+   * Con el tutorial en marcha no, que sus pasos cuentan con la ficha y la consola donde estaban.
    */
   const buildAt = async (x, y, blueprint, sticky = false) => {
     const ok = await runAction(
       () => api.post('/marsform/parcels/build/', { x, y, blueprint }), { x, y },
     )
     if (ok && !sticky) setArmed(null)
-    if (ok && !sticky && narrow) setDockOpen(false)
+    if (ok && !sticky) {
+      if (!step) setSelected(null)
+      if (!step || narrow) setDockOpen(false)
+    }
     return ok
   }
 
@@ -821,15 +824,17 @@ export default function GamePage() {
 
   // Con `all`, además de abrirla se manda el resto de plazas libres, lo mismo que «Todo» en la
   // brigada. Si eso fallara, la obra se queda abierta con su cuadrilla y se enseña el error.
+  // Si va bien, la ficha se suelta (salvo en el tutorial): la obra ya se ve en el mapa.
   const handleOpenWork = async (cell, { all = false } = {}) => {
     if (!cell) return
     const data = await workAction(
       () => api.post('/marsform/operations/start/', { x: cell.x, y: cell.y }))
-    if (data && all) await handleCrew(cell)
+    const ok = data && all ? await handleCrew(cell) : data
     // El informe de la celda cambia al abrir la obra —deja de ofrecerla y pasa a contarla— y el
     // mapa tiene que enseñar la obra ya, no en el refresco de dentro de veinte segundos.
     if (data) {
-      loadBriefing(cell.x, cell.y)
+      if (ok && !step) setSelected(null)
+      else loadBriefing(cell.x, cell.y)
       loadMap().catch(() => {})
     }
   }
