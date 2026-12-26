@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ceniza (3): su subsuelo, mucho hielo y poco metal",
+    "texto": "Ceniza tiene ahora su propio subsuelo, con mucho hielo y poco metal, y al menos un yacimiento de cada clase cerca del aterrizaje.",
+    "pr": 304,
+    "issue": 297
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Bichos de Ceniza (2): el dibujo de las castas nuevas",
     "texto": "Los bichos de Ceniza ya tienen dibujo propio, aunque todavía no salen en la partida.",
     "pr": 300,
