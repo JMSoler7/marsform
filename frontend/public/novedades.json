@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ritmo: un test que vigile que en la primera hora no se espera más de 2 minutos",
+    "texto": "Una comprobación automática vigila ahora que en la primera hora de partida no haya que esperar más de dos minutos sin nada que hacer.",
+    "pr": 321,
+    "issue": 317,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Entrada: las novedades solas ya no abren ventana",
     "texto": "Al entrar ya no salta una ventana solo para contarte cambios del juego; los tienes plegados en el parte de la colonia y siempre en la Ayuda.",
     "pr": 314,
