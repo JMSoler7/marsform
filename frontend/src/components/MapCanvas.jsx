@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 // Volvió con el color del marco de objetivo: se fue el día que se quitaron los postes de
 // dificultad, y hace falta otra vez porque el color se mide contra el parque de ahora mismo.
 import {
@@ -111,6 +112,9 @@ export default function MapCanvas({
   heat: heatOn = false,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
+  // En estrecho, el hueco de la hoja de situación donde van «el sector» y «el calor». Sin él (la hoja
+  // plegada o quitada) no salen: sobre el mapa solo queda el de centrar.
+  controlsSlot = null,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
   // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
@@ -320,8 +324,8 @@ export default function MapCanvas({
       const height = (Math.max(...cells.map((cell) => cell.y)) + 1 - first) * tile
       // El contenedor y no el lienzo: en el primer montaje el lienzo aún no tiene su tamaño.
       const box = containerRef.current.getBoundingClientRect()
-      // El hueco: por debajo de los recursos y del botón de situación, por encima de la hoja.
-      const above = document.querySelector('.situation-head') ?? document.querySelector('.hud-bar')
+      // El hueco: por debajo de los recursos, por encima de la hoja.
+      const above = document.querySelector('.hud-bar')
       const top = (above ? above.getBoundingClientRect().bottom - box.top : 0) + 6
       const bottom = cover.getBoundingClientRect().top - box.top - 6
       // Se mide contra el destino de la cámara, por si ya va de camino.
@@ -1850,6 +1854,34 @@ export default function MapCanvas({
     setZoomLabel(1)
   }
 
+  // El sector y el calor: en ancho, con los mandos del mapa; en estrecho, en la hoja de situación.
+  const layers = (
+    <>
+      {/* El sector entero en pequeño. Es un mapa: la pregunta que contesta —«¿cómo voy?»— es del
+          mismo orden que «¿dónde estoy?». Ver `WorldMap`. */}
+      <button
+        type="button"
+        className="map-btn"
+        onClick={() => onWorld?.()}
+        title="El sector entero, en pequeño"
+      >
+        ▦
+      </button>
+      {/* El interruptor del calor. Con el mapa apagado se ve el planeta; encendido, lo que cuesta
+          cada celda. Un botón y no una pestaña: es una lectura del mismo mapa. */}
+      <button
+        type="button"
+        className={`map-btn${heat ? ' is-on' : ''}`}
+        onClick={() => setHeat((on) => !on)}
+        title={heat
+          ? 'Quitar el mapa de calor'
+          : 'Mapa de calor: lo que costaría cada celda con la brigada de ahora'}
+      >
+        ♨
+      </button>
+    </>
+  )
+
   return (
     <div ref={containerRef} className="map-shell">
       {relocating && (
@@ -1894,29 +1926,7 @@ export default function MapCanvas({
             </span>
           </p>
         )}
-        {/* El sector entero en pequeño. Va aquí, con el resto de los mandos del mapa, porque es un
-            mapa: la pregunta que contesta —«¿cómo voy?»— es del mismo orden que «¿dónde estoy?».
-            Ver `WorldMap`. */}
-        <button
-          type="button"
-          className="map-btn"
-          onClick={() => onWorld?.()}
-          title="El sector entero, en pequeño"
-        >
-          ▦
-        </button>
-        {/* El interruptor del calor. Con el mapa apagado se ve el planeta; encendido, lo que cuesta
-            cada celda. Un botón y no una pestaña: es una lectura del mismo mapa. */}
-        <button
-          type="button"
-          className={`map-btn${heat ? ' is-on' : ''}`}
-          onClick={() => setHeat((on) => !on)}
-          title={heat
-            ? 'Quitar el mapa de calor'
-            : 'Mapa de calor: lo que costaría cada celda con la brigada de ahora'}
-        >
-          ♨
-        </button>
+        {narrow ? controlsSlot && createPortal(layers, controlsSlot) : layers}
         <button
           type="button"
           className="map-btn"

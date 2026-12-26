@@ -169,7 +169,7 @@ button:disabled {
 }
 
 /* La leyenda del calor: las mismas muestras que pinta el mapa, en columna **encima de los mandos**,
-   donde no pisa ni los botones ni la franja de «Ahora». Sin `z-index`: la ficha de la celda pasa por
+   donde no pisa los botones. Sin `z-index`: la ficha de la celda pasa por
    delante. */
 .map-legend {
   top: auto;
@@ -519,38 +519,6 @@ button:disabled {
   min-height: 0;
 }
 
-.situation-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 6px 16px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-
-button.situation-head {
-  min-height: 36px;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-button.situation-head svg { transition: transform var(--fast) var(--ease-out); }
-button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
-
-.situation-alert {
-  margin-left: auto;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--amber);
-  font-size: 9px;
-}
-
 /* En ancho lleva además «Ahora», arriba del todo. */
 .situation.is-wide { width: 280px; }
 .situation.is-wide .situation-body { padding-top: 10px; }
@@ -559,6 +527,89 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .ahora .franja-item { align-items: center; flex-wrap: nowrap; gap: 10px; min-height: 48px; }
 .ahora .franja-item.is-running { min-height: 56px; font-size: 20px; font-weight: 700; }
 .ahora .franja-empty { padding: 6px 4px; }
+
+/* En estrecho, la hoja baja: pegada abajo, a todo el ancho. Subida no pasa del 60 % de la pantalla y
+   hace scroll lo que añade, no el asa ni «Ahora». */
+.situation.is-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-height: 60dvh;
+  gap: 6px;
+  padding: 0 8px max(8px, env(safe-area-inset-bottom));
+  border-width: 2px 0 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.situation.is-sheet .situation-body { padding: 0; }
+
+.hoja-asa {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.hoja-asa::before {
+  content: "";
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(28, 20, 16, 0.55);
+}
+
+/* Almacén lleno: el asa en ámbar, con borde oscuro para que se vea sobre la chapa. */
+.hoja-asa.is-full::before {
+  width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.hoja-ahora { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; }
+
+.hoja-marcha { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.hoja-marcha .franja-item { min-height: 44px; gap: 8px; font-size: 18px; font-weight: 700; }
+.hoja-marcha .franja-item.is-running { flex: 1; min-width: 0; }
+
+.hoja-botones { display: flex; gap: 6px; }
+.hoja-botones .franja-item {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 4px;
+}
+
+.hoja-catalogo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  background: var(--hud-well);
+  color: var(--paper);
+  border: 2px solid var(--hud-edge);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.hoja-mandos { display: flex; justify-content: center; gap: 10px; }
+.hoja-mapa { display: flex; gap: 10px; }
+.hoja-mapa .map-btn, .hoja-almacen { justify-content: center; width: 44px; height: 44px; }
+.hoja-mandos .hoja-almacen { align-items: center; color: var(--amber); }
 
 /* Las reservas y la gente en una fila, sin caja propia: los envoltorios no pintan. El detalle que se
    toca baja a su propia línea. */
@@ -1451,23 +1502,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   cursor: pointer;
 }
 
-/* Cerrada, el dock es solo el botón de reabrir, en la esquina de abajo. */
-.dock.is-sheet.is-collapsed { left: auto; bottom: 14px; z-index: auto; }
-.dock.is-sheet.is-collapsed .console { display: none; }
-
-.sheet-open {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: var(--hud-plate);
-  color: var(--ink);
-  border: 2px solid var(--hud-edge);
-  border-radius: 5px;
-  box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
-  cursor: pointer;
-}
+/* Cerrada no se ve: se reabre desde la hoja de situación. */
+.dock.is-sheet.is-collapsed { display: none; }
 
 /* Y el mapa, al volver, se asienta: viene de un poco más lejos. */
 @keyframes map-settle {
@@ -1752,9 +1788,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .parte-celdas,
 .parte-opciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .parte-opciones { flex-direction: column; flex-wrap: nowrap; }
-/* Con las dos clases: `.franja-item` viene más abajo, y en estrecho la franja calla el detalle. */
+/* Con las dos clases: `.franja-item` viene más abajo. */
 .franja-item.parte-ir { min-height: 40px; align-items: center; align-content: center; }
-.parte-ir .franja-detail { display: inline; }
 
 /* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
 .news-internal .news-name,
@@ -2249,22 +2284,8 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--paper-dim);
 }
 
-/* ── la franja de «ahora» ─────────────────────────────────────
-   Solo en estrecho (en ancho va en la columna de situación). Pegada abajo dentro de `.hud-left`, así
-   que no pisa la columna (que encoge). El margen derecho deja libres los botones del mapa. */
-.franja {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  gap: 6px;
-  max-width: calc(100% - 92px);
-  margin: auto 46px 0;
-  padding: 7px 10px;
-}
-
+/* ── los botones de «ahora» ───────────────────────────────────
+   En la columna de situación, en la hoja que la sustituye en estrecho y en el parte. */
 .franja-item {
   display: flex;
   flex-wrap: wrap;
@@ -2848,26 +2869,14 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   .hud-level { padding: 4px 5px; }
   .hud-level-body { display: none; }
 
-  /* Con el catálogo cerrado, los mandos del mapa van encima de su botón, en la misma columna, y los
-     recursos y la franja se quedan con el ancho. */
+  /* Con el catálogo cerrado, los recursos se quedan con el ancho. */
   .game-shell:has(.dock.is-sheet.is-collapsed) .hud-left { padding-right: 14px; }
-  .game-shell:has(.dock.is-sheet.is-collapsed) .map-controls { right: 11px; bottom: 68px; }
 
-  /* La franja, sin el detalle que trae el parte: está en la ficha a la que lleva. Deja libre la
-     esquina del botón del catálogo. */
-  .franja {
-    max-width: calc(100% - 44px);
-    margin: auto 44px 0 0;
-    gap: 4px;
-    padding: 5px;
-  }
-  .franja .franja-item { padding: 6px 7px; }
-  .franja-detail { display: none; }
-  /* Aquí no caben de lado: la bandeja de depuración sube por encima de la franja. */
-  .game-shell:has(.franja) .hud-debug-tray { bottom: 240px; }
-
-  /* Plegada ocupa lo que su botón. */
-  .situation:has([aria-expanded="false"]) { width: auto; }
+  /* Sobre el mapa solo queda el botón de centrar, justo encima de la hoja. */
+  .map-controls { right: 11px; bottom: calc(var(--hoja-h, 0px) + 10px); }
+  .map-btn-zoom { display: none; }
+  /* La bandeja de depuración también sube por encima de la hoja. */
+  .game-shell:has(.situation.is-sheet) .hud-debug-tray { bottom: calc(var(--hoja-h, 0px) + 64px); }
 
   .parcel-pop {
     left: 8px;
