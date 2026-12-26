@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "«Construir» abre solo el catálogo y «Subir» pone delante la subida",
+    "texto": "«Construir» abre directamente el catálogo sin ventanas de más, y en cada edificio la subida de nivel es ahora el botón que más destaca.",
+    "pr": 271,
+    "issue": 268
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "La ventana de vuelta cuenta solo lo que ha pasado: fuera «Por decidir»",
     "texto": "Al volver, el parte de la colonia cuenta solo lo que ha pasado, y cada celda ganada tiene su botón de bandera para ir a verla.",
     "pr": 270,
