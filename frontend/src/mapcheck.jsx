@@ -20,6 +20,7 @@
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
  *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
+ *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
@@ -596,6 +597,7 @@ const PLAYER = {
         key, name, minimos, tope_de_etapa, desbloquea, efecto, conseguido: i < done,
         ...(key === 'aire_respirable' && { sale_de_la_muralla: true }),
       })),
+      tormenta: params.has('tormenta') ? { segundos: 10500 } : null,
       historia: water ? [{
         key: 'agua_liquida', titulo: 'El surco',
         texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
@@ -1209,7 +1211,6 @@ function Harness() {
         <div className="hud-left">
           <ResourceBar
             player={shown}
-            config={CONFIG}
             spotlight={spot}
             onSpotlight={setSpot}
           />

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
+import Glyph from './Glyph'
 
-/** Lo que dice cada opción: el verbo, y el detalle que en estrecho se calla. */
+/** Lo que dice cada opción: el verbo y el detalle. La franja calla el detalle; el parte, no. */
 export function textOf(option) {
   const more = option.cuantas > 1 ? ` y ${option.cuantas - 1} más` : ''
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`
@@ -17,26 +18,28 @@ export function textOf(option) {
   }
 }
 
-/** Lo que puede estar en marcha, con su artículo para cuando va dentro de una frase. */
-const UPCOMING = {
-  obra: ['una', 'obra'],
-  conquista: ['una', 'conquista'],
-  explorador: ['un', 'explorador'],
+/** El verbo corto de la franja. */
+const SHORT_VERBS = {
+  construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
+  almacen: 'Lleno',
 }
+
+/** Lo que puede estar en marcha. */
+const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador' }
 
 /** Lo que está en marcha, en pocas palabras. */
 function runningText(one) {
   if (one.tipo === 'expedicion') return `expedición a ${one.nombre}`
-  return `${UPCOMING[one.tipo][1]} en (${one.x}, ${one.y})`
+  return `${UPCOMING[one.tipo]} en (${one.x}, ${one.y})`
 }
 
 /**
  * **La franja de abajo: qué se puede hacer ahora** (`docs/diseno.md` §9).
  *
- * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada se pulsa y
- * lleva a donde se hace (`onGo`). Si hay algo en marcha, dice siempre cuánto le queda a lo primero
- * que va a acabar: como una entrada aparte detrás de las opciones, o en una frase si no hay ninguna.
- * La expedición en camino (`player.expedicion`) sale siempre, acabe antes o después que lo demás.
+ * La lista la decide el servidor (`motor.ahora`) y viaja con el jugador. Cada entrada es un verbo y
+ * cuántas hay; al pulsarla lleva a donde se hace (`onGo`). Lo que está en marcha va detrás, como un
+ * reloj y lo que le queda: lo primero que va a acabar, y la expedición en camino
+ * (`player.expedicion`), que sale siempre.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor. Va dentro de `.hud-left`,
  * pegada abajo; `beside` la aparta de la ficha de la celda en pantallas anchas.
@@ -62,52 +65,41 @@ export default function FranjaAhora({ player, onGo, beside = false }) {
   if (!now) return null
   const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const leftOf = (one) => formatLeft(one.segundos - since)
-  // Sin nada que hacer, lo primero que acaba se dice en una frase y el resto va detrás.
-  const first = options.length === 0 ? going[0] : null
 
   return (
     <nav className={`plate franja${beside ? ' is-beside' : ''}`} aria-label="Qué puedes hacer ahora">
-      <span className="franja-title">Ahora</span>
       {options.map((option) => {
         const [verb, detail] = textOf(option)
+        const count = option.tipo === 'almacen' ? option.reservas.length : option.cuantas
         return (
           <button
             key={option.tipo}
             type="button"
             className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}`}
             title={`${verb}: ${detail}`}
+            aria-label={`${verb}: ${detail}`}
             onClick={() => onGo?.(option)}
           >
-            <b>{verb}</b>
-            <span className="franja-detail">{detail}</span>
+            <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
+            <span>{count}</span>
           </button>
         )
       })}
-      {first && (
-        <button type="button" className="franja-item" onClick={() => onGo?.(first)}>
-          <b>Nada que hacer todavía</b>
-          <span>
-            {first.tipo === 'expedicion'
-              ? `Lo próximo, la expedición a ${first.nombre}, llega en ${leftOf(first)}`
-              : `Lo próximo, ${UPCOMING[first.tipo].join(' ')} en (${first.x}, ${first.y}), acaba en ${leftOf(first)}`}
-          </span>
-        </button>
-      )}
-      {going.slice(first ? 1 : 0).map((one) => (
+      {going.map((one) => (
         <button
           key={one.tipo}
           type="button"
           className="franja-item is-running"
           title={`En marcha: ${runningText(one)}`}
+          aria-label={`En marcha: ${runningText(one)}, ${leftOf(one)}`}
           onClick={() => onGo?.(one)}
         >
-          <b>En marcha</b>
-          <span className="franja-detail">{runningText(one)}</span>
-          <span>· {leftOf(one)}</span>
+          <Glyph name="clock" size={13} />
+          <span>{leftOf(one)}</span>
         </button>
       ))}
       {options.length === 0 && !running && (
-        <span className="franja-empty">Nada que hacer ahora, y no hay nada en marcha.</span>
+        <span className="franja-empty">Nada pendiente</span>
       )}
     </nav>
   )

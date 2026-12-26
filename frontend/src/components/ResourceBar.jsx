@@ -1,16 +1,17 @@
+import { useState } from 'react'
 import { liveMoney } from '../game/economy'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 
-/** Rótulos de los pozos que no usan el nombre del recurso tal cual. */
-const SHORT_LABELS = { energy: 'Luz' }
+/** Los únicos pozos con rótulo. Los demás se reconocen por su icono. */
+const LABELS = { energy: 'Luz', parts: 'Piezas' }
 
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
- * Los caudales — lo que necesito contra lo que genero, por hora — y las monedas. Nada más:
+ * Lo que sobra de cada caudal, las cuadrillas libres y las monedas. Nada más:
  * cobrar ya no se hace desde aquí, se hace pulsando el banco. Las reservas y el planeta van aparte,
  * en `SituationColumn`.
  *
@@ -26,22 +27,11 @@ const SHORT_LABELS = { energy: 'Luz' }
  * jugador todavía no puede hacer, ocupando el sitio de las dos que sí. Cada fábrica que levanta
  * añade su pozo, y la fila crece con la partida.
  *
- * ### Cómo se escribe: una fracción y un margen
+ * ### Cómo se escribe: el icono y lo que sobra
  *
- * `gasto / producción` apilados como una fracción de verdad, y al lado, entre paréntesis, **lo que
- * sobra**. Tres decisiones:
- *
- * 1. **El rótulo nombra, no explica.** Cada pozo dice de qué es («Luz», «Piezas», «Obras»…), porque
- *    el `title` no existe en el móvil. Decía además «necesito/genero», y eso se quitó: una fracción
- *    no necesita que le digan que es una fracción — el arriba-entre-abajo ya lo dice.
- * 2. **Apilada y no con barra.** Con `480 / 2.100` en línea hay que decidir cada vez cuál de los
- *    dos es cuál. Apilada con su raya, la posición lo dice: lo de arriba se consume de lo de abajo.
- * 3. **El margen manda.** Es la cifra que contesta la única pregunta que se le hace al HUD — «¿me
- *    llega para esto?» — así que se lleva el peso tipográfico y la fracción se apaga. Antes había
- *    que restar dos números a ojo para saberlo.
- *
- * Las cuadrillas llevan la misma forma —ocupadas sobre totales, libres entre paréntesis— porque es
- * la misma pregunta con otras unidades, y una fila donde cada pozo se lee igual se lee de un golpe.
+ * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
+ * Solo Luz y Piezas llevan rótulo. El gasto, la producción y lo demás salen al tocar el pozo, en una
+ * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
  * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
@@ -51,7 +41,18 @@ const SHORT_LABELS = { energy: 'Luz' }
  * `player` llega por props y no por contexto, para que el arnés de `mapcheck` pueda montar el
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
-export default function ResourceBar({ player, config, spotlight = null, onSpotlight }) {
+export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
+  // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`.
+  const [picked, setPicked] = useState(null)
+  const open = spotlight ?? picked
+  const tapMap = (key) => {
+    setPicked(null)
+    onSpotlight?.(spotlight === key ? null : key)
+  }
+  const tapOwn = (key) => {
+    onSpotlight?.(null)
+    setPicked(open === key ? null : key)
+  }
   // La cartera se drena y los depósitos se llenan entre sincronizaciones; hay que repintar.
   useTicker(500)
 
@@ -86,9 +87,25 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
   const foodDrain = Number(player?.comida?.consumo ?? 0)
   const food = resourceMeta('comida')
 
-  const owned = Number(player?.parcels_owned ?? 0)
-  const total = Number(config?.world?.cells ?? 0)
-  const conquered = total > 0 ? Math.min(1, owned / total) : 0
+  // Lo que dice cada pozo al tocarlo.
+  const flows = FLOW_ORDER.filter((key) => (
+    // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
+    // Los componentes, en cuanto la colonia los produce. Antes no: el chasis con el que se
+    // aterriza ya consume piezas, y eso pintaba un déficit sin que se hubiera construido nada.
+    key === 'energy' || Number(production[key] ?? 0) > 0
+  ))
+  const details = {
+    level: needed > 0
+      ? `Nivel ${level} · ${into} / ${needed} de experiencia`
+      : `Nivel ${level}, el máximo`,
+    comida: `${food.label}: comen ${formatAmount(foodDrain)} de ${formatAmount(foodGain)} a la hora`,
+    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${fromPeople}`,
+    money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
+  }
+  flows.forEach((key) => {
+    details[key] = `${resourceMeta(key).label}: gastas ${formatAmount(consumption[key] ?? 0)} de `
+      + `${formatAmount(production[key] ?? 0)} a la hora`
+  })
 
   return (
     <>
@@ -99,47 +116,33 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
           Es una cifra del estado de la partida, del mismo orden que la energía o el agua. Y el galón con la barra dice las dos cosas que hay que saber de un nivel -
           en cuál estás y cuánto falta - sin ningún número que haya que leer.
         */}
-        <div
-          className="well hud-level"
-          title={needed > 0
-            ? `Nivel ${level} · ${into} / ${needed} de experiencia`
-            : `Nivel ${level}, el máximo`}
+        <button
+          type="button"
+          className="well hud-level is-tap"
+          title={details.level}
+          aria-label={details.level}
+          aria-expanded={open === 'level'}
+          onClick={() => tapOwn('level')}
         >
           <span className="hud-level-badge">{level}</span>
           <span className="hud-level-body">
-            <span className="stencil">Nivel</span>
             <span className="hud-xp-track">
               <span className="hud-xp-fill" style={{ width: `${share * 100}%` }} />
             </span>
           </span>
-        </div>
+        </button>
 
         {/*
-          Los tres caudales: **lo que consumes sobre lo que produces, y lo que sobra**.
-
-          No hay una cifra absoluta porque no hay nada que acumular. La fracción está para poder
-          juzgar el margen — sobrar 200 no es lo mismo cuando produces 300 que cuando produces
-          3.000 — y el margen está porque es la respuesta. Se colorea en rojo si falta, aunque el
-          servidor no deja llegar ahí: no se construye lo que no se puede sostener.
+          Los caudales: **lo que sobra**. No hay una cifra absoluta porque no hay nada que acumular.
+          Se colorea en rojo si falta, aunque el servidor no deja llegar ahí.
         */}
-        {FLOW_ORDER.filter((key) => (
-          // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
-          // Los componentes, en cuanto la colonia los produce. Antes no: el chasis con el que se
-          // aterriza ya consume piezas, y eso pintaba un déficit sin que se hubiera construido nada.
-          key === 'energy' || Number(production[key] ?? 0) > 0
-        )).map((key) => {
+        {flows.map((key) => {
           const meta = resourceMeta(key)
-          const gain = Number(production[key] ?? 0)
-          const drain = Number(consumption[key] ?? 0)
-          const spare = gain - drain
+          const spare = Number(production[key] ?? 0) - Number(consumption[key] ?? 0)
           const lit = spotlight === key
           /*
-           * **Y el pozo se pulsa**: enciende en el mapa quién produce esto.
-           *
-           * Es la pregunta que el HUD dejaba sin contestar. La fila dice «te sobran 12 de piezas» y
-           * lo siguiente que uno quiere saber es *cuáles son mis fábricas de piezas* — y con
-           * cincuenta edificios en la ciudad, eso era pasar el ratón por encima de todos. Pulsar el
-           * pozo las señala; volver a pulsarlo apaga. Ver `MapCanvas` y `render/spotlight.js`.
+           * **Y el pozo se pulsa**: enciende en el mapa quién produce esto y dice gasto y
+           * producción. Pulsar otra vez apaga. Ver `MapCanvas` y `render/spotlight.js`.
            */
           return (
             <button
@@ -147,72 +150,72 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
               key={key}
               className={`well res is-tap${spare < 0 ? ' is-missing' : ''}${lit ? ' is-lit' : ''}`}
               style={{ '--res': meta.color }}
-              onClick={() => onSpotlight?.(lit ? null : key)}
-              title={`${meta.label}: gastas ${formatAmount(drain)} a la hora de los `
-                + `${formatAmount(gain)} que generas · te sobran ${formatAmount(spare)}`
-                + ` · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
+              onClick={() => tapMap(key)}
+              aria-label={`${details[key]}, sobran ${formatAmount(spare)}`}
+              title={`${details[key]} · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
             >
               <ResourceIcon resource={key} size={17} framed />
-              <Labelled label={SHORT_LABELS[key] ?? meta.label}>
-                <Gauge used={drain} total={gain} spare={spare} />
-              </Labelled>
+              <Figure label={LABELS[key]} value={spare} />
             </button>
           )
         })}
 
         {/*
-          La comida. No se pulsa como los caudales: no hay edificios que señalar en el mapa.
+          La comida. No señala nada en el mapa: no hay edificios que encender.
         */}
         {(foodGain > 0 || foodDrain > 0) && (
-          <div
-            className={`well res${foodGain < foodDrain ? ' is-missing' : ''}`}
+          <button
+            type="button"
+            className={`well res is-tap${foodGain < foodDrain ? ' is-missing' : ''}`}
             style={{ '--res': food.color }}
+            aria-label={`${details.comida}, sobran ${formatAmount(foodGain - foodDrain)}`}
+            aria-expanded={open === 'comida'}
+            onClick={() => tapOwn('comida')}
             title={`${food.label}: la dan tus celdas verdes, ${player.comida.por_celda_verde} `
               + `raciones cada una, y tus huertos con gente (una ración alimenta a una persona). `
               + `Se consumen `
               + `${formatAmount(foodDrain)} de ${formatAmount(foodGain)} · no se guarda`}
           >
             <ResourceIcon resource="comida" size={17} framed />
-            <Labelled label={food.label}>
-              <Gauge used={foodDrain} total={foodGain} spare={foodGain - foodDrain} />
-            </Labelled>
-          </div>
+            <Figure value={foodGain - foodDrain} />
+          </button>
         )}
 
         {/*
-          Las cuadrillas: cuántas obras lleva la colonia de las que puede llevar.
+          Las cuadrillas: cuántas quedan libres.
 
           Va en la fila de arriba porque es del mismo orden que la energía o el dinero — decide lo
           que se puede empezar ahora mismo — y porque con una sola cuadrilla es la cifra que el
           jugador consulta más veces: «¿está libre?».
         */}
         {crews > 0 && (
-          <div
-            className={`well res hud-crews${busyCrews >= crews ? ' is-busy' : ''}`}
+          <button
+            type="button"
+            className={`well res is-tap hud-crews${busyCrews >= crews ? ' is-busy' : ''}`}
+            aria-label={details.crews}
+            aria-expanded={open === 'crews'}
+            onClick={() => tapOwn('crews')}
             title={(busyCrews >= crews
               ? 'Todas tus cuadrillas están ocupadas. Una grúa añade otra'
               : `${crews - busyCrews} de ${crews} cuadrillas libres`) + fromPeople}
           >
             <Glyph name="build" size={16} />
-            <Labelled label="Obras">
-              <Gauge used={busyCrews} total={crews} spare={crews - busyCrews} />
-            </Labelled>
-          </div>
+            <Figure value={crews - busyCrews} />
+          </button>
         )}
 
-        {/* El dinero, aparte: se guarda, así que lleva una cifra sola.
+        {/* El dinero, aparte: se guarda, así que lleva la cantidad.
             Y se pulsa como los demás: enciende los bancos, que es de donde sale. */}
         <button
           type="button"
           className={`well res res-money is-tap${spotlight === 'money' ? ' is-lit' : ''}`}
           style={{ '--res': resourceMeta('money').color }}
-          onClick={() => onSpotlight?.(spotlight === 'money' ? null : 'money')}
+          onClick={() => tapMap('money')}
+          aria-label={details.money}
           title="Monedas en la colonia · pulsa para ver los bancos en el mapa"
         >
           <ResourceIcon resource="money" size={17} framed />
-          <Labelled label={resourceMeta('money').label}>
-            <span className="res-fig">{formatAmount(money)}</span>
-          </Labelled>
+          <Figure value={money} />
         </button>
 
         {/*
@@ -227,61 +230,17 @@ export default function ResourceBar({ player, config, spotlight = null, onSpotli
         */}
       </div>
 
-      {/*
-        Quién eres y **cuánto sector llevas**.
-
-        Antes decía «312 parcelas», que es una cifra sin escala: no se sabe si es mucho. El mapa
-        es finito — 101 × 101 celdas — así que la cifra puede llevar su denominador, y con
-        denominador deja de ser un contador y pasa a ser un progreso. Es la razón de que el
-        mundo tenga borde: sin total no hay porcentaje, y sin porcentaje no hay final.
-      */}
-      <div className="plate riveted hud-user">
-        <span className="hud-user-name">{player?.username}</span>
-        {player?.parcels_owned != null && (
-          <span className="hud-sector" title={total
-            ? `${owned} de las ${formatAmount(total)} celdas del sector`
-            : `${owned} parcelas`}>
-            <span className="stencil">
-              {total ? `${formatAmount(owned)} / ${formatAmount(total)}` : `${owned} parcelas`}
-            </span>
-            {total > 0 && (
-              <span className="hud-sector-track">
-                <span className="hud-sector-fill" style={{ width: `${conquered * 100}%` }} />
-              </span>
-            )}
-          </span>
-        )}
-      </div>
+      {details[open] && <p className="plate hud-tip" role="status">{details[open]}</p>}
     </>
   )
 }
 
-/** Lo que va a la derecha del icono: el nombre del recurso arriba y sus cifras debajo. */
-function Labelled({ label, children }) {
+/** Lo que va a la derecha del icono: la cifra y, en Luz y Piezas, el rótulo encima. */
+function Figure({ label, value }) {
   return (
     <span className="res-body">
-      <span className="stencil">{label}</span>
-      {children}
-    </span>
-  )
-}
-
-/**
- * El instrumento de la fila: `usado / total` apilado, y al lado el margen entre paréntesis.
- *
- * Uno solo para los cuatro pozos que son una fracción — los tres caudales y las cuadrillas —
- * porque son la misma lectura con otras unidades, y con cuatro copias del mismo `span` anidado
- * cualquier ajuste de la fila había que hacerlo cuatro veces.
- *
- */
-function Gauge({ used, total, spare }) {
-  return (
-    <span className="res-gauge">
-      <span className="res-frac">
-        <span className="res-frac-top">{formatAmount(used)}</span>
-        <span className="res-frac-bottom">{formatAmount(total)}</span>
-      </span>
-      <b className="res-fig res-spare">({formatAmount(spare)})</b>
+      {label && <span className="stencil">{label}</span>}
+      <b className="res-fig">{formatAmount(value)}</b>
     </span>
   )
 }

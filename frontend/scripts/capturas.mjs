@@ -42,6 +42,8 @@ const PAGINAS = [
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-nada', url: 'mapcheck.html?still&ahora=nada&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
+  // La pantalla principal de una partida avanzada: tormenta, almacén lleno y algo en marcha.
+  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&comida&sel=no&situacion', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&dock=closed', lista: marcada },
   // El catálogo de «Otros», con luz de sobra y con solo 5 libres.

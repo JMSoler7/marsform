@@ -312,12 +312,12 @@ button:disabled {
 /* ── HUD: una fila arriba y la columna debajo, sobre el mapa ─ */
 
 /* Se detiene antes del dock, que ocupa el borde derecho (al colapsarlo, `--dock-w` baja y la fila se
-   estira sola), y por abajo antes de la placa del nombre. En flujo y no cada cosa en su sitio fijo:
+   estira sola), En flujo y no cada cosa en su sitio fijo:
    la fila se parte según el ancho y la columna tiene que empezar donde acabe. */
 .hud-left {
   position: absolute;
   inset: 0;
-  padding: 14px calc(var(--dock-w) + 24px) 60px 14px;
+  padding: 14px calc(var(--dock-w) + 24px) 14px 14px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -418,45 +418,15 @@ button:disabled {
     inset 0 0 8px -2px var(--res);
 }
 
-/* El instrumento del pozo: la fracción `gasto / producción` y, al lado, el margen.
- *
- * Aquí vivía `.res-flow`, que ponía las dos cifras en línea con una barra y el rótulo
- * «necesito/genero» debajo. Se fue el rótulo — una fracción apilada no necesita que le expliquen
- * que es una fracción — y con él la barra: la raya de la fracción hace ese trabajo y no gasta
- * ancho. */
-.res-gauge {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-/* La fracción de verdad: numerador, raya, denominador. La raya es el borde del numerador, así que
-   mide exactamente lo que mide la cifra más ancha de las dos y no hay que calcularla. */
-.res-frac {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
+.hud-tip {
+  margin: 0;
+  padding: 5px 10px;
   font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  line-height: 1.25;
-  color: var(--paper-faint);
+  font-size: 11px;
+  color: var(--ink);
 }
 
-.res-frac-top {
-  border-bottom: 1px solid rgba(230, 201, 164, 0.34);
-  padding: 0 2px 1px;
-}
-
-.res-frac-bottom { padding: 1px 2px 0; }
-
-/* El margen: la cifra que se viene a leer, así que es la que tiene el cuerpo y el color. */
-.res-spare {
-  font-size: 15px;
-  color: var(--paper);
-}
-
-/* A la derecha del icono, como en el pozo de nivel: el rótulo arriba y las cifras debajo. */
+/* A la derecha del icono: la cifra, y en Luz y Piezas el rótulo encima. */
 .res-body {
   display: flex;
   flex-direction: column;
@@ -490,36 +460,33 @@ button:disabled {
 
 .res.is-missing .res-fig { color: #ff9f7f; }
 
-/* Las reservas: cantidad en grande y el techo al lado. Llena, en ámbar. */
+.hud-reserve-row { display: flex; }
+
+/* Las reservas en una fila: icono y cantidad. Llena, en ámbar. */
 .hud-reserve {
   display: flex;
-  flex-direction: column;
+  flex: 1;
+  align-items: center;
   justify-content: center;
-  padding: 3px 10px;
-}
-
-.hud-reserve-figs {
-  display: flex;
-  align-items: baseline;
   gap: 4px;
+  min-height: 32px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
-.hud-reserve-figs .res-fig { font-size: 15px; }
-
-.hud-reserve-cap {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  color: var(--paper-faint);
-}
-
-.hud-reserve.is-full {
-  border-color: var(--amber);
-  box-shadow: inset 0 0 8px -2px var(--amber);
-}
-
-.hud-reserve.is-full .stencil,
 .hud-reserve.is-full .res-fig { color: var(--amber); }
+
+.hud-reserve-detail {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 0 10px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-dim);
+}
 
 .hud-harvest {
   display: flex;
@@ -658,7 +625,42 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   background: var(--amber);
 }
 
+.hud-planet-mark.is-later { background: var(--paper-faint); }
 .hud-planet-mark.is-reached { background: var(--green-new); }
+
+/* La cabecera: el planeta y, sobre las marcas, el nombre del próximo hito. */
+.hud-planet-head,
+.hud-people-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.hud-planet-next { color: var(--amber); }
+.hud-planet-next.is-done { color: var(--green-new); }
+.hud-planet-about { width: 0; min-width: 100%; }
+.hud-planet-about p { margin-bottom: 4px; }
+
+.hud-planet-storm {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  color: var(--amber);
+}
+
+.hud-people-line > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hud-people-line .is-missing { color: var(--amber); }
+.hud-people-detail { width: 0; min-width: 100%; }
 
 /* El detalle parte la línea en vez de ensanchar la columna. */
 .hud-planet-detail {
@@ -711,23 +713,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 /* Sin ensanchar la columna: el texto parte la línea en el ancho que ya tiene el panel. */
 .hud-planet-story p { width: 0; min-width: 100%; margin: 0 0 6px; color: var(--paper-dim); }
 .hud-planet-goal.is-done { color: var(--green-new); font-weight: 700; }
-
-.hud-user {
-  position: absolute;
-  bottom: 14px;
-  left: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-}
-
-.hud-user-name {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--paper);
-}
 
 /* ── botones del HUD ─────────────────────────────────────── */
 
@@ -1765,30 +1750,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   color: var(--paper);
 }
 
-/* El progreso del sector, junto al nombre. Una barra fina: la cifra dice cuánto y la barra
-   cuánto queda, que a estas escalas — 312 de 10.200 — no se intuye del número. */
-.hud-sector {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-items: flex-end;
-}
-
-.hud-sector-track {
-  width: 84px;
-  height: 3px;
-  background: rgba(20, 12, 9, 0.55);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.hud-sector-fill {
-  display: block;
-  height: 100%;
-  background: var(--green-new);
-  transition: width var(--normal) var(--ease-out);
-}
-
 /* El reloj de la obra en la ficha de construir. En los productores va junto al precio y en los de
    apoyo donde iría la producción que no tienen. Con glifo dibujado y no con un emoji: un emoji lo
    pinta la fuente del sistema operativo y se ve distinto en cada máquina. */
@@ -1822,7 +1783,7 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 /* ── el interruptor de obra instantánea ────────────────────────────────────
  *
- * En la esquina de abajo a la izquierda, justo encima de la placa del nombre. Es la única esquina
+ * En la esquina de abajo a la izquierda. Es la única esquina
  * libre: arriba está la fila de recursos, a la derecha la consola y sus mandos de mapa.
  *
  * En violeta, como los mandos de depuración del juego: son la
@@ -2229,15 +2190,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
   .game-shell:has(.hud-debug) .franja.is-beside { margin-left: 190px; max-width: calc(100% - 536px); }
 }
 
-.franja-title {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-
 .franja-item {
   display: flex;
   flex-wrap: wrap;
@@ -2259,7 +2211,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .franja-detail { color: var(--paper-dim); }
 /* Lo que ya está en marcha no es una orden: sin pozo y con el borde discontinuo. */
 .franja-item.is-running { background: transparent; border-style: dashed; color: var(--ink); }
-.franja-item.is-running .franja-detail { color: inherit; }
 .franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
 
 /* ── la entrada y el registro ─────────────────────────────────
@@ -2835,10 +2786,9 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 @media (max-width: 700px) {
   /* Los pozos, más prietos: con el rótulo, piezas, obras y monedas no cabrían en una fila. */
   .res { gap: 5px; padding: 4px 6px 4px 4px; }
-  .res-gauge { gap: 4px; }
   .res-body .stencil { letter-spacing: 0.06em; }
 
-  /* La franja, solo con los verbos: el detalle está en la ficha a la que lleva. */
+  /* La franja, sin el detalle que trae el parte: está en la ficha a la que lleva. */
   .franja { max-width: calc(100% - 46px); margin: auto 46px 0 0; padding: 6px; }
   .franja-detail { display: none; }
   /* Aquí no caben de lado: la bandeja de depuración sube por encima de la franja. */
@@ -2894,13 +2844,6 @@ button.situation-head[aria-expanded="true"] svg { transform: rotate(90deg); }
 .pop-close:hover { color: var(--paper); background: rgba(26, 18, 15, 0.85); }
 
 /* ── el menú de construcción, por secciones ────────────────────────────────── */
-
-/* Lo que contesta la sección abierta. Una línea, y atenuada: se lee la primera vez. */
-.cat-note {
-  margin: 0 0 9px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(230, 201, 164, 0.1);
-}
 
 /* Salir, en icono: sin rótulo no necesita el ancho de una pestaña. */
 .console-tab.is-icon {
