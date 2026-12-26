@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Tras construir o abrir una obra, volver al mapa sin paneles",
+    "texto": "Al empezar una obra o conquistar una celda, los paneles se cierran solos y vuelves a ver el mapa.",
+    "pr": 366,
+    "issue": 363
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Botón «Cobrar» en «Ahora» cuando hay un banco lleno",
     "texto": "Cuando se llena un banco, aparece el botón «Cobrar» en «Ahora» y recoges las monedas de todos de un toque.",
     "pr": 362,
