@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Fichas de obra y de celda libre: fuera las frases que quedan",
+    "texto": "Las fichas de obra y de celda libre van sin párrafos: un solo botón para abrir una celda, avisos de pocas palabras y una ficha de obra mucho más baja en el móvil.",
+    "pr": 278,
+    "issue": 277
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Familias (2): color e icono en el mapa y en la ficha de cada instalación",
     "texto": "Cada instalación se reconoce ahora en el mapa por el color de su familia, y de cerca y en su ficha, también por su icono.",
     "pr": 275,
