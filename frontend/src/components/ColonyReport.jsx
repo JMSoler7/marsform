@@ -4,8 +4,13 @@ import { useEscape } from '../hooks/useEscape'
 import { formatLeft } from '../game/clock'
 import { formatAmount, resourceMeta } from '../game/resources'
 import { formatPlanet } from '../game/terraform'
-import { textOf } from './FranjaAhora'
+import Glyph from './Glyph'
 import { BriefEntry } from './News'
+
+/** Si el parte trae algo que enseñar: los almacenes llenos y las cuadrillas paradas no cuentan. */
+function hasSomethingToTell(report) {
+  return ['obras', 'celdas', 'reservas', 'planeta', 'historia'].some((key) => report[key].length > 0)
+}
 
 /**
  * El parte que toca enseñar, o `null`. Qué ha cambiado y si toca lo decide el servidor
@@ -21,7 +26,16 @@ export function useColonyReport(seconds) {
 
   const load = useCallback(() => {
     api.get('/marsform/parte/')
-      .then((res) => setReport(res.data.parte))
+      .then((res) => {
+        const { parte } = res.data
+        if (parte && !hasSomethingToTell(parte)) {
+          // Sin nada que contar no sale la ventana, y se da por leído.
+          setReport(null)
+          return api.post('/marsform/parte/cerrar/')
+        }
+        setReport(parte)
+        return undefined
+      })
       .catch(() => {})
       .finally(() => setLoaded(true))
   }, [])
@@ -57,15 +71,15 @@ export function useColonyReport(seconds) {
  * `scouts` son las vueltas de explorador sin ver y `news`, las novedades sin ver (`useNews`). Si no
  * hay nada de la colonia, las novedades salen desplegadas: no hay otra cosa que mirar.
  *
- * Cada obra, celda y opción de `options` (las de la franja, `player.ahora.opciones`) es un botón:
- * cierra la ventana, que queda leída, y lleva a donde se hace (`onGo`).
+ * Cada obra, celda y vuelta de explorador es un botón: cierra la ventana, que queda leída, y lleva
+ * allí (`onGo`).
  */
-export default function ColonyReport({ report, scouts = [], news = [], more = 0, options, onClose, onGo }) {
+export default function ColonyReport({ report, scouts = [], news = [], more = 0, onClose, onGo }) {
   if (!report && scouts.length === 0 && news.length === 0) return null
   return (
     <ReturnCard
       report={report} scouts={scouts} news={news} more={more}
-      options={options} onClose={onClose} onGo={onGo}
+      onClose={onClose} onGo={onGo}
     />
   )
 }
@@ -81,7 +95,7 @@ function Section({ title, lines = [], children }) {
   )
 }
 
-function ReturnCard({ report, scouts, news, more, options = [], onClose, onGo }) {
+function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
   const button = useRef(null)
   useEscape(onClose)
   useEffect(() => { button.current.focus() }, [])
@@ -99,29 +113,19 @@ function ReturnCard({ report, scouts, news, more, options = [], onClose, onGo })
     </ul>
   )
 
-  const idle = report?.cuadrillas_libres ?? 0
-  const full = (report?.llenos ?? []).map(
-    (name) => `Almacén de ${name.toLowerCase()} lleno: ya no entra más.`)
-  const pending = [
-    ...full,
-    ...(idle > 0
-      ? [idle === 1 ? '1 cuadrilla de obra parada.' : `${idle} cuadrillas de obra paradas.`]
-      : []),
-  ]
-  const choices = options.slice(0, 3)
-
   const go = (target) => {
     onClose()
     onGo?.(target)
   }
-  /** Los botones de las celdas y las obras, en fila. */
-  const places = (list, label) => list.length > 0 && (
+  /** Los botones de las celdas y las obras, en fila. `name` es lo que se lee si no basta con verlo. */
+  const places = (list, label, name) => list.length > 0 && (
     <div className="parte-celdas">
       {list.map((one) => (
         <button
           key={`${one.x},${one.y},${one.nivel ?? ''}`}
           type="button"
           className="franja-item parte-ir"
+          aria-label={name?.(one)}
           onClick={() => go({ x: one.x, y: one.y })}
         >
           {label(one)} ›
@@ -160,8 +164,12 @@ function ReturnCard({ report, scouts, news, more, options = [], onClose, onGo })
           <Section title="Obras terminadas">
             {places(report.obras, (work) => `${work.nombre} (${work.x}, ${work.y}), nivel ${work.nivel}`)}
           </Section>
-          <Section title={`Celdas conquistadas: ${report.celdas.length}`}>
-            {places(report.celdas, (cell) => `(${cell.x}, ${cell.y})`)}
+          <Section title="Celdas">
+            {report.celdas.length > 0 && places(
+              report.celdas,
+              () => <Glyph name="flag" size={18} />,
+              (cell) => `Ir a la celda (${cell.x}, ${cell.y})`,
+            )}
           </Section>
           <Section
             title="Reservas"
@@ -173,26 +181,6 @@ function ReturnCard({ report, scouts, news, more, options = [], onClose, onGo })
             lines={report.planeta.map(
               (one) => `+${formatPlanet(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
           />
-          <Section title="Por decidir" lines={pending}>
-            {choices.length > 0 && (
-              <div className="parte-opciones">
-                {choices.map((option) => {
-                  const [verb, detail] = textOf(option)
-                  return (
-                    <button
-                      key={option.tipo}
-                      type="button"
-                      className={`franja-item parte-ir${option.tipo === 'almacen' ? ' is-full' : ''}`}
-                      onClick={() => go(option)}
-                    >
-                      <b>{verb}</b>
-                      <span className="franja-detail">· {detail} ›</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </Section>
           </>}
         </ul>}
 
