@@ -70,7 +70,7 @@ class VisorTests(TestCase):
         self.assertEqual(datos['umbrales'], [])
         self.assertEqual(
             datos['minimos'], {
-                'agua_liquida': {'presion': '6'}, 'aire_denso': {'presion': '18'},
+                'agua_liquida': {'presion': '0.8'}, 'aire_denso': {'presion': '18'},
                 'primeras_plantas': {'temperatura': '-46', 'agua': '14'},
                 'aire_respirable': {'oxigeno': '40', 'presion': '90'},
             })

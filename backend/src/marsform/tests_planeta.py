@@ -120,20 +120,20 @@ class MotorDelPlanetaTests(SimpleTestCase):
         self.assertEqual(mundo.presion, Decimal('1.1'))
 
     def test_el_umbral_se_marca_al_alcanzar_el_minimo(self):
-        parcelas = [Parcela(plano('solar', presion='5.4'))]
+        parcelas = [Parcela(plano('solar', presion='0.2'))]
         mundo = estado()
 
         casi = avanzar(mundo, parcelas, AHORA + HORA - timedelta(seconds=1))
         self.assertEqual(casi, [])
         justo = avanzar(mundo, parcelas, AHORA + HORA)
-        self.assertEqual(mundo.presion, Decimal('6'))
+        self.assertEqual(mundo.presion, Decimal('0.8'))
         self.assertEqual([umbral['key'] for umbral in justo], ['agua_liquida'])
 
     def test_sin_ningun_umbral_no_se_pasa_de_explanada(self):
         self.assertEqual(planeta.tope_de_etapa(estado()), 1)
 
     def test_con_agua_liquida_no_se_pasa_de_suelo_humedo(self):
-        mundo = estado(presion=Decimal('6'))
+        mundo = estado(presion=Decimal('0.8'))
         self.assertEqual(planeta.tope_de_etapa(mundo), 2)
 
     def test_las_primeras_plantas_piden_temperatura_y_agua_y_dejan_llegar_a_verde(self):
@@ -283,7 +283,7 @@ class PerdidasTests(SimpleTestCase):
         self.assertEqual(mundo.avanzado_en, AHORA + 2 * HORA)
 
     def test_no_baja_del_suelo_del_catalogo(self):
-        mundo = self.pasan(estado(presion=Decimal('5')), 100)
+        mundo = self.pasan(estado(presion=Decimal('0.75')), 100)
         self.assertEqual(mundo.presion, Decimal('0.6'))
         # Y con menos de lo que se pierde subiendo, se queda ahí.
         self.assertEqual(self.pasan(mundo, 10, presion='0.2').presion, Decimal('0.6'))
@@ -297,12 +297,12 @@ class PerdidasTests(SimpleTestCase):
         mundo = self.pasan(estado(presion=Decimal('20')), 100)
         self.assertEqual(mundo.presion, Decimal('18'))
         mundo = self.pasan(estado(presion=Decimal('17')), 100)
-        self.assertEqual(mundo.presion, Decimal('6'))
+        self.assertEqual(mundo.presion, Decimal('0.8'))
 
     def test_el_umbral_que_se_cruza_a_mitad_tambien_queda(self):
-        mundo = self.pasan(estado(presion=Decimal('5')), 2, presion='1.5')
-        self.assertEqual(mundo.presion, Decimal('7'))
-        self.assertEqual(self.pasan(mundo, 100).presion, Decimal('6'))
+        mundo = self.pasan(estado(), 2, presion='0.7')
+        self.assertEqual(mundo.presion, Decimal('1'))
+        self.assertEqual(self.pasan(mundo, 100).presion, Decimal('0.8'))
 
     def test_el_agua_solo_se_evapora_con_frio(self):
         frio = self.pasan(estado(agua=Decimal('10')), 4)
@@ -350,7 +350,7 @@ class PerdidasTests(SimpleTestCase):
 
         for key in planeta.PARAMETROS:
             self.assertAlmostEqual(getattr(a_trozos, key), getattr(de_una, key), places=7, msg=key)
-        self.assertEqual(de_una.presion, Decimal('6'))
+        self.assertEqual(de_una.presion, Decimal('0.8'))
         self.assertGreater(de_una.temperatura, Decimal('-50'))
         self.assertGreater(de_una.agua, Decimal('3'))
 
@@ -536,13 +536,13 @@ class UmbralDelPlanoTests(SimpleTestCase):
             planos.leer()['invernadero'], activas=[], obras=[], sabe=True, estado=mundo)
 
     def test_sin_agua_liquida_se_rechaza(self):
-        for mundo in (None, estado(), estado(presion=Decimal('5.9999'))):
+        for mundo in (None, estado(), estado(presion=Decimal('0.7999'))):
             rechazo = self.levantar(mundo)
             self.assertEqual(
                 (rechazo.motivo, rechazo.umbral), (construccion.SIN_UMBRAL, 'agua_liquida'))
 
     def test_con_agua_liquida_se_levanta(self):
-        self.assertIsNone(self.levantar(estado(presion=Decimal('6'))))
+        self.assertIsNone(self.levantar(estado(presion=Decimal('0.8'))))
 
 
 class AporteEnElCatalogoTests(TestCase):
@@ -628,7 +628,7 @@ class PlanetaDeLaPartidaTests(TestCase):
 
     def test_con_el_umbral_cruzado_el_edificio_ya_no_dice_que_lo_pide(self):
         mundo = Planeta.de(self.player)
-        mundo.presion = Decimal('6')
+        mundo.presion = Decimal('0.8')
         mundo.save()
 
         self.assertEqual(
@@ -803,7 +803,7 @@ class TerraformadoresTests(TestCase):
 
     def agua_liquida(self):
         mundo = Planeta.de(self.player)
-        mundo.presion = Decimal('6')
+        mundo.presion = Decimal('0.8')
         mundo.save()
 
     def test_el_invernadero_sin_agua_liquida_se_rechaza_sin_cobrar(self):
@@ -848,5 +848,5 @@ class TerraformadoresTests(TestCase):
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(respuesta['planeta']['metas'][0], {
             'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False, 'tope_de_etapa': 2,
-            'minimos': {'presion': '6'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
+            'minimos': {'presion': '0.8'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
         })

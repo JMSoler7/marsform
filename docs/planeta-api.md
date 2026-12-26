@@ -97,7 +97,7 @@ es una en la niebla):
   "radio": 20,
   "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
   "umbrales": [],
-  "minimos": {"agua_liquida": {"presion": "6"}, "aire_denso": {"presion": "18"}},
+  "minimos": {"agua_liquida": {"presion": "0.8"}, "aire_denso": {"presion": "18"}},
   "personas": 11,
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
