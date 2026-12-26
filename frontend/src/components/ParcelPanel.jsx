@@ -28,6 +28,8 @@ export default function ParcelPanel({
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
   onAttach, onScout, onSendExpedition, onWork,
+  // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
+  catalogueOpen,
 }) {
   useTicker(500)
 
@@ -75,6 +77,12 @@ export default function ParcelPanel({
   // Una obra en marcha manda sobre todo lo demás: mientras dura, lo único que se puede hacer con
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
+  const land = isMine ? player.faena?.celdas?.[cellKey(selected.x, selected.y)] : null
+  const landWork = (
+    <LandWork
+      player={player} land={land} busy={busy} onWork={onWork} primary={!hasBuilding && !working}
+    />
+  )
 
   // En la ficha de un edificio el yacimiento va solo con su dibujo.
   const deposit = (
@@ -126,26 +134,19 @@ export default function ParcelPanel({
         />
       )}
 
-      {!working && isMine && parcel?.level < 1 && (
-        <>
-          <button
-            type="button"
-            className="btn btn-go btn-block"
-            onClick={onShowBuildings}
-            data-coach="show-buildings"
-          >
-            <Glyph name="build" size={13} />
-            Ver edificios
-          </button>
-        </>
+      {!working && isMine && parcel?.level < 1 && !catalogueOpen && (
+        <button
+          type="button"
+          className="btn btn-go btn-block"
+          onClick={onShowBuildings}
+          data-coach="show-buildings"
+        >
+          <Glyph name="build" size={13} />
+          Ver edificios
+        </button>
       )}
 
-      {isMine && (
-        <LandWork
-          player={player} land={player.faena?.celdas?.[cellKey(selected.x, selected.y)]}
-          busy={busy} onWork={onWork}
-        />
-      )}
+      {!hasBuilding && landWork}
 
       {hasBuilding && parcel.battery && (
         <BatteryPanel
@@ -162,8 +163,12 @@ export default function ParcelPanel({
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
           ladder={ladders?.[parcel.blueprint] ?? null}
+          waitingClimate={!!land?.pendiente}
         />
       )}
+
+      {/* Con edificio, la faena va debajo: lo primero de la ficha es el edificio. */}
+      {hasBuilding && landWork}
     </>
   )
 }
@@ -172,27 +177,22 @@ export default function ParcelPanel({
  * **La faena**: el paso que admite la tierra de esta celda. Lo que se puede y cuándo lo dice el
  * servidor (`player.faena`, ver `motor.faena`); aquí solo corre la cuenta atrás.
  */
-function LandWork({ player, land, busy, onWork }) {
-  if (!land) return null
+function LandWork({ player, land, busy, onWork, primary }) {
+  if (!land?.paso) return null
   const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const left = Math.max(0, (player.faena.segundos ?? 0) - since)
 
   return (
-    <>
-      {land.paso && (
-        <button
-          type="button"
-          className={`btn btn-block${left > 0 ? '' : ' btn-go'}`}
-          disabled={busy || left > 0}
-          onClick={onWork}
-        >
-          <Glyph name="sprout" size={13} />
-          {land.paso}
-          {left > 0 && <span>{formatLeft(left)}</span>}
-        </button>
-      )}
-      {land.pendiente && <p className="card-sub">Espera al clima</p>}
-    </>
+    <button
+      type="button"
+      className={`btn btn-block${primary && left <= 0 ? ' btn-go' : ''}`}
+      disabled={busy || left > 0}
+      onClick={onWork}
+    >
+      <Glyph name="sprout" size={13} />
+      {land.paso}
+      {left > 0 && <span>{formatLeft(left)}</span>}
+    </button>
   )
 }
 
@@ -333,7 +333,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
-  onAttach, ladder, onSendExpedition,
+  onAttach, ladder, onSendExpedition, waitingClimate,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
@@ -503,7 +503,8 @@ function BuildingPanel({
       {parcel.next_upgrade_cost && (
         <button
           type="button"
-          className="btn btn-block"
+          className={`btn btn-block${
+            !parcel.building && canAfford(balances, parcel.next_upgrade_cost) ? ' btn-go' : ''}`}
           disabled={busy || !canAfford(balances, parcel.next_upgrade_cost)}
           onClick={onUpgrade}
           data-coach="upgrade"
@@ -520,6 +521,7 @@ function BuildingPanel({
 
       {open && (
         <>
+          {waitingClimate && <p className="note">Espera al clima</p>}
           {green && (
             <p className="note">
               <strong>Celda verde.</strong>{' '}
