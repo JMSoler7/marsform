@@ -17,12 +17,12 @@
  *   ?perf     el contador de fotograma (también con la tecla `p`)
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
- *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, franja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
+ *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
  *             `?ahora=inicio`, una partida recién empezada con una obra abierta
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
- *   ?situacion  la columna de situación desplegada en estrecho (mejor con `?dock=closed`)
+ *   ?situacion  la hoja de situación subida en estrecho (mejor con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
@@ -51,7 +51,6 @@ import { setInstant } from './game/debug'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
-import FranjaAhora from './components/FranjaAhora'
 import { useNarrow } from './hooks/useNarrow'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
@@ -1035,6 +1034,7 @@ function Harness() {
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
   const narrow = useNarrow()
   const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
+  const [mapSlot, setMapSlot] = React.useState(null)
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
   // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es pulsarle el botón.
@@ -1167,6 +1167,7 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
+        controlsSlot={mapSlot}
         onDropBuild={() => {}}
         onRelocate={(from, to) => {
           /*
@@ -1239,21 +1240,25 @@ function Harness() {
             spotlight={spot}
             onSpotlight={setSpot}
           />
-          <SituationColumn
-            player={shown}
-            narrow={narrow}
-            open={situationOpen}
-            onToggle={() => setSituationOpen((open) => !open)}
-            onShowSources={(key) => {
-              point(key)
-              setSection(SECTIONS.BUILD)
-              setDockOpen(true)
-              if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
-            }}
-            now={<FranjaAhora player={shown} onGo={goNow} column />}
-          />
-          {narrow && marked.length === 0 && !lesson && !popup && !dockOpen && (
-            <FranjaAhora player={shown} onGo={goNow} />
+          {(!narrow || (marked.length === 0 && !lesson && !popup && !dockOpen)) && (
+            <SituationColumn
+              player={shown}
+              narrow={narrow}
+              open={situationOpen}
+              onToggle={setSituationOpen}
+              onShowSources={(key) => {
+                point(key)
+                setSection(SECTIONS.BUILD)
+                setDockOpen(true)
+                if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
+              }}
+              onGo={goNow}
+              onCatalogue={() => {
+                setSection(SECTIONS.BUILD)
+                setDockOpen(true)
+              }}
+              mapSlot={setMapSlot}
+            />
           )}
         </div>
 

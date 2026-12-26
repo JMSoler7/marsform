@@ -25,7 +25,6 @@ import {
   CELL, cellAction, claimsOnClick, collectsOnClick, harvestsOnClick, opensCatalogue, opensDetail,
 } from '../game/selection'
 import MarkQueue from '../components/MarkQueue'
-import FranjaAhora from '../components/FranjaAhora'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
@@ -60,8 +59,10 @@ export default function GamePage() {
   const narrow = useNarrow()
   // La consola empieza plegada: se abre con su asa, con «Construir» o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
-  // La columna de situación solo se pliega en estrecho, y allí empieza plegada por lo mismo.
+  // En estrecho la columna de situación es una hoja baja, que empieza plegada por lo mismo.
   const [situationOpen, setSituationOpen] = useState(false)
+  // El hueco de la hoja subida donde el mapa pinta sus mandos. Ver `MapCanvas`.
+  const [mapSlot, setMapSlot] = useState(null)
   /*
    * **La ficha que se queda en la mano.**
    *
@@ -386,7 +387,7 @@ export default function GamePage() {
   }
   /*
    * **Un paso que señala el mapa lo despeja**: la ventana de la celda y, en estrecho, la consola y la
-   * columna de situación lo tapan, y la máscara no deja cerrarlas a mano. En ancho la ventana sale
+   * hoja de situación lo tapan, y la máscara no deja cerrarlas a mano. En ancho la ventana sale
    * al soltar un edificio y puede caer justo encima de la celda que toca pulsar.
    */
   useEffect(() => {
@@ -909,7 +910,7 @@ export default function GamePage() {
   }
 
   /**
-   * Pulsar una entrada de «Ahora» (columna o franja): llevar a donde se hace. No es un clic en el
+   * Pulsar una entrada de «Ahora» (columna u hoja): llevar a donde se hace. No es un clic en el
    * mapa, así que no cobra nada de paso.
    */
   const handleGoNow = (option) => {
@@ -1026,6 +1027,7 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
+        controlsSlot={mapSlot}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
         // una flecha en la pantalla porque lo que hay que aprender a mirar es el mapa.
         hint={hint}
@@ -1128,19 +1130,23 @@ export default function GamePage() {
             spotlight={spotlight}
             onSpotlight={setSpotlight}
           />
-          <SituationColumn
-            player={player}
-            narrow={narrow}
-            open={situationOpen}
-            onToggle={() => setSituationOpen((open) => !open)}
-            onShowSources={handleShowSources}
-            now={<FranjaAhora player={player} onGo={handleGoNow} column />}
-          />
-          {/* En estrecho, qué se puede hacer ahora va en una franja abajo. Se quita cuando otra cosa
-              necesita ese sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la
-              consola. */}
-          {narrow && !step && !reviewStep(review) && marks.length === 0 && !proposal && !popup && !dockOpen && (
-            <FranjaAhora player={player} onGo={handleGoNow} />
+          {/* En estrecho la columna es una hoja baja. Se quita cuando otra cosa necesita ese sitio:
+              el tutorial, la cola de marcadas, el barrido, la ficha y la consola. */}
+          {(!narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
+            && !popup && !dockOpen)) && (
+            <SituationColumn
+              player={player}
+              narrow={narrow}
+              open={situationOpen}
+              onToggle={setSituationOpen}
+              onShowSources={handleShowSources}
+              onGo={handleGoNow}
+              onCatalogue={() => {
+                setSection(SECTIONS.BUILD)
+                setDockOpen(true)
+              }}
+              mapSlot={setMapSlot}
+            />
           )}
         </div>
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de

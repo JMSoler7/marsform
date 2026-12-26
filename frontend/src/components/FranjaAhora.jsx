@@ -31,8 +31,8 @@ const OPTION_GLYPHS = {
   faena: 'sprout', almacen: 'warn',
 }
 
-/** Cuántos botones caben en la columna; salen los primeros, en el orden del servidor. */
-const COLUMN_OPTIONS = 3
+/** Cuántos botones caben en la columna y en la hoja; salen los primeros, en el orden del servidor. */
+const MAX_OPTIONS = 3
 
 /** Lo que puede estar en marcha. */
 const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador' }
@@ -56,16 +56,18 @@ function runningText(one) {
  * que le queda: lo primero que va a acabar, y la expedición en camino (`player.expedicion`), que sale
  * siempre.
  *
- * Tiene dos formas. Con `column` (ancho) va dentro de la columna de situación: primero lo que está en
- * marcha, en filas grandes, y debajo hasta tres botones. Sin ella (estrecho) es la franja de abajo:
- * los botones y, detrás, lo que está en marcha.
+ * Tiene dos formas, las dos dentro de `SituationColumn`: primero lo que está en marcha y debajo hasta
+ * tres botones. Con `column` (ancho) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
+ * enseña la hoja plegada: una fila con lo que está en marcha y `aside` (el botón del catálogo) a la
+ * derecha, y otra con los botones. El almacén lleno no es botón allí: lo marca el asa de la hoja.
  *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
-export default function FranjaAhora({ player, onGo, column = false }) {
+export default function FranjaAhora({ player, onGo, column = false, aside = null }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
-  const options = column ? all.slice(0, COLUMN_OPTIONS) : all
+  const options = (column ? all : all.filter((option) => option.tipo !== 'almacen'))
+    .slice(0, MAX_OPTIONS)
   const trip = player?.expedicion?.segundos != null
     ? { ...player.expedicion, tipo: 'expedicion' }
     : null
@@ -81,8 +83,8 @@ export default function FranjaAhora({ player, onGo, column = false }) {
     return () => clearInterval(timer)
   }, [running])
 
-  if (!now) return null
-  const since = player._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
+  if (!now && column) return null
+  const since = player?._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const leftOf = (one) => formatLeft(one.segundos - since)
 
   const buttons = options.map((option) => {
@@ -96,7 +98,7 @@ export default function FranjaAhora({ player, onGo, column = false }) {
         aria-label={`${verb}: ${detail}`}
         onClick={() => onGo?.(option)}
       >
-        {column && <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />}
+        <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />
         <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
       </button>
     )
@@ -110,17 +112,32 @@ export default function FranjaAhora({ player, onGo, column = false }) {
       aria-label={`En marcha: ${runningText(one)}, ${leftOf(one)}`}
       onClick={() => onGo?.(one)}
     >
-      <Glyph name={RUNNING_GLYPHS[one.tipo] ?? 'clock'} size={column ? 24 : 14} />
+      <Glyph name={RUNNING_GLYPHS[one.tipo] ?? 'clock'} size={24} />
       <span>{leftOf(one)}</span>
     </button>
   ))
 
+  const empty = !!now && all.length === 0 && !running && (
+    <span className="franja-empty">Nada pendiente</span>
+  )
+
   return (
-    <nav className={column ? 'ahora' : 'plate franja'} aria-label="Qué puedes hacer ahora">
-      {column ? clocks : buttons}
-      {column ? buttons : clocks}
-      {options.length === 0 && !running && (
-        <span className="franja-empty">Nada pendiente</span>
+    <nav className={column ? 'ahora' : 'hoja-ahora'} aria-label="Qué puedes hacer ahora">
+      {column ? (
+        <>
+          {clocks}
+          {buttons}
+          {empty}
+        </>
+      ) : (
+        <>
+          <div className="hoja-marcha">
+            {clocks}
+            {empty}
+            {aside}
+          </div>
+          {buttons.length > 0 && <div className="hoja-botones">{buttons}</div>}
+        </>
       )}
     </nav>
   )

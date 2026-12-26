@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { formatAmount } from '../game/resources'
+import FranjaAhora, { textOf } from './FranjaAhora'
 import Glyph from './Glyph'
 import PlanetPanel from './PlanetPanel'
 import PopulationPanel from './PopulationPanel'
@@ -46,62 +47,142 @@ function Reserves({ reserves }) {
   )
 }
 
+/** Cuánto hay que arrastrar el asa, en píxeles, para que cuente como arrastre y no como toque. */
+const DRAG = 12
+
+/**
+ * El asa de la hoja: se toca o se arrastra. Sin texto; en ámbar si hay un almacén lleno.
+ */
+function Handle({ open, full, onToggle }) {
+  const from = useRef(null)
+  const dragged = useRef(false)
+  const label = `Marte y la colonia${full ? ' · almacén lleno' : ''}`
+  return (
+    <button
+      type="button"
+      className={`hoja-asa${full ? ' is-full' : ''}`}
+      aria-label={label}
+      title={label}
+      aria-expanded={open}
+      onPointerDown={(e) => {
+        from.current = e.clientY
+        dragged.current = false
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+      }}
+      onPointerUp={(e) => {
+        const moved = from.current == null ? 0 : e.clientY - from.current
+        from.current = null
+        if (Math.abs(moved) <= DRAG) return
+        dragged.current = true
+        onToggle(moved < 0)
+      }}
+      // El clic que sigue a un arrastre no cuenta; el del teclado (`detail` 0), siempre.
+      onClick={(e) => { if (e.detail === 0 || !dragged.current) onToggle(!open) }}
+    />
+  )
+}
+
 /**
  * La columna de situación: cómo va el planeta, lo que se acumula mientras no estás y la gente de la
- * colonia, en ese orden. En ancho lleva delante `now` (lo que está en marcha y qué hacer) y las
- * reservas y la gente comparten una fila.
+ * colonia, en ese orden, con las reservas y la gente en una fila.
  *
- * Va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se parte.
+ * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
+ * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
  *
- * En estrecho (`narrow`) se pliega a un botón para dejar ver el mapa. El botón avisa de que hay un
- * almacén lleno, que plegada no se vería. En ancho está siempre abierta y sin título.
+ * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora» (con el botón del
+ * catálogo, `onCatalogue`). Subida (`open`) añade el planeta, las reservas, la gente y los mandos del
+ * mapa que `MapCanvas` pinta en `mapSlot`. La hoja publica su alto en `--hoja-h`, que es lo que sube
+ * el botón de centrar.
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
 export default function SituationColumn({
-  player, narrow = false, open = false, onToggle, onShowSources, now,
+  player, narrow = false, open = false, onToggle, onShowSources, onGo, onCatalogue, mapSlot,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
-  const shown = !narrow || open
+  const storage = player?.ahora?.opciones?.find((option) => option.tipo === 'almacen')
+
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const node = ref.current
+    const shell = node?.closest('.game-shell')
+    if (!narrow || !shell) return undefined
+    const publish = () => shell.style.setProperty('--hoja-h', `${node.offsetHeight}px`)
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      shell.style.removeProperty('--hoja-h')
+    }
+  }, [narrow])
 
   // Marte primero: terraformar es el objetivo (diseño §3).
-  const planet = <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
-  const stock = (
+  const body = (
     <>
-      <Reserves reserves={reserves} />
-      <PopulationPanel
-        population={player?.poblacion}
-        stageCap={player?.planeta?.tope_de_etapa}
-        onShowSources={onShowSources}
-        compact={!narrow}
-      />
+      <PlanetPanel planet={player?.planeta} onShowSources={onShowSources} />
+      <div className="situation-stock">
+        <Reserves reserves={reserves} />
+        <PopulationPanel
+          population={player?.poblacion}
+          stageCap={player?.planeta?.tope_de_etapa}
+          onShowSources={onShowSources}
+          compact
+        />
+      </div>
     </>
   )
 
   return (
     <aside
-      className={`plate riveted situation${narrow ? '' : ' is-wide'}`}
+      ref={ref}
+      className={`plate riveted situation${narrow ? ' is-sheet' : ' is-wide'}`}
       aria-label="Situación de la colonia"
     >
-      {narrow && (
-        <button
-          type="button"
-          className="situation-head"
-          aria-expanded={shown}
-          onClick={onToggle}
-        >
-          <Glyph name="chevron" size={11} />
-          Situación
-          {full && !shown && <span className="situation-alert">lleno</span>}
-        </button>
-      )}
-
-      {shown && (
+      {narrow ? (
+        <>
+          <Handle open={open} full={full} onToggle={onToggle} />
+          <FranjaAhora
+            player={player}
+            onGo={onGo}
+            aside={(
+              <button
+                type="button"
+                className="hoja-catalogo"
+                onClick={onCatalogue}
+                title="Catálogo"
+                aria-label="Catálogo"
+              >
+                <Glyph name="build" size={20} />
+              </button>
+            )}
+          />
+          {open && (
+            <div className="situation-body">
+              {body}
+              <div className="hoja-mandos">
+                {/* El atajo a la nave de acopio, que plegada no sale. */}
+                {storage && (
+                  <button
+                    type="button"
+                    className="franja-item hoja-almacen"
+                    title={textOf(storage).join(': ')}
+                    aria-label={textOf(storage).join(': ')}
+                    onClick={() => onGo?.(storage)}
+                  >
+                    <Glyph name="warn" size={18} />
+                  </button>
+                )}
+                <div ref={mapSlot} className="hoja-mapa" />
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
         <div className="situation-body">
-          {!narrow && now}
-          {planet}
-          {narrow ? stock : <div className="situation-stock">{stock}</div>}
+          <FranjaAhora player={player} onGo={onGo} column />
+          {body}
         </div>
       )}
     </aside>

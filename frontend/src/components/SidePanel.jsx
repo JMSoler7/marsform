@@ -35,8 +35,8 @@ const TABS = [
  * El material es el mismo del HUD - chapa remachada y pozos hundidos - para que las dos
  * cosas sean el mismo objeto.
  *
- * **En estrecho no hay asa lateral**: se cierra con una «×», y cerrada queda un botón para
- * reabrirla. El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
+ * **En estrecho no hay asa lateral**: se cierra con una «×», y se reabre con el botón del catálogo
+ * de la hoja de situación (ver `SituationColumn`). El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
  * la vista encima; el parque y la ayuda ocupan la pantalla entera (`is-full`).
  *
  * `onLogout` llega por props en vez de sacarse del contexto, para que el arnés de `mapcheck`
@@ -56,12 +56,8 @@ export default function SidePanel({
   coached,
 }) {
   const narrow = useNarrow()
-  // En estrecho, el parque y la ayuda abiertos. Cerrada, la consola es siempre el mismo botón.
+  // En estrecho, el parque y la ayuda abiertos.
   const full = narrow && !collapsed && !isBuildSection(section)
-  const reopen = () => {
-    if (!isBuildSection(section)) onSection(SECTIONS.BUILD)
-    onToggle()
-  }
   const wallet = walletOf(player)
   const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
   const goals = player?.planeta?.metas
@@ -77,18 +73,6 @@ export default function SidePanel({
           aria-expanded={!collapsed}
         >
           <Glyph name="chevron" size={15} />
-        </button>
-      )}
-      {narrow && collapsed && (
-        <button
-          type="button"
-          className="sheet-open"
-          onClick={reopen}
-          title="Catálogo"
-          aria-label="Catálogo"
-          aria-expanded={false}
-        >
-          <Glyph name="build" size={20} />
         </button>
       )}
       <aside className="plate riveted console">
