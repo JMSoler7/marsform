@@ -56,6 +56,8 @@ const PAGINAS = [
   // La columna de situación sin plazas ni comida, antes y después de que pueda haber celdas verdes.
   { nombre: 'colonia', url: 'mapcheck.html?still&sinplazas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'colonia-plantas', url: 'mapcheck.html?still&sinplazas&plantas&situacion&dock=closed&sel=no', lista: marcada },
+  // Sin perforadora ni vivienda: ni fila de reservas, ni plazas, ni nave.
+  { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.

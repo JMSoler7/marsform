@@ -6,14 +6,17 @@ import PopulationPanel from './PopulationPanel'
 import ResourceIcon from './ResourceIcon'
 
 /**
- * Las tres reservas en una fila: el icono y lo que hay. Al tocar una, su nombre, su techo y lo que
- * entra. Una llena se marca en ámbar: ya no entra más. Las cifras son las de la última
+ * Las reservas en una fila: el icono y lo que hay. Solo salen las que tienen algo o les entra algo, y
+ * sin ninguna no hay fila. Al tocar una, su nombre, su techo y lo que entra. Una llena se marca en ámbar: ya no entra más. Las cifras son las de la última
  * sincronización.
  */
 function Reserves({ reserves }) {
   const [openKey, setOpenKey] = useState(null)
-  if (reserves.length === 0) return null
-  const open = reserves.find((reserve) => reserve.key === openKey)
+  const present = reserves.filter(
+    (reserve) => Number(reserve.cantidad) > 0 || Number(reserve.por_hora) > 0,
+  )
+  if (present.length === 0) return null
+  const open = present.find((reserve) => reserve.key === openKey)
   const textOf = (reserve) => `${reserve.name}: ${formatAmount(reserve.cantidad)} de `
     + `${formatAmount(reserve.techo)} ${reserve.unidad}`
     + (reserve.llena
@@ -23,7 +26,7 @@ function Reserves({ reserves }) {
   return (
     <div className="well hud-reserves">
       <div className="hud-reserve-row">
-        {reserves.map((reserve) => (
+        {present.map((reserve) => (
           <button
             type="button"
             key={reserve.key}
