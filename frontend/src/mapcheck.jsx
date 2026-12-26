@@ -15,7 +15,7 @@
  *   ?big      una colonia grande: el caso malo de rendimiento, con cientos de celdas libres
  *             a la vista alrededor de un recinto ancho
  *   ?perf     el contador de fotograma (también con la tecla `p`)
- *   ?bancos   bancos a medias y llenos (la fila de abajo), para ver cuál lleva chapa
+ *   ?bancos   bancos a medias y llenos (la fila de abajo), para ver cuál lleva moneda
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
@@ -274,7 +274,8 @@ const BLOCK = [
     .map(([x, y]) => [x, y, null, 0, false]),
 ]
 
-// `?bancos`: arriba, tres bancos a medias; abajo, dos llenos (`FULL_BANKS`) y uno a medias.
+// `?bancos`: arriba, tres bancos a medias; abajo, dos llenos (`FULL_BANKS`) y uno a medias. El
+// Núcleo, también lleno.
 const BANKS = [-1, 0, 1].flatMap((x) => [[x, 1, 'banco', 2, false], [x, 2, 'banco', 2, false]])
 const FULL_BANKS = params.has('bancos') ? ['-1,2', '1,2'] : []
 
@@ -687,7 +688,7 @@ const PLAYER = {
   consumption: { energy: '96.0', parts: '35.0', ...(!INICIO && { coolant: '10.0' }) },
   // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
   headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
-  stipend: '42', buildings: CITY.length,
+  stipend: params.has('bancos') ? '200' : '42', buildings: CITY.length,
   fronts: 3,
   /*
    * Una obra abierta en (2,1): suelo libre pegado a la ciudad y lejos de las torres, que es donde
