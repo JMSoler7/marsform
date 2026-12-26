@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Que Marte arranque: «Ahora» señala el primer terraformador y el detalle del hito se queda en dos líneas",
+    "texto": "Si aún no tienes ningún terraformador, «Ahora» te lleva a levantar el primero para que Marte empiece a cambiar, y el detalle del próximo hito se lee de un vistazo.",
+    "pr": 347,
+    "issue": 344
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Marte plegado en una fila mientras nada sube",
     "texto": "Mientras Marte no cambia, su panel ocupa una sola fila; tócala para ver las cuatro barras, que aparecen solas en cuanto algo empieza a subir.",
     "pr": 343,
