@@ -38,6 +38,14 @@ class PreciosDelCatalogoTests(SimpleTestCase):
                 with self.subTest(plano=key, nivel=nivel):
                     self.assertEqual(set(coste), {economia.MONEY})
 
+    def test_las_plazas_del_arranque_solo_piden_monedas(self):
+        # La cochera y las primeras series del Trípode: una reserva aquí son horas de perforadora
+        # antes de poder sacar una máquina más (#318).
+        precios = [self.planos['cochera'].cost_at(0)]
+        precios += [self.planos['raso'].cost_at(nivel) for nivel in (1, 2)]
+        for coste in precios:
+            self.assertEqual(set(coste), {economia.MONEY})
+
     def test_la_apertura_y_los_primeros_niveles_solo_piden_monedas(self):
         for key in ('solar', 'banco', 'piezas'):
             self.assertEqual(set(self.planos[key].cost_at(0)), {economia.MONEY}, key)
