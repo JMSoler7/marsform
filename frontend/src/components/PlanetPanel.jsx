@@ -83,8 +83,8 @@ function ParamRow({ param, metas, next, storm, open, onToggle, onShowSources }) 
 }
 
 /**
- * El planeta: una barra por parámetro y el nombre del próximo hito (el primero sin conseguir) sobre
- * las marcas. Al tocar la cabecera: qué abre, hasta qué etapa llegan las celdas y la historia.
+ * El planeta: una barra por parámetro y, sobre las marcas, el próximo hito (el primero sin conseguir)
+ * con un candado delante, para que no se lea como ya logrado. Al tocar la cabecera: qué abre, hasta qué etapa llegan las celdas y la historia.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
@@ -112,14 +112,14 @@ export default function PlanetPanel({ planet, onShowSources }) {
         <button
           type="button"
           className="hud-planet-head"
+          aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
           aria-expanded={openKey === 'head'}
           onClick={() => toggle('head')}
         >
-          <span className="stencil">Marte</span>
-          {next && <b className="hud-planet-next">{next.name}</b>}
-          {done && (
-            <b className="hud-planet-next is-done" aria-label="Todos los hitos conseguidos">✓</b>
+          {next && (
+            <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
           )}
+          {done && <b className="hud-planet-next is-done">✓</b>}
         </button>
         {openKey === 'head' && (
           <div className="hud-planet-about">

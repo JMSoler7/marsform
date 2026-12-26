@@ -25,6 +25,7 @@
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
+ *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
@@ -641,7 +642,10 @@ const PLAYER = {
     ['metales', 'Metales', '340', '25', false],
     ['minerales', 'Minerales', '0', '0', false],
   ].map(([key, name, cantidad, rate, llena]) => ({
-    key, name, unidad: 't', cantidad, techo: '1000', por_hora: rate, llena,
+    key, name, unidad: 't', techo: '1000',
+    // `?sinreservas`: una colonia sin perforadora, con las tres a cero.
+    ...(params.has('sinreservas')
+      ? { cantidad: '0', por_hora: '0', llena: false } : { cantidad, por_hora: rate, llena }),
   })),
   // Las cuadrillas: dos, una ocupada, para ver el indicador en su estado normal.
   crews: 2,
