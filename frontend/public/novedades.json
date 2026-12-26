@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ficha de edificio: la tabla de niveles, plegada",
+    "texto": "La ficha de un edificio es más corta: la tabla de niveles queda plegada y se abre al tocar «Niveles» o «Series».",
+    "pr": 361,
+    "issue": 357
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "El primer cambio de Marte llega en la primera sesión, hacia la hora",
     "texto": "El agua líquida, el primer gran cambio de Marte, ya llega en tu primera sesión, hacia la hora de juego.",
     "pr": 360,
