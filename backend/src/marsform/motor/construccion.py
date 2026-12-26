@@ -58,6 +58,7 @@ SIN_CAUDAL = 'sin_caudal'
 SIN_OBRA = 'sin_obra'
 SIN_YACIMIENTO = 'sin_yacimiento'
 SIN_UMBRAL = 'sin_umbral'
+OTRO_CUERPO = 'otro_cuerpo'
 
 
 class Rechazo(NamedTuple):
@@ -181,6 +182,11 @@ def cabe_en(plano, yacimiento):
     return not plano.extrae_por_hora or yacimiento is not None
 
 
+def es_de_aqui(plano, cuerpo):
+    """Si este plano se levanta en este cuerpo. Sin `cuerpo` propio, vale en todos."""
+    return plano.cuerpo in ('', cuerpo)
+
+
 def falta_umbral(plano, estado):
     """La `key` del umbral que este plano pide y el planeta no ha cruzado, o `None`.
 
@@ -201,7 +207,8 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
     construirlo (ver `Player.knows`). `instantanea` es la obra de depuración, que no usa cuadrilla.
     `yacimiento` es la clase que hay bajo la parcela (ver `terrain.yacimiento`), o `None`.
-    `estado` es el del planeta, para los planos que piden un umbral cruzado.
+    `estado` es el del planeta, para los planos que piden un umbral cruzado o son de un solo cuerpo;
+    sin él, es Marte.
 
     Devuelve un `Rechazo`, o `None` si se puede.
     """
@@ -214,6 +221,8 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
         return Rechazo(SUELO_CUBIERTO)
     if plano is None:
         return Rechazo(PLANO_DESCONOCIDO)
+    if not es_de_aqui(plano, planeta.MARTE if estado is None else estado.cuerpo):
+        return Rechazo(OTRO_CUERPO)
     if not cabe_en(plano, yacimiento):
         return Rechazo(SIN_YACIMIENTO)
     if umbral := falta_umbral(plano, estado):

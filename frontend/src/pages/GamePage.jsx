@@ -139,11 +139,12 @@ export default function GamePage() {
     api.get('/marsform/config/').then((res) => setConfig(res.data))
   }, [player?.planeta?.cuerpo])
 
-  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia y con los
-  // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.
+  // El catálogo dice lo que tarda cada obra, que cambia con el tamaño de la colonia y con los
+  // umbrales del planeta, y solo trae lo del cuerpo que se mira: se vuelve a pedir cuando cambia
+  // cualquiera de los tres.
   useEffect(() => {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
-  }, [player?.parcels_owned, player?.planeta?.umbrales?.length])
+  }, [player?.parcels_owned, player?.planeta?.umbrales?.length, player?.planeta?.cuerpo])
 
   /** Ask the server what taking this cell involves. */
   const loadBriefing = useCallback(async (x, y) => {

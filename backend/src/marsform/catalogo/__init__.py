@@ -36,6 +36,7 @@ EDIFICIOS = 'edificios.json'
 # Los campos de un edificio que se pueden omitir, con lo que valen entonces.
 OPCIONALES = {
     'aporte_planeta': {}, 'extrae_por_hora': '0.00', 'sube_techo': '0.00', 'pide_umbral': '',
+    'cuerpo': '',
 }
 # Los hitos que también revelan historia sin ser umbrales del planeta, con su nombre. Cuándo se
 # alcanza cada uno lo dice `serializers.hitos_alcanzados`.
@@ -80,6 +81,9 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
             if fila['pide_umbral'] not in ('', *umbrales):
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: pide_umbral solo admite {", ".join(umbrales)}')
+            if fila['cuerpo'] not in ('', *planeta.CUERPOS):
+                raise CatalogoError(
+                    f'{EDIFICIOS}, «{fila["key"]}»: cuerpo solo admite {", ".join(planeta.CUERPOS)}')
             referencia = fila['soldier_type']
             if referencia is not None:
                 donde = f'{EDIFICIOS}, «{fila["key"]}»'
