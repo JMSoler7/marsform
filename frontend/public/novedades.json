@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-26",
+    "titulo": "Ritmo (1): medir dónde espera el jugador que juega seguido",
+    "texto": "Ahora se puede medir cuánto espera sin nada que hacer quien juega seguido, y por qué; las primeras cifras dicen que se espera demasiado.",
+    "pr": 261,
+    "issue": 255,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-26",
     "titulo": "Construir: pestañas por familia, para que no haga falta scroll",
     "texto": "«Construir» tiene ahora una pestaña por familia, con su icono y su color, y ya no hay que desplazarse para ver las fichas.",
     "pr": 260,
