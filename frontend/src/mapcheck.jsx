@@ -1396,10 +1396,12 @@ const NEWS = [
 const REPORT = {
   segundos: 9 * 3600 + 20 * 60,
   obras: [
-    { x: 0, y: 2, nombre: 'Placa solar', nivel: 2 },
-    { x: 1, y: 1, nombre: 'Banco', nivel: 1 },
+    ...Array.from({ length: 14 }, (_, i) => (
+      { x: (i % 7) - 3, y: -2 + Math.floor(i / 7), plano: 'solar', nombre: 'Placa solar', nivel: 1 }
+    )),
+    { x: 1, y: 1, plano: 'banco', nombre: 'Banco', nivel: 2 },
   ],
-  celdas: [{ x: 1, y: 1 }, { x: -1, y: 2 }],
+  celdas: Array.from({ length: 12 }, (_, i) => ({ x: (i % 6) - 3, y: 2 + Math.floor(i / 6) })),
   reservas: [{ key: 'hielo', name: 'Hielo', unidad: 't', subida: '225' }],
   planeta: [{ key: 'presion', name: 'Presión', unidad: 'kPa', subida: '0.45' }],
   historia: [{

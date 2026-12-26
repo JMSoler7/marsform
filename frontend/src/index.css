@@ -1798,6 +1798,8 @@ button:disabled {
   min-width: 48px;
   min-height: 40px;
 }
+/* El dibujo deja aire alrededor: se come el relleno de la ficha para que no crezca. */
+.parte-ir canvas { flex: none; margin: -6px -4px -4px -8px; }
 
 /* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
 .news-internal .news-name,
