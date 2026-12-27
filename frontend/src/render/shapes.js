@@ -6,6 +6,7 @@
  * las piezas. Un grosor de línea suelto en un edificio se nota más que un dibujo mediocre.
  */
 
+import { formatLeft } from '../game/clock'
 import { P } from './palette'
 
 /**
@@ -118,21 +119,28 @@ export function tank(ctx, x, y, w, h, ratio, colour) {
  * que estimar un ángulo en perspectiva, sobre una elipse, con las máquinas encima. Una barra
  * horizontal se lee de un vistazo y desde lejos, y es lo que todo el mundo sabe leer sin aprender.
  *
- * **Sin cifras.** Cuánto queda lo dicen «Ahora» y la ficha, con segundos: una segunda cifra en el
- * mapa, redondeada a la unidad grande, decía otra cosa de la misma obra.
+ * Y lleva **el tiempo que falta**, escrito con `formatLeft`: el mismo reloj que «Ahora» y la ficha,
+ * para que los tres digan lo mismo de la misma obra.
  *
  * `blocked` es una obra que no avanza —sin brigada, o le falta un oficio— y entonces la barra y el
  * borde de la chapa se pintan en rojo apagado, con un punto rojo aunque no lleve nada hecho: parada
- * no es lenta.
+ * no es lenta. Con `seconds` a `null` no hay tiempo que dar y la chapa se queda en la barra.
  */
-export function workBar(ctx, cx, y, tile, { share = 0, blocked = false } = {}) {
+export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked = false } = {}) {
   const done = Math.max(0, Math.min(1, share))
+  const label = seconds == null ? '' : formatLeft(seconds)
+  // Con un suelo de 11 px: en el móvil y con el mapa alejado tiene que seguir leyéndose.
+  const fontSize = Math.max(11, tile * 0.12)
   ctx.save()
+  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  const textW = label ? ctx.measureText(label).width : 0
   const pad = tile * 0.05
-  const barW = tile * 0.46
+  const gap = label ? pad : 0
+  // Con un tiempo largo («1 h 12 min») la barra se acorta para que la chapa no salga de la celda.
+  const barW = Math.max(tile * 0.18, Math.min(tile * 0.46, tile * 0.98 - textW - gap - pad * 2))
   const barH = Math.max(3.5, tile * 0.062)
-  const w = barW + pad * 2
-  const h = barH + pad * 1.6
+  const w = barW + gap + textW + pad * 2
+  const h = Math.max(barH + pad * 1.6, label ? fontSize * 1.45 : 0)
   const x = cx - w / 2
   const top = y - h / 2
 
@@ -168,6 +176,13 @@ export function workBar(ctx, cx, y, tile, { share = 0, blocked = false } = {}) {
     ctx.fillStyle = grad
     roundRect(ctx, barX, barY, Math.max(barH, barW * done), barH, barH / 2)
     ctx.fill()
+  }
+
+  if (label) {
+    ctx.fillStyle = blocked ? '#F2B8A6' : '#F6ECD8'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, barX + barW + gap, y + fontSize * 0.06)
   }
   ctx.restore()
 }
