@@ -11,6 +11,8 @@
 - **Los objetivos de §9 se cumplen** en las 20 semillas, ya sin la faena (#322).
 - La primera hora, la espera más larga es de **93 s** en la partida mediana (116 s en la peor); en
   las primeras 5 horas, de **3 min** (4,3), con una mediana de **33 s**.
+- El límite y la mediana de las primeras 5 horas los vigila un test (`RitmoTests`, semilla 1,
+  «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
 ## El primer cambio de Marte (#354)
