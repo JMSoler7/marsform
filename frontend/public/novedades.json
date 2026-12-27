@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "«Conquistar» señala la máquina enterrada que falta, y fuera la caja roja «Enterrado»",
+    "texto": "«Conquistar» te lleva a la máquina enterrada que te falta cuando puedes abrir su celda, y la ficha enseña qué hay debajo en vez de un aviso rojo.",
+    "pr": 409,
+    "issue": 406
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "«Cobrar» en «Ahora» también cuando el Núcleo está lleno",
     "texto": "El botón «Cobrar» de «Ahora» también aparece cuando la subvención del Núcleo está llena, aunque no tengas ningún banco lleno.",
     "pr": 405,
