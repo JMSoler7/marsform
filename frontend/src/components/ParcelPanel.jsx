@@ -89,12 +89,7 @@ export default function ParcelPanel({
   // Una obra en marcha manda sobre todo lo demás: mientras dura, lo único que se puede hacer con
   // la parcela es esperar, apurar o cancelar.
   const working = isMine && !!parcel?.building
-  // En la ficha de un edificio el yacimiento va solo con su dibujo.
-  const deposit = (
-    <Yacimiento
-      cell={selected} config={config} seed={player?.map_seed} compact={isMine && parcel?.level >= 1}
-    />
-  )
+  const deposit = <Yacimiento cell={selected} config={config} seed={player?.map_seed} />
 
   // El suelo libre se lleva el panel entero.
   if (isFree) {
@@ -130,7 +125,8 @@ export default function ParcelPanel({
   // vez solo ocupa la línea que podría llevar el edificio.
   return (
     <>
-      {deposit}
+      {/* Con edificio u obra, el yacimiento no flota encima de la ficha. */}
+      {!hasBuilding && !working && deposit}
 
       {working && (
         <WorkPanel
@@ -196,9 +192,6 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
   return (
     <div className="card">
       <div className="card-head">
-        <div className="card-frame" style={{ borderColor: FAMILIES[parcel.familia]?.color }}>
-          <BuildingArt kind={parcel.blueprint} size={40} level={parcel.building.to} />
-        </div>
         <div style={{ minWidth: 0 }}>
           <p className="card-title">
             <FamilyMark familia={parcel.familia} />
@@ -383,9 +376,6 @@ function BuildingPanel({
   return (
     <div className="card">
       <div className="card-head">
-        <div className="card-frame" style={{ borderColor: FAMILIES[parcel.familia]?.color }}>
-          <BuildingArt kind={parcel.blueprint} size={40} level={parcel.level} />
-        </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <p className="card-title">
             <FamilyMark familia={parcel.familia} />
@@ -435,26 +425,15 @@ function BuildingPanel({
       {!isPost && (
         <>
           {banks && (
-            <>
-              <div className="track">
-                <div
-                  className="track-fill"
-                  style={{
-                    background: output.color,
-                    width: `${capacity > 0 ? Math.min(100, (pending / capacity) * 100) : 0}%`,
-                  }}
-                />
-              </div>
-              <Stat icon="harvest" label="En el silo" color={output.color}>
-                {formatAmount(pending)} / {formatAmount(capacity)}
-                {next && <span className="stat-next">→ {formatAmount(next.capacity)}</span>}
-              </Stat>
-            </>
+            <Stat icon="harvest" label="En el silo" color={output.color}>
+              {formatAmount(pending)} / {formatAmount(capacity)}
+              {next && <span className="stat-next">→ {formatAmount(next.capacity)}</span>}
+            </Stat>
           )}
           {parcel.resource && (
-            <Stat mark="▲" label="Produce" color={output.color}>
-              {formatAmount(perHour(parcel.rate))}/h
-              {next && <span className="stat-next">→ {formatAmount(perHour(next.rate))}/h</span>}
+            <Stat label="Produce" color={output.color}>
+              +{formatAmount(perHour(parcel.rate))}/h
+              {next && <span className="stat-next">→ +{formatAmount(perHour(next.rate))}/h</span>}
             </Stat>
           )}
         </>
@@ -462,25 +441,20 @@ function BuildingPanel({
 
       {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
       {!isPost && Object.keys(parcel.upkeep ?? {}).length > 0 && (
-        <Stat mark="▼" label="Consume">
-          <AmountTags amounts={parcel.upkeep} perHour />
+        <Stat label="Consume">
+          <AmountTags amounts={parcel.upkeep} perHour sign="−" />
           {next && Object.keys(next.upkeep).length > 0 && (
             <span className="stat-next">
-              → <AmountTags amounts={next.upkeep} perHour muted />
+              → <AmountTags amounts={next.upkeep} perHour muted sign="−" />
             </span>
           )}
         </Stat>
       )}
 
-      {banks && (
-        <button
-          type="button"
-          className={`btn btn-block${pending >= 1 ? ' btn-go' : ''}`}
-          disabled={busy || pending < 1}
-          onClick={onCollect}
-        >
+      {banks && pending >= 1 && (
+        <button type="button" className="btn btn-block btn-go" disabled={busy} onClick={onCollect}>
           <Glyph name="harvest" size={13} />
-          Recolectar {pending >= 1 ? `(+${formatAmount(pending)})` : ''}
+          Cobrar +{formatAmount(pending)}
         </button>
       )}
 
@@ -488,16 +462,16 @@ function BuildingPanel({
         El recolector cobra todos los bancos de la colonia de una vez. Pulsarlo en el mapa ya cobra
         (ver `harvestsOnClick`); aquí se lee la cifra exacta antes de decidir.
       */}
-      {parcel.blueprint === 'recolector' && (
+      {parcel.blueprint === 'recolector' && waiting >= 1 && (
         <button
           type="button"
-          className={`btn btn-block${waiting >= 1 ? ' btn-go' : ''}`}
-          disabled={busy || waiting < 1}
+          className="btn btn-block btn-go"
+          disabled={busy}
           onClick={onCollectAll}
           title="Cobra de golpe todos los bancos de la colonia"
         >
           <Glyph name="harvest" size={13} />
-          Cobrar todo {waiting >= 1 ? `(+${formatAmount(waiting)})` : ''}
+          Cobrar todo +{formatAmount(waiting)}
         </button>
       )}
 
@@ -645,13 +619,15 @@ function DetailToggle({ open, onToggle }) {
   )
 }
 
-/** Una cifra de la ficha con su icono; el rótulo no se pinta. */
-function Stat({ icon, mark, label, color, children }) {
+/** Una cifra de la ficha; el rótulo no se pinta. Sin icono, el rótulo nombra la fila entera. */
+function Stat({ icon, label, color, children }) {
   return (
-    <div className="stat">
-      <span className="stat-label" role="img" aria-label={label} title={label}>
-        {icon ? <Glyph name={icon} size={13} /> : mark}
-      </span>
+    <div className="stat" {...(!icon && { role: 'group', 'aria-label': label, title: label })}>
+      {icon && (
+        <span className="stat-label" role="img" aria-label={label} title={label}>
+          <Glyph name={icon} size={13} />
+        </span>
+      )}
       <span className="stat-value" style={{ color }}>{children}</span>
     </div>
   )

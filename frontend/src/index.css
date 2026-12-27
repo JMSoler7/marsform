@@ -1044,6 +1044,7 @@ button:disabled {
 }
 
 .stat-value {
+  margin-left: auto;
   display: inline-flex;
   align-items: baseline;
   justify-content: flex-end;
@@ -1193,6 +1194,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .tag.is-short { color: #ff9f7f; }
 .tag.is-muted { color: var(--paper-faint); font-weight: 400; }
+/* Con signo, el icono va detrás de la cifra. */
+.tag.is-signed { flex-direction: row-reverse; }
 
 .grid-2 {
   display: grid;
