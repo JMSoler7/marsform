@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-27",
+    "titulo": "Ficha de celda libre: guarnición, botín, máquinas y «Abrir»",
+    "texto": "La ficha de una celda libre es mucho más corta: enemigo, botín, las máquinas que hacen falta y el botón de abrir; toca el ⚠ para saber qué puede salir mal.",
+    "pr": 367,
+    "issue": 364
+  },
+  {
     "fecha": "2026-12-26",
     "titulo": "Tras construir o abrir una obra, volver al mapa sin paneles",
     "texto": "Al empezar una obra o conquistar una celda, los paneles se cierran solos y vuelves a ver el mapa.",
