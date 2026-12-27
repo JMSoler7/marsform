@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Cuando falta una reserva para pagar, un toque lleva a la perforadora",
+    "texto": "Cuando te falte una reserva para construir o subir de nivel, un botón te lleva a la perforadora o a la nave de acopio.",
+    "pr": 374,
+    "issue": 370
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "«Falta la máquina» en la ficha de una celda lleva a donde está enterrada",
     "texto": "Si una celda pide una máquina que no tienes, toca el aviso «Falta …» y el mapa te lleva a donde está enterrada.",
     "pr": 373,
