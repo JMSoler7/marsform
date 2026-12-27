@@ -187,7 +187,8 @@ def _ring_plan(ring):
                 (key, operations.phase_spec(key)['role'], float(end - start))
                 for key, start, end in operations.bands(total, phases)
             ],
-            'loot': float(defence * settings.GAME_CONQUEST_LOOT),
+            'loot': float(min(
+                defence * settings.GAME_CONQUEST_LOOT, settings.GAME_CONQUEST_LOOT_CAP)),
         }
     return _PLANS[ring]
 

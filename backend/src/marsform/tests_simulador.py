@@ -255,6 +255,19 @@ class PrimeraEscarchaTests(SimpleTestCase):
         self.assertLessEqual(median(llegadas), 6 * 3600)
 
 
+class MonedasTests(SimpleTestCase):
+
+    def cartera(self, horas):
+        """La mediana de las monedas en cartera a esa hora, semillas 1 a 3."""
+        return median(p.cartera.money for p in ritmo.jugar(range(1, 4), 20, horas=horas))
+
+    def test_a_la_hora_1_y_a_la_5_no_se_acumulan_las_monedas(self):
+        # Decisión #439: que sobren menos, para que gastar vuelva a ser elegir. Los techos son la
+        # mitad de lo que había (unas 67.000 y 434.000; `docs/ritmo.md`).
+        self.assertLessEqual(self.cartera(1), 33500)
+        self.assertLessEqual(self.cartera(5), 216000)
+
+
 class PrimerasPlantasTests(SimpleTestCase):
 
     def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):

@@ -15,6 +15,48 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Que sobren menos monedas (#445)
+
+Medido el 27/12/2026. Jugador conectado de `ritmo` (no compra obras de planeta, así que no esconde
+el sobrante), radio 20, semillas 1 a 5, medianas.
+
+**La palanca: el botín tiene un tope de 400 monedas por celda** (`GAME_CONQUEST_LOOT_CAP`). El
+cofre se calcula sobre lo pagado, así que baja con él. Precios, bancos e interfaz no cambian. Los
+anillos 1 y 2 no llegan al tope; el 3, solo en parte; del 4 en adelante, casi todas.
+
+| a la hora de juego | en cartera: antes → ahora | lo más caro que se puede comprar |
+| --- | --- | --- |
+| 30 min | 26.700 → 17.300 (65 %) | 4.000 |
+| 1 h | 62.900 → 30.100 (48 %) | 4.000 |
+| 3 h | 220.500 → 90.000 (41 %) | 4.600 |
+| 5 h | 457.000 → 213.500 (47 %) | 6.300 |
+
+- **El sobrante venía del botín:** con las semillas 1 a 5, a la hora daba entre 81.500 y 89.700
+  monedas y a las 5 h, entre 333.000 y 377.000.
+- **Sigue sobrando** muchas veces lo más caro. A las 5 h, buena parte son ya los bancos (más de 100,
+  unas 80.000 por hora): bajar más pide tocar también su rendimiento.
+- Las celdas tomadas a la hora y a las 5 h son las mismas.
+- El techo a la hora 1 y a la 5 lo vigila `MonedasTests` (semillas 1 a 3).
+
+**Por qué un tope y no pagar menos por punto de defensa:** con `GAME_CONQUEST_LOOT` de 40 a 15
+también se cumplía, pero el que vuelve cada 8 horas (radio 3, semillas 1 a 9) pasaba las
+«Primeras plantas» de 181 h a 210 h, fuera de su objetivo de 5 a 8 días. Con el tope son 182 h.
+Ojo: en radio 3 casi ninguna celda llega a él.
+
+**Lo que sí mueve:** el conectado de `simular` compra obras de planeta con lo que le sobra, y ahora
+compra menos (semillas 1 a 3, primeras 6 h: de 40–42 a 27–30). «Primera escarcha» le llega a las
+2,5–2,7 h en vez de a las 1,7–1,8 h.
+
+**Los objetivos de §9 se siguen cumpliendo** (`simular --ritmo --partidas 20`, «nada útil que
+hacer»), sin ninguna espera larga:
+
+| tramo | mediana de las esperas | la más larga: mediana (peor) |
+| --- | --- | --- |
+| primera hora | 13 s | 1 min (2 min) |
+| horas 1–5 | 37 s | 3 min (4 min) |
+| primeras 5 horas | 22 s | 3 min (4 min) |
+| horas 5–24 | 2 min | 6 min (6 min) |
+
 ## Lo que todavía funciona como un idle (#430)
 
 Inventario del 27/12/2026, frente al pilar de §9 («un juego de sesión, no un idle de móvil»). No

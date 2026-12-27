@@ -23,6 +23,8 @@ AJUSTES = SimpleNamespace(
     GAME_OPERATION_RAMP=(),
     GAME_OPERATION_SHORT_CELLS=12,
     GAME_CONQUEST_LOOT=Decimal('40'),
+    # Sin tope que moleste: aquí no se prueba (ver `tests_toma`).
+    GAME_CONQUEST_LOOT_CAP=Decimal('10000'),
     GAME_BOSS_LOOT=Decimal('3'),
     GAME_CHEST_LOOT=Decimal('2'),
     GAME_CHEST_TIER_RING=4,

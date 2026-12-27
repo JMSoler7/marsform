@@ -21,7 +21,7 @@ def botin(defensa, *, jefe, ajustes):
     Se mide contra la defensa entera y no contra lo que dejara en pie un intento anterior: se paga
     el terreno ganado y no el número de intentos que costó.
     """
-    pago = defensa * ajustes.GAME_CONQUEST_LOOT
+    pago = min(defensa * ajustes.GAME_CONQUEST_LOOT, ajustes.GAME_CONQUEST_LOOT_CAP)
     if jefe:
         pago *= ajustes.GAME_BOSS_LOOT
     return pago.quantize(WHOLE, rounding=ROUND_DOWN)
