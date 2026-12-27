@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ficha de celda libre: el botín con «+» y sin el nombre de la guarnición",
+    "texto": "Al mirar una celda libre, lo que vas a ganar sale con un «+» junto a las máquinas que pide, y ya no aparece el nombre de los bichos que la guardan.",
+    "pr": 380,
+    "issue": 377
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Cobrar sin llenar el mapa: fuera las monedas repetidas y un solo «+total»",
     "texto": "Con muchos bancos llenos el mapa ya no se llena de monedas, y al pulsar «Cobrar» ves un solo total bajo tus monedas.",
     "pr": 379,
