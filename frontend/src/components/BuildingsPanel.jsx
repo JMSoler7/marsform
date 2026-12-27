@@ -14,7 +14,7 @@ import { FAMILIES } from '../game/families'
  */
 export default function BuildingsPanel({
   blueprints, wallet, headroom, target, busy, crewsFree, armed, goals, pointed, onBuild, onArm,
-  coached, collapsed, loaded,
+  coached, collapsed, loaded, reservas, onShowSources,
 }) {
   // Mientras hay una ficha señalada, el orden se queda como estaba al señalarla: si cambiara (entra
   // dinero, acaba una obra), la ficha se iría de la vista.
@@ -98,6 +98,8 @@ export default function BuildingsPanel({
             blueprint={blueprint}
             goals={goals}
             wallet={wallet}
+            reservas={reservas}
+            onShowSources={onShowSources}
             headroom={headroom}
             target={target}
             busy={busy}

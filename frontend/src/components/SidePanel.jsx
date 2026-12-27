@@ -45,7 +45,7 @@ const TABS = [
 export default function SidePanel({
   section, onSection, error, player, config, blueprints, soldierTypes,
   busy, buildTarget, collapsed, onToggle,
-  onBuild, onArm, onShowSoldier, onLogout,
+  onBuild, onArm, onShowSoldier, onShowSources, onLogout,
   onReset, onNews, onTutorial, colony,
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
@@ -103,6 +103,8 @@ export default function SidePanel({
           <BuildingsPanel
             blueprints={blueprints}
             wallet={wallet}
+            reservas={player?.reservas}
+            onShowSources={onShowSources}
             headroom={player?.headroom}
             target={buildTarget}
             busy={busy}

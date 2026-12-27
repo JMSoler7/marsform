@@ -50,6 +50,25 @@ export function missingText(cost, wallet) {
 }
 
 /**
+ * A qué edificio llevar cuando una reserva impide pagar un precio: `{ key, label }`, o `null`.
+ *
+ * `reservas` son las del jugador. La perforadora, si de la que falta no entra nada; la nave de
+ * acopio, si el precio no cabe en el techo. Si está entrando y cabe solo hay que esperar, y lo que
+ * falte de monedas no cuenta. Sale uno solo, y sin entrada va antes que sin sitio.
+ */
+export function reserveFix(cost, reservas) {
+  const missing = (reservas ?? []).filter(
+    (reserve) => Number(cost?.[reserve.key] ?? 0) > Number(reserve.cantidad))
+  if (missing.some((reserve) => Number(reserve.por_hora) === 0)) {
+    return { key: 'perforadora', label: 'Perforadora' }
+  }
+  if (missing.some((reserve) => Number(cost[reserve.key]) > Number(reserve.techo))) {
+    return { key: 'acopio', label: 'Nave de acopio' }
+  }
+  return null
+}
+
+/**
  * Los recursos que son **caudal**: los que se enseñan como producción y consumo por hora.
  *
  * El dinero se queda fuera porque es el único que se guarda, y mezclarlo invitaría a leer su

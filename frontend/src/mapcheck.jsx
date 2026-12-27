@@ -32,6 +32,8 @@
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
+ *   ?falta=perforadora|acopio  las subidas y la Depuradora piden una reserva que no entra, o más de
+ *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *
@@ -916,6 +918,17 @@ if (params.has('avanzada')) BLUEPRINTS.push(
   { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
 )
 
+// `?falta`: un precio que no se puede pagar por una reserva. Ver `reserveFix`. De minerales no hay
+// ni entra nada, y 1.200 t de metales no caben bajo el techo de 1.000.
+const SHORT = { perforadora: { minerales: '40' }, acopio: { metales: '1200' } }[params.get('falta')]
+if (SHORT) {
+  parcels.forEach((p) => {
+    if (p.next_upgrade_cost) p.next_upgrade_cost = { ...p.next_upgrade_cost, ...SHORT }
+  })
+  const depot = BLUEPRINTS.find((blueprint) => blueprint.key === 'depuradora')
+  depot.build_cost = { ...depot.build_cost, ...SHORT }
+}
+
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
 const BRIEFING = (() => {
   return {
@@ -1200,6 +1213,13 @@ function Harness() {
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
   const showColumn = !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
 
+  const showSources = (key) => {
+    point(key)
+    setSection(SECTIONS.BUILD)
+    setDockOpen(true)
+    if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
+  }
+
   const goNow = (option) => {
     if (option.x != null) setSelected({ x: option.x, y: option.y })
     if (option.tipo === 'construir') setDockOpen(true)
@@ -1319,12 +1339,7 @@ function Harness() {
               narrow={narrow}
               open={situationOpen}
               onToggle={setSituationOpen}
-              onShowSources={(key) => {
-                point(key)
-                setSection(SECTIONS.BUILD)
-                setDockOpen(true)
-                if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
-              }}
+              onShowSources={showSources}
               onGo={goNow}
             />
           )}
@@ -1343,6 +1358,7 @@ function Harness() {
             soldierTypes={SOLDIER_TYPES}
             onShowSoldier={(x, y) => setSelected({ x, y })}
             onClose={() => setSelected(null)}
+            onShowSources={showSources}
             selected={selected}
             parcel={world.get(key)}
             player={shown}
@@ -1404,6 +1420,7 @@ function Harness() {
           busy={false}
           buildTarget={parcel?.owner === ME && parcel.level < 1 ? selected : null}
           onShowSoldier={(x, y) => setSelected({ x, y })}
+          onShowSources={showSources}
           onBuild={() => {}}
           onLogout={() => {}}
           onReset={() => {}}
