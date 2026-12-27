@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Volver: sin ventana cuando solo ha subido un número de Marte o una reserva",
+    "texto": "Al volver al juego ya no te para una ventana solo para contarte que Marte o tus reservas han subido un poco.",
+    "pr": 389,
+    "issue": 387
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ritmo: un test que vigile las primeras 5 horas",
     "texto": "Una prueba automática vigila ahora que en las primeras cinco horas no haya esperas largas.",
     "pr": 386,
