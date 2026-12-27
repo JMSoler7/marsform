@@ -52,26 +52,28 @@ function Reserves({ reserves }) {
 const DRAG = 12
 
 /**
- * El asa de la hoja: se toca o se arrastra. Sin texto; en ámbar si hay un almacén lleno.
+ * El asa de «Ahora» en el móvil: se toca o se arrastra. Hacia arriba (o hacia la izquierda, con
+ * `axis="x"`) abre; al revés, cierra. En ámbar si hay un almacén lleno.
  */
-function Handle({ open, full, onToggle }) {
+function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', children }) {
   const from = useRef(null)
   const dragged = useRef(false)
-  const label = `Marte y la colonia${full ? ' · almacén lleno' : ''}`
+  const label = `${open ? 'Plegar' : 'Desplegar'} Marte y la colonia${full ? ' · almacén lleno' : ''}`
+  const at = (e) => (axis === 'x' ? e.clientX : e.clientY)
   return (
     <button
       type="button"
-      className={`hoja-asa${full ? ' is-full' : ''}`}
+      className={`${className}${full ? ' is-full' : ''}`}
       aria-label={label}
       title={label}
       aria-expanded={open}
       onPointerDown={(e) => {
-        from.current = e.clientY
+        from.current = at(e)
         dragged.current = false
         e.currentTarget.setPointerCapture?.(e.pointerId)
       }}
       onPointerUp={(e) => {
-        const moved = from.current == null ? 0 : e.clientY - from.current
+        const moved = from.current == null ? 0 : at(e) - from.current
         from.current = null
         if (Math.abs(moved) <= DRAG) return
         dragged.current = true
@@ -79,7 +81,9 @@ function Handle({ open, full, onToggle }) {
       }}
       // El clic que sigue a un arrastre no cuenta; el del teclado (`detail` 0), siempre.
       onClick={(e) => { if (e.detail === 0 || !dragged.current) onToggle(!open) }}
-    />
+    >
+      {children}
+    </button>
   )
 }
 
@@ -90,14 +94,16 @@ function Handle({ open, full, onToggle }) {
  * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
  * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
  *
- * En estrecho (`narrow`) es una **hoja baja** pegada abajo: el asa y «Ahora». Subida (`open`) añade
- * el planeta, la gente, las reservas y, con un almacén lleno, su atajo. La hoja publica su alto en
- * `--hoja-h`, que es lo que sube los mandos del mapa (ver `MapCanvas`).
+ * En el móvil se pliega (`open`): plegada es una franja de una línea sobre el mapa, con lo primero
+ * que se puede hacer y cuántas cosas más hay. Desplegada es un cajón: en estrecho (`narrow`) una
+ * **hoja baja** pegada abajo y en horizontal (`apaisado`) el carril de la derecha. Las dos se cierran
+ * con su asa, tocando o deslizando. En estrecho publica su alto en `--hoja-h`, que es lo que sube
+ * los mandos del mapa (ver `MapCanvas`).
  *
  * Como `ResourceBar`, recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
 export default function SituationColumn({
-  player, narrow = false, open = false, onToggle, onShowSources, onGo,
+  player, narrow = false, apaisado = false, open = false, onToggle, onShowSources, onGo,
   busy, onPlanetWork, config, onAssign, onShowCell,
 }) {
   const reserves = player?.reservas ?? []
@@ -148,6 +154,34 @@ export default function SituationColumn({
     </>
   )
 
+  if ((narrow || apaisado) && !open) {
+    return (
+      <aside
+        ref={ref}
+        className={`plate situation is-fold ${narrow ? 'is-sheet' : 'is-float'}`}
+        aria-label="Situación de la colonia"
+      >
+        <FranjaAhora
+          player={player}
+          onGo={onGo}
+          folded
+          more={(rest) => (
+            <Handle
+              open={false}
+              full={full}
+              onToggle={onToggle}
+              axis={narrow ? 'y' : 'x'}
+              className="franja-item franja-mas"
+            >
+              {rest > 0 && <b>+{rest}</b>}
+              <Glyph name="chevron" size={18} />
+            </Handle>
+          )}
+        />
+      </aside>
+    )
+  }
+
   return (
     <aside
       ref={ref}
@@ -180,11 +214,18 @@ export default function SituationColumn({
           )}
         </>
       ) : (
-        <div className="situation-body">
-          <FranjaAhora player={player} onGo={onGo} column />
-          {fleet}
-          {body}
-        </div>
+        <>
+          {apaisado && (
+            <Handle open onToggle={onToggle} axis="x" className="carril-asa">
+              <Glyph name="chevron" size={18} />
+            </Handle>
+          )}
+          <div className="situation-body">
+            <FranjaAhora player={player} onGo={onGo} column />
+            {fleet}
+            {body}
+          </div>
+        </>
       )}
     </aside>
   )

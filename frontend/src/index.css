@@ -568,6 +568,49 @@ button:disabled {
   color: var(--amber);
 }
 
+/* «Ahora» plegada en el móvil: una línea con lo primero y el botón que la despliega. */
+.situation.is-fold { flex-direction: row; gap: 0; touch-action: none; }
+.situation.is-sheet.is-fold { padding-top: 6px; }
+.situation.is-float { padding: 4px; }
+.hoja-ahora.is-fold { flex: 1; flex-direction: row; min-width: 0; }
+.hoja-ahora.is-fold > .franja-item,
+.hoja-ahora.is-fold > .franja-empty {
+  flex: 1;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.hoja-ahora.is-fold > .franja-empty { display: flex; padding: 0 10px; }
+.hoja-ahora.is-fold > .franja-mas {
+  flex: 0 0 auto;
+  justify-content: center;
+  min-width: 56px;
+  gap: 4px;
+  touch-action: none;
+}
+/* La flecha apunta hacia donde se abre el cajón: arriba en vertical, a la izquierda en horizontal. */
+.franja-mas svg { transform: rotate(-90deg); }
+.situation.is-float .franja-mas svg { transform: rotate(180deg); }
+.franja-mas.is-full { border-color: var(--amber); color: var(--amber); }
+
+/* El asa del carril en horizontal: se toca o se desliza a la derecha. */
+.carril-asa {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(28, 20, 16, 0.35);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: none;
+}
+
 /* Las reservas en una fila, sin caja propia: los envoltorios no pintan. El detalle que se toca baja a
    su propia línea. */
 .situation-stock {
@@ -3169,24 +3212,26 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 /* ── el móvil en horizontal ──────────────────────────────────────────────────
- * El mapa a la izquierda, casi entero, y a la derecha un carril de arriba abajo donde va **una**
- * cosa: «Ahora» con Marte, la ficha de la celda o la consola. La página no se desplaza; cada carril,
- * por dentro. La misma consulta que `useApaisado`.
+ * El mapa a todo lo ancho y, encima a la derecha, un carril de arriba abajo donde va **una** cosa:
+ * «Ahora» desplegada, la ficha de la celda o la consola. Sin ninguna, no hay carril: «Ahora» es una
+ * franja abajo. La página no se desplaza; cada carril, por dentro. La misma consulta que
+ * `useApaisado`.
  */
 @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .game-shell {
-    --lado: calc(clamp(248px, 31vw, 312px) + var(--sa-r));
+    --lado: calc(clamp(248px, 30vw, 288px) + var(--sa-r));
     --dock-panel: var(--lado);
-    padding-right: var(--lado);
+    /* Lo que el carril le quita ahora mismo al resto. */
+    --ocupa: 0px;
   }
+  .game-shell:has(.situation.is-wide, .parcel-pop, .dock:not(.is-collapsed)) { --ocupa: var(--lado); }
 
   /* La fila de recursos, compacta y solo sobre el mapa. */
   .hud-left {
-    padding: max(6px, var(--sa-t)) calc(var(--lado) + 6px) 0 max(6px, var(--sa-l));
+    padding: max(6px, var(--sa-t)) calc(var(--ocupa) + 6px) 0 max(6px, var(--sa-l));
     gap: 4px;
   }
   .hud-bar { gap: 4px; }
-  .res { gap: 4px; padding: 2px 6px 2px 3px; }
 
   /* El carril: las tres cosas en el mismo sitio y con la misma forma. */
   .situation.is-wide, .parcel-pop, .dock {
@@ -3231,19 +3276,29 @@ button.alarm:hover { filter: brightness(1.2); }
   .family-grid .build-card-name { font-size: 10.5px; overflow-wrap: anywhere; hyphens: auto; }
   .family-grid :is(.build-card-cost, .build-card-cause) { padding-top: 4px; }
 
-  /* Los mandos, en la esquina del mapa (que ya acaba donde empieza el carril). */
-  .map-controls { right: 8px; bottom: max(8px, var(--sa-b)); }
+  /* La franja de «Ahora», en la esquina de abajo a la izquierda. */
+  .situation.is-float {
+    position: absolute;
+    left: max(8px, var(--sa-l));
+    bottom: max(8px, var(--sa-b));
+    width: min(320px, calc(100% - 140px));
+  }
+  .game-shell:has(.situation.is-float) .hud-debug-tray { bottom: calc(max(8px, var(--sa-b)) + 62px); }
+
+  /* Los mandos, en la esquina del mapa, a la izquierda del carril si lo hay. */
+  .map-controls { right: calc(var(--ocupa) + 8px); bottom: max(8px, var(--sa-b)); }
   .game-shell:has(.parcel-pop) .map-legend { margin-right: 0; }
-  .map-hint { max-width: calc(100% - 16px); width: max-content; white-space: normal; }
+  .map-hint:not(.map-legend) { left: calc((100% - var(--ocupa)) / 2); }
+  .map-hint { max-width: calc(100% - var(--ocupa) - 16px); width: max-content; white-space: normal; }
   /* Los avisos, abajo del mapa: arriba taparían los recursos. */
-  .avisos { top: auto; bottom: max(8px, var(--sa-b)); left: calc((100% - var(--lado)) / 2); }
+  .avisos { top: auto; bottom: max(8px, var(--sa-b)); left: calc((100% - var(--ocupa)) / 2); }
 
   .hud-debug-tray {
     left: max(6px, var(--sa-l));
     bottom: max(6px, var(--sa-b));
     flex-direction: row;
     flex-wrap: wrap;
-    max-width: calc(100% - var(--lado) - 130px);
+    max-width: calc(100% - var(--ocupa) - 130px);
   }
 
   /* Las ventanas: todo el alto que hay. */
@@ -3261,4 +3316,41 @@ button.alarm:hover { filter: brightness(1.2); }
   .dock.is-full { top: max(8px, var(--sa-t)); }
   /* Con las pestañas a 44 px, el dibujo cede para que el catálogo siga sin scroll. */
   .family-grid .build-card-art { height: 66px; }
+}
+
+/* ── la escala del móvil ────────────────────────────────────────────────────
+ * Una sola escala para letra e iconos, en los dos sentidos del teléfono: crece con el lado corto de
+ * la pantalla y se queda entre un mínimo legible y un máximo. Va al final para mandar sobre las
+ * medidas de escritorio, que no cambian. Lo que se toca sigue acertando en 44 px.
+ */
+@media (pointer: coarse), (max-width: 700px) and (orientation: portrait) {
+  :root {
+    --t-s: clamp(11px, 2.9vmin, 12px);
+    --t-m: clamp(12px, 3.2vmin, 13px);
+    --t-l: clamp(13px, 3.5vmin, 14px);
+    --icono: clamp(20px, 5.2vmin, 22px);
+  }
+
+  .stencil, .res-trend, .stat-label, .card-sub, .crew-buttons small, .crew-donor,
+  .build-card-rates, .family-grid .build-card-name, .situation-stock, .situation-stock .res-fig,
+  .hud-planet { font-size: var(--t-s); }
+  .res-fig, .franja-item, .franja-empty { font-size: var(--t-m); }
+  .card-title, .hoja-marcha .franja-item, .ahora .franja-item.is-running { font-size: var(--t-l); }
+
+  /* La barra de recursos, en una fila: pozos bajos a la vista, con el dedo agrandado por fuera. */
+  .hud-bar { gap: 3px; }
+  .res { position: relative; gap: 4px; padding: 2px 5px 2px 3px; }
+  .res.is-tap { min-width: 44px; min-height: 36px; }
+  .res.is-tap::after { content: ''; position: absolute; inset: -7px 0; }
+  .res-icon-framed { width: var(--icono); height: var(--icono); }
+  .res-icon-framed svg { width: calc(var(--icono) - 6px); height: calc(var(--icono) - 6px); }
+
+  /* La bandeja de depuración no es del juego: que no se coma el mapa. */
+  .hud-debug-tray { gap: 3px; }
+  .hud-debug-tray button { padding: 3px 6px; font-size: 9px; }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .hud-left { padding-left: 8px; padding-right: 8px; }
+  .game-shell:has(.dock.is-sheet.is-collapsed) .hud-left { padding-right: 8px; }
 }

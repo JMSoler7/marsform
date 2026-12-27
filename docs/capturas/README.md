@@ -23,3 +23,7 @@ pantalla táctil, y `apaisado-principal-915-despues.png` a 915×412. `principal`
 principal, `ahora-catalogo` «Construir», `ahora-ficha` una celda libre y `frentes-obra` una obra con
 la brigada. Se sacan con `npm --prefix frontend run capturas -- apaisado`, que además falla si la
 página se desplaza o un botón mide menos de 44 px para el dedo.
+
+`plegar-*-antes.png`, `plegar-*-despues.png` y `plegar-*-desplegada.png`: la escala del móvil y
+«Ahora» plegable (#447), a 915×412, 844×390 y 412×915. La de antes es la pantalla principal; la de
+después, «Ahora» plegada (`ahora`), y la desplegada, `principal`.

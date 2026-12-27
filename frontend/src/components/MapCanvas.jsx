@@ -39,7 +39,7 @@ import { drawYacimiento } from '../render/yacimiento'
 import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
-import { useNarrow } from '../hooks/useNarrow'
+import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
 import { drawWallCell } from '../render/wall'
 import Glyph from './Glyph'
@@ -82,6 +82,14 @@ const DRAG_SLOP_MOUSE = 3
 const DRAG_SLOP_TOUCH = 8
 
 const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
+
+/**
+ * El zoom de partida. Con ratón, 1. Con el dedo, según el lado corto de la pantalla: a 96 px de
+ * celda, en un móvil caben cuatro filas y todo se ve gigante.
+ */
+const baseZoom = () => (window.matchMedia('(pointer: coarse)').matches
+  ? Math.min(1, Math.max(0.7, Math.min(window.innerWidth, window.innerHeight) / 560))
+  : 1)
 
 /**
  * El nivel de detalle. Nombrado, en vez de cuatro umbrales sueltos por el código.
@@ -168,7 +176,7 @@ export default function MapCanvas({
   // La cámara vive en un ref, no en estado de React. Escribir estado en cada mousemove era
   // exactamente lo que hacía que el paneo se sintiera como una tabla y no como un mapa.
   const cam = useRef({
-    x: origin.x + 0.5, y: origin.y + 0.5, vx: 0, vy: 0, zoom: 1, zoomTarget: 1,
+    x: origin.x + 0.5, y: origin.y + 0.5, vx: 0, vy: 0, zoom: baseZoom(), zoomTarget: baseZoom(),
     anchor: null,
     // Destino al que la cámara viaja sola. Null cuando manda el jugador.
     goX: null, goY: null,
@@ -370,6 +378,25 @@ export default function MapCanvas({
     observer.observe(cover)
     return () => observer.disconnect()
   }, [narrow, selected?.x, selected?.y, focus, size.w, size.h, sheet])
+
+  // En horizontal la ficha y la consola van encima del mapa, a la derecha: si tapan la celda
+  // elegida, el mapa la trae al hueco.
+  const apaisado = useApaisado()
+  useEffect(() => {
+    const cover = document.querySelector('.parcel-pop, .dock:not(.is-collapsed)')
+    if (!apaisado || !selected || !cover) return
+    const c = cam.current
+    const tile = BASE_TILE * c.zoomTarget
+    const box = containerRef.current.getBoundingClientRect()
+    // Su ancho y no su posición: la consola aún puede estar entrando.
+    const free = box.width - cover.offsetWidth
+    const at = box.width / 2 + (selected.x - (c.goX ?? c.x)) * tile
+    if (at >= 6 && at + tile <= free - 6) return
+    c.goX = selected.x + 0.5 + (box.width - free) / 2 / tile
+    c.goY = c.goY ?? c.y
+    c.vx = 0
+    c.vy = 0
+  }, [apaisado, selected?.x, selected?.y, focus, consoleOpen, size.w, size.h])
 
   // Recentrar cuando cambia el origen que manda la configuración.
   useEffect(() => {
@@ -1879,7 +1906,7 @@ export default function MapCanvas({
     c.vy = 0
     // Y el zoom, a su sitio. Sin ancla: la del último pellizco o rueda descentraría la llegada.
     c.anchor = null
-    c.zoomTarget = 1
+    c.zoomTarget = baseZoom()
   }
 
   return (

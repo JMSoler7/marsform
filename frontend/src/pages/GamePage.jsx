@@ -22,6 +22,7 @@ import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
+import { useAhora } from '../hooks/useAhora'
 import Pista from '../components/Pista'
 import { usePointedCard } from '../hooks/usePointedCard'
 import Coach from '../components/Coach'
@@ -76,8 +77,8 @@ export default function GamePage() {
   const oneSlot = narrow || apaisado
   // La consola empieza plegada: se abre con el ☰, con «Construir» o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
-  // En estrecho la columna de situación es una hoja baja, que empieza plegada por lo mismo.
-  const [situationOpen, setSituationOpen] = useState(false)
+  // En el móvil la situación se pliega a una línea; se recuerda como la deja el jugador.
+  const [situationOpen, setSituationOpen, chooseSituation] = useAhora()
   /*
    * **La ficha que se queda en la mano.**
    *
@@ -518,10 +519,9 @@ export default function GamePage() {
    */
   useEffect(() => {
     if (step?.target !== 'map') return
-    if (oneSlot) {
-      setDockOpen(false)
-      setSituationOpen(false)
-    }
+    if (oneSlot) setDockOpen(false)
+    // La hoja desplegada taparía el mapa; el carril, no.
+    if (narrow) setSituationOpen(false)
     setSelected(null)
   }, [oneSlot, step?.key, step?.target, selectedKey])
   // En ancho, **un paso que señala la consola la abre**: plegada, la ficha que hay que arrastrar
@@ -1099,10 +1099,8 @@ export default function GamePage() {
     setSection(SECTIONS.BUILD)
     setDockOpen(true)
     // En estrecho no caben a la vez: se apartan la columna de situación y la ficha de la celda.
-    if (oneSlot) {
-      setSituationOpen(false)
-      if (popup) setSelected(null)
-    }
+    if (narrow) setSituationOpen(false)
+    if (oneSlot && popup) setSelected(null)
   }
 
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args), selected)
@@ -1143,7 +1141,8 @@ export default function GamePage() {
    * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
    * sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la consola. ▦ y ☰ van con ella.
    */
-  // En horizontal la columna es el carril de la derecha, y la ficha y la consola la sustituyen.
+  // En horizontal la columna es el carril de la derecha (o su franja), y la ficha y la consola la
+  // sustituyen.
   const showColumn = apaisado ? !popup && !dockOpen
     : !narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
       && !popup && !dockOpen)
@@ -1315,8 +1314,9 @@ export default function GamePage() {
             <SituationColumn
               player={player}
               narrow={narrow}
+              apaisado={apaisado}
               open={situationOpen}
-              onToggle={setSituationOpen}
+              onToggle={chooseSituation}
               onShowSources={handleShowSources}
               busy={busy}
               onPlanetWork={(parametro) => runAction(
