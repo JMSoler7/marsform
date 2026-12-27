@@ -63,6 +63,7 @@ import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
+import CrewNotice from './components/CrewNotice'
 import { newMachines } from './game/arrivals'
 import { useNarrow } from './hooks/useNarrow'
 import { usePointedCard } from './hooks/usePointedCard'
@@ -1517,6 +1518,12 @@ function Harness() {
         <div className="avisos">
           <ThresholdNotice goals={shown.planeta.metas.slice(0, 1)} />
           <div className="aviso-explorador riveted" role="status">Explorado (1, -2) · hielo</div>
+        </div>
+      )}
+      {/* `?cuadrilla`: el aviso de una nave que trae una cuadrilla nueva. */}
+      {params.has('cuadrilla') && (
+        <div className="avisos">
+          <CrewNotice count={1} />
         </div>
       )}
       {/* `?llegada`: el aviso de una cochera recién terminada, con la función de verdad. */}

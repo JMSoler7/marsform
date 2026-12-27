@@ -66,6 +66,8 @@ const PAGINAS = [
   { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
   // Un umbral recién cruzado y un explorador de vuelta a la vez: los dos avisos, sin pisarse.
   { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },
+  // Una nave que trae una cuadrilla nueva.
+  { nombre: 'cuadrilla-nueva', url: 'mapcheck.html?still&cuadrilla&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
   // El Parque: las máquinas enterradas y los talleres.

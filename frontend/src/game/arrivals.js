@@ -15,3 +15,14 @@ export function newMachines(before, now) {
       count: Number(soldier.slots) - had.get(soldier.id),
     }))
 }
+
+/**
+ * Cuadrillas nuevas que han traído los colonos entre dos sincronizaciones. Ver `CrewNotice`.
+ *
+ * `before` y `now` son `{ key, crews }`; `key` distingue la partida y `crews` son las que ponen los
+ * colonos (`poblacion.cuadrillas`).
+ */
+export function newCrews(before, now) {
+  if (!before || before.key !== now.key) return 0
+  return Math.max(0, now.crews - before.crews)
+}

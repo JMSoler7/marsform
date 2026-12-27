@@ -28,7 +28,8 @@ import ResourceIcon from './ResourceIcon'
  *
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
  * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
- * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres.
+ * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres y, al lado, los
+ * colonos que hay de los que piden la siguiente.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
  * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
@@ -64,14 +65,12 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   // Las cuadrillas, que son el reloj de la colonia.
   const crews = Number(player?.crews ?? 0)
   const busyCrews = Number(player?.crews_busy ?? 0)
-  // Cuántas ponen los colonos y cuántas personas faltan para otra.
-  const peopleCrews = Number(player?.poblacion?.cuadrillas ?? 0)
-  const missingPeople = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
-  const people = missingPeople === 1 ? '1 persona' : `${missingPeople} personas`
-  const fromPeople = missingPeople > 0
-    ? ` · ${peopleCrews} ${peopleCrews === 1 ? 'viene' : 'vienen'} de la gente; `
-      + `${missingPeople === 1 ? 'falta' : 'faltan'} ${people} `
-      + 'para la siguiente'
+  // Los colonos que hay y los que hacen falta para la siguiente cuadrilla.
+  const settlers = Number(player?.poblacion?.colonos ?? 0)
+  const missingSettlers = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
+  const nextCrewAt = missingSettlers > 0 ? settlers + missingSettlers : 0
+  const forNext = nextCrewAt
+    ? `${settlers}/${nextCrewAt} colonos para la próxima cuadrilla`
     : ''
 
   // La comida, que dan las celdas verdes y comen los colonos. Sin ni una cosa ni otra, no hay pozo.
@@ -88,12 +87,12 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   ))
   const details = {
     comida: `${food.label}: comen ${formatAmount(foodDrain)} de ${formatAmount(foodGain)} a la hora`,
-    crews: `Obras ${busyCrews}/${crews}${missingPeople > 0 ? ` · ${people} → +1` : ''}`,
+    crews: `Cuadrillas libres ${crews - busyCrews}/${crews}${forNext ? ` · ${forNext}` : ''}`,
     money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
   }
   // Lo que oye un lector de pantalla.
   const spoken = {
-    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${fromPeople}`,
+    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${forNext ? ` · ${forNext}` : ''}`,
   }
   flows.forEach((key) => {
     const { label } = resourceMeta(key)
@@ -156,7 +155,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
         )}
 
         {/*
-          Las cuadrillas: cuántas quedan libres.
+          Las cuadrillas: cuántas quedan libres y, al lado, lo que les falta a los colonos para otra.
 
           Va en la fila de arriba porque es del mismo orden que la energía o el dinero — decide lo
           que se puede empezar ahora mismo — y porque con una sola cuadrilla es la cifra que el
@@ -173,6 +172,11 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
           >
             <Glyph name="build" size={16} />
             <Figure value={crews - busyCrews} />
+            {nextCrewAt > 0 && (
+              <span className="res-next">
+                <Glyph name="poblacion" size={13} />{settlers}/{nextCrewAt}
+              </span>
+            )}
           </button>
         )}
 
