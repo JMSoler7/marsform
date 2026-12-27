@@ -956,7 +956,8 @@ export default function GamePage() {
   }
 
   /**
-   * Llevar el mapa y el panel al taller de un autómata, desde la lista del parque.
+   * Llevar el mapa y el panel a una celda: la de un autómata o la de una máquina enterrada, desde
+   * el parque o desde el «Falta …» de una obra.
    *
    * El objeto de foco se recrea siempre, marca de tiempo incluida: pulsar «Ver» dos veces
    * sobre el mismo autómata tiene que volver a viajar, y con un objeto igual React no vería
@@ -965,6 +966,10 @@ export default function GamePage() {
   const handleShowSoldier = (x, y) => {
     setSelected({ x, y })
     setFocus({ x, y, at: Date.now() })
+    // El informe es el de la celda de destino, no el de la que se estaba mirando.
+    const action = cellAction(parcels.get(`${x},${y}`), { username: player.username, origin, x, y })
+    setBriefing(null)
+    if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
     // En estrecho la ventana de la celda y la consola ocupan el mismo sitio: se queda la ventana.
     if (narrow) setDockOpen(false)
   }
@@ -1255,6 +1260,8 @@ export default function GamePage() {
             onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
             onCollectAll={handleCollectAll}
             colony={parcels}
+            soldierTypes={soldierTypes}
+            onShowSoldier={handleShowSoldier}
             catalogueOpen={dockOpen && isBuildSection(section)}
             aiming={aiming}
             onAimStart={setAiming}

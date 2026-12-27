@@ -4,6 +4,7 @@ import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import RoleBadge from './RoleBadge'
 import { formatLeft } from '../game/clock'
+import { convoy } from '../game/convoy'
 import {
   liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis, tradeName,
 } from '../game/operations'
@@ -35,12 +36,21 @@ import { colonyPace, machinePace } from '../game/heat'
 export default function OperationPanel({
   selected, briefing, operation, player, config, busy,
   onOpen, onAssign, onCrew, onAbandon,
+  // Para que «Falta …» lleve a donde está enterrada la máquina. Ver `buriedCell`.
+  colony, soldierTypes, onShowSoldier,
 }) {
   const machines = player?.soldiers ?? []
   // Los oficios que la colonia sabe hacer, que es lo que decide si un candado es un recado o una
   // pared. Un requisito de un chasis que no has encontrado todavía no es lo mismo que uno que
   // tienes en casa sin mandar, y el panel tiene que distinguirlos.
   const owned = new Set(machines.map((soldier) => soldier.role))
+  // A dónde lleva un aviso de oficios que faltan, o `null` si no lleva a ningún sitio.
+  const goTo = (roles) => {
+    const cell = buriedCell(
+      roles.filter((role) => !owned.has(role)), { config, player, colony, soldierTypes },
+    )
+    return cell && onShowSoldier ? () => onShowSoldier(cell.x, cell.y) : null
+  }
 
   if (!operation) {
     return (
@@ -52,6 +62,7 @@ export default function OperationPanel({
         short={crewShort(briefing?.work, machines)}
         floor={workFloor(briefing?.work, player, config)}
         single={workSingle(briefing?.work, player, config)}
+        goTo={goTo}
       />
     )
   }
@@ -160,17 +171,15 @@ export default function OperationPanel({
         así no avanza o hay un contratiempo sin cubrir.
       */}
       {stuck.length > 0 ? (
-        <p className={empty ? 'alarm is-soft' : 'alarm'} style={{ margin: '10px 0 0' }}>
-          <strong>Falta {listOf(stuck.map(tradeChassis))}</strong>
-        </p>
+        <Lacking
+          roles={stuck} onGo={goTo(stuck)} soft={empty} style={{ margin: '10px 0 0' }}
+        />
       ) : operation.setback && !operation.setback.covered && (
-        <p
-          className="alarm"
+        <Lacking
+          roles={[operation.setback.needs]} onGo={goTo([operation.setback.needs])}
           style={{ margin: '10px 0 0' }}
           title={`${operation.setback.name}. ${operation.setback.note}`}
-        >
-          <strong>Falta {tradeChassis(operation.setback.needs)}</strong>
-        </p>
+        />
       )}
 
       <button
@@ -184,6 +193,35 @@ export default function OperationPanel({
       </button>
     </>
   )
+}
+
+/**
+ * El aviso «Falta …». Si alguno de esos chasis no lo tiene la colonia, es un botón que lleva el mapa
+ * a donde está enterrado; si solo están ocupados, es texto.
+ */
+function Lacking({ roles, onGo, soft = false, style, title }) {
+  const className = `alarm${soft ? ' is-soft' : ''}`
+  const text = <strong>Falta {listOf(roles.map(tradeChassis))}</strong>
+  if (!onGo) return <p className={className} style={style} title={title}>{text}</p>
+  return (
+    <button
+      type="button" className={`${className} is-link`} style={style} title={title} onClick={onGo}
+    >
+      {text}
+      <span aria-hidden="true">›</span>
+    </button>
+  )
+}
+
+/** La celda de la máquina enterrada más cercana que sepa alguno de estos oficios, o `null`. */
+function buriedCell(roles, { config, player, colony, soldierTypes }) {
+  if (roles.length === 0) return null
+  const keys = new Set((soldierTypes ?? [])
+    .filter((type) => roles.includes(type.role))
+    .map((type) => type.key))
+  // `convoy` ya viene de lo más cerca a lo más lejos.
+  return convoy({ config, player, parcels: colony, origin: config?.origin })
+    .find((one) => keys.has(one.key)) ?? null
 }
 
 /**
@@ -240,7 +278,7 @@ function Progress({ operation, config, owned, here, done, total, now }) {
  * mandar. Dos escalas para la misma pregunta obligan a traducir entre ellas.
  */
 function Report({
-  work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {}, single = {},
+  work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {}, single = {}, goTo,
 }) {
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
@@ -320,7 +358,9 @@ function Report({
           celda pide no hay obra que abrir, y en el sitio del botón va cuál falta. El servidor
           rechaza lo mismo (ver `views.start_operation`).
         */
-        <p className="alarm">Falta {listOf(short.map(({ role }) => tradeChassis(role)))}</p>
+        <Lacking
+          roles={short.map(({ role }) => role)} onGo={goTo(short.map(({ role }) => role))}
+        />
       ) : (
         /*
           Un solo botón: abre y manda todas las plazas libres que le sirven. Las que sobren se
