@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Un hito intermedio de Marte hacia las 5 horas",
+    "texto": "El monitor ha caducado, pero la medida ya había terminado y sus cifras están en el resumen de arriba. No queda nada pendiente.",
+    "pr": 431,
+    "issue": 420,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: gestionar los Trípodes (y las demás máquinas) entre varias obras",
     "texto": "Abrir una obra ya no se lleva todas tus máquinas: puedes trabajar en varios frentes, ver dónde está cada una y moverlas de una obra a otra.",
     "pr": 426,
