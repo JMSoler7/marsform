@@ -1198,6 +1198,7 @@ export default function GamePage() {
         player={player}
         open={world}
         onClose={() => setWorld(false)}
+        soldierTypes={soldierTypes}
         onGo={(x, y) => setFocus({ x, y, at: Date.now() })}
         onHeat={() => setHeat(true)}
       />

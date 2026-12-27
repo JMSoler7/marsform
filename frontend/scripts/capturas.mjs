@@ -82,6 +82,9 @@ const PAGINAS = [
   { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   // «Construir» con todo el catálogo: ninguna pestaña puede necesitar scroll.
   { nombre: 'construir', url: 'mapcheck.html?still&avanzada&plantas&sel=no', lista: marcada, sinScroll: true },
+  // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
+  { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
+  { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.
