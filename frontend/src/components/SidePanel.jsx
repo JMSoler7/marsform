@@ -85,9 +85,11 @@ export default function SidePanel({
             onClick={() => onSection(tab.id)}
             // El asidero del tutorial: el tour ilumina la pestaña que toca abrir. Ver `Coach.jsx`.
             data-coach={`tab-${tab.id}`}
+            // La pestaña es solo su icono: el nombre va para quien lee la pantalla o se para encima.
+            aria-label={tab.label}
+            title={tab.label}
           >
-            <Glyph name={tab.glyph} size={15} className="console-tab-glyph" />
-            {tab.label}
+            <Glyph name={tab.glyph} size={22} className="console-tab-glyph" />
           </button>
         ))}
       </nav>
