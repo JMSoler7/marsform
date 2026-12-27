@@ -588,25 +588,26 @@ const NOW = params.get('ahora') === 'nada'
   ? { opciones: [], proximo: { segundos: 4500, tipo: 'obra', x: 1, y: 1 } }
   : INICIO ? {
     opciones: [
-      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 10, reservas: [] },
-      { tipo: 'subir', x: 0, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 9, reservas: [] },
       { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, reservas: [] },
+      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 10, reservas: [] },
     ],
     proximo: { segundos: 1740, tipo: 'obra', x: 1, y: 1 },
   } : {
     opciones: [
-      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
-      { tipo: 'subir', x: 0, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 2, reservas: [] },
       { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, reservas: [] },
       { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
+      { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
       { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
     ],
     // La conquista abierta del arnés, en (2, 1).
     proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
   }
 if (params.get('ahora') === 'libre') NOW.proximo = null
-// Con bancos llenos, «Cobrar» delante, como lo manda el servidor.
-if (FULL_BANKS.length > 0) NOW.opciones.unshift({ tipo: 'cobrar', cuantas: FULL_BANKS.length, reservas: [] })
+// Con bancos llenos, «Cobrar» detrás de conquistar y reconocer, como lo manda el servidor.
+if (FULL_BANKS.length > 0) {
+  const at = NOW.opciones.filter((option) => ['conquistar', 'reconocer'].includes(option.tipo)).length
+  NOW.opciones.splice(at, 0, { tipo: 'cobrar', cuantas: FULL_BANKS.length, reservas: [] })
+}
 
 // El sector (▦) sin servidor: la colonia del arnés, como la manda `views.get_overview`.
 api.interceptors.request.use((request) => {
