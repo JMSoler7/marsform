@@ -477,7 +477,8 @@ CITY.forEach(([x, y, key, level, stopped]) => {
     capacity: key === 'banco' ? String(600 * 1.75 ** (level - 1)) : '0',
     rate: rateOf(key, level, key === 'banco' ? '0.2' : '0.0139'),
     upkeep: FACTORY_OF[key] ? { energy: '0.0083' }
-      : key === 'banco' ? { energy: '0.0111' } : {},
+      : key === 'banco' ? { energy: '0.0111' }
+        : WORKSHOP_KEYS.has(key) ? { energy: '0.0081', parts: '0.0036' } : {},
     running: !stopped,
     soldier: WORKSHOP_KEYS.has(key)
       ? {

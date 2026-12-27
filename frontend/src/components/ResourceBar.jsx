@@ -67,9 +67,10 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   // Cuántas ponen los colonos y cuántas personas faltan para otra.
   const peopleCrews = Number(player?.poblacion?.cuadrillas ?? 0)
   const missingPeople = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
+  const people = missingPeople === 1 ? '1 persona' : `${missingPeople} personas`
   const fromPeople = missingPeople > 0
     ? ` · ${peopleCrews} ${peopleCrews === 1 ? 'viene' : 'vienen'} de la gente; `
-      + `${missingPeople === 1 ? 'falta 1 persona' : `faltan ${missingPeople} personas`} `
+      + `${missingPeople === 1 ? 'falta' : 'faltan'} ${people} `
       + 'para la siguiente'
     : ''
 
@@ -78,7 +79,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   const foodDrain = Number(player?.comida?.consumo ?? 0)
   const food = resourceMeta('comida')
 
-  // Lo que dice cada pozo al tocarlo.
+  // Lo que dice cada pozo al tocarlo: corto, en una línea. La frase entera va en `spoken`.
   const flows = FLOW_ORDER.filter((key) => (
     // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
     // Los componentes, en cuanto la colonia los produce. Antes no: el chasis con el que se
@@ -87,12 +88,19 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   ))
   const details = {
     comida: `${food.label}: comen ${formatAmount(foodDrain)} de ${formatAmount(foodGain)} a la hora`,
-    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${fromPeople}`,
+    crews: `Obras ${busyCrews}/${crews}${missingPeople > 0 ? ` · ${people} → +1` : ''}`,
     money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
   }
+  // Lo que oye un lector de pantalla.
+  const spoken = {
+    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${fromPeople}`,
+  }
   flows.forEach((key) => {
-    details[key] = `${resourceMeta(key).label}: gastas ${formatAmount(consumption[key] ?? 0)} de `
-      + `${formatAmount(production[key] ?? 0)} a la hora`
+    const { label } = resourceMeta(key)
+    const spent = formatAmount(consumption[key] ?? 0)
+    const made = formatAmount(production[key] ?? 0)
+    details[key] = `${label} · ${spent} / ${made} /h`
+    spoken[key] = `${label}: gastas ${spent} de ${made} a la hora`
   })
 
   return (
@@ -117,8 +125,8 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
               className={`well res is-tap${spare < 0 ? ' is-missing' : ''}${lit ? ' is-lit' : ''}`}
               style={{ '--res': meta.color }}
               onClick={() => tapMap(key)}
-              aria-label={`${details[key]}, sobran ${formatAmount(spare)}`}
-              title={`${details[key]} · pulsa para ${lit ? 'apagar' : 'ver quién lo produce en el mapa'}`}
+              aria-label={`${spoken[key]}, sobran ${formatAmount(spare)}`}
+              title={details[key]}
             >
               <ResourceIcon resource={key} size={17} framed />
               <Figure value={spare} />
@@ -158,12 +166,10 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
           <button
             type="button"
             className={`well res is-tap hud-crews${busyCrews >= crews ? ' is-busy' : ''}`}
-            aria-label={details.crews}
+            aria-label={spoken.crews}
             aria-expanded={open === 'crews'}
             onClick={() => tapOwn('crews')}
-            title={(busyCrews >= crews
-              ? 'Todas tus cuadrillas están ocupadas. Una grúa añade otra'
-              : `${crews - busyCrews} de ${crews} cuadrillas libres`) + fromPeople}
+            title={details.crews}
           >
             <Glyph name="build" size={16} />
             <Figure value={crews - busyCrews} />

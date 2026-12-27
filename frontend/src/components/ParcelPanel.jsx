@@ -6,6 +6,7 @@ import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
+import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
@@ -321,6 +322,10 @@ function BuildingPanel({
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
   const next = parcel.next_level ?? null
+  // En un taller el consumo solo se enseña cuando impide subir.
+  const lacking = isPost ? upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom) : []
+  const payable = canAfford(balances, parcel.next_upgrade_cost)
+  const upgradable = payable && lacking.length === 0
   // Lo que hay esperando en toda la colonia, para el recolector. Con `liveHarvest`, que es el
   // ayudante que usaba el botón de «Recolectar todo» del HUD y que se quedó sin llamar cuando ese
   // botón se fue: cuenta los silos **y** la subvención, y extrapola desde la última sincronización
@@ -435,7 +440,7 @@ function BuildingPanel({
       )}
 
       {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
-      {Object.keys(parcel.upkeep ?? {}).length > 0 && (
+      {!isPost && Object.keys(parcel.upkeep ?? {}).length > 0 && (
         <Stat mark="▼" label="Consume">
           <AmountTags amounts={parcel.upkeep} perHour />
           {next && Object.keys(next.upkeep).length > 0 && (
@@ -475,6 +480,22 @@ function BuildingPanel({
         </button>
       )}
 
+      {/* Solo lo que falta para sostener la serie siguiente, y cuánto por hora. */}
+      {lacking.length > 0 && (
+        <p className="stat-lack">
+          {lacking.map(({ key, amount }) => {
+            const meta = resourceMeta(key)
+            const text = `Faltan ${formatAmount(amount)}/h de ${meta.label.toLowerCase()}`
+            return (
+              <span key={key} className="tag is-short" role="img" aria-label={text} title={text}>
+                <ResourceIcon resource={key} size={14} />
+                {formatAmount(amount)}/h
+              </span>
+            )
+          })}
+        </p>
+      )}
+
       {/* En un taller, lo que se gana al subir va pegado al botón. */}
       {isPost && <SoldierStats soldier={soldier} next={next} config={config} />}
 
@@ -483,14 +504,19 @@ function BuildingPanel({
         <button
           type="button"
           className={`btn btn-block${
-            !parcel.building && canAfford(balances, parcel.next_upgrade_cost) ? ' btn-go' : ''}`}
-          disabled={busy || !canAfford(balances, parcel.next_upgrade_cost)}
+            !parcel.building && upgradable ? ' btn-go' : ''}`}
+          disabled={busy || !upgradable}
           onClick={onUpgrade}
           data-coach="upgrade"
           aria-label={`${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`}
-          title={canAfford(balances, parcel.next_upgrade_cost)
+          title={upgradable
             ? `${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`
-            : `Te faltan: ${missingText(parcel.next_upgrade_cost, balances)}`}
+            : `Te faltan: ${[
+              !payable && missingText(parcel.next_upgrade_cost, balances),
+              ...lacking.map(({ key, amount }) => (
+                `${formatAmount(amount)}/h de ${resourceMeta(key).label.toLowerCase()}`
+              )),
+            ].filter(Boolean).join(', ')}`}
         >
           <Glyph name="upgrade" size={13} />
           {parcel.level + 1}
@@ -657,6 +683,21 @@ function workshopsTouching(garage, colony) {
 }
 
 /**
+ * Lo que falta por hora para sostener la serie siguiente. La misma regla que el servidor
+ * (`economia.can_support`): cuenta la diferencia de consumo, y solo estorba lo que deja el margen
+ * en rojo y peor que antes. El consumo llega por segundo; el margen, por hora.
+ */
+function upgradeShortfall(now, then, headroom) {
+  return Object.entries(then ?? {}).flatMap(([key, rate]) => {
+    const extra = perHour(rate) - perHour(now?.[key])
+    const after = Number(headroom?.[key] ?? 0) - extra
+    // Hacia arriba, para no decir que faltan 0; la décima quita el ruido de los decimales.
+    const amount = Math.ceil(Math.round(Math.min(extra, -after) * 10) / 10)
+    return amount > 0 ? [{ key, amount }] : []
+  })
+}
+
+/**
  * Lo que gana la siguiente serie: cuánto menos tarda cada máquina en una obra y, si toca, la plaza
  * nueva. En el nivel máximo no hay siguiente y no sale nada.
  */
@@ -673,15 +714,20 @@ function SoldierStats({ soldier, next, config }) {
   const slots = slotsAt(ladder, next.level) - slotsAt(ladder, soldier.level)
 
   return (
-    <Stat icon="clock" label="Tiempo de obra" color="#FFB894">
-      −{saved.toLocaleString('es-ES', { style: 'percent' })}
+    <div className="stat-gain">
+      <span>
+        <span className="stat-label" role="img" aria-label="Tiempo de obra" title="Tiempo de obra">
+          <Glyph name="clock" size={13} />
+        </span>
+        −{saved.toLocaleString('es-ES', { style: 'percent' })}
+      </span>
       {slots > 0 && (
-        <span className="stat-slot">
+        <span>
           <Glyph name="maquinas" size={13} />
           +{slots} {slots === 1 ? 'plaza' : 'plazas'}
         </span>
       )}
-    </Stat>
+    </div>
   )
 }
 
