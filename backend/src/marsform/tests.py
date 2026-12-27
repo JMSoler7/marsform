@@ -2115,10 +2115,7 @@ class OperationTests(ColonyTests):
     # ── el catálogo ──────────────────────────────────────────────────────────
 
     def test_the_catalogue_hides_what_would_do_nothing(self):
-        """**El catálogo no vende lo que no está conectado.**
-
-        El búnker, el arsenal y el silo de cargas solo servían para una forma de conquistar que ya
-        no existe: comprarlos sería gastar monedas, una celda y caudal por nada.
+        """**El catálogo no vende lo retirado.**
 
         No se ofrecen (ver `support.RETIRED`). Y la prueba comprueba las dos mitades, porque una
         tienda que esconde algo y lo vende por la puerta de atrás es peor que la tienda de antes.
@@ -2138,6 +2135,18 @@ class OperationTests(ColonyTests):
         with self.grant_power():
             answer = self.post(
                 'parcels/build/', x=cell.x, y=cell.y, blueprint=support.RETIRED[0])
+        self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
+        cell.refresh_from_db()
+        self.assertIsNone(cell.blueprint_id)
+
+    def test_el_silo_de_banco_no_se_ofrece_ni_se_puede_pedir(self):
+        """Retirado desde el principio, también sin Recolector (#439)."""
+        self.assertNotIn(support.STORE, {b['key'] for b in self.get('blueprints/')})
+        self.player.money = Decimal('20000')
+        self.player.save()
+        cell = self.grant_parcel()
+        with self.grant_power():
+            answer = self.post('parcels/build/', x=cell.x, y=cell.y, blueprint=support.STORE)
         self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
         cell.refresh_from_db()
         self.assertIsNone(cell.blueprint_id)
@@ -2774,10 +2783,10 @@ class WorksTests(ColonyTests):
         """
         self.grant_economy()
         # Se marca único aquí: el que lo era de serie, el arsenal, está retirado.
-        BuildingBlueprint.objects.filter(key='almacen').update(unique=True)
-        _, answer = self.order('almacen')
+        BuildingBlueprint.objects.filter(key='banco').update(unique=True)
+        _, answer = self.order('banco')
         self.assertNotIn('error', answer)
-        _, second = self.order('almacen')
+        _, second = self.order('banco')
         self.assertEqual(second.get('error'), views.ONLY_ONE)
 
     def test_a_level_takes_longer_the_higher_it_goes(self):

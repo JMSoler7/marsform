@@ -966,7 +966,7 @@ class Partida:
 
         # Para las reglas, todas las celdas libres son iguales, y también todos los edificios del
         # mismo tipo y nivel: basta con preguntar por uno. La cochera queda fuera: además tiene
-        # que tocar un taller, y es más cara y consume más que un almacén, así que nunca es lo
+        # que tocar un taller, y es más cara y consume más que un banco, así que nunca es lo
         # único ni lo más barato que se puede levantar.
         # La perforadora es la excepción: pide una libre con yacimiento.
         for plano in self.planos.values():

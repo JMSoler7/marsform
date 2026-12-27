@@ -221,11 +221,11 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(opciones(una, planos_=(PLACA, calefactor))['construir'].plano, 'solar')
 
     def test_va_delante_el_terraformador_que_pide_el_proximo_hito(self):
-        almacen, calefactor = CATALOGO['almacen'], CATALOGO['calefactor']
+        banco, calefactor = CATALOGO['banco'], CATALOGO['calefactor']
         extractor = CATALOGO['extractor']
-        self.assertLess(almacen.cost_at(0)['money'], calefactor.cost_at(0)['money'])
+        self.assertLess(banco.cost_at(0)['money'], calefactor.cost_at(0)['money'])
         self.assertLess(calefactor.cost_at(0)['money'], extractor.cost_at(0)['money'])
-        planos_ = (almacen, extractor, calefactor)
+        planos_ = (banco, extractor, calefactor)
 
         def senalado(*puestos, **cambios):
             una = colonia(margen={'energy': Decimal('0.05')}, estado=marte(), **cambios)
@@ -237,23 +237,27 @@ class MotorTests(SimpleTestCase):
         # Un Calefactor no sube la presión.
         self.assertEqual(senalado(Parcela(-1, 1, calefactor, level=1, pk=3)), 'extractor')
         # Si no se puede pagar, el orden normal.
-        self.assertEqual(senalado(monedas=extractor.cost_at(0)['money'] - 1), 'almacen')
+        self.assertEqual(senalado(monedas=extractor.cost_at(0)['money'] - 1), 'banco')
         # Con el Extractor en obra o en pie, el orden normal.
         for puesto in (
                 Parcela(-1, 1, extractor, pending_level=1, ready_at=AHORA, pk=3),
                 Parcela(-1, 1, extractor, level=1, pk=3)):
-            self.assertEqual(senalado(puesto), 'almacen')
+            self.assertEqual(senalado(puesto), 'banco')
 
     def test_con_el_primer_hito_cumplido_manda_el_siguiente(self):
-        almacen, extractor = CATALOGO['almacen'], CATALOGO['extractor']
-        planos_ = (almacen, extractor)
+        banco, extractor = CATALOGO['banco'], CATALOGO['extractor']
+        planos_ = (banco, extractor)
         margen = {'energy': Decimal('0.05')}
         # «Aire denso» pide más presión, y sin Extractor se sigue señalando.
         una = colonia(margen=margen, estado=marte(presion=Decimal('0.8')))
         self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'extractor')
         # Un parámetro que ya llega no se señala.
         una = colonia(margen=margen, estado=marte(presion=Decimal('18')))
-        self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'almacen')
+        self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'banco')
+
+    def test_el_silo_de_banco_no_se_propone(self):
+        una = colonia(margen={'energy': Decimal('0.05')})
+        self.assertNotIn('construir', opciones(una, planos_=(CATALOGO[support.STORE],)))
 
     def test_celda_por_reconocer(self):
         que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))

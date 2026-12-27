@@ -962,16 +962,15 @@ if (FRENTES) {
 }
 
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los
-// talleres (se encuentran), ni los edificios enterrados —grúa, vigía, recolector—, ni los tres que
+// talleres (se encuentran), ni los edificios enterrados —grúa, vigía, recolector—, ni los que
 // están retirados (`support.RETIRED`), ni las fábricas de un tramo que esta colonia
 // todavía no ha desenterrado. El menú contesta «¿qué puedo levantar ahora?» y nada más.
 const BLUEPRINTS = [
   { key: 'solar', name: 'Placa solar', familia: 'energia', kind: 'producer', produces: 'energy', description: 'Da luz sin consumir nada', build_cost: { money: '120' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
   { key: 'piezas', name: 'Fábrica de piezas', familia: 'maquinas', kind: 'producer', produces: 'parts', description: 'Piezas para máquinas y talleres', build_cost: { money: '200' }, upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 45 },
   { key: 'banco', name: 'Banco', familia: 'dinero', kind: 'producer', produces: 'money', description: 'Da monedas', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '600', rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
-  // Los ocho que no producen. Cifras copiadas a mano del catálogo, para que la captura del
+  // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
-  { key: 'almacen', name: 'Silo de banco', familia: 'dinero', kind: 'support', produces: null, description: 'Doble silo a bancos pegados', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
   { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },

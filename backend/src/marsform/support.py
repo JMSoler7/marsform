@@ -54,10 +54,12 @@ MAGAZINE = 'cargas'
 GARAGE = 'cochera'
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 
-# **Los retirados.** Búnker, arsenal y silo de cargas solo hacían algo en el tower defence, que ya
-# no existe. Siguen en el catálogo (quitarlos es una migración de datos, y puede haber colonias con
-# alguno en pie), pero no se ofrecen ni se pueden construir.
-RETIRED = (BUNKER, ARSENAL, MAGAZINE)
+# **Los retirados.** Siguen en el catálogo (quitarlos es una migración de datos, y puede haber
+# colonias con alguno en pie), pero no se ofrecen ni se pueden construir. Búnker, arsenal y silo de
+# cargas solo hacían algo en el tower defence, que ya no existe. El Silo de banco (`STORE`) sí hace
+# algo, y el que esté en pie sigue doblando el silo de sus bancos: se retira por decisión del dueño
+# (#439), para tener una ficha menos que explicar.
+RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 
