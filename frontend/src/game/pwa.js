@@ -1,6 +1,6 @@
 /**
  * La app instalada (PWA): registra el service worker (`public/sw.js`) y avisa cuando hay una
- * versión nueva desplegada. Recargar es cosa de `components/News`, con el aviso de siempre.
+ * versión nueva desplegada. Recargar es cosa de `components/News`.
  */
 
 export const NEW_VERSION = 'marsform:version-nueva'

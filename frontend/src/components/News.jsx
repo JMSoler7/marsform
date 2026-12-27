@@ -7,15 +7,14 @@ import { useEscape } from '../hooks/useEscape'
 import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/news'
 import { NEW_VERSION } from '../game/pwa'
 
-const NewsContext = createContext({
-  reread: null, checked: true, fresh: [], more: 0, markFresh: () => {},
+export const NewsContext = createContext({
+  reread: null, checked: true, fresh: [], more: 0, markFresh: () => {}, stale: false,
 })
 // Si la ventana de releerlas está abierta o aún no se sabe qué hay. Ver `useNewsBusy`.
 const NewsBusyContext = createContext(false)
 
-/** Cada cuánto se mira si hay versión nueva, y cuánto dura el aviso antes de recargar. */
+/** Cada cuánto se mira si hay versión nueva. */
 const CHECK_EVERY_MS = 2 * 60 * 1000
-const RELOAD_AFTER_MS = 5000
 /** Cuántas novedades del juego enseña como mucho la ventana de vuelta. */
 const AUTO_MAX = 3
 /** Las pantallas de entrada: en ellas no sale la ventana. */
@@ -36,9 +35,10 @@ function formatDate(fecha) {
  * abre su propia ventana para releerlas todas.
  *
  * Vive por encima de las rutas y no dentro de una pantalla: el juego cambia con la pestaña abierta,
- * así que vuelve a mirar cada poco y, si arriba hay otra entrada que al cargar, recarga la página (la
- * partida vive en el servidor, no se pierde nada). El service worker (`game/pwa`) avisa por aquí
- * mismo cuando lo desplegado cambia.
+ * así que vuelve a mirar cada poco y, si arriba hay otra entrada que al cargar, hay versión nueva (la
+ * partida vive en el servidor, al recargar no se pierde nada). Mientras se juega no se recarga sola:
+ * sale el botón «Recargar» (`ReloadButton`), y la página se recarga al ocultar la pestaña o al volver a
+ * ella. El service worker (`game/pwa`) avisa por aquí mismo cuando lo desplegado cambia.
  */
 export function NewsProvider({ children }) {
   // Si está abierta la ventana de releerlas.
@@ -46,7 +46,8 @@ export function NewsProvider({ children }) {
   const [news, setNews] = useState([])
   // Las que no se han visto y se notan jugando.
   const [fresh, setFresh] = useState([])
-  const [reloading, setReloading] = useState(false)
+  // Si lo desplegado ya no es lo que corre en esta pestaña.
+  const [stale, setStale] = useState(false)
   // Si ya se ha mirado si hay novedades sin ver.
   const [checked, setChecked] = useState(false)
   const { player } = useAuth()
@@ -60,24 +61,17 @@ export function NewsProvider({ children }) {
     let loaded = null
     let changed = false
     let interval = null
-    let timeout = null
 
-    const reloadWhenVisible = () => {
-      if (!document.hidden) window.location.reload()
-    }
+    const reload = () => window.location.reload()
 
     // Una sola vez, avise quien avise primero.
     const announce = () => {
       if (changed) return
       changed = true
       clearInterval(interval)
-      // Con la pestaña oculta no hay a quién avisar: se recarga al volver.
-      if (document.hidden) {
-        document.addEventListener('visibilitychange', reloadWhenVisible)
-      } else {
-        setReloading(true)
-        timeout = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS)
-      }
+      setStale(true)
+      // Tanto al ocultarla como al volver (si ya estaba oculta): nunca en mitad de la partida.
+      document.addEventListener('visibilitychange', reload)
     }
 
     const check = async () => {
@@ -106,9 +100,8 @@ export function NewsProvider({ children }) {
     return () => {
       alive = false
       clearInterval(interval)
-      clearTimeout(timeout)
       window.removeEventListener(NEW_VERSION, announce)
-      document.removeEventListener('visibilitychange', reloadWhenVisible)
+      document.removeEventListener('visibilitychange', reload)
     }
   }, [])
 
@@ -132,7 +125,8 @@ export function NewsProvider({ children }) {
     fresh: fresh.slice(0, AUTO_MAX),
     more: Math.max(0, fresh.length - AUTO_MAX),
     markFresh,
-  }), [news, checked, fresh, markFresh])
+    stale,
+  }), [news, checked, fresh, markFresh, stale])
 
   return (
     <NewsContext.Provider value={value}>
@@ -140,16 +134,31 @@ export function NewsProvider({ children }) {
         {children}
       </NewsBusyContext.Provider>
       {open && <NewsNotice entries={news} onClose={close} />}
-      {reloading && (
-        <div className="news-reload riveted" role="status">
-          Hay una versión nueva: recargando…
-        </div>
-      )}
     </NewsContext.Provider>
   )
 }
 
-/** `{ reread, checked, fresh, more, markFresh }`. */
+/**
+ * El botón de la versión nueva. No flota: cada pantalla lo pone dentro de lo suyo, para que no tape
+ * nada. Sin versión nueva no pinta nada.
+ */
+export function ReloadButton() {
+  const { stale } = useContext(NewsContext)
+  if (!stale) return null
+  return (
+    <button
+      type="button"
+      className="btn news-reload"
+      onClick={() => window.location.reload()}
+      aria-label="Recargar: hay una versión nueva"
+      title="Hay una versión nueva del juego"
+    >
+      Recargar
+    </button>
+  )
+}
+
+/** `{ reread, checked, fresh, more, markFresh, stale }`. */
 export function useNews() {
   return useContext(NewsContext)
 }

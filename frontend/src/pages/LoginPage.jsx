@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { ReloadButton } from '../components/News'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -47,6 +48,8 @@ export default function LoginPage() {
         <p className="door-footer">
           ¿No tienes cuenta? <Link to="/register">Crea una</Link>
         </p>
+
+        <ReloadButton />
       </form>
     </div>
   )

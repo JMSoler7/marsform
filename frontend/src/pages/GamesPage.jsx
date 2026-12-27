@@ -5,6 +5,7 @@ import api from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import BuildingArt from '../components/BuildingArt'
 import Glyph from './../components/Glyph'
+import { ReloadButton } from '../components/News'
 import { formatAmount } from '../game/resources'
 
 /**
@@ -66,6 +67,8 @@ export default function GamesPage() {
             <Glyph name="exit" size={13} /> Salir
           </button>
         </header>
+
+        <ReloadButton />
 
         {error && <p className="alarm">{error}</p>}
 

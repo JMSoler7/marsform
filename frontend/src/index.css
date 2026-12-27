@@ -1803,7 +1803,9 @@ button.alarm:hover { filter: brightness(1.2); }
   letter-spacing: 0.06em;
 }
 
-/* El aviso de versión nueva: arriba y en medio, por encima de la ventana de novedades. */
+/* El botón de la versión nueva: en el flujo de cada pantalla, nunca encima de nada. */
+.door-plate .news-reload { margin-top: 12px; }
+
 /* Las novedades, plegadas debajo del parte. */
 .news-fold summary {
   min-height: 40px;
@@ -1823,7 +1825,6 @@ button.alarm:hover { filter: brightness(1.2); }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 .help-tools .help-switch { justify-content: space-between; gap: 8px; }
 
-.news-reload,
 .avisos {
   position: fixed;
   top: 14px;
@@ -1856,7 +1857,6 @@ button.alarm:hover { filter: brightness(1.2); }
   background: var(--hud-well);
   border-radius: 4px;
 }
-.news-reload,
 .aviso-explorador {
   padding: 10px 18px;
   background: var(--hud-plate);
