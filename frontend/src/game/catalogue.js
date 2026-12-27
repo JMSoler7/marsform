@@ -67,13 +67,22 @@ export function defaultFamily(groups, colony) {
   return group?.familia ?? null
 }
 
-/** El catálogo agrupado por familia, sin las familias vacías. */
-export function byFamily(blueprints, colony) {
+/**
+ * El catálogo agrupado por familia, sin las familias vacías.
+ *
+ * Lo que pide un hito posterior al próximo no sale: tardará demasiado para ocupar sitio. `asked`
+ * son las claves que salen siempre, porque alguien las está señalando.
+ */
+export function byFamily(blueprints, colony, asked = []) {
+  const { goals } = colony
+  const next = goals?.find((goal) => !goal.conseguido)
+  const near = ({ key, pide_umbral: umbral }) => !umbral || asked.includes(key)
+    || umbral === next?.key || !!goals?.some((goal) => goal.key === umbral && goal.conseguido)
+  const visible = (blueprints ?? []).filter(near)
   return FAMILY_ORDER
     .map((familia) => ({
       familia,
-      cards: byReadiness(
-        (blueprints ?? []).filter((blueprint) => blueprint.familia === familia), colony),
+      cards: byReadiness(visible.filter((blueprint) => blueprint.familia === familia), colony),
     }))
     .filter((group) => group.cards.length > 0)
 }
