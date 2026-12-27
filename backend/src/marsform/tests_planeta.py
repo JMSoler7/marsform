@@ -852,5 +852,5 @@ class TerraformadoresTests(TestCase):
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(respuesta['planeta']['metas'][0], {
             'key': 'agua_liquida', 'name': 'Agua líquida', 'conseguido': False, 'tope_de_etapa': 2,
-            'minimos': {'presion': '0.8'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {},
+            'minimos': {'presion': '0.8'}, 'desbloquea': ['Invernadero de algas'], 'efecto': {}, 'colonos': 6,
         })

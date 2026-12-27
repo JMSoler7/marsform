@@ -102,6 +102,31 @@ class ApiColonosTests(TestCase):
     def dinero(self):
         return Player.objects.get(pk=self.player.pk).money
 
+    def cruzar_agua_liquida(self):
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('0.9'))
+
+    def test_cruzar_agua_liquida_trae_gente_una_sola_vez(self):
+        self.assertEqual(self.consultar()['poblacion']['colonos'], 0)
+        self.cruzar_agua_liquida()
+        for _ in range(3):
+            datos = self.consultar()['poblacion']
+            self.assertEqual((datos['colonos'], datos['colonos_de_umbral'], datos['plazas']), (6, 6, 0))
+
+    def test_una_partida_que_ya_lo_tenia_cruzado_la_recibe_una_vez(self):
+        self.cruzar_agua_liquida()
+        self.vivienda(level=1)
+        for _ in range(2):
+            self.assertEqual(self.consultar()['poblacion']['colonos'], 6 + PLAZAS)
+
+    def test_comprar_la_obra_que_cruza_el_umbral_trae_a_la_gente_en_la_misma_respuesta(self):
+        self.consultar()
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('0.79'))
+        respuesta = self.client.post(
+            '/api/marsform/planeta/obra/', {'parametro': 'presion'},
+            content_type='application/json', **self.auth)
+        self.assertEqual(respuesta.status_code, 200, respuesta.json())
+        self.assertEqual(respuesta.json()['player']['poblacion']['colonos'], 6)
+
     def test_al_terminarse_el_modulo_llegan_seis_sin_celdas_verdes(self):
         self.assertEqual(self.consultar()['poblacion']['colonos'], 0)
         self.vivienda(level=0, pending_level=1, ready_at=timezone.now() - timedelta(seconds=1))
@@ -204,7 +229,30 @@ class CuadrillasDeColonosTests(SimpleTestCase):
         self.assertEqual(motivos(15), [construccion.SIN_CUADRILLA] * 2)
 
 
+class GenteDeUmbralTests(SimpleTestCase):
+
+    def test_cada_umbral_de_marte_trae_un_grupo(self):
+        self.assertEqual(
+            [u['colonos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']], [6] * 5)
+
+    def test_solo_se_dan_los_que_faltan(self):
+        umbrales = planeta.CUERPOS[planeta.MARTE]['umbrales'][:2]
+        self.assertEqual(
+            poblacion.de_umbrales(umbrales, {'agua_liquida': 6}), {'primera_escarcha': 6})
+
+    def test_no_ocupan_las_plazas_de_los_modulos(self):
+        self.assertEqual(
+            poblacion.avanzar(6, AHORA, AHORA, altas=[None], de_umbral=6).colonos, 6 + PLAZAS)
+
+
 class SimuladorPoblacionTests(SimpleTestCase):
+
+    def test_un_umbral_trae_a_su_gente_una_sola_vez(self):
+        partida = simulador.Partida(1, 3)
+        umbral = planeta.CUERPOS[planeta.MARTE]['umbrales'][0]
+        partida._apuntar_umbrales([umbral])
+        partida._apuntar_umbrales([umbral])
+        self.assertEqual(partida.colonos, umbral['colonos'])
 
     def test_sin_celdas_verdes_tambien_llegan(self):
         resultado = simulador.simular(1, 3)

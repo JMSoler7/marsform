@@ -251,16 +251,22 @@ def _land_expeditions(player, now):
 
 
 def _advance_population(player, now):
-    """Llenar las plazas de los módulos terminados. No guarda: lo hace quien llama.
+    """Dar la gente de los umbrales cruzados y llenar las plazas de los módulos terminados. No
+    guarda: lo hace quien llama.
 
-    Los colonos son de la partida: cuentan las viviendas de todos sus planetas.
+    Los colonos son de la partida: cuentan los umbrales y las viviendas de todos sus planetas.
     """
     parcels = []
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             parcels += Planeta.parcelas_de(player)
+            new = poblacion.de_umbrales(
+                planeta.cruzados(Planeta.de(player)), player.gente_de_umbrales)
+        player.gente_de_umbrales = {**player.gente_de_umbrales, **new}
+        player.colonos += sum(new.values())
     player.colonos = poblacion.avanzar(
-        player.colonos, player.last_tick_at, now, altas=poblacion.altas(parcels)).colonos
+        player.colonos, player.last_tick_at, now, altas=poblacion.altas(parcels),
+        de_umbral=sum(player.gente_de_umbrales.values())).colonos
 
 
 def _advance_planet(player, now, verdes):
@@ -2559,7 +2565,7 @@ def buy_planet_work(request):
 
     player = _player_for_update(request.user)
     # Primero al día: lo que ha pasado hasta ahora se cuenta sin la subida.
-    _tick(player)
+    now, _, _ = _tick(player)
     world = Planeta.de(player)
     purchase = obras_de_planeta.comprar(world, parametro, player.money)
     if isinstance(purchase, obras_de_planeta.Rechazo):
@@ -2568,7 +2574,9 @@ def buy_planet_work(request):
     obras_de_planeta.aplicar(world, purchase)
     world.save(update_fields=[parametro, 'obras'])
     player.money -= purchase.precio
-    player.save(update_fields=['money'])
+    # La subida puede cruzar un umbral, que trae gente.
+    _advance_population(player, now)
+    player.save(update_fields=['money', 'colonos', 'gente_de_umbrales'])
     return Response({'player': serialize_player(player)})
 
 
@@ -2838,6 +2846,7 @@ def reset_game(request):
     player.unlocked = []
     player.xp = 0
     player.colonos = 0
+    player.gente_de_umbrales = {}
     player.last_tick_at = timezone.now()
     player.save()
 

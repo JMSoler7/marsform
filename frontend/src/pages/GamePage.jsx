@@ -389,7 +389,8 @@ export default function GamePage() {
   // Colonos que acaban de llegar, con la misma espera.
   const [peopleToast, setPeopleToast] = useState(null)
   const seenPeople = useRef(null)
-  const settlers = player?.poblacion?.colonos
+  const settlers = player?.poblacion
+    && player.poblacion.colonos - player.poblacion.colonos_de_umbral
   const peopleCrews = player?.poblacion?.cuadrillas
   useEffect(() => {
     if (settlers == null || document.hidden) return

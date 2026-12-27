@@ -20,10 +20,13 @@ export function newMachines(before, now) {
  * Los colonos que han llegado entre dos sincronizaciones, y las cuadrillas que han formado, o `null`
  * si no ha llegado nadie. Ver `CrewNotice`.
  *
- * `before` y `now` son `{ key, people, crews }`; `key` distingue la partida, y `people` y `crews`
- * son `poblacion.colonos` y `poblacion.cuadrillas`.
+ * `before` y `now` son `{ key, people, crews }`; `key` distingue la partida, `people` son
+ * `poblacion.colonos` sin `poblacion.colonos_de_umbral` (esos los dice `ThresholdNotice`) y `crews`,
+ * `poblacion.cuadrillas`.
  */
 export function newPeople(before, now) {
-  if (!before || before.key !== now.key || now.people <= before.people) return null
-  return { people: now.people - before.people, crews: Math.max(0, now.crews - before.crews) }
+  if (!before || before.key !== now.key) return null
+  const people = Math.max(0, now.people - before.people)
+  const crews = Math.max(0, now.crews - before.crews)
+  return people > 0 || crews > 0 ? { people, crews } : null
 }

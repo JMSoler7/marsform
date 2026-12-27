@@ -690,7 +690,7 @@ const PLAYER = {
         ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1,
           ['Huerto al aire libre'], {}],
       ].map(([key, name, minimos, tope_de_etapa, desbloquea, efecto], i) => ({
-        key, name, minimos, tope_de_etapa, desbloquea, efecto, conseguido: i < done,
+        key, name, minimos, tope_de_etapa, desbloquea, efecto, colonos: 6, conseguido: i < done,
         ...(key === 'aire_respirable' && { sale_de_la_muralla: true }),
       })),
       tormenta: params.has('tormenta') ? { segundos: 10500 } : null,
