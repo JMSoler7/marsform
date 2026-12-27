@@ -878,7 +878,8 @@ class Partida:
 
     def _madurar(self):
         cambios, self.planeta.suelo_desde = terraformacion.madurar(
-            self._niveles(), self._madurado(), self.planeta.suelo_desde, self.now)
+            self._niveles(), self._madurado(), self.planeta.suelo_desde, self.now,
+            planeta.tope_de_etapa(self.planeta))
         for celda, pasos in cambios.items():
             self.parcelas[celda].madurado = pasos
         if cambios:

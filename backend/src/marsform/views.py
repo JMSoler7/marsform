@@ -290,7 +290,8 @@ def _mature_soil(player, now):
     """El suelo del planeta que se mira madura solo. Ver `terraformacion.madurar`."""
     world = Planeta.de(player)
     changed, world.suelo_desde = terraformacion.madurar(
-        player.niveles(), player.madurado(), world.suelo_desde, now)
+        player.niveles(), player.madurado(), world.suelo_desde, now,
+        planeta.tope_de_etapa(world))
     for (x, y), steps in changed.items():
         player.terreno().filter(x=x, y=y).update(madurado=steps)
     world.save(update_fields=['suelo_desde'])
