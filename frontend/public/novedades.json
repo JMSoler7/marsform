@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Colonos: cada módulo de vivienda trae gente al terminarse",
+    "texto": "Los colonos llegan en cuanto terminas un módulo de vivienda, sin esperar naves ni comida, y cada módulo nuevo cuesta más que el anterior.",
+    "pr": 480,
+    "issue": 462
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ritmo: topes de 30 minutos para conquistar y construir, y de 15 para explorar",
     "texto": "Ya no hay esperas de horas al avanzar por el mapa: conquistar y construir tardan como mucho 30 minutos, y explorar, 15.",
     "pr": 479,
