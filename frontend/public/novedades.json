@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ficha de edificio: subir no se enciende si no hay cuadrilla o no se puede sostener",
+    "texto": "Si no hay cuadrilla libre o falta luz u otro suministro, el botón de subir de nivel se apaga y te dice cuánto queda o cuánto falta.",
+    "pr": 394,
+    "issue": 391
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Cifras sin ruido: ficha de taller y avisos de Luz y Obras",
     "texto": "La ficha de taller solo avisa del consumo cuando te falta para subir de serie, y los avisos de luz y obras caben en una línea.",
     "pr": 390,
