@@ -40,6 +40,7 @@
 - [15. Todo con Claude: sin servicios de pago](#15-todo-con-claude-sin-servicios-de-pago)
 - [16. Lo que ha visto el dueño jugando](#16-lo-que-ha-visto-el-dueño-jugando)
 - [17. La interfaz: menos es más](#17-la-interfaz-menos-es-más)
+- [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
 
 ---
 
@@ -591,3 +592,61 @@ cualquier propuesta de interfaz, también las del agente UX.
    grande. **El móvil queda aparcado**: lo que ya hay no se borra, pero no se desarrolla más, y
    ninguna propuesta se recorta para que quepa en él. Donde otra sección hable de jugar desde el
    móvil, manda esta.
+
+---
+
+## 18. La conquista se juega: «La muralla avanza»
+
+> **Decidido el 27/12/2026** por el dueño, después de jugar el prototipo y ver una partida
+> grabada. Cambia el corazón del juego: **toda conquista de una celda es una partida** de este
+> minijuego. Sustituye a «mandar máquinas y esperar» (la brigada por oficios, §13 y
+> `la-brigada.md`, en la parte de conquistar). Explorar (la niebla) no cambia.
+
+### Por qué
+
+Al quitar el tower defense se quitó lo único que podía salir mal, y no se puso nada en su lugar:
+conquistar era elegir celda, mandar máquinas y esperar. El gancho que el dueño echaba de menos
+(de Bloons Monkey City) era **mirar una celda y pensar «¿podré con esa?»**. Y el pilar de §9 pide
+un juego de sesión: una conquista de 1–2 minutos de acción es exactamente eso.
+
+### Cómo se juega
+
+El prototipo está en `docs/prototipos/la-muralla-avanza.html` (three.js, un solo fichero) y es
+la referencia de sensaciones, aspecto y reglas. Una IA sencilla que lo juega sola, útil para
+medir y equilibrar, está en `docs/prototipos/la-muralla-avanza-ia.cjs` (en «Tranquila» gana en
+unos 93 s de juego).
+
+- La celda se ve desde arriba, pegada a la muralla de la colonia. Hay que **levantar un muro**
+  alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya** y reverdece.
+- Los autómatas construyen el tramo que tienen al lado si están quietos. Se mueven arrastrando.
+- **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Un
+  autómata con la vida a cero queda averiado y otro lo repara acercándose.
+- Cada autómata tiene **una habilidad** con recarga: Trípode, cañonazo (y dispara solo); Nevera,
+  congelar; Rodillo, embestir; Remachadora, cerrar un tramo de golpe. Combos al llevarse varios.
+- **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
+
+### Las reglas en la partida grande
+
+- **Siempre jugando.** No hay conquista por espera. Cada celda, una partida.
+- **Juegas con los autómatas que tienes** libres en la colonia, a su nivel: subir talleres y
+  poner cocheras se nota dentro de la partida (más máquinas, más vida, más daño, recargas más
+  cortas). Un chasis nuevo es una habilidad nueva en la partida.
+- **Dificultad a la vista antes de entrar**: la celda dice qué hay (cuántos bichos, de qué tipo,
+  si hay gigante) y qué da. Crece con el anillo y con lo que tenga la celda (nidos, gigantes,
+  terreno), y algunas celdas son un reto de verdad. El jugador decide si se atreve.
+- **Si pierdes, se queda a medias:** la celda guarda los tramos que levantaste, y la siguiente
+  partida empieza desde ahí. Los autómatas que cayeron vuelven **averiados unos minutos** y no
+  se pueden usar. Perder cuesta, pero no se pierde todo.
+- **Duración:** 1–2 minutos las normales; las duras, algo más. Nada de esperas entre partidas
+  salvo las averías.
+- **Móvil en horizontal primero** (§9, issues del móvil): se juega con un dedo. Escritorio con
+  ratón y teclado como en el prototipo.
+- **Calidad gráfica adaptable**: el prototipo ya baja resolución, bloom y sombras si va lento;
+  en móviles flojos tiene que seguir siendo jugable.
+
+### Lo que no cambia
+
+La economía, los edificios, la niebla y la exploración, los planetas. Las máquinas siguen
+saliendo de talleres y cocheras; lo que cambia es para qué: ya no se «mandan» a una obra, se
+juega con ellas.
+
