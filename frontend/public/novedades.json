@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ficha de celda lejana: una línea en vez de «Tardarás: falta Nevera» y la caja roja",
+    "texto": "Al mirar una celda lejana ya no sale un aviso rojo: ves cuánto tardarías o qué máquina te falta, y puedes tocar para ir a buscarla.",
+    "pr": 401,
+    "issue": 397
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Parque: quitar «Alcance · anillo 5» y el consejo de compra",
     "texto": "El Parque empieza ahora por las máquinas que te quedan por desenterrar, sin el consejo de compra ni la línea de alcance.",
     "pr": 400,
