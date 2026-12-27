@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "UX: limpiar la columna principal: el reloj dentro de «Conquistar» y la colonia oculta mientras no pueda llegar nadie",
+    "texto": "El tiempo de la conquista se ve ahora dentro del botón «Conquistar», y los datos de la colonia no aparecen hasta que pueda llegar alguien.",
+    "pr": 443,
+    "issue": 437
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: catálogo: la ficha bloqueada dice qué le falta en grande y los iconos de familia apagados se ven",
     "texto": "En el catálogo, lo que no puedes construir enseña en grande qué le falta, como un rayo o un candado, y las familias apagadas se ven mejor.",
     "pr": 440,
