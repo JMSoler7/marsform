@@ -31,9 +31,6 @@ const OPTION_GLYPHS = {
   almacen: 'warn',
 }
 
-/** Las opciones que, en el orden del servidor, van por delante de reconocer. */
-const BEFORE_SCOUT = ['cobrar', 'construir', 'subir', 'conquistar']
-
 /** Cuántos botones caben en la columna y en la hoja; salen los primeros, en el orden del servidor. */
 const MAX_OPTIONS = 3
 
@@ -73,7 +70,8 @@ export default function FranjaAhora({ player, onGo, column = false }) {
   // Sin sondas libres, «Reconocer» se queda en su sitio, apagado y con lo que falta.
   const wait = now ? probeWait(player) : null
   if (wait != null && !listed.some((option) => option.tipo === 'reconocer')) {
-    const at = listed.filter((option) => BEFORE_SCOUT.includes(option.tipo)).length
+    // Detrás de «Conquistar»; sin él, el primero.
+    const at = listed.findIndex((option) => option.tipo === 'conquistar') + 1
     listed.splice(at, 0, { tipo: 'reconocer', wait })
   }
   const options = listed.slice(0, MAX_OPTIONS)

@@ -92,8 +92,11 @@ class MotorTests(SimpleTestCase):
         que = opciones(colonia())
         self.assertEqual((que['construir'].x, que['construir'].y), (1, 1))
         self.assertEqual(que['construir'].plano, 'solar')
-        self.assertEqual((que['subir'].x, que['subir'].y), (0, 1))
+        # Hay también qué subir, pero comparten hueco.
+        self.assertNotIn('subir', que)
         self.assertIn('conquistar', que)
+        una = colonia()
+        self.assertEqual((ahora.subir(una).x, ahora.subir(una).y), (0, 1))
 
     def test_sin_dinero_no_se_ofrece_construir_ni_subir(self):
         que = opciones(colonia(monedas=Decimal('0')))
@@ -142,18 +145,18 @@ class MotorTests(SimpleTestCase):
         que = opciones(colonia(margen={'energy': justo}))
         self.assertNotIn('construir', que)
         self.assertNotIn('subir', que)
-        que = opciones(colonia(margen={'energy': justo - Decimal('0.0001')}))
-        self.assertEqual(que['construir'].plano, 'solar')
-        self.assertEqual(que['subir'].plano, 'solar')
+        una = colonia(margen={'energy': justo - Decimal('0.0001')})
+        self.assertEqual(opciones(una)['construir'].plano, 'solar')
+        self.assertEqual(ahora.subir(una).plano, 'solar')
 
     def test_el_banco_no_se_filtra(self):
         banco = CATALOGO['banco']
         puesto = Parcela(0, 1, banco, level=1, pk=1)
-        que = opciones(colonia(
+        una = colonia(
             parcelas=[puesto, Parcela(1, 1, pk=2)], activas=[puesto],
-            margen={'energy': Decimal('10')}), planos_=(banco,))
-        self.assertEqual(que['construir'].plano, 'banco')
-        self.assertEqual(que['subir'].plano, 'banco')
+            margen={'energy': Decimal('10')})
+        self.assertEqual(opciones(una, planos_=(banco,))['construir'].plano, 'banco')
+        self.assertEqual(ahora.subir(una).plano, 'banco')
 
     def test_subir_senala_el_tripode_hasta_la_tercera_plaza(self):
         for serie in (1, 2):
@@ -172,6 +175,39 @@ class MotorTests(SimpleTestCase):
         que = opciones(colonia_con_tripode(3))['subir']
         self.assertEqual(que.plano, 'solar')
         self.assertEqual(que.cuantas, 2)
+
+    def test_construir_y_subir_comparten_un_hueco(self):
+        extractor = CATALOGO['extractor']
+        planos_ = (PLACA, extractor)
+
+        def obra(serie, **cambios):
+            una = colonia_con_tripode(serie, **cambios)
+            una.parcelas.append(Parcela(1, 1, pk=2))
+            que = opciones(una, planos_=planos_)
+            self.assertEqual(len({'construir', 'subir'} & set(que)), 1)
+            return next((uno.tipo, uno.plano) for uno in que.values()
+                        if uno.tipo in ('construir', 'subir'))
+
+        # El terraformador del próximo hito va antes que la tercera plaza del Trípode.
+        self.assertEqual(obra(1, estado=marte()), ('construir', 'extractor'))
+        # Sin hito que atender, el Trípode mientras le falte la plaza, y después construir.
+        self.assertEqual(obra(1), ('subir', 'raso'))
+        self.assertEqual(obra(3), ('construir', 'extractor'))
+        # Sin qué construir, subir.
+        una = colonia()
+        una.parcelas.pop()
+        self.assertIn('subir', opciones(una))
+
+    def test_conquistar_y_reconocer_van_delante_de_cobrar_y_de_la_obra(self):
+        banco = CATALOGO['banco']
+        lleno = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
+        una = colonia(
+            parcelas=[lleno, Parcela(1, 1, pk=2)], activas=[lleno],
+            reconocidas={(0, 1), (1, 1)}, margen={'energy': Decimal('0.05')}, llenas=['Hielo'])
+        # Se puede construir y subir a la vez que cobrar, conquistar y reconocer.
+        self.assertIsNotNone(ahora.subir(una))
+        self.assertEqual(
+            list(opciones(una)), ['conquistar', 'reconocer', 'cobrar', 'construir', 'almacen'])
 
     def test_antes_un_plano_que_no_se_tiene_que_otro_mas_barato(self):
         calefactor = CATALOGO['calefactor']
@@ -230,7 +266,7 @@ class MotorTests(SimpleTestCase):
         # Y una partida sin niebla no tiene nada que reconocer.
         self.assertNotIn('reconocer', opciones(colonia()))
 
-    def test_cobrar_solo_con_un_banco_lleno_y_va_el_primero(self):
+    def test_cobrar_solo_con_un_banco_lleno_y_va_detras_de_conquistar(self):
         banco = CATALOGO['banco']
         cabe = banco.capacity_at(1)
         medio = Parcela(0, 1, banco, level=1, stored=cabe - 1, pk=1)
@@ -239,14 +275,14 @@ class MotorTests(SimpleTestCase):
 
         lleno = Parcela(0, 1, banco, level=1, stored=cabe, pk=1)
         que = opciones(colonia(parcelas=[lleno, solar], activas=[lleno]))
-        self.assertEqual(list(que)[0], 'cobrar')
+        self.assertEqual(list(que)[:2], ['conquistar', 'cobrar'])
         self.assertEqual(que['cobrar'].cuantas, 1)
         self.assertIsNone(que['cobrar'].x)
 
     def test_la_subvencion_llena_cuenta_como_un_silo(self):
         self.assertNotIn('cobrar', opciones(colonia(subvencion_llena=False)))
         que = opciones(colonia(subvencion_llena=True))
-        self.assertEqual(list(que)[0], 'cobrar')
+        self.assertEqual(list(que)[:2], ['conquistar', 'cobrar'])
         self.assertEqual(que['cobrar'].cuantas, 1)
         self.assertIsNone(que['cobrar'].x)
         # Con un banco lleno además, son dos.

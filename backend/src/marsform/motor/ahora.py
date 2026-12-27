@@ -173,6 +173,11 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
     return Opcion(CONSTRUIR, parcela.x, parcela.y, plano.key, len(posibles))
 
 
+def _da_plaza(parcela):
+    """Si subir este edificio acerca la tercera plaza del Trípode."""
+    return parcela.blueprint.key == TRIPODE and parcela.level < SERIE_TERCERA_PLAZA
+
+
 def subir(colonia):
     """Un ascenso que se puede pagar y sostener, o `None`. No cuenta los productores de lo que ya
     sobra.
@@ -194,9 +199,8 @@ def subir(colonia):
             existencias=colonia.existencias)
         if isinstance(precio, construccion.Rechazo):
             continue
-        da_plaza = parcela.blueprint.key == TRIPODE and parcela.level < SERIE_TERCERA_PLAZA
         posibles.append((
-            not da_plaza, Decimal(precio.coste.get(economia.MONEY, 0)), parcela.x, parcela.y,
+            not _da_plaza(parcela), Decimal(precio.coste.get(economia.MONEY, 0)), parcela.x, parcela.y,
             parcela))
     if not posibles:
         return None
@@ -279,20 +283,40 @@ def almacen(colonia, planos):
     )
 
 
+def _una_obra(colonia, planos, levantar, ascenso):
+    """Construir y subir comparten un hueco: cuál de las dos opciones sale, o `None`.
+
+    Construir, si es el terraformador que pide el próximo hito; si no, subir, si acerca la tercera
+    plaza del Trípode; y si no, construir, o subir cuando no hay qué construir.
+    """
+    if levantar and ascenso:
+        plano = next(p for p in planos if p.key == levantar.plano)
+        del_hito = not _faltan_para_el_hito(colonia).isdisjoint(plano.aporte_planeta or ())
+        if not del_hito and any(
+                _da_plaza(p) for p in colonia.activas if (p.x, p.y) == (ascenso.x, ascenso.y)):
+            return ascenso
+    return levantar or ascenso
+
+
 def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now, ajustes):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
+
+    El orden es el de la pantalla, que solo enseña las primeras: conquistar, reconocer, cobrar, una
+    obra (construir o subir, nunca las dos) y el almacén.
 
     `planos` es el catálogo; `sabe(plano)`, si la colonia sabe construirlo; y las tres funciones de
     `(x, y)` dicen qué yacimiento hay, si está en la niebla y qué defensa tiene ahora.
     """
     posibles = (
-        cobrar(colonia),
-        construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),
-        subir(colonia),
         conquistar(
             colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, defensa_en=defensa_en, now=now,
             ajustes=ajustes),
         reconocer(colonia, now=now, ajustes=ajustes),
+        cobrar(colonia),
+        _una_obra(
+            colonia, planos,
+            construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),
+            subir(colonia)),
         almacen(colonia, planos),
     )
     return [una for una in posibles if una is not None]
