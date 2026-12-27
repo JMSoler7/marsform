@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Tutorial y Ayuda: fuera cobrar el banco y la comida",
+    "texto": "El tutorial ya no te manda al banco: si te faltan monedas para subir el taller, te dice cuántas y sigue solo al tenerlas.",
+    "pr": 484,
+    "issue": 471
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Colonos: la comida sale de las reglas y de la pantalla",
     "texto": "La comida ya no cuenta para que lleguen colonos, solo las plazas, y el huerto al aire libre deja de poder construirse.",
     "pr": 483,
