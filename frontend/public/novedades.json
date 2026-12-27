@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Que sobren menos monedas en las primeras horas",
+    "texto": "Las celdas lejanas pagan menos monedas (como mucho 400, más el cofre si lo hay), para que en las primeras horas elegir en qué gastar vuelva a importar.",
+    "pr": 469,
+    "issue": 445
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Retirar el Silo de banco del catálogo desde el principio",
     "texto": "El Silo de banco ya no se puede construir; los que tengas en pie siguen doblando la capacidad de sus bancos.",
     "pr": 468,
