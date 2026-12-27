@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: las reservas llegan en minutos, no en horas",
+    "texto": "Las reservas llegan mucho antes: cualquier mejora hasta el nivel 7 se junta en minutos con una sola perforadora, y cada nave de acopio guarda bastante más.",
+    "pr": 472,
+    "issue": 449
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Que sobren menos monedas en las primeras horas",
     "texto": "Las celdas lejanas pagan menos monedas (como mucho 400, más el cofre si lo hay), para que en las primeras horas elegir en qué gastar vuelva a importar.",
     "pr": 469,
