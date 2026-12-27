@@ -24,7 +24,7 @@ export default function BuildingsPanel({
   if (blueprints.length === 0) return <p className="note">Cargando…</p>
 
   const colony = { wallet, headroom, crewsFree, goals }
-  let groups = byFamily(blueprints, colony)
+  let groups = byFamily(blueprints, colony, [pointed?.key, coached])
 
   // Por dónde se ha entrado: el catálogo cerrado, abierto o abierto sobre un solar.
   const door = collapsed ? 'closed' : target ? `${target.x},${target.y}` : 'open'
