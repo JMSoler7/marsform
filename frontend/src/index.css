@@ -1659,8 +1659,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .notice-id {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -1672,12 +1672,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .notice-role {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--ink);
+  flex: 0 0 auto;
 }
 
 .notice-stats {
@@ -1696,39 +1691,6 @@ button.alarm:hover { filter: brightness(1.2); }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-
-.notice-ladder {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.notice-ladder li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-/* El galón del nivel: la misma cifra en caja que lleva la ficha del parque. */
-.notice-level {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  padding: 2px 4px;
-  background: var(--hud-well);
-  border-radius: 4px;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--dune);
 }
 
 /* Las novedades. El mismo cartel que el del hallazgo, fijo a la ventana porque también sale sobre la
