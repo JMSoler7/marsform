@@ -35,9 +35,6 @@ SOBRA_DESDE = 5
 TRIPODE = 'raso'
 SERIE_TERCERA_PLAZA = 3
 
-# La familia de los edificios que mueven el planeta (`docs/diseno.md` §3).
-TERRAFORMACION = 'terraformacion'
-
 VECINAS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -112,19 +109,40 @@ def cobrar(colonia):
     return Opcion(COBRAR, cuantas=llenos) if llenos else None
 
 
+def _faltan_para_el_hito(colonia):
+    """Los parámetros que el próximo hito pide, aún no alcanzados, y que nada de la colonia sube, ni
+    en pie ni en obra. El próximo hito es el primero del cuerpo sin conseguir.
+    """
+    estado = colonia.estado
+    if estado is None:
+        return set()
+    conseguidos = planeta.cruzados(estado)
+    siguiente = next(
+        (u for u in planeta.reglas(estado)['umbrales'] if u not in conseguidos), None)
+    if siguiente is None:
+        return set()
+    suben = set()
+    for parcela in colonia.parcelas:
+        if parcela.blueprint:
+            suben.update(parcela.blueprint.aporte_planeta or ())
+    return {
+        key for key, minimo in siguiente['minimos'].items()
+        if getattr(estado, key) < minimo and key not in suben}
+
+
 def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
     """Lo que se puede levantar ya en algún solar, o `None`.
 
-    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. Mientras la
-    colonia no tenga ningún terraformador, ni en pie ni en obra, van delante los terraformadores
-    (`docs/diseno.md` §3). No cuenta los productores de lo que ya sobra.
+    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. Por delante de
+    todo va el terraformador que sube lo que pide el próximo hito (`docs/diseno.md` §3), mientras
+    la colonia no tenga, ni en pie ni en obra, nada que lo suba. No cuenta los productores de lo
+    que ya sobra.
     """
     solares = sorted(
         (p for p in colonia.parcelas if p.level < 1 and not construccion.en_marcha(p)),
         key=lambda p: (terrain.cell_ring(p.x, p.y), p.x, p.y))
     tiene = {p.blueprint.key for p in colonia.parcelas if p.blueprint}
-    sin_terraformar = not any(
-        p.blueprint.familia == TERRAFORMACION for p in colonia.parcelas if p.blueprint)
+    faltan = _faltan_para_el_hito(colonia)
     posibles = []
     for plano in planos:
         if _sobra(colonia, plano):
@@ -140,7 +158,7 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
                 colonos=colonia.colonos)
             if rechazo is None and _huecos(parcela, plano, colonia, tuple(ajustes.GAME_ORIGIN)):
                 posibles.append((
-                    not (sin_terraformar and plano.familia == TERRAFORMACION),
+                    faltan.isdisjoint(plano.aporte_planeta or ()),
                     plano.key in tiene, Decimal(precio.coste.get(economia.MONEY, 0)), plano.key,
                     plano, parcela))
                 break

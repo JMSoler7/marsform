@@ -106,7 +106,7 @@ function ParamRow({
 
 /**
  * El planeta: una barra por parámetro y, sobre las marcas, el próximo hito (el primero sin conseguir)
- * con un candado delante, para que no se lea como ya logrado. Al tocar la cabecera: qué abre, hasta qué etapa llega el suelo y la historia.
+ * con un candado delante, para que no se lea como ya logrado. Al tocar la cabecera: qué abre y la historia.
  *
  * Todas las cifras llegan del servidor (`serialize_planet`), que es quien sabe qué edificios están
  * sostenidos. Se ponen al día con la sincronización periódica: se mueven demasiado despacio para
@@ -133,7 +133,6 @@ export default function PlanetPanel({
   const [unfolded, setUnfolded] = useState(false)
   if (!planet) return null
   const still = isStill(planet)
-  const cap = planet.tope_de_etapa
   const next = planet.metas.find((goal) => !goal.conseguido)
   const toggle = (key) => setOpenKey(openKey === key ? null : key)
   // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
@@ -143,6 +142,10 @@ export default function PlanetPanel({
     setOpenKey(unfolded ? null : 'head')
   }
   const done = !next && planet.metas.length > 0
+  // Lo que el detalle del hito tiene que contar. Sin nada de esto ni historia, no hay caja.
+  const tellsGoal = next
+    && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterWorks(next) > 0)
+  const hasAbout = tellsGoal || done || planet.historia.length > 0
   const wallet = walletOf(player)
 
   return (
@@ -161,9 +164,9 @@ export default function PlanetPanel({
             )}
             {done && <b className="hud-planet-next is-done">✓</b>}
           </button>
-          {openKey === 'head' && (
+          {openKey === 'head' && hasAbout && (
             <div className="hud-planet-about">
-              {next && (
+              {tellsGoal && (
                 <p className="hud-planet-goal">
                   {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
                   {next.desbloquea.length > 0 && (
@@ -176,9 +179,6 @@ export default function PlanetPanel({
                 </p>
               )}
               {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
-              <p className="hud-planet-goal">
-                <span>Suelo {cap}/4</span>
-              </p>
               {planet.historia.length > 0 && (
                 <div className="hud-planet-goal">
                   <b>La historia de Marte</b>
