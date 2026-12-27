@@ -346,7 +346,7 @@
   },
   {
     "key": "almacen",
-    "name": "Almacén",
+    "name": "Silo de banco",
     "icon": "🏗️",
     "description": "Doble silo a bancos pegados",
     "kind": "support",
