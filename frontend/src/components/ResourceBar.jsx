@@ -9,7 +9,7 @@ import ResourceIcon from './ResourceIcon'
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
  * Lo que sobra de cada caudal, las cuadrillas libres y las monedas. Nada más:
- * cobrar ya no se hace desde aquí, se hace pulsando el banco. Las reservas y el planeta van aparte,
+ * cobrar no se hace desde aquí (al cobrarlo todo, aquí sale el total). Las reservas y el planeta van aparte,
  * en `SituationColumn`.
  *
  * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
@@ -38,7 +38,7 @@ import ResourceIcon from './ResourceIcon'
  * `player` llega por props y no por contexto, para que el arnés de `mapcheck` pueda montar el
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
-export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
+export default function ResourceBar({ player, spotlight = null, onSpotlight, harvested = null }) {
   // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`.
   const [picked, setPicked] = useState(null)
   const open = spotlight ?? picked
@@ -182,6 +182,12 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
         >
           <ResourceIcon resource="money" size={17} framed />
           <Figure value={money} />
+          {/* Lo que se acaba de cobrar de toda la colonia. La `key` repite la animación. */}
+          {harvested && (
+            <span key={harvested.id} className="res-gain" role="status">
+              +{formatAmount(harvested.amount)}
+            </span>
+          )}
         </button>
 
         {/*

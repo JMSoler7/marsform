@@ -82,6 +82,8 @@ export default function GamePage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [floatingTexts, setFloatingTexts] = useState([])
+  // El «+total» de cobrar toda la colonia, bajo el pozo de monedas. Ver `handleCollectAll`.
+  const [harvested, setHarvested] = useState(null)
   // The server describes the ground and the force for the selected cell; nothing here
   // predicts an outcome, because in a tower defence the placement decides it.
   const [briefing, setBriefing] = useState(null)
@@ -595,8 +597,9 @@ export default function GamePage() {
    * No pasa por `runAction` y no es pereza: `runAction` está escrito para una acción sobre **una**
    * celda —sincroniza al jugador, aplica una parcela y suelta la cifra flotando sobre ella— y esto
    * toca todos los bancos a la vez. Así que aplica la lista entera de parcelas que devuelve el
-   * servidor y hace volar una cifra por cada banco que tenía algo, que es lo que enseña de dónde
-   * ha salido el dinero. Con una sola cifra en el centro no se vería que cobrar es un reparto.
+   * servidor y enseña **una sola cifra con el total**, bajo el pozo de monedas, que es adonde va el
+   * dinero. Una por banco eran docenas de «+600» a la vez, encima de bancos y murallas, y no se
+   * podían leer ni sumar.
    *
    * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige un recolector en pie o
    * algún banco lleno.
@@ -608,9 +611,13 @@ export default function GamePage() {
       const res = await api.post('/marsform/parcels/collect-all/')
       syncPlayer(res.data.player)
       ;(res.data.parcels ?? []).forEach(applyParcel)
-      ;(res.data.collected ?? []).forEach((entry) => {
-        spawnFloatingText(entry.x, entry.y, entry.amount, entry.resource)
-      })
+      const total = (res.data.collected ?? [])
+        .reduce((sum, entry) => sum + Number(entry.amount), 0)
+      if (total >= 1) {
+        const id = nextFloatId.current++
+        setHarvested({ id, amount: total })
+        setTimeout(() => setHarvested((prev) => (prev?.id === id ? null : prev)), 1300)
+      }
     } catch (e) {
       setError(e.response?.data?.error || 'Ha ocurrido un error')
     } finally {
@@ -1222,6 +1229,7 @@ export default function GamePage() {
             player={player}
             spotlight={spotlight}
             onSpotlight={setSpotlight}
+            harvested={harvested}
           />
           {showColumn && (
             <SituationColumn

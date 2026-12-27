@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
-import { liveHarvest, livePending, liveStipend } from '../game/economy'
+import { liveHarvest, livePending, liveStipend, siloFull } from '../game/economy'
 // `liveLeft` existe en los dos relojes y significan cosas distintas: en `clock` es lo que le queda
 // a la obra de un edificio y en `operations` lo que le queda a una obra de conquista. El alias es
 // para que la barra de cada una escriba la cifra de la suya.
@@ -1037,6 +1037,15 @@ export default function MapCanvas({
       const standing = []
       // Lo que espera en toda la colonia, calculado la primera vez que un recolector lo pide.
       let colonyHarvest = null
+      // Cuántos silos llenos hay en **toda** la colonia, Núcleo incluido y se vean o no: con
+      // muchos, ninguno lleva moneda (ver `drawTags`), y eso no puede cambiar al mover la cámara.
+      const stipend = liveStipend(s.player, s.config?.market)
+      const coreFull = stipend >= Number(s.config?.market?.stipend_cap ?? 0) * 0.999
+      let fullSilos = coreFull && stipend >= 1 ? 1 : 0
+      s.parcels.forEach((p) => {
+        if (p.blueprint && !p.covered && !p.building && p.level >= 1
+          && p.owner === s.username && siloFull(p)) fullSilos += 1
+      })
       for (let x = startX; x <= endX; x++) {
         for (let y = startY; y <= endY; y++) {
           if (!s.isVisible(x, y)) continue
@@ -1044,12 +1053,11 @@ export default function MapCanvas({
             // El Núcleo lleva su moneda como un banco, porque hace lo mismo: acumula la
             // subvención y se cobra pulsándolo. `full` cuando llega al tope, que significa «estás
             // desperdiciando» y es cuando sale la moneda.
-            const waiting = liveStipend(s.player, s.config?.market)
             standing.push({
-              x, y, kind: 'core', level: 5, coins: waiting,
+              x, y, kind: 'core', level: 5, coins: stipend,
               // No sale del catálogo: lo que da son monedas.
               familia: 'dinero',
-              full: waiting >= Number(s.config?.market?.stipend_cap ?? 0) * 0.999,
+              full: coreFull,
               // El Núcleo se enciende con las monedas: la subvención también es dinero, y se cobra
               // pulsándolo igual que un banco. Dejarlo apagado con los bancos encendidos diría que
               // ahí no hay nada que cobrar.
@@ -1084,7 +1092,7 @@ export default function MapCanvas({
           let full = false
           if (own && Number(parcel.capacity) > 0) {
             coins = livePending(parcel)
-            full = coins >= Number(parcel.capacity) * 0.999
+            full = siloFull(parcel)
           }
           // El recolector lleva la cifra de **toda** la colonia, porque es lo que cobra al
           // pulsarlo. Se calcula una vez por fotograma y no una por edificio: recorre el mapa
@@ -1130,7 +1138,7 @@ export default function MapCanvas({
        * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
        * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
        */
-      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock }))
+      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock, fullSilos }))
       /*
        * Y las de las obras de conquista, que no están en esta lista: viven fuera del muro.
        *

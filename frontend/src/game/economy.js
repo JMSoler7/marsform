@@ -29,6 +29,12 @@ export function livePending(parcel) {
   return Math.min(capacity, Number(parcel.pending) + Number(parcel.rate) * since(parcel._syncedAt))
 }
 
+/** El silo está en el tope: el banco ya no produce. Sin silo, nunca. */
+export function siloFull(parcel) {
+  const capacity = Number(parcel?.capacity)
+  return capacity > 0 && livePending(parcel) >= capacity * 0.999
+}
+
 /**
  * La subvención del Núcleo.
  *

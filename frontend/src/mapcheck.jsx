@@ -282,9 +282,12 @@ const BLOCK = [
 ]
 
 // `?bancos`: arriba, tres bancos a medias; abajo, dos llenos (`FULL_BANKS`) y uno a medias. El
-// Núcleo, también lleno.
+// Núcleo, también lleno. Con `?bancos=muchos`, los seis llenos; con `?bancos=uno`, solo un banco
+// y el Núcleo a medias.
 const BANKS = [-1, 0, 1].flatMap((x) => [[x, 1, 'banco', 2, false], [x, 2, 'banco', 2, false]])
-const FULL_BANKS = params.has('bancos') ? ['-1,2', '1,2'] : []
+const FULL_BANKS = !params.has('bancos') ? []
+  : params.get('bancos') === 'muchos' ? BANKS.map(([x, y]) => `${x},${y}`)
+    : params.get('bancos') === 'uno' ? ['1,2'] : ['-1,2', '1,2']
 
 const CITY = solo ? SOLO : params.has('bancos') ? BANKS : fresh
   ? [[0, 1, 'raso', 1, false]]
@@ -592,6 +595,8 @@ const NOW = params.get('ahora') === 'nada'
     proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
   }
 if (params.get('ahora') === 'libre') NOW.proximo = null
+// Con bancos llenos, «Cobrar» delante, como lo manda el servidor.
+if (FULL_BANKS.length > 0) NOW.opciones.unshift({ tipo: 'cobrar', cuantas: FULL_BANKS.length, reservas: [] })
 
 const PLAYER = {
   username: ME,
@@ -700,7 +705,7 @@ const PLAYER = {
   consumption: { energy: '96.0', parts: '35.0', ...(!INICIO && { coolant: '10.0' }) },
   // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
   headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
-  stipend: params.has('bancos') ? '200' : '42', buildings: CITY.length,
+  stipend: params.has('bancos') && params.get('bancos') !== 'uno' ? '200' : '42', buildings: CITY.length,
   fronts: 3,
   /*
    * Una obra abierta en (2,1): suelo libre pegado a la ciudad y lejos de las torres, que es donde
@@ -1116,6 +1121,8 @@ function Harness() {
     }))
   }, [])
   const [texts, setTexts] = React.useState([])
+  // El «+total» de «Cobrar», como en `GamePage`; aquí no se quita, para que la captura lo pille.
+  const [harvested, setHarvested] = React.useState(null)
 
   // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
   // sprites y las letras cargados, la propuesta montada si se pide, y dos fotogramas de margen.
@@ -1221,6 +1228,7 @@ function Harness() {
   }
 
   const goNow = (option) => {
+    if (option.tipo === 'cobrar') setHarvested({ id: 1, amount: 14000 })
     if (option.x != null) setSelected({ x: option.x, y: option.y })
     if (option.tipo === 'construir') setDockOpen(true)
   }
@@ -1332,6 +1340,7 @@ function Harness() {
             player={shown}
             spotlight={spot}
             onSpotlight={setSpot}
+            harvested={harvested}
           />
           {showColumn && (
             <SituationColumn
