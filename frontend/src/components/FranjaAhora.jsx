@@ -64,9 +64,12 @@ function runningText(one) {
  * enseña la hoja plegada: una fila con lo que está en marcha (solo si hay algo, o «Nada pendiente»)
  * y otra con los botones. El almacén lleno no es botón allí: lo marca el asa de la hoja.
  *
+ * Con `folded` (móvil, plegada) es una sola línea: lo primero que se puede hacer —o, sin nada, lo que
+ * está en marcha— y `more(n)`, el botón que la despliega, con cuántas cosas más hay.
+ *
  * Recibe `player` por props para que `mapcheck` la monte sin servidor.
  */
-export default function FranjaAhora({ player, onGo, column = false }) {
+export default function FranjaAhora({ player, onGo, column = false, folded = false, more }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
   const listed = column ? [...all] : all.filter((option) => option.tipo !== 'almacen')
@@ -146,6 +149,18 @@ export default function FranjaAhora({ player, onGo, column = false }) {
   const empty = !!now && all.length === 0 && !running && (
     <span className="franja-empty">Nada pendiente</span>
   )
+
+  if (folded) {
+    const ready = options.findIndex((option) => option.wait == null)
+    const main = buttons[ready] ?? clocks[0] ?? buttons[0] ?? empty
+    const rest = Math.max(0, buttons.length + clocks.length - 1)
+    return (
+      <nav className="hoja-ahora is-fold" aria-label="Qué puedes hacer ahora">
+        {main}
+        {more(rest)}
+      </nav>
+    )
+  }
 
   return (
     <nav className={column ? 'ahora' : 'hoja-ahora'} aria-label="Qué puedes hacer ahora">

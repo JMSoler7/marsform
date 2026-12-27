@@ -7,8 +7,14 @@ import { glyphPath } from '../components/Glyph'
 import { FAMILIES } from '../game/families'
 import { P } from './palette'
 
+/** Con el dedo el mapa parte más alejado (ver `MapCanvas.baseZoom`). */
+const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
 /** Desde qué tamaño de celda se enseña el icono. Más lejos, solo el color. */
-const ICON_FROM = 90
+const ICON_FROM = COARSE ? 64 : 90
+
+/** El radio mínimo de la chapa, en píxeles: con el dedo no baja de lo que se distingue. */
+const MIN_RADIUS = COARSE ? 8 : 0
 
 /**
  * El filo: un aro en el suelo, **debajo del edificio**. Asoma siempre por fuera del zócalo del
@@ -36,7 +42,7 @@ export function familyTag(ctx, cx, cy, tile, familia) {
   const family = FAMILIES[familia]
   const glyph = family && glyphPath(family.glyph)
   if (!glyph || tile < ICON_FROM) return
-  const r = tile * 0.1
+  const r = Math.max(MIN_RADIUS, tile * 0.1)
   const size = r * 1.4
 
   ctx.save()

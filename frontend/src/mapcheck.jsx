@@ -26,7 +26,7 @@
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
- *   ?situacion  la hoja de situación subida en estrecho (mejor con `?dock=closed&sel=no`)
+ *   ?situacion  «Ahora» desplegada en el móvil, que sin esto sale plegada (con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida) y el del explorador
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
@@ -66,6 +66,7 @@ import MachineNotice from './components/MachineNotice'
 import CrewNotice from './components/CrewNotice'
 import { newMachines } from './game/arrivals'
 import { useApaisado, useNarrow } from './hooks/useNarrow'
+import { useAhora } from './hooks/useAhora'
 import Pista from './components/Pista'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
@@ -1170,7 +1171,7 @@ function Harness() {
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
   const narrow = useNarrow()
   const apaisado = useApaisado()
-  const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
+  const [situationOpen, setSituationOpen, chooseSituation] = useAhora(params.has('situacion'))
   // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
   // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
@@ -1297,7 +1298,8 @@ function Harness() {
     point(key)
     setSection(SECTIONS.BUILD)
     setDockOpen(true)
-    if (narrow || apaisado) { setSituationOpen(false); if (popup) setSelected(null) }
+    if (narrow) setSituationOpen(false)
+    if ((narrow || apaisado) && popup) setSelected(null)
   }
 
   const goNow = (option) => {
@@ -1420,8 +1422,9 @@ function Harness() {
             <SituationColumn
               player={shown}
               narrow={narrow}
+              apaisado={apaisado}
               open={situationOpen}
-              onToggle={setSituationOpen}
+              onToggle={chooseSituation}
               onShowSources={showSources}
               onGo={goNow}
             />

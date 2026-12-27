@@ -41,7 +41,7 @@ const PAGINAS = [
   { nombre: 'bancos-uno', url: 'mapcheck.html?still&bancos=uno&dock=closed&sel=no', lista: marcada },
   // Con cuatro o más, ninguno lleva moneda; y al pulsar «Cobrar», un solo total.
   { nombre: 'bancos-muchos', url: 'mapcheck.html?still&bancos=muchos&ahora&dock=closed&sel=no', lista: marcada },
-  { nombre: 'bancos-cobrado', url: 'mapcheck.html?still&bancos=muchos&ahora&comida&dock=closed&sel=no', lista: marcada, pulsa: '.franja-item:has-text("Cobrar")' },
+  { nombre: 'bancos-cobrado', url: 'mapcheck.html?still&bancos=muchos&ahora&comida&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.franja-item:has-text("Cobrar")' },
   // La niebla: una celda que se puede reconocer, una reconociéndose y una ya reconocida.
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
   { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
@@ -50,7 +50,8 @@ const PAGINAS = [
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
-  // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta.
+  // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta. En el móvil sale plegada
+  // (desplegada: `principal`).
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
   // «Conquistar» con 0, 1 (`ahora`) y 2 máquinas ocupadas: no cambia de sitio.
   { nombre: 'ahora-libre', url: 'mapcheck.html?still&ahora=libre&dock=closed&sel=no', lista: marcada },
@@ -101,10 +102,10 @@ const PAGINAS = [
   { nombre: 'frentes-abrir', url: 'mapcheck.html?still&frentes=abrir&dock=closed&sel=2,3', lista: marcada },
   { nombre: 'frentes-taller', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada },
   { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
-  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
+  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
   // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
   { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
-  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe' },
+  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe' },
   { nombre: 'frentes-llegada', url: 'mapcheck.html?still&frentes&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
@@ -124,6 +125,7 @@ const PAGINAS = [
 const TAMANOS = [
   { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
   { nombre: 'movil', opciones: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  { nombre: 'movil-grande', opciones: { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } },
   // El móvil en horizontal, que es como se abre la app instalada.
   { nombre: 'apaisado', opciones: { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true } },
   { nombre: 'apaisado-bajo', opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } },
