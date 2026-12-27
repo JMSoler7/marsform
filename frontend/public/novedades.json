@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "«Ahora»: «Conquistar» no se cae nunca, y «Construir» y «Subir» comparten un hueco",
+    "texto": "En «Ahora», «Conquistar» aparece siempre el primero cuando hay una celda a tu alcance, y «Construir» y «Subir de nivel» se turnan en un mismo botón.",
+    "pr": 422,
+    "issue": 415
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Un solo reloj por obra: fuera las cifras del mapa, y los minutos con segundos",
     "texto": "Los tiempos de entre uno y diez minutos se ven ahora con segundos, y la barra de las obras en el mapa ya no lleva cifras.",
     "pr": 421,
