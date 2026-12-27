@@ -142,9 +142,9 @@ def cache_cell(seed, band, index=0):
     mismo, que es lo que le permite dibujar el hallazgo en la celda exacta en la que el servidor lo
     va a dar.
 
-    `index` entró cuando una banda dejó de guardar una sola cosa: hay tres grúas y tres vigías
+    `index` entró cuando una banda dejó de guardar una sola cosa: hay cuatro grúas y tres vigías
     repartidas, y cada copia necesita su propio sorteo. Va **mezclado en el hash y no sumado al
-    paso**, para que las tres no salgan en fila en el mismo anillo.
+    paso**, para que las copias no salgan en fila en el mismo anillo.
 
     Esto **no** garantiza que dos hallazgos no caigan en la misma celda; de eso se encarga
     `cache_map`, que es lo único que hay que llamar desde fuera.
@@ -195,7 +195,7 @@ def cache_map(seed):
 
     ### Y las bandas ya pueden solaparse
 
-    Eso es lo que permitió poner el recolector *al lado* del segundo chasis en vez de en el primer
+    Eso es lo que permite poner una grúa *al lado* del segundo chasis en vez de en el primer
     hueco libre de anillos que quedara. Las bandas describen la progresión que se quiere; que dos
     quieran los mismos anillos ya no es un conflicto.
 

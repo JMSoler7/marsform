@@ -130,6 +130,7 @@ const CONFIG = {
   caches: {
     bands: [
       { from: 3, to: 5, key: 'cryo', count: 1 },
+      { from: 4, to: 6, key: 'grua', count: 1 },
       { from: 2, to: 6, key: 'grua', count: 2 },
       { from: 5, to: 7, key: 'mortero', count: 1 },
       { from: 7, to: 9, key: 'zumbador', count: 1 },
@@ -931,7 +932,7 @@ if (FRENTES) {
 }
 
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los
-// talleres (se encuentran), ni los edificios enterrados —grúa, vigía, recolector—, ni los que
+// talleres (se encuentran), ni los edificios enterrados —grúa, vigía—, ni los que
 // están retirados (`support.RETIRED`), ni las fábricas de un tramo que esta colonia
 // todavía no ha desenterrado. El menú contesta «¿qué puedo levantar ahora?» y nada más.
 const BLUEPRINTS = [

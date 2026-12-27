@@ -268,18 +268,16 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # veces más celdas que el 3. La prueba `test_no_band_is_out_of_reach` lo comprueba en celdas y no en
 # anillos, que es lo que de verdad se busca.
 #
-# * **Grúa, tres.** Cada una es una cuadrilla, o sea el reloj de la colonia — con las tres se pasa
-#   de una obra a la vez a cuatro. Por eso no están juntas: una cerca (anillos 2-9, dos de ellas) y
-#   una lejos (13-17). Así el ritmo se afloja por escalones y no de golpe, y el escalón se paga
-#   siempre con la misma moneda: un asedio en una celda concreta. Se dejaron de poder construir el
-#   día que se pudieron encontrar — comprar cuadrillas con dinero era comprar el ritmo del juego.
+# * **Grúa, cuatro.** Cada una es una cuadrilla, o sea el reloj de la colonia: cada grúa es una
+#   obra más a la vez. Por eso no están juntas: tres cerca (una en los anillos 4-6 y dos en los
+#   2-6) y una lejos (13-17). Así el ritmo se afloja por escalones y no de golpe, y el escalón se
+#   paga siempre con la misma moneda: una obra en una celda concreta. Se dejaron de poder construir
+#   el día que se pudieron encontrar — comprar cuadrillas con dinero era comprar el ritmo del juego.
+#   La de 4-6 está donde estaba el Recolector (#470), y **en el mismo sitio de la lista**: el orden
+#   decide quién se aparta cuando dos caen en la misma celda.
 # * **Vigía, tres.** Una sonda más cada una; no pelea, así que no mueve la frontera: lo que da es mapa. Y
 #   el mapa solo vale mientras haya mapa por ver, de ahí que la última esté en el 16-19 y no más
 #   lejos. Que sean tres y colocadas por el sorteo hace además que **mudarlas** signifique algo.
-# * **Recolector, uno.** «Al nivel del segundo autómata», así que 4-6, solapando con el cryo. Es
-#   comodidad pura — cobrar todos los bancos de una vez — y por eso tiene que ser un premio y no
-#   un edificio de catálogo: el juego enseña primero que cobrar es ir al banco, y luego te deja
-#   comprar la excepción con un asedio.
 #
 # ── La escalera se ha acortado, y por qué ────────────────────────────────────
 #
@@ -304,6 +302,7 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # mitad de campo para encontrarlo.
 GAME_CACHE_BANDS = (
     (3, 5, 'cryo', 1),
+    (4, 6, 'grua', 1),
     (2, 6, 'grua', 2),
     (5, 7, 'mortero', 1),
     (7, 9, 'zumbador', 1),

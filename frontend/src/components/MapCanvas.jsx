@@ -833,8 +833,8 @@ export default function MapCanvas({
      *
      * - Un **chasis** se aprende, y hay uno de cada, así que en cuanto está en el parque su máquina
      *   ya no indica nada y se deja de dibujar.
-     * - Un **edificio** —grúa, vigía, recolector— no se aprende: se gana el que está plantado ahí.
-     *   Hay tres grúas repartidas, y tener una no dice nada de las otras dos, así que se dibujan
+     * - Un **edificio** —grúa, vigía— no se aprende: se gana el que está plantado ahí.
+     *   Hay cuatro grúas repartidas, y tener una no dice nada de las otras tres, así que se dibujan
      *   hasta que la celda es tuya. De eso ya se encarga el filtro de propiedad de arriba.
      */
     const known = new Set(s.player?.unlocked ?? [])
