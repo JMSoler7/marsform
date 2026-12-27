@@ -944,6 +944,8 @@ const PLAYER = {
 
 if (FRENTES) {
   PLAYER.operations = FRONT_CELLS.map(frontWork)
+  // «Ahora» cuenta la obra que antes acaba, con su mismo tiempo.
+  if (NOW.proximo && FRONT_CELLS.length > 0) NOW.proximo.segundos = PLAYER.operations[0].eta
   PLAYER.soldiers = [{
     ...parcels.get('0,1').soldier, x: 0, y: 1,
     type: { key: 'raso', name: 'Trípode', icon: '', ladder: CHASSIS_LADDERS.raso },

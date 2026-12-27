@@ -5,7 +5,9 @@ import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
 import { liveHarvest, livePending, liveStipend, siloFull } from '../game/economy'
-import { livePhase, liveShare } from '../game/operations'
+// `liveLeft` existe en los dos relojes: en `clock` es lo que le queda a la obra de un edificio y en
+// `operations` lo que le queda a una obra de conquista.
+import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import { bugsResponded, cellLocked, lockMarks } from '../game/locks'
 import { HARVESTER } from '../game/selection'
@@ -36,7 +38,7 @@ import {
 import { drawChest } from '../render/chest'
 import { drawYacimiento } from '../render/yacimiento'
 import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
-import { liveProgress } from '../game/clock'
+import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useNarrow } from '../hooks/useNarrow'
 import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
@@ -915,6 +917,8 @@ export default function MapCanvas({
         y: operation.y,
         machines: operation.machines ?? [],
         share: liveShare(operation),
+        // El mismo reloj que la ficha. `null` si con esta brigada no avanza.
+        seconds: operationLeft(operation),
         phase: phase?.key ?? null,
         // **Un sí o un no, no la lista.** `blocked` viaja como lista de roles que faltan, y una
         // lista vacía es `true` en JavaScript: la obra se dibujaba parada siempre —arco rojo, sin
@@ -1075,8 +1079,8 @@ export default function MapCanvas({
               x, y, kind: parcel.blueprint, level: parcel.building.to,
               familia: parcel.familia,
               span: parcel.footprint ?? 1,
-              // El avance, extrapolado en el cliente. Ver `game/clock.liveProgress`.
-              works: true, done: liveProgress(parcel),
+              // El avance y lo que queda, extrapolados en el cliente. Ver `game/clock`.
+              works: true, done: liveProgress(parcel), seconds: liveLeft(parcel),
             })
             continue
           }
@@ -1154,14 +1158,20 @@ export default function MapCanvas({
             (best, other) => (other.y < best.y || (other.y === best.y && other.x < best.x)
               ? other : best), group[0])
           const share = group.reduce((sum, other) => sum + other.share, 0) / group.length
+          // El reloj del área es el de la celda que más le queda: el barrido acaba cuando acaba
+          // la última. Las ya hechas, que esperan a la ciudad, no cuentan.
+          const pending = group.filter((other) => !other.waiting).map((other) => other.seconds)
+          const left = pending.length && pending.every((seconds) => seconds != null)
+            ? Math.max(...pending) : null
           drawTags(ctx, {
-            x: corner.x, y: corner.y, tile, works: true, done: share,
+            x: corner.x, y: corner.y, tile, works: true, done: share, seconds: left,
             blocked: group.every((other) => other.blocked || other.machines.length === 0),
           })
           return
         }
         drawTags(ctx, {
           x: site.x, y: site.y, tile, works: true, done: site.share,
+          seconds: site.waiting ? null : site.seconds,
           blocked: site.blocked || site.machines.length === 0,
         })
       })
@@ -1330,7 +1340,7 @@ export default function MapCanvas({
       const { left, total } = scoutAt(s.player, trip.x, trip.y)
       drawScouting(ctx, trip.x, trip.y, tile, clock)
       drawTags(ctx, {
-        x: trip.x, y: trip.y, tile, works: true,
+        x: trip.x, y: trip.y, tile, works: true, seconds: left,
         done: total > 0 ? 1 - left / total : 0,
       })
     })

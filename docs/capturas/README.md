@@ -12,3 +12,8 @@ pestaña más larga, «Máquinas». Se sacan con `npm --prefix frontend run capt
 en 1280×800 y 390×844. `brigada` es la pantalla principal con dos obras y un Trípode libre;
 `brigada-abrir`, la ficha antes de abrir; `brigada-mover`, la tira desplegada sin ninguno libre. Se
 sacan con `npm --prefix frontend run capturas` (las páginas `frentes*`).
+
+`obra-reloj-antes-*.png` y `obra-reloj-despues-*.png`: la chapa de obra del mapa sin y con el tiempo
+que falta (#427), en 1280×800 y 390×844. En escritorio, con la ficha abierta, para comparar chapa,
+«Ahora» y ficha; en móvil, la pantalla principal (`mapcheck.html?frentes&ahora`). En las de antes,
+«Ahora» va diez segundos por delante de la obra: era un dato suelto de la página de prueba.
