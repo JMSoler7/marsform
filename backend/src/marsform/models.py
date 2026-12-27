@@ -523,12 +523,17 @@ class Player(models.Model):
             return []
         desde = self.last_tick_at
         cambiadas = []
+        suyas_de = {}
+        for cuerpo in cuerpos:
+            with self.en(cuerpo):
+                suyas_de[cuerpo] = (
+                    parcels if parcels is not None and cuerpo == mirado else self.active_parcels())
+        # La subvención es de la partida: basta un recolector en cualquier planeta.
+        nucleo_solo = any(support.harvests(suyas) for suyas in suyas_de.values())
         # Planeta a planeta: la adyacencia y las celdas verdes son de cada mapa.
         for indice, cuerpo in enumerate(cuerpos):
             with self.en(cuerpo):
-                suyas = parcels
-                if suyas is None or cuerpo != mirado:
-                    suyas = self.active_parcels()
+                suyas = suyas_de[cuerpo]
                 # De noche, los bancos sin energía no suman.
                 trabajado = None
                 ciclo = Planeta.de(self).ciclo()
@@ -545,11 +550,39 @@ class Player(models.Model):
                 stipend_cap=settings.GAME_STIPEND_CAP,
                 verdes=verdes.get(cuerpo, frozenset()),
                 trabajado=trabajado,
+                nucleo_solo=nucleo_solo,
             )
             cambiadas.extend(touched)
             for parcel in silenced:
                 parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
         return cambiadas
+
+    def ingreso_monedas(self, now, parcels):
+        """Las monedas por segundo que entran solas en la cartera: los bancos con energía de los
+        planetas con recolector y, si hay alguno, la subvención. `parcels` son las terminadas del
+        planeta que se mira."""
+        total = ZERO
+        alguno = False
+        for cuerpo in self.cuerpos():
+            with self.en(cuerpo):
+                suyas = parcels if cuerpo == self.mirando else self.active_parcels()
+                if not support.harvests(suyas):
+                    continue
+                alguno = True
+                verdes = self.verdes()
+                trabajado = {}
+                ciclo = Planeta.de(self).ciclo()
+                if ciclo is not None:
+                    # Lo que trabaja cada uno en el segundo que viene: 0 o 1.
+                    trabajado = segundos_en_marcha(
+                        suyas, now, now + timedelta(seconds=1),
+                        origin_power=settings.GAME_ORIGIN_POWER,
+                        origin_parts=settings.GAME_ORIGIN_PARTS, verdes=verdes, ciclo=ciclo)
+                total += sum((
+                    p.blueprint.rate_at(p.level) * terraformacion.rendimiento(p, verdes)
+                    * trabajado.get((p.x, p.y), 1)
+                    for p in suyas if p.blueprint.produces == Resource.MONEY), ZERO)
+        return total + settings.GAME_STIPEND_RATE if alguno else ZERO
 
 
 def _parametro():

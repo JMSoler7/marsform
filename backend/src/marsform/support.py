@@ -179,21 +179,10 @@ GARAGE_LEVELS = 5
 
 # ── el recolector ────────────────────────────────────────────────────────────
 #
-# Cobra **todos los bancos de golpe**, pulsándolo.
+# **Cobra solo** (decisiones #358 y #412): con él en pie, lo que producen los bancos y la
+# subvención del Núcleo pasa a la cartera sin tope de silo (ver `motor.economia.advance`).
 #
-# Y eso deshace a propósito una regla del juego. Cuando se quitó el botón de «Recolectar todo» el
-# motivo era bueno y sigue siendo bueno: con un botón global, dónde estuvieran los bancos daba
-# exactamente igual, y la distribución de la colonia no tenía ni una consecuencia. Cobrar es ir al
-# banco, y por eso cada banco lleva su contador encima.
-#
-# La excepción no es un cambio de opinión: es que la comodidad **se gana**. El juego enseña la regla
-# durante las primeras horas —los viajes de cámara, los bancos juntos cerca del Núcleo— y luego, en
-# el anillo cinco, hay una celda con un recolector medio enterrado. Cambiar la regla por un asedio
-# concreto es una recompensa; tenerla desde el minuto uno era un descuido.
-#
-# No tiene número que calibrar, y ésa es la razón de que pueda estar tan cerca del principio: no
-# mueve la frontera, no afloja el caudal y no toca el reloj de la obra. Lo único que quita son
-# clics.
+# Sin él, cobrar es ir al banco: la comodidad **se gana**, en el anillo cinco.
 def harvests(parcels):
     """Si la colonia tiene un recolector en pie."""
     return bool(_standing(parcels, HARVESTER))

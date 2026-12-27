@@ -30,8 +30,9 @@ from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player,
-    Resource, Soldier, SoldierType,
+    Resource, Soldier, SoldierType, Visita,
 )
+from .motor import economia
 
 # Los edificios que hacen que una colonia se sostenga sola: tomar el terreno para ellos es lo
 # que el ejército de la apertura tiene que poder hacer. Eran cuatro cuando el agua y la comida
@@ -4962,24 +4963,73 @@ class HarvesterTests(ColonyTests):
         self.player.refresh_from_db()
         self.assertGreaterEqual(self.player.money, before + lleno_antes + Decimal('120'))
 
-    def test_with_one_standing_it_empties_every_bank(self):
-        first = self.bank_with_coins('300')
-        second = self.bank_with_coins('120')
-        harvester = self.grant_parcel()
-        harvester.blueprint = BuildingBlueprint.objects.get(key='recolector')
-        harvester.level = 1
-        harvester.save()
+    def test_con_recolector_lo_de_una_ausencia_larga_entra_entero_en_la_cartera(self):
+        bank = self.bank_with_coins('300')
+        self.grant_building('recolector')
+        semana = 7 * 86400
+        # Más de lo que caben el silo y la subvención.
+        produced = bank.blueprint.rate_at(1) * semana
+        stipend = settings.GAME_STIPEND_RATE * semana
+        self.assertGreater(produced, bank.silo_capacity(self.player.active_parcels()))
+        self.assertGreater(stipend, settings.GAME_STIPEND_CAP)
         before = self.player.money
+        self.wait(semana)
 
-        answer = self.post('parcels/collect-all/')
+        answer = self.client.get('/api/marsform/player/').json()
 
-        self.assertNotIn('error', answer)
-        first.refresh_from_db()
-        second.refresh_from_db()
-        self.assertEqual(first.stored, Decimal('0'))
-        self.assertEqual(second.stored, Decimal('0'))
         self.player.refresh_from_db()
-        self.assertGreaterEqual(self.player.money, before + Decimal('420'))
+        bank.refresh_from_db()
+        self.assertEqual(bank.stored, Decimal('0'))
+        self.assertEqual(self.player.stipend, Decimal('0'))
+        # Con margen para lo que tarda la propia prueba.
+        self.assertAlmostEqual(
+            float(self.player.money - before), float(300 + produced + stipend), delta=5)
+        self.assertTrue(answer['subvencion_sola'])
+        self.assertAlmostEqual(
+            float(answer['ingreso_monedas']),
+            float(bank.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE), places=4)
+
+    def test_sin_recolector_el_silo_y_la_subvencion_se_quedan_en_su_tope(self):
+        bank = self.bank_with_coins('0')
+        before = self.player.money
+        self.wait(7 * 86400)
+
+        answer = self.client.get('/api/marsform/player/').json()
+
+        self.player.refresh_from_db()
+        bank.refresh_from_db()
+        self.assertEqual(bank.stored, bank.silo_capacity(self.player.active_parcels()))
+        self.assertEqual(self.player.stipend, settings.GAME_STIPEND_CAP)
+        self.assertEqual(self.player.money, before)
+        self.assertFalse(answer['subvencion_sola'])
+        self.assertEqual(Decimal(answer['ingreso_monedas']), 0)
+
+    def test_con_recolector_un_banco_sin_energia_no_produce(self):
+        bank = self.bank_with_coins('300')
+        harvester = self.grant_building('recolector')
+        self.player.refresh_from_db()
+        before = self.player.money
+        ahora = self.player.last_tick_at + timedelta(hours=1)
+
+        economia.advance(
+            self.player, [bank, harvester], ahora, stipend_rate=Decimal('0'),
+            stipend_cap=settings.GAME_STIPEND_CAP, trabajado={(bank.x, bank.y): Decimal('0')})
+
+        # Solo pasa lo que ya tenía guardado.
+        self.assertEqual(self.player.money, before + Decimal('300'))
+        self.assertEqual(bank.stored, Decimal('0'))
+
+    def test_el_cobro_solo_no_abre_el_parte(self):
+        self.bank_with_coins('0')
+        self.grant_building('recolector')
+        self.client.get('/api/marsform/parte/')
+        Visita.objects.filter(partida=self.player).update(
+            tomada_en=timezone.now() - timedelta(days=1))
+        self.wait(86400)
+
+        answer = self.client.get('/api/marsform/parte/').json()
+
+        self.assertIsNone(answer['parte'])
 
     def test_a_bank_can_still_be_collected_one_by_one(self):
         """La regla de siempre sigue siendo la regla: el recolector es la excepción, no el camino."""

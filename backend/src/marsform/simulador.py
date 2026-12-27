@@ -114,7 +114,8 @@ tiene tramo.
   mandan a un frente que ya está en marcha.
 
 Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es aquí pasar el saldo a
-la cartera. El jugador conectado cobra a cada paso del reloj.
+la cartera. El jugador conectado cobra a cada paso del reloj. Con un recolector en pie, el ausente
+también: lo hace `economia.advance`, sin tope.
 """
 
 from collections import Counter
@@ -1149,6 +1150,10 @@ class Partida:
     def _caja_ausente(self, segundos, verdes):
         """Nadie cobra: cada silo y la subvención se llenan hasta su tope, y el resto se pierde."""
         bancos = self._bancos()
+        recolectores = [p for p in self.activas() if p.blueprint.key == support.HARVESTER]
+        if recolectores:
+            self._producir(bancos + recolectores, verdes)
+            return
         # Lo único que cambia lo que cabe en un silo es tener un almacén al lado.
         almacenes = [p for p in self.activas() if p.blueprint.key == support.STORE]
         for banco in bancos:

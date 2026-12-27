@@ -180,6 +180,9 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
             # En los demás son cero y viajan igual, para que el panel no tenga que cambiar de
             # forma según lo que haya en la parcela.
             'pending': str(parcel.stored),
+            # Con un recolector en pie, el banco no guarda nada: ni silo que enseñar ni que cobrar.
+            'cobra_solo': (blueprint.produces == Resource.MONEY
+                           and support.harvests(colony or ())),
             'capacity': str(parcel.silo_capacity(colony or ())),
             'rate': str(blueprint.rate_at(parcel.level) * rinde),
             'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level)),
@@ -712,6 +715,10 @@ def serialize_player(player, parcels=None, soldiers=None):
         # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
         'stipend': str(player.stipend),
+        # Con un recolector: la subvención no se cobra a mano y el saldo sube solo, a este ritmo por
+        # segundo (ver `Player.ingreso_monedas`).
+        'subvencion_sola': support.harvests(everywhere),
+        'ingreso_monedas': str(player.ingreso_monedas(timezone.now(), parcels)),
         # Producción y consumo **por hora**, que es la unidad en la que el jugador piensa: por
         # segundo son décimas que no dicen nada. La resta también viaja hecha, porque es la cifra
         # que decide si se puede construir y no tiene por qué calcularla el cliente.

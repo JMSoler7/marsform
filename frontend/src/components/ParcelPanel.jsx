@@ -13,7 +13,7 @@ import ReserveFix from './ReserveFix'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
 import { FAMILIES } from '../game/families'
-import { liveHarvest, liveStipend, liveMoney, livePending } from '../game/economy'
+import { liveStipend, liveMoney, livePending } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
 } from '../game/resources'
@@ -31,7 +31,7 @@ export default function ParcelPanel({
   // Las escaleras de niveles, por la tabla del edificio elegido. Van aparte del catálogo
   // porque el catálogo esconde los talleres. Ver `LevelTable` y `views.list_ladders`.
   ladders,
-  onUpgrade, onCollect, onCollectAll, onClaim, onShowBuildings, onCancel, onRush,
+  onUpgrade, onCollect, onClaim, onShowBuildings, onCancel, onRush,
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
@@ -160,7 +160,7 @@ export default function ParcelPanel({
         <BuildingPanel
           key={`${parcel.x},${parcel.y}`}
           parcel={parcel} player={player} balances={balances} config={config}
-          busy={busy} onCollect={onCollect} onCollectAll={onCollectAll} onUpgrade={onUpgrade}
+          busy={busy} onCollect={onCollect} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
           onShowSources={onShowSources}
@@ -300,7 +300,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 }
 
 function BuildingPanel({
-  parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
+  parcel, player, colony, market, balances, busy, onCollect, onUpgrade, config,
   onAttach, ladder, onSendExpedition, onShowSources, blueprints,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
@@ -314,7 +314,7 @@ function BuildingPanel({
   const capacity = Number(parcel.capacity)
   // Solo un banco acumula. Los demás producen un caudal que se consume en el momento, así que su
   // panel no tiene silo que enseñar ni nada que recolectar.
-  const banks = !isPost && capacity > 0
+  const banks = !isPost && capacity > 0 && !parcel.cobra_solo
   // Si la celda es verde, y cuánto más rinde en ella lo que se produce. Las dos cosas del servidor.
   const green = player?.etapas?.[cellKey(parcel.x, parcel.y)] === GREEN_STAGE
   const bonus = Number(player?.planeta?.rendimiento_en_verde ?? 1) - 1
@@ -342,12 +342,6 @@ function BuildingPanel({
     crewWait !== null && `Cuadrilla libre en ${formatLeft(crewWait)}`,
     missing && `Te faltan: ${missing}`,
   ].filter(Boolean).join('. ')
-  // Lo que hay esperando en toda la colonia, para el recolector. Con `liveHarvest`, que es el
-  // ayudante que usaba el botón de «Recolectar todo» del HUD y que se quedó sin llamar cuando ese
-  // botón se fue: cuenta los silos **y** la subvención, y extrapola desde la última sincronización
-  // igual que hace cada banco con su propio contador. Si el botón dijera una cifra y los bancos
-  // otra, la que estaría mal sería la del botón.
-  const waiting = liveHarvest(colony ?? new Map(), player, market)
   /*
    * **De qué taller es esta cochera**, y a qué otros podría pasar.
    *
@@ -476,23 +470,6 @@ function BuildingPanel({
         <button type="button" className="btn btn-block btn-go" disabled={busy} onClick={onCollect}>
           <Glyph name="harvest" size={13} />
           Cobrar +{formatAmount(pending)}
-        </button>
-      )}
-
-      {/*
-        El recolector cobra todos los bancos de la colonia de una vez. Pulsarlo en el mapa ya cobra
-        (ver `harvestsOnClick`); aquí se lee la cifra exacta antes de decidir.
-      */}
-      {parcel.blueprint === 'recolector' && waiting >= 1 && (
-        <button
-          type="button"
-          className="btn btn-block btn-go"
-          disabled={busy}
-          onClick={onCollectAll}
-          title="Cobra de golpe todos los bancos de la colonia"
-        >
-          <Glyph name="harvest" size={13} />
-          Cobrar todo +{formatAmount(waiting)}
         </button>
       )}
 
@@ -804,10 +781,15 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
       {open && (
         <p className="note">
           Nadie puede conquistarlo. Da {formatAmount(perHour(market?.stipend_rate))} monedas a la
-          hora, hasta {formatAmount(cap)}.
+          hora{player?.subvencion_sola ? '' : `, hasta ${formatAmount(cap)}`}.
         </p>
       )}
 
+      {player?.subvencion_sola ? (
+        <Stat icon="stipend" label="Subvención" color={money.color}>
+          +{formatAmount(perHour(market?.stipend_rate))}/h
+        </Stat>
+      ) : (
       <div className="card" style={{ marginTop: 10 }}>
         <div className="track">
           <div
@@ -828,6 +810,7 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
           Cobrar {stipend >= 1 ? `(+${formatAmount(stipend)})` : ''}
         </button>
       </div>
+      )}
 
       {/*
         Aquí estaba el mercado de comida: vendía existencias a un precio malo, y era la única forma

@@ -107,8 +107,10 @@ def _sobra(colonia, plano):
 
 def cobrar(colonia):
     """Los silos llenos (bancos y subvención del Núcleo), o `None`. No señala celda: se cobran todos
-    a la vez.
+    a la vez. Con un recolector en pie no hay nada que cobrar.
     """
+    if support.harvests(colonia.activas):
+        return None
     llenos = sum(economia.banco_lleno(p, colonia.activas) for p in colonia.activas)
     llenos += colonia.subvencion_llena
     return Opcion(COBRAR, cuantas=llenos) if llenos else None

@@ -313,9 +313,7 @@ const CITY = solo ? SOLO : params.has('bancos') ? BANKS : fresh
     [1, 1, 'refrigerante', 4, false],
     [-1, 1, 'hidraulica', 1, true],
     [0, 2, 'banco', 2, false],
-    // El recolector, al lado del banco: es donde se comprueba su señal. Cobra toda la colonia al
-    // pulsarlo, así que lleva aro, flechas entrando y la chapa con el total — y el total sale de
-    // los bancos de esta lista más la subvención del jugador. Ver `harvestSignal`.
+    // El recolector, al lado del banco.
     [-2, 2, 'recolector', 1, false],
     // Dos cocheras pegadas al taller del Trípode de (0,1): es donde se mira la **rampa** que las
     // une a él, que es la única forma de ver a qué taller le da plaza cada cochera. Ver

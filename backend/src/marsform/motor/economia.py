@@ -1,7 +1,8 @@
 """La economía de la colonia: caudal, margen, estipendio, munición, cargas y silos.
 
 **Dos clases de recurso, y solo una se guarda** (ver `models.Resource`). El dinero son existencias:
-se acumula en el silo de un banco y se cobra a mano. Los demás son caudal: se producen y se
+se acumula en el silo de un banco y se cobra a mano (con un recolector en pie, pasa solo a la
+cartera: ver `support.harvests`). Los demás son caudal: se producen y se
 consumen a la vez, y lo único que importa es si la producción cubre el consumo.
 
 ### Qué tienen que tener los objetos
@@ -210,8 +211,13 @@ def elapsed_seconds(colony, now):
 
 
 def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset(),
-            trabajado=None):
+            trabajado=None, nucleo_solo=None):
     """Poner la colonia al día: los bancos llenan su silo y la subvención acumula.
+
+    Con un recolector entre las `parcels` no hay silo: lo que hubiera guardado y lo producido van a
+    `colony.money`, sin tope. `nucleo_solo` dice si la subvención hace lo mismo; sin él, lo deciden
+    estas parcelas (quien tenga varios planetas lo mira en todos, que la subvención es de la
+    partida).
 
     El consumo y la producción de caudal se cancelan en el momento, así que no hay nada que cobrar:
     lo único que se acumula es dinero (y las cargas de un silo de demolición).
@@ -229,14 +235,53 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
         return [], []
     colony.last_tick_at = now
 
-    colony.stipend = min(
-        stipend_cap,
-        colony.stipend + stipend_rate * elapsed,
-    ).quantize(CENTS, rounding=ROUND_DOWN)
+    cobra_solo = support.harvests(parcels)
+    if nucleo_solo is None:
+        nucleo_solo = cobra_solo
+    if nucleo_solo:
+        colony.money += (colony.stipend + stipend_rate * elapsed).quantize(
+            CENTS, rounding=ROUND_DOWN)
+        colony.stipend = ZERO
+    else:
+        colony.stipend = min(
+            stipend_cap,
+            colony.stipend + stipend_rate * elapsed,
+        ).quantize(CENTS, rounding=ROUND_DOWN)
 
     touched = []
     silenced = []
     trabajado = trabajado or {}
+
+    # ── las cargas de demolición ──────────────────────────────────────
+    #
+    # El silo fabrica una cada `MAGAZINE_HOURS` y guarda unas pocas. Se acumula en `stored`,
+    # igual que las monedas de un banco, porque es lo mismo: una tasa que llena un depósito con
+    # tope. Es el único sitio del juego donde algo que no es dinero se guarda, y se puede
+    # porque una carga no es un recurso — es un objeto, y se gasta de uno en uno.
+    for parcel in parcels:
+        if parcel.blueprint.key != support.MAGAZINE:
+            continue
+        made = trabajado.get((parcel.x, parcel.y), elapsed) / (support.MAGAZINE_HOURS * Decimal('3600'))
+        stock = min(Decimal(support.MAGAZINE_STOCK), parcel.stored + made)
+        if stock != parcel.stored:
+            parcel.stored = stock.quantize(CENTS, rounding=ROUND_DOWN)
+            touched.append(parcel)
+
+    for parcel in parcels:
+        if parcel.blueprint.produces != MONEY:
+            continue
+        made = (parcel.blueprint.rate_at(parcel.level)
+                * trabajado.get((parcel.x, parcel.y), elapsed)
+                * terraformacion.rendimiento(parcel, verdes))
+        if cobra_solo:
+            colony.money += (parcel.stored + made).quantize(CENTS, rounding=ROUND_DOWN)
+            filled = ZERO
+        else:
+            filled = min(silo_capacity(parcel, parcels), parcel.stored + made).quantize(
+                CENTS, rounding=ROUND_DOWN)
+        if filled != parcel.stored:
+            parcel.stored = filled
+            touched.append(parcel)
 
     # ── la munición de las baterías ───────────────────────────────────
     #
@@ -261,32 +306,4 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
                 silenced.append(parcel)
         elif bill > ZERO:
             colony.money -= bill
-
-    # ── las cargas de demolición ──────────────────────────────────────
-    #
-    # El silo fabrica una cada `MAGAZINE_HOURS` y guarda unas pocas. Se acumula en `stored`,
-    # igual que las monedas de un banco, porque es lo mismo: una tasa que llena un depósito con
-    # tope. Es el único sitio del juego donde algo que no es dinero se guarda, y se puede
-    # porque una carga no es un recurso — es un objeto, y se gasta de uno en uno.
-    for parcel in parcels:
-        if parcel.blueprint.key != support.MAGAZINE:
-            continue
-        made = trabajado.get((parcel.x, parcel.y), elapsed) / (support.MAGAZINE_HOURS * Decimal('3600'))
-        stock = min(Decimal(support.MAGAZINE_STOCK), parcel.stored + made)
-        if stock != parcel.stored:
-            parcel.stored = stock.quantize(CENTS, rounding=ROUND_DOWN)
-            touched.append(parcel)
-
-    for parcel in parcels:
-        if parcel.blueprint.produces != MONEY:
-            continue
-        filled = min(
-            silo_capacity(parcel, parcels),
-            parcel.stored + (parcel.blueprint.rate_at(parcel.level)
-                             * trabajado.get((parcel.x, parcel.y), elapsed)
-                             * terraformacion.rendimiento(parcel, verdes)),
-        ).quantize(CENTS, rounding=ROUND_DOWN)
-        if filled != parcel.stored:
-            parcel.stored = filled
-            touched.append(parcel)
     return touched, silenced
