@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Retirar el Silo de banco del catálogo desde el principio",
+    "texto": "El Silo de banco ya no se puede construir; los que tengas en pie siguen doblando la capacidad de sus bancos.",
+    "pr": 468,
+    "issue": 444
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ayuda: un interruptor para esconder los botones de depuración",
     "texto": "Los botones de depuración ya no se ven; si los quieres, enciéndelos en Ayuda con «Botones de depuración».",
     "pr": 464,
