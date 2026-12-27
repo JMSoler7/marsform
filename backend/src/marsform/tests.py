@@ -2909,9 +2909,9 @@ class SupportTests(ColonyTests):
         self.assertNotIn('error', answer)
 
         battery.refresh_from_db()
-        # Cuatro horas de fuego: el efecto completo.
+        # Cinco minutos de fuego: el efecto completo.
         Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(hours=4))
+            aimed_at=timezone.now() - timedelta(seconds=support.BATTERY_FULL_SECONDS + 1))
         battery.refresh_from_db()
         self.assertEqual(battery.suppression(), support.BATTERY_CEILING)
 
@@ -2919,6 +2919,14 @@ class SupportTests(ColonyTests):
         soft = support.softened(cell.max_defence(), self.player.active_parcels(), *target)
         self.assertAlmostEqual(float(soft / cell.max_defence()),
                                float(1 - support.BATTERY_CEILING), places=6)
+
+    def test_a_battery_reaches_its_ceiling_in_five_minutes(self):
+        battery = self.put('bateria')
+        start = timezone.now()
+        battery.aim(*self.free_target(battery), start)
+        self.assertLess(battery.suppression(start + timedelta(minutes=4)), support.BATTERY_CEILING)
+        self.assertEqual(battery.suppression(start + timedelta(minutes=5, seconds=1)),
+                         support.BATTERY_CEILING)
 
     def test_a_battery_cannot_reach_further_than_its_range(self):
         battery = self.put('bateria')
@@ -2973,8 +2981,11 @@ class SupportTests(ColonyTests):
         self.post('parcels/aim/', x=battery.x, y=battery.y,
                   target={'x': target[0], 'y': target[1]})
 
+        # A medio bombardeo: al tope ya no gastaría.
+        Parcel.objects.filter(pk=battery.pk).update(
+            aimed_at=timezone.now() - timedelta(minutes=2))
         self.player.money = Decimal('0')
-        self.player.last_tick_at = timezone.now() - timedelta(hours=2)
+        self.player.last_tick_at = timezone.now() - timedelta(minutes=2)
         self.player.save()
         self.get('player/')
 

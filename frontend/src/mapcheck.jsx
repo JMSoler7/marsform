@@ -550,7 +550,7 @@ if (obras) {
   const battery = parcels.get('1,1')
   if (battery) {
     battery.battery = {
-      range: 2, ceiling: '0.20', ammo_per_hour: '120',
+      range: 2, ceiling: '0.31', ammo: '480', full_seconds: 300,
       target: { x: 3, y: 0 }, suppression: '0.13',
     }
   }

@@ -105,17 +105,21 @@ WATCHTOWER_SIGHT = 7
 # banda. Con el techo en un anillo, **la batería convierte la peor celda de un anillo en una
 # normal**; con dos, movería la frontera, y la frontera es el juego.
 BATTERY_CEILING = Decimal('0.31')
-# Cuánto ablanda por hora. Cuatro horas para el efecto completo: es una jugada que se deja puesta y
-# se vuelve, lo cual además contesta a «¿qué hago mientras la cuadrilla construye?».
-BATTERY_PER_HOUR = (BATTERY_CEILING / 4).quantize(Decimal('0.0001'))
+# Lo que tarda en hacer todo su efecto: cinco minutos, lo que tarda una celda en tomarse a las pocas
+# horas de juego (`docs/ritmo.md`). Eran cuatro horas.
+BATTERY_FULL_SECONDS = 5 * 60
+BATTERY_PER_HOUR = BATTERY_CEILING * 3600 / BATTERY_FULL_SECONDS
 # Hasta dónde llega, en celdas. Dos: tiene que estar **cerca** del objetivo, así que cuando la
 # frontera avanza se queda detrás de las líneas y hay que mudarla. Ése es el freno bueno — la
 # batería no es poder, es poder en una dirección.
 BATTERY_RANGE = 2
-# La munición, en monedas por hora de fuego. El coste variable es lo que impide bombardear el mapa
-# entero por costumbre y obliga a decidir qué celda merece el gasto. Y de paso es un sumidero de
-# dinero, que el juego tardío necesita.
-BATTERY_AMMO_PER_HOUR = Decimal('120')
+# La munición de un bombardeo entero. El coste variable es lo que impide bombardear el mapa entero
+# por costumbre y obliga a decidir qué celda merece el gasto. Se paga a lo largo de los
+# `BATTERY_FULL_SECONDS` y **al llegar al tope deja de gastar**: la celda se queda ablandada. Con un
+# ritmo de 5.760 monedas a la hora, cobrar también después haría que olvidarse diez minutos costara
+# el doble que el bombardeo.
+BATTERY_AMMO = Decimal('480')
+BATTERY_AMMO_PER_HOUR = BATTERY_AMMO * 3600 / BATTERY_FULL_SECONDS
 
 # ── el silo de cargas ────────────────────────────────────────────────────────
 #
