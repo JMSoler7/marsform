@@ -297,7 +297,7 @@ class PerdidasTests(SimpleTestCase):
         mundo = self.pasan(estado(presion=Decimal('20')), 100)
         self.assertEqual(mundo.presion, Decimal('18'))
         mundo = self.pasan(estado(presion=Decimal('17')), 100)
-        self.assertEqual(mundo.presion, Decimal('0.8'))
+        self.assertEqual(mundo.presion, Decimal('1.5'))
 
     def test_el_umbral_que_se_cruza_a_mitad_tambien_queda(self):
         mundo = self.pasan(estado(), 2, presion='0.7')
@@ -350,7 +350,7 @@ class PerdidasTests(SimpleTestCase):
 
         for key in planeta.PARAMETROS:
             self.assertAlmostEqual(getattr(a_trozos, key), getattr(de_una, key), places=7, msg=key)
-        self.assertEqual(de_una.presion, Decimal('0.8'))
+        self.assertEqual(de_una.presion, Decimal('1.5'))
         self.assertGreater(de_una.temperatura, Decimal('-50'))
         self.assertGreater(de_una.agua, Decimal('3'))
 
@@ -479,7 +479,7 @@ class CatalogoDeCuerposTests(SimpleTestCase):
         self.assertEqual(terrain.world_radius(), 20)
         self.assertEqual(
             [umbral['key'] for umbral in marte['umbrales']],
-            ['agua_liquida', 'aire_denso', 'primeras_plantas', 'aire_respirable'])
+            ['agua_liquida', 'primera_escarcha', 'aire_denso', 'primeras_plantas', 'aire_respirable'])
 
     def test_los_limites_de_la_luna_son_los_de_su_radio(self):
         self.assertEqual(terrain.world_radius('ceniza'), 10)
@@ -664,7 +664,10 @@ class PlanetaDeLaPartidaTests(TestCase):
         self.retrasar(HORA)
         respuesta = self.client.get('/api/marsform/player/').json()
         self.assertEqual(
-            respuesta['planeta']['umbrales'], [{'key': 'agua_liquida', 'name': 'Agua líquida'}])
+            respuesta['planeta']['umbrales'], [
+                {'key': 'agua_liquida', 'name': 'Agua líquida'},
+                {'key': 'primera_escarcha', 'name': 'Primera escarcha'},
+            ])
 
     def test_la_api_dice_si_hay_tormenta_y_cuanto_le_queda(self):
         empieza, acaba = planeta.tormentas(
@@ -681,7 +684,7 @@ class PlanetaDeLaPartidaTests(TestCase):
     def test_la_api_da_el_tope_de_etapa(self):
         planeta_de_partida = self.client.get('/api/marsform/player/').json()['planeta']
         self.assertEqual(planeta_de_partida['tope_de_etapa'], 1)
-        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1, 4, 1])
+        self.assertEqual([meta['tope_de_etapa'] for meta in planeta_de_partida['metas']], [2, 1, 1, 4, 1])
 
         self.placa_que_terraforma(level=1)
         self.retrasar(HORA)
