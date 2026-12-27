@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -10,7 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import support
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import ahora, planos
+from .motor import ahora, planeta, planos
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 CATALOGO = planos.leer()
@@ -69,6 +70,11 @@ def colonia_con_tripode(serie, **cambios):
         parcelas=[placa, taller], activas=[placa, taller],
         margen={'energy': Decimal('0.05'), 'parts': Decimal('0.05')},
         existencias={'metales': Decimal('1000')}, **cambios)
+
+
+def marte(**valores):
+    """Marte con sus valores de partida, salvo los que se pasen."""
+    return SimpleNamespace(cuerpo=planeta.MARTE, **{**planeta.iniciales(), **valores})
 
 
 def opciones(una, planos_=(PLACA,)):
@@ -149,25 +155,40 @@ class MotorTests(SimpleTestCase):
         una.parcelas.append(obra)
         self.assertEqual(opciones(una, planos_=(PLACA, calefactor))['construir'].plano, 'solar')
 
-    def test_el_primer_terraformador_va_delante(self):
+    def test_va_delante_el_terraformador_que_pide_el_proximo_hito(self):
         almacen, calefactor = CATALOGO['almacen'], CATALOGO['calefactor']
         extractor = CATALOGO['extractor']
         self.assertLess(almacen.cost_at(0)['money'], calefactor.cost_at(0)['money'])
+        self.assertLess(calefactor.cost_at(0)['money'], extractor.cost_at(0)['money'])
         planos_ = (almacen, extractor, calefactor)
-        margen = {'energy': Decimal('0.05')}
-        # Sin ninguno: el terraformador más barato, aunque haya otra cosa más barata sin construir.
-        self.assertEqual(
-            opciones(colonia(margen=margen), planos_=planos_)['construir'].plano, 'calefactor')
-        # Si no se puede levantar ninguno, lo de siempre.
-        pobre = colonia(margen=margen, monedas=calefactor.cost_at(0)['money'] - 1)
-        self.assertEqual(opciones(pobre, planos_=planos_)['construir'].plano, 'almacen')
-        # Con uno en obra (o ya en pie), vuelve el orden de siempre.
+
+        def senalado(*puestos, **cambios):
+            una = colonia(margen={'energy': Decimal('0.05')}, estado=marte(), **cambios)
+            una.parcelas.extend(puestos)
+            return opciones(una, planos_=planos_)['construir'].plano
+
+        # El primer hito solo pide presión: el Extractor, aunque los otros sean más baratos.
+        self.assertEqual(senalado(), 'extractor')
+        # Un Calefactor no sube la presión.
+        self.assertEqual(senalado(Parcela(-1, 1, calefactor, level=1, pk=3)), 'extractor')
+        # Si no se puede pagar, el orden normal.
+        self.assertEqual(senalado(monedas=extractor.cost_at(0)['money'] - 1), 'almacen')
+        # Con el Extractor en obra o en pie, el orden normal.
         for puesto in (
-                Parcela(-1, 1, calefactor, pending_level=1, ready_at=AHORA, pk=3),
-                Parcela(-1, 1, calefactor, level=1, pk=3)):
-            una = colonia(margen=margen)
-            una.parcelas.append(puesto)
-            self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'almacen')
+                Parcela(-1, 1, extractor, pending_level=1, ready_at=AHORA, pk=3),
+                Parcela(-1, 1, extractor, level=1, pk=3)):
+            self.assertEqual(senalado(puesto), 'almacen')
+
+    def test_con_el_primer_hito_cumplido_manda_el_siguiente(self):
+        almacen, extractor = CATALOGO['almacen'], CATALOGO['extractor']
+        planos_ = (almacen, extractor)
+        margen = {'energy': Decimal('0.05')}
+        # «Aire denso» pide más presión, y sin Extractor se sigue señalando.
+        una = colonia(margen=margen, estado=marte(presion=Decimal('0.8')))
+        self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'extractor')
+        # Un parámetro que ya llega no se señala.
+        una = colonia(margen=margen, estado=marte(presion=Decimal('18')))
+        self.assertEqual(opciones(una, planos_=planos_)['construir'].plano, 'almacen')
 
     def test_celda_por_reconocer(self):
         que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))
@@ -237,7 +258,7 @@ class ApiTests(TestCase):
         self.assertEqual(abierta.status_code, 201, abierta.content)
         self.assertEqual(abierta.json()['player']['ahora']['proximo']['tipo'], 'conquista')
 
-    def test_el_calefactor_se_senala_y_al_terminar_marte_se_mueve(self):
+    def test_el_extractor_se_senala_y_al_terminar_marte_se_mueve(self):
         user = User.objects.create_user(username='arranque', password='arranque123')
         self.client.defaults['HTTP_AUTHORIZATION'] = (
             f'Bearer {RefreshToken.for_user(user).access_token}')
@@ -252,7 +273,7 @@ class ApiTests(TestCase):
 
         que = self.client.get('/api/marsform/player/').json()['ahora']
         donde = next(una for una in que['opciones'] if una['tipo'] == 'construir')
-        self.assertEqual(donde['plano'], 'calefactor')
+        self.assertEqual(donde['plano'], 'extractor')
 
         obra = self.client.post(
             '/api/marsform/parcels/build/',
@@ -264,6 +285,5 @@ class ApiTests(TestCase):
                 '/api/marsform/player/skip-clock/', {'seconds': 3600},
                 content_type='application/json').json()['player']
         # Con un parámetro subiendo, el panel despliega las barras (`PlanetPanel.isStill`).
-        temperatura = next(
-            p for p in despues['planeta']['parametros'] if p['key'] == 'temperatura')
-        self.assertGreater(Decimal(temperatura['por_hora']), 0)
+        presion = next(p for p in despues['planeta']['parametros'] if p['key'] == 'presion')
+        self.assertGreater(Decimal(presion['por_hora']), 0)
