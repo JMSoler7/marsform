@@ -429,7 +429,7 @@ def serialize_planet(world):
     unlocks = {}
     sources = {key: [] for key in planeta.PARAMETROS}
     for blueprint in BuildingBlueprint.objects.order_by('order', 'key'):
-        if blueprint.pide_umbral:
+        if blueprint.pide_umbral and blueprint.key not in support.RETIRED:
             unlocks.setdefault(blueprint.pide_umbral, []).append(blueprint.name)
         for key, amount in blueprint.aporte_planeta.items():
             if Decimal(amount) <= 0:
@@ -587,7 +587,6 @@ def serialize_population(player, parcels):
 
     `parcels` son las terminadas de toda la partida (ver `_terminadas`).
     """
-    orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
     modulo = BuildingBlueprint.objects.get(key=poblacion.VIVIENDA)
     return {
         'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
@@ -605,11 +604,6 @@ def serialize_population(player, parcels):
         # Las cuadrillas que pone la gente (ya contadas en `crews`) y lo que falta para otra.
         'cuadrillas': poblacion.cuadrillas(player.colonos),
         'para_otra_cuadrilla': poblacion.para_otra_cuadrilla(player.colonos),
-        # Los huertos en pie, cuántos tienen hortelanos y lo que pide y da cada uno.
-        'huertos': orchards,
-        'huertos_atendidos': poblacion.huertos_atendidos(orchards, player.colonos),
-        'colonos_por_huerto': poblacion.COLONOS_POR_HUERTO,
-        'raciones_por_huerto': poblacion.RACIONES_POR_HUERTO,
     }
 
 

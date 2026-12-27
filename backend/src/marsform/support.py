@@ -52,14 +52,17 @@ BUNKER = 'bunker'
 WATCHTOWER = 'vigia'
 MAGAZINE = 'cargas'
 GARAGE = 'cochera'
+# El huerto al aire libre: solo daba raciones.
+ORCHARD = 'huerto_exterior'
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 
 # **Los retirados.** Siguen en el catálogo (quitarlos es una migración de datos, y puede haber
 # colonias con alguno en pie), pero no se ofrecen ni se pueden construir. Búnker, arsenal y silo de
 # cargas solo hacían algo en el tower defence, que ya no existe. El Silo de banco
 # (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
-# pasaron a ir solas a la cartera (#451): los que estén en pie se quedan.
-RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER)
+# pasaron a ir solas a la cartera (#451): los que estén en pie se quedan. El huerto al aire libre
+# (`ORCHARD`) solo daba comida, que ya no frena a los colonos (#465): los que estén en pie se quedan.
+RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 

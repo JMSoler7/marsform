@@ -8,7 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import simulador, support
+from . import simulador, support, views
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import construccion, planeta, planos, poblacion
 from .tests_motor import ParcelaDeObra
@@ -292,21 +292,8 @@ class SimuladorPoblacionTests(SimpleTestCase):
         self.assertIsNotNone(resultado.primer_colono)
 
 
-HUERTO_GENTE = poblacion.COLONOS_POR_HUERTO
-HUERTO_DA = poblacion.RACIONES_POR_HUERTO
-
-
-class HuertoAtendidoTests(SimpleTestCase):
-
-    def test_solo_cuentan_los_que_tienen_gente(self):
-        for huertos, colonos, atendidos in (
-                (0, 40, 0), (2, HUERTO_GENTE - 1, 0), (2, HUERTO_GENTE, 1),
-                (2, 2 * HUERTO_GENTE, 2), (2, 40, 2)):
-            with self.subTest(huertos=huertos, colonos=colonos):
-                self.assertEqual(poblacion.huertos_atendidos(huertos, colonos), atendidos)
-
-
-class ApiHuertoTests(TestCase):
+class HuertoRetiradoTests(TestCase):
+    """El huerto al aire libre solo daba comida, y se retiró con ella (#465)."""
 
     def setUp(self):
         user = User.objects.create_user(username='huerto', password='huerto123')
@@ -327,7 +314,7 @@ class ApiHuertoTests(TestCase):
 
     def construir(self):
         return self.client.post(
-            '/api/marsform/parcels/build/', {'x': 5, 'y': 5, 'blueprint': poblacion.HUERTO},
+            '/api/marsform/parcels/build/', {'x': 5, 'y': 5, 'blueprint': support.ORCHARD},
             content_type='application/json', **self.auth)
 
     def consultar(self):
@@ -335,30 +322,25 @@ class ApiHuertoTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
-    def test_sin_aire_respirable_no_se_construye(self):
-        respuesta = self.construir()
-        self.assertEqual(respuesta.status_code, 400, respuesta.json())
-        self.assertIsNone(Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint)
+    def test_no_se_ofrece_ni_con_aire_respirable(self):
+        self.respirable()
+        respuesta = self.client.get('/api/marsform/blueprints/', **self.auth)
+        self.assertNotIn(support.ORCHARD, {plano['key'] for plano in respuesta.json()})
 
-    def test_con_aire_respirable_se_construye(self):
+    def test_no_se_puede_construir(self):
         self.respirable()
         respuesta = self.construir()
-        self.assertEqual(respuesta.status_code, 200, respuesta.json())
-        self.assertEqual(
-            Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint.key, poblacion.HUERTO)
+        self.assertEqual(respuesta.json().get('error'), views.RETIRED_BUILDING)
+        self.assertIsNone(Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint)
 
-    def test_la_api_cuenta_los_que_tienen_gente(self):
+    def test_el_que_ya_estaba_en_pie_se_queda(self):
         Parcel.objects.filter(planeta__partida=self.player, x=5, y=5).update(
-            blueprint=BuildingBlueprint.objects.get(key=poblacion.HUERTO), level=1)
-        for colonos, atendidos in ((0, 0), (HUERTO_GENTE, 1)):
-            with self.subTest(colonos=colonos):
-                Player.objects.filter(pk=self.player.pk).update(colonos=colonos)
-                datos = self.consultar()
-                self.assertEqual(
-                    (datos['poblacion']['huertos'], datos['poblacion']['huertos_atendidos']),
-                    (1, atendidos))
+            blueprint=BuildingBlueprint.objects.get(key=support.ORCHARD), level=1)
+        self.consultar()
+        self.assertEqual(
+            Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint.key, support.ORCHARD)
 
-    def test_la_descripcion_dice_las_cifras_del_catalogo(self):
-        descripcion = BuildingBlueprint.objects.get(key=poblacion.HUERTO).description
-        self.assertIn(f'{HUERTO_GENTE} hortelanos', descripcion)
-        self.assertIn(f'{HUERTO_DA} raciones', descripcion)
+    def test_el_umbral_ya_no_lo_anuncia(self):
+        nombre = BuildingBlueprint.objects.get(key=support.ORCHARD).name
+        metas = self.consultar()['planeta']['metas']
+        self.assertNotIn(nombre, [abierto for meta in metas for abierto in meta['desbloquea']])

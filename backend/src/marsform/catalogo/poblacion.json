@@ -2,7 +2,5 @@
   "tripulacion_inicial": 11,
   "plazas_por_modulo": 6,
   "encarece_por_modulo": "1.5",
-  "colonos_por_cuadrilla": 15,
-  "colonos_por_huerto": 4,
-  "raciones_por_huerto": 8
+  "colonos_por_cuadrilla": 15
 }

@@ -57,9 +57,9 @@ const PAGINAS = [
   // Una partida recién empezada, con una obra abierta: recursos en una fila y la hoja en el móvil.
   { nombre: 'inicio', url: 'mapcheck.html?still&ahora=inicio&dock=closed&sel=no', lista: marcada },
   // La pantalla principal de una partida avanzada: tormenta, almacén lleno y algo en marcha.
-  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&comida&sel=no&situacion&dock=closed', lista: marcada },
+  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&sel=no&situacion&dock=closed', lista: marcada },
   // La columna en su caso más alto: tres botones, una obra y una expedición.
-  { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&comida&sel=no&dock=closed', lista: marcada },
+  { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&sel=no&dock=closed', lista: marcada },
   // Marte sin moverse (plegado), ya tocado (las cuatro barras) y con un parámetro subiendo.
   { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.hud-planet-head' },
