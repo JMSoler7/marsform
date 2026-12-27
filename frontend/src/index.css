@@ -2221,30 +2221,24 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .world-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 
-.world-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+/* El lienzo y las chapas de encima, que se colocan en porcentaje de lo que mida. */
+.world-sheet {
+  position: relative;
+  min-width: 0;
+  line-height: 0;
 }
 
-.world-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.world-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  border: 1px solid rgba(20, 14, 11, 0.5);
+.world-chassis {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
 /* El inventario: una fila por edificio, y la cifra a la derecha en tabular para poder compararlas

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
-import { cacheKey, hasChest, inWorld } from '../game/terrain'
+import { cacheMap, inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/scouting'
+import { WORKSHOP_ROLE } from '../render/buildings'
 import Glyph from './Glyph'
+import RoleBadge from './RoleBadge'
 import { useEscape } from '../hooks/useEscape'
 
 /**
@@ -18,9 +20,10 @@ import { useEscape } from '../hooks/useEscape'
  *
  * ### Qué se dibuja, y qué no
  *
- * Dos colores y nada más: lo tuyo (suelo, edificios, talleres y obras abiertas, todo igual) y
- * **los premios** —hallazgos y cofres—, porque son los sitios a los que ir, y en un mapa de «cómo
- * voy» la mitad de la respuesta es «y ahora hacia dónde».
+ * Lo tuyo (suelo, edificios, talleres y obras abiertas, todo igual) y **las máquinas que te faltan**,
+ * cada una con su chapa: son los únicos destinos, y en un mapa de «cómo voy» la mitad de la
+ * respuesta es «y ahora hacia dónde». Los cofres se abren solos y los edificios enterrados no
+ * enseñan nada nuevo, así que aquí no salen (en el mapa grande, sí).
  *
  * Nada de niveles, silos ni caudales: a dos píxeles por celda no se puede enseñar un nivel, y
  * añadirlo sería un mapa que hay que aprender a leer para contestar una pregunta de un vistazo.
@@ -35,9 +38,10 @@ import { useEscape } from '../hooks/useEscape'
 const YOURS = '#6B8E4E' // suelo, edificios, talleres y obras
 const GROUND = '#8A5A38'
 const BEYOND = '#231A14'
-const PRIZE = '#E0684C'
 
-export default function WorldMap({ config, player, open, onClose, onGo, onHeat }) {
+export default function WorldMap({
+  config, player, soldierTypes, open, onClose, onGo, onHeat,
+}) {
   // Escape lo cierra, y se apunta solo mientras está abierto: cerrado no tiene nada que deshacer y
   // la tecla es de quien esté encima. Ver `useEscape`.
   useEscape(onClose, open)
@@ -84,22 +88,6 @@ export default function WorldMap({ config, player, open, onClose, onGo, onHeat }
     ctx.fillStyle = GROUND
     ctx.fillRect(0, 0, size, size)
 
-    // Los premios, debajo de todo lo tuyo: son suelo libre con algo dentro.
-    const seed = player?.map_seed
-    const known = knownCells(player)
-    ctx.fillStyle = PRIZE
-    for (let x = -radius; x <= radius; x++) {
-      for (let y = -radius; y <= radius; y++) {
-        if (!inWorld(x, y, config, config?.origin) || inFog(known, x, y)) continue
-        // Los hallazgos, un punto más grande: son los que valen la pena de verdad.
-        const big = cacheKey(x, y, config, seed) != null
-        if (!big && !hasChest(x, y, config, seed)) continue
-        const [px, py] = at(x, y)
-        ctx.fillRect(px + (big ? 0 : 1), py + (big ? 0 : 1), big ? cell : cell - 2,
-                     big ? cell : cell - 2)
-      }
-    }
-
     // Lo tuyo: la colonia y las obras abiertas fuera de ella.
     ctx.fillStyle = YOURS
     ;[...(data.cells ?? []), ...(data.fronts ?? [])].forEach(([x, y]) => {
@@ -117,25 +105,46 @@ export default function WorldMap({ config, player, open, onClose, onGo, onHeat }
     const [ox, oy] = at(config?.origin?.x ?? 0, config?.origin?.y ?? 0)
     ctx.fillStyle = '#FFE7A8'
     ctx.fillRect(ox - 1, oy - 1, cell + 2, cell + 2)
-  }, [data, config, player])
+  }, [data, config])
 
   if (!open) return null
 
   const owned = Number(data?.owned ?? 0)
   const total = Number(data?.total ?? 0)
 
+  const radius = Number(data?.radius ?? 50)
+  const side = radius * 2 + 1
+
+  // Los chasis que aún no tienes y que la niebla deja ver. La misma regla que el mapa grande.
+  const missing = []
+  const seed = player?.map_seed
+  if (data && seed != null) {
+    const unlocked = new Set(player?.unlocked ?? [])
+    const known = knownCells(player)
+    cacheMap(config?.caches?.bands ?? [], Number(seed)).forEach((key, cell) => {
+      const role = WORKSHOP_ROLE[key]
+      const [x, y] = cell.split(',').map(Number)
+      if (!role || unlocked.has(key)) return
+      if (!inWorld(x, y, config, config?.origin) || inFog(known, x, y)) return
+      missing.push({ key, role, x, y })
+    })
+  }
+
+  const go = (x, y) => {
+    onGo?.(x, y)
+    onClose?.()
+  }
+
   /** Llevar la cámara del mapa grande a donde se pulse aquí. */
   const jump = (event) => {
     const canvas = canvasRef.current
     if (!canvas || !data) return
     const box = canvas.getBoundingClientRect()
-    const radius = Number(data.radius ?? 50)
-    const side = radius * 2 + 1
-    const x = Math.round(((event.clientX - box.left) / box.width) * side - radius)
-    const y = Math.round(((event.clientY - box.top) / box.height) * side - radius)
+    // Cada celda ocupa un tramo entero desde su borde izquierdo: se trunca, no se redondea.
+    const x = Math.floor(((event.clientX - box.left) / box.width) * side) - radius
+    const y = Math.floor(((event.clientY - box.top) / box.height) * side) - radius
     if (!inWorld(x, y, config, config?.origin)) return
-    onGo?.(x, y)
-    onClose?.()
+    go(x, y)
   }
 
   return (
@@ -159,14 +168,28 @@ export default function WorldMap({ config, player, open, onClose, onGo, onHeat }
         {!data && !error && <p className="note">Cargando el sector…</p>}
 
         <div className="world-board">
-          <canvas ref={canvasRef} className="world-canvas" onClick={jump} />
+          <div className="world-sheet">
+            <canvas ref={canvasRef} className="world-canvas" onClick={jump} />
+            {/* Las chapas van encima del lienzo y no dentro: miden 16 px se escale como se escale. */}
+            {missing.map((one) => (
+              <button
+                type="button"
+                key={one.key}
+                className="world-chassis"
+                style={{
+                  left: `${((one.x + radius + 0.5) / side) * 100}%`,
+                  top: `${((one.y + radius + 0.5) / side) * 100}%`,
+                }}
+                onClick={() => go(one.x, one.y)}
+                aria-label={soldierTypes?.find((t) => t.key === one.key)?.name ?? one.key}
+              >
+                <RoleBadge role={one.role} size={16} />
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="world-foot">
-          <p className="note world-legend">
-            <span><i style={{ background: YOURS }} /> Tuyo</span>
-            <span><i style={{ background: PRIZE }} /> Cofres</span>
-          </p>
           {/* Enciende el mapa de calor sobre el mapa de jugar: se cierra esto para verlo. */}
           <button
             type="button"

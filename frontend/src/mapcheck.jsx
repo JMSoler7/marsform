@@ -47,6 +47,7 @@
 
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import api from './api/client'
 import MarkQueue from './components/MarkQueue'
 import SweepDialog from './components/SweepDialog'
 import { planFronts } from './game/operations'
@@ -607,6 +608,17 @@ if (params.get('ahora') === 'libre') NOW.proximo = null
 // Con bancos llenos, «Cobrar» delante, como lo manda el servidor.
 if (FULL_BANKS.length > 0) NOW.opciones.unshift({ tipo: 'cobrar', cuantas: FULL_BANKS.length, reservas: [] })
 
+// El sector (▦) sin servidor: la colonia del arnés, como la manda `views.get_overview`.
+api.interceptors.request.use((request) => {
+  if (request.url !== '/marsform/overview/') return request
+  const cells = [[0, 0], ...CITY].map(([x, y]) => [x, y, 1])
+  const data = {
+    cells, fronts: [], owned: cells.length,
+    radius: CONFIG.world.radius, total: CONFIG.world.cells,
+  }
+  return { ...request, adapter: async () => ({ data, status: 200, headers: {}, config: request }) }
+})
+
 const PLAYER = {
   username: ME,
   ahora: params.has('ahora') ? NOW : null,
@@ -618,7 +630,8 @@ const PLAYER = {
   // del cálculo caen en la misma celda, que es el único fallo aquí que rompería el juego en
   // silencio - el jugador conquistaría lo que ve y no recibiría nada.
   map_seed: 1,
-  unlocked: [],
+  // `?tienes=cryo,mortero`: chasis que ya son tuyos.
+  unlocked: (params.get('tienes') ?? '').split(',').filter(Boolean),
   level: 7,
   xp: 2100,
   xp_into: 190,
@@ -1111,7 +1124,7 @@ function Harness() {
   const narrow = useNarrow()
   const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
   // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
-  // La ventana pide `/marsform/overview/`: sin servidor sale con su aviso de error.
+  // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
   const [heat, setHeat] = React.useState(params.has('calor'))
 
@@ -1325,6 +1338,7 @@ function Harness() {
       <WorldMap
         config={CONFIG}
         player={shown}
+        soldierTypes={SOLDIER_TYPES}
         open={sectorOpen}
         onClose={() => setSectorOpen(false)}
         onHeat={() => setHeat(true)}
