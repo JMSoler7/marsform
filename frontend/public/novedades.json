@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: que el suelo se vea madurar mientras juegas",
+    "texto": "El suelo de tu colonia madura mucho más deprisa y empieza por donde se nota, así que lo verás cambiar mientras juegas.",
+    "pr": 473,
+    "issue": 452
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ritmo: las reservas llegan en minutos, no en horas",
     "texto": "Las reservas llegan mucho antes: cualquier mejora hasta el nivel 7 se junta en minutos con una sola perforadora, y cada nave de acopio guarda bastante más.",
     "pr": 472,
