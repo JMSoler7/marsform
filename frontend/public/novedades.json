@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: explorar cuesta mucho más que conquistar",
+    "texto": "Las sondas reconocen el terreno cercano en la mitad de tiempo, y ahora las ves junto a tus máquinas, con las que están explorando y adónde van.",
+    "pr": 433,
+    "issue": 428
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Bug: la barra de obra del mapa vuelve a enseñar el tiempo que falta",
     "texto": "Las obras del mapa vuelven a enseñar cuánto tiempo les falta, el mismo que ves en «Ahora» y en la ficha.",
     "pr": 432,
