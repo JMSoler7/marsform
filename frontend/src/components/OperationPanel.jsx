@@ -322,18 +322,16 @@ function Report({
             <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
           </div>
         )}
-        <div className="stat report-row">
-          <span className="stat-value">{briefing?.guarnicion?.name}</span>
-          <span className="stat-value report-loot" role="img"
-            aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
-            <ResourceIcon resource="money" size={14} />
-            {formatAmount(briefing?.loot ?? 0)}
-          </span>
-        </div>
         <PlanChips
           work={work} owned={owned}
           busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
-        />
+        >
+          <span className="stat-value report-loot" role="img"
+            aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
+            <ResourceIcon resource="money" size={14} />
+            +{formatAmount(briefing?.loot ?? 0)}
+          </span>
+        </PlanChips>
       </div>
 
       {Number(briefing?.chest ?? 0) > 0 && (
@@ -391,12 +389,11 @@ function Report({
  * **El plan antes de abrir**: una chapa de chasis por fase, en orden y en una fila.
  *
  * El candado va encima de la chapa y el contratiempo al lado, como un ⚠ que al tocarlo dice cuál
- * puede ser: en el móvil no hay `title`.
+ * puede ser: en el móvil no hay `title`. `children` cierra la fila por la derecha: el botín.
  */
-function PlanChips({ work, owned, busy }) {
+function PlanChips({ work, owned, busy, children }) {
   const [shown, setShown] = useState(null)
   const phases = work.phases ?? []
-  if (phases.length === 0) return null
   const hint = (work.setbacks ?? []).find((setback) => setback.key === shown)
 
   return (
@@ -433,6 +430,7 @@ function PlanChips({ work, owned, busy }) {
               ))}
           </span>
         ))}
+        {children}
       </div>
       {hint && <p className="plan-hint" role="status">{setbackHint(hint)}</p>}
     </div>
