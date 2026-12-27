@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from . import levels, operations, support, terrain
 from .motor import (
-    construccion, economia, niebla, obra, planeta, planos, reservas, talleres, terraformacion, toma)
+    construccion, economia, niebla, obra, planeta, planos, poblacion, reservas, talleres, terraformacion, toma)
 from .motor.planos import RATE, scaled_amounts
 from .motor.tramos import segundos_en_marcha
 
@@ -145,9 +145,7 @@ class Player(models.Model):
         default=False, help_text='Si esta partida tiene celdas en la niebla')
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
-        default=0, help_text='Los que han llegado en las naves')
-    proxima_nave = models.DateTimeField(
-        null=True, blank=True, help_text='Cuándo llega la nave que está de camino')
+        default=0, help_text='Los que han llegado a los módulos de vivienda')
 
     # Una partida tiene un planeta por cuerpo (`Planeta`); éste es el que está mirando.
     mirando = models.CharField(
@@ -401,6 +399,12 @@ class Player(models.Model):
             self.terreno().filter(ready_at__isnull=False, blueprint__isnull=False)
             .select_related('blueprint')
         )
+
+    def modulos_de_vivienda(self):
+        """Los módulos de la partida, en pie o en obra, de todos sus planetas."""
+        return self.parcels.filter(
+            models.Q(level__gte=1) | models.Q(ready_at__isnull=False),
+            blueprint__key=poblacion.VIVIENDA).count()
 
     def crews(self, parcels=None):
         """Cuántas obras puede llevar a la vez esta colonia.

@@ -64,6 +64,8 @@ class Colonia:
     explorando: set = field(default_factory=set)
     # Los nombres de las reservas que están en el techo.
     llenas: list = field(default_factory=list)
+    # Los módulos de vivienda de la partida, que encarecen el siguiente.
+    modulos: int = 0
 
     def celdas(self):
         return {(p.x, p.y) for p in self.parcelas}
@@ -139,7 +141,8 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
         if _sobra(colonia, plano):
             continue
         precio = construccion.precio_de_levantar(
-            plano, monedas=colonia.monedas, margen=colonia.margen, existencias=colonia.existencias)
+            plano, monedas=colonia.monedas, margen=colonia.margen, existencias=colonia.existencias,
+            ya_hay=colonia.modulos)
         if isinstance(precio, construccion.Rechazo):
             continue
         for parcela in solares:

@@ -56,11 +56,10 @@ que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca n
 
 ### La población
 
-Si las celdas verdes dan comida para alguien más de los que caben en las viviendas, levanta otro
-módulo, después de terraformar y uno cada vez. Las naves siguen las reglas de `motor/poblacion.py`;
-de cada partida se apunta cuándo llega el primer colono y cuántos hay al acabar.
-Los colonos ponen cuadrillas de obra, y el jugador las usa como las demás. Sin ningún umbral
-del planeta que deje llegar a la etapa verde no hay comida y no llega nadie.
+Después de terraformar, levanta módulos de vivienda, uno cada vez, en cuanto puede pagar el siguiente
+(cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`; de cada
+partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Los colonos ponen cuadrillas
+de obra, y el jugador las usa como las demás.
 
 ### El planeta
 
@@ -379,7 +378,6 @@ class Partida:
         # Los exploradores que están fuera: `(celda, cuándo vuelve)`.
         self.exploradores = []
         self.colonos = 0
-        self.proxima_nave = None
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -563,7 +561,7 @@ class Partida:
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen(),
-            existencias=self._existencias())
+            existencias=self._existencias(), ya_hay=self._modulos())
         if isinstance(precio, construccion.Rechazo):
             if precio.motivo == construccion.SIN_CAUDAL:
                 return self._sostener(precio.faltas, vistos)
@@ -725,18 +723,13 @@ class Partida:
 
     # ── la población ──────────────────────────────────────────────────────
 
-    def _comida(self):
-        huertos = len(poblacion.altas(self.parcelas.values(), poblacion.HUERTO))
-        return (poblacion.RACIONES_POR_CELDA_VERDE * len(self.verdes())
-                + poblacion.comida_de_huertos(huertos, self.colonos))
+    def _modulos(self):
+        # `altas` cuenta los que están en pie y los que están en obra.
+        return len(poblacion.altas(self.parcelas.values()))
 
     def _alojar(self):
-        """Levantar otro módulo si hay comida para más gente de la que cabe. Devuelve si lo ha
-        empezado."""
-        modulos = [
-            p for p in self.parcelas.values()
-            if p.blueprint is not None and p.blueprint.key == poblacion.VIVIENDA]
-        if any(p.level < 1 for p in modulos) or poblacion.plazas(len(modulos)) >= self._comida():
+        """Levantar otro módulo, uno cada vez, si llega para pagarlo. Devuelve si lo ha empezado."""
+        if any(p.blueprint.key == poblacion.VIVIENDA for p in self.obras()):
             return False
         return self._levantar(self.planos[poblacion.VIVIENDA])
 
@@ -969,7 +962,8 @@ class Partida:
                     colonos=self.colonos):
                 continue
             precios.append(construccion.precio_de_levantar(
-                plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra))
+                plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra,
+                ya_hay=self._modulos()))
 
         iguales = {
             (p.blueprint.key, p.level): p for p in activas if not construccion.en_marcha(p)}
@@ -1027,7 +1021,7 @@ class Partida:
         self._volver_exploradores()
         # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
         self._avanzar_planeta(verdes)
-        self._avanzar_poblacion(antes, verdes)
+        self._avanzar_poblacion(antes)
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
                 if parcela.blueprint.key == PUERTO:
@@ -1054,16 +1048,13 @@ class Partida:
             if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
                 self.resultado.primer_almacen_lleno = self._segundos()
 
-    def _avanzar_poblacion(self, antes, verdes):
+    def _avanzar_poblacion(self, antes):
         despues = poblacion.avanzar(
-            self.colonos, self.proxima_nave, antes, self.now,
-            altas=poblacion.altas(self.parcelas.values()),
-            huertos=poblacion.altas(self.parcelas.values(), poblacion.HUERTO),
-            comida=poblacion.RACIONES_POR_CELDA_VERDE * len(verdes))
+            self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()))
         # Una cuadrilla más cambia lo que se puede decidir.
         if poblacion.cuadrillas(despues.colonos) != poblacion.cuadrillas(self.colonos):
             self._cambio()
-        self.colonos, self.proxima_nave = despues.colonos, despues.proxima_nave
+        self.colonos = despues.colonos
         if despues.llegadas and self.resultado.primer_colono is None:
             self.resultado.primer_colono = int(
                 (despues.llegadas[0].cuando - INICIO).total_seconds())
