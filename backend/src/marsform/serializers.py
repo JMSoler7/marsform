@@ -14,8 +14,8 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Operation, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, niebla, obra, obras_de_planeta, planeta, planos, poblacion, reparto, reservas,
-    terraformacion, toma)
+    ahora, construccion, expedicion, muralla, niebla, obra, obras_de_planeta, planeta, planos,
+    poblacion, reparto, reservas, terraformacion, toma)
 
 
 def serialize_amounts(amounts):
@@ -975,6 +975,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     cuerpo = player.cuerpo_actual
     phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
     roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
+    alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
 
     return {
         'x': parcel.x,
@@ -1034,4 +1035,11 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         # Whether this cell touches the city's wall. Only the frontier can be taken, so
         # the panel has to be able to say why the button is not there.
         'adjacent': player.touches_colony(parcel.x, parcel.y),
+        # Lo que habría dentro si se juega ahora: las mismas cifras que dará `conquista/empezar`.
+        'partida': {
+            **muralla.dificultad(
+                parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
+                reglas=catalogo.MURALLA),
+            'alturas': alturas,
+        },
     }

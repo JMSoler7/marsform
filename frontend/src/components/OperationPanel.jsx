@@ -38,7 +38,7 @@ import { colonyPace, machinePace } from '../game/heat'
  */
 export default function OperationPanel({
   selected, briefing, operation, player, config, busy,
-  onOpen, onAssign, onCrew, onAbandon,
+  onOpen, onAssign, onCrew, onAbandon, secundaria = false,
   // Para que «Falta …» lleve a donde está enterrada la máquina. Ver `buriedCell`.
   colony, soldierTypes, onShowSoldier,
 }) {
@@ -65,7 +65,7 @@ export default function OperationPanel({
         short={crewShort(briefing?.work, machines)}
         floor={workFloor(briefing?.work, player, config)}
         single={workSingle(briefing?.work, player, config)}
-        goTo={goTo}
+        goTo={goTo} secundaria={secundaria}
       />
     )
   }
@@ -284,6 +284,7 @@ function Progress({ operation, config, owned, here, done, total, now }) {
  */
 function Report({
   work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {}, single = {}, goTo,
+  secundaria,
 }) {
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
@@ -388,7 +389,7 @@ function Report({
         <div className="open-actions pop-principal">
           <button
             type="button"
-            className="btn btn-go btn-block"
+            className={`btn btn-block${secundaria ? '' : ' btn-go'}`}
             disabled={busy}
             onClick={() => onOpen?.()}
             data-coach="open"

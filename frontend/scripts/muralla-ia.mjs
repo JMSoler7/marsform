@@ -1,0 +1,59 @@
+/**
+ * Una IA sencilla que juega «La muralla avanza», adaptada de
+ * `docs/prototipos/la-muralla-avanza-ia.cjs` a la partida del juego: cualquier número de autómatas y
+ * cualquier mezcla de chasis. Sirve para las pruebas y para medir el equilibrio.
+ *
+ * Es una función suelta, sin dependencias, para poder mandarla tal cual a la página.
+ */
+export function juegaPaso(J) {
+  const { bots, segs, mando } = J
+  const bugs = J.bugs.filter((b) => !b.dead && !b.fly)
+  const abiertos = segs.filter((s) => !s.lock).sort((a, c) => a.h - c.h)
+  const caido = bots.find((o) => o.down)
+  const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+  const ayudante = caido && bots.filter((o) => !o.down)
+    .sort((a, c) => distancia(a, caido) - distancia(c, caido))[0]
+
+  bots.forEach((b) => {
+    if (b.down) return
+    // Cada autómata se queda con un tramo, por dentro, hasta cerrarlo: primero el más avanzado.
+    if (!b.encargo || b.encargo.lock) {
+      const libres = abiertos.filter((o) => !bots.some((x) => x !== b && !x.down && x.encargo === o))
+      b.encargo = (libres.length ? libres : abiertos)
+        .slice().sort((a, c) => (c.h * 8 - distancia(b, { x: c.mx, z: c.mz }) * 0.3)
+          - (a.h * 8 - distancia(b, { x: a.mx, z: a.mz }) * 0.3))[0]
+    }
+    const s = b.encargo
+    if (s) {
+      const q = Math.hypot(s.mx, s.mz) || 1
+      b.tx = s.mx - (s.mx / q) * 1.3
+      b.tz = s.mz - (s.mz / q) * 1.3
+    }
+    if (b === ayudante) {
+      b.tx = caido.x + 1
+      b.tz = caido.z
+    }
+    if (b.c > 0 || b.stun > 0 || !b.habilidad) return
+    let cerca = null
+    let d = 1e9
+    for (const e of bugs) {
+      const n = distancia(e, b)
+      if (n < d) {
+        d = n
+        cerca = e
+      }
+    }
+    const usa = (x, z) => {
+      const antes = { x: mando.x, z: mando.z, sel: mando.sel }
+      Object.assign(mando, { x, z })
+      J.habilidad(b)
+      Object.assign(mando, antes)
+    }
+    if (b.habilidad === 'canonazo' && cerca && d < 15) usa(cerca.x, cerca.z)
+    if (b.habilidad === 'congelar' && cerca && d < 11) usa(cerca.x, cerca.z)
+    if (b.habilidad === 'embestir' && cerca && d < 7 && !caido) usa(cerca.x, cerca.z)
+    if (b.habilidad === 'cerrar' && abiertos.some((o) => Math.hypot(o.mx - b.x, o.mz - b.z) < 4)) {
+      usa(b.x, b.z)
+    }
+  })
+}

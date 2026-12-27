@@ -1,0 +1,181 @@
+/* «La muralla avanza», por encima de todo lo demás. */
+.muralla {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #2a1420;
+  color: #fff3e6;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.muralla canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+.muralla button { touch-action: manipulation; }
+.muralla-espera { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; }
+
+.muralla-arriba {
+  position: absolute;
+  top: calc(12px + var(--sa-t));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 56vw);
+  text-align: center;
+  pointer-events: none;
+}
+.muralla-tramos { display: flex; gap: 5px; }
+.muralla-tramos i { flex: 1; height: 12px; background: #1b0d14b0; border-radius: 4px; overflow: hidden; }
+.muralla-tramos b { display: block; height: 100%; background: #ffae42; }
+.muralla-tramos .ok b { background: #7ff0e0; }
+.muralla-mensaje { margin: 8px 0 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 12px #000a; }
+.muralla-salir {
+  position: absolute;
+  top: calc(10px + var(--sa-t));
+  left: calc(10px + var(--sa-l));
+  min-height: 44px;
+}
+.muralla-combo {
+  position: absolute;
+  right: 6vw;
+  top: 20vh;
+  margin: 0;
+  text-align: right;
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1;
+  color: #ffe08a;
+  text-shadow: 0 4px 24px #a33c;
+  pointer-events: none;
+}
+.muralla-combo small { display: block; font-size: 18px; color: #fff; }
+
+.muralla-mandos {
+  position: absolute;
+  left: calc(10px + var(--sa-l));
+  right: calc(10px + var(--sa-r));
+  bottom: calc(10px + var(--sa-b));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.muralla-tarjetas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 780px;
+  flex: 1;
+}
+.muralla-tarjetas button {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 140px;
+  max-width: 190px;
+  min-height: 56px;
+  padding: 6px 10px 11px;
+  text-align: left;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #1b0d14d0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.muralla-tarjetas button.sel { border-color: #fff; }
+.muralla-tarjetas button.down { opacity: 0.55; }
+.muralla-tarjetas u {
+  position: absolute;
+  inset: 0;
+  background: #ffffff1f;
+  transform-origin: left;
+}
+.muralla-tarjetas span,
+.muralla-tarjetas em {
+  position: relative;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.muralla-tarjetas span { font-weight: 700; font-size: 14px; }
+.muralla-tarjetas span i {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 13px;
+  color: #1b0d14;
+}
+.muralla-tarjetas em { font-style: normal; font-size: 12px; color: #ffd9ae; }
+.muralla-tarjetas s { position: absolute; left: 0; bottom: 0; height: 5px; background: #8be28b; }
+.muralla-tarjetas s.poca { background: #ff6a4a; }
+
+.muralla-habilidad {
+  pointer-events: auto;
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 92px;
+  border: 4px solid;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1b0d14e0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+.muralla-habilidad:disabled { opacity: 0.6; }
+.muralla-habilidad u {
+  position: absolute;
+  inset: 0;
+  background: #ffffff2a;
+  transform-origin: bottom;
+}
+.muralla-habilidad span { position: relative; display: block; line-height: 1.15; }
+
+.muralla-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, 92vw);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 18px;
+  text-align: center;
+  color: var(--paper);
+}
+.muralla-panel h2, .muralla-panel p { margin: 0; }
+.muralla-panel .btn { min-height: 44px; }
+.muralla-botin { font-weight: 800; color: var(--amber); }
+
+/* Poca altura: el móvil en horizontal. */
+@media (max-height: 540px) {
+  .muralla-arriba { top: calc(8px + var(--sa-t)); width: min(380px, 50vw); }
+  .muralla-mensaje { margin-top: 4px; font-size: 16px; }
+  .muralla-mandos { gap: 8px; }
+  .muralla-tarjetas { gap: 6px; justify-content: flex-start; }
+  .muralla-tarjetas button { flex-basis: 104px; max-width: 130px; min-height: 48px; padding: 4px 8px 9px; }
+  .muralla-tarjetas span { font-size: 12px; }
+  .muralla-tarjetas em { font-size: 11px; }
+  .muralla-habilidad { width: 80px; height: 80px; font-size: 11px; }
+}
