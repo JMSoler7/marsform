@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Un solo candado por máquina que falta, no uno en cada celda cerrada",
+    "texto": "En el mapa ya no sale un candado en cada celda cerrada: solo uno por cada máquina que te falta, en la celda más cercana al Núcleo.",
+    "pr": 411,
+    "issue": 407
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Mapa del sector: fuera los puntos de cofres, solo las máquinas que faltan",
     "texto": "El mapa del sector ya no está lleno de puntos rojos: solo enseña lo tuyo y, con su chapa, las máquinas que aún te faltan.",
     "pr": 410,
