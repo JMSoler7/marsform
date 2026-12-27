@@ -30,6 +30,7 @@
  * que están en el 5 y el 7. Lo comprueba `test_no_phase_arrives_before_its_machine`.
  */
 
+import { cellKey } from './city'
 import { cacheKey, cellHash, cellRing } from './terrain'
 
 /** El salto del sorteo de guarnición, el mismo que `bichos._cell_pick(x, y, 907, n)`. */
@@ -137,4 +138,25 @@ function forcedBy(x, y, config, withPlants) {
  */
 export function cellLocked(x, y, config, seed, have, withPlants = false) {
   return cellNeeds(x, y, config, seed, withPlants).filter((role) => !have.has(role))
+}
+
+/**
+ * Dónde va la chapa de cada máquina que falta: **una por máquina**, en la celda cerrada de `cells`
+ * más cercana al Núcleo (a igual distancia, la de menor x y luego menor y).
+ *
+ * De cada celda cuenta la primera máquina que le falta, así que dos chapas nunca caen en la misma.
+ * Devuelve un mapa de `cellKey` a rol.
+ */
+export function lockMarks(cells, config, origin, lockedAt) {
+  const far = ({ x, y }) => (x - origin.x) ** 2 + (y - origin.y) ** 2
+  const marked = new Set()
+  const marks = new Map()
+  const nearest = [...cells].sort((a, b) => far(a) - far(b) || a.x - b.x || a.y - b.y)
+  nearest.forEach(({ x, y }) => {
+    const [role] = lockedAt(x, y)
+    if (!role || marked.has(role)) return
+    marked.add(role)
+    marks.set(cellKey(x, y), role)
+  })
+  return marks
 }
