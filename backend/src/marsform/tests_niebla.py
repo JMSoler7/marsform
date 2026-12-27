@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
-from .models import Exploracion, Operation, OperationUnit, Parcel, Planeta, Player
+from .models import BuildingBlueprint, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player
 from .motor import apertura, niebla
 
 API = '/api/marsform/'
@@ -47,7 +47,7 @@ class MotorTests(SimpleTestCase):
 
     def reconocer(self, x, y, **cambios):
         datos = dict(
-            reconocidas=set(), en_camino=set(), colonia={(0, 1)},
+            reconocidas=set(), en_camino=set(), plazas=settings.GAME_SCOUT_SLOTS, colonia={(0, 1)},
             now=timezone.now(), ajustes=settings)
         datos.update(cambios)
         return niebla.reconocer(x, y, **datos)
@@ -242,6 +242,49 @@ class ExploradorApiTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn('sonda', response.json()['error'])
         self.assertEqual(Exploracion.objects.count(), 2)
+
+    def torre(self, x, y, level=1):
+        obra = {} if level else {'ready_at': timezone.now() + timedelta(hours=1), 'pending_level': 1}
+        Parcel.objects.create(
+            planeta=Planeta.de(self.player), x=x, y=y, owner=self.player, level=level,
+            blueprint=BuildingBlueprint.objects.get(key='vigia'), **obra)
+
+    def llenar_las_plazas_de_base(self):
+        for x in (-1, 0):
+            self.assertEqual(self.mandar(x, 2).status_code, 201)
+
+    def test_una_torre_en_pie_da_una_sonda_mas(self):
+        self.torre(-1, 1)
+        self.assertEqual(self.jugador()['niebla']['plazas'], 3)
+        self.llenar_las_plazas_de_base()
+        self.assertIn('reconocer', [o['tipo'] for o in self.jugador()['ahora']['opciones']])
+
+        response = self.mandar(1, 2)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        estado = response.json()['player']
+        self.assertEqual(len(estado['niebla']['exploradores']), 3)
+        self.assertNotIn('reconocer', [o['tipo'] for o in estado['ahora']['opciones']])
+        self.assertEqual(self.mandar(1, 0).status_code, 400)
+
+    def test_una_torre_en_obra_no_da_sonda(self):
+        self.torre(-1, 1, level=0)
+        self.assertEqual(self.jugador()['niebla']['plazas'], 2)
+        self.llenar_las_plazas_de_base()
+
+        response = self.mandar(1, 2)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('sonda', response.json()['error'])
+
+    def test_dos_torres_dan_dos_sondas_mas(self):
+        self.torre(-1, 1)
+        self.torre(1, 1)
+
+        self.assertEqual(self.jugador()['niebla']['plazas'], 4)
+        for x, y in ((-1, 2), (0, 2), (1, 2), (1, 0)):
+            self.assertEqual(self.mandar(x, y).status_code, 201, (x, y))
+        self.assertEqual(self.mandar(-1, 0).status_code, 400)
 
     def test_al_volver_la_celda_queda_reconocida_y_se_cuenta(self):
         self.mandar()

@@ -737,7 +737,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # segundo cargador, un segundo intervalo y un segundo estado que pueden discrepar.
         'operations': [serialize_operation(operation) for operation in operations_open],
         'fronts': settings.GAME_OPERATION_FRONTS,
-        'niebla': serialize_fog(player),
+        'niebla': serialize_fog(player, parcels=parcels),
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works,
             operations_open=operations_open, world=world, reserves=reserves),
@@ -821,7 +821,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
     }
 
 
-def serialize_fog(player, now=None):
+def serialize_fog(player, now=None, parcels=None):
     """La niebla de esta partida, o `None` si no tiene.
 
     `conocidas` son todas las celdas que no están en la niebla; `exploradores`, los que siguen
@@ -856,7 +856,8 @@ def serialize_fog(player, now=None):
             })
     return {
         'conocidas': known, 'exploradores': out, 'vueltas': back,
-        'plazas': settings.GAME_SCOUT_SLOTS,
+        'plazas': support.scout_slots(
+            player.active_parcels() if parcels is None else parcels),
     }
 
 

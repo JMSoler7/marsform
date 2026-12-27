@@ -259,7 +259,7 @@ def reconocer(colonia, *, now, ajustes):
             continue
         salida = niebla.reconocer(
             x, y, reconocidas=colonia.reconocidas, en_camino=colonia.explorando,
-            colonia=tomadas, now=now, ajustes=ajustes)
+            plazas=support.scout_slots(colonia.activas), colonia=tomadas, now=now, ajustes=ajustes)
         if isinstance(salida, niebla.Salida):
             posibles.append((salida.vuelve_en, terrain.cell_ring(x, y), x, y))
     if not posibles:

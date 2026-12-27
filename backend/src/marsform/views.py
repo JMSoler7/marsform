@@ -1326,6 +1326,7 @@ def scout_parcel(request):
         reconocidas=player.reconocidas(),
         en_camino=set(player.viajes().filter(returned_at__isnull=True)
                       .values_list('parcel__x', 'parcel__y')),
+        plazas=support.scout_slots(active),
         colonia=player.cells_held(),
         now=now,
         ajustes=settings,
@@ -1356,7 +1357,7 @@ def scout_on_foot(request):
         return Response({'error': 'Falta el autómata'}, status=400)
 
     player = _player_for_update(request.user)
-    now, _, soldiers = _tick(player)
+    now, active, soldiers = _tick(player)
     if not player.con_niebla:
         return Response({'error': SCOUT_FOOT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
 
@@ -1365,6 +1366,7 @@ def scout_on_foot(request):
         reconocidas=player.reconocidas(),
         en_camino=set(player.viajes().filter(returned_at__isnull=True)
                       .values_list('parcel__x', 'parcel__y')),
+        plazas=support.scout_slots(active),
         maquina=next((s for s in soldiers if s.pk == automata), None),
         now=now,
         ajustes=settings,

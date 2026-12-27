@@ -486,7 +486,7 @@
     "key": "vigia",
     "name": "Torre de vigía",
     "icon": "🏗️",
-    "description": "Ve 7 celdas a la redonda",
+    "description": "Una sonda más",
     "kind": "support",
     "familia": "obra",
     "produces": null,

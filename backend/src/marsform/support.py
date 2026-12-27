@@ -78,7 +78,8 @@ STORE_FACTOR = Decimal('2')
 # admite, y con él la forma de la ciudad importa por primera vez.
 PURIFIER_RELIEF = Decimal('0.20')
 
-# La vigía ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
+# La vigía da una sonda más (ver `scout_slots`). Además, en las partidas sin niebla:
+# ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
 # problema del mapa que hoy no tiene solución dentro del juego — hay **una** máquina por chasis y
 # encontrarla es mirar debajo de cada piedra, que es la gracia la primera vez y un peaje la
 # segunda. No quita la búsqueda: la convierte en una inversión.
@@ -216,6 +217,12 @@ def crews(parcels, colonos):
     `colonos` llegados."""
     return (settings.GAME_CREWS + CREW_EACH * len(_standing(parcels, CREW))
             + poblacion.cuadrillas(colonos))
+
+
+def scout_slots(parcels):
+    """Cuántas sondas puede tener fuera la colonia a la vez: las de base y una por cada torre de
+    vigía terminada. `parcels` son las del planeta que se mira."""
+    return settings.GAME_SCOUT_SLOTS + len(_standing(parcels, WATCHTOWER))
 
 
 def adjacent(parcels, x, y, key):
