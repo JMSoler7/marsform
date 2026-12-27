@@ -337,7 +337,7 @@ const NAMES = {
   piezas: 'Fábrica de piezas', refrigerante: 'Planta de refrigerante',
   explosivos: 'Fábrica de explosivos', opticas: 'Taller óptico',
   hidraulica: 'Planta hidráulica', remaches: 'Forja de remaches',
-  grua: 'Grúa', almacen: 'Almacén', depuradora: 'Depuradora', arsenal: 'Arsenal',
+  grua: 'Grúa', almacen: 'Silo de banco', depuradora: 'Depuradora', arsenal: 'Arsenal',
   bunker: 'Búnker', vigia: 'Torre de vigía', cargas: 'Silo de cargas',
   bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
   calefactor: 'Calefactor', extractor: 'Extractor de gas',
@@ -888,7 +888,7 @@ const BLUEPRINTS = [
   { key: 'banco', name: 'Banco', familia: 'dinero', kind: 'producer', produces: 'money', description: 'Da monedas', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '600', rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
   // Los ocho que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
-  { key: 'almacen', name: 'Almacén', familia: 'dinero', kind: 'support', produces: null, description: 'Doble silo a bancos pegados', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
+  { key: 'almacen', name: 'Silo de banco', familia: 'dinero', kind: 'support', produces: null, description: 'Doble silo a bancos pegados', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
   { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una plaza más al taller', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },

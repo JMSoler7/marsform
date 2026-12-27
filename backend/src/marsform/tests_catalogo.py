@@ -71,6 +71,14 @@ class CatalogoTests(TestCase):
         self.assertEqual(BuildingBlueprint.objects.get(key='solar').name, 'Placa solar')
         self.assertTrue(BuildingBlueprint.objects.filter(key='banco').exists())
 
+    def test_el_edificio_de_los_bancos_no_se_llama_almacen(self):
+        # «Almacén» es lo que guarda reservas (diseño §5). Sobre una base con el nombre viejo,
+        # cargar el catálogo lo cambia sin migración.
+        BuildingBlueprint.objects.filter(key='almacen').update(name='Almacén')
+        catalogo.cargar()
+        self.assertEqual(BuildingBlueprint.objects.get(key='almacen').name, 'Silo de banco')
+        self.assertFalse(BuildingBlueprint.objects.filter(name='Almacén').exists())
+
     def test_referencia_a_un_chasis_que_no_existe(self):
         # El chasis cambia antes de llegar al error: tampoco eso puede quedarse.
         self.editar(catalogo.CHASIS,
