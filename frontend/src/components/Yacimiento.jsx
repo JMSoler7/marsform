@@ -6,7 +6,7 @@ import { drawAfloramiento } from '../render/yacimiento'
 const LADO = 40
 
 /** El yacimiento de la celda elegida, en su ficha. Sin yacimiento no ocupa sitio. */
-export default function Yacimiento({ cell, config, seed, compact = false }) {
+export default function Yacimiento({ cell, config, seed }) {
   const clase = yacimiento(cell.x, cell.y, config, seed)
   const canvasRef = useRef(null)
 
@@ -24,18 +24,6 @@ export default function Yacimiento({ cell, config, seed, compact = false }) {
 
   if (!clase) return null
   const nombre = config.yacimientos.clases.find((c) => c.key === clase)?.name ?? clase
-
-  if (compact) {
-    return (
-      <canvas
-        ref={canvasRef}
-        style={{ width: LADO, height: LADO }}
-        role="img"
-        aria-label={`Yacimiento de ${nombre.toLowerCase()}`}
-        title={`Yacimiento de ${nombre.toLowerCase()}`}
-      />
-    )
-  }
 
   return (
     <div className="yacimiento">

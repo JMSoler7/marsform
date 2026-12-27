@@ -8,8 +8,10 @@ import { costEntries, formatAmount, missingText, perHour } from '../game/resourc
  * `muted` quita el color, para cifras que no son las de ahora - lo que consumiría un edificio
  * dentro de un nivel, por ejemplo. El color es como esta fila dice «esto es real y esto es lo
  * que te cuesta», así que una hipótesis no debe llevarlo.
+ *
+ * Con `sign` la cifra lleva ese signo delante y el icono pasa detrás: «−39/h ⚡».
  */
-export default function AmountTags({ amounts, wallet, perHour: rate = false, muted = false }) {
+export default function AmountTags({ amounts, wallet, perHour: rate = false, muted = false, sign = '' }) {
   const entries = costEntries(amounts, wallet)
   if (entries.length === 0) return <span className="tag is-muted">—</span>
 
@@ -21,12 +23,13 @@ export default function AmountTags({ amounts, wallet, perHour: rate = false, mut
         return (
           <span
             key={entry.key}
-            className={`tag${muted ? ' is-muted' : short ? ' is-short' : ''}`}
+            className={`tag${muted ? ' is-muted' : short ? ' is-short' : ''}${sign ? ' is-signed' : ''}`}
             style={{ '--res': entry.color }}
             title={short ? `Te faltan: ${missingText({ [entry.key]: entry.amount }, wallet)}`
               : entry.label}
           >
             <ResourceIcon resource={entry.key} size={14} />
+            {sign}
             {rate ? `${formatAmount(perHour(entry.amount))}/h` : formatAmount(entry.amount)}
           </span>
         )
