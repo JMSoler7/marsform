@@ -3,6 +3,7 @@ import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
+import ReserveFix from './ReserveFix'
 import {
   FLOW_ORDER, formatAmount, perHour, resourceMeta,
 } from '../game/resources'
@@ -34,7 +35,7 @@ function missingFlows(keys) {
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
-  onBuild, onArm, goals, pointedAt = null,
+  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources,
 }) {
   const [open, setOpen] = useState(false)
   // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
@@ -242,6 +243,11 @@ export default function BuildingCard({
               {duration}
             </span>
           </div>
+          {!sealed && !taken && (
+            <ReserveFix
+              cost={blueprint.build_cost} reservas={reservas} onShowSources={onShowSources}
+            />
+          )}
         </div>
       )}
     </div>

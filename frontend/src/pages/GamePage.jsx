@@ -1012,7 +1012,7 @@ export default function GamePage() {
     }
   }
 
-  /** De los paneles de Marte y de la colonia al catálogo donde están los edificios que piden. */
+  /** Al catálogo, a la ficha del edificio que piden Marte, la colonia o un precio en reservas. */
   const handleShowSources = (key) => {
     point(key)
     setError(null)
@@ -1262,6 +1262,7 @@ export default function GamePage() {
             colony={parcels}
             soldierTypes={soldierTypes}
             onShowSoldier={handleShowSoldier}
+            onShowSources={handleShowSources}
             catalogueOpen={dockOpen && isBuildSection(section)}
             aiming={aiming}
             onAimStart={setAiming}
@@ -1293,6 +1294,7 @@ export default function GamePage() {
           buildTarget={buildTarget}
           armed={armed}
           onShowSoldier={handleShowSoldier}
+          onShowSources={handleShowSources}
           onBuild={handleBuild}
           onArm={setArmed}
           colony={parcels}

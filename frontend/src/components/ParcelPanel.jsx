@@ -6,6 +6,7 @@ import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
+import ReserveFix from './ReserveFix'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
 import { FAMILIES } from '../game/families'
@@ -33,6 +34,8 @@ export default function ParcelPanel({
   catalogueOpen,
   // Los chasis y el viaje del mapa, para el «Falta …» de la obra.
   soldierTypes, onShowSoldier,
+  // Del precio en reservas al catálogo. Ver `ReserveFix`.
+  onShowSources,
 }) {
   useTicker(500)
 
@@ -156,6 +159,7 @@ export default function ParcelPanel({
           busy={busy} onCollect={onCollect} onCollectAll={onCollectAll} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
+          onShowSources={onShowSources}
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
       )}
@@ -295,7 +299,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
-  onAttach, ladder, onSendExpedition,
+  onAttach, ladder, onSendExpedition, onShowSources,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
@@ -490,6 +494,13 @@ function BuildingPanel({
           {parcel.level + 1}
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
         </button>
+      )}
+      {/* Con la obra en marcha no es la reserva lo que frena. */}
+      {!parcel.building && (
+        <ReserveFix
+          cost={parcel.next_upgrade_cost} reservas={player?.reservas}
+          onShowSources={onShowSources}
+        />
       )}
 
       {open && (
