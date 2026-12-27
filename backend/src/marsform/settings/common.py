@@ -192,6 +192,10 @@ GAME_DEFENCE_RECOVERY = Decimal(os.environ.get('GAME_DEFENCE_RECOVERY', '300'))
 # comes from the thing the player is already doing, and it scales with the cell's defence,
 # so pushing into harder ground is what pays for the buildings that let you push further.
 GAME_CONQUEST_LOOT = Decimal(os.environ.get('GAME_CONQUEST_LOOT', '40'))
+# Lo más que paga una celda, sin contar el cofre (que se calcula sobre esto). Con las esperas cortas
+# se toman tantas celdas lejanas que las monedas sobraban (#445); los anillos 1 y 2 no llegan al
+# tope, y el 3 solo en parte. Ver `docs/ritmo.md`.
+GAME_CONQUEST_LOOT_CAP = Decimal(os.environ.get('GAME_CONQUEST_LOOT_CAP', '400'))
 
 
 # El nivel del jugador. La curva y el porqué están en levels.py.
