@@ -18,7 +18,7 @@ import { useEscape } from '../hooks/useEscape'
  * Lo interesante es el denominador, y hay tres clases porque son tres cosas distintas (ver
  * `views.get_stock`):
  *
- * * **Enterrado** — grúas, vigías, recolector: el mapa reparte un número fijo, así que `0/3` es una
+ * * **Enterrado** — grúas, vigías: el mapa reparte un número fijo, así que `0/4` es una
  *   cifra de verdad, y al lado va **cuántos quedan por desenterrar en esta partida**, que es lo que
  *   dice si merece la pena seguir empujando en una dirección.
  * * **Único** — los talleres: `0/1` por definición.

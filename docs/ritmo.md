@@ -15,6 +15,40 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Una grúa donde estaba el Recolector (#474)
+
+Medido el 27/12/2026, 20 semillas, radio 20, con el jugador de `simular --ritmo`. La cuarta grúa
+está en los anillos 4–6 (decisión #470). «Antes» son las tres de siempre. Los demás hallazgos no se
+mueven.
+
+| cuándo llega (mediana, y de la primera a la última semilla) | antes, 3 grúas | ahora, 4 grúas |
+| --- | --- | --- |
+| 1.ª grúa | 9 min (1 min–1,0 h) | 9 min (1 min–49 min) |
+| 2.ª grúa | 38 min (10 min–1,9 h) | **29 min** (10 min–1,4 h) |
+| 3.ª grúa | la lejana | **58 min** (19 min–1,9 h) |
+| La lejana (anillos 13–17) | 39 h (23–60 h) | 39 h (23–60 h) |
+
+| celdas propias (mediana, mínima–máxima) | antes | ahora |
+| --- | --- | --- |
+| a la hora | 121 (114–122) | 121 (114–122) |
+| a las 5 h | 253 (242–259) | 254 (244–256) |
+
+| esperas, «mediana / más larga (peor semilla)» | antes | ahora |
+| --- | --- | --- |
+| primera hora, nada que pulsar | 11 s / 52 s (1 min) | 11 s / 48 s (1 min) |
+| primera hora, nada útil que hacer | 12 s / 56 s (1 min) | 12 s / 54 s (1 min) |
+| horas 1–5, nada que pulsar | 16 s / 1 min (2 min) | 13 s / 47 s (1 min) |
+| horas 1–5, nada útil que hacer | 34 s / 4 min (6 min) | 36 s / 3 min (5 min) |
+| horas 5–24, nada que pulsar | 32 s / 4 min (6 min) | 27 s / 2 min (6 min) |
+| horas 5–24, nada útil que hacer | 56 s / 6 min (8 min) | 57 s / 6 min (8 min) |
+
+- **Acelera menos de lo que avisaba la #470:** las celdas a la hora y a las 5 h casi no cambian. Lo
+  que se nota es que las esperas más largas de las primeras horas se acortan.
+- Los anillos 1 a 4 duran lo mismo (47 s, 6, 10 y 16 min).
+- La tercera grúa cercana llega en la primera hora en la partida mediana.
+- La lejana no cabe en las 24 h de `ritmo`: su fila es del jugador de `simular`, radio 17, mismas 20
+  semillas, hasta que cae la última grúa.
+
 ## Cada módulo de vivienda, más caro (#466)
 
 Medido el 27/12/2026, semillas 1 a 3, radio 30, primeras 24 h con el jugador conectado de `simular`,

@@ -346,7 +346,7 @@ export default function GamePage() {
   const crossed = returnOpen ? []
     : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
 
-  // Un edificio desenterrado (grúa, vigía, recolector), con la misma espera que el umbral: con la
+  // Un edificio desenterrado (grúa, vigía), con la misma espera que el umbral: con la
   // pestaña oculta no se compara, y con una ventana delante el aviso no se gasta.
   const [findToast, setFindToast] = useState(null)
   const seenFinds = useRef(null)

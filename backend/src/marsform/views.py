@@ -700,8 +700,8 @@ def get_stock(request):
 
     Lo interesante es el denominador, porque hay **tres clases de tope** y son tres cosas distintas:
 
-    * **Los enterrados** (grúa, vigía, recolector) tienen un total de verdad: los reparte el mapa, y
-      `GAME_CACHE_BANDS` dice cuántos hay. Tres grúas, tres vigías, un recolector. Ése es el 0/3 que
+    * **Los enterrados** (grúa, vigía) tienen un total de verdad: los reparte el mapa, y
+      `GAME_CACHE_BANDS` dice cuántos hay. Cuatro grúas y tres vigías. Ése es el 0/4 que
       esta lista existe para poder leer.
     * **Los únicos** (los talleres) son 0/1 por definición.
     * **El resto** no tiene tope: se construyen los que quepan y el denominador es el terreno. Ahí el
@@ -1012,7 +1012,7 @@ def list_blueprints(request):
 
     Fuera van dos cosas. Los **talleres**, porque cada chasis está en una máquina perdida por el
     mapa y tomar esa celda es lo que levanta su taller — ver `_take_cell`. Y ahora también los
-    edificios **enterrados**: la grúa, la vigía y el recolector están repartidos por ahí fuera, y
+    edificios **enterrados**: la grúa y la vigía están repartidas por ahí fuera, y
     ofrecerlos aquí sería vender lo que además se regala.
 
     La grúa es la que explica por qué el cambio importa. Era el edificio que se compraba para

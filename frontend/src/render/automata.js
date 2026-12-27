@@ -823,8 +823,8 @@ export function drawRoleBadge(ctx, cx, cy, radius, role) {
  *
  * ### Por qué recibe el pincel en vez de elegirlo
  *
- * Porque lo enterrado dejó de ser solo máquinas: hay tres grúas, tres vigías y un recolector
- * repartidos por el mapa, y son edificios. El tratamiento —la duna, el recorte, el polvo, la
+ * Porque lo enterrado dejó de ser solo máquinas: hay cuatro grúas y tres vigías
+ * repartidas por el mapa, y son edificios. El tratamiento —la duna, el recorte, el polvo, la
  * óptica— es lo que dice «esto está enterrado» y no puede duplicarse por cada familia de dibujos;
  * pero `render/buildings.js` ya importa de aquí, así que no se puede importar de allí sin cerrar un
  * ciclo. La salida es que quien llama traiga el pincel: `chassisPainter` o `buildingPainter`.

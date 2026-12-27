@@ -683,7 +683,7 @@ class CacheTests(ColonyTests):
         Ninguna dejaría el chasis inobtenible y no se vería jugando hasta que alguien empujara
         veinte anillos para nada. Dos y encontrarla dejaría de ser el juego.
 
-        **Solo los chasis.** Los edificios enterrados van de varios a propósito —hay tres grúas y
+        **Solo los chasis.** Los edificios enterrados van de varios a propósito —hay cuatro grúas y
         tres vigías— así que la regla del «exactamente uno» es de las máquinas y no del mecanismo.
         De que ninguno se pierda por el camino se encarga `BuriedBuildingTests`.
         """
@@ -4836,7 +4836,7 @@ class ProducerLadderTests(ColonyTests):
 class BuriedBuildingTests(ColonyTests):
     """Lo que hay enterrado por el mapa, y las dos formas de ganarlo.
 
-    Empezó siendo un chasis por banda. Ahora hay tres grúas, tres vigías y un recolector repartidos
+    Empezó siendo un chasis por banda. Ahora hay cuatro grúas y tres vigías repartidas
     además de los cinco chasis, las bandas se solapan y algunas guardan varias cosas — así que lo
     que se fija aquí es que **nada se pierda**: si dos hallazgos cayeran en la misma celda, uno de
     los dos no existiría en esa partida y nadie se enteraría.
@@ -4937,6 +4937,43 @@ class BuriedBuildingTests(ColonyTests):
         self.assertTrue(Soldier.objects.filter(parcel=parcel).exists())
         self.player.refresh_from_db()
         self.assertIn('cryo', self.player.unlocked)
+
+    def test_hay_cuatro_gruas_y_ningun_recolector(self):
+        for seed in range(1, 51):
+            with self.subTest(seed=seed):
+                claves = list(terrain.cache_map(seed).values())
+                self.assertEqual(claves.count(support.CREW), 4)
+                self.assertNotIn(support.HARVESTER, claves)
+
+    def test_la_cuarta_grua_no_mueve_los_demas_hallazgos(self):
+        """Está en las celdas del reparto que tenía el Recolector (#474), y es lo único que cambia."""
+        bandas = list(settings.GAME_CACHE_BANDS)
+        sitio = bandas.index((4, 6, 'grua', 1))
+        self.assertEqual(sitio, 1)
+        bandas[sitio] = (4, 6, support.HARVESTER, 1)
+        semillas = range(1, 201)
+        ahora = {seed: terrain.cache_map(seed) for seed in semillas}
+        # `cache_map` se acuerda por semilla, no por bandas.
+        self.addCleanup(terrain.cache_map.cache_clear)
+        with override_settings(GAME_CACHE_BANDS=tuple(bandas)):
+            terrain.cache_map.cache_clear()
+            for seed in semillas:
+                with self.subTest(seed=seed):
+                    antes = {
+                        celda: support.CREW if clave == support.HARVESTER else clave
+                        for celda, clave in terrain.cache_map(seed).items()}
+                    self.assertEqual(ahora[seed], antes)
+
+    def test_una_colonia_con_un_recolector_en_pie_sigue_cargando(self):
+        parcel = self.grant_building(support.HARVESTER)
+
+        for path in ('player/', 'config/', 'map/', 'stock/', 'blueprints/ladders/', 'blueprints/'):
+            with self.subTest(path=path):
+                response = self.client.get(f'/api/marsform/{path}')
+                self.assertEqual(response.status_code, 200)
+
+        parcel.refresh_from_db()
+        self.assertEqual((parcel.blueprint.key, parcel.level), (support.HARVESTER, 1))
 
 
 @override_settings(GAME_STIPEND_RATE=Decimal('0.1'))
