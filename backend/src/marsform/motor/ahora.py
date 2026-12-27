@@ -205,8 +205,15 @@ def subir(colonia):
         SUBIR, parcela.x, parcela.y, parcela.blueprint.key, len(posibles))
 
 
-def conquistar(colonia, *, en_niebla, defensa_en, now, ajustes):
-    """Las celdas en las que hoy se puede abrir una obra. Señala la más blanda."""
+def conquistar(colonia, *, planos, sabe, en_niebla, defensa_en, now, ajustes):
+    """Las celdas en las que hoy se puede abrir una obra.
+
+    Señala la más blanda de las que guardan un chasis que la colonia aún no tiene y, si no hay
+    ninguna, la más blanda de todas.
+    """
+    faltan = {
+        plano.key for plano in planos
+        if plano.kind == talleres.TALLER_KIND and not sabe(plano)}
     tomadas = colonia.celdas()
     frontera = {(x + dx, y + dy) for x, y in tomadas for dx, dy in VECINAS} - tomadas
     posibles = []
@@ -221,10 +228,11 @@ def conquistar(colonia, *, en_niebla, defensa_en, now, ajustes):
                 tomada=False, con_obra=(x, y) in colonia.en_obra, defensa=defensa),
             now=now, ajustes=ajustes, estado=colonia.estado, en_niebla=en_niebla(x, y))
         if isinstance(abierta, apertura.Apertura):
-            posibles.append((defensa, x, y))
+            posibles.append(
+                (terrain.cache_key(x, y, colonia.semilla) not in faltan, defensa, x, y))
     if not posibles:
         return None
-    _, x, y = min(posibles)
+    *_, x, y = min(posibles)
     return Opcion(CONQUISTAR, x, y, cuantas=len(posibles))
 
 
@@ -282,7 +290,8 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now
         construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),
         subir(colonia),
         conquistar(
-            colonia, en_niebla=en_niebla, defensa_en=defensa_en, now=now, ajustes=ajustes),
+            colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, defensa_en=defensa_en, now=now,
+            ajustes=ajustes),
         reconocer(colonia, now=now, ajustes=ajustes),
         almacen(colonia, planos),
     )

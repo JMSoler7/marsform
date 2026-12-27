@@ -987,6 +987,7 @@ const BRIEFING = (() => {
       ],
     },
     guarded,
+    enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
   }
 })()
 

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -10,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone as reloj
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import support
+from . import support, terrain
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import ahora, planeta, planos
 
@@ -108,6 +109,33 @@ class MotorTests(SimpleTestCase):
             parcelas=[placa, obra, Parcela(-1, 1, pk=3)], activas=[placa], obras=[obra],
             maquinas=[Maquina(Chasis(), busy_count=2)]))
         self.assertEqual(que, {})
+
+    def test_conquistar_senala_el_chasis_que_falta_aunque_haya_otra_mas_blanda(self):
+        nevera = CATALOGO['cryo']
+        # La frontera de la placa y el solar, y en ella las celdas con la Nevera enterrada.
+        vecinas = [(x, y) for x in (-1, 0, 1, 2) for y in (0, 1, 2)
+                   if (x, y) not in ((0, 0), (0, 1), (1, 1))]
+        dura, blanda = vecinas[-1], vecinas[0]
+
+        def senalada(enterradas, sabidos=()):
+            with mock.patch.object(
+                    terrain, 'cache_key',
+                    side_effect=lambda x, y, seed: 'cryo' if (x, y) in enterradas else None):
+                que = ahora.conquistar(
+                    colonia(), planos=[PLACA, nevera],
+                    sabe=lambda plano: plano.key in sabidos, en_niebla=lambda x, y: False,
+                    defensa_en=lambda x, y: Decimal(1 if (x, y) == blanda else 9 if (x, y) == dura
+                                                    else 5),
+                    now=AHORA, ajustes=settings)
+            return que.x, que.y
+
+        self.assertEqual(senalada({dura}), dura)
+        # Con varias, la más blanda de ellas.
+        otra = vecinas[1]
+        self.assertEqual(senalada({dura, otra}), otra)
+        # Sin ninguna, o si ya se tiene el chasis, la más blanda.
+        self.assertEqual(senalada(set()), blanda)
+        self.assertEqual(senalada({dura}, sabidos=('cryo',)), blanda)
 
     def test_con_luz_de_sobra_no_se_recomienda_la_placa(self):
         justo = ahora.SOBRA_DESDE * PLACA.rate_at(1)
@@ -270,6 +298,25 @@ class ApiTests(TestCase):
             '/api/marsform/operations/start/', {'x': donde['x'], 'y': donde['y']})
         self.assertEqual(abierta.status_code, 201, abierta.content)
         self.assertEqual(abierta.json()['player']['ahora']['proximo']['tipo'], 'conquista')
+
+    def test_el_informe_dice_que_maquina_hay_enterrada(self):
+        user = User.objects.create_user(username='informe', password='informe123')
+        self.client.defaults['HTTP_AUTHORIZATION'] = (
+            f'Bearer {RefreshToken.for_user(user).access_token}')
+        que = self.client.get('/api/marsform/player/').json()['ahora']
+        donde = next(una for una in que['opciones'] if una['tipo'] == 'conquistar')
+
+        def enterrado():
+            with mock.patch.object(terrain, 'cache_key', return_value='cryo'):
+                informe = self.client.get(
+                    '/api/marsform/parcels/briefing/', {'x': donde['x'], 'y': donde['y']})
+            self.assertEqual(informe.status_code, 200, informe.content)
+            return informe.json()['enterrado']
+
+        self.assertEqual(enterrado(), {'key': 'cryo', 'name': 'Nevera', 'role': 'freezer'})
+        # Con la máquina ya en casa, la celda no la trae.
+        Player.objects.filter(user=user).update(unlocked=['cryo'])
+        self.assertIsNone(enterrado())
 
     def test_la_subvencion_en_su_tope_se_cobra_sin_banco_ni_recolector(self):
         user = User.objects.create_user(username='subvencion', password='subvencion123')
