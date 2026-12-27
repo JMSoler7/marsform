@@ -2143,7 +2143,7 @@ def build_on_parcel(request):
     # `Parcel.pending_upkeep`.
     construccion.levantar(
         parcel, blueprint, anfitrion=host, activas=active, celdas=player.terreno().count(), now=now,
-        instantanea=instant, ajustes=settings, estado=Planeta.de(player))
+        instantanea=instant, ajustes=settings, estado=Planeta.de(player), pagado=price.coste)
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
     # aunque la obra no haya terminado, porque lo que está ocupado es **el suelo**. Ver

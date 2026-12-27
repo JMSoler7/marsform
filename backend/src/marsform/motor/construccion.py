@@ -8,8 +8,9 @@ vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAM
 
 ### Qué tienen que tener los objetos
 
-* **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `obra_segundos`, `blueprint`,
-  `blueprint_id`, `attached_to` y `attached_to_id`.
+* **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `obra_segundos`, `obra_coste`,
+  `blueprint`, `blueprint_id`, `attached_to` y
+  `attached_to_id`.
 * **El plano:** lo que pide `planos.py`, y además `key`, `kind`, `produces`, `unique`, `max_level`
   y los métodos `rate_at`, `upkeep_at` y `cost_at`.
 
@@ -281,7 +282,7 @@ def _precio(coste, *, monedas, existencias, margen, consumo, aporte):
 
 def coste_de_levantar(plano, ya_hay=0):
     """Lo que cuesta levantarlo. El módulo de vivienda se encarece con cada uno que ya hay: `ya_hay`
-    son los de la partida, en pie o en obra (ver `poblacion.precio_de_modulo`)."""
+    son los del planeta, en pie o en obra (ver `poblacion.precio_de_modulo`)."""
     coste = plano.cost_at(0)
     if plano.key == poblacion.VIVIENDA:
         return poblacion.precio_de_modulo(coste, ya_hay)
@@ -338,15 +339,18 @@ def precio_de_subir(parcela, *, monedas, margen, existencias=None):
 
 
 def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantanea=False, ajustes,
-             estado=None):
+             estado=None, pagado=None):
     """Empezar a levantar `plano` en la parcela. Ya preguntado y cobrado.
 
     `anfitrion` es el taller del que pasa a ser parte una cochera, y `celdas`, cuántas tiene la
     colonia. El edificio no existe hasta que la obra termina (nivel 0), salvo en la apertura, donde
     es instantánea: ver `operations.opening_build`. `estado` es el del planeta, que puede acortar la
-    obra (ver `planeta.factor_obras`).
+    obra (ver `planeta.factor_obras`). `pagado` es lo que se ha cobrado, que se apunta para
+    devolver eso mismo si se cancela.
     """
     parcela.blueprint = plano
+    parcela.obra_coste = (
+        None if pagado is None else {clave: str(cuanto) for clave, cuanto in pagado.items()})
     # La pertenencia se decide al comprar, no al terminar.
     parcela.attached_to = anfitrion
     segundos = operations.opening_build(
@@ -392,13 +396,20 @@ def cancelar(parcela, *, ya_hay=0):
     """Parar la obra. Devuelve una `Devolucion` con lo pagado entero, o un `Rechazo`.
 
     No hay nada que ganar empezando una obra y cancelándola, así que cobrar por ello sería cobrar
-    por un error de clic. Lo que sí se pierde es el tiempo que llevaba. `ya_hay` son los **otros**
-    módulos de vivienda de la partida (ver `coste_de_levantar`).
+    por un error de clic. Lo que sí se pierde es el tiempo que llevaba.
+
+    Al levantar se devuelve lo que se apuntó al empezar: el precio del módulo de vivienda cambia con
+    los que se levanten o se cancelen después. Las obras empezadas antes de apuntarlo se calculan
+    con `ya_hay`, los **otros** módulos del planeta (ver `coste_de_levantar`).
     """
     if not en_marcha(parcela):
         return Rechazo(SIN_OBRA)
-    recursos = (coste_de_levantar(parcela.blueprint, ya_hay) if parcela.level < 1
-                else parcela.blueprint.cost_at(parcela.level))
+    if parcela.level >= 1:
+        recursos = parcela.blueprint.cost_at(parcela.level)
+    elif parcela.obra_coste is not None:
+        recursos = {clave: Decimal(cuanto) for clave, cuanto in parcela.obra_coste.items()}
+    else:
+        recursos = coste_de_levantar(parcela.blueprint, ya_hay)
     parcela.ready_at = None
     parcela.pending_level = 0
     # Si lo que se cancela es un edificio que todavía no existía, la parcela vuelve a estar vacía.

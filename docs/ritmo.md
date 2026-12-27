@@ -15,6 +15,45 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Cada módulo de vivienda, más caro (#466)
+
+Medido el 27/12/2026, semillas 1 a 3, radio 30, primeras 24 h con el jugador conectado de `simular`,
+que levanta un módulo (uno cada vez) en cuanto puede pagarlo. Cuentan los módulos en pie o en obra
+de **ese planeta** (decisión #461). El factor está en `catalogo/poblacion.json`
+(`encarece_por_modulo`).
+
+| módulo | antes (sin subida) | ×1,35 | **×1,5** (el que queda) |
+| --- | --- | --- | --- |
+| 1.º | 1.200 | 1.200 | **1.200** |
+| 2.º | 1.200 | 1.620 | **1.800** |
+| 3.º | 1.200 | 2.187 | **2.700** |
+| 4.º | 1.200 | 2.952 | **4.050** |
+| 5.º | 1.200 | 3.986 | **6.075** |
+| 6.º | 1.200 | 5.381 | **9.113** |
+| 7.º | 1.200 | 7.264 | **13.669** |
+| 8.º | 1.200 | 9.807 | **20.503** |
+
+Cuándo se termina cada uno (mediana de las tres semillas):
+
+| módulo | antes | ×1,35 | **×1,5** |
+| --- | --- | --- | --- |
+| 1.º | 11 min | 11 min | **11 min** |
+| 2.º | 15 min | 15 min | **15 min** |
+| 3.º | 19 min | 19 min | **20 min** |
+| 4.º | 23 min | 24 min | **24 min** |
+| 5.º | 27 min | 28 min | **34 min** |
+| 6.º | 31 min | 32 min | **1,96 h** |
+| 7.º | 34 min | 1,99 h | **2,83 h** |
+| 8.º | 37 min | 2,69 h | **4,03 h** |
+| Módulos a las 24 h | 121–163 | 16 | **12** |
+| Colonos a las 24 h | 738–990 | 108 | **84** |
+
+- **Se queda ×1,5** y no el ×1,35 de partida: a las 24 h deja 5 cuadrillas de colonos en vez de 7.
+- Los dos frenan; sin subida, la colonia acaba el día con decenas de cuadrillas.
+- Los primeros cuatro no se notan: en la primera hora las monedas sobran.
+- El anillo 10 y «Primera escarcha» cambian de una semilla a otra más que entre ×1,35 y ×1,5
+  (anillo 10: 13,3–13,9 h y 11,8–14,8 h).
+
 ## Topes de 30 y 15 minutos (#458)
 
 Medido el 27/12/2026, semilla 1, radio 20 (decisión #450: solo topes). Conquistar y construir pasan

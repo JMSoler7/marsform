@@ -9,8 +9,8 @@ Cada umbral del planeta trae además un grupo (`colonos` en `planeta.json`), una
 su casa: llegan aunque no haya plazas libres y no ocupan las de los módulos, así que puede haber más
 gente que plazas.
 
-Lo que frena es el precio: cada módulo cuesta `ENCARECE_POR_MODULO` veces lo que el anterior (ver
-`precio_de_modulo`).
+Lo que frena es el precio: cada módulo cuesta `ENCARECE_POR_MODULO` veces lo que el anterior del
+mismo planeta (ver `precio_de_modulo`).
 
 Cada `COLONOS_POR_CUADRILLA` colonos llegados forman una cuadrilla de obra más; la tripulación
 inicial no cuenta (ver `support.crews`).
@@ -66,7 +66,7 @@ def plazas(modulos):
 
 
 def precio_de_modulo(coste_base, ya_hay):
-    """Lo que cuesta levantar un módulo cuando la partida ya tiene `ya_hay`, en pie o en obra."""
+    """Lo que cuesta levantar un módulo cuando el planeta ya tiene `ya_hay`, en pie o en obra."""
     factor = ENCARECE_POR_MODULO ** ya_hay
     return {
         clave: (cantidad * factor).quantize(Decimal('1'), rounding=ROUND_HALF_UP)

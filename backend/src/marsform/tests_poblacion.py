@@ -166,6 +166,38 @@ class ApiColonosTests(TestCase):
         self.assertEqual(respuesta.status_code, 200, respuesta.json())
         self.assertAlmostEqual(self.dinero() - antes, 1800, delta=5)
 
+    def test_el_segundo_y_el_tercero_se_pagan_mas_caros_que_el_primero(self):
+        Player.objects.filter(pk=self.player.pk).update(colonos=30)  # Tres cuadrillas.
+        pagado = []
+        for x in (4, 5, 6):
+            antes = self.dinero()
+            respuesta = self.pedir('build', x=x, y=5, blueprint=poblacion.VIVIENDA)
+            self.assertEqual(respuesta.status_code, 200, respuesta.json())
+            pagado.append(antes - self.dinero())
+        for cuanto, esperado in zip(pagado, (1200, 1800, 2700)):
+            self.assertAlmostEqual(cuanto, esperado, delta=5)
+
+    def test_cancelar_el_primero_con_otro_en_obra_devuelve_lo_que_costo_el_primero(self):
+        Player.objects.filter(pk=self.player.pk).update(colonos=15)  # Dos cuadrillas.
+        for x in (4, 5):
+            respuesta = self.pedir('build', x=x, y=5, blueprint=poblacion.VIVIENDA)
+            self.assertEqual(respuesta.status_code, 200, respuesta.json())
+        for x, esperado in ((4, 1200), (5, 1800)):
+            antes = self.dinero()
+            respuesta = self.pedir('cancel', x=x, y=5)
+            self.assertEqual(respuesta.status_code, 200, respuesta.json())
+            self.assertAlmostEqual(self.dinero() - antes, esperado, delta=5)
+
+    def test_los_modulos_de_otro_planeta_no_encarecen(self):
+        marte = Planeta.de(self.player)
+        otro = Planeta.objects.create(
+            partida=self.player, cuerpo='ceniza', **planeta.iniciales('ceniza'))
+        Parcel.objects.create(
+            x=5, y=5, planeta=otro, owner=self.player, level=1,
+            blueprint=BuildingBlueprint.objects.get(key=poblacion.VIVIENDA))
+        self.assertEqual(self.player.cuerpo_actual, marte.cuerpo)
+        self.assertEqual(self.player.modulos_de_vivienda(), 0)
+
     def test_acelerar_la_obra_trae_a_la_gente_en_la_misma_respuesta(self):
         self.consultar()
         self.vivienda(level=0, pending_level=1, ready_at=timezone.now() + timedelta(minutes=2))

@@ -403,8 +403,8 @@ class Player(models.Model):
         )
 
     def modulos_de_vivienda(self):
-        """Los módulos de la partida, en pie o en obra, de todos sus planetas."""
-        return self.parcels.filter(
+        """Los módulos del planeta que se mira, en pie o en obra: los que encarecen el siguiente."""
+        return self.terreno().filter(
             models.Q(level__gte=1) | models.Q(ready_at__isnull=False),
             blueprint__key=poblacion.VIVIENDA).count()
 
@@ -923,6 +923,9 @@ class Parcel(models.Model):
         default=0, help_text='El nivel que tendrá al terminar la obra')
     obra_segundos = models.PositiveIntegerField(
         default=0, help_text='Lo que dura entera la obra, apuntado al empezarla')
+    obra_coste = models.JSONField(
+        null=True, blank=True,
+        help_text='Lo que se pagó al levantar el edificio, para devolver eso mismo al cancelar')
     madurado = models.PositiveSmallIntegerField(
         default=0, help_text='Los pasos que ha madurado su suelo. Ver `motor.terraformacion`')
     # ── el anexo ─────────────────────────────────────────────────────────────
