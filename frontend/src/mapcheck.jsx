@@ -323,6 +323,11 @@ const ROLES = {
 }
 const WORKSHOP_KEYS = new Set(Object.keys(ROLES))
 
+/** Las plazas del Trípode, como en `catalogo/chasis.json`. */
+const CHASSIS_LADDERS = {
+  raso: [[1, 2], [3, 3], [12, 4]].map(([level, slots]) => ({ level, gains: { slots } })),
+}
+
 /**
  * La escalera de los componentes: qué produce cada fábrica. Es la copia de
  * `settings.GAME_COMPONENT_LADDER` que necesita el arnés para montar parcelas creíbles.
@@ -479,6 +484,8 @@ CITY.forEach(([x, y, key, level, stopped]) => {
         // El daño, de la misma tabla que la escalera del panel: ver `LADDERS`.
         id: x * 10 + y, x, y, level, power: LADDERS[key]?.[level - 1]?.power ?? String(2 * level),
         role: ROLES[key],
+        // La escalera del chasis, para la ficha: en serie 2 la siguiente da plaza y en la 1 no.
+        type: { key, name: NAMES[key], icon: '', ladder: CHASSIS_LADDERS[key] ?? [] },
         reach: 2, supplied: !stopped, out: 0,
         // Las cocheras pegadas cuentan, aquí igual que en el servidor: cada una es una plaza, y el
         // panel las nombra. Ver `support.garage_bonus` y `paintAprons`.

@@ -16,6 +16,16 @@ export function milestoneLabel(key, value) {
   return key === 'slots' ? `${Number(value)} autómatas fuera a la vez` : null
 }
 
+/**
+ * Las plazas que da el chasis en un nivel, sin contar cocheras: manda el último hito alcanzado, y
+ * sin ninguno es una. La misma cuenta que `motor.talleres.abilities_at`; la escalera llega ordenada.
+ */
+export function slotsAt(ladder, level) {
+  return (ladder ?? [])
+    .filter((step) => Number(step.level) <= level)
+    .reduce((slots, step) => Number(step.gains?.slots ?? slots), 1)
+}
+
 /** Los hitos de un tramo de la escalera, ya en frases. `from` es exclusivo. */
 export function milestonesAhead(ladder, from = 0, limit = 3) {
   return (ladder ?? [])
