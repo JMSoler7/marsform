@@ -80,6 +80,10 @@ const PAGINAS = [
   { nombre: 'parque', url: 'mapcheck.html?still&tab=parque&sel=no', lista: marcada },
   // El índice de la Ayuda.
   { nombre: 'ayuda', url: 'mapcheck.html?still&tab=ayuda', lista: marcada },
+  // Los botones de depuración, apagados de serie: aquí se encienden desde su interruptor de la
+  // Ayuda y, aparte, con `?debug` sobre el mapa.
+  { nombre: 'ayuda-depuracion', url: 'mapcheck.html?still&tab=ayuda', lista: marcada, pulsa: '.help-switch' },
+  { nombre: 'depuracion', url: 'mapcheck.html?still&debug&dock=closed&sel=no', lista: marcada },
   // El catálogo de «Otros», con luz de sobra y con solo 5 libres.
   { nombre: 'otros', url: 'mapcheck.html?still&tab=otros', lista: marcada },
   { nombre: 'otros-sin-luz', url: 'mapcheck.html?still&tab=otros&luz=5', lista: marcada },

@@ -35,6 +35,7 @@ import MarkQueue from '../components/MarkQueue'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
+import { useDebugShown } from '../game/debug'
 import { liveLeft } from '../game/clock'
 import { livePending, liveStipend } from '../game/economy'
 import { bugsResponded, cellLocked } from '../game/locks'
@@ -55,6 +56,7 @@ const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 export default function GamePage() {
   const navigate = useNavigate()
   const news = useNews()
+  const debugShown = useDebugShown()
   const { player, syncPlayer, refreshPlayer, logout } = useAuth()
   const [parcels, setParcels] = useState(new Map())
   // Hasta que no llega el primer mapa no hay colonia que comparar. Ver `newFinds`.
@@ -1254,21 +1256,23 @@ export default function GamePage() {
       />
 
       {/* La bandeja de depuración, **fuera de la capa del HUD y por encima del tour**: saltarse el
-          tutorial es lo que más falta hace mientras el tutorial está bloqueando la pantalla. Las
-          tres solo salen si el servidor concede las herramientas. */}
-      <div className="hud-debug-tray">
-        <DebugClock config={config} onSkip={handleSkipClock} busy={busy} />
-        <DebugSkip config={config} onSkip={handleSkipTutorial} busy={busy} />
-        <DebugReset config={config} onReset={handleReset} busy={busy} />
-        <DebugStock config={config} />
-        <DebugToggle
-          config={config}
-          onChange={() => {
-            refreshPlayer().catch(() => {})
-            loadMap().catch(() => {})
-          }}
-        />
-      </div>
+          tutorial es lo que más falta hace mientras el tutorial está bloqueando la pantalla. Solo
+          salen si el servidor concede las herramientas y se han encendido en la Ayuda. */}
+      {debugShown && (
+        <div className="hud-debug-tray">
+          <DebugClock config={config} onSkip={handleSkipClock} busy={busy} />
+          <DebugSkip config={config} onSkip={handleSkipTutorial} busy={busy} />
+          <DebugReset config={config} onReset={handleReset} busy={busy} />
+          <DebugStock config={config} />
+          <DebugToggle
+            config={config}
+            onChange={() => {
+              refreshPlayer().catch(() => {})
+              loadMap().catch(() => {})
+            }}
+          />
+        </div>
+      )}
 
       {/* El sector entero, encima de todo: es una pantalla, no un panel. */}
       <WorldMap

@@ -1,5 +1,10 @@
 /**
- * El interruptor de obra instantánea.
+ * Las preferencias de depuración de este dispositivo: si se ven los botones y la obra instantánea.
+ *
+ * **Los botones están escondidos por defecto** y se encienden en la Ayuda. Con ellos escondidos la
+ * obra instantánea tampoco vale: un mando que no se ve no puede seguir actuando.
+ *
+ * ## La obra instantánea
  *
  * Con él encendido, construir y subir de nivel pasan al momento: sin obra y sin cuadrilla. Existe
  * porque **probar un edificio de conquista cuesta seis horas de reloj**, y comprobar que una batería
@@ -16,31 +21,41 @@
  *    que escucha está en esta misma aplicación.
  */
 
-const KEY = 'marsform_instant'
+import { useSyncExternalStore } from 'react'
 
-let instant = (() => {
+const KEY = 'marsform_instant'
+const SHOWN_KEY = 'marsform_debug'
+
+const read = (key) => {
   try {
-    return localStorage.getItem(KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
   }
-})()
+}
 
-const listeners = new Set()
-
-/** Si la obra instantánea está encendida. */
-export const isInstant = () => instant
-
-/** Encenderla o apagarla. Devuelve el valor nuevo. */
-export function setInstant(on) {
-  instant = !!on
+const write = (key, on) => {
   try {
-    if (instant) localStorage.setItem(KEY, '1')
-    else localStorage.removeItem(KEY)
+    if (on) localStorage.setItem(key, '1')
+    else localStorage.removeItem(key)
   } catch {
     // Sin almacenamiento — pestaña privada, permisos — el interruptor sigue valiendo para esta
     // sesión. Perder la preferencia es peor que no poder usarla, pero no mucho peor.
   }
+}
+
+let shown = read(SHOWN_KEY)
+let instant = read(KEY)
+
+const listeners = new Set()
+
+/** Si la obra instantánea está encendida. Con los botones escondidos, nunca. */
+export const isInstant = () => shown && instant
+
+/** Encenderla o apagarla. Devuelve el valor nuevo. */
+export function setInstant(on) {
+  instant = !!on
+  write(KEY, instant)
   listeners.forEach((listener) => listener(instant))
   return instant
 }
@@ -50,3 +65,21 @@ export function onInstantChange(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+
+const shownListeners = new Set()
+
+const onDebugShownChange = (listener) => {
+  shownListeners.add(listener)
+  return () => shownListeners.delete(listener)
+}
+
+/** Enseñar o esconder los botones. Al esconderlos se apaga también la obra instantánea. */
+export function setDebugShown(on) {
+  shown = !!on
+  write(SHOWN_KEY, shown)
+  if (!shown) setInstant(false)
+  shownListeners.forEach((listener) => listener())
+}
+
+/** Si los botones de depuración se ven, al día con el interruptor. */
+export const useDebugShown = () => useSyncExternalStore(onDebugShownChange, () => shown)
