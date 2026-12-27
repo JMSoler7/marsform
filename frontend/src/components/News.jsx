@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useEscape } from '../hooks/useEscape'
 import { loadNews, markSeen, readSeen, sameEntry, unseenNews } from '../game/news'
+import { NEW_VERSION } from '../game/pwa'
 
 const NewsContext = createContext({
   reread: null, checked: true, fresh: [], more: 0, markFresh: () => {},
@@ -36,7 +37,8 @@ function formatDate(fecha) {
  *
  * Vive por encima de las rutas y no dentro de una pantalla: el juego cambia con la pestaña abierta,
  * así que vuelve a mirar cada poco y, si arriba hay otra entrada que al cargar, recarga la página (la
- * partida vive en el servidor, no se pierde nada).
+ * partida vive en el servidor, no se pierde nada). El service worker (`game/pwa`) avisa por aquí
+ * mismo cuando lo desplegado cambia.
  */
 export function NewsProvider({ children }) {
   // Si está abierta la ventana de releerlas.
@@ -64,6 +66,20 @@ export function NewsProvider({ children }) {
       if (!document.hidden) window.location.reload()
     }
 
+    // Una sola vez, avise quien avise primero.
+    const announce = () => {
+      if (changed) return
+      changed = true
+      clearInterval(interval)
+      // Con la pestaña oculta no hay a quién avisar: se recarga al volver.
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', reloadWhenVisible)
+      } else {
+        setReloading(true)
+        timeout = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS)
+      }
+    }
+
     const check = async () => {
       const list = await loadNews()
       if (alive) setChecked(true)
@@ -80,18 +96,10 @@ export function NewsProvider({ children }) {
         return
       }
 
-      if (sameEntry(list[0], loaded[0])) return
-      changed = true
-      clearInterval(interval)
-      // Con la pestaña oculta no hay a quién avisar: se recarga al volver.
-      if (document.hidden) {
-        document.addEventListener('visibilitychange', reloadWhenVisible)
-      } else {
-        setReloading(true)
-        timeout = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS)
-      }
+      if (!sameEntry(list[0], loaded[0])) announce()
     }
 
+    window.addEventListener(NEW_VERSION, announce)
     interval = setInterval(check, CHECK_EVERY_MS)
     check()
 
@@ -99,6 +107,7 @@ export function NewsProvider({ children }) {
       alive = false
       clearInterval(interval)
       clearTimeout(timeout)
+      window.removeEventListener(NEW_VERSION, announce)
       document.removeEventListener('visibilitychange', reloadWhenVisible)
     }
   }, [])
