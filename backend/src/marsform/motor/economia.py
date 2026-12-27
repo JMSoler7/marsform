@@ -186,6 +186,16 @@ def cease(parcel):
     parcel.target_x, parcel.target_y, parcel.aimed_at = None, None, None
 
 
+def segundos_de_fuego(parcel, now, elapsed):
+    """Los segundos con gasto de munición de una batería en los `elapsed` que acaban en `now`.
+
+    Solo gasta hasta que llega al tope (`support.BATTERY_FULL_SECONDS` desde que se apuntó).
+    """
+    lleva = Decimal(str((now - parcel.aimed_at).total_seconds()))
+    lleno = Decimal(support.BATTERY_FULL_SECONDS)
+    return max(ZERO, min(lleva, lleno) - max(ZERO, lleva - elapsed))
+
+
 def silo_capacity(parcel, parcels=()):
     """Lo que le cabe en el silo, contando el almacén que tenga al lado.
 
@@ -227,7 +237,8 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
     una parcela no está, ha trabajado todo el intervalo.
 
     Cambia la colonia y las parcelas en memoria. Devuelve `(tocadas, calladas)`: las parcelas cuyo
-    `stored` ha cambiado y las baterías que han dejado de disparar por falta de dinero.
+    `stored` ha cambiado y las baterías que han dejado de disparar por falta de dinero. Una batería
+    que ya ha llegado al tope no gasta ni calla.
     """
     elapsed = elapsed_seconds(colony, now)
     if not elapsed:
@@ -285,19 +296,23 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
 
     # ── la munición de las baterías ───────────────────────────────────
     #
-    # Cuesta monedas por hora **mientras disparan**, y ése es el freno de la artillería: sin un
-    # coste variable, la jugada óptima sería bombardear todas las celdas de la frontera todo el
-    # rato. Con él hay que decidir cuál merece el gasto.
+    # Cuesta monedas **mientras ablandan**, hasta llegar al tope, y ése es el freno de la
+    # artillería: sin un coste variable, la jugada óptima sería bombardear todas las celdas de la
+    # frontera. Con él hay que decidir cuál merece el gasto.
     #
     # Y si no se puede pagar, **callan**. Es el estado de fallo correcto: se ve en el mapa —el
     # objetivo deja de ablandarse— y se arregla con dinero, que es lo que faltaba. Dejarlas
     # disparando a crédito sería regalar el efecto.
-    shooting = [
-        parcel for parcel in parcels
-        if parcel.blueprint.key == support.BATTERY and firing(parcel)
-    ]
+    shooting = []
+    seconds = ZERO
+    for parcel in parcels:
+        if parcel.blueprint.key == support.BATTERY and firing(parcel):
+            gastando = segundos_de_fuego(parcel, now, elapsed)
+            if gastando > ZERO:
+                shooting.append(parcel)
+                seconds += gastando
     if shooting:
-        bill = (support.BATTERY_AMMO_PER_HOUR * len(shooting) * elapsed
+        bill = (support.BATTERY_AMMO_PER_HOUR * seconds
                 / Decimal('3600')).quantize(CENTS, rounding=ROUND_DOWN)
         if bill > colony.money:
             colony.money = ZERO

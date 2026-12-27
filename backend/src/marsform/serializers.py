@@ -87,7 +87,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         data['battery'] = {
             'range': support.BATTERY_RANGE,
             'ceiling': str(support.BATTERY_CEILING),
-            'ammo_per_hour': str(support.BATTERY_AMMO_PER_HOUR),
+            'ammo': str(support.BATTERY_AMMO),
+            'full_seconds': support.BATTERY_FULL_SECONDS,
             'target': ({'x': parcel.target_x, 'y': parcel.target_y}
                        if parcel.firing else None),
             'suppression': str(parcel.suppression(now or timezone.now())),

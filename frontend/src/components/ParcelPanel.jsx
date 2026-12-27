@@ -267,9 +267,9 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
           </div>
           <p className="note">
             Disparando a <strong>({target.x}, {target.y})</strong>. Al completarse, esa celda
-            peleará como si estuviera <strong>un anillo más cerca</strong>. Cuesta{' '}
-            {formatAmount(battery.ammo_per_hour)} monedas a la hora de munición, y si te quedas sin
-            dinero calla.
+            peleará como si estuviera <strong>un anillo más cerca</strong>. Tarda{' '}
+            {battery.full_seconds / 60} min y gasta {formatAmount(battery.ammo)} monedas de munición;
+            después aguanta sin gastar. Si te quedas sin dinero antes, calla.
           </p>
           <button type="button" className="btn btn-block" disabled={busy} onClick={onCease}>
             Alto el fuego
@@ -278,7 +278,8 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
       ) : (
         <p className="note">
           Sin objetivo. Llega a <strong>{battery.range} casillas</strong>, y cambiar de objetivo
-          <strong> empieza de cero</strong>: lo que lleva ablandado no viaja.
+          <strong> empieza de cero</strong>: lo que lleva ablandado no viaja. Cada bombardeo tarda{' '}
+          {battery.full_seconds / 60} min y cuesta {formatAmount(battery.ammo)} monedas.
         </p>
       )}
 

@@ -15,6 +15,27 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## La batería en minutos (#455)
+
+Medido el 27/12/2026. La batería tardaba 4 h en ablandar su celda, y las celdas se toman en minutos.
+
+| cifra | antes | ahora |
+| --- | --- | --- |
+| Hasta el tope (31 %, un anillo) | 4 h | **5 min** (`BATTERY_FULL_SECONDS`) |
+| Munición a la hora, mientras gasta | 120 | **5.760** |
+| Un bombardeo entero | 480 monedas | **480 monedas** (`BATTERY_AMMO`) |
+| Después de llegar al tope | seguía gastando 120 a la hora | **no gasta** y la celda sigue ablandada |
+
+- **Lo que quita**, según lo que lleve disparando: 1 min, 6,2 %; 2,5 min, 15,5 %; 5 min, 31 %. Antes,
+  5 min eran un 0,6 %.
+- **Por qué deja de gastar:** a 5.760 a la hora, seguir cobrando haría que diez minutos de olvido
+  costaran 960 monedas, el doble que el bombardeo entero.
+- En una obra, el 31 % menos de defensa es un 31 % menos de trabajo: en una celda de 5 min (horas
+  4–5) ahorra 1,5 min y en una de 16 min (a las 24 h), 5 min. Sale a cuenta apuntarla mientras se
+  hace otra cosa, no esperarla mirando.
+- Ojo: el jugador simulado no usa la batería, así que no se ha medido con `simular`. El tiempo y el
+  gasto los fijan `test_a_battery_reaches_its_ceiling_in_five_minutes` y `tests_motor`.
+
 ## El suelo que se ve madurar (#452)
 
 Medido el 27/12/2026. El suelo madura **un paso cada 5 min** (`segundos_por_paso`, de 1800 a 300) y
@@ -201,7 +222,7 @@ ve ventanas: lo de silos, batería y avisos sale de las reglas y del código, no
 | 4 | **El suelo madura un paso cada 30 min** (hecho en la #452, arriba) en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |
 | 5 | **Colonos y naves.** La comida sale de celdas verdes, que piden «Primeras plantas» (unas 100 h). Después, 2 personas cada 12 h: 4 días por cada 15 colonos | `catalogo/poblacion.json`, `catalogo/planeta.json` | **Cero:** 0 colonos a la hora y a las 24 h | Decisión (issue F) |
 | 6 | **Recarga forzosa** a los 5 s de publicarse una versión, aunque estés jugando | `components/News.jsx` | Poco frecuente, pero corta lo que se esté haciendo | Cambiar (issue C) |
-| 7 | **La batería** tarda 4 h en hacer todo su efecto («se deja puesta y se vuelve») | `support.py` (`BATTERY_PER_HOUR`) | **Cero:** en una celda de 5 min quita un 0,6 % de defensa, y pide 6 h de una perforadora | Acortar (issue G) |
+| 7 | **La batería** (hecho en la #455, arriba) tarda 4 h en hacer todo su efecto («se deja puesta y se vuelve») | `support.py` (`BATTERY_PER_HOUR`) | **Cero:** en una celda de 5 min quita un 0,6 % de defensa, y pide 6 h de una perforadora | Acortar (issue G) |
 
 ### Lo que se queda
 

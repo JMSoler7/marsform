@@ -156,7 +156,20 @@ class RelojTests(SimpleTestCase):
         bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
         colonia = Colonia(money=Decimal('1000'))
         self.assertEqual(avanzar(colonia, [bateria]), ([], []))
-        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO_PER_HOUR)
+        # Una hora de reloj, pero solo gasta los cinco minutos que tarda en llegar al tope.
+        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO)
+        self.assertTrue(economia.firing(bateria))
+
+    def test_la_bateria_al_tope_no_gasta_ni_calla(self):
+        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
+        colonia = Colonia(money=Decimal('1000'))
+        # De un minuto en un minuto, el bombardeo entero cuesta lo mismo que de una vez.
+        for minuto in range(1, 8):
+            avanzar(colonia, [bateria], AHORA + timedelta(minutes=minuto))
+        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO)
+
+        colonia.money = Decimal('0')
+        self.assertEqual(avanzar(colonia, [bateria]), ([], []))
         self.assertTrue(economia.firing(bateria))
 
     def test_sin_dinero_la_bateria_calla(self):
