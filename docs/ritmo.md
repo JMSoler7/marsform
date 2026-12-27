@@ -15,6 +15,110 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Lo que todavía funciona como un idle (#430)
+
+Inventario del 27/12/2026, frente al pilar de §9 («un juego de sesión, no un idle de móvil»). No
+cambia ninguna cifra del juego. Quedan fuera explorar frente a conquistar en la primera hora (#428),
+qué dan los colonos y qué les falta (#429) y las cuadrillas.
+
+### Cómo se ha medido
+
+Con el jugador conectado de `ritmo`, radio 20: semillas 1 a 10 hasta la hora 1, y semillas 1 a 3
+hasta la hora 24. Las esperas «nada útil que hacer» ya cumplen §9 (tablas de más abajo), así que
+aquí se mira cuánto tarda **cada cosa**, no solo si hay algo más que hacer mientras.
+
+Lo que tarda lo que se empieza en cada hora (mediana y, entre paréntesis, la más larga):
+
+| hora de partida | conquistar una celda | un explorador | una obra |
+| --- | --- | --- | --- |
+| 0–1 | 79 s (3 min) | 54 s (2 min) | 2,4 min (4 min) |
+| 4–5 | 5 min (5,5 min) | 3,5 min (3,5 min) | 5 min (14 min) |
+| 11–12 | 8 min (10 min) | 5 min (7 min) | 5 min (16 min) |
+| 23–24 | 16 min (17 min) | 10 min (13 min) | 8 min (62 min) |
+
+El jugador simulado cobra a cada paso, no usa la batería, solo sube talleres y terraformadores y no
+ve ventanas: lo de silos, batería y avisos sale de las reglas y del código, no del simulador.
+
+### El inventario, de más a menos peso
+
+| # | qué | dónde | peso en una sesión de 30–60 min | propuesta |
+| --- | --- | --- | --- | --- |
+| 1 | **Reservas a ritmo de horas.** Una perforadora saca 25 t/h. Desde el nivel 6 las subidas piden reservas: taller del Trípode 13 y 18 t (31 y 43 min); banco, placa o fábrica 76 t (3 h), y 245 t en 7→8, por encima del techo de 200 t. Depuradora 80 + 80 t y batería 150 + 100 t | `catalogo/edificios.json`, `catalogo/reservas.json` | **Alto.** El Trípode llega a la serie 5–6 en la primera hora y ahí lo frena el metal: a los 60 min hay 2,5 t (mediana) | Acortar (issue A) |
+| 2 | **Curvas por anillo y por nivel.** Conquistar ×1,55 por anillo (anillo 10, 52 min; 14, 5 h; tope 8 h); obra ×1,25 por anillo y ×1,3 por nivel (nivel 9 en el anillo 5, 26 min); explorar ×1,4 (tope 4 h). Cifras con máquinas de nivel 1 | `catalogo/tiempos.json` | **Nada en la primera hora; alto desde la hora 4:** una celda pasa de 79 s a 5 min, y a 16 min a las 24 h | Decisión (issue D) |
+| 3 | **Silos que se llenan.** Cada banco se llena en 50 min a cualquier nivel, y la subvención en 33 min; llenos, dejan de producir. Hay que pulsar «Cobrar» hasta encontrar el Recolector | `motor/economia.py`, `support.py` (`STORE_FACTOR`), `GAME_STIPEND_CAP` | **Bajo en monedas:** en la primera hora, bancos y subvención dan 6.900 y el botín 87.000 (7 %), con 23 bancos. Es un toque de relleno y castiga no volver (§9, regla 3) | Decisión (issue E) |
+| 4 | **El suelo madura un paso cada 30 min** en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |
+| 5 | **Colonos y naves.** La comida sale de celdas verdes, que piden «Primeras plantas» (unas 100 h). Después, 2 personas cada 12 h: 4 días por cada 15 colonos | `catalogo/poblacion.json`, `catalogo/planeta.json` | **Cero:** 0 colonos a la hora y a las 24 h | Decisión (issue F) |
+| 6 | **Recarga forzosa** a los 5 s de publicarse una versión, aunque estés jugando | `components/News.jsx` | Poco frecuente, pero corta lo que se esté haciendo | Cambiar (issue C) |
+| 7 | **La batería** tarda 4 h en hacer todo su efecto («se deja puesta y se vuelve») | `support.py` (`BATTERY_PER_HOUR`) | **Cero:** en una celda de 5 min quita un 0,6 % de defensa, y pide 6 h de una perforadora | Acortar (issue G) |
+
+### Lo que se queda
+
+| qué | por qué |
+| --- | --- |
+| Umbrales del planeta (1 h, 5 h, 74 h, 103 h, 386 h) | Lo largo y grande de §9. Entre la hora 5 y la 74 no hay ninguno: se menciona en la issue D |
+| Puerto (6 h de obra) y expedición a Ceniza (8 h) | Lo largo y grande; llegan pasados varios días |
+| Obras de planeta (pagar monedas por empujar un parámetro) | Ya es una decisión |
+| Ventana de vuelta | Solo tras 10 min fuera (`GAME_PARTE_SEGUNDOS`); jugando, los avisos se van solos a los 4 s |
+| Chasis recuperado, salir de la muralla y «¿Tutorial?» (ventanas) | Salen unas pocas veces en toda la partida |
+| Acelerar pagando | Con monedas del juego, y es opcional |
+| Tormentas de polvo y noche de Ceniza (20 + 8 min, #298) | No obligan a esperar ni a volver |
+| Avisos fuera del juego (notificaciones, título de la pestaña) | No hay ninguno |
+
+### Issues de seguimiento (por crear)
+
+El turno no tiene acceso a GitHub. Van en orden de impacto.
+
+**A. Ritmo: las reservas llegan en minutos, no en horas** (`ready-for-agent`)
+Por qué: con 25 t/h, el metal frena el taller del Trípode desde la primera hora y las subidas de
+nivel 6 de bancos, placas y fábricas piden de 3 h en adelante. Qué: subir `extrae_por_hora` o bajar los precios para que, con una
+perforadora, cualquier precio hasta el nivel 7 se junte en 10 min como mucho, y que quepa en el
+techo. Revisar de paso lo que tarda en llenarse el almacén. Hecho cuando: tabla antes y después en
+`docs/ritmo.md`, con tests y simulador en verde.
+
+**D. Decisión: hasta dónde crecen las esperas con el anillo** (`decision`)
+A las 4 h una celda son 5 min y a las 24 h, 16 min.
+- A. Suavizar las tres curvas a la vez (conquistar 1,55 → 1,4 y las otras en proporción, sin romper
+  la #428). A favor: sin saltos. En contra: el mapa se acaba mucho antes; hay que medirlo.
+- B. Solo topes (conquistar y obra, 8 h → 30 min; explorar, 4 h → 15 min). A favor: la primera hora
+  no cambia. En contra: pasado cierto anillo todas las celdas tardan igual.
+- C. Dejarlo: hay varias cosas en paralelo y §9 se cumple en esperas. En contra: el pilar pide
+  acortar las curvas que se disparan.
+Aparte: entre «Primera escarcha» (5 h) y «Aire denso» (74 h) no hay ningún hito.
+
+**E. Decisión: qué pasa con los silos** (`decision`)
+- A. Sin techo: los bancos pasan solos a la cartera desde el principio. A favor: fuera un toque de
+  relleno. En contra: el Recolector, el Silo de banco y «Cobrar» se quedan sin función (#351, #358).
+- B. El silo aguanta una noche (8 h en vez de 50 min). A favor: no volver no castiga. En contra: el
+  Silo de banco importa aún menos.
+- C. Como está. En contra: irse más de 50 min es perder producción.
+Y la pregunta pendiente de la #412: ¿el Silo de banco, además de ampliar, hace que sus bancos ganen
+más deprisa? (Sí: deja de ser inútil con el Recolector. No: un edificio menos que equilibrar.)
+
+**B. Ritmo: que el suelo se vea madurar mientras juegas** (`ready-for-agent`)
+Por qué: un paso cada 30 min en todo el planeta. Qué: bajar `segundos_por_paso` de 1800 a unos 300,
+midiendo cuándo llegan las celdas verdes y lo que dan. Hecho cuando: en una sesión de una hora
+cambian al menos 10 celdas una vez cruzada «Agua líquida», los umbrales no se mueven, y está en
+`docs/ritmo.md`.
+
+**F. Decisión: a qué ritmo llegan los colonos** (`decision`)
+No es lo que cubrió la #429 (entenderlo), sino cuándo y cada cuánto.
+- A. Antes y más a menudo: vivienda con comida propia desde el principio y una nave cada 10–15 min
+  hasta llenar. A favor: se juega con ellos en la primera sesión. En contra: rehace la población y
+  adelanta cuadrillas.
+- B. Naves por hito: cada umbral del planeta y cada módulo nuevo traen gente al momento. A favor:
+  premio claro, sin temporizador. En contra: pocos momentos entre la hora 5 y la 74.
+- C. Dejarlo como «lo largo y grande». En contra: el pilar nombra las naves como resto de idle.
+
+**C. UX: la versión nueva no recarga mientras juegas** (`ready-for-agent`)
+Por qué: `News.jsx` recarga la página a los 5 s con la pestaña delante. Qué: recargar solo al ocultar
+la pestaña o al volver a ella; delante, un botón «Recargar» que no tape nada. Hecho cuando: con la
+pestaña visible no se recarga sola, con capturas.
+
+**G. Ritmo: la batería hace efecto en minutos** (`ready-for-agent`)
+Por qué: tarda 4 h y las celdas se toman en minutos. Qué: que llegue al 31 % en unos 5 min, con el
+mismo tope, y ajustar la munición para que un bombardeo entero cueste parecido. Depende de A para
+poder pagarla. Hecho cuando: test del tiempo hasta el tope y cifras en `docs/ritmo.md`.
+
 ## Explorar frente a conquistar (#428)
 
 Medido el 27/12/2026. El dueño: «me cuesta muy poco conquistar pero muchísimo reconocer». La
