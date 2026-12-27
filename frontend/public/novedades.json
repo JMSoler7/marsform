@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Catálogo: no enseñar lo que pide un hito posterior al próximo",
+    "texto": "El catálogo ya no enseña edificios que aún quedan lejos: cada uno aparece cuando su hito es el siguiente por conseguir.",
+    "pr": 384,
+    "issue": 382
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ficha de celda libre: el botín con «+» y sin el nombre de la guarnición",
     "texto": "Al mirar una celda libre, lo que vas a ganar sale con un «+» junto a las máquinas que pide, y ya no aparece el nombre de los bichos que la guardan.",
     "pr": 380,
