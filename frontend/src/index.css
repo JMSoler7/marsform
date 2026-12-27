@@ -1836,6 +1836,15 @@ button.alarm:hover { filter: brightness(1.2); }
   justify-content: center;
   gap: 6px;
 }
+/* Sobre la placa, el icono va en un hueco oscuro: el marrón de «Obra» no se vería. */
+.aviso-umbral .family-mark {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 3px;
+  background: var(--hud-well);
+  border-radius: 4px;
+}
 .news-reload,
 .aviso-explorador {
   padding: 10px 18px;
