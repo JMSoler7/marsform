@@ -2,6 +2,7 @@ import { formatLeft } from '../game/clock'
 import { useEscape } from '../hooks/useEscape'
 import { tradeChassis } from '../game/operations'
 import Glyph from './Glyph'
+import RoleBadge from './RoleBadge'
 
 /**
  * **El diálogo del barrido**: qué vas a barrer, con qué y cuánto va a durar.
@@ -45,7 +46,7 @@ export default function SweepDialog({ proposal, busy, onConfirm, onCancel }) {
         <p className="sweep-title">Barrido de {cells.length} celdas</p>
       </header>
 
-      {/* Las cifras y la explicación, en una tarjeta oscura dentro de la placa: es el contraste que
+      {/* Las cifras y los oficios, en una tarjeta oscura dentro de la placa: es el contraste que
           usa el resto de la interfaz para los números —el `stat-label` es color hueso y sobre la
           placa clara no se leía— y de paso separa «lo que es» de «lo que se decide». */}
       <div className="card sweep-figures">
@@ -59,25 +60,17 @@ export default function SweepDialog({ proposal, busy, onConfirm, onCancel }) {
           <span className="stat-label">Máquinas</span>
           <span className="stat-value">{plan.machines ?? 0}</span>
         </span>
-        <span className="stat">
-          <span className="stat-label">Trabajo</span>
-          <span className="stat-value">{Math.round(Number(plan.work ?? 0))}</span>
-        </span>
 
-        <p className="note sweep-note">
-          {trades.length > 0 && (
-            <>
-              Pide <strong>{trades.map((role) => tradeChassis(role)).join(', ')}</strong>.{' '}
-            </>
-          )}
-          El área se trabaja entera y a la vez; las celdas de dentro se anexionan en cuanto tocan la
-          ciudad, y las de fuera esperan su turno.
-          {blocked > 0 && (
-            <>
-              {' '}<strong>{blocked}</strong> no arrancarán hasta que vuelva una máquina.
-            </>
-          )}
-        </p>
+        {(trades.length > 0 || blocked > 0) && (
+          <div className="sweep-needs">
+            {trades.map((role) => (
+              <span key={role} role="img" aria-label={tradeChassis(role)} title={tradeChassis(role)}>
+                <RoleBadge role={role} size={22} />
+              </span>
+            ))}
+            {blocked > 0 && <span className="sweep-blocked">{blocked} sin máquina</span>}
+          </div>
+        )}
       </div>
 
       <div className="sweep-row">
