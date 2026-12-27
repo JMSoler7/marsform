@@ -19,7 +19,8 @@ Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a 
 `bichos.py` al arrancar, con las mismas comprobaciones de campos y claves. Y `yacimientos.json`, las
 clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
 el fragmento de la historia que revela cada umbral de `planeta.json` y cada hito de `HITOS`: se lee
-aquí, al importar, y tampoco va a la base.
+aquí, al importar, y tampoco va a la base. Igual que `muralla.json`, las cifras de la conquista
+jugada (`motor.muralla`).
 """
 import json
 from pathlib import Path
@@ -153,6 +154,24 @@ def leer_historia(ruta=DIRECTORIO / 'historia.json'):
     return historia
 
 
+def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
+    """Las cifras de la conquista jugada. Ver `motor.muralla`."""
+    datos = leer_json(ruta)
+    secciones = {
+        'alturas_iniciales', 'dificultad', 'duracion', 'averia_segundos', 'por_nivel',
+        'recarga_minima', 'automatas'}
+    if not isinstance(datos, dict) or set(datos) != secciones:
+        raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
+    alturas = datos['alturas_iniciales']
+    if not alturas or not all(0 <= altura < 1 for altura in alturas):
+        raise CatalogoError(f'{ruta.name}: «alturas_iniciales» van de 0 a menos de 1')
+    comprobar_entradas(
+        datos['automatas'],
+        {'key', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad'},
+        ruta.name)
+    return datos
+
+
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
     """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
 
@@ -186,3 +205,4 @@ def _guardar(filas, fila, fichero):
 
 # Al final, cuando ya está definido todo lo que usa: un fichero mal escrito no deja arrancar.
 HISTORIA = leer_historia()
+MURALLA = leer_muralla()

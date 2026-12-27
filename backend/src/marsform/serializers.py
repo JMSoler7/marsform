@@ -375,6 +375,8 @@ def serialize_soldier(soldier):
         # se pueden poner seis y seguir creyendo que dan una. Ver `support.garage_bonus`.
         'garage': soldier.extra_slots,
         'out': soldier.busy_count,
+        # De las de fuera, cuántas están averiadas.
+        'averiados': soldier.broken_count,
         'deployed': soldier.deployed,
     }
 
@@ -696,6 +698,13 @@ def serialize_player(player, parcels=None, soldiers=None):
         # segundo cargador, un segundo intervalo y un segundo estado que pueden discrepar.
         'operations': [serialize_operation(operation) for operation in operations_open],
         'fronts': settings.GAME_OPERATION_FRONTS,
+        # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
+        'conquistas': [
+            {'partida': pk, 'x': x, 'y': y}
+            for pk, x, y in player.conquistas.filter(
+                resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
+            ).values_list('pk', 'parcel__x', 'parcel__y')
+        ],
         'niebla': serialize_fog(player, parcels=parcels),
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works,
@@ -733,7 +742,10 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         semilla=player.map_seed,
         cuerpo=player.cuerpo_actual,
         estado=world,
-        en_obra={(o.parcel.x, o.parcel.y) for o in operations_open},
+        en_obra={(o.parcel.x, o.parcel.y) for o in operations_open} | set(
+            player.conquistas.filter(
+                resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
+            ).values_list('parcel__x', 'parcel__y')),
         reconocidas=player.reconocidas() if player.con_niebla else None,
         explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
         llenas=[one['name'] for one in reserves if one['llena']],

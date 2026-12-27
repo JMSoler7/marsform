@@ -928,6 +928,9 @@ class Parcel(models.Model):
         help_text='Lo que se pagó al levantar el edificio, para devolver eso mismo al cancelar')
     madurado = models.PositiveSmallIntegerField(
         default=0, help_text='Los pasos que ha madurado su suelo. Ver `motor.terraformacion`')
+    muralla = models.JSONField(
+        default=list, blank=True,
+        help_text='Altura (0–1) de cada tramo que dejó una conquista jugada perdida')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es
@@ -1119,6 +1122,7 @@ class Parcel(models.Model):
         # defending, not a permanent hole in the map.
         self.defence = None
         self.defence_at = None
+        self.muralla = []
 
 class SoldierRole(models.TextChoices):
     """Qué hace un autómata en el tablero.
@@ -1347,12 +1351,21 @@ class Soldier(models.Model):
         return self.sites.filter(operation__outcome=Operation.ACTIVE).count()
 
     @property
+    def playing_count(self):
+        """Cuántas copias suyas están en una conquista jugada sin terminar."""
+        return self.conquistas.filter(conquista__resultado=ConquistaJugada.ABIERTA).count()
+
+    @property
+    def broken_count(self):
+        """Cuántas copias suyas están averiadas ahora."""
+        return self.averias.filter(hasta__gt=timezone.now()).count()
+
+    @property
     def busy_count(self):
-        """Cuántas plazas suyas están fuera de casa: una máquina en un frente no puede estar en otro,
-        y eso es justo la decisión que el modelo de la brigada viene a crear. Explorar no cuenta: las
-        sondas tienen sus propias plazas (ver `motor.niebla`).
+        """Cuántas plazas suyas no se pueden usar: las que están en una obra o en una partida y las
+        averiadas. Explorar no cuenta: las sondas tienen sus propias plazas (ver `motor.niebla`).
         """
-        return self.assigned_count
+        return self.assigned_count + self.playing_count + self.broken_count
 
     @property
     def deployed(self):
@@ -1595,6 +1608,64 @@ class OperationUnit(models.Model):
 
     def __str__(self):
         return f'{self.soldier} en {self.operation}'
+
+
+class ConquistaJugada(models.Model):
+    """Una partida de «La muralla avanza» sobre una celda. Ver `motor.muralla`.
+
+    La partida corre en el navegador; aquí queda con qué se empezó y cómo acabó. No para el reloj
+    de nada.
+    """
+
+    ABIERTA = ''
+    GANADA = 'won'
+    PERDIDA = 'lost'
+    # Se quedó abierta más de lo que puede durar una partida: no toca ni la celda ni los autómatas.
+    CADUCADA = 'expired'
+
+    player = models.ForeignKey(Player, related_name='conquistas', on_delete=models.CASCADE)
+    parcel = models.ForeignKey('Parcel', related_name='conquistas', on_delete=models.CASCADE)
+    semilla = models.PositiveBigIntegerField()
+    # Los parámetros congelados al empezar.
+    dificultad = models.JSONField()
+    resultado = models.CharField(max_length=12, blank=True, default=ABIERTA)
+    iniciada_en = models.DateTimeField()
+    terminada_en = models.DateTimeField(null=True, blank=True)
+    # Segundos de juego que dice el cliente.
+    duracion = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('iniciada_en', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['parcel'], condition=models.Q(resultado=''),
+                name='una_conquista_abierta_por_celda'),
+        ]
+
+    def __str__(self):
+        return f'Conquista en ({self.parcel.x},{self.parcel.y}) de {self.player}'
+
+
+class ConquistaAutomata(models.Model):
+    """Una máquina dentro de una conquista jugada. Una fila por plaza, como `OperationUnit`."""
+
+    conquista = models.ForeignKey(
+        ConquistaJugada, related_name='automatas', on_delete=models.CASCADE)
+    soldier = models.ForeignKey(Soldier, related_name='conquistas', on_delete=models.CASCADE)
+    caido = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ('id',)
+
+
+class Averia(models.Model):
+    """Una plaza de un taller averiada hasta una hora."""
+
+    soldier = models.ForeignKey(Soldier, related_name='averias', on_delete=models.CASCADE)
+    hasta = models.DateTimeField()
+
+    class Meta:
+        ordering = ('hasta', 'id')
 
 
 class Exploracion(models.Model):
