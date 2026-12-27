@@ -7,7 +7,7 @@ import Glyph from './Glyph'
 export function textOf(option) {
   const cells = option.cuantas > 1 ? `${option.cuantas} celdas` : `(${option.x}, ${option.y})`
   switch (option.tipo) {
-    case 'cobrar': return ['Cobrar', option.cuantas > 1 ? 'bancos llenos' : 'banco lleno']
+    case 'cobrar': return ['Cobrar', option.cuantas > 1 ? 'silos llenos' : 'silo lleno']
     case 'construir': return ['Construir', option.nombre]
     case 'subir': return ['Subir de nivel', option.nombre]
     case 'conquistar': return ['Conquistar', cells]

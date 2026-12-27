@@ -602,7 +602,7 @@ export default function GamePage() {
    * podían leer ni sumar.
    *
    * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige un recolector en pie o
-   * algún banco lleno.
+   * algún silo lleno (un banco o la subvención del Núcleo).
    */
   const handleCollectAll = async () => {
     setBusy(true)
