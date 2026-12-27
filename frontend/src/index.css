@@ -50,6 +50,12 @@
      colapsar el panel sigue midiendo lo mismo (se desliza fuera) pero deja de ocupar. */
   --dock-panel: 348px;
   --dock-w: var(--dock-panel);
+
+  /* Lo que se comen la muesca y las barras del sistema a pantalla completa. */
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
 }
 
 *,
@@ -1336,7 +1342,8 @@ button.alarm:hover { filter: brightness(1.2); }
 .family-tab.is-idle:not(.is-active) > svg { opacity: 0.6; }
 
 /* En estrecho la hoja mide media pantalla: más columnas y fichas más prietas, sin scroll. */
-@media (max-width: 700px) {
+@media (max-width: 700px) and (orientation: portrait),
+  (max-width: 700px) and (min-height: 541px), (max-width: 700px) and (pointer: fine) {
   .family-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .family-grid.is-long { grid-template-columns: repeat(4, 1fr); }
   .family-grid .build-card { padding: 4px; min-width: 0; }
@@ -2979,7 +2986,8 @@ button.alarm:hover { filter: brightness(1.2); }
  * las monedas, las piezas y las cuadrillas, y en medio la celda (ver `MapCanvas`, que aparta el
  * mapa si la celda cae debajo de la hoja).
  */
-@media (max-width: 700px) {
+@media (max-width: 700px) and (orientation: portrait),
+  (max-width: 700px) and (min-height: 541px), (max-width: 700px) and (pointer: fine) {
   /* Los pozos, más prietos: para que quepan en una fila. */
   .res { gap: 5px; padding: 4px 6px 4px 4px; }
 
@@ -3100,3 +3108,157 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .fleet-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--paper); }
 .open-actions .btn + .btn { margin-top: 8px; }
+
+/* ── toque largo: lo que con ratón dice el `title` (ver `Pista`) ─────────── */
+
+.pista {
+  position: fixed;
+  top: calc(56px + var(--sa-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  width: max-content;
+  max-width: min(420px, calc(100% - 28px));
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* ── con el dedo: nada se pulsa en menos de 44 px ────────────────────────── */
+
+@media (pointer: coarse) {
+  /* Sin zoom ni rebote de página: los gestos son del mapa y el scroll, de cada panel. */
+  html, body { overscroll-behavior: none; }
+  .game-shell { touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .console-body, .pop-body, .situation-body { overscroll-behavior: contain; }
+
+  .btn, .world-chassis { min-width: 44px; }
+  .fleet-cell { min-width: 44px; }
+  /* La chapa del sector sigue pequeña; lo que crece es donde acierta el dedo. */
+  .world-chassis { min-width: 0; }
+  .world-chassis::after { content: ''; position: absolute; inset: -10px; }
+
+  .btn, .btn-sm, .franja-item, .fleet-chip, .fleet-cell, .crew-buttons .btn, .console-tab,
+  .family-tab, .ladder-toggle, .work-bar, .res.is-tap, .hud-reserve, .news-fold summary,
+  .hud-planet-story summary, .hud-planet-detail button, .hud-people-row button, button.tag,
+  .hud-planet-bar, .hud-planet-head, .hud-people-line, .help-tools .btn, button.alarm,
+  .map-legend { min-height: 44px; }
+
+  .res.is-tap, .hud-reserve, .family-tab, .fleet-chip, button.tag, .map-btn { min-width: 44px; }
+  .map-btn { width: 44px; height: 44px; }
+  .situation-stock .hud-reserve { min-height: 44px; }
+  .hud-planet-story summary { line-height: 44px; }
+
+  /* La cruz, a la medida del dedo. */
+  .pop-close, .sheet-close, .coach-close { width: 44px; height: 44px; }
+  .pop-close { top: 2px; right: 2px; }
+  .free-head { min-height: 36px; padding-right: 44px; }
+
+  /* Pequeños a la vista y grandes para el dedo: el `::after` agranda la zona que se toca. */
+  .build-card-info::after, .detail-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+  .detail-toggle { position: relative; margin: 10px 52px 10px 0; }
+  .plan-warn { height: 44px; }
+  .plan-warn::after { inset: 0 -15px; }
+}
+
+/* ── el móvil en horizontal ──────────────────────────────────────────────────
+ * El mapa a la izquierda, casi entero, y a la derecha un carril de arriba abajo donde va **una**
+ * cosa: «Ahora» con Marte, la ficha de la celda o la consola. La página no se desplaza; cada carril,
+ * por dentro. La misma consulta que `useApaisado`.
+ */
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .game-shell {
+    --lado: calc(clamp(248px, 31vw, 312px) + var(--sa-r));
+    --dock-panel: var(--lado);
+    padding-right: var(--lado);
+  }
+
+  /* La fila de recursos, compacta y solo sobre el mapa. */
+  .hud-left {
+    padding: max(6px, var(--sa-t)) calc(var(--lado) + 6px) 0 max(6px, var(--sa-l));
+    gap: 4px;
+  }
+  .hud-bar { gap: 4px; }
+  .res { gap: 4px; padding: 2px 6px 2px 3px; }
+
+  /* El carril: las tres cosas en el mismo sitio y con la misma forma. */
+  .situation.is-wide, .parcel-pop, .dock {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: var(--lado);
+    max-height: none;
+  }
+  .situation.is-wide, .parcel-pop, .console {
+    padding: var(--sa-t) var(--sa-r) var(--sa-b) 0;
+    border-width: 0 0 0 2px;
+    border-radius: 0;
+  }
+  .situation.riveted::before, .situation.riveted::after,
+  .console.riveted::before, .console.riveted::after { display: none; }
+
+  .situation.is-wide .situation-body { padding: 6px; }
+  .ahora .franja-item, .ahora .franja-item.is-running { min-height: 44px; }
+
+  .parcel-pop { animation: none; }
+  .parcel-pop .pop-body { flex: 1; padding: 6px; }
+  .pop-body .pop-principal { position: sticky; bottom: 0; z-index: 1; }
+  .pop-body .card { padding: 8px; margin-bottom: 6px; }
+  /* La brigada, más estrecha: que quepa el nombre de la máquina. */
+  .pop-body .crew { width: 100px; }
+  .pop-body .brigade-row { gap: 4px; }
+
+  /* La consola tapa la ficha, con su cruz incluida. */
+  .dock { gap: 0; z-index: 5; }
+  .console { height: 100%; gap: 4px; }
+  .console-rail { padding: 4px 4px 0; }
+  .console-body { padding: 6px; }
+  /* Siete familias no caben de 44 px en una fila: van en dos. */
+  .family-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 6px; }
+  /* Dos columnas: en fichas más estrechas, la zona del «?» tapa el centro y no se puede construir. */
+  .family-grid, .family-grid.is-long { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .family-grid .build-card { padding: 4px; min-width: 0; }
+  .family-grid .build-card-art { height: 52px; margin-bottom: 2px; }
+  .family-grid .build-card-name { font-size: 10.5px; overflow-wrap: anywhere; hyphens: auto; }
+  .family-grid :is(.build-card-cost, .build-card-cause) { padding-top: 4px; }
+
+  /* Los mandos, en la esquina del mapa (que ya acaba donde empieza el carril). */
+  .map-controls { right: 8px; bottom: max(8px, var(--sa-b)); }
+  .game-shell:has(.parcel-pop) .map-legend { margin-right: 0; }
+  .map-hint { max-width: calc(100% - 16px); width: max-content; white-space: normal; }
+  /* Los avisos, abajo del mapa: arriba taparían los recursos. */
+  .avisos { top: auto; bottom: max(8px, var(--sa-b)); left: calc((100% - var(--lado)) / 2); }
+
+  .hud-debug-tray {
+    left: max(6px, var(--sa-l));
+    bottom: max(6px, var(--sa-b));
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-width: calc(100% - var(--lado) - 130px);
+  }
+
+  /* Las ventanas: todo el alto que hay. */
+  .notice-scrim { padding: max(8px, var(--sa-t)) max(8px, var(--sa-r)) max(8px, var(--sa-b)) max(8px, var(--sa-l)); }
+  .notice-card { gap: 6px; padding: 10px; }
+  .world-shell { padding: 8px; }
+  .world-plate, .stock-plate { max-height: 100%; }
+}
+
+/* ── zonas seguras en vertical ───────────────────────────────────────────── */
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .hud-left { padding-top: max(14px, var(--sa-t)); }
+  .parcel-pop, .dock:is(.is-sheet, .is-full) { bottom: max(8px, var(--sa-b)); }
+  .dock.is-full { top: max(8px, var(--sa-t)); }
+  /* Con las pestañas a 44 px, el dibujo cede para que el catálogo siga sin scroll. */
+  .family-grid .build-card-art { height: 66px; }
+}

@@ -2,6 +2,8 @@
  * Las capturas de las páginas de prueba: un PNG por página y tamaño en `frontend/capturas/`.
  *
  *   npm --prefix frontend run capturas
+ *   npm --prefix frontend run capturas -- apaisado            (solo los tamaños que contengan eso)
+ *   npm --prefix frontend run capturas -- apaisado principal  (y solo esas páginas)
  *
  * Las páginas de prueba no forman parte de `vite build`, así que aquí se compilan aparte, en una
  * carpeta temporal, y se sirven con `vite preview`. El `dist` del juego no se toca.
@@ -121,8 +123,15 @@ const PAGINAS = [
 
 const TAMANOS = [
   { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
-  { nombre: 'movil', opciones: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+  { nombre: 'movil', opciones: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  // El móvil en horizontal, que es como se abre la app instalada.
+  { nombre: 'apaisado', opciones: { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true } },
+  { nombre: 'apaisado-bajo', opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } },
 ]
+
+const [soloTamano = '', ...soloPaginas] = process.argv.slice(2)
+const tamanos = TAMANOS.filter((t) => t.nombre.includes(soloTamano))
+const paginas = PAGINAS.filter((p) => soloPaginas.length === 0 || soloPaginas.includes(p.nombre))
 
 function puertoLibre() {
   return new Promise((resolve, reject) => {
@@ -157,6 +166,36 @@ async function servir(outDir) {
   })
 }
 
+/**
+ * Corre dentro de la página. Para cada botón a la vista mira si el dedo acierta en un cuadrado de
+ * 44 px alrededor de su centro (cuenta lo que añada un `::after`). Fuera quedan la bandeja de
+ * depuración y las chapas del sector.
+ */
+function tactil() {
+  const fallos = []
+  const raiz = document.documentElement
+  if (raiz.scrollWidth > innerWidth || raiz.scrollHeight > innerHeight) {
+    fallos.push(`la página se desplaza: ${raiz.scrollWidth}×${raiz.scrollHeight}`)
+  }
+  document.querySelectorAll('button, summary, a[href]').forEach((nodo) => {
+    // Las chapas del sector son marcas sobre un plano de 320 px: a 44 se pisarían unas a otras.
+    if (nodo.closest('.hud-debug-tray') || nodo.matches('.world-chassis')) return
+    const caja = nodo.getBoundingClientRect()
+    const x = caja.left + caja.width / 2
+    const y = caja.top + caja.height / 2
+    const toca = (dx, dy) => nodo.contains(document.elementFromPoint(x + dx, y + dy))
+    if (!caja.width || !toca(0, 0)) return
+    // Lo que queda cortado por el scroll de su panel no cuenta: se ve entero al desplazar.
+    const marco = nodo.closest('.console-body, .pop-body, .situation-body, .news-list, .fleet-works')
+      ?.getBoundingClientRect()
+    if (marco && (y - 24 < marco.top || y + 24 > marco.bottom)) return
+    if (toca(-21, 0) && toca(21, 0) && toca(0, -21) && toca(0, 21)) return
+    const nombre = nodo.getAttribute('aria-label') || nodo.textContent.trim() || nodo.title
+    fallos.push(`${Math.round(caja.width)}×${Math.round(caja.height)} .${nodo.classList[0]} «${nombre.slice(0, 40)}»`)
+  })
+  return fallos
+}
+
 async function capturar(navegador, base, pagina, tamano) {
   const errores = []
   const contexto = await navegador.newContext(tamano.opciones)
@@ -188,7 +227,8 @@ async function capturar(navegador, base, pagina, tamano) {
     await page.screenshot({ path: join(SALIDA, fichero), fullPage: true })
 
     // Cada pestaña de familia, una captura; y si alguna necesita scroll, es un error.
-    if (pagina.sinScroll) {
+    // En horizontal el carril sí hace scroll por dentro: ahí solo cuenta el de la página.
+    if (pagina.sinScroll && !tamano.nombre.startsWith('apaisado')) {
       const pestanas = await page.locator('.family-tab').all()
       for (const pestana of pestanas.length > 0 ? pestanas : [null]) {
         const familia = await pestana?.getAttribute('data-familia')
@@ -200,6 +240,13 @@ async function capturar(navegador, base, pagina, tamano) {
           await page.screenshot({ path: join(SALIDA, `${pagina.nombre}-${familia}-${tamano.nombre}.png`) })
         }
       }
+    }
+
+    // En horizontal no puede haber scroll de página, y todo lo que se pulsa mide 44 px de dedo.
+    if (tamano.nombre.startsWith('apaisado')) {
+      // Las páginas de sondas no son el juego: su marco no tiene que caber en un móvil.
+      const fallos = await page.locator('.game-shell').count() ? await page.evaluate(tactil) : []
+      fallos.forEach((fallo) => errores.push(`táctil: ${fallo}`))
     }
 
     return {
@@ -223,8 +270,8 @@ try {
   navegador = await chromium.launch()
   const base = servidor.resolvedUrls.local[0]
   const indice = []
-  for (const pagina of PAGINAS) {
-    for (const tamano of TAMANOS) {
+  for (const pagina of paginas) {
+    for (const tamano of tamanos) {
       const entrada = await capturar(navegador, base, pagina, tamano)
       indice.push(entrada)
       console.log(`${entrada.errores ? '✗' : '✓'} ${entrada.fichero}`)
