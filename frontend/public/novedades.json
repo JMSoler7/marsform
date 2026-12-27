@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Mapa del sector: fuera los puntos de cofres, solo las máquinas que faltan",
+    "texto": "El mapa del sector ya no está lleno de puntos rojos: solo enseña lo tuyo y, con su chapa, las máquinas que aún te faltan.",
+    "pr": 410,
+    "issue": 408
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "«Conquistar» señala la máquina enterrada que falta, y fuera la caja roja «Enterrado»",
     "texto": "«Conquistar» te lleva a la máquina enterrada que te falta cuando puedes abrir su celda, y la ficha enseña qué hay debajo en vez de un aviso rojo.",
     "pr": 409,
