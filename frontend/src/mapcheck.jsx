@@ -865,7 +865,11 @@ const PLAYER = {
     // Con `?plazas` los talleres traen tres plazas y ninguna fuera: es el estado en el que el
     // «máx» de la brigada está encendido, que si no no hay forma de mirarlo ni de probarlo.
     slots: params.has('plazas') ? 3 : (level >= 5 ? 2 : 1),
-    out: params.has('plazas') ? 0 : (level >= 5 ? 1 : 0),
+    // `?ocupada` deja todas las plazas fuera: con `&sel=2,3`, la celda pide un Trípode que se tiene
+    // y está ocupado, y «Falta Trípode» es texto. Con `?lejos&sel=2,3` pide chasis que no se
+    // tienen, y el aviso es un botón.
+    out: params.has('ocupada') ? (level >= 5 ? 2 : 1)
+      : params.has('plazas') ? 0 : (level >= 5 ? 1 : 0),
     // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
     // servidor manda en `serialize_soldier.garage`, y lo que el panel enseña como «de ésas, dos las
     // dan sus cocheras».
@@ -957,6 +961,11 @@ const BRIEFING = (() => {
     guarded,
   }
 })()
+
+/** Los chasis, como los manda `/marsform/soldiers/`. */
+const SOLDIER_TYPES = Object.entries(ROLES).map(([key, role]) => ({
+  key, role, name: NAMES[key]?.replace('Taller de la ', '').replace('Taller del ', ''),
+}))
 
 /**
  * La colonia mínima de un tramo del tour: parcelas y jugador.
@@ -1331,6 +1340,8 @@ function Harness() {
             se aparte de la consola y que dentro esté todo lo que había en la pestaña. */}
         {popup && (
           <ParcelPopup
+            soldierTypes={SOLDIER_TYPES}
+            onShowSoldier={(x, y) => setSelected({ x, y })}
             onClose={() => setSelected(null)}
             selected={selected}
             parcel={world.get(key)}
@@ -1388,9 +1399,7 @@ function Harness() {
           armed={armed}
           onArm={setArmed}
           // Los chasis, para que el manifiesto del convoy tenga nombres que enseñar.
-          soldierTypes={Object.entries(ROLES).map(([key, role]) => ({
-            key, role, name: NAMES[key]?.replace('Taller de la ', '').replace('Taller del ', ''),
-          }))}
+          soldierTypes={SOLDIER_TYPES}
           colony={world}
           busy={false}
           buildTarget={parcel?.owner === ME && parcel.level < 1 ? selected : null}

@@ -31,6 +31,8 @@ export default function ParcelPanel({
   onAttach, onScout, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
+  // Los chasis y el viaje del mapa, para el «Falta …» de la obra.
+  soldierTypes, onShowSoldier,
 }) {
   useTicker(500)
 
@@ -107,6 +109,9 @@ export default function ParcelPanel({
           onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
           onCrew={() => onCrew?.(selected)}
           onAbandon={onAbandonWork}
+          colony={colony}
+          soldierTypes={soldierTypes}
+          onShowSoldier={onShowSoldier}
         />
       </>
     )

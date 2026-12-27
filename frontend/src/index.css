@@ -1096,6 +1096,20 @@ button:disabled {
 
 .alarm.is-soft strong { color: #ffeecb; }
 
+/* El aviso que además lleva a algún sitio (ver `OperationPanel`). */
+button.alarm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.alarm:hover { filter: brightness(1.2); }
+
 .tags {
   display: inline-flex;
   gap: 8px;
