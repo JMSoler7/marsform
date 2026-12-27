@@ -10,6 +10,7 @@ import DiscoveryNotice from '../components/DiscoveryNotice'
 import ColonyReport, { useColonyReport } from '../components/ColonyReport'
 import WallNotice from '../components/WallNotice'
 import ThresholdNotice from '../components/ThresholdNotice'
+import FindNotice from '../components/FindNotice'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -38,10 +39,11 @@ import {
   TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
 import { crossedThresholds } from '../game/terraform'
+import { countFinds, newFinds } from '../game/finds'
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
-// Lo que dura un aviso que se va solo: un explorador que vuelve o un umbral cruzado.
+// Lo que dura un aviso que se va solo: un explorador, un umbral cruzado o un edificio desenterrado.
 const TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
@@ -50,6 +52,8 @@ export default function GamePage() {
   const news = useNews()
   const { player, syncPlayer, refreshPlayer, logout } = useAuth()
   const [parcels, setParcels] = useState(new Map())
+  // Hasta que no llega el primer mapa no hay colonia que comparar. Ver `newFinds`.
+  const mapLoaded = useRef(false)
   const [config, setConfig] = useState(null)
   const [blueprints, setBlueprints] = useState([])
   // La escalera de niveles de cada edificación: dato de referencia, se pide una vez y no cambia.
@@ -132,6 +136,7 @@ export default function GamePage() {
     const syncedAt = Date.now()
     const next = new Map()
     res.data.forEach((p) => next.set(`${p.x},${p.y}`, { ...p, _syncedAt: syncedAt }))
+    mapLoaded.current = true
     setParcels(next)
   }, [])
 
@@ -331,6 +336,28 @@ export default function GamePage() {
   const crossed = returnOpen ? []
     : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
 
+  // Un edificio desenterrado (grúa, vigía, recolector), con la misma espera que el umbral: con la
+  // pestaña oculta no se compara, y con una ventana delante el aviso no se gasta.
+  const [findToast, setFindToast] = useState(null)
+  const seenFinds = useRef(null)
+  useEffect(() => {
+    if (!mapLoaded.current || !player?.planeta || document.hidden) return
+    const now = {
+      seed: player.map_seed,
+      body: player.planeta.cuerpo,
+      counts: countFinds(parcels, player.username),
+    }
+    const fresh = newFinds(seenFinds.current, now, parcels)
+    seenFinds.current = now
+    if (fresh.length > 0) setFindToast(fresh)
+  }, [parcels])
+  const findHidden = returnOpen || !!discovery
+  useEffect(() => {
+    if (!findToast || findHidden) return undefined
+    const timer = setTimeout(() => setFindToast(null), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [findToast, findHidden])
+
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
    * tuyo, y su popup en todo lo demás. Ver `selection.opensCatalogue` y `opensDetail`.
@@ -525,6 +552,8 @@ export default function GamePage() {
       colonyReport.drop()
       toldByReport.current.clear()
       setThresholdToast(null)
+      setFindToast(null)
+      seenFinds.current = null
       setFloatingTexts([])
       // El parque vuelve a ser solo el chasis de salida, así que lo que el aviso de
       // descubrimiento tenía apuntado ya no vale: se olvida para que la partida nueva pueda
@@ -1141,6 +1170,7 @@ export default function GamePage() {
 
       <div className="avisos">
         {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
+        {findToast && !findHidden && <FindNotice finds={findToast} />}
         {scoutToast && (
           <div className="aviso-explorador riveted" role="status">
             {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
