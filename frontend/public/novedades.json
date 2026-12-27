@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Cuando falta luz o piezas, un toque lleva a quien las produce",
+    "texto": "Cuando te falte luz o piezas, tócalo y la consola te lleva a quien las produce.",
+    "pr": 395,
+    "issue": 392
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ficha de edificio: subir no se enciende si no hay cuadrilla o no se puede sostener",
     "texto": "Si no hay cuadrilla libre o falta luz u otro suministro, el botón de subir de nivel se apaga y te dice cuánto queda o cuánto falta.",
     "pr": 394,
