@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "UX: el juego en el móvil en horizontal, con buena experiencia táctil",
+    "texto": "En el móvil en horizontal el mapa ocupa casi toda la pantalla, los paneles van a un lado, los botones son más fáciles de pulsar y un toque largo explica para qué sirven.",
+    "pr": 456,
+    "issue": 442
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "App instalable en Android (PWA), a pantalla completa y en horizontal",
     "texto": "Ya puedes instalar MarsForm en el móvil desde Chrome («Instalar aplicación») y jugarlo como una app, a pantalla completa y en horizontal.",
     "pr": 446,
