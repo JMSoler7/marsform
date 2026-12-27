@@ -757,7 +757,9 @@ class Partida:
 
     def _precio_mas_caro(self):
         """Las monedas de lo más caro que se podría levantar o subir."""
-        precios = [p.cost_at(0) for p in self.planos.values()]
+        # El módulo de vivienda, al precio del siguiente y no al del primero.
+        precios = [
+            construccion.coste_de_levantar(p, self._modulos()) for p in self.planos.values()]
         precios += [p.blueprint.cost_at(p.level) for p in self.activas()]
         return max(Decimal(precio.get(economia.MONEY, 0)) for precio in precios)
 

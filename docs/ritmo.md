@@ -6,6 +6,56 @@
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
+## Las primeras 5 horas, después de los cambios del arranque (#475)
+
+Medido el 27/12/2026 con el jugador de `simular --ritmo`, 20 semillas, radio 20, ya con los bancos a
+la cartera (#457), los topes (#458), los colonos al momento y cada módulo más caro (#462, #463,
+#466), sin comida (#467) y con cuatro grúas (#474). La batería (#455) no entra: el jugador simulado
+no la usa. Cada celda es la mediana de las 20 partidas.
+
+| a las | 30 min | 1 h | 3 h | 5 h |
+| --- | --- | --- | --- | --- |
+| Celdas | 77 | 121 | 216 | 254 |
+| Cuadrillas | 4 | 5 | 7 | 8 |
+| Colonos llegados (módulos) | 30 (5) | 30 (5) | 48 (7) | 60 (9) |
+| Monedas en cartera | 2.700 | 1.300 | 12.500 | 33.000 |
+| Lo más caro: el siguiente módulo | 9.100 | 9.100 | 20.500 | 46.100 |
+| Lo más caro sin contar módulos | 4.000 | 4.600 | 11.400 | 20.800 |
+| Antes (#445): en cartera / lo más caro | 17.300 / 4.000 | 30.100 / 4.000 | 90.000 / 4.600 | 213.500 / 6.300 |
+| Espera más larga desde el aterrizaje, mediana (peor) | 44 s (53 s) | 54 s (80 s) | 93 s (2 min) | 3 min (5 min) |
+| Mediana de las esperas | 12 s | 12 s | 20 s | 23 s |
+
+Las esperas son las de «nada útil que hacer». Las monedas de «antes» son de las semillas 1 a 5 (con
+esas mismas, ahora: 4.200, 1.900, 12.300 y 17.200).
+
+| cuándo (mediana; de la primera semilla a la última) | ahora | antes |
+| --- | --- | --- |
+| Primera grúa | 9 min (1–49) | 9 min (#474) |
+| Segunda y tercera grúa | 29 y 58 min | 29 y 58 min (#474) |
+| Segundo chasis (Criobomba) | 18 min (7–50) | hora 14–19 (antes de #256) |
+| Primer colono | 11 min (8–15) | ninguno en 24 h (#430) |
+| «Agua líquida» | 68 min (67–69) | 68 min (67–70, #354) |
+| «Primera escarcha» | 5,0 h | 5,0 h (#420) |
+
+### Frente a §9 y lo que se ha disparado
+
+**§9 se cumple** en las esperas: ninguna de más de 2 min en la primera hora ni de 10 en las primeras
+5 horas, y la mediana, muy por debajo de 1 min. Lo que sí llama la atención:
+
+1. **Los módulos se paran entre la media hora y las 2 horas.** Los cinco primeros caen en los
+   minutos 11, 15, 20, 24 y 28; el sexto, a las 2,1 h (semillas 1 a 5). En ese hueco solo llegan los 6
+   de «Agua líquida». Causa: ×1,5 por módulo (#466), el sexto cuesta 9.100, y el jugador simulado no
+   ahorra para él.
+2. **El módulo pasa a ser, con diferencia, lo más caro:** 46.100 a las 5 h, unos 38 min de lo que dan
+   los bancos entonces, y el doble que la subida de taller más cara. Cada uno sube un 50 % más. Misma
+   causa.
+3. **Las monedas ya no sobran** (de 213.500 a 33.000 a las 5 h). No incumple nada: se van en módulos
+   (unas 90.000 en 5 h) y en más obras, porque hay 8 cuadrillas donde las grúas solas daban 4.
+4. **`simular` contaba el módulo a 1.200** al decidir cuánto le sobraba para obras de planeta, y
+   gastaba en ellas lo que costaba el siguiente. Corregido (`_precio_mas_caro`). En las primeras 6 h,
+   semillas 1 a 3: obras de 7–15 a 0–1, y «Primera escarcha» de las 3,7–4,2 h a las 5,0 h. `ritmo` no
+   las compra, así que las tablas de arriba no cambian. Las de `simular` de más abajo son anteriores.
+
 ## En corto
 
 - **Los objetivos de §9 se cumplen** en las 20 semillas, ya sin la faena (#322).

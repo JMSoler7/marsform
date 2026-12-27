@@ -246,6 +246,23 @@ class PrimeraEscarchaTests(SimpleTestCase):
         self.assertLessEqual(median(llegadas), 6 * 3600)
 
 
+class ViviendaMasCaraTests(SimpleTestCase):
+
+    def test_lo_mas_caro_cuenta_el_precio_del_siguiente_modulo(self):
+        partida = simulador.Partida(semilla=1, radio=4)
+        celdas = [(x, y) for x in range(-2, 3) for y in range(-2, 3)
+                  if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)]
+        for celda in celdas[:8]:
+            modulo = partida._anexionar(*celda)
+            modulo.blueprint, modulo.level = partida.planos['vivienda'], 1
+        partida._cambio()
+
+        siguiente = simulador.poblacion.precio_de_modulo(
+            partida.planos['vivienda'].cost_at(0), 8)['money']
+
+        self.assertEqual(partida._precio_mas_caro(), siguiente)
+
+
 class MonedasTests(SimpleTestCase):
 
     def cartera(self, horas):
