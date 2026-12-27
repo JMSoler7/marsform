@@ -8,7 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from . import support
+from . import operations, support, terrain
 from .models import BuildingKind, Resource
 from .motor import construccion, economia, planos
 
@@ -342,13 +342,15 @@ class TiemposDeObraTests(SimpleTestCase):
                         self.segundos(plano, desde, celdas=celdas, anillo=5),
                         plano.build_time(desde, crecimiento=settings.GAME_BUILD_GROWTH))
 
-    def test_con_13_o_mas_de_un_minuto_a_ocho_horas(self):
+    def test_con_13_o_mas_de_un_minuto_a_media_hora(self):
         for plano in self.PLANOS.values():
             for desde in range(plano.max_level):
                 for anillo in range(1, settings.GAME_WORLD_RADIUS + 1):
                     segundos = self.segundos(plano, desde, celdas=13, anillo=anillo)
                     self.assertGreaterEqual(segundos, 60)
-                    self.assertLessEqual(segundos, max(8 * 3600, plano.build_seconds))
+                    # Al levantar, nunca menos de lo que pide el plano (el puerto).
+                    tope = max(30 * 60, plano.build_seconds) if desde == 0 else 30 * 60
+                    self.assertLessEqual(segundos, tope)
 
     def test_lo_cercano_son_minutos_y_no_hay_salto_entre_anillos(self):
         taller = self.PLANOS['raso']
@@ -362,7 +364,20 @@ class TiemposDeObraTests(SimpleTestCase):
         por_nivel = [self.segundos(taller, desde, celdas=13, anillo=3) for desde in range(15)]
         por_anillo = [self.segundos(taller, 4, celdas=13, anillo=a) for a in range(1, 21)]
         for tiempos in (por_nivel, por_anillo):
-            self.assertEqual(tiempos, sorted(set(tiempos)))
+            # Crecen sin parar hasta la media hora y ahí se quedan.
+            antes_del_tope = [t for t in tiempos if t < 30 * 60]
+            self.assertEqual(antes_del_tope, sorted(set(antes_del_tope)))
+            self.assertEqual(tiempos, sorted(tiempos))
+
+    def test_en_el_anillo_20_una_obra_de_nivel_alto_no_pasa_de_media_hora(self):
+        taller = self.PLANOS['raso']
+        self.assertEqual(self.segundos(taller, 14, celdas=13, anillo=20), 30 * 60)
+
+    def test_en_el_anillo_20_conquistar_con_una_maquina_nv1_por_oficio_no_pasa_de_media_hora(self):
+        for x, y in ((20, 0), (-20, 20), (7, -20)):
+            trabajo = operations.trabajo_de_horas(x, y, terrain.cell_defence(x, y), 13)
+            # Una máquina de nivel 1 rinde en su fase el factor del oficio.
+            self.assertLessEqual(trabajo / settings.GAME_OPERATION_VERB_FACTOR, 30 * 60)
 
     def test_levantar_y_subir_usan_el_anillo_de_la_parcela(self):
         solar = self.PLANOS['solar']

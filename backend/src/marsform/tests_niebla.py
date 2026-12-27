@@ -59,7 +59,14 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(tiempos[0], 20)
         self.assertLess(tiempos[1], 60)
         self.assertEqual(tiempos, sorted(tiempos))
-        self.assertEqual(tiempos[-1], 4 * 3600)
+        self.assertEqual(tiempos[-1], 15 * 60)
+
+    def test_en_el_anillo_20_explorar_no_pasa_de_un_cuarto_de_hora(self):
+        # Desde la muralla, que es lo más lejos que puede quedar.
+        for x, y in ((20, 0), (-20, 20), (7, -20)):
+            self.assertLessEqual(
+                niebla.segundos_de_reconocimiento(x, y, colonia={(0, 1)}, ajustes=settings),
+                15 * 60)
 
     def test_tarda_mas_cuanto_mas_lejos_de_la_muralla(self):
         def segundos(colonia):

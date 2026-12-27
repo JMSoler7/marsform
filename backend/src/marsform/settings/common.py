@@ -396,9 +396,8 @@ GAME_OPERATION_WORK = Decimal(os.environ.get('GAME_OPERATION_WORK', '60'))
 #     anillo    una de cada, nv1
 #        2          1 min 30 s
 #        5          6 min
-#       10          50 min
-#       14          5 h
-#       16 y más    8 h
+#        8          22 min
+#        9 y más    30 min
 GAME_OPERATION_SHORT_CELLS = int(os.environ.get('GAME_OPERATION_SHORT_CELLS', '12'))
 GAME_OPERATION_MIN_SECONDS = int(os.environ.get(
     'GAME_OPERATION_MIN_SECONDS', str(_TIEMPOS['conquista']['base_segundos'])))
@@ -601,7 +600,7 @@ GAME_NIEBLA_VECINAS = 1
 GAME_SCOUT_SLOTS = int(os.environ.get(
     'GAME_SCOUT_SLOTS', str(_TIEMPOS['exploracion']['plazas'])))
 # Lo que tarda el explorador: crece con el anillo de la celda y se multiplica por los pasos hasta la
-# muralla. Pegado a ella, lo cercano son segundos; lo lejano, horas.
+# muralla. Pegado a ella, lo cercano son segundos; lo lejano, minutos, hasta 15.
 GAME_SCOUT_MIN_SECONDS = int(os.environ.get(
     'GAME_SCOUT_MIN_SECONDS', str(_TIEMPOS['exploracion']['base_segundos'])))
 GAME_SCOUT_MAX_SECONDS = int(os.environ.get(
