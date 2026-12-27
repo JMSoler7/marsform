@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "UX: gestionar los Trípodes (y las demás máquinas) entre varias obras",
+    "texto": "Abrir una obra ya no se lleva todas tus máquinas: puedes trabajar en varios frentes, ver dónde está cada una y moverlas de una obra a otra.",
+    "pr": 426,
+    "issue": 424
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Torre de vigía: cada una en pie da una sonda más",
     "texto": "Cada torre de vigía en pie te da una sonda más para reconocer la niebla.",
     "pr": 425,
