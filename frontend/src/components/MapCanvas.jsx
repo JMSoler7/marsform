@@ -158,9 +158,13 @@ export default function MapCanvas({
   // El barrido de Mayús+clic —el área propuesta— y el reparto de Alt+clic. Ver
   // `views.sweep_operations` y `views.crew_sweep`.
   onSweep, onCrewSweep,
+  // Con otra pantalla encima (la conquista jugada), no se pinta.
+  paused = false,
   // El área que el diálogo está proponiendo, para dibujarla antes de abrirla.
   proposal = null,
 }) {
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
   const [size, setSize] = useState({ w: 800, h: 600 })
@@ -619,6 +623,10 @@ export default function MapCanvas({
         if (Math.abs(c.vy) < 0.01) c.vy = 0
       }
 
+      if (pausedRef.current) {
+        raf = requestAnimationFrame(step)
+        return
+      }
       const started = performance.now()
       draw(ctx, now / 1000)
       // El fotograma medido es lo que ajusta el presupuesto de bichos: si la máquina no llega,

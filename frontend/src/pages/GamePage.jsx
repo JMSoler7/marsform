@@ -32,6 +32,8 @@ import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import MarkQueue from '../components/MarkQueue'
+import Muralla from '../components/Muralla'
+import { enciendeSonido } from '../game/muralla/sonido'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
@@ -119,6 +121,8 @@ export default function GamePage() {
    * primeras. Vive aquí y no en el mapa porque lo que hace con ellas es una petición.
    */
   const [marks, setMarks] = useState([])
+  // La celda que se está jugando en «La muralla avanza», o `null`.
+  const [conquista, setConquista] = useState(null)
   // Si el sector entero está abierto. Ver `WorldMap`.
   const [world, setWorld] = useState(false)
   // El mapa de calor: apagado por defecto. Se enciende en la ventana del sector y se apaga en su
@@ -361,7 +365,7 @@ export default function GamePage() {
     seenFinds.current = now
     if (fresh.length > 0) setFindToast(fresh)
   }, [parcels])
-  const findHidden = returnOpen || !!discovery
+  const findHidden = returnOpen || !!discovery || !!conquista
   useEffect(() => {
     if (!findToast || findHidden) return undefined
     const timer = setTimeout(() => setFindToast(null), TOAST_MS)
@@ -874,6 +878,24 @@ export default function GamePage() {
     }
   }
 
+  /** Entrar a jugar la celda. El sonido se abre aquí, con el gesto del jugador. */
+  const handleConquer = (cell) => {
+    enciendeSonido()
+    setError(null)
+    setConquista({ x: cell.x, y: cell.y })
+  }
+
+  /** De vuelta al mapa, con la celda jugada delante. */
+  const closeConquest = () => {
+    const cell = conquista
+    setConquista(null)
+    setSelected(null)
+    setBriefing(null)
+    setFocus({ ...cell, at: Date.now() })
+    refreshPlayer().catch(() => {})
+    loadMap().catch(() => {})
+  }
+
   /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
   const handleScout = (cell) => workAction(
     () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
@@ -1094,6 +1116,7 @@ export default function GamePage() {
       }}
     >
       <MapCanvas
+        paused={!!conquista}
         spotlight={spotlight}
         marks={queue.shown}
         onMark={toggleMark}
@@ -1171,7 +1194,7 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen ? null : reviewStep(review) ?? step}
+        step={returnOpen || conquista ? null : reviewStep(review) ?? step}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
         onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
@@ -1202,6 +1225,16 @@ export default function GamePage() {
             }}
           />
         </div>
+      )}
+
+      {conquista && player && (
+        <Muralla
+          celda={conquista}
+          player={player}
+          onPlayer={syncPlayer}
+          onParcel={applyParcel}
+          onClose={closeConquest}
+        />
       )}
 
       {/* El sector entero, encima de todo: es una pantalla, no un panel. */}
@@ -1275,6 +1308,7 @@ export default function GamePage() {
             busy={busy}
             briefing={briefing}
             onOpenWork={handleOpenWork}
+            onConquer={handleConquer}
             onScout={handleScout}
             onSendExpedition={handleSendExpedition}
             onAssign={handleAssign}

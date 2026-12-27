@@ -133,6 +133,17 @@ class ApiTests(TestCase):
         self.assertEqual(estado['soldiers'][0]['out'], plazas)
         self.assertEqual(estado['conquistas'], [{'partida': partida['partida'], 'x': 1, 'y': 1}])
 
+    def test_el_informe_de_la_celda_dice_lo_que_hay(self):
+        def informe():
+            return self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
+
+        antes = informe()
+        partida = self.empezada()
+        self.assertEqual(antes, {**partida['dificultad'], 'alturas': partida['alturas']})
+
+        self.terminar(partida, False, duracion=0)
+        self.assertEqual(informe()['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+
     def test_solo_junto_a_lo_tuyo_y_sin_niebla(self):
         response = self.empezar(5, 5)
         self.assertEqual(response.status_code, 400)

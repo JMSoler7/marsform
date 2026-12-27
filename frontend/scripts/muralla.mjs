@@ -1,0 +1,280 @@
+/**
+ * Juega «La muralla avanza» de punta a punta, con el servidor de verdad y el juego compilado:
+ *
+ *   npm --prefix frontend run muralla
+ *
+ * Arranca `manage.py testserver` (base de datos de pruebas, recién creada), compila el juego en una
+ * carpeta temporal y, en escritorio y en móvil horizontal: abre una partida nueva, entra en una celda
+ * desde el mapa, se retira (la celda queda a medias), vuelve y deja jugar a la IA
+ * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor y guarda las
+ * capturas en `frontend/capturas/muralla-*.png`.
+ *
+ * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de
+ * Playwright.
+ */
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+import { juegaPaso } from './muralla-ia.mjs'
+
+const RAIZ = fileURLToPath(new URL('..', import.meta.url))
+const REPO = fileURLToPath(new URL('../..', import.meta.url))
+const SALIDA = join(RAIZ, 'capturas')
+const INTENTOS = 8
+
+const TAMANOS = [
+  { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
+  {
+    nombre: 'apaisado',
+    opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+  },
+]
+
+const puertoLibre = () => new Promise((ok, mal) => {
+  const sonda = createServer()
+  sonda.on('error', mal)
+  sonda.listen(0, '127.0.0.1', () => {
+    const { port } = sonda.address()
+    sonda.close(() => ok(port))
+  })
+})
+
+const puerto = await puertoLibre()
+const api = `http://127.0.0.1:${puerto}`
+const temporal = await mkdtemp(join(tmpdir(), 'marsform-muralla-'))
+// `testserver` pide una carga de datos; las migraciones ya ponen el catálogo, así que va vacía.
+const vacia = join(temporal, 'vacia.json')
+await writeFile(vacia, '[]')
+const django = spawn('python',
+  ['backend/manage.py', 'testserver', vacia, '--noinput', '--addrport', `127.0.0.1:${puerto}`],
+  { cwd: REPO, env: { ...process.env, GAME_NIEBLA: '0' }, stdio: ['ignore', 'ignore', 'pipe'] })
+let registro = ''
+django.stderr.on('data', (d) => { registro = (registro + d).slice(-4000) })
+
+async function esperaServidor() {
+  for (let i = 0; i < 120; i++) {
+    assert.equal(django.exitCode, null, `el servidor no arranca:\n${registro}`)
+    try {
+      await fetch(`${api}/api/marsform/config/`)
+      return
+    } catch {
+      await new Promise((ok) => setTimeout(ok, 1000))
+    }
+  }
+  throw new Error(`el servidor no contesta:\n${registro}`)
+}
+
+await mkdir(SALIDA, { recursive: true })
+const compilado = join(temporal, 'dist')
+let servidor
+let navegador
+try {
+  await build({ root: RAIZ, logLevel: 'error', build: { outDir: compilado, emptyOutDir: true } })
+  servidor = await preview({
+    root: RAIZ,
+    logLevel: 'error',
+    build: { outDir: compilado },
+    preview: { host: '127.0.0.1', port: await puertoLibre(), proxy: { '/api': { target: api } } },
+  })
+  const base = `http://127.0.0.1:${servidor.httpServer.address().port}/`
+  await esperaServidor()
+  navegador = await chromium.launch({
+    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
+  })
+  for (const tamano of TAMANOS) await juega(base, tamano)
+} finally {
+  await navegador?.close()
+  await servidor?.httpServer.close()
+  if (django.exitCode === null) {
+    const fin = new Promise((ok) => django.once('exit', ok))
+    django.kill()
+    await fin
+  }
+  borraBaseDePruebas()
+  await rm(temporal, { recursive: true, force: true })
+}
+
+/**
+ * `testserver` deja creada su base de datos, y con ella en pie la siguiente batería de tests se para
+ * a preguntar si la borra.
+ */
+function borraBaseDePruebas() {
+  const orden = 'from django.db import connection as c; '
+    + 'c.creation._destroy_test_db(c.creation._get_test_db_name(), 0)'
+  const { status, stderr } = spawnSync('python', ['backend/manage.py', 'shell', '-c', orden],
+    { cwd: REPO, encoding: 'utf8' })
+  if (status !== 0) console.error(`No se ha podido borrar la base de pruebas:\n${stderr}`)
+}
+
+async function juega(base, tamano) {
+  const contexto = await navegador.newContext(tamano.opciones)
+  const page = await contexto.newPage()
+  page.setDefaultTimeout(90000)
+  const errores = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  const foto = (nombre) => page.screenshot({ path: join(SALIDA, `muralla-${nombre}-${tamano.nombre}.png`) })
+
+  // Una cuenta y una partida nuevas, sin tutorial y con las herramientas del reloj.
+  const cuenta = { username: `muralla_${tamano.nombre}`, password: 'muralla-de-prueba-1' }
+  const alta = await (await page.request.post(`${api}/api/auth/register/`, { data: cuenta })).json()
+  assert.ok(alta.access, `no se ha podido crear la cuenta: ${JSON.stringify(alta)}`)
+  const cabeceras = { Authorization: `Bearer ${alta.access}` }
+  const pide = async (ruta, data) => {
+    const res = data === undefined
+      ? await page.request.get(`${api}/api/marsform/${ruta}`, { headers: cabeceras })
+      : await page.request.post(`${api}/api/marsform/${ruta}`, { headers: cabeceras, data })
+    assert.ok(res.ok(), `${ruta}: ${res.status()} ${await res.text()}`)
+    return res.json()
+  }
+  await pide('player/tutorial/', { activo: false })
+  await page.addInitScript(([acceso, refresco]) => {
+    localStorage.setItem('marsform_access', acceso)
+    localStorage.setItem('marsform_refresh', refresco)
+    localStorage.setItem('marsform_prueba', '1')
+  }, [alta.access, alta.refresh])
+
+  // Desde el mapa: la entrada «Conquistar» de «Ahora» lleva a la ficha de la celda.
+  const abreFicha = async () => {
+    const boton = page.locator('[data-conquistar]')
+    if (!await boton.isVisible()) {
+      const entrada = page.getByRole('button', { name: /^Conquistar/ }).first()
+      // En el móvil la columna puede estar plegada.
+      if (!await entrada.isVisible()) await page.locator('.situation button').first().click()
+      await entrada.click()
+    }
+    await boton.waitFor()
+  }
+  const entra = async () => {
+    await page.locator('[data-conquistar]').click()
+    await page.waitForFunction(() => window.__muralla)
+  }
+
+  await page.goto(base)
+  await page.locator('.game-shell').waitFor()
+  const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale/ })
+  if (await cerrar.first().isVisible().catch(() => false)) await cerrar.first().click()
+  await abreFicha()
+  await foto('1-ficha')
+
+  // Primera partida: se construye un rato y se retira.
+  await entra()
+  await page.waitForTimeout(1500)
+  const ritmo = await page.evaluate(() => new Promise((ok) => {
+    const t = performance.now()
+    let n = 0
+    const f = () => {
+      n++
+      if (performance.now() - t > 3000) ok((n * 1000) / (performance.now() - t))
+      else requestAnimationFrame(f)
+    }
+    requestAnimationFrame(f)
+  }))
+  console.log(`  ${tamano.nombre}: ${ritmo.toFixed(1)} fotogramas por segundo (sin tarjeta gráfica)`)
+  // Con la mano: arrastrar sobre el lienzo mueve al autómata elegido.
+  const { width, height } = tamano.opciones.viewport
+  const donde = () => page.evaluate(() => {
+    const b = window.__muralla.J.bots[window.__muralla.J.mando.sel]
+    return [b.tx, b.tz]
+  })
+  const antes = await donde()
+  await arrastra(contexto, page, tamano, [width * 0.5, height * 0.5], [width * 0.62, height * 0.42])
+  assert.notDeepEqual(await donde(), antes, 'arrastrar no mueve al autómata')
+  // La tarjeta elige; tocada otra vez, usa la habilidad.
+  const segunda = page.locator('.muralla-tarjetas button').nth(1)
+  await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
+  assert.equal(await page.evaluate(() => window.__muralla.J.mando.sel), 1)
+  await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
+  await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
+  await foto('2-partida')
+  await page.getByRole('button', { name: 'Retirarse' }).click()
+  await page.getByRole('button', { name: '¿Seguro?' }).click()
+  await page.getByRole('button', { name: 'Volver al mapa' }).click()
+  let jugador = await pide('player/')
+  assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
+
+  // Las siguientes, con la IA: si pierde, se sigue desde donde quedó el muro.
+  let ganada = false
+  for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
+    // Que pasen las averías.
+    await pide('player/skip-clock/', { seconds: 300 })
+    await page.reload()
+    await page.locator('.game-shell').waitFor()
+    await abreFicha()
+    if (intento === 1) await foto('3-a-medias')
+    await entra()
+    // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
+    // servidor adelantando el suyo.
+    await page.evaluate(() => window.__muralla.parar())
+    await pide('player/skip-clock/', { seconds: 240 })
+    let estado = { end: 0, t: 0 }
+    let fotografiada = false
+    while (!estado.end) {
+      estado = await page.evaluate((ia) => {
+        // eslint-disable-next-line no-new-func
+        const paso = new Function(`return (${ia})`)()
+        const M = window.__muralla
+        for (let i = 0; i < 90 && !M.J.S.end; i++) {
+          paso(M.J)
+          // Se pinta uno de cada treinta pasos, para que la escena siga a la partida.
+          M.avanza(1 / 30, i === 89)
+        }
+        M.repinta()
+        return { end: M.J.S.end, t: M.J.S.t, muro: M.J.prog() }
+      }, juegaPaso.toString())
+      if (!fotografiada && estado.muro > 0.7) {
+        await foto('4-casi')
+        fotografiada = true
+      }
+    }
+    ganada = await page.evaluate(() => window.__muralla.J.S.ganada)
+    console.log(`  ${tamano.nombre}: intento ${intento}, ${ganada ? 'ganada' : 'perdida'} en ${Math.round(estado.t)} s`)
+    // Lo que dura el cierre, para que la captura lo enseñe.
+    await page.evaluate(() => {
+      for (let i = 0; i < 160; i++) window.__muralla.avanza(1 / 30, i % 80 === 79)
+    })
+    await page.getByRole('button', { name: 'Volver al mapa' }).waitFor()
+    await foto('5-final')
+    assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
+    const alturas = await page.evaluate(() => window.__muralla.J.resultado().alturas)
+    console.log(`  muro: ${alturas.join(' ')}`)
+    await page.getByRole('button', { name: 'Volver al mapa' }).click()
+  }
+  assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
+
+  jugador = await pide('player/')
+  assert.equal(jugador.parcels_owned >= 1, true)
+  assert.equal(jugador.conquistas.length, 0)
+  const mapa = await pide('map/?cx=0&cy=0&radius=3')
+  assert.ok(mapa.some((p) => p.owner === cuenta.username && !p.blueprint),
+    'el servidor no da la celda por conquistada')
+  await foto('6-mapa')
+  assert.deepEqual(errores, [])
+  console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
+  await contexto.close()
+}
+
+/** Arrastrar con el ratón o, en el móvil, con un dedo de verdad. */
+async function arrastra(contexto, page, tamano, [x0, y0], [x1, y1]) {
+  if (!tamano.opciones.hasTouch) {
+    await page.mouse.move(x0, y0)
+    await page.mouse.down()
+    await page.mouse.move(x1, y1, { steps: 8 })
+    await page.waitForTimeout(400)
+    await page.mouse.up()
+    return
+  }
+  const cdp = await contexto.newCDPSession(page)
+  const toca = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+  })
+  await toca('touchStart', x0, y0)
+  for (let i = 1; i <= 8; i++) await toca('touchMove', x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8)
+  await page.waitForTimeout(400)
+  await toca('touchEnd')
+}

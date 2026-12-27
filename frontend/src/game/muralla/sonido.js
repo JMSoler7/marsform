@@ -1,0 +1,71 @@
+/** Los sonidos de la partida, sintetizados al vuelo (`docs/diseno.md` §15). */
+let ac
+let salida
+let ruido
+
+/** Abre el audio. El navegador solo lo deja tras un gesto del jugador. */
+export function enciendeSonido() {
+  if (ac) {
+    ac.resume()
+    return
+  }
+  try {
+    ac = new AudioContext()
+    salida = ac.createGain()
+    salida.gain.value = 0.35
+    salida.connect(ac.createDynamicsCompressor()).connect(ac.destination)
+    ruido = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
+    const d = ruido.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  } catch {
+    ac = undefined
+  }
+}
+
+/** Ruido filtrado. */
+function n(f, len, v, q = 1, f2 = f, tipo = 'bandpass') {
+  if (!ac) return
+  const t = ac.currentTime
+  const s = ac.createBufferSource()
+  const b = ac.createBiquadFilter()
+  const g = ac.createGain()
+  s.buffer = ruido
+  b.type = tipo
+  b.Q.value = q
+  b.frequency.setValueAtTime(f, t)
+  b.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + len)
+  g.gain.setValueAtTime(v, t)
+  g.gain.exponentialRampToValueAtTime(0.001, t + len)
+  s.connect(b).connect(g).connect(salida)
+  s.start(t, Math.random() * 0.4, len)
+}
+
+/** Un tono que resbala. */
+function o(f, f2, len, v, tipo = 'sine', espera = 0) {
+  if (!ac) return
+  const t = ac.currentTime + espera
+  const s = ac.createOscillator()
+  const g = ac.createGain()
+  s.type = tipo
+  s.frequency.setValueAtTime(f, t)
+  s.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + len)
+  g.gain.setValueAtTime(v, t)
+  g.gain.exponentialRampToValueAtTime(0.001, t + len)
+  s.connect(g).connect(salida)
+  s.start(t)
+  s.stop(t + len)
+}
+
+export const SONIDOS = {
+  disparo: () => n(1900, 0.09, 0.35, 1, 500),
+  estallido: () => { n(500, 0.6, 1.3, 0.5, 60, 'lowpass'); o(120, 32, 0.5, 1) },
+  hielo: () => { n(5200, 0.5, 0.6, 3, 1800); o(1500, 2600, 0.25, 0.12) },
+  romper: () => { n(3800, 0.3, 0.8, 1.5, 900); o(240, 60, 0.2, 0.6) },
+  embestida: () => n(300, 0.4, 0.9, 0.8, 1500),
+  aplasta: () => n(700, 0.14, 0.4, 2, 200),
+  metal: () => { o(520, 500, 0.3, 0.35, 'square'); o(790, 770, 0.45, 0.25, 'triangle'); n(2600, 0.12, 0.6) },
+  mordisco: () => n(900, 0.1, 0.35, 3, 300),
+  rugido: () => { o(110, 38, 1.3, 0.9, 'sawtooth'); n(240, 1.2, 0.9, 1, 80) },
+  caida: () => o(400, 60, 0.6, 0.5, 'square'),
+  victoria: () => [330, 415, 494, 660].forEach((f, i) => o(f, f, 0.9, 0.3, 'triangle', i * 0.13)),
+}

@@ -1,0 +1,612 @@
+/**
+ * El dibujo de «La muralla avanza» en three.js. Lee la partida (`simulacion.js`) y la pinta; no
+ * decide nada. Este módulo y lo que importa van en un trozo aparte del build, con three.
+ */
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
+import {
+  brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  pon, tapaLuz, textura, tinta,
+} from './modelos'
+import { COLORES } from './colores'
+import { crearEfectos } from './efectos'
+import { SONIDOS } from './sonido'
+
+const { sin, cos, min, max, abs, hypot, atan2, floor, PI, random: R } = Math
+const rr = (a, b) => a + R() * (b - a)
+
+/**
+ * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
+ * pantalla a suelo) y `cierra()`.
+ */
+export function crearEscena(lienzo, J, { semilla }) {
+  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ren = new THREE.WebGLRenderer({
+    canvas: lienzo, antialias: true, powerPreference: 'high-performance',
+  })
+  ren.setPixelRatio(min(devicePixelRatio, 1.5))
+  ren.shadowMap.enabled = true
+  ren.shadowMap.type = THREE.PCFShadowMap
+  ren.toneMapping = THREE.ACESFilmicToneMapping
+  ren.toneMappingExposure = 1.12
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color('#c9724c')
+  scene.fog = new THREE.Fog('#c9724c', 46, 105)
+  const cam = new THREE.PerspectiveCamera(38, 1, 1, 200)
+  const CP = new THREE.Vector3(4, 31, 28)
+  const CL = new THREE.Vector3(4, 0, 1.2)
+  scene.add(new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
+  const sol = new THREE.DirectionalLight('#ffd0a0', 3.6)
+  sol.position.set(-24, 24, -16)
+  sol.castShadow = true
+  sol.shadow.mapSize.set(2048, 2048)
+  Object.assign(sol.shadow.camera, { left: -34, right: 34, top: 28, bottom: -28, near: 1, far: 90 })
+  sol.shadow.bias = -0.0006
+  sol.shadow.normalBias = 0.04
+  scene.add(sol)
+  const comp = new EffectComposer(ren)
+  comp.addPass(new RenderPass(scene, cam))
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.5, 0.92)
+  comp.addPass(bloom)
+  comp.addPass(new OutputPass())
+
+  function mide() {
+    const w = lienzo.clientWidth || innerWidth
+    const h = lienzo.clientHeight || innerHeight
+    ren.setSize(w, h, false)
+    comp.setPixelRatio(ren.getPixelRatio())
+    comp.setSize(w, h)
+    cam.aspect = w / h
+    let fov = w / h < 1.5 ? (38 * 1.5) / (w / h) : 38
+    // Con poca altura (móvil en horizontal) las tarjetas tapan más: se mira desde un poco más lejos.
+    if (h < 520) fov *= 1.12
+    cam.fov = min(fov, 75)
+    cam.updateProjectionMatrix()
+  }
+  addEventListener('resize', mide)
+  mide()
+
+  const mat = materiales()
+  const fx = crearEfectos(scene)
+  // El decorado sale de la semilla: la misma celda se ve siempre igual.
+  const S0 = azar(semilla ^ 0x5eed)
+  const sr = (a, b) => a + S0() * (b - a)
+
+  // ---------- el suelo ----------
+  const hash = (x, z) => {
+    const s = sin(x * 127.1 + z * 311.7) * 43758.5453
+    return s - floor(s)
+  }
+  const ruido = (x, z) => {
+    const i = floor(x)
+    const j = floor(z)
+    const u = x - i
+    const v = z - j
+    const a = u * u * (3 - 2 * u)
+    const b = v * v * (3 - 2 * v)
+    return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b)
+  }
+  const fbm = (x, z) => ruido(x, z) * 0.55 + ruido(x * 2.1, z * 2.1) * 0.3 + ruido(x * 4.3, z * 4.3) * 0.15
+  const K = new THREE.Color()
+  const GG = new THREE.PlaneGeometry(130, 90, 190, 130).rotateX(-PI / 2).translate(14, 0, -6)
+  const gp = GG.attributes.position
+  const gc = new Float32Array(gp.count * 3)
+  const base = []
+  for (let i = 0; i < gp.count; i++) {
+    const x = gp.getX(i)
+    const z = gp.getZ(i)
+    const d = max(0, hypot((x - 2) / 25, z / 16) - 1)
+    const n = fbm(x * 0.16 + 9, z * 0.16 + 4)
+    const en = dentro(x, z)
+    gp.setY(i, x < -12 ? 0 : (n - 0.45) * 0.35 * (en ? 0.3 : 1) + d * d * 3.2 * (fbm(x * 0.09, z * 0.09) + 0.1))
+    const rojo = K.set('#8e3f24').lerp(new THREE.Color('#c4774f'), clamp(n * 1.3 - 0.1))
+      .lerp(new THREE.Color('#5d2a2c'), clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
+    const verde = new THREE.Color('#3f7a3c').lerp(new THREE.Color('#9cc25a'), n)
+    ;(x < -12.2 ? verde : rojo).toArray(gc, i * 3)
+    base.push({ rojo, verde, en, d: hypot(x + 12, z * 0.6) })
+  }
+  GG.setAttribute('color', new THREE.BufferAttribute(gc, 3))
+  GG.computeVertexNormals()
+  malla(scene, GG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })).castShadow = false
+  function reverdece(r) {
+    for (let i = 0; i < base.length; i++) {
+      const b = base[i]
+      if (b.en) K.copy(b.rojo).lerp(b.verde, clamp((r - b.d) / 3)).toArray(gc, i * 3)
+    }
+    GG.attributes.color.needsUpdate = true
+  }
+
+  // ---------- rocas y mesas ----------
+  {
+    const g = []
+    for (let i = 0; i < 95; i++) {
+      const x = sr(-10, 50)
+      const z = sr(-34, 20)
+      if (hypot((x - 1) / 17, z / 14) < 1) continue
+      const s = sr(0.25, 1.5) * (S0() < 0.12 ? 2 : 1)
+      const q = ico(1, 1)
+      const v = q.attributes.position
+      const o = S0() * 99
+      for (let j = 0; j < v.count; j++) {
+        const X = v.getX(j)
+        const Y = v.getY(j)
+        const Z = v.getZ(j)
+        const k = 0.62 + 0.6 * ruido(X * 1.7 + o, Z * 1.7 + Y * 2.3 + o)
+        v.setXYZ(j, X * k, Y * k, Z * k)
+      }
+      g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sr(0.6, 1), s * sr(0.8, 1.4), S0(), S0() * 6, S0()),
+        ['#7a3a28', '#94492f', '#5f2d2c'][i % 3]))
+    }
+    for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
+      let y = 0
+      for (let k = 0; k < 4; k++) {
+        const hh = h / 4
+        g.push(tinta(pon(cil(r * (0.93 - k * 0.13), r * (1 - k * 0.13), hh, 9), x, y + hh / 2, z,
+          1, 1, 1, 0, k * 0.5), k % 2 ? '#a5502f' : '#7c3728'))
+        y += hh
+      }
+    }
+    malla(scene, mergeGeometries(g), mat.VC)
+  }
+
+  // ---------- la colonia ----------
+  {
+    const g = []
+    const l = []
+    const cupulas = [[-19, -3, 3.1], [-24.5, 4, 3.6], [-18, 7.5, 2], [-26, -9, 3], [-17.5, -11, 1.7], [-20, 15, 2.6]]
+    for (const [x, z, r] of cupulas) {
+      g.push(tinta(pon(cil(r * 1.12, r * 1.2, 0.7, 20), x, 0.35, z), '#d8d2c8'))
+      g.push(tinta(pon(new THREE.SphereGeometry(r, 14, 7, 0, PI * 2, 0, PI / 2), x, 0.6, z, 1, 0.85, 1), '#f4ede0'))
+      g.push(tinta(pon(cil(0.35 * r, 0.4 * r, 0.5, 10), x, 0.6 + r * 0.84, z), '#c65f35'))
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * PI * 2 + 0.3
+        l.push(pon(caja(0.5, 0.42, 0.14, 0.04), x + cos(a) * r * 0.97, 1.15, z + sin(a) * r * 0.97,
+          1, 1, 1, 0, -a + PI / 2))
+      }
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = sr(-32, -13.6)
+      const z = sr(-24, 20)
+      const s = sr(0.5, 1.15)
+      if (cupulas.some(([cx, cz, r]) => hypot(x - cx, z - cz) < r + 0.9)) continue
+      g.push(tinta(pon(cil(0.09, 0.14, 0.9 * s, 5), x, 0.45 * s, z), '#5a3a28'))
+      for (let k = 0; k < 3; k++) {
+        g.push(tinta(pon(ico(0.62 * s, 1), x + sr(-0.25, 0.25), (1 + k * 0.42) * s, z + sr(-0.2, 0.2), 1 - k * 0.2),
+          ['#3f8040', '#5a9c46', '#7fb84e'][k]))
+      }
+    }
+    malla(scene, mergeGeometries(g), mat.VC)
+    malla(scene, mergeGeometries(l.map((q) => (q.index ? q.toNonIndexed() : q))), brillo('#ffc468', 2), false)
+  }
+
+  // ---------- los muros ----------
+  const muros = J.segs.map((s) => {
+    const g = new THREE.Group()
+    g.position.set(s.mx, 0, s.mz)
+    g.rotation.y = s.giro
+    scene.add(g)
+    const sube = new THREE.Group()
+    sube.position.y = (s.h - 1) * (WH + 0.2)
+    g.add(sube)
+    malla(sube, muroGeo(s.len - 0.5), mat.METAL)
+    const tapa = malla(sube, caja(s.len - 0.5, 0.13, 0.5, 0.04), tapaLuz('#ffa030'))
+    tapa.position.y = WH + 0.05
+    const linea = malla(g, mergeGeometries(Array.from({ length: floor(s.len / 0.9) },
+      (_, k) => pon(caja(0.5, 0.05, 0.22, 0.02), -s.len / 2 + 0.6 + k * 0.9, 0.1, 0))),
+    brillo('#ffb347', 1.6), false)
+    return { sube, tapa, linea }
+  })
+  const postes = P.map(([x, z]) => {
+    const o = malla(scene, mergeGeometries([
+      tinta(pon(caja(1.15, WH + 0.5, 1.15, 0.1), 0, (WH + 0.5) / 2, 0), '#747986'),
+      tinta(pon(caja(1.35, 0.35, 1.35, 0.08), 0, WH + 0.45, 0), '#d9d5cb'),
+      tinta(pon(caja(1.4, 0.4, 1.4, 0.08), 0, 0.2, 0), '#4d515c'),
+    ]), mat.METAL)
+    o.position.set(x, 0, z)
+    return o
+  })
+  const muralla = (padre, largo, x, z) => {
+    const o = malla(padre, muroGeo(largo), mat.METAL)
+    o.position.set(x, 0, z)
+    o.rotation.y = PI / 2
+    const c = malla(padre, caja(largo, 0.13, 0.5, 0.04), tapaLuz('#6fe8da'))
+    c.position.set(x, WH + 0.05, z)
+    c.rotation.y = PI / 2
+  }
+  for (const [z0, z1] of [[-40, -9], [9, 34]]) muralla(scene, z1 - z0, -12, (z0 + z1) / 2)
+  // El tramo de la muralla que se baja cuando la celda se cierra.
+  const porton = new THREE.Group()
+  porton.position.x = -12
+  scene.add(porton)
+  muralla(porton, 17, 0, 0)
+
+  // ---------- el verde que brota al cerrar ----------
+  const plantas = []
+  {
+    const g = mergeGeometries([
+      tinta(pon(cil(0.09, 0.14, 0.9, 5), 0, 0.45, 0), '#5a3a28'),
+      ...[0, 1, 2].map((k) => tinta(pon(ico(0.62, 1), sr(-0.2, 0.2), 1 + k * 0.42, sr(-0.2, 0.2), 1 - k * 0.2),
+        ['#3f8040', '#5a9c46', '#7fb84e'][k])),
+    ])
+    while (plantas.length < 34) {
+      const x = sr(-11, 11)
+      const z = sr(-9.5, 9.5)
+      if (!dentro(x, z) || J.segs.some((s) => cerca(s, x, z)[2] < 1.4)) continue
+      const m = malla(scene, g, mat.VC)
+      m.position.set(x, 0, z)
+      m.scale.setScalar(0)
+      m.userData = { s: sr(0.5, 1.2), d: hypot(x + 12, z * 0.6) }
+      plantas.push(m)
+    }
+  }
+
+  // ---------- los autómatas ----------
+  const bots = J.bots.map((b, i) => {
+    const color = COLORES[b.chasis] ?? '#efe8dc'
+    const g = new THREE.Group()
+    const o = cuerpoAutomata(b.chasis, mat)
+    g.add(o.b)
+    const halo = fx.discoPlano(fx.aro, true)
+    halo.visible = true
+    halo.material.color.set(color)
+    g.add(halo)
+    const chapa = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: textura((x) => {
+        x.fillStyle = color
+        x.beginPath()
+        x.arc(64, 64, 54, 0, 7)
+        x.fill()
+        x.fillStyle = '#1b0d14'
+        x.font = '800 74px system-ui,sans-serif'
+        x.textAlign = 'center'
+        x.textBaseline = 'middle'
+        x.fillText(i + 1, 64, 70)
+      }),
+      depthTest: false, toneMapped: false,
+    }))
+    chapa.scale.setScalar(0.95)
+    chapa.position.set(0, 3.2, 0)
+    chapa.renderOrder = 5
+    g.add(chapa)
+    scene.add(g)
+    return { ...o, g, halo, color }
+  })
+
+  // ---------- bichos y proyectiles ----------
+  const molde = moldesDeBicho()
+  const vivos = new Map()
+  const libres = [[], [], []]
+  const balas = new Map()
+  const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
+
+  function pintaBichos(dt) {
+    const hay = new Set()
+    let aviso = 0
+    for (const b of J.bugs) {
+      hay.add(b.uid)
+      let v = vivos.get(b.uid)
+      if (!v) {
+        v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
+        v.t.rotation.set(0, 0, 0)
+        v.t.position.y = 0
+        scene.add(v.g)
+        vivos.set(b.uid, v)
+      }
+      v.g.position.set(b.x, b.y, b.z)
+      if (b.dead) {
+        v.g.scale.setScalar(b.d.s * clamp((1.7 - b.dead) * 2))
+        v.t.rotation.x = b.rx
+        if (b.volteo) v.t.position.y = 1.6
+        continue
+      }
+      const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
+      if (v.mat !== m) {
+        v.mat = m
+        v.cuerpo.material = m
+        v.patas.forEach((p) => { p.m.material = m })
+        v.ojo.visible = m !== molde.hielo
+      }
+      v.g.scale.setScalar(b.d.s)
+      if (b.fly) {
+        v.t.rotation.set(b.rx, 0, b.rz)
+        continue
+      }
+      v.g.rotation.y = -b.dir
+      v.t.rotation.x = 0
+      v.t.position.y = b.run ? abs(sin(J.S.t * 12 * b.sp + b.ph)) * 0.12 : 0
+      v.t.rotation.z = b.k === 2 && b.wind > 0 ? 0.55 * (1 - abs(b.wind - 0.25)) : 0
+      for (const p of v.patas) {
+        const f = b.ph + (p.f % 2 ^ (p.s > 0) ? PI : 0)
+        if (b.fz <= 0) {
+          p.l.rotation.y = (p.s < 0 ? PI : 0) + (1 - p.f) * 0.5 * p.s + sin(f) * 0.38 * (b.run ? 1 : 0.12)
+          p.l.rotation.x = max(0, cos(f)) * -0.35 * (b.run ? 1 : 0.1)
+        }
+      }
+      if (b.k === 2 && b.wind > 0 && aviso < avisos.length) {
+        const t = avisos[aviso++]
+        t.visible = true
+        t.position.set(b.sx, 0.4, b.sz)
+        t.scale.setScalar(4 * (1.05 - b.wind * 0.15))
+        t.material.color.set('#ff3018')
+      }
+    }
+    for (let i = aviso; i < avisos.length; i++) avisos[i].visible = false
+    for (const [uid, v] of vivos) {
+      if (hay.has(uid)) continue
+      scene.remove(v.g)
+      libres[v.k].push(v)
+      vivos.delete(uid)
+    }
+
+    const enVuelo = new Set()
+    for (const s of J.shells) {
+      enVuelo.add(s.uid)
+      let m = balas.get(s.uid)
+      if (!m) {
+        m = malla(scene, ico(s.hielo ? 0.36 : 0.3, 1), s.hielo ? molde.hielo : brillo('#ffb050', 4))
+        balas.set(s.uid, m)
+      }
+      m.position.set(s.cx, s.cy, s.cz)
+      if (dt > 0) {
+        fx.burst(s.cx, s.cy, s.cz, 1, s.hielo ? ['#cdf4ff'] : ['#ffb050'], 0.6,
+          { glow: 1, life: 0.35, g: 2, up: 0.5 })
+      }
+    }
+    for (const [uid, m] of balas) {
+      if (enVuelo.has(uid)) continue
+      scene.remove(m)
+      m.geometry.dispose()
+      balas.delete(uid)
+    }
+  }
+
+  let temblor = 0
+
+  /** Lo que ha pasado desde el último fotograma, en luz y sonido. */
+  function cuenta(e) {
+    const seg = e.seg != null ? J.segs[e.seg] : null
+    switch (e.tipo) {
+      case 'disparo':
+        fx.traza(e.de, e.a)
+        SONIDOS.disparo()
+        break
+      case 'lanza':
+        fx.burst(e.x, 1.6, e.z, 8, [bots[e.bot].color, '#fff'], 4, { glow: 1, life: 0.3 })
+        SONIDOS.disparo()
+        break
+      case 'estallido':
+        SONIDOS.estallido()
+        fx.wave(e.x, e.z, e.r * 2.2, '#ffa040')
+        fx.boomLight(e.x, e.z, '#ff9a40', 500)
+        fx.burst(e.x, 0.6, e.z, 24, ['#7a3a28', '#a8512f', '#3a1c1a'], 9)
+        fx.burst(e.x, 0.8, e.z, 26, ['#ffd27a', '#ff8a3a'], 10, { glow: 1, life: 0.6 })
+        for (let i = 0; i < 5; i++) fx.puff(e.x + rr(-1, 1), 1, e.z + rr(-1, 1), '#5a3a36', 3.2, 1, 0.55)
+        break
+      case 'hielo':
+        SONIDOS.hielo()
+        fx.wave(e.x, e.z, 8, '#7fdcff', 0.6)
+        fx.boomLight(e.x, e.z, '#70d0ff', 420)
+        fx.burst(e.x, 0.5, e.z, 40, ['#dff7ff', '#8fdcff'], 9, { s: 0.9 })
+        for (let i = 0; i < 6; i++) fx.puff(e.x + rr(-2, 2), 0.7, e.z + rr(-2, 2), '#bfeaff', 3.4, 1.3, 0.5)
+        break
+      case 'astillas':
+        fx.burst(e.x, e.y, e.z, e.grande ? 22 : 9, ['#dff7ff', '#8fdcff', '#ffffff'], 7,
+          { dx: e.dx * 5, dz: e.dz * 5 })
+        break
+      case 'muerte':
+        if (e.hielo) {
+          fx.burst(e.x, e.y, e.z, e.k === 2 ? 120 : 18, ['#e8faff', '#8fdcff', '#bfeeff'], 9, { s: e.s * 1.8 })
+          SONIDOS.romper()
+        } else {
+          fx.burst(e.x, e.y, e.z, e.k === 2 ? 90 : 9, ['#b9d63a', '#7f9a1f', '#4a1c18'], 6, { s: e.s * 1.6 })
+          SONIDOS.aplasta()
+        }
+        if (e.k === 2) {
+          SONIDOS.estallido()
+          fx.wave(e.x, e.z, 14, '#ffb060', 0.8)
+          fx.boomLight(e.x, e.z, '#ffb060', 900)
+        }
+        break
+      case 'embiste': SONIDOS.embestida(); break
+      case 'choque': SONIDOS.romper(); break
+      case 'aplasta': SONIDOS.aplasta(); break
+      case 'mordisco': SONIDOS.mordisco(); break
+      case 'rugido': case 'gigante': SONIDOS.rugido(); break
+      case 'caido': SONIDOS.caida(); break
+      case 'herido':
+        fx.burst(e.x, 1.4, e.z, 5, ['#ffd27a', '#fff'], 5, { glow: 1, life: 0.35 })
+        break
+      case 'enpie':
+        fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
+        break
+      case 'remache':
+        SONIDOS.metal()
+        for (let t = 0; t <= 1; t += 0.12) {
+          fx.burst(lerp(seg.a[0], seg.b[0], t), seg.h * WH, lerp(seg.a[1], seg.b[1], t), 4,
+            ['#ffd27a', '#fff'], 5, { glow: 1, life: 0.6 })
+        }
+        break
+      case 'cerrado':
+        SONIDOS.metal()
+        fx.wave(seg.mx, seg.mz, seg.len, '#7ff0e0', 0.6)
+        break
+      case 'tramoroto':
+        fx.burst(seg.mx, 1.5, seg.mz, 16, ['#8b8f98', '#c96a3c'], 8)
+        break
+      case 'roe':
+        fx.burst(e.x, 1.2, e.z, 2, ['#8b8f98', '#c96a3c'], 3)
+        break
+      case 'pisoton':
+        SONIDOS.estallido()
+        fx.wave(e.x, e.z, 8, '#ff7a40')
+        fx.burst(e.x, 0.4, e.z, 40, ['#7a3a28', '#a8512f'], 11)
+        for (let i = 0; i < 6; i++) fx.puff(e.x + rr(-2, 2), 0.6, e.z + rr(-2, 2), '#b0744f', 3.4, 1, 0.6)
+        break
+      case 'aterriza':
+        fx.puff(e.x, 0.4, e.z, '#c98a62', 1.8, 0.6, 0.45)
+        break
+      case 'ganada':
+        SONIDOS.victoria()
+        fx.wave(0, 0, 40, '#7ff0e0', 1.6)
+        break
+      default:
+    }
+  }
+
+  // ---------- puntería ----------
+  const miraR = fx.discoPlano(fx.aro, true)
+  const miraL = malla(scene, new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0.5, 0, 0),
+    new THREE.MeshBasicMaterial({
+      color: '#ffc53d', transparent: true, opacity: 0.28, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }), false)
+  function mira() {
+    const b = J.bots[J.mando.sel]
+    const ok = b && b.habilidad && !J.S.end && !b.down && b.c <= 0
+    const bola = ok && (b.habilidad === 'canonazo' || b.habilidad === 'congelar')
+    miraR.visible = !!bola
+    miraL.visible = !!ok && b.habilidad === 'embestir'
+    if (!ok) return
+    const dx = J.mando.x - b.x
+    const dz = J.mando.z - b.z
+    const q = hypot(dx, dz) || 1
+    const hielo = b.habilidad === 'congelar'
+    const L = min(q, hielo ? 15 : 12)
+    miraR.position.set(b.x + (dx / q) * L, 0.3, b.z + (dz / q) * L)
+    miraR.scale.setScalar(hielo ? 4 : 3.3)
+    miraR.material.color.set(bots[b.i].color)
+    miraR.material.opacity = 0.6
+    miraL.position.set(b.x, 0.3, b.z)
+    miraL.rotation.y = -atan2(dz, dx)
+    miraL.scale.set(12.2, 1, 2.8)
+  }
+
+  function pintaAutomatas(dt) {
+    J.bots.forEach((b, i) => {
+      const v = bots[i]
+      const sel = i === J.mando.sel
+      v.g.position.set(b.x, b.y, b.z)
+      v.b.rotation.y = -b.a
+      v.b.position.y = b.mv ? abs(sin(J.S.t * 17 + i)) * 0.09 : sin(J.S.t * 2.4 + i) * 0.025
+      v.b.rotation.z = b.down ? 0.45 : lerp(v.b.rotation.z, -b.mv * 0.07 + b.kick * 0.12, 0.3)
+      v.b.rotation.x = b.down ? 0.3 : 0
+      if (v.torreta) v.torreta.rotation.y = b.a - (b.aim ?? b.a)
+      if (v.rodillo) v.rodillo.rotation.z -= (b.mv * 14 + (b.dash > 0 ? 20 : 0)) * dt
+      if (v.brazo) {
+        v.brazo.rotation.z = b.wk ? -0.15 + sin(J.S.t * 19) * 0.16 : b.stun > 0 ? -0.5 : 0.1
+        v.punta.scale.setScalar(b.wk ? 1 + R() : 0.8)
+      }
+      v.halo.material.opacity = sel ? 0.95 : 0.22
+      v.halo.scale.setScalar(sel ? 1.85 + sin(J.S.t * 5) * 0.08 : 1.5)
+      v.halo.rotation.y = J.S.t * 0.7
+      v.halo.position.y = 0.22 - b.y
+      // Lo continuo: polvo, humo, chispas de obra y de reparación.
+      if (dt <= 0) return
+      if (b.down && R() < dt * 8) fx.puff(b.x, 1.3, b.z, '#2a2028', 1.4, 1, 0.6)
+      if (b.down && b.reparan && R() < 0.3) fx.burst(b.x, 1, b.z, 1, ['#fff', '#ffd27a'], 3, { glow: 1, life: 0.4 })
+      if (b.mv > 0.5 && R() < dt * 14) fx.puff(b.x - cos(b.a), 0.25, b.z - sin(b.a), '#c98a62', 1.1, 0.6, 0.32)
+      if (b.dash > 0) fx.puff(b.x - b.dx, 0.5, b.z - b.dz, '#c98a62', 2, 0.7, 0.5)
+      if (b.wk && b.obra && R() < dt * (b.chasis === 'remachadora' ? 26 : 9)) {
+        fx.burst(b.obra.x + rr(-0.6, 0.6), b.obra.y, b.obra.z + rr(-0.3, 0.3), 2, ['#ffd27a', '#fff2c8'], 3,
+          { glow: 1, life: 0.45 })
+      }
+    })
+  }
+
+  function pintaMuros(dt) {
+    J.segs.forEach((s, i) => {
+      const m = muros[i]
+      m.sube.position.y = lerp(m.sube.position.y, (s.h - 1) * (WH + 0.2), min(1, dt * 10))
+      m.tapa.material.emissive.set(s.lock ? '#4fd8ca' : '#ff9020')
+      m.tapa.material.emissiveIntensity = (s.lock ? 0.9 : 1.2) + s.flash * 6
+      m.linea.visible = s.h < 0.98
+      m.linea.material.emissiveIntensity = 1.1 + sin(J.S.t * 6) * 0.6
+    })
+    postes.forEach((p, i) => {
+      const h = i === 0 || i === P.length - 1 ? 1 : max(J.segs[i - 1].h, J.segs[i].h)
+      p.position.y = lerp(p.position.y, (h - 1) * (WH + 0.6), min(1, dt * 8))
+    })
+    if (J.S.end && J.S.ganada) {
+      reverdece(J.S.end * 9)
+      porton.position.y = -min(WH + 0.4, J.S.end * 1.6)
+      for (const p of plantas) {
+        const t = clamp((J.S.end * 9 - p.userData.d - 2) / 5)
+        p.scale.setScalar(p.userData.s * (t < 1 ? 1.2 * sin(t * PI * 0.6) * 0.97 : 1.1))
+      }
+    }
+  }
+  reverdece(-9)
+
+  // ---------- calidad que se adapta ----------
+  let lentos = 0
+  let escalon = 0
+  function calidad(real) {
+    // Los parones largos (la pestaña oculta) no cuentan.
+    if (real > 0.03 && real < 1.5) lentos += real > 0.1 ? 10 : 1
+    else lentos = max(0, lentos - 1)
+    if (lentos <= 70 || escalon >= 3) return
+    lentos = 0
+    escalon++
+    if (escalon === 1) {
+      ren.setPixelRatio(1)
+      mide()
+    }
+    if (escalon === 2) bloom.enabled = false
+    if (escalon === 3) {
+      sol.shadow.mapSize.set(1024, 1024)
+      sol.shadow.map?.dispose()
+      sol.shadow.map = null
+      ren.setPixelRatio(0.75)
+      mide()
+    }
+  }
+
+  const rayo = new THREE.Raycaster()
+  const v2 = new THREE.Vector2()
+  const suelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  const punto = new THREE.Vector3()
+
+  return {
+    /** El punto del suelo que hay bajo un punto de la pantalla. */
+    apunta(clientX, clientY) {
+      const r = lienzo.getBoundingClientRect()
+      v2.set(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2)
+      rayo.setFromCamera(v2, cam)
+      return rayo.ray.intersectPlane(suelo, punto) ? { x: punto.x, z: punto.z } : null
+    },
+    /** Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. */
+    pinta(dt, real) {
+      for (const e of J.sucesos) cuenta(e)
+      pintaAutomatas(dt)
+      pintaBichos(dt)
+      pintaMuros(dt)
+      fx.avanza(dt)
+      mira()
+      temblor = max(temblor, J.S.temblor)
+      J.S.temblor = 0
+      temblor = max(0, temblor - real * 2.2)
+      const k = calma ? 0 : temblor * temblor * 0.35
+      cam.position.set(CP.x + rr(-k, k), CP.y + rr(-k, k), CP.z + rr(-k, k))
+      cam.lookAt(CL.x + rr(-k, k) * 0.5, 0, CL.z)
+      calidad(real)
+      comp.render()
+    },
+    cierra() {
+      removeEventListener('resize', mide)
+      scene.traverse((o) => {
+        o.geometry?.dispose()
+        for (const m of [].concat(o.material ?? [])) {
+          m.map?.dispose()
+          m.dispose()
+        }
+      })
+      comp.dispose()
+      ren.dispose()
+    },
+  }
+}

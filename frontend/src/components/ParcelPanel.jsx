@@ -11,6 +11,7 @@ import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
 import ScoutPanel from './ScoutPanel'
+import CeldaMuralla from './CeldaMuralla'
 import { inFog, knownCells } from '../game/scouting'
 import { FAMILIES } from '../game/families'
 import { liveMoney } from '../game/economy'
@@ -35,6 +36,8 @@ export default function ParcelPanel({
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
+  // Entrar a jugar la conquista de la celda (`Muralla`).
+  onConquer,
   onAttach, onScout, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
@@ -97,7 +100,15 @@ export default function ParcelPanel({
       <>
         {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
         <div className="free-head">{deposit}</div>
+        {onConquer && !operationAt(player, selected.x, selected.y) && (
+          <CeldaMuralla
+            briefing={briefing} player={player} busy={busy}
+            onConquer={() => onConquer(selected)}
+          />
+        )}
         <OperationPanel
+          // Jugar la celda es lo principal: la obra por espera queda detrás.
+          secundaria={!!(onConquer && briefing?.partida)}
           selected={selected}
           briefing={briefing}
           operation={operationAt(player, selected.x, selected.y)}
