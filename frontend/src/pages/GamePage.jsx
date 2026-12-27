@@ -27,7 +27,7 @@ import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
 import { formatAmount, resourceMeta } from '../game/resources'
 import {
-  CELL, cellAction, claimsOnClick, collectsOnClick, harvestsOnClick, opensCatalogue, opensDetail,
+  CELL, cellAction, claimsOnClick, collectsOnClick, opensCatalogue, opensDetail,
 } from '../game/selection'
 import MarkQueue from '../components/MarkQueue'
 import SweepDialog from '../components/SweepDialog'
@@ -661,7 +661,7 @@ export default function GamePage() {
   }
 
   /**
-   * Cobrar toda la colonia de una vez, desde el recolector o desde «Cobrar» en «Ahora».
+   * Cobrar toda la colonia de una vez, desde «Cobrar» en «Ahora».
    *
    * No pasa por `runAction` y no es pereza: `runAction` está escrito para una acción sobre **una**
    * celda —sincroniza al jugador, aplica una parcela y suelta la cifra flotando sobre ella— y esto
@@ -670,8 +670,8 @@ export default function GamePage() {
    * dinero. Una por banco eran docenas de «+600» a la vez, encima de bancos y murallas, y no se
    * podían leer ni sumar.
    *
-   * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige un recolector en pie o
-   * algún silo lleno (un banco o la subvención del Núcleo).
+   * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige algún silo lleno (un
+   * banco o la subvención del Núcleo).
    */
   const handleCollectAll = async () => {
     setBusy(true)
@@ -1023,9 +1023,6 @@ export default function GamePage() {
           if (ok && full && step?.key === 'collect') teach(TUTORIAL_COLLECTED)
         })
     }
-    // Y el recolector cobra la colonia entera con el mismo gesto. Es la misma regla que la de
-    // arriba —cobrar es pulsar el edificio que cobra— aplicada al edificio que cobra por todos.
-    if (harvestsOnClick(parcel, action, player.username)) handleCollectAll()
     // Y el Núcleo cobra su subvención, que es la primera moneda que existe en una partida.
     if (claimsOnClick(action, liveStipend(player, config?.market))) {
       runAction(() => api.post('/marsform/origin/claim/'), origin)
@@ -1343,7 +1340,6 @@ export default function GamePage() {
             onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
-            onCollectAll={handleCollectAll}
             colony={parcels}
             soldierTypes={soldierTypes}
             onShowSoldier={handleShowSoldier}

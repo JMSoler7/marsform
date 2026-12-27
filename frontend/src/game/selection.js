@@ -75,6 +75,7 @@ export function collectsOnClick(parcel, action, username) {
   return action === CELL.MANAGE
     && parcel?.owner === username
     && parcel?.level >= 1
+    && !parcel.cobra_solo
     && Number(parcel?.capacity ?? 0) > 0
 }
 
@@ -88,33 +89,8 @@ export function collectsOnClick(parcel, action, username) {
  * subvención corre desde el segundo cero, antes de que haya un banco que enseñe la regla.
  *
  * El botón del panel se queda —es donde se lee la cifra exacta, con su tope— pero deja de ser el
- * único camino, igual que pasó con el recolector.
+ * único camino.
  */
 export function claimsOnClick(action, waiting) {
   return action === CELL.ORIGIN && Number(waiting ?? 0) >= 1
-}
-
-/**
- * La clave del recolector. Aquí y no en el componente porque la decide esta capa: quién cobra
- * la colonia al pulsarlo es una decisión de «qué pasa al pulsar una celda», que es este fichero.
- */
-export const HARVESTER = 'recolector'
-
-/**
- * Si al pulsarla se cobra **toda la colonia**.
- *
- * El recolector tenía su acción escondida en un botón dentro de su propio panel, y eso le quitaba
- * justo lo que lo hace un premio: la comodidad. Con el panel había que pulsar la celda, esperar la
- * consola y pulsar otra vez, o sea tres gestos para ahorrar los de ir banco por banco. Pulsando el
- * edificio es **uno**, que es lo que la regla de `collectsOnClick` ya hace con cada banco: cobrar
- * es pulsar el edificio que cobra.
- *
- * El botón del panel se queda —es donde se lee la cifra exacta antes de decidir— pero deja de ser
- * el único camino.
- */
-export function harvestsOnClick(parcel, action, username) {
-  return action === CELL.MANAGE
-    && parcel?.owner === username
-    && parcel?.level >= 1
-    && parcel?.blueprint === HARVESTER
 }

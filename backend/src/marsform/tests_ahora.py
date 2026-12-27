@@ -279,6 +279,13 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(que['cobrar'].cuantas, 1)
         self.assertIsNone(que['cobrar'].x)
 
+    def test_con_recolector_no_hay_nada_que_cobrar(self):
+        banco = CATALOGO['banco']
+        lleno = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
+        recolector = Parcela(1, 1, CATALOGO['recolector'], level=1, pk=2)
+        activas = [lleno, recolector]
+        self.assertNotIn('cobrar', opciones(colonia(parcelas=activas, activas=activas)))
+
     def test_la_subvencion_llena_cuenta_como_un_silo(self):
         self.assertNotIn('cobrar', opciones(colonia(subvencion_llena=False)))
         que = opciones(colonia(subvencion_llena=True))

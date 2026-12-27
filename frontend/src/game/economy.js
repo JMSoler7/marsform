@@ -21,9 +21,10 @@ const since = (syncedAt) => (syncedAt ? (Date.now() - syncedAt) / 1000 : 0)
  *
  * Solo los bancos acumulan. Lo demás produce un caudal que se consume en el momento, así que su
  * silo está siempre a cero y esto devuelve cero sin tener que saber de qué edificio se trata.
+ * Con un recolector en pie (`cobra_solo`) no guardan nada.
  */
 export function livePending(parcel) {
-  if (!parcel?.blueprint || parcel.level < 1 || parcel.pending == null) return 0
+  if (!parcel?.blueprint || parcel.level < 1 || parcel.pending == null || parcel.cobra_solo) return 0
   const capacity = Number(parcel.capacity)
   if (!(capacity > 0)) return 0
   return Math.min(capacity, Number(parcel.pending) + Number(parcel.rate) * since(parcel._syncedAt))
@@ -42,6 +43,8 @@ export function siloFull(parcel) {
  * el suelo de verdad: al ser lo único que entra sin edificios, es lo que paga la primera placa.
  */
 export function liveStipend(player, market) {
+  // Con un recolector va derecha a la cartera: ver `liveMoney`.
+  if (player?.subvencion_sola) return 0
   const current = Number(player?.stipend ?? 0)
   const rate = Number(market?.stipend_rate ?? 0)
   const cap = Number(market?.stipend_cap ?? 0)
@@ -49,17 +52,7 @@ export function liveStipend(player, market) {
   return Math.min(cap, current + rate * since(player?._syncedAt))
 }
 
-/** Las monedas sin recolectar de toda la colonia, sumando los bancos y la subvención. */
-export function liveHarvest(parcels, player, market) {
-  let total = liveStipend(player, market)
-  parcels.forEach((parcel) => {
-    if (parcel.owner !== player?.username) return
-    total += livePending(parcel)
-  })
-  return total
-}
-
-/** Las monedas del monedero. No se drenan: nada se paga por segundo. */
+/** Las monedas del monedero. No se drenan; con un recolector suben solas. */
 export function liveMoney(player) {
-  return Number(player?.money ?? 0)
+  return Number(player?.money ?? 0) + Number(player?.ingreso_monedas ?? 0) * since(player?._syncedAt)
 }

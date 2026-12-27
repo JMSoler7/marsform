@@ -4,13 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
-import { liveHarvest, livePending, liveStipend, siloFull } from '../game/economy'
+import { livePending, liveStipend, siloFull } from '../game/economy'
 // `liveLeft` existe en los dos relojes: en `clock` es lo que le queda a la obra de un edificio y en
 // `operations` lo que le queda a una obra de conquista.
 import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import { bugsResponded, cellLocked, lockMarks } from '../game/locks'
-import { HARVESTER } from '../game/selection'
 import {
   cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
 } from '../game/terrain'
@@ -1037,8 +1036,6 @@ export default function MapCanvas({
     // está más al sur tapa al de detrás.
     {
       const standing = []
-      // Lo que espera en toda la colonia, calculado la primera vez que un recolector lo pide.
-      let colonyHarvest = null
       // Cuántos silos llenos hay en **toda** la colonia, Núcleo incluido y se vean o no: con
       // muchos, ninguno lleva moneda (ver `drawTags`), y eso no puede cambiar al mover la cámara.
       const stipend = liveStipend(s.player, s.config?.market)
@@ -1091,22 +1088,12 @@ export default function MapCanvas({
           const own = parcel.owner === s.username
           let coins = null
           let full = false
-          if (own && Number(parcel.capacity) > 0) {
+          if (own && Number(parcel.capacity) > 0 && !parcel.cobra_solo) {
             coins = livePending(parcel)
             full = siloFull(parcel)
           }
-          // El recolector lleva la cifra de **toda** la colonia, porque es lo que cobra al
-          // pulsarlo. Se calcula una vez por fotograma y no una por edificio: recorre el mapa
-          // entero, y hay una sola de estas máquinas en la partida.
-          let harvest = null
-          if (own && parcel.blueprint === HARVESTER) {
-            if (colonyHarvest == null) {
-              colonyHarvest = liveHarvest(s.parcels, s.player, s.config?.market)
-            }
-            harvest = colonyHarvest
-          }
           standing.push({
-            x, y, kind: parcel.blueprint, level: parcel.level, coins, full, harvest,
+            x, y, kind: parcel.blueprint, level: parcel.level, coins, full,
             familia: parcel.familia,
             // La huella, para que un edificio de 2×2 se dibuje **una vez y centrado en su
             // cuadrado**. Ver `buildingSpot`.
@@ -1132,7 +1119,7 @@ export default function MapCanvas({
         : drawBuilding(ctx, { ...b, tile, clock })))
       covered.forEach((d) => drawYacimiento(ctx, d.x, d.y, tile, d.kind))
       /*
-       * Y **las chapas al final**: monedas, señal del recolector y barras de obra.
+       * Y **las chapas al final**: monedas y barras de obra.
        *
        * Los edificios se ordenan por Y para que el de delante tape al de detrás, y eso es lo que da
        * profundidad al mapa. Pero con las chapas dentro de cada edificio, la misma regla se aplicaba

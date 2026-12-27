@@ -49,8 +49,8 @@ BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue toman
 # causa y el remedio, porque las dos están en el mapa.
 NOT_LEARNED = ('Todavía no sabes construir esto: hace falta la máquina que lo consume, y está '
                'enterrada ahí fuera.')
-NO_HARVESTER = ('Cobrar es ir al banco. Para cobrarlos todos de una vez hace falta un recolector, '
-                'y hay uno enterrado ahí fuera.')
+NO_HARVESTER = ('Cobrar es ir al banco: todos a la vez, solo con algún silo lleno. Hay un recolector '
+                'enterrado ahí fuera que cobra solo.')
 NO_WORK = 'Aquí no hay ninguna obra'
 # Lo que contesta una ruta de depuración cuando el servidor no las concede. Ver `_instant`.
 NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
@@ -2610,15 +2610,14 @@ def collect_parcel(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def collect_all(request):
-    """Recolectar todos los bancos de una vez, más la subvención. **Con un recolector en pie o con
-    algún silo lleno**, sea un banco o la subvención en su tope (el botón «Cobrar» de «Ahora», ver
+    """Recolectar todos los bancos de una vez, más la subvención. **Con algún silo lleno**, sea un banco o la subvención en su tope (el botón «Cobrar» de «Ahora», ver
     `motor.ahora`).
 
     Solo los bancos tienen algo que recolectar: es lo único que se acumula. Los demás edificios
     producen un caudal que se consume en el momento, así que no hay nada dentro que sacar.
 
-    El recolector deja cobrar de golpe en cualquier momento (ver `support.HARVESTER`); sin él, solo
-    cuando hay un banco que ya no produce o la subvención ha dejado de crecer.
+    Con un recolector en pie no hace falta: todo pasa solo a la cartera al ponerse al día (ver
+    `motor.economia.advance`), y esta orden se acepta sin más.
     """
     player = _player_for_update(request.user)
     _, parcels, _ = _tick(player)
