@@ -272,6 +272,25 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 > de un juego de móvil de esperas largas, sino un juego **más síncrono, con esperas cortas**.
 > Esta sección sustituye al «ritmo de horas».
 
+### El pilar: un juego de sesión, no un idle de móvil
+
+> **Decidido el 27/12/2026** por el dueño: «estamos virando hacia un juego síncrono… lo
+> enfocamos de esta manera». Es un pilar: manda sobre cualquier otra sección.
+
+- **Lo principal es jugar.** MarsForm es un juego de gestión para sentarse 30–60 minutos
+  seguidos, con decisiones todo el rato: cómo repartir la brigada, qué explorar, qué construir
+  y qué subir. Las esperas son de segundos a pocos minutos.
+- **El progreso offline es un regalo, no el motor.** Si cierras, la colonia sigue produciendo y
+  al volver eres un poco más rico. Pero **nada del juego te obliga a esperar ni a volver**: ni
+  temporizadores pensados para traerte de vuelta, ni recompensas por conectarte cada X horas,
+  ni límites diarios, ni esperas que solo se saltan pagando.
+- **Lo que suene a idle se revisa.** Curvas que se disparan con el anillo, recursos que solo
+  llegan a ritmo de horas (colonos, naves), avisos de «mientras no estabas» que interrumpen
+  mientras juegas: cada uno se mide con las reglas de abajo y se acorta o se cambia por algo
+  que decidir.
+- **Encaja con cómo se hace el juego:** cada mañana hay contenido nuevo del torno, y eso se
+  disfruta jugando, no esperando.
+
 ### Qué quiere decir
 
 - **Una sesión puede durar media hora o una hora** y en toda ella hay cosas que hacer: casi
