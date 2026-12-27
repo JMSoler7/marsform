@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Móvil (2): todo más proporcionado, y «Ahora» pequeña o plegable",
+    "texto": "En el móvil, «Ahora» se pliega en una línea para dejar ver el mapa, y todo se ve más proporcionado.",
+    "pr": 460,
+    "issue": 447
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: el juego en el móvil en horizontal, con buena experiencia táctil",
     "texto": "En el móvil en horizontal el mapa ocupa casi toda la pantalla, los paneles van a un lado, los botones son más fáciles de pulsar y un toque largo explica para qué sirven.",
     "pr": 456,
