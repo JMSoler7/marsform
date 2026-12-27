@@ -915,7 +915,8 @@ if (params.has('avanzada')) BLUEPRINTS.push(
 /* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
 const BRIEFING = (() => {
   return {
-    x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '364',
+    x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '492',
+    guarnicion: { key: 'horda', name: 'Horda' },
     adjacent: true,
     // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
     work: {
