@@ -550,6 +550,8 @@ button:disabled {
   min-height: 48px;
   padding: 6px 4px;
 }
+/* «Conquistar» con su tiempo pide más ancho que los demás. */
+.hoja-botones .franja-item.is-timed { flex: 0 0 auto; gap: 4px; white-space: nowrap; }
 
 .hoja-mandos { display: flex; justify-content: center; }
 .hoja-mandos .hoja-almacen {

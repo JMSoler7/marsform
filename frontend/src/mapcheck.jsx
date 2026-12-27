@@ -631,6 +631,10 @@ const NOW = params.get('ahora') === 'nada'
     proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
   }
 if (params.get('ahora') === 'libre') NOW.proximo = null
+// `?ahora=ocupadas`: sin máquina libre, el servidor no manda «Conquistar».
+if (params.get('ahora') === 'ocupadas') {
+  NOW.opciones = NOW.opciones.filter((option) => option.tipo !== 'conquistar')
+}
 // Con bancos llenos, «Cobrar» detrás de conquistar y reconocer, como lo manda el servidor.
 if (FULL_BANKS.length > 0) {
   const at = NOW.opciones.filter((option) => ['conquistar', 'reconocer'].includes(option.tipo)).length
@@ -722,7 +726,9 @@ const PLAYER = {
   comida: { produccion: params.has('comida') ? 8 : 0, consumo: params.has('comida') ? 2 : 0, por_celda_verde: 4 },
   // La población, como la manda `serialize_population`: con `?comida` hay una nave de camino.
   poblacion: {
-    personas: 13, tripulacion: 11, colonos: 2,
+    // `?sincolonos`: nadie ha llegado todavía.
+    personas: params.has('sincolonos') ? 11 : 13, tripulacion: 11,
+    colonos: params.has('sincolonos') ? 0 : 2,
     plazas: params.has('sinplazas') ? 0 : 6, plazas_libres: params.has('sinplazas') ? 0 : 4,
     plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
     huertos: 1, huertos_atendidos: 0, colonos_por_huerto: 4, raciones_por_huerto: 8,

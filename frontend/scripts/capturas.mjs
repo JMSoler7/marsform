@@ -50,6 +50,9 @@ const PAGINAS = [
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
   // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta.
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
+  // «Conquistar» con 0, 1 (`ahora`) y 2 máquinas ocupadas: no cambia de sitio.
+  { nombre: 'ahora-libre', url: 'mapcheck.html?still&ahora=libre&dock=closed&sel=no', lista: marcada },
+  { nombre: 'ahora-ocupadas', url: 'mapcheck.html?still&ahora=ocupadas&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-nada', url: 'mapcheck.html?still&ahora=nada&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
   // Con el catálogo abierto: en el móvil, la hoja de situación se quita.
@@ -81,7 +84,9 @@ const PAGINAS = [
   { nombre: 'colonia', url: 'mapcheck.html?still&sinplazas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'colonia-plantas', url: 'mapcheck.html?still&sinplazas&plantas&situacion&dock=closed&sel=no', lista: marcada },
   // Sin perforadora ni vivienda: ni fila de reservas, ni plazas, ni nave.
-  { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
+  { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sincolonos&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
+  // Lo mismo con un módulo de vivienda: salen la línea de colonia y los colonos de la cuadrilla.
+  { nombre: 'colonia-vivienda', url: 'mapcheck.html?still&sincolonos&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   // «Construir» con todo el catálogo: ninguna pestaña puede necesitar scroll.
   { nombre: 'construir', url: 'mapcheck.html?still&avanzada&plantas&sel=no', lista: marcada, sinScroll: true },
   // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.

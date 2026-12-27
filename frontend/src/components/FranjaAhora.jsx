@@ -56,6 +56,9 @@ function runningText(one) {
  * que le queda: lo primero que va a acabar, y la expedición en camino (`player.expedicion`), que sale
  * siempre.
  *
+ * Una conquista en marcha no tiene fila aparte: su tiempo va dentro de «Conquistar». Sin celda libre
+ * que abrir (máquinas ocupadas), el mismo botón, en el mismo sitio, lleva a la obra en marcha.
+ *
  * Tiene dos formas, las dos dentro de `SituationColumn`: primero lo que está en marcha y debajo hasta
  * tres botones. Con `column` (ancho) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
  * enseña la hoja plegada: una fila con lo que está en marcha (solo si hay algo, o «Nada pendiente»)
@@ -67,6 +70,11 @@ export default function FranjaAhora({ player, onGo, column = false }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
   const listed = column ? [...all] : all.filter((option) => option.tipo !== 'almacen')
+  const conquest = now?.proximo?.tipo === 'conquista' ? now.proximo : null
+  if (conquest && !listed.some((option) => option.tipo === 'conquistar')) {
+    // Primero, que es donde lo manda el servidor cuando se puede.
+    listed.unshift({ tipo: 'conquistar', running: true })
+  }
   // Sin sondas libres, «Reconocer» se queda en su sitio, apagado y con lo que falta.
   const wait = now ? probeWait(player) : null
   if (wait != null && !listed.some((option) => option.tipo === 'reconocer')) {
@@ -96,26 +104,32 @@ export default function FranjaAhora({ player, onGo, column = false }) {
 
   const buttons = options.map((option) => {
     const off = option.wait != null
+    const work = option.tipo === 'conquistar' ? conquest : null
     const [verb, detail] = off
       ? ['Reconocer', `sin sondas libres, la primera vuelve en ${formatLeft(option.wait)}`]
-      : textOf(option)
+      : option.running ? ['Conquistar', `en marcha: ${runningText(work)}`] : textOf(option)
+    let label = `${verb}: ${detail}`
+    if (work) {
+      label += option.running ? `, ${leftOf(work)}` : `; ${runningText(work)}, ${leftOf(work)}`
+    }
     return (
       <button
         key={option.tipo}
         type="button"
-        className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}`}
-        title={`${verb}: ${detail}`}
-        aria-label={`${verb}: ${detail}`}
+        className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}${work ? ' is-timed' : ''}`}
+        title={work ? label : `${verb}: ${detail}`}
+        aria-label={label}
         disabled={off}
-        onClick={() => onGo?.(option)}
+        onClick={() => onGo?.(option.running ? work : option)}
       >
         <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />
         <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
         {off && <span>{formatLeft(option.wait)}</span>}
+        {work && <span>· {leftOf(work)}</span>}
       </button>
     )
   })
-  const clocks = going.map((one) => (
+  const clocks = going.filter((one) => one !== conquest).map((one) => (
     <button
       key={one.tipo}
       type="button"
@@ -143,7 +157,7 @@ export default function FranjaAhora({ player, onGo, column = false }) {
         </>
       ) : (
         <>
-          {(running || empty) && (
+          {(clocks.length > 0 || empty) && (
             <div className="hoja-marcha">
               {clocks}
               {empty}

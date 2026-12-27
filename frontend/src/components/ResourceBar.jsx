@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { liveMoney } from '../game/economy'
+import { colonyIdle } from '../game/population'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
@@ -29,7 +30,7 @@ import ResourceIcon from './ResourceIcon'
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
  * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
  * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres y, al lado, los
- * colonos que hay de los que piden la siguiente.
+ * colonos que hay de los que piden la siguiente, cuando ya puede llegar alguno.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
  * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
@@ -68,7 +69,9 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
   // Los colonos que hay y los que hacen falta para la siguiente cuadrilla.
   const settlers = Number(player?.poblacion?.colonos ?? 0)
   const missingSettlers = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
-  const nextCrewAt = missingSettlers > 0 ? settlers + missingSettlers : 0
+  // Mientras no pueda llegar nadie, los colonos no salen (ver `colonyIdle`).
+  const nextCrewAt = missingSettlers > 0 && !colonyIdle(player?.poblacion)
+    ? settlers + missingSettlers : 0
   const forNext = nextCrewAt
     ? `${settlers}/${nextCrewAt} colonos para la próxima cuadrilla`
     : ''
