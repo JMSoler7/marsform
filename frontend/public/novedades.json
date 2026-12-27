@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: topes de 30 minutos para conquistar y construir, y de 15 para explorar",
+    "texto": "Ya no hay esperas de horas al avanzar por el mapa: conquistar y construir tardan como mucho 30 minutos, y explorar, 15.",
+    "pr": 479,
+    "issue": 458
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Monedas: los bancos pasan solos a la cartera desde el principio",
     "texto": "Las monedas de los bancos y del Núcleo entran solas en tu cartera, sin tope: ya no hay que pulsar «Cobrar», y el Recolector deja de aparecer enterrado.",
     "pr": 478,
