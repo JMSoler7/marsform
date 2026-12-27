@@ -55,8 +55,8 @@ class MotorTests(SimpleTestCase):
     def test_tarda_mas_cuanto_mas_lejos_y_lo_cercano_menos_de_un_minuto(self):
         tiempos = [
             niebla.segundos_de_reconocimiento(x, 0, colonia={(x - 1, 0)}, ajustes=settings)
-            for x in range(1, 21)]
-        self.assertEqual(tiempos[0], 37)
+            for x in range(1, 26)]
+        self.assertEqual(tiempos[0], 20)
         self.assertLess(tiempos[1], 60)
         self.assertEqual(tiempos, sorted(tiempos))
         self.assertEqual(tiempos[-1], 4 * 3600)
@@ -72,7 +72,7 @@ class MotorTests(SimpleTestCase):
 
         salida = self.reconocer(2, 0, now=ahora)
 
-        self.assertEqual(salida, niebla.Salida(ahora + timedelta(seconds=107)))
+        self.assertEqual(salida, niebla.Salida(ahora + timedelta(seconds=56)))
 
     def test_cuando_no_sale(self):
         sondas_fuera = {(-2, y) for y in range(settings.GAME_SCOUT_SLOTS)}
@@ -90,7 +90,7 @@ class MotorTests(SimpleTestCase):
         self.assertTrue(resultado.completada)
         self.assertGreater(resultado.exploraciones, 0)
         # Un radio 4 queda cerca: cada salida, entre el mínimo y un par de minutos.
-        self.assertGreaterEqual(resultado.segundos_reconociendo, resultado.exploraciones * 37)
+        self.assertGreaterEqual(resultado.segundos_reconociendo, resultado.exploraciones * 20)
         self.assertLessEqual(resultado.segundos_reconociendo, resultado.exploraciones * 180)
         resumen = simulador.resumir([resultado])
         self.assertAlmostEqual(
@@ -227,8 +227,8 @@ class ExploradorApiTests(TestCase):
         niebla_ = response.json()['player']['niebla']
         fuera = niebla_['exploradores']
         self.assertEqual([(v['x'], v['y']) for v in fuera], [(0, 2)])
-        self.assertAlmostEqual(fuera[0]['left'], 53, delta=5)
-        self.assertEqual(fuera[0]['total'], 53)
+        self.assertAlmostEqual(fuera[0]['left'], 28, delta=5)
+        self.assertEqual(fuera[0]['total'], 28)
         self.assertEqual(niebla_['plazas'], 2)
         self.assertEqual(self.plazas_fuera(), 0)
         self.assertNotIn([0, 2], self.jugador()['niebla']['conocidas'])
@@ -307,7 +307,7 @@ class ExploradorApiTests(TestCase):
 
     def test_antes_de_volver_sigue_en_la_niebla(self):
         self.mandar()
-        self.adelantar(timedelta(seconds=40))
+        self.adelantar(timedelta(seconds=20))
         self.assertTrue(Player.objects.get(pk=self.player.pk).niebla()(0, 2))
         self.assertEqual(len(self.jugador()['niebla']['exploradores']), 1)
 

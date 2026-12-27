@@ -93,6 +93,9 @@ const PAGINAS = [
   { nombre: 'frentes-taller', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada },
   { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
   { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
+  // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
+  { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
+  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe' },
   { nombre: 'frentes-llegada', url: 'mapcheck.html?still&frentes&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
