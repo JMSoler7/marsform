@@ -506,7 +506,7 @@ def serialize_planet(world):
 def hitos_alcanzados(partida):
     """Los de `catalogo.HITOS` que ya tiene la partida, contando todos sus planetas."""
     alcanzados = {
-        # `colonos` son los llegados en las naves: la tripulación del aterrizaje no cuenta.
+        # `colonos` son los llegados a los módulos: la tripulación del aterrizaje no cuenta.
         'primeros_colonos': partida.colonos > 0,
         # Terminado: una obra sin acabar sigue en el nivel 0.
         'puerto': partida.parcels.filter(blueprint__key='puerto', level__gte=1).exists(),
@@ -580,55 +580,30 @@ def serialize_stages(player):
     return {f'{x},{y}': stage for (x, y), stage in stages.items()}
 
 
-def serialize_food(player, parcels):
-    """La comida: las raciones que dan las celdas verdes y los huertos atendidos, y las que se comen
-    los colonos. Ver `motor.poblacion`. Es caudal, así que no hay cifra guardada.
+def serialize_population(player, parcels):
+    """Cuánta gente hay, en cuántas plazas y lo que cuesta el siguiente módulo.
 
     `parcels` son las terminadas de toda la partida (ver `_terminadas`).
     """
     orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
-    verde = 0
-    for cuerpo in player.cuerpos():
-        with player.en(cuerpo):
-            verde += poblacion.comida_producida(
-                player.niveles(), player.tope_de_etapa(), player.madurado())
-    return {
-        'produccion': verde + poblacion.comida_de_huertos(orchards, player.colonos),
-        'consumo': player.colonos,
-        'por_celda_verde': poblacion.RACIONES_POR_CELDA_VERDE,
-    }
-
-
-def serialize_population(player, parcels, food):
-    """Cuánta gente hay, cuántas plazas quedan y la próxima nave o lo que falta para que salga.
-
-    `parcels` son las terminadas de toda la partida y `food`, lo que da `serialize_food`.
-    """
-    beds = poblacion.plazas(len(poblacion.altas(parcels)))
-    orchards = len(poblacion.altas(parcels, poblacion.HUERTO))
+    modulo = BuildingBlueprint.objects.get(key=poblacion.VIVIENDA)
     return {
         'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
         'tripulacion': poblacion.TRIPULACION_INICIAL,
         'colonos': player.colonos,
-        'plazas': beds,
-        'plazas_libres': max(0, beds - player.colonos),
+        'plazas': poblacion.plazas(len(poblacion.altas(parcels))),
         'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
-        'colonos_por_nave': poblacion.COLONOS_POR_NAVE,
+        # Sube con cada módulo, así que no vale el del catálogo.
+        'precio_modulo': serialize_amounts(
+            construccion.coste_de_levantar(modulo, player.modulos_de_vivienda())),
         # Las cuadrillas que pone la gente (ya contadas en `crews`) y lo que falta para otra.
         'cuadrillas': poblacion.cuadrillas(player.colonos),
         'para_otra_cuadrilla': poblacion.para_otra_cuadrilla(player.colonos),
-        'horas_entre_naves': poblacion.HORAS_ENTRE_NAVES,
         # Los huertos en pie, cuántos tienen hortelanos y lo que pide y da cada uno.
         'huertos': orchards,
         'huertos_atendidos': poblacion.huertos_atendidos(orchards, player.colonos),
         'colonos_por_huerto': poblacion.COLONOS_POR_HUERTO,
         'raciones_por_huerto': poblacion.RACIONES_POR_HUERTO,
-        'proxima_nave': player.proxima_nave.isoformat() if player.proxima_nave else None,
-        # Los segundos, contados aquí: el reloj del navegador puede no estar en hora.
-        'segundos_para_la_nave': (
-            max(0, int((player.proxima_nave - timezone.now()).total_seconds()))
-            if player.proxima_nave else None),
-        'faltas': poblacion.faltas(player.colonos, plazas=beds, comida=food['produccion']),
     }
 
 
@@ -663,7 +638,6 @@ def serialize_player(player, parcels=None, soldiers=None):
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
     everywhere = _terminadas(player, parcels)
-    food = serialize_food(player, everywhere)
     reserves = serialize_reserves(world)
     operations_open = list(player.obras_de_conquista().filter(
         outcome=Operation.ACTIVE).select_related('parcel'))
@@ -686,8 +660,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'expedicion': serialize_expedition(player),
         'etapas': serialize_stages(player),
         'reservas': reserves,
-        'comida': food,
-        'poblacion': serialize_population(player, everywhere, food),
+        'poblacion': serialize_population(player, everywhere),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,
@@ -753,6 +726,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         maquinas=[_Machine(s.pk, s.soldier_type, s.slots, s.busy_count) for s in soldiers],
         frentes=reparto.frentes(operation.batch for operation in operations_open),
         colonos=player.colonos,
+        modulos=player.modulos_de_vivienda(),
         monedas=player.money,
         margen=player.headroom(parcels, de_dia=True),
         existencias={clase: getattr(world, clase) for clase in reservas.CLASES},

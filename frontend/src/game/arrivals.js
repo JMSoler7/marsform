@@ -17,12 +17,13 @@ export function newMachines(before, now) {
 }
 
 /**
- * Cuadrillas nuevas que han traído los colonos entre dos sincronizaciones. Ver `CrewNotice`.
+ * Los colonos que han llegado entre dos sincronizaciones, y las cuadrillas que han formado, o `null`
+ * si no ha llegado nadie. Ver `CrewNotice`.
  *
- * `before` y `now` son `{ key, crews }`; `key` distingue la partida y `crews` son las que ponen los
- * colonos (`poblacion.cuadrillas`).
+ * `before` y `now` son `{ key, people, crews }`; `key` distingue la partida, y `people` y `crews`
+ * son `poblacion.colonos` y `poblacion.cuadrillas`.
  */
-export function newCrews(before, now) {
-  if (!before || before.key !== now.key) return 0
-  return Math.max(0, now.crews - before.crews)
+export function newPeople(before, now) {
+  if (!before || before.key !== now.key || now.people <= before.people) return null
+  return { people: now.people - before.people, crews: Math.max(0, now.crews - before.crews) }
 }

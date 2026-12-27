@@ -202,8 +202,8 @@ def _tick(player):
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
     # aporte solo desde entonces, y `finish_works` borra esa hora.
     _advance_planets(player, now, verdes)
-    # Las naves, igual: antes de cerrar las obras, y desde el último tick, que `player.advance` mueve.
-    _advance_population(player, now, verdes)
+    # Los colonos, igual: antes de cerrar las obras.
+    _advance_population(player, now)
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             player.finish_works(now)
@@ -250,21 +250,17 @@ def _land_expeditions(player, now):
         trip.save(update_fields=['llego_en'])
 
 
-def _advance_population(player, now, verdes):
-    """Poner al día los colonos y la próxima nave. No guarda: lo hace quien llama.
+def _advance_population(player, now):
+    """Llenar las plazas de los módulos terminados. No guarda: lo hace quien llama.
 
-    Los colonos son de la partida: cuentan las viviendas, los huertos y la comida de todos sus
-    planetas.
+    Los colonos son de la partida: cuentan las viviendas de todos sus planetas.
     """
     parcels = []
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             parcels += Planeta.parcelas_de(player)
-    after = poblacion.avanzar(
-        player.colonos, player.proxima_nave, player.last_tick_at, now,
-        altas=poblacion.altas(parcels), huertos=poblacion.altas(parcels, poblacion.HUERTO),
-        comida=poblacion.RACIONES_POR_CELDA_VERDE * sum(map(len, verdes.values())))
-    player.colonos, player.proxima_nave = after.colonos, after.proxima_nave
+    player.colonos = poblacion.avanzar(
+        player.colonos, player.last_tick_at, now, altas=poblacion.altas(parcels)).colonos
 
 
 def _advance_planet(player, now, verdes):
@@ -2130,7 +2126,8 @@ def build_on_parcel(request):
             return Response({'error': str(bad)}, status=400)
 
     price = construccion.precio_de_levantar(
-        blueprint, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves())
+        blueprint, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves(),
+        ya_hay=player.modulos_de_vivienda())
     if isinstance(price, construccion.Rechazo):
         return _construction_refused(price)
 
@@ -2151,6 +2148,8 @@ def build_on_parcel(request):
     # La experiencia se cobra al empezar, con el dinero. Lo que se paga es la decisión, y esperar
     # a que termine la obra para darla solo movería el mismo número más tarde.
     player.award_xp(settings.GAME_XP_BUILD)
+    # Una obra instantánea ya trae a su gente.
+    _advance_population(player, now)
     player.save()
 
     around = player.active_parcels()
@@ -2241,7 +2240,8 @@ def cancel_work(request):
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
 
-    refund = construccion.cancelar(parcel)
+    # Sin contar este, que todavía está en la cuenta.
+    refund = construccion.cancelar(parcel, ya_hay=max(0, player.modulos_de_vivienda() - 1))
     if isinstance(refund, construccion.Rechazo):
         return _construction_refused(refund)
     for resource, amount in refund.recursos.items():
@@ -2277,6 +2277,7 @@ def rush_work(request):
 
     player.spend(paid.coste)
     parcel.save()
+    _advance_population(player, now)
     player.save()
 
     parcel_data = serialize_parcel(parcel, player, colony=player.active_parcels())
@@ -2616,9 +2617,7 @@ def skip_clock(request):
 
     # El reloj de la colonia: la subvención y los bancos.
     player.last_tick_at = player.last_tick_at - jump
-    if player.proxima_nave is not None:
-        player.proxima_nave = player.proxima_nave - jump
-    player.save(update_fields=['last_tick_at', 'proxima_nave'])
+    player.save(update_fields=['last_tick_at'])
 
     # El de cada planeta.
     for cuerpo in player.cuerpos():
@@ -2839,7 +2838,6 @@ def reset_game(request):
     player.unlocked = []
     player.xp = 0
     player.colonos = 0
-    player.proxima_nave = None
     player.last_tick_at = timezone.now()
     player.save()
 

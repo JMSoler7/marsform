@@ -65,8 +65,8 @@ function sections({ fronts, green, probes }) {
         'Invernadero de algas: oxígeno. Pide agua líquida.',
         'Cada umbral cambia las reglas. Toca una barra para ver cuánto falta.',
         'La fuga resta presión y, con frío, la evaporación resta agua. Un hito logrado no se pierde.',
-        `Celda verde: primeras plantas, edificio de nivel 3 y cinco vecinas tuyas. Rinde un ${green} más y da comida.`,
-        'Con vivienda libre y comida llegan naves. Cada 15 colonos, una cuadrilla más.',
+        `Celda verde: primeras plantas, edificio de nivel 3 y cinco vecinas tuyas. Rinde un ${green} más.`,
+        'Cada módulo de vivienda trae colonos y cuesta más que el anterior. Cada 15, una cuadrilla más.',
       ],
     },
   ]

@@ -144,7 +144,6 @@ export default function SituationColumn({
           <PopulationPanel
             population={player?.poblacion}
             onShowSources={onShowSources}
-            compact
           />
         )}
       />

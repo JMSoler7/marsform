@@ -14,7 +14,7 @@ vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAM
   y los métodos `rate_at`, `upkeep_at` y `cost_at`.
 
 `activas` son las parcelas **terminadas** de la colonia, `obras`, las que tienen una obra en marcha, y
-`colonos`, los que han llegado en las naves (ponen cuadrillas, ver `support.crews`).
+`colonos`, los que han llegado a los módulos (ponen cuadrillas, ver `support.crews`).
 
 Levantar y subir se preguntan en dos pasos, porque entre medias la vista hace cosas suyas (elegir el
 taller de una cochera, buscar el hueco de un edificio grande, cobrar el silo): primero
@@ -26,7 +26,7 @@ from decimal import ROUND_UP, Decimal
 from typing import NamedTuple
 
 from .. import operations, support, terrain
-from . import economia, planeta, planos
+from . import economia, planeta, planos, poblacion
 from .reservas import CLASES
 
 ZERO = Decimal('0')
@@ -279,7 +279,16 @@ def _precio(coste, *, monedas, existencias, margen, consumo, aporte):
     return Precio(coste)
 
 
-def precio_de_levantar(plano, *, monedas, margen, existencias=None):
+def coste_de_levantar(plano, ya_hay=0):
+    """Lo que cuesta levantarlo. El módulo de vivienda se encarece con cada uno que ya hay: `ya_hay`
+    son los de la partida, en pie o en obra (ver `poblacion.precio_de_modulo`)."""
+    coste = plano.cost_at(0)
+    if plano.key == poblacion.VIVIENDA:
+        return poblacion.precio_de_modulo(coste, ya_hay)
+    return coste
+
+
+def precio_de_levantar(plano, *, monedas, margen, existencias=None, ya_hay=0):
     """Devuelve un `Precio` o un `Rechazo`. `margen` es lo que da `economia.headroom`, y
     `existencias`, lo que hay de cada reserva.
 
@@ -288,7 +297,7 @@ def precio_de_levantar(plano, *, monedas, margen, existencias=None):
     agua, así que preguntar solo por el consumo diría que no cabe cuando sí cabe.
     """
     return _precio(
-        plano.cost_at(0), monedas=monedas, existencias=existencias, margen=margen,
+        coste_de_levantar(plano, ya_hay), monedas=monedas, existencias=existencias, margen=margen,
         consumo=plano.upkeep_at(1),
         aporte={plano.produces: plano.rate_at(1)} if plano.produces else None,
     )
@@ -379,15 +388,17 @@ class Devolucion(NamedTuple):
     recursos: dict
 
 
-def cancelar(parcela):
+def cancelar(parcela, *, ya_hay=0):
     """Parar la obra. Devuelve una `Devolucion` con lo pagado entero, o un `Rechazo`.
 
     No hay nada que ganar empezando una obra y cancelándola, así que cobrar por ello sería cobrar
-    por un error de clic. Lo que sí se pierde es el tiempo que llevaba.
+    por un error de clic. Lo que sí se pierde es el tiempo que llevaba. `ya_hay` son los **otros**
+    módulos de vivienda de la partida (ver `coste_de_levantar`).
     """
     if not en_marcha(parcela):
         return Rechazo(SIN_OBRA)
-    recursos = parcela.blueprint.cost_at(parcela.level)
+    recursos = (coste_de_levantar(parcela.blueprint, ya_hay) if parcela.level < 1
+                else parcela.blueprint.cost_at(parcela.level))
     parcela.ready_at = None
     parcela.pending_level = 0
     # Si lo que se cancela es un edificio que todavía no existía, la parcela vuelve a estar vacía.

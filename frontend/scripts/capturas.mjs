@@ -83,7 +83,7 @@ const PAGINAS = [
   // El catálogo de «Otros», con luz de sobra y con solo 5 libres.
   { nombre: 'otros', url: 'mapcheck.html?still&tab=otros', lista: marcada },
   { nombre: 'otros-sin-luz', url: 'mapcheck.html?still&tab=otros&luz=5', lista: marcada },
-  // La columna de situación sin plazas ni comida, antes y después de que pueda haber celdas verdes.
+  // La columna de situación sin plazas, antes y después de que pueda haber celdas verdes.
   { nombre: 'colonia', url: 'mapcheck.html?still&sinplazas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'colonia-plantas', url: 'mapcheck.html?still&sinplazas&plantas&situacion&dock=closed&sel=no', lista: marcada },
   // Sin perforadora ni vivienda: ni fila de reservas, ni plazas, ni nave.

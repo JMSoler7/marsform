@@ -29,7 +29,6 @@
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
  *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida) y el del explorador
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
- *   ?sinplazas  la colonia sin plazas libres; sin `?comida`, faltan las dos cosas
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
  *   ?falta=perforadora|acopio  las subidas y la Depuradora piden una reserva que no entra, o más de
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
@@ -706,23 +705,15 @@ const PLAYER = {
     [...parcels.values(), { x: 0, y: 0, owner: ME }]
       .filter((p) => p.owner === ME)
       .map((p) => [`${p.x},${p.y}`, params.has('agua') ? 2 : 1])),
-  // La comida, como la manda `serialize_food`: `?comida` pone dos celdas verdes.
-  comida: { produccion: params.has('comida') ? 8 : 0, consumo: params.has('comida') ? 2 : 0, por_celda_verde: 4 },
-  // La población, como la manda `serialize_population`: con `?comida` hay una nave de camino.
+  // La población, como la manda `serialize_population`.
   poblacion: {
     // `?sincolonos`: nadie ha llegado todavía.
-    personas: params.has('sincolonos') ? 11 : 13, tripulacion: 11,
-    colonos: params.has('sincolonos') ? 0 : 2,
-    plazas: params.has('sinplazas') ? 0 : 6, plazas_libres: params.has('sinplazas') ? 0 : 4,
-    plazas_por_modulo: 6, colonos_por_nave: 2, horas_entre_naves: 12,
+    personas: params.has('sincolonos') ? 11 : 17, tripulacion: 11,
+    colonos: params.has('sincolonos') ? 0 : 6,
+    plazas: params.has('sinplazas') ? 0 : 6, plazas_por_modulo: 6,
+    precio_modulo: { money: params.has('sinplazas') ? '1200' : '1800' },
     huertos: 1, huertos_atendidos: 0, colonos_por_huerto: 4, raciones_por_huerto: 8,
-    cuadrillas: 0, para_otra_cuadrilla: 13,
-    proxima_nave: null,
-    segundos_para_la_nave: params.has('comida') ? 27000 : null,
-    faltas: [
-      ...(params.has('sinplazas') ? ['plazas'] : []),
-      ...(params.has('comida') ? [] : ['comida']),
-    ],
+    cuadrillas: 0, para_otra_cuadrilla: 9,
   },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [

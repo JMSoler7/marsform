@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { liveMoney } from '../game/economy'
-import { colonyIdle } from '../game/population'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
@@ -17,7 +16,6 @@ import ResourceIcon from './ResourceIcon'
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
  * significaría nada. Lo que decide si puedes construir es si te sobra caudal.
  *
- * La comida sale aparte, y solo cuando hay alguna celda verde o colonos que la coman.
  *
  * **Y no salen los siete.** La escalera de los componentes tiene seis escalones y una colonia recién
  * aterrizada solo conoce el primero, así que la fila enseña la electricidad y **los componentes que
@@ -30,7 +28,7 @@ import ResourceIcon from './ResourceIcon'
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
  * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
  * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres y, al lado, los
- * colonos que hay de los que piden la siguiente, cuando ya puede llegar alguno.
+ * colonos que hay de los que piden la siguiente, cuando ya hay algún módulo.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
  * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
@@ -69,17 +67,12 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   // Los colonos que hay y los que hacen falta para la siguiente cuadrilla.
   const settlers = Number(player?.poblacion?.colonos ?? 0)
   const missingSettlers = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
-  // Mientras no pueda llegar nadie, los colonos no salen (ver `colonyIdle`).
-  const nextCrewAt = missingSettlers > 0 && !colonyIdle(player?.poblacion)
-    ? settlers + missingSettlers : 0
+  // Sin módulos ni colonos, todavía no salen.
+  const housed = settlers > 0 || Number(player?.poblacion?.plazas ?? 0) > 0
+  const nextCrewAt = missingSettlers > 0 && housed ? settlers + missingSettlers : 0
   const forNext = nextCrewAt
     ? `${settlers}/${nextCrewAt} colonos para la próxima cuadrilla`
     : ''
-
-  // La comida, que dan las celdas verdes y comen los colonos. Sin ni una cosa ni otra, no hay pozo.
-  const foodGain = Number(player?.comida?.produccion ?? 0)
-  const foodDrain = Number(player?.comida?.consumo ?? 0)
-  const food = resourceMeta('comida')
 
   // Lo que dice cada pozo al tocarlo: corto, en una línea. La frase entera va en `spoken`.
   const flows = FLOW_ORDER.filter((key) => (
@@ -89,7 +82,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
     key === 'energy' || Number(production[key] ?? 0) > 0
   ))
   const details = {
-    comida: `${food.label}: comen ${formatAmount(foodDrain)} de ${formatAmount(foodGain)} a la hora`,
     crews: `Cuadrillas libres ${crews - busyCrews}/${crews}${forNext ? ` · ${forNext}` : ''}`,
     money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
   }
@@ -135,27 +127,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
             </button>
           )
         })}
-
-        {/*
-          La comida. No señala nada en el mapa: no hay edificios que encender.
-        */}
-        {(foodGain > 0 || foodDrain > 0) && (
-          <button
-            type="button"
-            className={`well res is-tap${foodGain < foodDrain ? ' is-missing' : ''}`}
-            style={{ '--res': food.color }}
-            aria-label={`${details.comida}, sobran ${formatAmount(foodGain - foodDrain)}`}
-            aria-expanded={open === 'comida'}
-            onClick={() => tapOwn('comida')}
-            title={`${food.label}: la dan tus celdas verdes, ${player.comida.por_celda_verde} `
-              + `raciones cada una, y tus huertos con gente (una ración alimenta a una persona). `
-              + `Se consumen `
-              + `${formatAmount(foodDrain)} de ${formatAmount(foodGain)} · no se guarda`}
-          >
-            <ResourceIcon resource="comida" size={17} framed />
-            <Figure value={foodGain - foodDrain} />
-          </button>
-        )}
 
         {/*
           Las cuadrillas: cuántas quedan libres y, al lado, lo que les falta a los colonos para otra.
