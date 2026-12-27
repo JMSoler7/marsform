@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "La muralla avanza (1): el servidor de la conquista jugada",
+    "texto": "El servidor ya sabe llevar una conquista jugada, con su dificultad, los muros que quedan a medias y los autómatas averiados; todavía no se puede jugar desde la pantalla.",
+    "pr": 490,
+    "issue": 486,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Grúas: donde estaba enterrado el Recolector hay otra grúa",
     "texto": "Donde antes estaba enterrado el Recolector ahora hay otra grúa: son cuatro en el mapa, y cada una te deja llevar una obra más a la vez.",
     "pr": 485,
