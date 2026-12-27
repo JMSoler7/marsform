@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Torre de vigía: cada una en pie da una sonda más",
+    "texto": "Cada torre de vigía en pie te da una sonda más para reconocer la niebla.",
+    "pr": 425,
+    "issue": 418
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Aviso de máquina recuperada: solo dibujo, nombre, icono de oficio y botón",
     "texto": "Al desenterrar una máquina, el aviso enseña solo su dibujo, su nombre y el icono de su oficio.",
     "pr": 423,
