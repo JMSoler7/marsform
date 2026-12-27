@@ -1985,9 +1985,11 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .free-head:empty { min-height: 10px; }
 
-/* Guarnición a la izquierda y botín a la derecha, sin rótulos. */
+/* El botín, al final de la fila de oficios y sin rótulo. */
 .report-loot {
+  align-items: center;
   margin-left: auto;
+  padding-left: 8px;
   color: #E0A33A;
 }
 
@@ -1995,8 +1997,10 @@ button.alarm:hover { filter: brightness(1.2); }
    fases con su aviso en la ficha de escritorio. */
 .plan-chips { margin: 8px 0 0; }
 
+/* Con seis fases el botín no cabe al lado y baja de línea, a la derecha. */
 .plan-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
