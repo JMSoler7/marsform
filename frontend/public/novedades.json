@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: volver a medir las primeras 5 horas después de los cambios del arranque",
+    "texto": "Se ha vuelto a medir el ritmo de las primeras cinco horas, y el jugador de pruebas ya cuenta que cada módulo de vivienda cuesta más que el anterior.",
+    "pr": 493,
+    "issue": 475,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "La muralla avanza (2): el minijuego en el juego, con controles táctiles",
     "texto": "Ahora puedes conquistar una celda jugando: levanta el muro con tus autómatas antes de que los bichos se te coman, con ratón o con el dedo.",
     "pr": 491,
