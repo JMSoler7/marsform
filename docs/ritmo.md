@@ -15,6 +15,53 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Explorar frente a conquistar (#428)
+
+Medido el 27/12/2026. El dueño: «me cuesta muy poco conquistar pero muchísimo reconocer». La
+exploración baja de 37 s × 1,45 por anillo a **20 s × 1,4** (`catalogo/tiempos.json`). Se sigue
+multiplicando por los pasos hasta la muralla, con 2 sondas al empezar y 4 h de máximo.
+
+**La primera hora por la API** (cuentas nuevas con niebla, reloj adelantado de 15 en 15 s, se pulsa
+lo que ofrece «ahora» y cada obra se llena con todas las máquinas libres). Sondas a un paso:
+
+| anillo | conquistar una celda: antes → ahora | reconocerla: antes → ahora |
+| --- | --- | --- |
+| 2 | 30 s → 30 s | 53 s → **28 s** |
+| 3 | 30 s → 30 s | 77 s → **39 s** |
+| 4 | 45 s → 45 s | 112 s → **54 s** |
+| 5 | (no se llegaba) → 45–60 s | 163 s → **76 s** |
+
+Celdas al acabar la hora: 80 antes (tres cuentas), unas 100 ahora (101 en la que dio el recuento).
+
+**Qué frena la conquista** (conectado de `ritmo`, semillas 1 a 20; reparto del tiempo). «Niebla» es
+un Trípode libre sin celda reconocida; «máquinas», celdas reconocidas sin Trípode libre; lo que
+falta hasta 100 es el Trípode ocupado y nada más reconocido, o un Trípode libre que no abre.
+
+| minutos | niebla: antes → ahora | máquinas: antes → ahora |
+| --- | --- | --- |
+| 0–15 | 76 % → 0 % | 14 % → 96 % |
+| 15–30 | 100 % → 11 % | 0 % → 49 % |
+| 30–45 | 100 % → 0 % | 0 % → 55 % |
+| 45–60 | 100 % → 0 % | 0 % → 91 % |
+
+Las monedas y el caudal no frenaban: por la API, la cuadrilla estaba libre sin nada que pagar en
+menos del 10 % del primer cuarto de hora y nunca después.
+
+**Lo que mueve** (conectado de `ritmo`):
+
+| | antes | ahora |
+| --- | --- | --- |
+| Primera hora: espera más larga, mediana (peor) de 20 semillas | 93 s (116 s) | 77 s (107 s) |
+| Primeras 5 h: espera más larga, peor de 20 semillas | 4,3 min | 4 min |
+| Primeras 5 h: mediana de las esperas | 33 s | 22 s |
+| Anillo 4 cerrado (semillas 1 a 3) | 54 min | 31 min |
+| Anillo 6 | 3,2–3,4 h | 2,0–2,1 h |
+| Anillo 10 | 20–24 h | 17–18 h |
+| «Agua líquida» y «Primera escarcha» | 1,1 h y 5 h | igual |
+
+**Lo que no mide:** reconocer a dos pasos de la muralla (adelantarse) cuesta el doble, y el
+jugador simulado nunca lo hace.
+
 ## El primer cambio de Marte (#354)
 
 Medido el 26/12/2026. «Agua líquida» pide **0,8 kPa** de presión (antes, 6). Marte sale con 0,6 y el

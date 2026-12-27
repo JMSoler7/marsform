@@ -3062,6 +3062,11 @@ button.alarm:hover { filter: brightness(1.2); }
   color: inherit; cursor: pointer;
 }
 .fleet-chip[aria-expanded='true'] { border-color: var(--amber); }
+/* Las sondas, en el cian de sus ondas en el mapa: se distinguen de las máquinas sin leer. */
+.fleet-chip.is-probe { border-color: rgba(127, 216, 247, 0.55); }
+.fleet-chip.is-probe[aria-expanded='true'] { border-color: #7FD8F7; }
+.fleet-chip.is-probe .dot { border-color: #7FD8F7; }
+.fleet-chip.is-probe .dot.is-out { background: #7FD8F7; }
 .fleet-works {
   max-height: 30vh; overflow-y: auto; padding: 2px 8px;
   background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 6px;
