@@ -31,11 +31,13 @@ function capitalize(text) {
 }
 
 /**
- * Una ficha del menú de construcción: dibujo, nombre y precio. Lo demás —qué
- * hace, qué da, qué come, cuánto tarda y por qué no se puede— sale al tocar.
+ * Una ficha del menú de construcción: dibujo, nombre y precio. Si no se puede levantar por algo que
+ * no es el dinero, en el sitio del precio va el icono de la causa. Lo demás —qué hace, qué da, qué
+ * come, cuánto tarda y por qué no se puede— sale al tocar.
  *
  * La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela seleccionada donde
- * cabe. Cuando no se puede levantar, pulsarla abre el detalle; y el «?» lo abre siempre.
+ * cabe. Cuando no se puede levantar, pulsarla abre el detalle; si se puede, o solo falta dinero, lo
+ * abre también el «?».
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
@@ -94,6 +96,8 @@ export default function BuildingCard({
   const supported = short.length === 0
   const missing = missingFlows(short.map(([key]) => key))
   const ready = !!target && can && !busy
+  // Lo que no se arregla con dinero. El precio que no llega ya sale en rojo.
+  const locked = !!sealed || taken || !supported || !free
   // A quién llevar si falta caudal: el productor del primero que se nombra y que se pueda levantar.
   const lacks = !sealed && !taken && !supported
   const fix = lacks
@@ -115,7 +119,7 @@ export default function BuildingCard({
     <div
       ref={card}
       className={`build-card${ready ? ' is-ready' : ''}`
-        + `${sealed || !supported || taken || !free ? ' is-locked' : ''}`
+        + `${locked ? ' is-locked' : ''}`
         + `${open ? ' is-open' : ''}`
         + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
       title={blueprint.description}
@@ -190,34 +194,49 @@ export default function BuildingCard({
     >
       <div className="build-card-art">
         <BuildingArt kind={blueprint.key} size={72} />
-        {/* Por qué no se puede, con un icono: si es el caudal, el del recurso que falta. El precio
-            que no llega ya sale en rojo. */}
-        {(sealed || taken || !supported || !free) && (
-          <span className="build-card-badge" role="img" aria-label={reason} title={reason}>
-            {sealed ? <Glyph name="lock" size={12} />
-              : taken ? <Glyph name="check" size={12} />
-              : !supported ? short.map(([key]) => (
-                <ResourceIcon key={key} resource={key} size={13} />
-              ))
-                : <Glyph name="pause" size={12} />}
-          </span>
+        {!locked && (
+          <button
+            type="button"
+            className="build-card-info"
+            aria-label={`Qué es: ${blueprint.name}`}
+            aria-expanded={open}
+            onClick={(event) => { event.stopPropagation(); setOpen((was) => !was) }}
+          >
+            <Glyph name="help" size={12} />
+          </button>
         )}
-        <button
-          type="button"
-          className="build-card-info"
-          aria-label={`Qué es: ${blueprint.name}`}
-          aria-expanded={open}
-          onClick={(event) => { event.stopPropagation(); setOpen((was) => !was) }}
-        >
-          <Glyph name="help" size={12} />
-        </button>
       </div>
 
       <p className="build-card-name">{blueprint.name}</p>
 
-      <div className="build-card-cost">
-        <AmountTags amounts={blueprint.build_cost} wallet={wallet} />
-      </div>
+      {locked ? (
+        // El clic y el arrastre son los de la ficha. No es un `<button>`: en Firefox no dejaría
+        // arrastrar desde él. Está para que el detalle se pueda abrir con el teclado.
+        <div
+          className="build-card-cause"
+          role="button"
+          tabIndex={0}
+          aria-label={`${blueprint.name}: ${reason}`}
+          aria-expanded={open}
+          title={reason}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            event.currentTarget.click()
+          }}
+        >
+          {sealed ? <Glyph name="lock" size={18} />
+            : taken ? <Glyph name="check" size={18} />
+            : !supported ? short.map(([key]) => (
+              <ResourceIcon key={key} resource={key} size={18} />
+            ))
+              : <Glyph name="pause" size={18} />}
+        </div>
+      ) : (
+        <div className="build-card-cost">
+          <AmountTags amounts={blueprint.build_cost} wallet={wallet} />
+        </div>
+      )}
 
       {open && (
         <div className="build-card-detail">
@@ -232,6 +251,12 @@ export default function BuildingCard({
               {capitalize(missingFlows([fix.key]))}{'\u00a0'}›
             </button>
           ) : reason && <p className="build-card-reason">{reason}</p>}
+          {/* Sin fila de precio en la ficha, el precio se dice aquí. */}
+          {locked && (
+            <div className="build-card-price">
+              <AmountTags amounts={blueprint.build_cost} wallet={wallet} />
+            </div>
+          )}
           {/* Producción y consumo, los dos por hora: las mismas unidades que los indicadores. */}
           <div className="build-card-rates">
             {makes && (
