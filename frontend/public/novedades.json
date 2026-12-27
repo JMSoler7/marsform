@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ayuda: un interruptor para esconder los botones de depuración",
+    "texto": "Los botones de depuración ya no se ven; si los quieres, enciéndelos en Ayuda con «Botones de depuración».",
+    "pr": 464,
+    "issue": 448
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Móvil (2): todo más proporcionado, y «Ahora» pequeña o plegable",
     "texto": "En el móvil, «Ahora» se pliega en una línea para dejar ver el mapa, y todo se ve más proporcionado.",
     "pr": 460,
