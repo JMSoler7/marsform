@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "La muralla avanza (2): el minijuego en el juego, con controles táctiles",
+    "texto": "Ahora puedes conquistar una celda jugando: levanta el muro con tus autómatas antes de que los bichos se te coman, con ratón o con el dedo.",
+    "pr": 491,
+    "issue": 487
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "La muralla avanza (1): el servidor de la conquista jugada",
     "texto": "El servidor ya sabe llevar una conquista jugada, con su dificultad, los muros que quedan a medias y los autómatas averiados; todavía no se puede jugar desde la pantalla.",
     "pr": 490,
