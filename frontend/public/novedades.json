@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ficha de taller: decir qué gana la siguiente serie (menos tiempo y plaza nueva)",
+    "texto": "La ficha de cada taller dice ahora cuánto tiempo de obra ahorra la siguiente serie y si trae una plaza nueva.",
+    "pr": 385,
+    "issue": 381
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Catálogo: no enseñar lo que pide un hito posterior al próximo",
     "texto": "El catálogo ya no enseña edificios que aún quedan lejos: cada uno aparece cuando su hito es el siguiente por conseguir.",
     "pr": 384,
