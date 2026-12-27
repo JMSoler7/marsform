@@ -1886,7 +1886,9 @@ export default function MapCanvas({
     <div ref={containerRef} className="map-shell">
       {relocating && (
         <p className="map-hint">
-          Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo
+          {window.matchMedia('(pointer: coarse)').matches
+            ? 'Mudando el edificio. Toca una parcela tuya vacía; en otro sitio, se queda donde está'
+            : 'Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo'}
         </p>
       )}
       <canvas

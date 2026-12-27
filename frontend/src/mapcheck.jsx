@@ -65,7 +65,8 @@ import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
 import CrewNotice from './components/CrewNotice'
 import { newMachines } from './game/arrivals'
-import { useNarrow } from './hooks/useNarrow'
+import { useApaisado, useNarrow } from './hooks/useNarrow'
+import Pista from './components/Pista'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
@@ -1168,6 +1169,7 @@ function Harness() {
   const [armed, setArmed] = React.useState(params.get('mano') ?? null)
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
   const narrow = useNarrow()
+  const apaisado = useApaisado()
   const [situationOpen, setSituationOpen] = React.useState(params.has('situacion'))
   // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
   // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
@@ -1288,13 +1290,14 @@ function Harness() {
   const sheet = narrow && isBuildSection(section)
 
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
-  const showColumn = !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
+  const showColumn = apaisado ? !popup && !dockOpen
+    : !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
 
   const showSources = (key) => {
     point(key)
     setSection(SECTIONS.BUILD)
     setDockOpen(true)
-    if (narrow) { setSituationOpen(false); if (popup) setSelected(null) }
+    if (narrow || apaisado) { setSituationOpen(false); if (popup) setSelected(null) }
   }
 
   const goNow = (option) => {
@@ -1306,7 +1309,7 @@ function Harness() {
   return (
     <div
       className="game-shell"
-      style={{ '--dock-w': dockOpen && !narrow ? 'var(--dock-panel)' : '0px' }}
+      style={{ '--dock-w': dockOpen && !narrow && !apaisado ? 'var(--dock-panel)' : '0px' }}
     >
       <MapCanvas
         parcels={world}
@@ -1327,7 +1330,7 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
-        mandos={showColumn}
+        mandos={apaisado || showColumn}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         onDropBuild={() => {}}
@@ -1511,6 +1514,7 @@ function Harness() {
           onToggle={() => setDockOpen((open) => !open)}
         />
       </div>
+      <Pista />
       <Coach
         step={params.has('parte') ? null : lesson}
         mapRect={hintBox}

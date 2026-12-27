@@ -21,7 +21,8 @@ import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
-import { useNarrow } from '../hooks/useNarrow'
+import { useApaisado, useNarrow } from '../hooks/useNarrow'
+import Pista from '../components/Pista'
 import { usePointedCard } from '../hooks/usePointedCard'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
@@ -70,6 +71,9 @@ export default function GamePage() {
   const [section, setSection] = useState(SECTIONS.BUILD)
   const [pointed, point] = usePointedCard()
   const narrow = useNarrow()
+  const apaisado = useApaisado()
+  // En los dos móviles, la ficha de la celda y la consola ocupan el mismo sitio: se ve una.
+  const oneSlot = narrow || apaisado
   // La consola empieza plegada: se abre con el ☰, con «Construir» o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
   // En estrecho la columna de situación es una hoja baja, que empieza plegada por lo mismo.
@@ -471,7 +475,8 @@ export default function GamePage() {
     briefing,
     hint: spot,
     seen: taught,
-    narrow,
+    // Para el tutorial los dos móviles son lo mismo: se toca, no se arrastra, y hay un solo hueco.
+    narrow: oneSlot,
     dockOpen,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
@@ -501,7 +506,7 @@ export default function GamePage() {
   }
   const replayTutorial = () => {
     setSelected(null)
-    if (narrow) setDockOpen(false)
+    if (oneSlot) setDockOpen(false)
     const live = tutorialStep({ ...tour, selected: null, parcel: null, seen: 0 })
     if (!live || live.closing) setReview(0)
     else answerTutorial(true)
@@ -513,18 +518,18 @@ export default function GamePage() {
    */
   useEffect(() => {
     if (step?.target !== 'map') return
-    if (narrow) {
+    if (oneSlot) {
       setDockOpen(false)
       setSituationOpen(false)
     }
     setSelected(null)
-  }, [narrow, step?.key, step?.target, selectedKey])
+  }, [oneSlot, step?.key, step?.target, selectedKey])
   // En ancho, **un paso que señala la consola la abre**: plegada, la ficha que hay que arrastrar
   // queda fuera de la pantalla.
   useEffect(() => {
-    if (narrow || !step) return
+    if (oneSlot || !step) return
     if (step.target === '.dock' || step.key.startsWith('build:')) setDockOpen(true)
-  }, [narrow, step?.key, step?.target, dockOpen])
+  }, [oneSlot, step?.key, step?.target, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -711,7 +716,7 @@ export default function GamePage() {
     if (ok && !sticky) setArmed(null)
     if (ok && !sticky) {
       if (!step) setSelected(null)
-      if (!step || narrow) setDockOpen(false)
+      if (!step || oneSlot) setDockOpen(false)
     }
     return ok
   }
@@ -1008,8 +1013,8 @@ export default function GamePage() {
     if (opensCatalogue(action)) {
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
-    } else if (sheet && opensDetail(action)) {
-      // La ficha de la celda es otra hoja inferior: ocupa el sitio de la del catálogo.
+    } else if ((sheet || apaisado) && opensDetail(action)) {
+      // La ficha de la celda ocupa el sitio de la consola.
       setDockOpen(false)
     }
 
@@ -1044,8 +1049,8 @@ export default function GamePage() {
     const action = cellAction(parcels.get(`${x},${y}`), { username: player.username, origin, x, y })
     setBriefing(null)
     if (action === CELL.FREE && !inFog(known, x, y)) loadBriefing(x, y)
-    // En estrecho la ventana de la celda y la consola ocupan el mismo sitio: se queda la ventana.
-    if (narrow) setDockOpen(false)
+    // En el móvil la ventana de la celda y la consola ocupan el mismo sitio: se queda la ventana.
+    if (oneSlot) setDockOpen(false)
   }
 
   /**
@@ -1094,7 +1099,7 @@ export default function GamePage() {
     setSection(SECTIONS.BUILD)
     setDockOpen(true)
     // En estrecho no caben a la vez: se apartan la columna de situación y la ficha de la celda.
-    if (narrow) {
+    if (oneSlot) {
       setSituationOpen(false)
       if (popup) setSelected(null)
     }
@@ -1138,8 +1143,10 @@ export default function GamePage() {
    * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
    * sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la consola. ▦ y ☰ van con ella.
    */
-  const showColumn = !narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
-    && !popup && !dockOpen)
+  // En horizontal la columna es el carril de la derecha, y la ficha y la consola la sustituyen.
+  const showColumn = apaisado ? !popup && !dockOpen
+    : !narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
+      && !popup && !dockOpen)
 
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
@@ -1150,7 +1157,8 @@ export default function GamePage() {
       // mapa se recolocan solos sin saber nada de la consola.
       style={{
         // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
-        '--dock-w': dockOpen && !narrow ? 'var(--dock-panel)' : '0px',
+        // En horizontal el mapa ya deja libre el carril (ver `index.css`).
+        '--dock-w': dockOpen && !oneSlot ? 'var(--dock-panel)' : '0px',
       }}
     >
       <MapCanvas
@@ -1182,7 +1190,7 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
-        mandos={showColumn}
+        mandos={apaisado || showColumn}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
@@ -1192,6 +1200,7 @@ export default function GamePage() {
       />
       {/* El anuncio de un chasis nuevo, ya de vuelta en el mapa. Fuera de la capa del HUD porque
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
+      <Pista />
       <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
 
       {/* Al volver: el parte de la colonia y, plegadas, las novedades del juego. */}
@@ -1357,7 +1366,7 @@ export default function GamePage() {
               setSection(SECTIONS.BUILD)
               setDockOpen(true)
               // En estrecho las dos son hojas inferiores: se quita la de la celda.
-              if (narrow) setSelected(null)
+              if (oneSlot) setSelected(null)
             }}
           />
         )}

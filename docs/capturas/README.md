@@ -17,3 +17,9 @@ sacan con `npm --prefix frontend run capturas` (las páginas `frentes*`).
 que falta (#427), en 1280×800 y 390×844. En escritorio, con la ficha abierta, para comparar chapa,
 «Ahora» y ficha; en móvil, la pantalla principal (`mapcheck.html?frentes&ahora`). En las de antes,
 «Ahora» va diez segundos por delante de la obra: era un dato suelto de la página de prueba.
+
+`apaisado-*-antes.png` y `apaisado-*-despues.png`: el móvil en horizontal (#442), a 844×390 con
+pantalla táctil, y `apaisado-principal-915-despues.png` a 915×412. `principal` es la pantalla
+principal, `ahora-catalogo` «Construir», `ahora-ficha` una celda libre y `frentes-obra` una obra con
+la brigada. Se sacan con `npm --prefix frontend run capturas -- apaisado`, que además falla si la
+página se desplaza o un botón mide menos de 44 px para el dedo.
