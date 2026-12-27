@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Colonos: cada módulo de vivienda cuesta más que el anterior",
+    "texto": "Cancelar la obra de un módulo de vivienda devuelve ahora exactamente lo que pagaste, y el precio de los módulos sube solo con los que tienes en ese planeta.",
+    "pr": 482,
+    "issue": 466
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Colonos: cada umbral del planeta trae gente",
     "texto": "Cada gran cambio de Marte, como el agua líquida o la primera escarcha, trae ahora un grupo de seis colonos; si tu planeta ya había cambiado, también llegan.",
     "pr": 481,
