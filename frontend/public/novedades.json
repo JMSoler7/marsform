@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "«Cobrar» en «Ahora» también cuando el Núcleo está lleno",
+    "texto": "El botón «Cobrar» de «Ahora» también aparece cuando la subvención del Núcleo está llena, aunque no tengas ningún banco lleno.",
+    "pr": 405,
+    "issue": 402
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Barrido y cola de marcadas: solo cifras e iconos, sin frases",
     "texto": "El barrido y las celdas marcadas ya no llevan frases: enseñan las máquinas que hacen falta con sus chapas y cuántas celdas se quedan fuera.",
     "pr": 404,
