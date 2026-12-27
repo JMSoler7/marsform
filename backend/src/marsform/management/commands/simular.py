@@ -140,9 +140,6 @@ class Command(BaseCommand):
             self.stdout.write(
                 f'  sesiones: {partida.sesiones}, una cada {partida.cada:g} h; '
                 f'sin nada que decidir al llegar, el {porcentaje:.1f} %')
-            self.stdout.write(
-                f'  monedas perdidas: {partida.perdido_silos:.0f} por silos llenos y '
-                f'{partida.perdido_subvencion:.0f} por la subvención llena')
             primera = (
                 'nunca se llena ninguno' if partida.primer_almacen_lleno is None
                 else f'el primero se llena a las {partida.primer_almacen_lleno / 3600:.2f} h')
@@ -216,8 +213,6 @@ class Command(BaseCommand):
             for nombre, clave in (
                     ('número', 'numero'),
                     ('% sin decisiones', 'porcentaje_sin_decisiones'),
-                    ('perdido en silos', 'monedas_perdidas_silos'),
-                    ('perdido en subvención', 'monedas_perdidas_subvencion'),
                     ('con almacén lleno', 'con_almacen_lleno'),
                     ('primer lleno (h)', 'primer_almacen_lleno_horas')):
                 self._fila(nombre, resumen['sesiones'][clave], resumen['partidas'])

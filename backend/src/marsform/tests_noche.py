@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone as reloj
@@ -243,16 +244,18 @@ class PartidaDeNocheTests(TestCase):
         self.celda('solar', 2, 2)
         una_noche = self.noche - MINUTO + NOCHE
 
+        def monedas():
+            return Player.objects.get(pk=self.player.pk).money
+
+        antes = monedas()
         with self.a_las(una_noche, desde=self.noche - MINUTO):
             self.partida()
+        # Solo la subvención (y el minuto de día de cada punta).
+        subvencion = settings.GAME_STIPEND_RATE * Decimal(str(NOCHE.total_seconds()))
+        de_los_bancos = monedas() - antes - subvencion
+        self.assertLess(de_los_bancos, 2 * bancos[0].blueprint.rate_at(1) * 180)
 
-        for banco in bancos:
-            banco.refresh_from_db()
-            self.assertEqual(banco.stored, 0)
-
+        antes = monedas()
         with self.a_las(una_noche + MINUTO, desde=una_noche):
             self.partida()
-
-        for banco in bancos:
-            banco.refresh_from_db()
-            self.assertGreater(banco.stored, 0)
+        self.assertGreater(monedas() - antes, settings.GAME_STIPEND_RATE * 60 + 1)

@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -86,6 +87,7 @@ class DosPlanetasTests(TestCase):
         antes = timezone.now() - HORA
         Planeta.objects.filter(partida=self.player).update(avanzado_en=antes)
         Player.objects.filter(pk=self.player.pk).update(last_tick_at=antes)
+        monedas = Player.objects.get(pk=self.player.pk).money
 
         self.get('player/')
 
@@ -93,9 +95,11 @@ class DosPlanetasTests(TestCase):
             inicial = planeta.iniciales(mundo.cuerpo)['presion']
             mundo.refresh_from_db()
             self.assertAlmostEqual(float(mundo.presion - inicial), 10, delta=0.1)
-        banco.refresh_from_db()
-        self.assertGreater(banco.stored, 0)
         self.player.refresh_from_db()
+        # El banco del planeta que no se mira ingresa, además de la subvención.
+        subvencion = settings.GAME_STIPEND_RATE * Decimal(HORA.total_seconds())
+        self.assertGreater(
+            self.player.money - monedas - subvencion, banco.blueprint.rate_at(1) * 1800)
         self.assertEqual(self.player.mirando, 'marte')
 
     def test_reiniciar_se_lleva_los_dos(self):

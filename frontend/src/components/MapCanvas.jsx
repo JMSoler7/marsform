@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
-import { livePending, liveStipend, siloFull } from '../game/economy'
 // `liveLeft` existe en los dos relojes: en `clock` es lo que le queda a la obra de un edificio y en
 // `operations` lo que le queda a una obra de conquista.
 import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
@@ -22,7 +21,7 @@ import { paintBeyond } from '../render/sector'
 import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
 import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
 import {
-  GLOW, aimLine, aimRange, areaOutline, cellGlow, dropIndicator, floatingText, queueMark,
+  GLOW, aimLine, aimRange, areaOutline, cellGlow, dropIndicator, queueMark,
   selectionRing, spotlightRing, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
@@ -138,7 +137,7 @@ function originHidden(canvas, camera, origin) {
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   aiming, onAim,
-  floatingTexts, origin, armed = null, focus = null, hint = null, onHintRect,
+  origin, armed = null, focus = null, hint = null, onHintRect,
   // El mapa de calor. Lo enciende la ventana del sector («Tiempos») y lo apaga su propia leyenda.
   heat = false, onHeatOff,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
@@ -510,7 +509,7 @@ export default function MapCanvas({
   }
 
   scene.current = {
-    parcels, username, player, config, selected, floatingTexts, origin,
+    parcels, username, player, config, selected, origin,
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     heat,
     spotlight,
@@ -1063,30 +1062,15 @@ export default function MapCanvas({
     // está más al sur tapa al de detrás.
     {
       const standing = []
-      // Cuántos silos llenos hay en **toda** la colonia, Núcleo incluido y se vean o no: con
-      // muchos, ninguno lleva moneda (ver `drawTags`), y eso no puede cambiar al mover la cámara.
-      const stipend = liveStipend(s.player, s.config?.market)
-      const coreFull = stipend >= Number(s.config?.market?.stipend_cap ?? 0) * 0.999
-      let fullSilos = coreFull && stipend >= 1 ? 1 : 0
-      s.parcels.forEach((p) => {
-        if (p.blueprint && !p.covered && !p.building && p.level >= 1
-          && p.owner === s.username && siloFull(p)) fullSilos += 1
-      })
       for (let x = startX; x <= endX; x++) {
         for (let y = startY; y <= endY; y++) {
           if (!s.isVisible(x, y)) continue
           if (s.isOrigin(x, y)) {
-            // El Núcleo lleva su moneda como un banco, porque hace lo mismo: acumula la
-            // subvención y se cobra pulsándolo. `full` cuando llega al tope, que significa «estás
-            // desperdiciando» y es cuando sale la moneda.
             standing.push({
-              x, y, kind: 'core', level: 5, coins: stipend,
+              x, y, kind: 'core', level: 5,
               // No sale del catálogo: lo que da son monedas.
               familia: 'dinero',
-              full: coreFull,
-              // El Núcleo se enciende con las monedas: la subvención también es dinero, y se cobra
-              // pulsándolo igual que un banco. Dejarlo apagado con los bancos encendidos diría que
-              // ahí no hay nada que cobrar.
+              // El Núcleo se enciende con las monedas: la subvención también es dinero.
               lit: s.spotlight === 'money',
             })
             continue
@@ -1110,17 +1094,9 @@ export default function MapCanvas({
           }
           if (parcel.level < 1) continue
 
-          // Solo un banco tiene silo: es lo único que se acumula. El resto produce un caudal que
-          // se consume en el momento, así que no tiene nada dentro que enseñar ni que cobrar.
           const own = parcel.owner === s.username
-          let coins = null
-          let full = false
-          if (own && Number(parcel.capacity) > 0 && !parcel.cobra_solo) {
-            coins = livePending(parcel)
-            full = siloFull(parcel)
-          }
           standing.push({
-            x, y, kind: parcel.blueprint, level: parcel.level, coins, full,
+            x, y, kind: parcel.blueprint, level: parcel.level,
             familia: parcel.familia,
             // La huella, para que un edificio de 2×2 se dibuje **una vez y centrado en su
             // cuadrado**. Ver `buildingSpot`.
@@ -1146,14 +1122,14 @@ export default function MapCanvas({
         : drawBuilding(ctx, { ...b, tile, clock })))
       covered.forEach((d) => drawYacimiento(ctx, d.x, d.y, tile, d.kind))
       /*
-       * Y **las chapas al final**: monedas y barras de obra.
+       * Y **las chapas al final**: barras de obra e iconos de familia.
        *
        * Los edificios se ordenan por Y para que el de delante tape al de detrás, y eso es lo que da
        * profundidad al mapa. Pero con las chapas dentro de cada edificio, la misma regla se aplicaba
        * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
        * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
        */
-      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock, fullSilos }))
+      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock }))
       /*
        * Y las de las obras de conquista, que no están en esta lista: viven fuera del muro.
        *
@@ -1503,16 +1479,6 @@ export default function MapCanvas({
       )
     }
 
-    const now = Date.now()
-    s.floatingTexts.forEach((ft) => {
-      const age = (now - ft.createdAt) / 1000
-      if (age > 1.3) return
-      floatingText(
-        ctx, ft.text,
-        ft.x * tile + tile / 2, ft.y * tile + tile * 0.4,
-        ft.color || P.amber, age, 1.3,
-      )
-    })
     ctx.restore()
 
     // Lo que ha costado este fotograma, para quien lo quiera ver. `?perf` en la URL o la tecla

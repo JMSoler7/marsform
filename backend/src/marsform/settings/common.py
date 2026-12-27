@@ -304,7 +304,6 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # mitad de campo para encontrarlo.
 GAME_CACHE_BANDS = (
     (3, 5, 'cryo', 1),
-    (4, 6, 'recolector', 1),
     (2, 6, 'grua', 2),
     (5, 7, 'mortero', 1),
     (7, 9, 'zumbador', 1),
@@ -635,7 +634,6 @@ GAME_CHEST_TIER_CAP = int(os.environ.get('GAME_CHEST_TIER_CAP', '6'))
 #
 # The stipend is a capped trickle - insurance against ruin, never a real income.
 GAME_STIPEND_RATE = Decimal(os.environ.get('GAME_STIPEND_RATE', '0.1'))
-GAME_STIPEND_CAP = Decimal(os.environ.get('GAME_STIPEND_CAP', '200'))
 # Aquí estaba `GAME_FOOD_PRICE`, el precio al que el mercado del Núcleo compraba comida. Se fue con
 # el mercado —tiene su epitafio al final de `views.py`— y ahora también con la comida: la economía
 # es

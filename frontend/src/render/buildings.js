@@ -588,38 +588,6 @@ export function tierOf(kind, level) {
   return Math.max(1, Math.min(5, 1 + Math.ceil(((level - 1) * 4) / Math.max(1, top - 1))))
 }
 
-/**
- * La moneda de un silo lleno —**está desperdiciando producción**—, sin caja ni cifra: la cifra es
- * siempre el tope y está en la ficha. Redonda y con su marca en el centro, arriba de la celda.
- */
-function fullCoin(ctx, cx, cy, tile) {
-  const r = tile * 0.11
-
-  ctx.save()
-  // La misma sombra corta que la chapa: flota sobre el edificio.
-  ctx.fillStyle = 'rgba(20,14,11,.4)'
-  ctx.beginPath()
-  ctx.arc(cx + tile * 0.012, cy + tile * 0.016, r, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.fillStyle = P.amber
-  ctx.beginPath()
-  ctx.arc(cx, cy, r, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = P.ink
-  ctx.lineWidth = Math.max(1, tile * 0.022)
-  ctx.stroke()
-
-  ctx.fillStyle = 'rgba(24,18,14,.85)'
-  ctx.beginPath()
-  ctx.arc(cx, cy, r * 0.4, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-/** Con estos silos llenos o más, ninguno lleva moneda. Ver `drawTags`. */
-const TOO_MANY_COINS = 4
-
 const PAINTERS = {
   solar,
   banco,
@@ -740,9 +708,9 @@ export function drawWorks(ctx, options) {
  */
 export function drawTags(ctx, options) {
   const {
-    x, y, tile, coins = null, full = false,
+    x, y, tile,
     works = false, done = 0, seconds = null, blocked = false,
-    kind, familia, span = 1, fullSilos = 0,
+    kind, familia, span = 1,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
@@ -750,17 +718,11 @@ export function drawTags(ctx, options) {
             { share: Math.max(0, Math.min(1, done)), seconds, blocked })
     return
   }
-  // El icono de la familia, abajo a la izquierda. No se apila: ni en un taller, que ya se reconoce
-  // por su oficio, ni en lo que lleva contador (bancos y Núcleo). Ahí basta el filo.
-  if (coins == null && !WORKSHOP_ROLE[kind]) {
+  // El icono de la familia, abajo a la izquierda. No se apila en un taller, que ya se reconoce
+  // por su oficio, ni en el Núcleo: ahí basta el filo.
+  if (kind !== 'core' && !WORKSHOP_ROLE[kind]) {
     familyTag(ctx, x * tile + tile * 0.16, y * tile + tile * (span - 0.17), tile, familia)
   }
-  if (tile < 44) return
-  const cy = y * tile + tile * 0.16
-  // Un banco o el Núcleo, solo una moneda y solo con el silo lleno: las cifras tapaban el mapa.
-  // Y con muchos silos llenos, ni la moneda: docenas de ellas no dicen de quién son, y «Cobrar»
-  // ya lo dice una vez. `fullSilos` cuenta los de toda la colonia, no solo los que se ven.
-  if (full && coins >= 1 && fullSilos < TOO_MANY_COINS) fullCoin(ctx, cx, cy, tile)
 }
 
 /**
@@ -787,9 +749,6 @@ export function buildingPainter(kind) {
 export function drawBuilding(ctx, options) {
   const {
     kind, x, y, tile, level = 1, stopped = false, span = 1,
-    // Monedas sin cobrar y si el silo está a tope. Solo las tiene un banco: es lo único que se
-    // acumula, y lleno significa que está desperdiciando producción.
-    coins = null, full = false,
     clock = 0, familia,
   } = options
   const painter = PAINTERS[kind]
@@ -838,21 +797,8 @@ export function drawBuilding(ctx, options) {
   // que flotaba sobre el suelo. La chapa sigue viva donde sí decide algo: en la ficha del parque
   // y en la leyenda de la ayuda. Ver `components/RoleBadge.jsx`.
 
-  // Aquí iba un depósito vertical con el nivel del silo. Se ha ido: solo lo llevaba un banco — es
-  // lo único que acumula — y encima del banco ya sale la moneda cuando está lleno. Dos indicadores para una cosa obligan a mirar los dos para saber cuál manda.
-
-  // Las chapas —monedas y barra de obra— **no se pintan aquí**: van en una
-  // pasada aparte, después de todos los edificios. Ver `drawTags`.
-
-  // Aquí estaba el contador de monedas, encima del banco.
-  //
-  // **Es el único sitio desde el que se cobra**, y de ahí sale una decisión de ciudad: recolectar
-  // es pulsar el banco, así que un banco en la esquina del mapa es un viaje de cámara cada vez que
-  // se llena. Colocarlos juntos y cerca del Núcleo pasa a valer algo, y eso convierte la
-  // distribución de la colonia — que hasta ahora no tenía ningún efecto — en una decisión.
-  //
-  // Solo aparece con el silo lleno (ver `drawTags`): un contador permanente sobre cada edificio
-  // es ruido.
+  // La barra de obra **no se pinta aquí**: va en una pasada aparte, después de todos los
+  // edificios. Ver `drawTags`.
 
   if (stopped) {
     // Polvo encima y una lámpara ámbar: un edificio parado se apaga y avisa, no se cubre de un

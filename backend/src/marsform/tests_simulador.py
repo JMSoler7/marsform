@@ -94,12 +94,7 @@ class SesionesTests(SimpleTestCase):
         # La del aterrizaje y una cada dos horas, hasta que cae la última celda.
         self.assertEqual(partida.sesiones, -(-partida.segundos // 7200))
 
-    def test_con_un_intervalo_largo_se_pierden_monedas_por_silo_lleno(self):
-        partida = simulador.simular(semilla=1, radio=4, cada=8)
-        self.assertGreater(partida.perdido_silos, 0)
-        self.assertGreater(partida.perdido_subvencion, 0)
-
-    def test_entre_sesiones_los_silos_y_la_subvencion_se_quedan_en_su_tope(self):
+    def test_entre_sesiones_los_bancos_y_la_subvencion_van_a_la_cartera(self):
         partida = simulador.Partida(semilla=1, radio=2, cada=8)
         banco = partida._anexionar(1, 1)
         banco.blueprint, banco.level = partida.planos[simulador.BANCO], 1
@@ -108,14 +103,9 @@ class SesionesTests(SimpleTestCase):
 
         partida._correr_hasta(partida.now + timedelta(hours=8))
 
-        tope = banco.blueprint.capacity_at(1)
-        self.assertEqual(partida.cartera.money, monedas)
-        self.assertEqual(banco.stored, tope)
-        self.assertEqual(partida.cartera.stipend, settings.GAME_STIPEND_CAP)
-        self.assertEqual(
-            partida.perdido_silos, banco.blueprint.rate_at(1) * 8 * 3600 - tope)
-        partida.cobrar()
-        self.assertEqual(partida.cartera.money, monedas + tope + settings.GAME_STIPEND_CAP)
+        ritmo = banco.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE
+        self.assertAlmostEqual(partida.cartera.money, monedas + ritmo * 8 * 3600, delta=1)
+        self.assertEqual((banco.stored, partida.cartera.stipend), (0, 0))
 
     @override_settings(GAME_OPERATION_FRONTS=0)
     def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self):
@@ -147,8 +137,8 @@ class SesionesTests(SimpleTestCase):
             {'horas', 'horas_sin_tomar_celda', 'sesiones', 'sesiones_sin_decisiones'})
         self.assertEqual(
             set(resumen['sesiones']),
-            {'numero', 'porcentaje_sin_decisiones', 'monedas_perdidas_silos',
-             'monedas_perdidas_subvencion', 'con_almacen_lleno', 'primer_almacen_lleno_horas'})
+            {'numero', 'porcentaje_sin_decisiones', 'con_almacen_lleno',
+             'primer_almacen_lleno_horas'})
         for cifras in resumen['sesiones'].values():
             self.assertEqual(set(cifras), {'partidas', 'mediana', 'minimo', 'maximo'})
 

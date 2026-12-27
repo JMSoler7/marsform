@@ -15,7 +15,6 @@
  *   ?big      una colonia grande: el caso malo de rendimiento, con cientos de celdas libres
  *             a la vista alrededor de un recinto ancho
  *   ?perf     el contador de fotograma (también con la tecla `p`)
- *   ?bancos   bancos a medias y llenos (la fila de abajo), para ver cuál lleva moneda
  *   ?parque   un taller de cada chasis, para comprobar las seis chapas de función
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
@@ -127,12 +126,11 @@ const CONFIG = {
   origin: { x: 0, y: 0, name: 'Núcleo de la Colonia' },
   boss: { block: '5', min_ring: '2', defence: '1', loot: '1' },
   // Las mismas bandas que `GAME_CACHE_BANDS`, con los edificios enterrados incluidos: es lo que
-  // deja mirar el recolector, la grúa y la vigía medio hundidos en la arena sin jugar hasta el
+  // deja mirar la grúa y la vigía medio hundidos en la arena sin jugar hasta el
   // anillo cinco. Si se mueven ahí, hay que moverlas aquí.
   caches: {
     bands: [
       { from: 3, to: 5, key: 'cryo', count: 1 },
-      { from: 4, to: 6, key: 'recolector', count: 1 },
       { from: 2, to: 6, key: 'grua', count: 2 },
       { from: 5, to: 7, key: 'mortero', count: 1 },
       { from: 7, to: 9, key: 'zumbador', count: 1 },
@@ -143,7 +141,7 @@ const CONFIG = {
       { from: 16, to: 19, key: 'vigia', count: 1 },
     ],
   },
-  market: { stipend_rate: '0.1', stipend_cap: '200' },
+  market: { stipend_rate: '0.1' },
   // Como `catalogo/yacimientos.json`.
   yacimientos: {
     anillo_cercano: 3,
@@ -300,15 +298,7 @@ const BLOCK = [
     .map(([x, y]) => [x, y, null, 0, false]),
 ]
 
-// `?bancos`: arriba, tres bancos a medias; abajo, dos llenos (`FULL_BANKS`) y uno a medias. El
-// Núcleo, también lleno. Con `?bancos=muchos`, los seis llenos; con `?bancos=uno`, solo un banco
-// y el Núcleo a medias.
-const BANKS = [-1, 0, 1].flatMap((x) => [[x, 1, 'banco', 2, false], [x, 2, 'banco', 2, false]])
-const FULL_BANKS = !params.has('bancos') ? []
-  : params.get('bancos') === 'muchos' ? BANKS.map(([x, y]) => `${x},${y}`)
-    : params.get('bancos') === 'uno' ? ['1,2'] : ['-1,2', '1,2']
-
-const CITY = solo ? SOLO : params.has('bancos') ? BANKS : fresh
+const CITY = solo ? SOLO : fresh
   ? [[0, 1, 'raso', 1, false]]
   : params.has('tramos') ? TIERS_ROW
     : bloque ? BLOCK : obras ? OBRAS : parque ? PARQUE : big ? BIG_CITY : [
@@ -440,7 +430,6 @@ const OUTPUT_GROWTH = {}
     level: i + 1,
     cost: { money: String(Math.round(i === 0 ? build : base * price ** i)) },
     rate: (rate * output ** i).toFixed(4),
-    capacity: '0.00',
     upkeep: {},
     ...(power === null ? {} : { power: (power * output ** i).toFixed(2) }),
   }))
@@ -454,7 +443,7 @@ const OUTPUT_GROWTH = {}
  * en la misma foto diciendo cosas distintas: el botón cobraba 2.304 por el nivel 3 y la tabla
  * pedía 1.620. Justo la mentira que la tabla existe para no contar.
  */
-function nextLevelOf(key, level, rate, capacity, upkeep) {
+function nextLevelOf(key, level, upkeep) {
   // Índice 0 = nivel 1, así que la fila `level` es la del nivel siguiente.
   const row = LADDERS[key]?.[level]
   if (!row || level < 1) return { next: null, cost: null }
@@ -463,7 +452,6 @@ function nextLevelOf(key, level, rate, capacity, upkeep) {
     next: {
       level: row.level,
       rate: row.rate,
-      capacity: String(Number(capacity) * factor),
       upkeep: Object.fromEntries(
         Object.entries(upkeep ?? {}).map(([k, v]) => [k, String(Number(v) * factor)])),
     },
@@ -471,7 +459,7 @@ function nextLevelOf(key, level, rate, capacity, upkeep) {
   }
 }
 
-/** El caudal y el silo que le tocan a este nivel, de la misma tabla. */
+/** El caudal que le toca a este nivel, de la misma tabla. */
 function rateOf(key, level, fallback) {
   return LADDERS[key]?.[level - 1]?.rate ?? fallback
 }
@@ -487,11 +475,8 @@ CITY.forEach(([x, y, key, level, stopped]) => {
     resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy'
       : key === 'banco' ? 'money' : null),
     level,
-    pending: key !== 'banco' ? '0'
-      : FULL_BANKS.includes(`${x},${y}`) ? String(600 * 1.75 ** (level - 1)) : '512',
     // Del nivel que tiene, no del 1: con la tabla debajo, un banco de nivel 2 que dijera el caudal
     // del 1 se contradice consigo mismo dentro de la misma tarjeta.
-    capacity: key === 'banco' ? String(600 * 1.75 ** (level - 1)) : '0',
     rate: rateOf(key, level, key === 'banco' ? '0.2' : '0.0139'),
     upkeep: FACTORY_OF[key] ? { energy: '0.0083' }
       : key === 'banco' ? { energy: '0.0111' }
@@ -515,7 +500,7 @@ CITY.forEach(([x, y, key, level, stopped]) => {
   })
   // Y el trato del nivel siguiente, para que el panel pueda enseñarlo.
   const parcel = parcels.get(`${x},${y}`)
-  const step = nextLevelOf(key, level, parcel.rate, parcel.capacity, parcel.upkeep)
+  const step = nextLevelOf(key, level, parcel.upkeep)
   parcel.next_level = step.next
   parcel.next_upgrade_cost = step.cost
 })
@@ -560,12 +545,12 @@ if (obras) {
 if (obras) {
   parcels.set('2,1', {
     x: 2, y: 1, owner: ME, blueprint: 'banco', blueprint_name: 'Banco', familia: 'dinero',
-    blueprint_kind: 'producer', resource: 'money', level: 0, pending: '0', capacity: '0',
+    blueprint_kind: 'producer', resource: 'money', level: 0,
     rate: '0.2', building: { to: 1, left: 1800, total: 3600, rush: '900' }, _syncedAt: now,
   })
   parcels.set('2,2', {
     x: 2, y: 2, owner: ME, blueprint: 'vigia', blueprint_name: 'Torre de vigía', familia: 'obra',
-    blueprint_kind: 'support', resource: null, level: 0, pending: '0', capacity: '0',
+    blueprint_kind: 'support', resource: null, level: 0,
     rate: '0', building: { to: 1, left: 13000, total: 14400, rush: '4200' }, _syncedAt: now,
   })
 }
@@ -640,12 +625,6 @@ if (params.get('ahora') === 'libre') NOW.proximo = null
 if (params.get('ahora') === 'ocupadas') {
   NOW.opciones = NOW.opciones.filter((option) => option.tipo !== 'conquistar')
 }
-// Con bancos llenos, «Cobrar» detrás de conquistar y reconocer, como lo manda el servidor.
-if (FULL_BANKS.length > 0) {
-  const at = NOW.opciones.filter((option) => ['conquistar', 'reconocer'].includes(option.tipo)).length
-  NOW.opciones.splice(at, 0, { tipo: 'cobrar', cuantas: FULL_BANKS.length, reservas: [] })
-}
-
 // El sector (▦) sin servidor: la colonia del arnés, como la manda `views.get_overview`.
 api.interceptors.request.use((request) => {
   if (request.url !== '/marsform/overview/') return request
@@ -768,7 +747,7 @@ const PLAYER = {
   consumption: { energy: '96.0', parts: '35.0', ...(!INICIO && { coolant: '10.0' }) },
   // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
   headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
-  stipend: params.has('bancos') && params.get('bancos') !== 'uno' ? '200' : '42', buildings: CITY.length,
+  buildings: CITY.length,
   fronts: 3,
   /*
    * Una obra abierta en (2,1): suelo libre pegado a la ciudad y lejos de las torres, que es donde
@@ -967,32 +946,32 @@ if (FRENTES) {
 // están retirados (`support.RETIRED`), ni las fábricas de un tramo que esta colonia
 // todavía no ha desenterrado. El menú contesta «¿qué puedo levantar ahora?» y nada más.
 const BLUEPRINTS = [
-  { key: 'solar', name: 'Placa solar', familia: 'energia', kind: 'producer', produces: 'energy', description: 'Da luz sin consumir nada', build_cost: { money: '120' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
-  { key: 'piezas', name: 'Fábrica de piezas', familia: 'maquinas', kind: 'producer', produces: 'parts', description: 'Piezas para máquinas y talleres', build_cost: { money: '200' }, upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 45 },
-  { key: 'banco', name: 'Banco', familia: 'dinero', kind: 'producer', produces: 'money', description: 'Da monedas', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '600', rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
+  { key: 'solar', name: 'Placa solar', familia: 'energia', kind: 'producer', produces: 'energy', description: 'Da luz sin consumir nada', build_cost: { money: '120' }, upkeep_lvl1: {}, rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
+  { key: 'piezas', name: 'Fábrica de piezas', familia: 'maquinas', kind: 'producer', produces: 'parts', description: 'Piezas para máquinas y talleres', build_cost: { money: '200' }, upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 45 },
+  { key: 'banco', name: 'Banco', familia: 'dinero', kind: 'producer', produces: 'money', description: 'Da monedas', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
   // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
-  { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
-  { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
-  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
-  { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '2.100 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'condensador', name: 'Condensador', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube el agua', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: 'Para 6 colonos', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Sube el oxígeno', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, rate_lvl1: '0', max_level: 1, build_seconds: 150 },
+  { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, rate_lvl1: '0', max_level: 1, build_seconds: 240 },
+  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
+  { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '2.100 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'condensador', name: 'Condensador', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube el agua', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: 'Para 6 colonos', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Sube el oxígeno', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
 // `?avanzada`: todo lo que el servidor puede llegar a ofrecer, el caso más largo del catálogo.
 if (params.has('avanzada')) BLUEPRINTS.push(
-  { key: 'refrigerante', name: 'Planta de refrigerante', familia: 'maquinas', produces: 'coolant', description: 'Frío para la Nevera', build_cost: { money: '350' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 60 },
-  { key: 'explosivos', name: 'Fábrica de explosivos', familia: 'maquinas', produces: 'blast', description: 'Cargas para la Oruga', build_cost: { money: '500' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 75 },
-  { key: 'opticas', name: 'Taller óptico', familia: 'maquinas', produces: 'optics', description: 'Lentes para el Zumbador', build_cost: { money: '650' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 90 },
-  { key: 'hidraulica', name: 'Planta hidráulica', familia: 'maquinas', produces: 'fluid', description: 'Aceite para el Rodillo', build_cost: { money: '800' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 105 },
-  { key: 'remaches', name: 'Forja de remaches', familia: 'maquinas', produces: 'rivets', description: 'Remaches para la Remachadora', build_cost: { money: '950' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, capacity_lvl1: '0', rate_lvl1: '0.0111', max_level: 10, build_seconds: 120 },
-  { key: 'huerto_exterior', name: 'Huerto al aire libre', familia: 'poblacion', kind: 'support', produces: null, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'aire_respirable', description: '4 hortelanos dan 8 raciones', build_cost: { money: '1500' }, build_seconds: 180 },
-  { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
+  { key: 'refrigerante', name: 'Planta de refrigerante', familia: 'maquinas', produces: 'coolant', description: 'Frío para la Nevera', build_cost: { money: '350' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 60 },
+  { key: 'explosivos', name: 'Fábrica de explosivos', familia: 'maquinas', produces: 'blast', description: 'Cargas para la Oruga', build_cost: { money: '500' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 75 },
+  { key: 'opticas', name: 'Taller óptico', familia: 'maquinas', produces: 'optics', description: 'Lentes para el Zumbador', build_cost: { money: '650' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 90 },
+  { key: 'hidraulica', name: 'Planta hidráulica', familia: 'maquinas', produces: 'fluid', description: 'Aceite para el Rodillo', build_cost: { money: '800' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 105 },
+  { key: 'remaches', name: 'Forja de remaches', familia: 'maquinas', produces: 'rivets', description: 'Remaches para la Remachadora', build_cost: { money: '950' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 120 },
+  { key: 'huerto_exterior', name: 'Huerto al aire libre', familia: 'poblacion', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'aire_respirable', description: '4 hortelanos dan 8 raciones', build_cost: { money: '1500' }, build_seconds: 180 },
+  { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
 )
 
 // `?falta`: un precio que no se puede pagar por una reserva. Ver `reserveFix`. De minerales no hay
@@ -1063,7 +1042,7 @@ const SOLDIER_TYPES = Object.entries(ROLES).map(([key, role]) => ({
  * La colonia mínima de un tramo del tour: parcelas y jugador.
  *
  * A mano y no derivada de `CITY`, porque lo que hay que poder montar es un estado **concreto** — la
- * cadena a medias, el banco sin cobrar, el taller sin subir — y eso son cuatro parcelas contadas.
+ * cadena a medias, el taller sin subir — y eso son cuatro parcelas contadas.
  */
 function colonyFor(tour) {
   const chain = ['solar', 'banco', 'piezas']
@@ -1071,7 +1050,7 @@ function colonyFor(tour) {
   const cells = new Map()
   const put = (x, y, extra) => cells.set(`${x},${y}`, {
     x, y, owner: ME, level: 1, blueprint: null, blueprint_kind: 'producer',
-    pending: '0', capacity: '0', rate: '0', upkeep: {}, running: true,
+    rate: '0', upkeep: {}, running: true,
     _syncedAt: now, ...extra, familia: FAMILY_OF[extra.blueprint],
   })
   // El taller de aterrizaje, con su autómata y su precio de subida.
@@ -1087,8 +1066,6 @@ function colonyFor(tour) {
     put(index - 1, 2, {
       blueprint: keyOf, blueprint_name: NAMES[keyOf] ?? keyOf,
       resource: keyOf === 'banco' ? 'money' : null,
-      pending: keyOf === 'banco' ? '600' : '0',
-      capacity: keyOf === 'banco' ? '600' : '0',
       rate: keyOf === 'banco' ? '0.2' : '0.0139',
     })
   })
@@ -1196,10 +1173,6 @@ function Harness() {
       cancelable: true,
     }))
   }, [])
-  const [texts, setTexts] = React.useState([])
-  // El «+total» de «Cobrar», como en `GamePage`; aquí no se quita, para que la captura lo pille.
-  const [harvested, setHarvested] = React.useState(null)
-
   // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
   // sprites y las letras cargados, la propuesta montada si se pide, y dos fotogramas de margen.
   React.useEffect(() => {
@@ -1210,14 +1183,6 @@ function Harness() {
       }))
     })
   }, [late])
-
-  const spawn = (x, y) => {
-    const id = Math.random()
-    setTexts((prev) => [...prev, {
-      id, x, y, text: '+340', color: '#7FC96B', createdAt: Date.now(),
-    }])
-    setTimeout(() => setTexts((prev) => prev.filter((t) => t.id !== id)), 1400)
-  }
 
   const key = selected ? `${selected.x},${selected.y}` : null
   const parcel = key ? parcels.get(key) : null
@@ -1233,12 +1198,11 @@ function Harness() {
   /*
    * `?tour=<caso>` monta la partida mínima de un tramo del tour y deja que el paso lo elija la
    * función de verdad. Los casos son los que no se pueden ver con `?tutorial=N`, porque no dependen
-   * de la obra sino de **lo construido**: construir, volver a conquistar, cobrar, subir y salir.
+   * de la obra sino de **lo construido**: construir, volver a conquistar, subir y salir.
    *
    *   ?tour=build    una celda vacía y nada en pie   → «levanta una placa solar»
    *   ?tour=take     la placa en pie y sin sitio     → «conquista otra celda»
-   *   ?tour=collect  la cadena entera y sin monedas  → «cobra el banco»
-   *   ?tour=upgrade  la cadena y dinero              → «sube el taller»
+     *   ?tour=upgrade  la cadena y dinero              → «sube el taller»
    *   ?tour=pobre    la cadena y sin dinero           → «falta caja», el suelo del paso
    *   ?tour=last     el taller subido                → «niebla»; con `&leido=2.4`, «Marte», y
    *                                                    con `&leido=2.7`, «explora»
@@ -1306,7 +1270,6 @@ function Harness() {
   }
 
   const goNow = (option) => {
-    if (option.tipo === 'cobrar') setHarvested({ id: 1, amount: 14000 })
     if (option.x != null) setSelected({ x: option.x, y: option.y })
     if (option.tipo === 'construir') setDockOpen(true)
   }
@@ -1324,7 +1287,6 @@ function Harness() {
         selected={selected}
         onSelect={(x, y) => {
           setSelected({ x, y })
-          spawn(x, y)
           const action = cellAction(parcels.get(`${x},${y}`), {
             username: ME, origin: CONFIG.origin, x, y,
           })
@@ -1372,7 +1334,6 @@ function Harness() {
           })
           setSelected({ ...to })
         }}
-        floatingTexts={texts}
         origin={CONFIG.origin}
         onWorld={() => setSectorOpen(true)}
         heat={heat}
@@ -1421,7 +1382,6 @@ function Harness() {
               player={shown}
               spotlight={spot}
               onSpotlight={setSpot}
-              harvested={harvested}
             />
           </NewsContext.Provider>
           {showColumn && (
@@ -1493,8 +1453,6 @@ function Harness() {
               setSelected({ x: garage.x, y: garage.y })
             }}
             onUpgrade={() => {}}
-            onCollect={() => {}}
-            onClaim={() => {}}
             onShowBuildings={() => { setSection(SECTIONS.BUILD); setDockOpen(true) }}
           />
         )}

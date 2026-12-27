@@ -1,16 +1,15 @@
-"""La economía de la colonia: caudal, margen, estipendio, munición, cargas y silos.
+"""La economía de la colonia: caudal, margen, estipendio, munición, cargas y monedas.
 
 **Dos clases de recurso, y solo una se guarda** (ver `models.Resource`). El dinero son existencias:
-se acumula en el silo de un banco y se cobra a mano (con un recolector en pie, pasa solo a la
-cartera: ver `support.harvests`). Los demás son caudal: se producen y se
-consumen a la vez, y lo único que importa es si la producción cubre el consumo.
+lo que producen los bancos y la subvención del Núcleo pasa solo a la cartera, sin tope. Los demás son
+caudal: se producen y se consumen a la vez, y lo único que importa es si la producción cubre el consumo.
 
 ### Qué tienen que tener los objetos
 
 * **La colonia:** `money`, `stipend` y `last_tick_at`.
 * **La parcela:** `x`, `y`, `level`, `stored`, `blueprint_id` y `blueprint`; una batería, además,
   `target_x`, `target_y` y `aimed_at`.
-* **El plano:** `key`, `produces`, `rate_at(nivel)`, `capacity_at(nivel)` y `upkeep_at(nivel)`.
+* **El plano:** `key`, `produces`, `rate_at(nivel)` y `upkeep_at(nivel)`.
 
 Las parcelas que se pasan son las **terminadas**: una obra no produce ni consume, y lo que vaya a
 consumir llega aparte, en `pending`.
@@ -196,40 +195,19 @@ def segundos_de_fuego(parcel, now, elapsed):
     return max(ZERO, min(lleva, lleno) - max(ZERO, lleva - elapsed))
 
 
-def silo_capacity(parcel, parcels=()):
-    """Lo que le cabe en el silo, contando el almacén que tenga al lado.
-
-    Solo los bancos tienen silo: en todo lo demás `base_capacity` es cero y esto devuelve cero sin
-    necesidad de saber de qué edificio se trata.
-    """
-    if parcel.blueprint_id is None or parcel.level < 1:
-        return ZERO
-    return parcel.blueprint.capacity_at(parcel.level) * support.capacity_factor(parcel, parcels)
-
-
-def banco_lleno(parcel, parcels=()):
-    """Si es un banco terminado y ya no le cabe más. `stored` se guarda truncado a céntimos."""
-    if parcel.blueprint_id is None or parcel.level < 1 or parcel.blueprint.produces != MONEY:
-        return False
-    return parcel.stored >= silo_capacity(parcel, parcels).quantize(CENTS, rounding=ROUND_DOWN)
-
-
 def elapsed_seconds(colony, now):
     """Segundos desde el último tick, o cero si todavía no toca contarlos."""
     elapsed = Decimal(str(max(0.0, (now - colony.last_tick_at).total_seconds())))
     return elapsed if elapsed >= MIN_TICK_SECONDS else ZERO
 
 
-def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset(),
-            trabajado=None, nucleo_solo=None):
-    """Poner la colonia al día: los bancos llenan su silo y la subvención acumula.
+def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado=None):
+    """Poner la colonia al día: los bancos y la subvención pasan a `colony.money`, sin tope.
 
-    Con un recolector entre las `parcels` no hay silo: lo que hubiera guardado y lo producido van a
-    `colony.money`, sin tope. `nucleo_solo` dice si la subvención hace lo mismo; sin él, lo deciden
-    estas parcelas (quien tenga varios planetas lo mira en todos, que la subvención es de la
-    partida).
+    Lo que quedara guardado en `colony.stipend` o en el `stored` de un banco, de cuando se cobraba a
+    mano, pasa también en la primera puesta al día.
 
-    El consumo y la producción de caudal se cancelan en el momento, así que no hay nada que cobrar:
+    El consumo y la producción de caudal se cancelan en el momento, así que no hay nada que guardar:
     lo único que se acumula es dinero (y las cargas de un silo de demolición).
 
     `trabajado` son los segundos que cada parcela, `(x, y)`, ha tenido energía (ver
@@ -246,18 +224,8 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
         return [], []
     colony.last_tick_at = now
 
-    cobra_solo = support.harvests(parcels)
-    if nucleo_solo is None:
-        nucleo_solo = cobra_solo
-    if nucleo_solo:
-        colony.money += (colony.stipend + stipend_rate * elapsed).quantize(
-            CENTS, rounding=ROUND_DOWN)
-        colony.stipend = ZERO
-    else:
-        colony.stipend = min(
-            stipend_cap,
-            colony.stipend + stipend_rate * elapsed,
-        ).quantize(CENTS, rounding=ROUND_DOWN)
+    colony.money += (colony.stipend + stipend_rate * elapsed).quantize(CENTS, rounding=ROUND_DOWN)
+    colony.stipend = ZERO
 
     touched = []
     silenced = []
@@ -265,10 +233,10 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
 
     # ── las cargas de demolición ──────────────────────────────────────
     #
-    # El silo fabrica una cada `MAGAZINE_HOURS` y guarda unas pocas. Se acumula en `stored`,
-    # igual que las monedas de un banco, porque es lo mismo: una tasa que llena un depósito con
-    # tope. Es el único sitio del juego donde algo que no es dinero se guarda, y se puede
-    # porque una carga no es un recurso — es un objeto, y se gasta de uno en uno.
+    # El silo fabrica una cada `MAGAZINE_HOURS` y guarda unas pocas. Se acumula en `stored`: una
+    # tasa que llena un depósito con tope. Es el único sitio del juego donde algo se guarda en una
+    # parcela, y se puede porque una carga no es un recurso — es un objeto, y se gasta de uno en
+    # uno.
     for parcel in parcels:
         if parcel.blueprint.key != support.MAGAZINE:
             continue
@@ -284,14 +252,9 @@ def advance(colony, parcels, now, *, stipend_rate, stipend_cap, verdes=frozenset
         made = (parcel.blueprint.rate_at(parcel.level)
                 * trabajado.get((parcel.x, parcel.y), elapsed)
                 * terraformacion.rendimiento(parcel, verdes))
-        if cobra_solo:
-            colony.money += (parcel.stored + made).quantize(CENTS, rounding=ROUND_DOWN)
-            filled = ZERO
-        else:
-            filled = min(silo_capacity(parcel, parcels), parcel.stored + made).quantize(
-                CENTS, rounding=ROUND_DOWN)
-        if filled != parcel.stored:
-            parcel.stored = filled
+        colony.money += (parcel.stored + made).quantize(CENTS, rounding=ROUND_DOWN)
+        if parcel.stored:
+            parcel.stored = ZERO
             touched.append(parcel)
 
     # ── la munición de las baterías ───────────────────────────────────

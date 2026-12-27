@@ -45,13 +45,13 @@ def serialize_rates(rates):
 def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=None):
     """Una parcela, como la ve el mapa.
 
-    El detalle económico — silo, capacidad, tasa — solo viaja si la parcela es tuya. Antes eso era
+    El detalle económico — tasa, consumo, ascenso — solo viaja si la parcela es tuya. Antes eso era
     porque los demás jugadores no necesitaban esos números para ver el mapa; ahora, con el
-    multijugador fuera, lo que distingue es **tuya o libre**: una celda libre no tiene silo del que
-    hablar.
+    multijugador fuera, lo que distingue es **tuya o libre**: una celda libre no tiene nada de eso que
+    contar.
 
     `colony` son las parcelas activas de quien pregunta, y hacen falta por dos cosas que dependen
-    de lo que la colonia tenga puesto: **la capacidad de un silo** — un almacén pegado la dobla — y
+    de lo que la colonia tenga puesto: **el consumo** — una depuradora pegada lo baja — y
     **la defensa de una celda libre**, que baja si una batería la está bombardeando. Se pasan en vez
     de consultarse aquí porque esta función se llama una vez por celda del mapa, y una consulta por
     celda son cientos por petición. `verdes` (`Player.verdes`) se pasa por lo mismo.
@@ -177,14 +177,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
             blueprint.produces or blueprint.extrae_por_hora or blueprint.aporte_planeta)
 
         data.update({
-            # `pending` y `capacity` solo significan algo en un banco: es lo único que se acumula.
-            # En los demás son cero y viajan igual, para que el panel no tenga que cambiar de
-            # forma según lo que haya en la parcela.
-            'pending': str(parcel.stored),
-            # Con un recolector en pie, el banco no guarda nada: ni silo que enseñar ni que cobrar.
-            'cobra_solo': (blueprint.produces == Resource.MONEY
-                           and support.harvests(colony or ())),
-            'capacity': str(parcel.silo_capacity(colony or ())),
             'rate': str(blueprint.rate_at(parcel.level) * rinde),
             'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level)),
             'next_upgrade_cost': (
@@ -198,7 +190,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
                 {
                     'level': parcel.level + 1,
                     'rate': str(blueprint.rate_at(parcel.level + 1) * rinde),
-                    'capacity': str(blueprint.capacity_at(parcel.level + 1)),
                     'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level + 1)),
                 }
                 if parcel.level < blueprint.max_level else None
@@ -250,7 +241,6 @@ def blueprint_levels(blueprint):
             # Redondeadas al paso de las tasas: `rate_at` en el nivel 10 devuelve un decimal de
             # veintisiete cifras —es una potencia— y ni la pantalla ni el JSON necesitan ninguna.
             'rate': str(blueprint.rate_at(level).quantize(RATE, ROUND_DOWN)),
-            'capacity': str(blueprint.capacity_at(level).quantize(CENTS, ROUND_DOWN)),
             'upkeep': serialize_amounts(blueprint.upkeep_at(level)),
         }
         # En un taller lo que el nivel compra es **el autómata**, no un caudal: la columna de la
@@ -287,7 +277,6 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
         'produces': blueprint.produces,
         'build_cost': serialize_amounts(blueprint.cost_at(0)),
         'upkeep_lvl1': serialize_amounts(blueprint.upkeep_at(1)),
-        'capacity_lvl1': str(blueprint.capacity_at(1)),
         'rate_lvl1': str(blueprint.rate_at(1)),
         'max_level': blueprint.max_level,
         # **Cuántas casillas de lado ocupa.** La ficha del catálogo lo necesita para dos cosas: para
@@ -671,12 +660,6 @@ def serialize_player(player, parcels=None, soldiers=None):
     owned = player.terreno().count()
     works = player.works()
 
-    # Lo que hay sin recolectar, que ahora solo puede ser dinero: es lo único que se acumula.
-    pending = Decimal('0')
-    for parcel in parcels:
-        if parcel.blueprint.produces == Resource.MONEY:
-            pending += parcel.stored
-
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
     everywhere = _terminadas(player, parcels)
@@ -715,10 +698,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # **Se guardan las monedas y las reservas.** Energía, agua y comida no son existencias:
         # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
-        'stipend': str(player.stipend),
-        # Con un recolector: la subvención no se cobra a mano y el saldo sube solo, a este ritmo por
-        # segundo (ver `Player.ingreso_monedas`).
-        'subvencion_sola': support.harvests(everywhere),
+        # Lo que entra solo en la cartera, por segundo: el saldo sube sin preguntar.
         'ingreso_monedas': str(player.ingreso_monedas(timezone.now(), parcels)),
         # Producción y consumo **por hora**, que es la unidad en la que el jugador piensa: por
         # segundo son décimas que no dicen nada. La resta también viaja hecha, porque es la cifra
@@ -728,8 +708,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         # El margen **de día**, que es con el que se construye: la web decide con él qué se puede
         # levantar. Lo que pasa en este turno está en `production` y `consumption`.
         'headroom': serialize_rates(player.headroom(parcels, de_dia=True)),
-        # Monedas sin recolectar, sumando los silos de los bancos.
-        'pending': str(pending.quantize(Decimal('0.01'))),
         # **Las cuadrillas.** Cuántas obras puede llevar a la vez y cuántas lleva. Es una cifra de
         # estado de la partida, del orden de las monedas: decide lo que se puede empezar ahora.
         'crews': support.crews(parcels, player.colonos),
@@ -785,7 +763,6 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         reconocidas=player.reconocidas() if player.con_niebla else None,
         explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
         llenas=[one['name'] for one in reserves if one['llena']],
-        subvencion_llena=player.stipend >= settings.GAME_STIPEND_CAP,
     )
 
     def defence(x, y):

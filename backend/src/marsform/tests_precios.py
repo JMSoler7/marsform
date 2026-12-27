@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
@@ -74,6 +74,8 @@ class PreciosDelCatalogoTests(SimpleTestCase):
             {economia.MONEY, 'metales'})
 
 
+# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
+@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class CobroDeReservasTests(TestCase):
 
     def setUp(self):
@@ -88,7 +90,9 @@ class CobroDeReservasTests(TestCase):
             (x, y) for x in range(-6, 7) for y in range(-6, 7)
             if terrain.cell_ring(x, y) >= 1 and (x, y) not in ocupadas]
         # Luz de sobra, para que solo falte lo que se prueba. Y la cadena del tutorial en pie: sin
-        # ella las obras terminan al momento y no habría nada que cancelar.
+        # ella las obras terminan al momento y no habría nada que cancelar. El banco no da nada, que
+        # sus monedas entran solas y aquí se compara al céntimo.
+        BuildingBlueprint.objects.filter(key='banco').update(base_rate=0)
         for celda, key in zip(libres, ('solar', 'banco', 'piezas')):
             self.parcela(celda, key, 5 if key == 'solar' else 1)
         self.vacia = self.parcela(libres[3])

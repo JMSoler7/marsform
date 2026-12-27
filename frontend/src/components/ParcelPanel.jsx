@@ -13,7 +13,7 @@ import ReserveFix from './ReserveFix'
 import ScoutPanel from './ScoutPanel'
 import { inFog, knownCells } from '../game/scouting'
 import { FAMILIES } from '../game/families'
-import { liveStipend, liveMoney, livePending } from '../game/economy'
+import { liveMoney } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
 } from '../game/resources'
@@ -31,7 +31,7 @@ export default function ParcelPanel({
   // Las escaleras de niveles, por la tabla del edificio elegido. Van aparte del catálogo
   // porque el catálogo esconde los talleres. Ver `LevelTable` y `views.list_ladders`.
   ladders,
-  onUpgrade, onCollect, onClaim, onShowBuildings, onCancel, onRush,
+  onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
   aiming, onAimStart, onCease,
   onOpenWork, onAssign, onCrew, onAbandonWork,
@@ -67,9 +67,7 @@ export default function ParcelPanel({
 
   if (origin && selected.x === origin.x && selected.y === origin.y) {
     return (
-      <OriginPanel
-        origin={origin} config={config} player={player} busy={busy} onClaim={onClaim}
-      />
+      <OriginPanel origin={origin} config={config} />
     )
   }
 
@@ -160,7 +158,7 @@ export default function ParcelPanel({
         <BuildingPanel
           key={`${parcel.x},${parcel.y}`}
           parcel={parcel} player={player} balances={balances} config={config}
-          busy={busy} onCollect={onCollect} onUpgrade={onUpgrade}
+          busy={busy} onUpgrade={onUpgrade}
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
           onShowSources={onShowSources}
@@ -301,21 +299,16 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 }
 
 function BuildingPanel({
-  parcel, player, colony, market, balances, busy, onCollect, onUpgrade, config,
+  parcel, player, colony, market, balances, busy, onUpgrade, config,
   onAttach, ladder, onSendExpedition, onShowSources, blueprints,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
-  // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
+  // máquina, y el nivel del taller es su serie.
   const isPost = parcel.blueprint_kind === 'soldier'
   const soldier = parcel.soldier ?? null
   const output = isPost
     ? { color: '#E0684C', label: 'Autómata' }
     : resourceMeta(parcel.resource)
-  const pending = livePending(parcel)
-  const capacity = Number(parcel.capacity)
-  // Solo un banco acumula. Los demás producen un caudal que se consume en el momento, así que su
-  // panel no tiene silo que enseñar ni nada que recolectar.
-  const banks = !isPost && capacity > 0 && !parcel.cobra_solo
   // Si la celda es verde, y cuánto más rinde en ella lo que se produce. Las dos cosas del servidor.
   const green = player?.etapas?.[cellKey(parcel.x, parcel.y)] === GREEN_STAGE
   const bonus = Number(player?.planeta?.rendimiento_en_verde ?? 1) - 1
@@ -440,12 +433,6 @@ function BuildingPanel({
 
       {!isPost && (
         <>
-          {banks && (
-            <Stat icon="harvest" label="En el silo" color={output.color}>
-              {formatAmount(pending)} / {formatAmount(capacity)}
-              {next && <span className="stat-next">→ {formatAmount(next.capacity)}</span>}
-            </Stat>
-          )}
           {parcel.resource && (
             <Stat label="Produce" color={output.color}>
               +{formatAmount(perHour(parcel.rate))}/h
@@ -465,13 +452,6 @@ function BuildingPanel({
             </span>
           )}
         </Stat>
-      )}
-
-      {banks && pending >= 1 && (
-        <button type="button" className="btn btn-block btn-go" disabled={busy} onClick={onCollect}>
-          <Glyph name="harvest" size={13} />
-          Cobrar +{formatAmount(pending)}
-        </button>
       )}
 
       {/* Solo lo que falta para sostener el nivel siguiente, y cuánto por hora. */}
@@ -759,10 +739,8 @@ function SoldierStats({ soldier, next, config }) {
   )
 }
 
-function OriginPanel({ origin, config, player, busy, onClaim }) {
+function OriginPanel({ origin, config }) {
   const market = config?.market
-  const stipend = liveStipend(player, market)
-  const cap = Number(market?.stipend_cap ?? 0)
   const money = resourceMeta('money')
   const [open, setOpen] = useState(false)
 
@@ -782,36 +760,13 @@ function OriginPanel({ origin, config, player, busy, onClaim }) {
       {open && (
         <p className="note">
           Nadie puede conquistarlo. Da {formatAmount(perHour(market?.stipend_rate))} monedas a la
-          hora{player?.subvencion_sola ? '' : `, hasta ${formatAmount(cap)}`}.
+          hora.
         </p>
       )}
 
-      {player?.subvencion_sola ? (
-        <Stat icon="stipend" label="Subvención" color={money.color}>
-          +{formatAmount(perHour(market?.stipend_rate))}/h
-        </Stat>
-      ) : (
-      <div className="card" style={{ marginTop: 10 }}>
-        <div className="track">
-          <div
-            className="track-fill"
-            style={{ background: money.color, width: `${cap > 0 ? Math.min(100, (stipend / cap) * 100) : 0}%` }}
-          />
-        </div>
-        <Stat icon="stipend" label="Subvención" color={money.color}>
-          {formatAmount(stipend)} / {formatAmount(cap)}
-        </Stat>
-        <button
-          type="button"
-          className={`btn btn-block pop-principal${stipend >= 1 ? ' btn-go' : ''}`}
-          disabled={busy || stipend < 1}
-          onClick={onClaim}
-        >
-          <Glyph name="coin" size={13} />
-          Cobrar {stipend >= 1 ? `(+${formatAmount(stipend)})` : ''}
-        </button>
-      </div>
-      )}
+      <Stat icon="stipend" label="Subvención" color={money.color}>
+        +{formatAmount(perHour(market?.stipend_rate))}/h
+      </Stat>
 
       {/*
         Aquí estaba el mercado de comida: vendía existencias a un precio malo, y era la única forma

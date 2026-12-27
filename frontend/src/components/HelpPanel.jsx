@@ -18,7 +18,7 @@ const CHASSIS = [
  * Las cuatro entradas del índice. Cada línea es una regla del juego tal como la aplica el servidor:
  * si cambia la regla, cambia la línea.
  */
-function sections({ fronts, green, stipendCap, probes }) {
+function sections({ fronts, green, probes }) {
   const touch = window.matchMedia('(pointer: coarse)').matches
   return [
     {
@@ -37,8 +37,7 @@ function sections({ fronts, green, stipendCap, probes }) {
       id: 'construir', glyph: 'build', title: 'Construir',
       lines: [
         'La luz y los componentes no se guardan. Si no sobran, no se construye.',
-        'El banco guarda monedas: púlsalo para cobrar.',
-        `El Núcleo da una subvención de hasta ${stipendCap} monedas: púlsalo también.`,
+        'Las monedas de los bancos y del Núcleo entran solas.',
         'Cada taller gasta su componente y los de los talleres anteriores.',
         'La perforadora, sobre un yacimiento, saca reservas. Cada nave de acopio guarda 2.100 t más.',
         'Subir de nivel cuesta monedas; desde el nivel 6, también reservas.',
@@ -82,7 +81,6 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
     fronts: Number(config?.conquest?.fronts ?? 8),
     green: (Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
       .toLocaleString('es-ES', { style: 'percent' }),
-    stipendCap: Number(config?.market?.stipend_cap ?? 200),
   })
   const section = list.find((one) => one.id === open)
 

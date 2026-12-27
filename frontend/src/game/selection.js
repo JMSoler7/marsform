@@ -1,8 +1,8 @@
 /**
  * Qué pasa al pulsar una celda.
  *
- * Vive aquí y no dentro de `GamePage` porque son tres decisiones acopladas - qué pestaña
- * mostrar, si hay que abrir la consola y si se recolecta sola - y tenerlas en un sitio es lo
+ * Vive aquí y no dentro de `GamePage` porque son decisiones acopladas - qué pestaña
+ * mostrar y si hay que abrir la consola - y tenerlas en un sitio es lo
  * que permite razonarlas juntas: la consola se abre exactamente cuando la celda pone un botón
  * en pantalla, y no cada vez que el jugador toca el mapa.
  */
@@ -12,7 +12,7 @@ export const CELL = {
   FREE: 'free',
   /** Parcela propia sin construir: el panel trae el catálogo para arrastrar. */
   BUILD: 'build',
-  /** El Núcleo: subvención y mercado. */
+  /** El Núcleo: la subvención. */
   ORIGIN: 'origin',
   /** Un edificio propio, o terreno de otro. Se mira, no se pulsa. */
   MANAGE: 'manage',
@@ -55,42 +55,4 @@ export function opensCatalogue(action) {
  */
 export function opensDetail(action) {
   return !!action && action !== CELL.BUILD
-}
-
-/**
- * Si al pulsarla se recolecta sola.
- *
- * **Solo un banco**, porque es lo único que acumula: los demás edificios producen un caudal que se
- * consume en el momento y no tienen nada dentro que sacar. Se reconoce por tener silo — `capacity`
- * mayor que cero — y no por su clave, para que un productor futuro que acumule funcione sin tocar
- * esto.
- *
- * Y es **la única forma de cobrar** que hay: no hay botón que los cobre todos. De ahí sale la
- * primera decisión de urbanismo del juego — un banco en la esquina del mapa es un viaje de cámara
- * cada vez que se llena, así que tenerlos juntos y cerca del Núcleo vale algo.
- */
-export function collectsOnClick(parcel, action, username) {
-  // La propiedad se comprueba aquí y no solo en la acción: MANAGE cubre también el terreno de
-  // otra colonia, y sin este filtro pulsar la parcela de un vecino intentaría cobrar su silo.
-  return action === CELL.MANAGE
-    && parcel?.owner === username
-    && parcel?.level >= 1
-    && !parcel.cobra_solo
-    && Number(parcel?.capacity ?? 0) > 0
-}
-
-/**
- * Si al pulsarla se cobra **la subvención del Núcleo**.
- *
- * Misma regla que la de arriba —cobrar es pulsar lo que cobra— aplicada al único sitio que
- * acumulaba monedas y no se podía pulsar: el módulo de aterrizaje. Su subvención se cobraba con un
- * botón dentro del panel, así que era la única moneda del mapa que había que ir a buscar a un menú
- * mientras las de los bancos se recogían de la propia ciudad. Y encima es la primera que existe: la
- * subvención corre desde el segundo cero, antes de que haya un banco que enseñe la regla.
- *
- * El botón del panel se queda —es donde se lee la cifra exacta, con su tope— pero deja de ser el
- * único camino.
- */
-export function claimsOnClick(action, waiting) {
-  return action === CELL.ORIGIN && Number(waiting ?? 0) >= 1
 }
