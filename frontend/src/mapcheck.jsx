@@ -58,6 +58,7 @@ import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
 import DebugClock from './components/DebugClock'
 import { setDebugShown, setInstant, useDebugShown } from './game/debug'
+import { NewsContext } from './components/News'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
@@ -1414,12 +1415,15 @@ function Harness() {
       <div className="hud-layer">
         {/* `?foco=parts` deja un recurso encendido: es como se fotografían los aros del mapa. */}
         <div className="hud-left">
-          <ResourceBar
-            player={shown}
-            spotlight={spot}
-            onSpotlight={setSpot}
-            harvested={harvested}
-          />
+          {/* `?version`: hay una versión nueva desplegada. */}
+          <NewsContext.Provider value={{ stale: params.has('version') }}>
+            <ResourceBar
+              player={shown}
+              spotlight={spot}
+              onSpotlight={setSpot}
+              harvested={harvested}
+            />
+          </NewsContext.Provider>
           {showColumn && (
             <SituationColumn
               player={shown}

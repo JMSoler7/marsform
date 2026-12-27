@@ -4,11 +4,12 @@
  *   npm --prefix frontend run pwa
  *
  * Que Chrome la da por instalable, que el manifest y el service worker se sirven, que `/api/` no se
- * cachea, que la sesión se conserva y que un despliegue nuevo se coge con una sola recarga.
+ * cachea, que la sesión se conserva y que un despliegue nuevo no recarga la pestaña que está delante:
+ * sale «Recargar», y al ocultarla se coge con una sola recarga.
  * El `dist` del juego no se toca: se compila en una carpeta temporal.
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,6 +27,7 @@ const api = createServer((req, res) => {
 })
 await new Promise((ok) => api.listen(0, '127.0.0.1', ok))
 
+await mkdir(join(RAIZ, 'capturas'), { recursive: true })
 const temporal = await mkdtemp(join(tmpdir(), 'marsform-pwa-'))
 const salida = join(temporal, 'dist')
 const compilar = (extra = {}) => build({
@@ -101,13 +103,24 @@ try {
   await compilar({ minify: false })
   await page.evaluate(async () => (await navigator.serviceWorker.ready).update())
   await page.waitForSelector('.news-reload', { timeout: 15000 })
-  await page.waitForEvent('load', { timeout: 15000 })
+  await page.waitForTimeout(8000)
+  assert.equal(cargas - antes, 0, 'con la pestaña delante no se recarga sola')
+  await page.locator('.news-reload').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: join(RAIZ, 'capturas', 'version-nueva-real.png') })
+  console.log('✓ con la pestaña delante sale «Recargar» y no se recarga sola')
+  // Se oculta la pestaña: sin ventanas de verdad, se finge lo que diría el navegador.
+  const recarga = page.waitForEvent('load', { timeout: 15000 })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await recarga
   await page.waitForTimeout(8000)
   assert.equal(cargas - antes, 1, 'tenía que recargar una vez, y solo una')
   const nombres = await page.evaluate(() => caches.keys())
   assert.equal(nombres.length, 1, 'quedan cachés viejas')
   assert.notEqual(nombres[0], guardado.nombres[0], 'no ha cambiado de versión')
-  console.log('✓ la versión nueva entra sola, con una recarga')
+  console.log('✓ al ocultar la pestaña, la versión nueva entra con una recarga')
 } finally {
   await contexto?.close()
   await new Promise((ok) => (servidor ? servidor.httpServer.close(ok) : ok()))

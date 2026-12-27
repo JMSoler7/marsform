@@ -4,6 +4,7 @@ import { colonyIdle } from '../game/population'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
+import { ReloadButton } from './News'
 import ResourceIcon from './ResourceIcon'
 
 /**
@@ -202,6 +203,9 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
             </span>
           )}
         </button>
+
+        {/* En la fila y no flotando: así no queda encima de nada. */}
+        <ReloadButton />
 
         {/*
           Aquí estaban el contador de cosecha y el botón de «Recolectar todo». Se han ido, y no por

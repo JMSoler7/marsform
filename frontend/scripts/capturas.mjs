@@ -74,6 +74,8 @@ const PAGINAS = [
   { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },
   // Una nave que trae una cuadrilla nueva.
   { nombre: 'cuadrilla-nueva', url: 'mapcheck.html?still&cuadrilla&dock=closed&sel=no', lista: marcada },
+  // Con una versión nueva desplegada: el botón «Recargar», en la fila de recursos.
+  { nombre: 'version-nueva', url: 'mapcheck.html?still&ahora&version&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
   // El Parque: las máquinas enterradas y los talleres.
