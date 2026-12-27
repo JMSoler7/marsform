@@ -8,9 +8,17 @@ import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import { BriefEntry } from './News'
 
-/** Si el parte trae algo que enseñar: los almacenes llenos y las cuadrillas paradas no cuentan. */
+/**
+ * Si el parte abre la ventana por sí solo. Las subidas de reservas y de Marte no bastan (salen si
+ * la ventana se abre por otra cosa); los almacenes llenos y las cuadrillas paradas no cuentan.
+ */
 function hasSomethingToTell(report) {
-  return ['obras', 'celdas', 'reservas', 'planeta', 'historia'].some((key) => report[key].length > 0)
+  return ['obras', 'celdas', 'historia'].some((key) => report[key].length > 0)
+}
+
+/** Las subidas que acompañan a la ventana cuando ya se abre por otra cosa. */
+function hasRises(report) {
+  return report.reservas.length > 0 || report.planeta.length > 0
 }
 
 /** Cada cuánto se le dice al servidor que se sigue jugando. */
@@ -46,7 +54,9 @@ export function useColonyReport() {
     api.get('/marsform/parte/')
       .then((res) => {
         const { parte, vueltas } = res.data
-        const shown = parte && hasSomethingToTell(parte) ? parte : null
+        const shown = parte && (hasSomethingToTell(parte) || (vueltas.length > 0 && hasRises(parte)))
+          ? parte
+          : null
         setReport(shown)
         setScouts(vueltas)
         holding.current = !!shown || vueltas.length > 0
