@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Bug: la barra de obra del mapa vuelve a enseñar el tiempo que falta",
+    "texto": "Las obras del mapa vuelven a enseñar cuánto tiempo les falta, el mismo que ves en «Ahora» y en la ficha.",
+    "pr": 432,
+    "issue": 427
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Un hito intermedio de Marte hacia las 5 horas",
     "texto": "El monitor ha caducado, pero la medida ya había terminado y sus cifras están en el resumen de arriba. No queda nada pendiente.",
     "pr": 431,
