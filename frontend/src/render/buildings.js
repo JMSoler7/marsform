@@ -666,6 +666,9 @@ function fullCoin(ctx, cx, cy, tile) {
   ctx.restore()
 }
 
+/** Con estos silos llenos o más, ninguno lleva moneda. Ver `drawTags`. */
+const TOO_MANY_COINS = 4
+
 /**
  * La señal del recolector: **esto se pulsa**.
  *
@@ -851,7 +854,7 @@ export function drawTags(ctx, options) {
   const {
     x, y, tile, coins = null, full = false, harvest = null,
     works = false, done = 0, seconds = null, blocked = false,
-    kind, familia, span = 1,
+    kind, familia, span = 1, fullSilos = 0,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
@@ -868,8 +871,10 @@ export function drawTags(ctx, options) {
   const cy = y * tile + tile * 0.16
   // El recolector enseña siempre **el total de la colonia**, que es lo que se cobra al pulsarlo.
   // Un banco o el Núcleo, solo una moneda y solo con el silo lleno: las cifras tapaban el mapa.
+  // Y con muchos silos llenos, ni la moneda: docenas de ellas no dicen de quién son, y «Cobrar»
+  // ya lo dice una vez. `fullSilos` cuenta los de toda la colonia, no solo los que se ven.
   if (harvest != null && harvest >= 1) coinTag(ctx, cx, cy, tile, harvest)
-  else if (full && coins >= 1) fullCoin(ctx, cx, cy, tile)
+  else if (full && coins >= 1 && fullSilos < TOO_MANY_COINS) fullCoin(ctx, cx, cy, tile)
 }
 
 /**
