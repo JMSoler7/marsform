@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Aviso breve al desenterrar un edificio: la grúa ya no aparece sin decir nada",
+    "texto": "Al desenterrar una grúa, una torre de vigía o el Recolector, ahora sale un aviso con su nombre.",
+    "pr": 414,
+    "issue": 413
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Un solo candado por máquina que falta, no uno en cada celda cerrada",
     "texto": "En el mapa ya no sale un candado en cada celda cerrada: solo uno por cada máquina que te falta, en la celda más cercana al Núcleo.",
     "pr": 411,
