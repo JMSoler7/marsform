@@ -17,9 +17,6 @@ export const RESOURCES = {
   fluid: { key: 'fluid', label: 'Hidráulica', glyph: 'piston', color: '#8fa6c9' },
   rivets: { key: 'rivets', label: 'Remaches', glyph: 'rivet', color: '#d98a4a' },
   money: { key: 'money', label: 'Monedas', glyph: 'coins', color: '#fdcb6e' },
-  // La comida es caudal pero no va en `FLOW_ORDER`: no la produce ningún edificio sino las celdas
-  // verdes, y llega aparte en `player.comida`.
-  comida: { key: 'comida', label: 'Comida', glyph: 'sprout', color: '#8ccf5f' },
   // **Las reservas**, que como el dinero se guardan y se gastan. Cada una con su silueta y su tono
   // —cubo cian, lingotes de cobre, prismas magenta—, los mismos que su yacimiento en el mapa. Nada de
   // grises: el metal plateado se leía como hielo.

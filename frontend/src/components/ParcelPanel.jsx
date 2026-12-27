@@ -358,13 +358,9 @@ function BuildingPanel({
     ? workshopsTouching(parcel, colony).filter((shop) => shop.x !== host?.x || shop.y !== host?.y)
     : []
 
-  const unattended = parcel.blueprint === 'huerto_exterior' && !!player?.poblacion
-    && player.poblacion.huertos_atendidos < player.poblacion.huertos
-
   // Sin notas que abrir no hay «?»: en una placa o un banco sin celda verde no queda ninguna.
   const hasDetail = green
     || parcel.blueprint === 'cochera'
-    || (parcel.blueprint === 'huerto_exterior' && !!player?.poblacion)
     || (isPost && !!soldier)
     || (parcel.blueprint === 'puerto' && !!player?.expedicion
       && !player.expedicion.alcanzado && player.expedicion.segundos == null)
@@ -406,7 +402,6 @@ function BuildingPanel({
           {chassisCount(machine.role, 2)}: {machine.out ?? 0} de {machine.slots} trabajando
         </p>
       )}
-      {unattended && <p className="alarm">Sin gente</p>}
 
       {parcel.blueprint === 'cochera' && elsewhere.length > 0 && onAttach && (
         <p className="note">
@@ -538,13 +533,6 @@ function BuildingPanel({
               {host
                 ? `Es del ${host.name ?? 'taller'} y se muda con él.`
                 : 'Múdala a una casilla pegada a un taller.'}
-            </p>
-          )}
-          {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
-            <p className="note">
-              Cada huerto pide {player.poblacion.colonos_por_huerto} hortelanos y da{' '}
-              {player.poblacion.raciones_por_huerto} raciones. Tienen gente{' '}
-              {player.poblacion.huertos_atendidos} de {player.poblacion.huertos}.
             </p>
           )}
           {isPost && soldier && (

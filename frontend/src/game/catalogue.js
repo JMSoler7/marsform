@@ -20,7 +20,7 @@ export function buildState(blueprint, { wallet, headroom, crewsFree, goals }) {
   // Sale del planeta que llega con cada sincronización, así que se desbloquea solo al cruzarlo.
   const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
   const affordable = canAfford(wallet, blueprint.build_cost)
-  // Energía, agua y comida no se pagan, se sostienen. Se cuenta lo que el edificio aporta además
+  // Los caudales no se pagan, se sostienen. Se cuenta lo que el edificio aporta además
   // de lo que se lleva, igual que hace el servidor: un pozo bebe luz y da agua.
   //
   // Lo que se mira es **antes contra después**, no si el resultado llega a cero, porque el margen

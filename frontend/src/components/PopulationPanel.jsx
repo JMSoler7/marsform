@@ -4,8 +4,8 @@ import Glyph from './Glyph'
 
 /**
  * La gente de la colonia en una línea: cuántas personas hay y las cuadrillas que dan los colonos.
- * Al tocar, las plazas de los módulos (con un botón que llama a `onShowSources`, como en
- * `PlanetPanel`) y, si hay huertos, cuántos tienen gente.
+ * Al tocar, las plazas de los módulos, con un botón que llama a `onShowSources`, como en
+ * `PlanetPanel`.
  *
  * Todo llega del servidor (`serialize_population`) y se pone al día con la sincronización.
  */
@@ -37,12 +37,6 @@ export default function PopulationPanel({ population, onShowSources }) {
             {formatAmount(plazas)}
             <button type="button" onClick={() => onShowSources('vivienda')}>Vivienda{'\u00a0'}›</button>
           </div>
-          {population.huertos > 0 && (
-            <div className="hud-people-row">
-              <Glyph name="harvest" size={14} title="Huertos con gente" />
-              {formatAmount(population.huertos_atendidos)}/{formatAmount(population.huertos)}
-            </div>
-          )}
         </div>
       )}
     </section>

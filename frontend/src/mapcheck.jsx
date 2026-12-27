@@ -687,8 +687,7 @@ const PLAYER = {
         ['primera_escarcha', 'Primera escarcha', { presion: '9' }, 1, [], { duracion_obras: '0.9' }],
         ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_obras: '0.8' }],
         ['primeras_plantas', 'Primeras plantas', { temperatura: '-46', agua: '14' }, 4, ['Puerto'], {}],
-        ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1,
-          ['Huerto al aire libre'], {}],
+        ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1, [], {}],
       ].map(([key, name, minimos, tope_de_etapa, desbloquea, efecto], i) => ({
         key, name, minimos, tope_de_etapa, desbloquea, efecto, colonos: 6, conseguido: i < done,
         ...(key === 'aire_respirable' && { sale_de_la_muralla: true }),
@@ -712,7 +711,6 @@ const PLAYER = {
     colonos: params.has('sincolonos') ? 0 : 6,
     plazas: params.has('sinplazas') ? 0 : 6, plazas_por_modulo: 6,
     precio_modulo: { money: params.has('sinplazas') ? '1200' : '1800' },
-    huertos: 1, huertos_atendidos: 0, colonos_por_huerto: 4, raciones_por_huerto: 8,
     cuadrillas: 0, para_otra_cuadrilla: 9,
   },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
@@ -961,7 +959,6 @@ if (params.has('avanzada')) BLUEPRINTS.push(
   { key: 'opticas', name: 'Taller óptico', familia: 'maquinas', produces: 'optics', description: 'Lentes para el Zumbador', build_cost: { money: '650' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 90 },
   { key: 'hidraulica', name: 'Planta hidráulica', familia: 'maquinas', produces: 'fluid', description: 'Aceite para el Rodillo', build_cost: { money: '800' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 105 },
   { key: 'remaches', name: 'Forja de remaches', familia: 'maquinas', produces: 'rivets', description: 'Remaches para la Remachadora', build_cost: { money: '950' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 120 },
-  { key: 'huerto_exterior', name: 'Huerto al aire libre', familia: 'poblacion', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'aire_respirable', description: '4 hortelanos dan 8 raciones', build_cost: { money: '1500' }, build_seconds: 180 },
   { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
 )
 

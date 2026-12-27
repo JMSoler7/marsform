@@ -1,8 +1,8 @@
 """La población (`docs/diseno.md` §6): las viviendas y los colonos.
 
 La colonia empieza con la tripulación del módulo de aterrizaje, que no ocupa plaza. Al terminarse un
-módulo de vivienda llegan al momento tantos colonos como plazas libres haya. Traen sus raciones: la
-comida no los frena. Nadie muere ni se va: si las plazas bajan, los que están se quedan, y rehacer un
+módulo de vivienda llegan al momento tantos colonos como plazas libres haya: solo cuentan las plazas.
+Nadie muere ni se va: si las plazas bajan, los que están se quedan, y rehacer un
 módulo no trae a nadie hasta que haya más plazas que gente.
 
 Cada umbral del planeta trae además un grupo (`colonos` en `planeta.json`), una sola vez. Vienen con
@@ -14,10 +14,6 @@ mismo planeta (ver `precio_de_modulo`).
 
 Cada `COLONOS_POR_CUADRILLA` colonos llegados forman una cuadrilla de obra más; la tripulación
 inicial no cuenta (ver `support.crews`).
-
-El huerto al aire libre (pide aire respirable) ocupa `COLONOS_POR_HUERTO` colonos llegados por cada
-huerto en pie, sin asignarlos a mano. Los hortelanos siguen contando igual para las plazas y las
-cuadrillas.
 
 Las cifras (provisionales) están en `catalogo/poblacion.json`.
 """
@@ -33,22 +29,13 @@ TRIPULACION_INICIAL = _CIFRAS['tripulacion_inicial']
 PLAZAS_POR_MODULO = _CIFRAS['plazas_por_modulo']
 ENCARECE_POR_MODULO = Decimal(_CIFRAS['encarece_por_modulo'])
 COLONOS_POR_CUADRILLA = _CIFRAS['colonos_por_cuadrilla']
-COLONOS_POR_HUERTO = _CIFRAS['colonos_por_huerto']
-RACIONES_POR_HUERTO = _CIFRAS['raciones_por_huerto']
 
 # La clave del plano del módulo de vivienda en `edificios.json`.
 VIVIENDA = 'vivienda'
-# Y la del huerto al aire libre.
-HUERTO = 'huerto_exterior'
 
 
-def huertos_atendidos(huertos, colonos):
-    """Cuántos de los `huertos` en pie tienen su gente."""
-    return min(huertos, colonos // COLONOS_POR_HUERTO)
-
-
-def altas(parcelas, clave=VIVIENDA):
-    """Desde cuándo cuenta cada edificio de esa `clave` (por defecto, los módulos de vivienda): `None` si ya está en pie, o cuándo acaba su obra.
+def altas(parcelas):
+    """Desde cuándo cuenta cada módulo de vivienda: `None` si ya está en pie, o cuándo acaba su obra.
 
     Las parcelas tienen que venir **antes de cerrar las obras vencidas**, que es cuando todavía se
     sabe a qué hora terminó cada una.
@@ -56,7 +43,7 @@ def altas(parcelas, clave=VIVIENDA):
     return [
         None if p.level >= 1 else p.ready_at
         for p in parcelas
-        if p.blueprint_id is not None and p.blueprint.key == clave
+        if p.blueprint_id is not None and p.blueprint.key == VIVIENDA
         and (p.level >= 1 or p.ready_at is not None)
     ]
 

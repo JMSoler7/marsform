@@ -427,26 +427,6 @@ button:disabled {
   color: var(--paper-dim);
 }
 
-.hud-harvest {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-}
-
-.hud-harvest-figs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.hud-harvest-figs .pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 /* ── la columna de situación: planeta, gente y reservas ───── */
 
 .situation {

@@ -7,7 +7,7 @@
  * ritmo del mantenimiento, con un horizonte de hambruna a partir del cual dejaba de adivinar
  * porque el servidor empezaba a apagar edificios.
  *
- * Ya no hay nada de eso. **Energía, agua y comida son caudal, no existencias**: se producen y se
+ * Ya no hay nada de eso. **La energía y los componentes son caudal, no existencias**: se producen y se
  * consumen a la vez, así que no hay ningún montón que baje y ninguna hambruna que contar. Lo único
  * que se acumula es el dinero, en la cartera, y eso sí sigue subiendo entre sincronizaciones.
  *

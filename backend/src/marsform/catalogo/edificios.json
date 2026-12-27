@@ -723,7 +723,7 @@
     "key": "huerto_exterior",
     "name": "Huerto al aire libre",
     "icon": "🏗️",
-    "description": "4 hortelanos dan 8 raciones",
+    "description": "Bancales sin cubierta",
     "kind": "support",
     "familia": "poblacion",
     "produces": null,
