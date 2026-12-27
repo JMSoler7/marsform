@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "App instalable en Android (PWA), a pantalla completa y en horizontal",
+    "texto": "Ya puedes instalar MarsForm en el móvil desde Chrome («Instalar aplicación») y jugarlo como una app, a pantalla completa y en horizontal.",
+    "pr": 446,
+    "issue": 441
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: limpiar la columna principal: el reloj dentro de «Conquistar» y la colonia oculta mientras no pueda llegar nadie",
     "texto": "El tiempo de la conquista se ve ahora dentro del botón «Conquistar», y los datos de la colonia no aparecen hasta que pueda llegar alguien.",
     "pr": 443,
