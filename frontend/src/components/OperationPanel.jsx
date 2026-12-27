@@ -283,10 +283,8 @@ function Report({
   if (!work) return <p className="note">Cargando el terreno…</p>
   const full = fronts >= cap
   const softened = Number(briefing?.softened ?? 0) > 0
-  // Con botón, el tiempo va escrito en él y la fila «Tardarás» sobra.
-  const openable = !full && briefing?.adjacent !== false && short.length === 0
-  // Cuando lo que impide abrir es un oficio, el aviso ya lo dice y la fila «Tardarás» lo repetiría.
-  const lacking = !full && briefing?.adjacent !== false && short.length > 0
+  // Fuera de la muralla no es un error, es mirar lejos: ni fila «Tardarás» ni caja roja.
+  const far = !full && briefing?.adjacent === false
   // Si quedan plazas libres útiles además de la cuadrilla mínima, al abrir van todas.
   const spare = floor.crew > single.crew
 
@@ -294,11 +292,12 @@ function Report({
     <>
       <div className="card">
         {/*
-          Sin botón que lo diga (brigada repartida o fuera de la muralla), aquí
-          va **lo que tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. Con botón solo
-          queda la marca de que una batería ha ablandado la celda, que es lo que acorta.
+          Con la brigada repartida no hay botón que diga el tiempo, así que aquí va **lo que
+          tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. En los demás casos solo
+          queda la marca de que una batería ha ablandado la celda, que es lo que acorta; lejos y
+          sin nada que falte, la marca va en la línea del candado.
         */}
-        {!openable && !lacking && (
+        {full && (
           <div className="stat">
             <span className="stat-label">Tardarás</span>
             <span
@@ -316,7 +315,7 @@ function Report({
             </span>
           </div>
         )}
-        {(openable || lacking) && softened && (
+        {!full && softened && !(far && floor.seconds != null) && (
           <div className="stat">
             <span className="stat-label">Defensa</span>
             <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
@@ -348,8 +347,18 @@ function Report({
 
       {full ? (
         <p className="alarm">Brigada ocupada</p>
-      ) : briefing?.adjacent === false ? (
-        <p className="alarm">Fuera de la muralla</p>
+      ) : far ? (
+        floor.seconds == null ? (
+          <Lacking roles={floor.missing} onGo={goTo(floor.missing)} soft />
+        ) : (
+          <p className="report-far">
+            <span role="img" aria-label="Fuera de la muralla">
+              <Glyph name="lock" size={12} />
+            </span>
+            {formatLeft(floor.seconds)}
+            {softened && <span>· ablandada</span>}
+          </p>
+        )
       ) : short.length > 0 ? (
         /*
           **Abrir una obra es mandar la cuadrilla**, así que sin una máquina de cada oficio que la

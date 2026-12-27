@@ -36,6 +36,7 @@
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
+ *   ?fuera    la celda elegida queda fuera de la muralla (con `&lejos`, además le faltan máquinas)
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
  * aquí no se copia a propósito: una segunda escalera de «qué deshace Escape» se desincronizaría con
@@ -947,7 +948,8 @@ const BRIEFING = (() => {
   return {
     x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '492',
     guarnicion: { key: 'horda', name: 'Horda' },
-    adjacent: true,
+    // `?fuera` la pone fuera de la muralla.
+    adjacent: !params.has('fuera'),
     // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
     work: {
       // Con la prisa de la apertura puesta, que es lo que enseña el informe: una celda cercana en
