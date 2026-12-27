@@ -2590,18 +2590,20 @@ def collect_parcel(request):
 @transaction.atomic
 def collect_all(request):
     """Recolectar todos los bancos de una vez, más la subvención. **Con un recolector en pie o con
-    algún banco lleno** (el botón «Cobrar» de «Ahora», ver `motor.ahora`).
+    algún silo lleno**, sea un banco o la subvención en su tope (el botón «Cobrar» de «Ahora», ver
+    `motor.ahora`).
 
     Solo los bancos tienen algo que recolectar: es lo único que se acumula. Los demás edificios
     producen un caudal que se consume en el momento, así que no hay nada dentro que sacar.
 
     El recolector deja cobrar de golpe en cualquier momento (ver `support.HARVESTER`); sin él, solo
-    cuando hay un banco que ya no produce.
+    cuando hay un banco que ya no produce o la subvención ha dejado de crecer.
     """
     player = _player_for_update(request.user)
     _, parcels, _ = _tick(player)
 
     if not (support.harvests(parcels)
+            or player.stipend >= settings.GAME_STIPEND_CAP
             or any(economia.banco_lleno(parcel, parcels) for parcel in parcels)):
         return Response({'error': NO_HARVESTER}, status=400)
 

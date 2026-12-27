@@ -777,6 +777,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         reconocidas=player.reconocidas() if player.con_niebla else None,
         explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
         llenas=[one['name'] for one in reserves if one['llena']],
+        subvencion_llena=player.stipend >= settings.GAME_STIPEND_CAP,
     )
 
     def defence(x, y):

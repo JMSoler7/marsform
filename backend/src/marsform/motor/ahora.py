@@ -65,6 +65,8 @@ class Colonia:
     explorando: set = field(default_factory=set)
     # Los nombres de las reservas que están en el techo.
     llenas: list = field(default_factory=list)
+    # Si la subvención del Núcleo está en su tope y ya no crece.
+    subvencion_llena: bool = False
 
     def celdas(self):
         return {(p.x, p.y) for p in self.parcelas}
@@ -80,7 +82,7 @@ class Opcion(NamedTuple):
     y: int = None
     # La `key` del plano del que se habla.
     plano: str = None
-    # Cuántas hay de esta clase: bancos llenos, planos que construir, edificios que subir, celdas o
+    # Cuántas hay de esta clase: silos llenos, planos que construir, edificios que subir, celdas o
     # almacenes.
     cuantas: int = 1
     # Los nombres de las reservas llenas.
@@ -104,8 +106,11 @@ def _sobra(colonia, plano):
 
 
 def cobrar(colonia):
-    """Los bancos llenos, o `None`. No señala celda: se cobran todos a la vez."""
+    """Los silos llenos (bancos y subvención del Núcleo), o `None`. No señala celda: se cobran todos
+    a la vez.
+    """
     llenos = sum(economia.banco_lleno(p, colonia.activas) for p in colonia.activas)
+    llenos += colonia.subvencion_llena
     return Opcion(COBRAR, cuantas=llenos) if llenos else None
 
 
