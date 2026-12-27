@@ -52,7 +52,7 @@ function sections({ fronts, green, stipendCap, probes }) {
         'Cada fase la trabaja solo su máquina. Cuantas más, más rápido.',
         `Hasta ${fronts} obras abiertas a la vez.`,
         'Los talleres están enterrados: conquista su celda.',
-        'Una cochera pegada a un taller le da una plaza más.',
+        'Una cochera pegada a un taller deja sacar una máquina más a la vez.',
         'Algunos bichos obligan a llevar Zumbador, Oruga o Rodillo. La ficha de la celda lo dice.',
         'Si abandonas una obra, lo hecho se pierde en minutos. Las máquinas vuelven enteras.',
       ],

@@ -62,6 +62,8 @@ import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
+import MachineNotice from './components/MachineNotice'
+import { newMachines } from './game/arrivals'
 import { useNarrow } from './hooks/useNarrow'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
@@ -76,6 +78,12 @@ import './index.css'
 const now = Date.now()
 const params = new URLSearchParams(window.location.search)
 const fresh = params.has('fresh')
+/*
+ * ?frentes: un taller del Trípode con su cochera y la brigada repartida entre dos obras, (2,1) y
+ * (0,-1), con una máquina libre. `?frentes=llenas`, sin ninguna libre; `?frentes=abrir`, todas en
+ * casa y ninguna obra, para mirar la ficha antes de abrir.
+ */
+const FRENTES = params.has('frentes')
 const big = params.has('big')
 const parque = params.has('parque')
 const obras = params.has('obras')
@@ -168,7 +176,7 @@ const CONFIG = {
   },
   // El arnés concede las herramientas de depuración: es lo que hace aparecer el interruptor de
   // obra instantánea en la esquina del mapa.
-  debug: { tools: true },
+  debug: { tools: !new URLSearchParams(window.location.search).has('frentes') },
   support: { watchtower_sight: 7 },
   scout: { ring_growth: '1.45', min_seconds: 40, max_seconds: 14400 },
   // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
@@ -226,6 +234,9 @@ const OBRAS = [
   [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
   [0, 6, 'huerto_exterior', 1, false], [1, 6, 'puerto', 1, false],
 ]
+
+// Con `?frentes` hay un solo taller del Trípode y una sola cochera.
+const onlyOne = ([x, y]) => !(FRENTES && ((x === 0 && y === 3) || (x === -1 && y === 2)))
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
 const solo = params.get('solo')
@@ -317,7 +328,7 @@ const CITY = solo ? SOLO : params.has('bancos') ? BANKS : fresh
     [-2, 0, 'perforadora', 1, false],
     [-2, 1, 'vivienda', 1, false],
     [-2, 3, 'calefactor', 1, false],
-  ]
+  ].filter(onlyOne)
 
 const ROLES = {
   raso: 'shooter', cryo: 'freezer', mortero: 'mortar',
@@ -581,6 +592,24 @@ const FOG = (() => {
     vueltas: [],
   }
 })()
+
+// Las máquinas de `?frentes`: 3 Trípodes (2 del taller y 1 de la cochera) y sus obras.
+const FRONTS_MODE = params.get('frentes')
+const FRONT_SLOTS = FRONTS_MODE === 'llenas' ? 2 : 3
+const FRONT_CELLS = FRONTS_MODE === 'abrir' ? [] : [[2, 1], [0, -1]]
+if (FRENTES) {
+  const shop = parcels.get('0,1')
+  shop.soldier = {
+    ...shop.soldier, id: 1, slots: FRONT_SLOTS, out: FRONT_CELLS.length, garage: FRONT_SLOTS - 2,
+  }
+}
+const frontWork = ([x, y], index) => ({
+  id: index + 1, x, y, defence: '20.0', progress: String(index ? 200 : 500), total: '1200', lost: '0',
+  phase: 'limpieza', rate: '2.80', blocked: [], eta: index ? 357 : 250,
+  phases: [{ key: 'limpieza', name: 'Limpieza', role: 'shooter', from: '0', to: '1200', needs: ['shooter'] }],
+  machines: [{ unit: index + 1, soldier: 1, role: 'shooter', level: 2, x: 0, y: 1, yield: '2.80' }],
+  setbacks: [], setback: null, loot: '176', _syncedAt: now,
+})
 
 // `?ahora`: lo que manda `serialize_now`.
 const INICIO = params.get('ahora') === 'inicio'
@@ -912,6 +941,14 @@ const PLAYER = {
   _syncedAt: now,
 }
 
+if (FRENTES) {
+  PLAYER.operations = FRONT_CELLS.map(frontWork)
+  PLAYER.soldiers = [{
+    ...parcels.get('0,1').soldier, x: 0, y: 1,
+    type: { key: 'raso', name: 'Trípode', icon: '', ladder: CHASSIS_LADDERS.raso },
+  }]
+}
+
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los
 // talleres (se encuentran), ni los edificios enterrados —grúa, vigía, recolector—, ni los tres que
 // están retirados (`support.RETIRED`), ni las fábricas de un tramo que esta colonia
@@ -925,13 +962,13 @@ const BLUEPRINTS = [
   { key: 'almacen', name: 'Silo de banco', familia: 'dinero', kind: 'support', produces: null, description: 'Doble silo a bancos pegados', build_cost: { money: '600' }, upkeep_lvl1: { energy: '0.0056' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 90 },
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 240 },
-  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una plaza más al taller', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
+  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 5, build_seconds: 180 },
   { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '800 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'condensador', name: 'Condensador', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube el agua', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: '6 plazas', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: 'Para 6 colonos', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Sube el oxígeno', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
@@ -1477,6 +1514,15 @@ function Harness() {
         <div className="avisos">
           <ThresholdNotice goals={shown.planeta.metas.slice(0, 1)} />
           <div className="aviso-explorador riveted" role="status">Explorado (1, -2) · hielo</div>
+        </div>
+      )}
+      {/* `?llegada`: el aviso de una cochera recién terminada, con la función de verdad. */}
+      {params.has('llegada') && (
+        <div className="avisos">
+          <MachineNotice machines={newMachines(
+            { key: 'a', soldiers: shown.soldiers.map((one) => ({ ...one, slots: one.slots - 1 })) },
+            { key: 'a', soldiers: shown.soldiers },
+          )} />
         </div>
       )}
       <ColonyReport

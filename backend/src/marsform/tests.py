@@ -3238,7 +3238,7 @@ class ManyFrontsTests(ColonyTests):
         self.assertEqual(len(answer['opened']), 2, 'dos plazas, dos obras')
         self.assertEqual(len(answer['refused']), 2)
         # Y el motivo es la cuadrilla, no un error genérico: es lo que el panel enseña.
-        self.assertIn('plaza', answer['refused'][0]['error'])
+        self.assertIn('libre', answer['refused'][0]['error'])
 
     def test_the_order_is_the_players_order(self):
         """Se abren **las primeras** que marcó, no las que el servidor prefiera."""

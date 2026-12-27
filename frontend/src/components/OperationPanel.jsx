@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
+import CrewButtons, { Dots, clockText } from './Fleet'
 import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
@@ -7,7 +8,8 @@ import RoleBadge from './RoleBadge'
 import { formatLeft } from '../game/clock'
 import { convoy } from '../game/convoy'
 import {
-  liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis, tradeName,
+  leftWith, liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis,
+  tradeName, withOne,
 } from '../game/operations'
 import { formatAmount } from '../game/resources'
 import { colonyPace, machinePace } from '../game/heat'
@@ -148,7 +150,9 @@ export default function OperationPanel({
       </div>
 
       <Brigade
-        operation={operation} busy={busy} onAssign={onAssign}
+        operation={operation} busy={busy} config={config}
+        operations={player?.operations ?? []}
+        onAssign={(target, soldier, options) => onAssign?.(soldier, options)}
         // El número de fase solo casa con algo si hay plan que enseñar.
         trades={(operation.phases ?? []).length > 1 ? trades : null} onCrew={onCrew}
         // **Solo las que tienen fase donde pelear en esta celda.** Una máquina fuera de su fase
@@ -286,8 +290,10 @@ function Report({
   const softened = Number(briefing?.softened ?? 0) > 0
   // Fuera de la muralla no es un error, es mirar lejos: ni fila «Tardarás» ni caja roja.
   const far = !full && briefing?.adjacent === false
-  // Si quedan plazas libres útiles además de la cuadrilla mínima, al abrir van todas.
-  const spare = floor.crew > single.crew
+  // Abrir manda lo mínimo. Si con todo lo libre se tardaría mucho menos, se ofrece al lado, para
+  // que la diferencia se vea al decidir.
+  const muchFaster = floor.crew > single.crew && floor.seconds != null && single.seconds != null
+    && single.seconds >= floor.seconds * 1.5 && single.seconds - floor.seconds >= 5
 
   return (
     <>
@@ -304,7 +310,7 @@ function Report({
             <span
               className="stat-value"
               style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
-              title="Lo que tardaría mandando todas las plazas libres que le sirven"
+              title="Lo que tardaría mandando todas las máquinas libres que le sirven"
             >
               {floor.seconds == null
                 ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
@@ -372,8 +378,8 @@ function Report({
         />
       ) : (
         /*
-          Un solo botón: abre y manda todas las plazas libres que le sirven. Las que sobren se
-          quitan después con «−» en la ficha de la obra.
+          «Abrir» manda una máquina de cada oficio; el resto se queda en casa para otra obra. «Todo»
+          manda además las libres que le sirven, y solo sale si la diferencia es grande.
 
           `data-coach` es el asidero del tutorial: es lo que su máscara deja pulsable en este paso.
           Va en el marcado y no en una referencia porque el tutorial vive fuera de este componente
@@ -384,12 +390,24 @@ function Report({
             type="button"
             className="btn btn-go btn-block"
             disabled={busy}
-            onClick={() => onOpen?.({ all: spare })}
+            onClick={() => onOpen?.()}
             data-coach="open"
           >
             <Glyph name="build" size={13} />
-            Abrir · {formatLeft(spare ? floor.seconds : single.seconds)}
+            Abrir · {formatLeft(single.seconds)}
           </button>
+          {muchFaster && (
+            <button
+              type="button"
+              className="btn btn-block"
+              disabled={busy}
+              onClick={() => onOpen?.({ all: true })}
+              title={`Abrir y mandar las ${floor.crew} máquinas libres`}
+            >
+              <Glyph name="fast" size={11} />
+              Todo · {formatLeft(floor.seconds)}
+            </button>
+          )}
         </div>
       )}
     </>
@@ -657,7 +675,7 @@ function Lock({ role, owned, here, settled = false, planning = false, busy = fal
     ok: `${tradeChassis(role)}: está en la obra`,
     // Antes de abrir no hay nadie «aquí» y no es un problema: al abrir va sola una máquina.
     away: !planning ? `${tradeChassis(role)}: lo tienes, pero no está aquí. Sin él esta fase no avanza`
-      : busy ? `${tradeChassis(role)}: ocupada, sin plazas libres`
+      : busy ? `${tradeChassis(role)}: todas trabajando`
         : `${tradeChassis(role)}: en casa y disponible`,
     missing: `Pide un ${tradeChassis(role)} y no lo tienes: está enterrado por el mapa`,
   }[state]
@@ -704,91 +722,65 @@ function crewShort(work, machines) {
 }
 
 /**
- * La brigada: quién está en el sitio, con un botón por plaza.
- *
- * El aviso de plazas libres es el que hace visible el coste de repartir — una máquina que está en
- * otro frente no está aquí.
+ * La brigada: quién está en el sitio. Cada botón lleva lo que le quedará a la obra al pulsarlo.
  */
-function Brigade({ operation, machines, busy, trades, onAssign, onCrew }) {
+function Brigade({ operation, operations, machines, config, busy, trades, onAssign, onCrew }) {
   // Sin ninguna máquina de las que pide la celda, basta con el aviso de debajo.
   if (machines.length === 0) return null
   // La primera máquina con plaza libre: es la que el tutorial señala, porque es la que hay que
   // mandar. Si no queda ninguna libre, no señala nada y su paso ya habrá pasado.
   const first = machines.find((soldier) => slotsFree(soldier) > 0)
-  // Lo que «todo» mandaría: la suma de plazas libres de los oficios que esta obra todavía pide.
+  // Lo que «todo» mandaría: las libres de los oficios que esta obra todavía pide.
   const free = machines.reduce((sum, soldier) => sum + slotsFree(soldier), 0)
+  const all = machines.reduce((list, soldier) => {
+    let next = list
+    for (let i = 0; i < slotsFree(soldier); i += 1) next = withOne({ machines: next }, soldier)
+    return next
+  }, operation.machines ?? [])
   return (
     <div className="card">
       <div className="brigade-head">
         {/*
           **Ir con todo.** Abrir una obra manda una máquina de cada oficio —lo justo para que no
-          nazca muerta— y ésta es la otra decisión, la de después: toda la brigada aquí. Una celda de
-          tres fases con dos Trípodes, una Nevera y una Oruga libres se llena con esto en un clic en
-          vez de en seis.
-
-          Al abrir ya van todas; este es para después, cuando vuelve una máquina de otro frente.
+          nazca muerta— y ésta es la otra decisión, la de después: toda la brigada aquí.
         */}
         <button
           type="button"
           className={`btn btn-sm${free > 0 ? ' btn-go' : ''}`}
           disabled={busy || free < 1}
           onClick={onCrew}
-          title="Mandar a esta obra todas las plazas libres que le sirvan"
+          title="Mandar a esta obra todas las máquinas libres que le sirvan"
         >
           <Glyph name="fast" size={11} />
-          Todo
+          Todo{free > 0 && ` · ${clockText(leftWith(operation, config, all))}`}
         </button>
       </div>
-      {machines.map((soldier) => {
-        const count = onSite(operation, soldier.id)
-        const free = slotsFree(soldier)
-        return (
-          <div className="brigade-row" key={soldier.id}>
-            {/* El número de su fase, el mismo que lleva esa fila en el plan de arriba: las dos
-                listas van en el mismo orden, así que casarlas es mirar dos números iguales. */}
-            {trades && <span className="phase-step">{trades.get(soldier.role)?.step ?? '·'}</span>}
-            <AutomatonArt size={34} level={soldier.level} role={soldier.role} />
-            <span className="brigade-body">
-              <span className="brigade-name">
-                {/*
-                  **La chapa del oficio, al lado del nombre.** Es la misma que encabeza su fase en el
-                  plan de arriba, así que la pregunta «¿esta máquina para qué fase es?» se contesta
-                  emparejando dos dibujos iguales en la misma pantalla — sin leer, y sin una leyenda.
-                */}
-                <RoleBadge role={soldier.role} size={17} />
-                {soldier.type?.name ?? soldier.role}
-              </span>
-              <span className="brigade-sub">
-                {count} aquí · {free}/{soldier.slots} libres
-              </span>
+      {machines.map((soldier) => (
+        <div className="brigade-row" key={soldier.id}>
+          {/* El número de su fase, el mismo que lleva esa fila en el plan de arriba: las dos
+              listas van en el mismo orden, así que casarlas es mirar dos números iguales. */}
+          {trades && <span className="phase-step">{trades.get(soldier.role)?.step ?? '·'}</span>}
+          <AutomatonArt size={34} level={soldier.level} role={soldier.role} />
+          <span className="brigade-body">
+            <span className="brigade-name">
+              {/*
+                **La chapa del oficio, al lado del nombre.** Es la misma que encabeza su fase en el
+                plan de arriba, así que la pregunta «¿esta máquina para qué fase es?» se contesta
+                emparejando dos dibujos iguales en la misma pantalla — sin leer, y sin una leyenda.
+              */}
+              <RoleBadge role={soldier.role} size={17} />
+              {soldier.type?.name ?? soldier.role}
             </span>
-            {/* El asidero del tutorial es **el grupo de botones** y no solo el `+`. */}
-            <span
-              className="brigade-controls"
-              data-coach={soldier.id === first?.id ? 'assign' : undefined}
-            >
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={busy || count < 1}
-                onClick={() => onAssign?.(soldier.id, { remove: true })}
-                title="Traerla de vuelta"
-              >
-                −
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm${free > 0 ? ' btn-go' : ''}`}
-                disabled={busy || free < 1}
-                onClick={() => onAssign?.(soldier.id, {})}
-                title="Mandarla a la obra"
-              >
-                +
-              </button>
-            </span>
-          </div>
-        )
-      })}
+            <Dots soldier={soldier} here={onSite(operation, soldier.id)} />
+          </span>
+          <CrewButtons
+            operation={operation} soldier={soldier} operations={operations} config={config}
+            busy={busy} onAssign={onAssign}
+            // El asidero del tutorial es **el grupo de botones** y no solo el `+`.
+            coach={soldier.id === first?.id ? 'assign' : undefined}
+          />
+        </div>
+      ))}
     </div>
   )
 }

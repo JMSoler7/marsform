@@ -85,6 +85,15 @@ const PAGINAS = [
   // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
   { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
   { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },
+  // La brigada entre dos obras: la pantalla principal, una obra, la ficha antes de abrir, el
+  // taller y su cochera.
+  { nombre: 'frentes', url: 'mapcheck.html?still&frentes&ahora&dock=closed&sel=no', lista: marcada },
+  { nombre: 'frentes-obra', url: 'mapcheck.html?still&frentes=llenas&dock=closed&sel=2,1', lista: marcada },
+  { nombre: 'frentes-abrir', url: 'mapcheck.html?still&frentes=abrir&dock=closed&sel=2,3', lista: marcada },
+  { nombre: 'frentes-taller', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada },
+  { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
+  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
+  { nombre: 'frentes-llegada', url: 'mapcheck.html?still&frentes&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.

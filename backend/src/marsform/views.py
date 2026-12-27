@@ -104,9 +104,9 @@ TOO_MANY_FRONTS = ('Ya tienes {n} obras abiertas, que son todas las que la briga
 # Lo que se contesta a quien intenta abrir una obra sin poder poner **una máquina de cada oficio
 # que la celda pide**. Nombra los chasis que faltan, porque el remedio es distinto según cuál sea:
 # si no lo tienes, está enterrado ahí fuera; si lo tienes, está ocupado en otro frente.
-NO_TRADE_CREW = ('Esta obra pide {trades} y no tienes plaza libre de {each}. Trae una máquina de '
-                 'vuelta de otro frente, o sube el taller para tener más plazas.')
-NO_SLOTS = 'Esa máquina no tiene plazas libres: las tiene todas fuera'
+NO_TRADE_CREW = ('Esta obra pide {trades} y no tienes ninguna máquina libre de {each}. Trae una '
+                 'de otra obra, o amplía su taller.')
+NO_SLOTS = 'No queda ninguna libre: están todas trabajando'
 NOT_ON_SITE = 'Esa máquina no está en esta obra'
 OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
 IN_FOG = 'Esa celda está en la niebla: hay que reconocerla antes de poder conquistarla.'
@@ -1892,6 +1892,9 @@ def assign_machine(request):
     completar igual**, solo más despacio, y las plazas que se liberan abren otro frente. Con el `−`
     a pulsaciones se llega al mismo sitio contando de uno en uno y con el riesgo de pasarse: quitar
     la última para la obra en seco.
+
+    Con `from` (`{x, y}`), la máquina **se trae de esa otra obra**: sale de una y entra en la otra en
+    la misma petición, así que nunca se queda a medio camino.
     """
     x, y, error = _target_coords(request)
     if error:
@@ -1910,6 +1913,22 @@ def assign_machine(request):
     soldier = next((s for s in soldiers if s.pk == wanted), None)
     if soldier is None:
         return Response({'error': 'Esa máquina no es tuya'}, status=400)
+
+    origin = request.data.get('from')
+    if origin:
+        try:
+            source = _operation_at(player, int(origin['x']), int(origin['y']))
+        except (KeyError, TypeError, ValueError):
+            return Response({'error': NO_OPERATION}, status=400)
+        if source is None or source.pk == operation.pk:
+            return Response({'error': NO_OPERATION}, status=400)
+        unit = source.units.filter(soldier=soldier).order_by('id').last()
+        if unit is None:
+            return Response({'error': NOT_ON_SITE}, status=400)
+        unit.delete()
+        OperationUnit.objects.create(operation=operation, soldier=soldier, joined_at=now)
+        operation.refresh_from_db()
+        return Response(_operation_payload(player, operation, active))
 
     units = list(operation.units.filter(soldier=soldier).order_by('id'))
     change = reparto.mandar(

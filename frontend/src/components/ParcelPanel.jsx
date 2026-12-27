@@ -4,6 +4,8 @@ import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
+import AutomatonArt from './AutomatonArt'
+import { Dots } from './Fleet'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
@@ -18,7 +20,7 @@ import {
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
-import { operationAt, tradeName, workYield } from '../game/operations'
+import { operationAt, chassisCount, tradeName, workYield } from '../game/operations'
 import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
@@ -358,6 +360,12 @@ function BuildingPanel({
    */
   const [open, setOpen] = useState(false)
   const host = parcel.blueprint === 'cochera' ? (parcel.attached_to ?? null) : null
+  // La máquina de este taller, o la del taller de esta cochera. La del jugador, que es la que sabe
+  // cuántas hay trabajando ahora.
+  const shopAt = isPost ? parcel : host
+  const machine = shopAt
+    ? (player?.soldiers ?? []).find((one) => one.x === shopAt.x && one.y === shopAt.y) ?? null
+    : null
   const elsewhere = parcel.blueprint === 'cochera'
     ? workshopsTouching(parcel, colony).filter((shop) => shop.x !== host?.x || shop.y !== host?.y)
     : []
@@ -397,6 +405,19 @@ function BuildingPanel({
 
       {/* Lo único que no puede esperar a que lo toquen: que no está haciendo su trabajo. */}
       {parcel.blueprint === 'cochera' && !host && <p className="alarm">Sin taller</p>}
+      {/* Cuántas máquinas da la cochera, y cuántas de las del taller están trabajando. */}
+      {!isPost && machine && parcel.level >= 1 && (
+        <p className="fleet-line">
+          <AutomatonArt size={28} level={machine.level} role={machine.role} />
+          +{parcel.level} {chassisCount(machine.role, parcel.level)} a la vez
+        </p>
+      )}
+      {isPost && machine && (
+        <p className="fleet-line">
+          <Dots soldier={machine} />
+          {chassisCount(machine.role, 2)}: {machine.out ?? 0} de {machine.slots} trabajando
+        </p>
+      )}
       {unattended && <p className="alarm">Sin gente</p>}
 
       {parcel.blueprint === 'cochera' && elsewhere.length > 0 && onAttach && (
@@ -557,9 +578,8 @@ function BuildingPanel({
           {parcel.blueprint === 'cochera' && (
             <p className="note">
               {host
-                ? `Es del ${host.name ?? 'taller'}: le da ${parcel.level} `
-                  + `plaza${parcel.level === 1 ? '' : 's'} y se muda con él.`
-                : 'Múdala a una casilla pegada a un taller para que dé plaza.'}
+                ? `Es del ${host.name ?? 'taller'} y se muda con él.`
+                : 'Múdala a una casilla pegada a un taller.'}
             </p>
           )}
           {parcel.blueprint === 'huerto_exterior' && player?.poblacion && (
@@ -573,7 +593,7 @@ function BuildingPanel({
             <p className="note">
               Oficio: {tradeName(soldier.role)}. Rinde el doble en su fase.
               {Number(soldier.garage ?? 0) > 0
-                && ` Plazas de cochera: ${soldier.garage}.`}
+                && ` De cochera: ${soldier.garage}.`}
             </p>
           )}
         </>
@@ -728,8 +748,8 @@ function upgradeShortfall(now, then, headroom) {
 }
 
 /**
- * Lo que gana la siguiente serie: cuánto menos tarda cada máquina en una obra y, si toca, la plaza
- * nueva. En el nivel máximo no hay siguiente y no sale nada.
+ * Lo que gana la siguiente serie: cuánto menos tarda cada máquina en una obra y, si toca, la máquina
+ * de más. En el nivel máximo no hay siguiente y no sale nada.
  */
 function SoldierStats({ soldier, next, config }) {
   if (!soldier) {
@@ -754,7 +774,7 @@ function SoldierStats({ soldier, next, config }) {
       {slots > 0 && (
         <span>
           <Glyph name="maquinas" size={13} />
-          +{slots} {slots === 1 ? 'plaza' : 'plazas'}
+          +{slots} a la vez
         </span>
       )}
     </div>

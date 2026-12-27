@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { formatAmount } from '../game/resources'
+import BrigadeStrip from './BrigadeStrip'
 import FranjaAhora, { textOf } from './FranjaAhora'
 import Glyph from './Glyph'
 import PlanetPanel from './PlanetPanel'
@@ -97,7 +98,7 @@ function Handle({ open, full, onToggle }) {
  */
 export default function SituationColumn({
   player, narrow = false, open = false, onToggle, onShowSources, onGo,
-  busy, onPlanetWork,
+  busy, onPlanetWork, config, onAssign, onShowCell,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
@@ -117,6 +118,12 @@ export default function SituationColumn({
       shell.style.removeProperty('--hoja-h')
     }
   }, [narrow])
+
+  const fleet = (
+    <BrigadeStrip
+      player={player} config={config} busy={busy} onAssign={onAssign} onShow={onShowCell}
+    />
+  )
 
   // Marte primero: terraformar es el objetivo (diseño §3).
   const body = (
@@ -151,6 +158,7 @@ export default function SituationColumn({
         <>
           <Handle open={open} full={full} onToggle={onToggle} />
           <FranjaAhora player={player} onGo={onGo} />
+          {fleet}
           {open && (
             <div className="situation-body">
               {body}
@@ -174,6 +182,7 @@ export default function SituationColumn({
       ) : (
         <div className="situation-body">
           <FranjaAhora player={player} onGo={onGo} column />
+          {fleet}
           {body}
         </div>
       )}

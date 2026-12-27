@@ -11,6 +11,8 @@ import ColonyReport, { useColonyReport } from '../components/ColonyReport'
 import WallNotice from '../components/WallNotice'
 import ThresholdNotice from '../components/ThresholdNotice'
 import FindNotice from '../components/FindNotice'
+import MachineNotice from '../components/MachineNotice'
+import { newMachines } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -357,6 +359,24 @@ export default function GamePage() {
     const timer = setTimeout(() => setFindToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [findToast, findHidden])
+
+  // Una máquina nueva (cochera terminada, hito del taller), con la misma espera.
+  const [machineToast, setMachineToast] = useState(null)
+  const seenMachines = useRef(null)
+  useEffect(() => {
+    if (!player?.soldiers || document.hidden) return
+    const now = {
+      key: `${player.map_seed}:${player.planeta?.cuerpo}`, soldiers: player.soldiers,
+    }
+    const fresh = newMachines(seenMachines.current, now)
+    seenMachines.current = now
+    if (fresh.length > 0) setMachineToast(fresh)
+  }, [player?.soldiers, player?.map_seed, player?.planeta?.cuerpo])
+  useEffect(() => {
+    if (!machineToast || findHidden) return undefined
+    const timer = setTimeout(() => setMachineToast(null), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [machineToast, findHidden])
 
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
@@ -890,11 +910,12 @@ export default function GamePage() {
     () => api.post('/marsform/operations/crew/', { x: cell.x, y: cell.y }),
   )
 
+  // Con `from`, la máquina se trae de esa otra obra, en la misma petición.
   const handleAssign = (
-    cell, soldier, { remove = false, all = false, min = false } = {},
+    cell, soldier, { remove = false, all = false, min = false, from } = {},
   ) => workAction(
     () => api.post('/marsform/operations/assign/', {
-      x: cell.x, y: cell.y, soldier, remove, all, min,
+      x: cell.x, y: cell.y, soldier, remove, all, min, from,
     }),
   )
 
@@ -1171,6 +1192,7 @@ export default function GamePage() {
       <div className="avisos">
         {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
         {findToast && !findHidden && <FindNotice finds={findToast} />}
+        {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {scoutToast && (
           <div className="aviso-explorador riveted" role="status">
             {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
@@ -1273,6 +1295,9 @@ export default function GamePage() {
               onPlanetWork={(parametro) => runAction(
                 () => api.post('/marsform/planeta/obra/', { parametro }), origin)}
               onGo={handleGoNow}
+              config={config}
+              onAssign={handleAssign}
+              onShowCell={handleShowSoldier}
             />
           )}
         </div>

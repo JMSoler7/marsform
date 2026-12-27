@@ -50,7 +50,7 @@ import { workYield } from '../game/operations'
  * con el precio que ya pagaste no es una tabla, es ruido con líneas.
  *
  * Y en **la cochera**, que es el único de apoyo con escalera, la
- * tercera columna son **plazas**: no produce ningún caudal, y una columna de ceros al lado de precios
+ * tercera columna son **máquinas a la vez**: no produce ningún caudal, y una columna de ceros al lado de precios
  * de seis cifras diría que ampliarla no sirve de nada.
  */
 /**
@@ -101,7 +101,7 @@ export default function LevelTable({
                 <ResourceIcon resource="money" size={12} /> Cuesta
               </th>
               <th className="ladder-out">
-                {slots ? 'Plazas' : isPost ? 'Rinde'
+                {slots ? 'A la vez' : isPost ? 'Rinde'
                   : <><ResourceIcon resource={resource} size={12} /> Produce</>}
               </th>
             </tr>

@@ -4,14 +4,14 @@ import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 
 /**
- * La gente de la colonia en una línea: cuántas personas hay, las plazas libres sobre las que hay y
- * la nave. Sin plazas (antes del primer módulo de vivienda), solo las personas. Al tocar, el detalle:
+ * La gente de la colonia en una línea: cuántas personas hay, los sitios libres sobre los que hay y
+ * la nave. Sin sitios (antes del primer módulo de vivienda), solo las personas. Al tocar, el detalle:
  * una fila por cosa, con su icono y su cifra, y lo que falta para que salga la nave.
  *
  * Todo llega del servidor (`serialize_population`) y se pone al día con la sincronización, como las
  * reservas: la cuenta atrás es la de la última.
  *
- * Si faltan plazas (`faltas`), el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
+ * Si faltan sitios (`faltas`), el detalle tiene un botón que llama a `onShowSources`, como en `PlanetPanel`.
  *
  * Con `compact` la cuenta atrás de la nave se queda en su primera unidad («7 h»), para caber en la
  * misma fila que la cabecera del hito (ver `PlanetPanel`).
@@ -34,7 +34,7 @@ export default function PopulationPanel({ population, onShowSources, compact = f
         type="button"
         className="hud-people-line"
         aria-label={`Colonia: ${personas} personas` + (housed
-          ? `, ${population.plazas_libres} de ${plazas} plazas libres, ${shipLabel}`
+          ? `, ${population.plazas_libres} de ${plazas} sitios libres, ${shipLabel}`
           : '')}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -55,7 +55,7 @@ export default function PopulationPanel({ population, onShowSources, compact = f
       {open && (
         <div className="hud-people-detail">
           <div className="hud-people-row">
-            <Glyph name="plaza" size={14} title="Plazas libres" />
+            <Glyph name="plaza" size={14} title="Sitios libres" />
             {formatAmount(population.plazas_libres)}/{formatAmount(plazas)}
             {faltas.includes('plazas') && (
               <button type="button" onClick={() => onShowSources()}>Vivienda{'\u00a0'}›</button>
