@@ -3,11 +3,11 @@
  *
  * ### Qué enseña, y por qué en este orden
  *
- * No es «un tutorial de la obra»: es **la apertura entera**, y son once objetivos que encadenan solos.
+ * No es «un tutorial de la obra»: es **la apertura entera**, y son diez objetivos que encadenan solos.
  *
- *     conquista → placa → conquista → pozo → conquista → huerto → conquista → banco
- *                                                                              ↓
- *                                                   explora ← sube el taller
+ *     conquista → placa → conquista → banco → conquista → fábrica de piezas
+ *                                                              ↓
+ *                        el mapa ← Marte ← niebla ← sube el taller
  *
  * Cada conquista da una celda vacía y cada celda vacía pide el siguiente eslabón de la cadena, así
  * que el tour no tiene que inventarse deberes: **va detrás del bucle que el juego ya tiene**.
@@ -161,12 +161,12 @@ export function tutorialStep(state) {
      * **Si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
      * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
      * Con la cartera de aterrizaje la cuenta sale con holgura —lo mide
-     * `test_the_opening_pays_for_its_own_tour`, jugando el tour— y lo que falte lo trae el banco
-     * solo.
+     * `test_the_opening_pays_for_its_own_tour`, jugando el tour—. Si aun así falta, la tarjeta dice
+     * cuánto, sin foco, y el paso avanza solo: las monedas entran en la cartera sin tocar nada.
      */
     const price = Number(post?.next_upgrade_cost?.money ?? 0)
     const short = price - liveMoney(player)
-    if (short > 0) return { ...shortStep(short), goal: total() - 4, at: bank(mine) }
+    if (short > 0) return { ...waitStep(short), goal: total() - 4 }
     return { ...onCell(UPGRADE, post, state), goal: total() - 4 }
   }
 
@@ -352,13 +352,13 @@ function onCell(step, post, state) {
   }
 }
 
-/** Esperar al banco, cuando el ascenso todavía no se puede pagar. */
-function shortStep(missing) {
+/** La cuenta de lo que falta para el ascenso: no señala nada porque no hay nada que pulsar. */
+function waitStep(missing) {
   return {
     key: 'money',
-    target: 'map',
+    target: null,
     title: 'Falta caja',
-    text: `Faltan monedas: ${Math.ceil(missing)}. Tu banco las trae solo.`,
+    text: `Faltan monedas: ${Math.ceil(missing)}.`,
   }
 }
 
@@ -404,12 +404,6 @@ function owned(parcels, player) {
     if (parcel.owner === player?.username) mine.push(parcel)
   })
   return mine
-}
-
-/** El banco de la colonia, para señalarlo cuando faltan monedas. */
-function bank(mine) {
-  const found = mine.find((parcel) => parcel.blueprint === 'banco' && parcel.level >= 1)
-  return found ? { x: found.x, y: found.y } : null
 }
 
 const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1)
