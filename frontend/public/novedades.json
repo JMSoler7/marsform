@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Cifras sin ruido: ficha de taller y avisos de Luz y Obras",
+    "texto": "La ficha de taller solo avisa del consumo cuando te falta para subir de serie, y los avisos de luz y obras caben en una línea.",
+    "pr": 390,
+    "issue": 388
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Volver: sin ventana cuando solo ha subido un número de Marte o una reserva",
     "texto": "Al volver al juego ya no te para una ventana solo para contarte que Marte o tus reservas han subido un poco.",
     "pr": 389,
