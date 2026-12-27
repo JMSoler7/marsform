@@ -853,13 +853,13 @@ export function drawWorks(ctx, options) {
 export function drawTags(ctx, options) {
   const {
     x, y, tile, coins = null, full = false, harvest = null,
-    works = false, done = 0, seconds = null, blocked = false,
+    works = false, done = 0, blocked = false,
     kind, familia, span = 1, fullSilos = 0,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
     workBar(ctx, cx, y * tile + tile * 0.12, tile,
-            { share: Math.max(0, Math.min(1, done)), seconds, blocked })
+            { share: Math.max(0, Math.min(1, done)), blocked })
     return
   }
   // El icono de la familia, abajo a la izquierda. No se apila: ni en un taller, que ya se reconoce

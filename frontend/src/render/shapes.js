@@ -118,31 +118,26 @@ export function tank(ctx, x, y, w, h, ratio, colour) {
  * que estimar un ángulo en perspectiva, sobre una elipse, con las máquinas encima. Una barra
  * horizontal se lee de un vistazo y desde lejos, y es lo que todo el mundo sabe leer sin aprender.
  *
- * Y lleva **el tiempo que falta** escrito. Que es interfaz dentro del mundo, sí — igual que la
- * chapa de monedas del banco, que es la otra cifra que decide algo. Lo que un jugador quiere saber
- * de una obra no es la fracción, es *si le da tiempo a hacer otra cosa*: «3 m» contesta eso y un
- * arco al 60 % no.
+ * **Sin cifras.** Cuánto queda lo dicen «Ahora» y la ficha, con segundos: una segunda cifra en el
+ * mapa, redondeada a la unidad grande, decía otra cosa de la misma obra.
  *
- * `seconds` a `null` es una obra que no avanza —sin brigada, o le falta un oficio— y entonces la
- * barra se pinta en rojo apagado y el hueco del reloj dice «—»: parada no es lenta.
+ * `blocked` es una obra que no avanza —sin brigada, o le falta un oficio— y entonces la barra y el
+ * borde de la chapa se pintan en rojo apagado, con un punto rojo aunque no lleve nada hecho: parada
+ * no es lenta.
  */
-export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked = false } = {}) {
+export function workBar(ctx, cx, y, tile, { share = 0, blocked = false } = {}) {
   const done = Math.max(0, Math.min(1, share))
-  const label = seconds == null ? '—' : shortClock(seconds)
-  const fontSize = Math.max(8, tile * 0.115)
   ctx.save()
-  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
-  const textWidth = ctx.measureText(label).width
   const pad = tile * 0.05
   const barW = tile * 0.46
   const barH = Math.max(3.5, tile * 0.062)
-  const w = barW + textWidth + pad * 3
-  const h = Math.max(barH + pad * 1.6, fontSize * 1.5)
+  const w = barW + pad * 2
+  const h = barH + pad * 1.6
   const x = cx - w / 2
   const top = y - h / 2
 
-  // La misma chapa que el contador de monedas: en el mapa, todo lo que es una cifra vive en una
-  // pastilla oscura con sombra corta. Dos lenguajes distintos para dos cifras serían dos cosas.
+  // La misma chapa que el contador de monedas: en el mapa, lo que informa vive en una pastilla
+  // oscura con sombra corta.
   ctx.fillStyle = 'rgba(20,14,11,.4)'
   roundRect(ctx, x + tile * 0.012, top + tile * 0.016, w, h, h * 0.3)
   ctx.fill()
@@ -160,7 +155,7 @@ export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked =
   ctx.fillStyle = '#33241a'
   roundRect(ctx, barX, barY, barW, barH, barH / 2)
   ctx.fill()
-  if (done > 0.004) {
+  if (done > 0.004 || blocked) {
     const grad = ctx.createLinearGradient(0, barY, 0, barY + barH)
     if (blocked) {
       grad.addColorStop(0, '#E0684C')
@@ -174,27 +169,7 @@ export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked =
     roundRect(ctx, barX, barY, Math.max(barH, barW * done), barH, barH / 2)
     ctx.fill()
   }
-
-  ctx.fillStyle = blocked ? '#F2B8A6' : '#E8DCC4'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(label, barX + barW + pad, y + fontSize * 0.06)
   ctx.restore()
-}
-
-/**
- * El reloj de la barra: **dos caracteres y una unidad**, porque va dentro del mapa.
- *
- * `game/clock.js` tiene el formato largo («1 h 12 m») para los paneles. Aquí no cabe: la chapa se
- * dibuja a 96 píxeles de celda y compite con el edificio, así que se redondea a la unidad grande.
- */
-function shortClock(seconds) {
-  const s = Math.max(0, Math.ceil(seconds))
-  if (s < 60) return `${s}s`
-  const m = Math.round(s / 60)
-  if (m < 60) return `${m}m`
-  const h = Math.round(m / 60)
-  return h < 48 ? `${h}h` : `${Math.round(h / 24)}d`
 }
 
 /**

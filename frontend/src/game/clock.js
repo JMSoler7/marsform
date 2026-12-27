@@ -23,9 +23,11 @@ export function liveProgress(parcel) {
 }
 
 /**
- * Una cuenta atrás corta: «40 s», «29 min», «1 h 12 min», «2 d 3 h».
+ * Una cuenta atrás corta: «40 s», «1:34», «29 min», «1 h 12 min», «2 d 3 h».
  *
  * Los minutos van como `min`: en mayúsculas, «29 M» parece dinero, y «37 m» parece metros.
+ *
+ * Entre un minuto y diez, con segundos (`m:ss`): las esperas son cortas y medio minuto se nota.
  *
  * Con dos unidades solo cuando la grande es hora o día — es donde la segunda cifra cambia la
  * decisión de «vuelvo luego» a «me espero».
@@ -34,6 +36,7 @@ export function formatLeft(seconds) {
   const s = Math.max(0, Math.ceil(Number(seconds ?? 0)))
   if (s < 60) return `${s} s`
   const m = Math.floor(s / 60)
+  if (m < 10) return `${m}:${String(s % 60).padStart(2, '0')}`
   if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
   const rest = m % 60
