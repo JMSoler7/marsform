@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Aviso de máquina recuperada: solo dibujo, nombre, icono de oficio y botón",
+    "texto": "Al desenterrar una máquina, el aviso enseña solo su dibujo, su nombre y el icono de su oficio.",
+    "pr": 423,
+    "issue": 417
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "«Ahora»: «Conquistar» no se cae nunca, y «Construir» y «Subir» comparten un hueco",
     "texto": "En «Ahora», «Conquistar» aparece siempre el primero cuando hay una celda a tu alcance, y «Construir» y «Subir de nivel» se turnan en un mismo botón.",
     "pr": 422,
