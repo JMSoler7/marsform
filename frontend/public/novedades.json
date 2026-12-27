@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "«Falta la máquina» en la ficha de una celda lleva a donde está enterrada",
+    "texto": "Si una celda pide una máquina que no tienes, toca el aviso «Falta …» y el mapa te lleva a donde está enterrada.",
+    "pr": 373,
+    "issue": 371
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "El «Almacén» de los bancos pasa a llamarse «Silo de banco»",
     "texto": "El edificio «Almacén» pasa a llamarse «Silo de banco», para no confundirlo con el almacén de reservas.",
     "pr": 372,
