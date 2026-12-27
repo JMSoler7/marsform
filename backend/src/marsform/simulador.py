@@ -831,7 +831,8 @@ class Partida:
         return niebla.reconocer(
             x, y, reconocidas=self.reconocidas,
             en_camino={celda for celda, _ in self.exploradores},
-            colonia=self.parcelas.keys(), now=self.now, ajustes=settings)
+            plazas=support.scout_slots(self.activas()), colonia=self.parcelas.keys(),
+            now=self.now, ajustes=settings)
 
     def _en_la_niebla(self, x, y):
         return niebla.en_la_niebla(x, y, reconocidas=self.reconocidas, ajustes=settings)

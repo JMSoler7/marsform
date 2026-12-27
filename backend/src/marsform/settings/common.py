@@ -269,7 +269,7 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 #   una lejos (13-17). Así el ritmo se afloja por escalones y no de golpe, y el escalón se paga
 #   siempre con la misma moneda: un asedio en una celda concreta. Se dejaron de poder construir el
 #   día que se pudieron encontrar — comprar cuadrillas con dinero era comprar el ritmo del juego.
-# * **Vigía, tres.** Ve siete celdas y no pelea, así que no mueve la frontera: lo que da es mapa. Y
+# * **Vigía, tres.** Una sonda más cada una; no pelea, así que no mueve la frontera: lo que da es mapa. Y
 #   el mapa solo vale mientras haya mapa por ver, de ahí que la última esté en el 16-19 y no más
 #   lejos. Que sean tres y colocadas por el sorteo hace además que **mudarlas** signifique algo.
 # * **Recolector, uno.** «Al nivel del segundo autómata», así que 4-6, solapando con el cryo. Es

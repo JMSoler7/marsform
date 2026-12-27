@@ -8,8 +8,8 @@ Al empezar se ven la muralla (el Núcleo y la celda del aterrizaje) y sus vecina
 crecer la colonia, y lo reconocido no vuelve a la niebla.
 
 Desde la consola una celda se reconoce mandando un **explorador**: es una sonda de la colonia, que
-no ocupa ninguna máquina (se explora y se conquista en paralelo) pero tiene sus propias plazas,
-`GAME_SCOUT_SLOTS`. Tarda más cuanto más lejos está la celda de la muralla.
+no ocupa ninguna máquina (se explora y se conquista en paralelo) pero tiene sus propias plazas
+(ver `support.scout_slots`). Tarda más cuanto más lejos está la celda de la muralla.
 
 A pie (§14) se reconoce con las mismas condiciones, pero va el autómata al que se está conectado y
 tarda poco y siempre lo mismo.
@@ -88,22 +88,23 @@ def segundos_de_reconocimiento(x, y, *, colonia, ajustes):
         int(ajustes.GAME_SCOUT_MIN_SECONDS * crece * max(1, distancia))))
 
 
-def reconocer(x, y, *, reconocidas, en_camino, colonia, now, ajustes):
+def reconocer(x, y, *, reconocidas, en_camino, plazas, colonia, now, ajustes):
     """Mandar un explorador a (x, y). Devuelve una `Salida` o un `Rechazo`.
 
-    `en_camino` son las celdas a las que ya va uno: cada una gasta una plaza de sonda.
+    `en_camino` son las celdas a las que ya va uno: cada una gasta una plaza de sonda, de las
+    `plazas` que tiene la colonia.
     """
     motivo = _pegas_de_la_celda(
         x, y, reconocidas=reconocidas, en_camino=en_camino, ajustes=ajustes)
     if motivo:
         return Rechazo(motivo)
-    if len(en_camino) >= ajustes.GAME_SCOUT_SLOTS:
+    if len(en_camino) >= plazas:
         return Rechazo(SIN_PLAZA)
     segundos = segundos_de_reconocimiento(x, y, colonia=colonia, ajustes=ajustes)
     return Salida(now + timedelta(seconds=segundos))
 
 
-def reconocer_a_pie(x, y, *, reconocidas, en_camino, maquina, now, ajustes):
+def reconocer_a_pie(x, y, *, reconocidas, en_camino, plazas, maquina, now, ajustes):
     """Reconocer (x, y) con el autómata conectado. Devuelve una `Salida` o un `Rechazo`.
 
     `maquina` es la conectada, o `None` si la colonia no la tiene. No ocupa sus plazas: cuenta como
@@ -115,7 +116,7 @@ def reconocer_a_pie(x, y, *, reconocidas, en_camino, maquina, now, ajustes):
         return Rechazo(motivo)
     if maquina is None:
         return Rechazo(SIN_MAQUINAS)
-    if len(en_camino) >= ajustes.GAME_SCOUT_SLOTS:
+    if len(en_camino) >= plazas:
         return Rechazo(SIN_PLAZA)
     return Salida(now + timedelta(seconds=ajustes.GAME_SCOUT_FOOT_SECONDS))
 
