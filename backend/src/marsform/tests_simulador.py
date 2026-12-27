@@ -242,6 +242,19 @@ class AguaLiquidaTests(SimpleTestCase):
             self.assertIn('agua líquida', salida.getvalue())
 
 
+class PrimeraEscarchaTests(SimpleTestCase):
+
+    def test_llega_entre_las_4_y_las_6_horas_al_jugador_conectado(self):
+        # El hito intermedio (decisión #393): una segunda meta para la primera sesión larga. La
+        # partida se corta a las 6 horas.
+        partidas = ritmo.jugar(range(1, 4), 20, horas=6)
+
+        llegadas = [p.resultado.umbrales.get('primera_escarcha') for p in partidas]
+        self.assertNotIn(None, llegadas)
+        self.assertGreaterEqual(median(llegadas), 4 * 3600)
+        self.assertLessEqual(median(llegadas), 6 * 3600)
+
+
 class PrimerasPlantasTests(SimpleTestCase):
 
     def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):

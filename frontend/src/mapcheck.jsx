@@ -672,8 +672,8 @@ const PLAYER = {
     // `?marte=quieto|sube`: los valores de partida, sin hitos. Una partida recién empezada, quieta.
     const marte = params.get('marte') ?? (INICIO ? 'quieto' : null)
     // Cuántos hitos van conseguidos, en el orden del catálogo.
-    const done = marte ? 0 : params.has('terraformado') ? 4
-      : params.has('plantas') ? 3 : params.has('agua') ? 1 : 0
+    const done = marte ? 0 : params.has('terraformado') ? 5
+      : params.has('plantas') ? 4 : params.has('agua') ? 1 : 0
     const water = done > 0
     const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
     // Los valores de partida de Marte, como en `catalogo/planeta.json`.
@@ -695,9 +695,10 @@ const PLAYER = {
           [source('invernadero', !water && 'Agua líquida')]),
         param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),
       ],
-      tope_de_etapa: done >= 3 ? 4 : water ? 2 : 1,
+      tope_de_etapa: done >= 4 ? 4 : water ? 2 : 1,
       metas: [
         ['agua_liquida', 'Agua líquida', { presion: '6' }, 2, [NAMES.invernadero], {}],
+        ['primera_escarcha', 'Primera escarcha', { presion: '9' }, 1, [], { duracion_obras: '0.9' }],
         ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_obras: '0.8' }],
         ['primeras_plantas', 'Primeras plantas', { temperatura: '-46', agua: '14' }, 4, ['Puerto'], {}],
         ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1,

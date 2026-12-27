@@ -25,7 +25,9 @@ def aire(presion):
 
 
 DENSO = aire('18')
-SIN_DENSIDAD = (None, aire('0.6'), aire('17.9999'))
+SIN_DENSIDAD = (None, aire('0.6'), aire('1.4999'))
+# Con «Primera escarcha» y sin llegar a «Aire denso».
+CON_ESCARCHA = (aire('1.5'), aire('17.9999'))
 
 
 def parcela(**campos):
@@ -58,7 +60,10 @@ class MotorTests(SimpleTestCase):
         sin = segundos(None)
         for estado in SIN_DENSIDAD:
             self.assertEqual(segundos(estado), sin)
-        self.assertAlmostEqual(float(segundos(DENSO)), float(sin) * 0.8, delta=1)
+        for estado in CON_ESCARCHA:
+            self.assertAlmostEqual(float(segundos(estado)), float(sin) * 0.9, delta=1)
+        # Los dos efectos se multiplican.
+        self.assertAlmostEqual(float(segundos(DENSO)), float(sin) * 0.72, delta=1)
 
     def test_construir_dura_menos(self):
         self.comprobar(lambda estado: self.levantar(estado).obra_segundos)
@@ -123,7 +128,7 @@ class PartidaTests(TestCase):
         sin = Decimal(self.pedir(f'parcels/briefing/?x={x}&y={y}')['work']['total'])
         self.presion('18')
         con = Decimal(self.pedir(f'parcels/briefing/?x={x}&y={y}')['work']['total'])
-        self.assertAlmostEqual(float(con), float(sin) * 0.8, delta=0.02)
+        self.assertAlmostEqual(float(con), float(sin) * 0.72, delta=0.02)
 
         self.presion('0.6')
         self.mandar('operations/start/', x=x, y=y)
@@ -146,7 +151,7 @@ class PartidaTests(TestCase):
             con = solar()['build_seconds']
 
         self.assertGreater(sin, 0)
-        self.assertAlmostEqual(con, sin * 0.8, delta=1)
+        self.assertAlmostEqual(con, sin * 0.72, delta=1)
 
     def test_la_api_dice_lo_que_da_el_aire_denso(self):
         meta = next(

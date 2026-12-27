@@ -73,7 +73,7 @@ class ApiTests(TestCase):
 
     def cruzar_agua_liquida(self):
         world = Planeta.de(self.player)
-        world.presion = Decimal('6')
+        world.presion = Decimal('1')
         world.save()
 
     def pasar_una_hora(self):
@@ -132,6 +132,6 @@ class ApiTests(TestCase):
         self.assertIsNone(self.parte())
         # Y con otra cosa que contar, el fragmento ya no sale.
         world = Planeta.de(self.player)
-        world.presion = Decimal('7')
+        world.presion = Decimal('1.2')
         world.save()
         self.assertEqual(self.parte()['historia'], [])

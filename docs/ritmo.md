@@ -40,7 +40,32 @@ Los hitos siguientes apenas se mueven:
 | Primeras plantas | 103 h → 103 h | 182 h → 181 h |
 | Aire respirable (semilla 1) | 386 h → 386 h | 441 h → 441 h |
 
-Del primer cambio al segundo pasan unos **3 días** de juego conectado.
+Del primer cambio a «Aire denso» pasan unos **3 días** de juego conectado. En medio está ahora
+«Primera escarcha».
+
+## El hito intermedio (#420)
+
+Medido el 27/12/2026, radio 20. «Primera escarcha» pide **1,5 kPa** de presión y deja las obras en
+0,9, que con el 0,8 de «Aire denso» da 0,72.
+
+| cuándo cruza «Primera escarcha» | |
+| --- | --- |
+| conectado de `ritmo`, semillas 1 a 20 | minuto **300–313** (mediana 303, unas 5 h) |
+| conectado de `simular`, semilla 1 | **2,5 h** |
+| cada 8 horas, radio 3, semillas 1 a 9 | 13 h |
+
+- El objetivo (entre 4 y 6 h) es el del de `ritmo`, y lo vigila `PrimeraEscarchaTests` con las
+  semillas 1 a 3.
+- El de `simular` llega antes porque gasta las monedas que le sobran en obras de planeta. Quien
+  compre voladuras polares también lo adelantará.
+
+Los hitos siguientes, con y sin él:
+
+| | conectado (`simular`, semilla 1): sin → con | cada 8 h, radio 3 (medianas): sin → con |
+| --- | --- | --- |
+| Aire denso | 73,6 h → 73,4 h | 104,7 h → 104,7 h |
+| Primeras plantas | 101,6 h → 101,6 h | 180,9 h → 180,9 h |
+| Aire respirable | 386,6 h → 387,2 h | 437,8 h → 437,8 h |
 
 ## Sin la faena (#322)
 
