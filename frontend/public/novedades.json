@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "UX: la versión nueva no recarga mientras juegas",
+    "texto": "Cuando hay una versión nueva, el juego ya no se recarga mientras juegas: aparece un botón «Recargar», y si no lo pulsas se actualiza al salir de la pestaña o al volver.",
+    "pr": 476,
+    "issue": 454
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ritmo: que el suelo se vea madurar mientras juegas",
     "texto": "El suelo de tu colonia madura mucho más deprisa y empieza por donde se nota, así que lo verás cambiar mientras juegas.",
     "pr": 473,
