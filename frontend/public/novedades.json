@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "UX: que se entienda para qué sirven los colonos",
+    "texto": "Ahora se ve cuántos colonos faltan para tu próxima cuadrilla y qué necesitan las naves para venir, y el juego te avisa cuando ganas una cuadrilla.",
+    "pr": 434,
+    "issue": 429
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ritmo: explorar cuesta mucho más que conquistar",
     "texto": "Las sondas reconocen el terreno cercano en la mitad de tiempo, y ahora las ves junto a tus máquinas, con las que están explorando y adónde van.",
     "pr": 433,
