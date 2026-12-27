@@ -89,11 +89,8 @@ export default function ParcelPanel({
   if (isFree) {
     return (
       <>
-        {/* El yacimiento va en la línea del título: en el móvil la ficha tiene que caber entera. */}
-        <div className="free-head">
-          <p className="card-title">Celda libre</p>
-          {deposit}
-        </div>
+        {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
+        <div className="free-head">{deposit}</div>
         <OperationPanel
           selected={selected}
           briefing={briefing}

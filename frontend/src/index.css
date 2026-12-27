@@ -1945,18 +1945,90 @@ button:disabled {
 
 .phase-name { font-size: 12.5px; color: var(--paper); }
 
-/* La cabecera de la celda libre: el título y, a la derecha, lo que hay debajo. El margen deja sitio
-   a la cruz de cerrar. */
+/* La cabecera de la celda libre: lo que hay debajo, si hay algo. El margen deja sitio a la cruz de
+   cerrar. */
 .free-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   min-height: 28px;
   padding-right: 22px;
 }
 
-.free-head .card-title { margin: 0; }
+.free-head:empty { min-height: 10px; }
+
+/* Guarnición a la izquierda y botín a la derecha, sin rótulos. */
+.report-loot {
+  margin-left: auto;
+  color: #E0A33A;
+}
+
+/* El plan antes de abrir: las chapas en una sola fila. Las medidas están para que quepan las seis
+   fases con su aviso en la ficha de escritorio. */
+.plan-chips { margin: 8px 0 0; }
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.plan-step {
+  display: flex;
+  align-items: center;
+}
+
+.plan-badge { position: relative; }
+
+/* Los candados, encima de la esquina de su chapa: macizos, para que el color se vea sobre ella. */
+.plan-locks {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  display: flex;
+}
+
+.plan-locks .phase-lock {
+  padding: 1px;
+  border-radius: 50%;
+}
+
+/* Con la clase de estado, para ganar a los colores del candado de la obra, que van más abajo. */
+.plan-locks .phase-lock[class*='is-'] {
+  color: #1a120f;
+  border-color: #1a120f;
+}
+
+.plan-locks .phase-lock.is-missing { background: #ff5a3c; }
+.plan-locks .phase-lock.is-away { background: #e8c15a; }
+.plan-locks .phase-lock.is-ok { background: #7fc96b; }
+
+/* Estrecho a la vista y ancho para el dedo: el `::after` agranda la zona que se toca. */
+.plan-warn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #d9a94a;
+  cursor: pointer;
+}
+
+.plan-warn::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.plan-warn[aria-expanded='true'] { color: var(--paper); }
+
+.plan-hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--paper);
+}
 
 .yacimiento {
   display: flex;

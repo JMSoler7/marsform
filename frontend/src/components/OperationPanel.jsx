@@ -24,12 +24,10 @@ import { colonyPace, machinePace } from '../game/heat'
  * catorce líneas de texto para decidir a qué celda mandas dos máquinas, y encima delante de un mapa
  * al que el jugador ya está mirando.
  *
- * Ahora todo eso es **una sola pieza**, `PhasePlan`, y la misma en los dos estados: antes de abrir
- * es el plan y después es el progreso. Cada fase es una fila con su oficio, su parte del trabajo, y
- * dos marcas cuando las hay — un candado si la celda pide una máquina concreta y un aviso donde cae
- * un contratiempo. El color de esas marcas dice lo único que hay que saber: si lo tienes, si está
- * en el sitio, o si te falta. Las frases siguen existiendo, en el `title` de cada marca, que es
- * donde se busca una explicación **cuando ya sabes qué mirar**.
+ * Ahora antes de abrir es una fila de chapas, `PlanChips`, y en la obra el progreso, `PhasePlan`.
+ * Las dos con las mismas marcas — un candado si la celda pide una máquina concreta y un aviso donde
+ * cae un contratiempo. El color del candado dice lo único que hay que saber: si lo tienes, si está
+ * en el sitio, o si te falta.
  *
  * Y una cosa que no hace: prometer un resultado. Igual que el informe del asedio, lo que se puede
  * decir antes de empezar es el terreno y lo que cuesta, no cómo va a salir.
@@ -47,6 +45,7 @@ export default function OperationPanel({
   if (!operation) {
     return (
       <Report
+        key={`${selected?.x},${selected?.y}`}
         work={briefing?.work} briefing={briefing} busy={busy} onOpen={onOpen} owned={owned}
         fronts={(player?.operations ?? []).length}
         cap={Number(player?.fronts ?? config?.conquest?.fronts ?? 3)}
@@ -285,23 +284,17 @@ function Report({
             <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
           </div>
         )}
-        {briefing?.guarnicion && (
-          <div className="stat">
-            <span className="stat-label">Guarnición</span>
-            <span className="stat-value">{briefing.guarnicion.name}</span>
-          </div>
-        )}
-        <div className="stat">
-          <span className="stat-label">Botín</span>
-          <span className="stat-value" style={{ color: '#E0A33A' }}>
+        <div className="stat report-row">
+          <span className="stat-value">{briefing?.guarnicion?.name}</span>
+          <span className="stat-value report-loot" role="img"
+            aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
             <ResourceIcon resource="money" size={14} />
             {formatAmount(briefing?.loot ?? 0)}
           </span>
         </div>
-        <PhasePlan
-          phases={work.phases} setbacks={work.setbacks} owned={owned}
-          here={new Set()} done={0} total={Number(work.total)} now={null} needs={work.needs}
-          planning busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
+        <PlanChips
+          work={work} owned={owned}
+          busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
         />
       </div>
 
@@ -355,9 +348,65 @@ function Report({
 }
 
 /**
- * **El plan de la obra**, y la única pieza que hay que entender de este modo.
+ * **El plan antes de abrir**: una chapa de chasis por fase, en orden y en una fila.
  *
- * Cuatro filas, una por fase, y cada fila dice cuatro cosas sin una frase:
+ * El candado va encima de la chapa y el contratiempo al lado, como un ⚠ que al tocarlo dice cuál
+ * puede ser: en el móvil no hay `title`.
+ */
+function PlanChips({ work, owned, busy }) {
+  const [shown, setShown] = useState(null)
+  const phases = work.phases ?? []
+  if (phases.length === 0) return null
+  const hint = (work.setbacks ?? []).find((setback) => setback.key === shown)
+
+  return (
+    <div className="plan-chips" data-coach="plan">
+      <div className="plan-row">
+        {phases.map((phase) => (
+          <span className="plan-step" key={phase.key}>
+            <span className="plan-badge">
+              <span role="img" aria-label={tradeChassis(phase.role)}>
+                <RoleBadge role={phase.role} size={26} />
+              </span>
+              <span className="plan-locks">
+                {[].concat(work.needs?.[phase.key] ?? []).map((role) => (
+                  <Lock
+                    key={role} role={role} owned={owned} here={new Set()}
+                    planning busy={busy.has(role)}
+                  />
+                ))}
+              </span>
+            </span>
+            {(work.setbacks ?? []).filter((setback) => setback.phase === phase.key)
+              .map((setback) => (
+                <button
+                  key={setback.key}
+                  type="button"
+                  className="plan-warn"
+                  aria-label={setbackHint(setback)}
+                  aria-expanded={shown === setback.key}
+                  title={setbackHint(setback)}
+                  onClick={() => setShown((was) => (was === setback.key ? null : setback.key))}
+                >
+                  <Glyph name="warn" size={12} />
+                </button>
+              ))}
+          </span>
+        ))}
+      </div>
+      {hint && <p className="plan-hint" role="status">{setbackHint(hint)}</p>}
+    </div>
+  )
+}
+
+function setbackHint(setback) {
+  return `Puede haber ${setback.name.toLowerCase()}`
+}
+
+/**
+ * **El plan de una obra en marcha.**
+ *
+ * Una fila por fase, y cada fila dice cuatro cosas sin una frase:
  *
  * 1. **El oficio**, con la misma chapa que el mapa le pone a cada taller. Es la máquina que rinde
  *    el doble ahí, así que la columna de chapas *es* la composición que la celda quiere.
@@ -365,18 +414,10 @@ function Report({
  *    eso se ve antes de leer ningún número.
  * 3. **Lo que la celda exige**, con un candado. Rojo si no tienes ese chasis, ámbar si lo tienes y
  *    no está aquí, verde si está: los tres estados que hay, y cada uno lleva a algo distinto.
- * 4. **Dónde cae un contratiempo**, con un aviso en su fase. Antes de abrir dice su nombre («puede
- *    haber eclosión»), para no repetir la palabra del candado; en la obra, el oficio que lo cubre,
- *    salvo que el candado ya lo diga: entonces, su nombre. Apagado cuando ya ha pasado.
- *
- * Y es **la misma pieza antes y durante**: antes las barras están vacías y después se llenan. Eso
- * es lo que enseña las fases sin explicarlas — la primera obra las explica sola.
+ * 4. **Dónde cae un contratiempo**, con un aviso en su fase: el oficio que lo cubre, salvo que el
+ *    candado ya lo diga; entonces, su nombre. Apagado cuando ya ha pasado.
  */
-function PhasePlan({
-  phases, setbacks, owned, here, done, total, now, needs, times,
-  // `planning` es la ficha de antes de abrir, y `busy` los oficios que tienes sin plaza libre.
-  planning = false, busy = new Set(),
-}) {
+function PhasePlan({ phases, setbacks, owned, here, done, total, now, times }) {
   const rows = phases ?? []
   if (rows.length === 0) return null
   const clocks = new Map((times ?? []).map((entry) => [entry.key, entry]))
@@ -387,11 +428,8 @@ function PhasePlan({
   return (
     <div className="phase-plan" data-coach="plan">
       {rows.map((phase, index) => {
-        // Los requisitos vienen dentro de la fase cuando es una obra abierta, y en un diccionario
-        // aparte cuando es el informe. Se aceptan las dos formas para que la pieza sea la misma —
-        // y **son una lista**: una fase forzada por un rasgo podría pedir dos cosas.
-        const asked = phase.needs ?? needs?.[phase.key] ?? []
-        const locks = Array.isArray(asked) ? asked : [asked]
+        // **Los requisitos son una lista**: una fase forzada por un rasgo podría pedir dos cosas.
+        const locks = [].concat(phase.needs ?? [])
         const from = Number(phase.from ?? 0)
         const to = Number(phase.to ?? 0)
         const span = Math.max(0, to - from) || Number(phase.share ?? 0) * total
@@ -411,37 +449,25 @@ function PhasePlan({
                     role={role}
                     owned={owned}
                     here={here}
-                    // Con un `to` de verdad: las fases del informe no lo traen, y `0 >= 0` las
-                    // daba por cumplidas antes de abrir la obra.
                     settled={to > 0 && done >= to}
-                    planning={planning}
-                    busy={busy.has(role)}
                   />
                 ))}
                 {mine.map((setback) => (
                   <span
                     key={setback.key}
                     className={`phase-pip${setback.done ? ' is-done' : ''}`}
-                    title={planning
-                      ? `${setback.name}: ${setback.note}`
-                      : `${setback.name}: ${setback.note} Lo cubre: ${tradeName(setback.needs)}.`}
+                    title={`${setback.name}: ${setback.note} Lo cubre: ${tradeName(setback.needs)}.`}
                   >
                     <Glyph name="warn" size={9} />
-                    {planning
-                      ? `puede haber ${setback.name.toLowerCase()}`
-                      // Si el candado ya dice ese oficio, repetirlo parece un error.
-                      : locks.includes(setback.needs)
-                        ? setback.name
-                        : tradeName(setback.needs)}
+                    {/* Si el candado ya dice ese oficio, repetirlo parece un error. */}
+                    {locks.includes(setback.needs) ? setback.name : tradeName(setback.needs)}
                   </span>
                 ))}
                 <PhaseClock entry={clocks.get(phase.key)} role={phase.role} />
               </span>
               {/*
-                **El ancho de la barra es el peso de la fase**, escalado a la mayor. Con las cuatro
-                del mismo ancho, el plan de una obra sin empezar no decía nada: cuatro barras vacías
-                iguales. Así, antes de abrir ya se ve que la limpieza es casi la mitad del trabajo
-                y que la prospección se pasa en un rato.
+                **El ancho de la barra es el peso de la fase**, escalado a la mayor: así se ve que la
+                limpieza es casi la mitad del trabajo y que la prospección se pasa en un rato.
               */}
               <span className="phase-bar" style={{ width: `${Math.round(weight * 100)}%` }}>
                 <span
@@ -575,12 +601,18 @@ function Lock({ role, owned, here, settled = false, planning = false, busy = fal
     missing: `Pide un ${tradeChassis(role)} y no lo tienes: está enterrado por el mapa`,
   }[state]
   return (
-    <span className={`phase-lock is-${state}`} title={label}>
+    <span
+      className={`phase-lock is-${state}`} title={label}
+      {...(planning && { role: 'img', 'aria-label': label })}
+    >
       {/* `stop` y no `warn`: un requisito **para** la fase, no avisa de nada. El aviso es el
           contratiempo, y con el mismo icono los dos se confundían — sobre todo cuando piden el
           mismo oficio, que pasa. */}
-      <Glyph name={state === 'settled' ? 'chevron' : state === 'ok' ? 'target' : 'stop'} size={9} />
-      {tradeName(role)}
+      <Glyph
+        name={state === 'settled' ? 'chevron' : state === 'ok' ? 'target' : 'stop'}
+        size={planning ? 11 : 9}
+      />
+      {!planning && tradeName(role)}
     </span>
   )
 }
