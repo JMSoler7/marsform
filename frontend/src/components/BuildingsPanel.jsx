@@ -100,6 +100,7 @@ export default function BuildingsPanel({
             wallet={wallet}
             reservas={reservas}
             onShowSources={onShowSources}
+            blueprints={blueprints}
             headroom={headroom}
             target={target}
             busy={busy}

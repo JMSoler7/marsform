@@ -19,6 +19,7 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { operationAt, tradeName, workYield } from '../game/operations'
+import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
 import { useTicker } from '../hooks/useTicker'
@@ -37,8 +38,10 @@ export default function ParcelPanel({
   catalogueOpen,
   // Los chasis y el viaje del mapa, para el «Falta …» de la obra.
   soldierTypes, onShowSoldier,
-  // Del precio en reservas al catálogo. Ver `ReserveFix`.
+  // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
   onShowSources,
+  // El catálogo: dice qué plano produce cada caudal.
+  blueprints,
 }) {
   useTicker(500)
 
@@ -163,6 +166,7 @@ export default function ParcelPanel({
           colony={colony} market={config?.market} onAttach={onAttach}
           onSendExpedition={onSendExpedition}
           onShowSources={onShowSources}
+          blueprints={blueprints}
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
       )}
@@ -302,7 +306,7 @@ function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onCollect, onCollectAll, onUpgrade, config,
-  onAttach, ladder, onSendExpedition, onShowSources,
+  onAttach, ladder, onSendExpedition, onShowSources, blueprints,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, así que no tiene silo, nada que recolectar, y el nivel del taller es su serie.
@@ -503,10 +507,28 @@ function BuildingPanel({
           {lacking.map(({ key, amount }) => {
             const meta = resourceMeta(key)
             const text = `Faltan ${formatAmount(amount)}/h de ${meta.label.toLowerCase()}`
-            return (
-              <span key={key} className="tag is-short" role="img" aria-label={text} title={text}>
+            const source = producerOf(blueprints, key)
+            const content = (
+              <>
                 <ResourceIcon resource={key} size={14} />
                 {formatAmount(amount)}/h
+              </>
+            )
+            // Con quien lo produce en el catálogo, un toque lleva a su ficha.
+            return source ? (
+              <button
+                key={key}
+                type="button"
+                className="tag is-short"
+                aria-label={text}
+                title={text}
+                onClick={() => onShowSources?.(source.key)}
+              >
+                {content}
+              </button>
+            ) : (
+              <span key={key} className="tag is-short" role="img" aria-label={text} title={text}>
+                {content}
               </span>
             )
           })}

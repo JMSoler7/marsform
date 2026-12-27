@@ -7,7 +7,7 @@ import ReserveFix from './ReserveFix'
 import {
   FLOW_ORDER, formatAmount, perHour, resourceMeta,
 } from '../game/resources'
-import { buildState } from '../game/catalogue'
+import { buildState, producerOf } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
 
@@ -26,6 +26,10 @@ function missingFlows(keys) {
   return `${names[0].endsWith('s') ? 'faltan' : 'falta'} ${list}`
 }
 
+function capitalize(text) {
+  return text ? text[0].toUpperCase() + text.slice(1) : text
+}
+
 /**
  * Una ficha del menú de construcción: dibujo, nombre y precio. Lo demás —qué
  * hace, qué da, qué come, cuánto tarda y por qué no se puede— sale al tocar.
@@ -35,7 +39,7 @@ function missingFlows(keys) {
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
-  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources,
+  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, blueprints,
 }) {
   const [open, setOpen] = useState(false)
   // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
@@ -90,11 +94,18 @@ export default function BuildingCard({
   const supported = short.length === 0
   const missing = missingFlows(short.map(([key]) => key))
   const ready = !!target && can && !busy
+  // A quién llevar si falta caudal: el productor del primero que se nombra y que se pueda levantar.
+  const lacks = !sealed && !taken && !supported
+  const fix = lacks
+    ? FLOW_ORDER.filter((key) => short.some(([missingKey]) => missingKey === key))
+      .map((key) => ({ key, source: producerOf(blueprints, key) }))
+      .find(({ source }) => source)
+    : null
 
   // Por qué no se puede, dicho en el detalle. Se dice lo que hay que arreglar primero.
   const reason = needs ? `${needs}.`
     : taken ? 'La colonia solo puede tener uno.'
-    : !supported ? `No te da la producción: te ${missing}.`
+    : !supported ? capitalize(missing)
     : !free ? 'Todas tus cuadrillas están ocupadas.'
     // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
     : affordable && !target ? 'Elige parcela'
@@ -211,7 +222,16 @@ export default function BuildingCard({
       {open && (
         <div className="build-card-detail">
           <p className="build-card-desc">{blueprint.description}</p>
-          {reason && <p className="build-card-reason">{reason}</p>}
+          {fix ? (
+            <button
+              type="button"
+              className="btn btn-block"
+              // El clic no puede llegar a la ficha, que la plegaría.
+              onClick={(event) => { event.stopPropagation(); onShowSources?.(fix.source.key) }}
+            >
+              {capitalize(missingFlows([fix.key]))}{'\u00a0'}›
+            </button>
+          ) : reason && <p className="build-card-reason">{reason}</p>}
           {/* Producción y consumo, los dos por hora: las mismas unidades que los indicadores. */}
           <div className="build-card-rates">
             {makes && (

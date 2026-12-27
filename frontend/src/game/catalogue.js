@@ -51,6 +51,11 @@ export function byReadiness(blueprints, colony) {
 }
 
 
+/** El plano del catálogo que produce ese caudal; sin él, la colonia todavía no puede levantarlo. */
+export function producerOf(blueprints, resource) {
+  return (blueprints ?? []).find((blueprint) => blueprint.produces === resource) ?? null
+}
+
 /** Si en un grupo de `byFamily` hay algo que levantar ahora. */
 export function hasBuildable(group, colony) {
   return !!group && group.cards.some((blueprint) => buildState(blueprint, colony).can)
