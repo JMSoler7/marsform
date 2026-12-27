@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Parque: quitar «Alcance · anillo 5» y el consejo de compra",
+    "texto": "El Parque empieza ahora por las máquinas que te quedan por desenterrar, sin el consejo de compra ni la línea de alcance.",
+    "pr": 400,
+    "issue": 398
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ficha de edificio: fuera la miniatura negra, los triángulos y el «Recolectar» apagado",
     "texto": "Las fichas de los edificios son más limpias: la producción y el consumo se leen con + y −, y el botón de cobrar solo aparece cuando hay algo que recoger.",
     "pr": 399,
