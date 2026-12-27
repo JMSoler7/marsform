@@ -1,8 +1,7 @@
-"""La toma de una celda y lo que pasa al cerrar una obra.
+"""La toma de una celda.
 
-Aquí están las **decisiones**: qué paga una celda, qué se hace con lo enterrado, qué obras acabadas
-se pueden anexionar y adónde va cada máquina liberada. Cargar, mover y guardar es cosa de las vistas
-y de los modelos. Las cifras llegan en `ajustes`, un objeto con las `GAME_*`, y lo que hay en la
+Aquí están las **decisiones**: qué paga una celda y qué se hace con lo enterrado. Cargar, mover y
+guardar es cosa de las vistas y de los modelos. Las cifras llegan en `ajustes`, un objeto con las `GAME_*`, y lo que hay en la
 celda (cofre, hallazgo), como argumentos.
 """
 
@@ -106,70 +105,3 @@ def toca_colonia(x, y, colonia):
         for dy in (-1, 0, 1)
         if dx or dy
     )
-
-
-def anexionables(esperando, colonia):
-    """Qué obras acabadas se pueden anexionar ya, **en cascada** y en el orden en que entran.
-
-    `esperando` es la lista de celdas `(x, y)` de las obras en espera y `colonia`, el conjunto de
-    celdas que ya se tienen. Devuelve posiciones dentro de `esperando`.
-
-    En bucle porque cada anexión abre camino a la siguiente: con un área en fila, la primera coge la
-    que toca la ciudad y la última, la punta. Termina siempre: cada vuelta cierra al menos una o
-    para.
-    """
-    colonia = set(colonia)
-    pendientes = list(enumerate(esperando))
-    entran = []
-    movido = True
-    while movido:
-        movido = False
-        for pendiente in list(pendientes):
-            indice, (x, y) = pendiente
-            if not toca_colonia(x, y, colonia):
-                continue
-            colonia.add((x, y))
-            pendientes.remove(pendiente)
-            entran.append(indice)
-            movido = True
-    return entran
-
-
-# ── las máquinas que se liberan en un barrido ────────────────────────────────
-
-
-class Frente(NamedTuple):
-    """Otra obra del mismo barrido, vista como destino de una máquina."""
-
-    x: int
-    y: int
-    anillo: int
-    esperando: bool
-    # Los oficios que todavía necesita. Ver `obra.roles_left`.
-    oficios: tuple
-
-
-def reciclar(liberadas, frentes):
-    """A qué obra del mismo barrido va cada máquina liberada.
-
-    `liberadas` son los oficios de las máquinas (`None` si una se ha quedado sin taller) y
-    `frentes`, las demás obras abiertas del barrido. Devuelve `[(máquina, frente)]` como
-    posiciones dentro de las dos listas; la que no sale, queda libre.
-
-    De dentro hacia fuera, como todo reparto de un barrido: las celdas de la muralla desbloquean a
-    las de detrás. Y las que esperan no cuentan: su trabajo ya está hecho.
-    """
-    orden = sorted(
-        range(len(frentes)),
-        key=lambda i: (frentes[i].anillo, frentes[i].x, frentes[i].y))
-    destinos = []
-    for maquina, oficio in enumerate(liberadas):
-        if oficio is None:
-            continue
-        for indice in orden:
-            frente = frentes[indice]
-            if frente.esperando or oficio not in frente.oficios:
-                continue
-            destinos.append((maquina, indice))
-            break
-    return destinos

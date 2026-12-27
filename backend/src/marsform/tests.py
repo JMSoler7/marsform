@@ -17,45 +17,18 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import operations
 from . import levels
 from . import support
-from . import brigade
-from . import runway
 from . import terrain
-from . import bichos
 from . import bootstrap
 from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Planeta, Player,
+    CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Parcel, Planeta, Player,
     Resource, Soldier, SoldierType, Visita,
 )
-from .motor import economia
-
-# Los edificios que hacen que una colonia se sostenga sola: tomar el terreno para ellos es lo
-# que el ejército de la apertura tiene que poder hacer. Eran cuatro cuando el agua y la comida
-# existían; con la escalera de los componentes son **dos**, y la fábrica de piezas es lo primero
-# que se construye ya jugando. Ver `operations.CHAIN`.
-ECONOMY = ('solar', 'banco')
-
-
-def ring_sample(ring, samples=6):
-    """Unas cuantas celdas de un anillo, repartidas.
-
-    Un anillo no es uniforme —cada celda tiene su propio multiplicador—, así que medir una sola
-    celda mide su suerte.
-    """
-    cells = [
-        (dx, dy)
-        for dx in range(-ring, ring + 1)
-        for dy in range(-ring, ring + 1)
-        if max(abs(dx), abs(dy)) == ring
-    ]
-    step = max(1, (8 * ring) // samples)
-    return cells[::step][:samples]
-
+from .motor import construccion, economia
 
 class OpeningTests(TestCase):
     """What a colony lands with: one conquered cell, one soldier, however often it runs."""
@@ -378,6 +351,19 @@ class ColonyTests(TestCase):
         views._take_cell(parcel, self.player, timezone.now())
         parcel.save()
         return parcel
+
+    def win_cell(self, x, y):
+        """Jugar la conquista de (x, y) por la API y ganarla."""
+        game = self.post('conquista/empezar/', x=x, y=y)
+        self.assertNotIn('error', game)
+        row = ConquistaJugada.objects.get(pk=game['partida'])
+        ConquistaJugada.objects.filter(pk=row.pk).update(
+            iniciada_en=row.iniciada_en - timedelta(minutes=10))
+        answer = self.post(
+            'conquista/terminar/', partida=row.pk, ganada=True,
+            alturas=[1] * 7, duracion=300, caidos=[])
+        self.assertNotIn('error', answer)
+        self.player.refresh_from_db()
 
     def conquer_one(self):
         """Tomar la siguiente celda de la frontera. Devuelve la parcela."""
@@ -924,7 +910,7 @@ class ComponentLadderTests(ColonyTests):
         # Y desde el rojo se construye todo lo que no lo empeora, que es la cadena entera del tour.
         self.player.money = Decimal('20000')
         self.player.save()
-        for key in operations.CHAIN:
+        for key in construccion.CHAIN:
             self.grant_parcel()
             self.assertTrue(self.build(key), f'desde el rojo no se puede levantar el {key}')
         self.assertGreater(self.player.headroom()[Resource.PARTS.value], Decimal('0'),
@@ -1227,513 +1213,46 @@ class CapacityTests(ColonyTests):
 
 # Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
 @override_settings(GAME_NIEBLA=False)
-class OperationTests(ColonyTests):
-    """La brigada: conquistar como una obra.
-
-    El modo por omisión del juego, y el que cubre esta clase. Lo que hay que garantizar no es que
-    una barra suba: son las cuatro propiedades de las que depende que el modelo sea un juego y no
-    una espera.
-
-    1. **El reloj es del servidor y no de la pestaña.** Avanzar en trocitos da lo mismo que avanzar
-       de una vez, así que cerrar el navegador no regala ni cuesta trabajo.
-    2. **La brigada decide el ritmo.** Más máquinas y mejores van más rápido, y la máquina de la
-       fase vale el doble que otra cualquiera.
-    3. **Las cerraduras bloquean, no matan.** Sin la llave la fase no avanza; con ella, sigue.
-    4. **Terminar paga.** Una obra terminada da la celda, el botín y lo que hubiera
-       enterrado.
-    """
-
-    def open_on(self, cell=None):
-        """Abrir una obra en una celda de la frontera, y devolver (celda, respuesta)."""
-        x, y = cell or self.frontier_cell()
-        return (x, y), self.post('operations/start/', x=x, y=y)
-
-    def rewind(self, seconds, operation=None):
-        """Hacer como si hubieran pasado `seconds` desde la última cuenta.
-
-        Es la única forma honesta de probar un modelo que avanza con el reloj: mover el reloj de la
-        obra hacia atrás y dejar que la siguiente petición cuente. Devuelve la obra recargada.
-        """
-        operation = operation or Operation.objects.filter(
-            player=self.player, outcome=Operation.ACTIVE).first()
-        operation.advanced_at = operation.advanced_at - timedelta(seconds=seconds)
-        operation.save(update_fields=['advanced_at'])
-        return operation
-
-    # ── abrir ────────────────────────────────────────────────────────────────
-
-    def test_opening_a_front_freezes_the_cell(self):
-        (x, y), data = self.open_on()
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        parcel = Parcel.objects.get(x=x, y=y)
-        self.assertEqual(operation.defence, parcel.current_defence())
-        self.assertEqual(operation.progress, Decimal('0'))
-        # Y el trabajo total sale de la defensa —que sigue siendo la única medida de una celda—
-        # dividido por la prisa de la apertura, que en la primera obra de una partida es la entera.
-        self.assertEqual(
-            data['operation']['total'],
-            str((operations.work_total(parcel.current_defence())
-                 / settings.GAME_OPERATION_HASTE).quantize(Decimal('0.01'))))
-        # Con las fases que su anillo abre —una en la apertura— y un contratiempo por fase.
-        mine = operations.phases_for(x, y)
-        self.assertEqual(
-            [phase['key'] for phase in data['operation']['phases']],
-            [phase['key'] for phase in mine])
-        self.assertEqual(len(operation.setbacks), len(mine))
-
-    def test_only_the_frontier(self):
-        far = self.post('operations/start/', x=20, y=20)
-        self.assertIn('error', far)
-        self.assertEqual(Operation.objects.count(), 0)
-
-    def test_one_front_per_cell(self):
-        (x, y), _ = self.open_on()
-        again = self.post('operations/start/', x=x, y=y)
-        self.assertIn('error', again)
-
-    @override_settings(GAME_OPERATION_FRONTS=2)
-    def test_the_brigade_only_reaches_so_far(self):
-        """Hay un tope de frentes, y es donde vive la decisión de repartir."""
-        opened = 0
-        for cell in self.free_frontier(4):
-            if 'error' not in self.post('operations/start/', x=cell[0], y=cell[1]):
-                opened += 1
-        self.assertEqual(opened, 2)
-
-    # ── el reloj ─────────────────────────────────────────────────────────────
-
-    def test_nothing_happens_without_a_brigade(self):
-        """Una obra sin máquinas no avanza. El reloj no trabaja solo.
-
-        Hay que vaciarla a mano para poder probarlo: **abrir una obra manda la cuadrilla**, así que
-        una obra recién abierta nunca está vacía. El estado sigue existiendo —te traes la máquina a
-        otro frente y esta obra se para— y sigue siendo el que hace que repartir signifique algo.
-        """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, remove=True)
-        self.assertEqual(Operation.objects.get(parcel__x=x).units.count(), 0)
-        # Lo que llevaba hecho **hasta el momento de vaciarla**, que no es cero: entre abrir y
-        # traerse la máquina pasa el rato que tardan dos peticiones, y ese rato se trabajó. Lo que
-        # esta prueba fija es que a partir de ahí no se mueve.
-        done = Operation.objects.get(parcel__x=x).progress
-        self.rewind(600)
-        self.tick()
-        self.assertEqual(Operation.objects.get(parcel__x=x).progress, done)
-
-    def test_a_machine_digs(self):
-        # Sin asignar nada a mano: abrir la obra ya manda una máquina de cada oficio que pide, y en
-        # una celda de la apertura ese oficio es uno solo — la escolta.
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        # Cinco segundos: con la prisa de la apertura la primera obra de una partida dura poco más
-        # que eso, y lo que se mide aquí es que **avanza**, no que acabe.
-        self.rewind(5)
-        data = self.tick()
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertGreater(operation.progress, Decimal('0'))
-        # Y el parque lo dice: esa plaza está fuera de casa.
-        entry = next(s for s in data['soldiers'] if s['id'] == soldier.pk)
-        self.assertEqual(entry['out'], 1)
-
-    def test_the_clock_does_not_care_how_often_you_look(self):
-        """Avanzar de una vez y avanzar a trocitos dan lo mismo.
-
-        Es la propiedad que permite colgar el avance del tick de cualquier petición, y la que hace
-        que cerrar la pestaña no sea ni un truco ni un castigo. Se comprueba con dos colonias porque
-        es una propiedad del avance y no de una partida.
-        """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-        operation = Operation.objects.filter(parcel__x=x, parcel__y=y).first()
-
-        whole = Operation.objects.get(pk=operation.pk)
-        whole.advance(whole.advanced_at + timedelta(seconds=300))
-        pieces = Operation.objects.get(pk=operation.pk)
-        for step in range(1, 31):
-            pieces.advance(pieces.advanced_at + timedelta(seconds=10))
-        self.assertEqual(whole.progress, pieces.progress)
-        self.assertEqual(whole.lost, pieces.lost)
-
-    def test_only_the_trade_of_the_phase_works(self):
-        """**Cada fase la trabaja su oficio y nadie más.**
-
-        Aquí se fijaba que la máquina del oficio rendía *el doble*, o sea que las demás rendían la
-        mitad. Y esa mitad hacía dos cosas mal: el panel tenía que listar las seis máquinas de la
-        colonia en cualquier obra —sin forma de saber cuáles servían ahí— y convertía el reparto de
-        la brigada en «manda todo lo que tengas», que es el modelo entero reducido a llenar el frente
-        que tienes delante.
-
-        Con cero fuera de su fase, lo que decide una obra es traer los oficios que la celda pide.
-        """
-        self.assertGreater(operations.machine_yield('scout', 1, 'prospeccion'), 0)
-        self.assertEqual(operations.machine_yield('shooter', 1, 'prospeccion'), 0)
-        # Y en la fase de al lado se cambian los papeles.
-        self.assertGreater(operations.machine_yield('shooter', 1, 'limpieza'), 0)
-        self.assertEqual(operations.machine_yield('scout', 1, 'limpieza'), 0)
-
-    def test_a_level_buys_pace(self):
-        """La escalera del taller sigue siendo la escalera: lo que compra ahora es ritmo."""
-        first = operations.machine_yield('mortar', 1, 'brecha')
-        tenth = operations.machine_yield('mortar', 10, 'brecha')
-        self.assertGreater(tenth, first * 4)
-
-    # ── las cerraduras ───────────────────────────────────────────────────────
-
-    def test_the_escort_is_always_required(self):
-        """La limpieza pide escolta en cualquier celda: algo tiene que cubrir a la brigada."""
-        needs = operations.requirements(3, 0)
-        self.assertIn('shooter', needs['limpieza'])
-
-    def test_the_locks_come_from_the_traits(self):
-        """Y las otras tres cerraduras son los rasgos de la celda, no una tabla nueva.
-
-        Es la propiedad que hace que el trabajo de los rasgos no se haya tirado: la celda que en el
-        asedio traía velados es la celda que en la obra no se puede prospectar sin ojos.
-        """
-        for trait, (phase, role) in operations.LOCKS.items():
-            cell = next(
-                ((x, y) for x, y in ring_sample(14, samples=8 * 14)
-                 if trait in operations.cell_traits(x, y)),
-                None,
-            )
-            with self.subTest(trait):
-                self.assertIsNotNone(cell, f'ninguna celda del anillo 14 trae {trait}')
-                self.assertIn(role, operations.requirements(*cell).get(phase, []))
-
-    def test_a_locked_phase_stalls_and_then_moves(self):
-        """Sin la llave la fase no avanza; en cuanto llega, sigue. Bloquea, no mata."""
-        # Una celda del anillo 1: **una sola fase**, la limpieza, que es la del Trípode. Con más
-        # fases la prueba mediría dos cosas a la vez.
-        parcel = Parcel.objects.get_or_create(x=1, y=1)[0]
-        operation = Operation.objects.create(
-            player=self.player, parcel=parcel, defence=Decimal('10'),
-            setbacks=[])
-        soldier = self.player.soldiers()[0]
-        # Se fuerza el bloqueo pidiendo en esa fase un rol que la colonia no tiene.
-        needs = {'limpieza': ['mender']}
-        operation.needs = lambda: needs
-        OperationUnit.objects.create(operation=operation, soldier=soldier)
-        stalled = operation.advance(timezone.now() + timedelta(seconds=600))
-        self.assertFalse(stalled)
-        self.assertEqual(operation.progress, Decimal('0'))
-        # Y con la llave puesta, la misma obra avanza.
-        operation.needs = lambda: {}
-        operation.advance(operation.advanced_at + timedelta(seconds=60))
-        self.assertGreater(operation.progress, Decimal('0'))
-
-    # ── los contratiempos ────────────────────────────────────────────────────
-
-    def test_a_setback_costs_work_when_nobody_answers(self):
-        """Cruzar un contratiempo sin la máquina que pide cuesta trabajo hecho."""
-        parcel = Parcel.objects.get_or_create(x=1, y=1)[0]
-        soldier = self.player.soldiers()[0]
-        plan = [{'phase': 'limpieza', 'key': 'averia', 'needs': 'mender',
-                 'at': '0.5', 'extra': '0.25', 'done': False, 'paid': False}]
-        operation = Operation.objects.create(
-            player=self.player, parcel=parcel, defence=Decimal('10'), setbacks=plan)
-        OperationUnit.objects.create(operation=operation, soldier=soldier)
-        operation.advance(timezone.now() + timedelta(seconds=3600))
-        self.assertTrue(operation.setbacks[0]['paid'])
-        self.assertGreater(operation.lost, Decimal('0'))
-
-    def test_and_nothing_when_the_machine_is_there(self):
-        """Con la máquina en el sitio, el contratiempo pasa y no cuesta nada."""
-        parcel = Parcel.objects.get_or_create(x=-1, y=1)[0]
-        soldier = self.player.soldiers()[0]
-        plan = [{'phase': 'limpieza', 'key': 'eclosion', 'needs': 'shooter',
-                 'at': '0.5', 'extra': '0.25', 'done': False, 'paid': False}]
-        operation = Operation.objects.create(
-            player=self.player, parcel=parcel, defence=Decimal('10'), setbacks=plan)
-        OperationUnit.objects.create(operation=operation, soldier=soldier)
-        operation.advance(timezone.now() + timedelta(seconds=3600))
-        self.assertTrue(operation.setbacks[0]['done'])
-        self.assertFalse(operation.setbacks[0]['paid'])
-        self.assertEqual(operation.lost, Decimal('0'))
-
-    def test_no_cell_asks_for_a_chassis_it_did_not_already_ask_for(self):
-        """**Un contratiempo solo pide oficios que la celda ya pedía.**
-
-        Era el fallo que se veía jugando la apertura: una celda de anillo 1 tiene una sola fase —la
-        limpieza, la del Trípode— y sacaba una veta de gas a mitad de obra, que pide una Nevera que
-        la colonia no desentierra hasta el anillo 5. Un peaje que no se puede pagar no es un peaje,
-        es un muro, y encima uno que contradice lo que el mapa acababa de prometer: que ahí con
-        Trípodes basta.
-
-        Así que el sorteo se hace entre los contratiempos de los oficios de la propia celda. Se
-        comprueba por todo el barrio de salida y por unos cuantos anillos más, porque la regla vale
-        para todos: lo que cambia con el anillo es cuántos oficios entran en el sombrero.
-        """
-        for x in range(-9, 10):
-            for y in range(-9, 10):
-                roles = {phase['role'] for phase in operations.phases_for(x, y)}
-                for setback in operations.setbacks(x, y):
-                    self.assertIn(
-                        setback['needs'], roles,
-                        f'la celda ({x}, {y}) pide un {setback["needs"]} para su '
-                        f'{setback["key"]} y no lo pedía para nada más')
-
-    def test_the_setback_plan_talks_about_the_phases_the_cell_has(self):
-        """Y habla de **las fases de esta obra**, hallazgo incluido.
-
-        Una celda con hallazgo la defiende La Guardia, que no trae rasgos, así que tiene las fases
-        de su anillo y ninguna forzada — y el plan de contratiempos se sacaba sin mirar eso. El
-        resultado era un plan que nombraba una fase que la obra no tenía: un contratiempo que nunca
-        se cruza, o peor, uno que se cruza en la fase equivocada.
-        """
-        cell = next(
-            ((x, y) for x in range(-14, 15) for y in range(-14, 15)
-             if terrain.is_guarded(x, y, self.player.map_seed)), None)
-        self.assertIsNotNone(cell, 'el mapa de esta partida no tiene hallazgos')
-        for guarded in (True, False):
-            phases = [phase['key'] for phase in operations.phases_for(*cell, guarded)]
-            plan = [one['phase'] for one in operations.setbacks(*cell, guarded)]
-            self.assertEqual(plan, phases)
-
-    def test_the_opening_only_throws_what_an_escort_can_answer(self):
-        """Y en la apertura, donde solo hay limpieza, el contratiempo es el de la escolta.
-
-        Que es la que ya está en la obra —sin ella la fase no avanza— así que sale **atendido**: en
-        las primeras celdas el contratiempo enseña qué es un contratiempo sin cobrar por la clase.
-        Cobrar viene después, cuando una celda pide tres oficios y solo caben dos.
-        """
-        plan = operations.setbacks(1, 0)
-        self.assertEqual([one['key'] for one in plan], ['eclosion'])
-        self.assertEqual(plan[0]['needs'], 'shooter')
-
-    def test_a_cell_always_throws_the_same_problems(self):
-        """Deterministas por celda: se pueden leer en el informe y volver preparado."""
-        self.assertEqual(operations.setbacks(4, 7), operations.setbacks(4, 7))
-        others = {
-            tuple(s['key'] for s in operations.setbacks(4, offset))
-            for offset in range(-6, 7)
-        }
-        self.assertGreater(len(others), 1, 'todas las celdas dan el mismo problema')
-
-    # ── el reparto ───────────────────────────────────────────────────────────
-
-    def test_the_whole_workshop_goes_in_one_request(self):
-        """`all` manda **todas las plazas libres** del chasis de una vez.
-
-        Es lo mismo que pulsar el + una vez por plaza, y existe porque eso es lo que se hace siempre:
-        la jugada normal es «este taller, entero, aquí». Y en una sola petición no hay estado
-        intermedio, que en el panel se notaba — con tres clics seguidos se redibuja tres veces y los
-        botones se mueven bajo el cursor.
-        """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.assertGreater(soldier.slots, 1, 'el Trípode de salida tiene que traer dos plazas')
-
-        answer = self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, all=True)
-        self.assertNotIn('error', answer)
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertEqual(operation.units.count(), soldier.slots)
-        self.assertEqual(len(answer['operation']['machines']), soldier.slots)
-
-        # Y no se pasa de las plazas que hay: la segunda vez no cabe nada.
-        again = self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, all=True)
-        self.assertIn('error', again)
-        self.assertEqual(Operation.objects.get(pk=operation.pk).units.count(), soldier.slots)
-
-    def test_going_with_everything_fills_what_the_cell_asks_for(self):
-        """**Ir con todo**: cada plaza libre que le sirva a la obra, en una petición.
-
-        Abrir una obra manda una máquina de cada oficio —lo justo para que no nazca muerta— y esto es
-        la decisión de después: toda la brigada aquí. Lo que fija esta prueba es el «que le sirva»,
-        que es donde está el criterio: **solo los oficios que la obra todavía necesita**. Mandar un
-        chasis cuya fase ya pasó sería llenarle la celda de máquinas que rinden cero y que volverían
-        a casa en el siguiente tick.
-        """
-        (x, y), _ = self.open_on()
-        raso = self.player.soldiers()[0]
-        # Un Rodillo libre: esta celda no pide consolidación, así que «todo» no lo manda.
-        roller = self.grant_soldier('rodillo')
-
-        answer = self.post('operations/crew/', x=x, y=y)
-        self.assertNotIn('error', answer)
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertEqual(operation.units.count(), raso.slots)
-        self.assertEqual(
-            {unit.soldier_id for unit in operation.units.all()}, {raso.pk})
-        self.assertEqual(Soldier.objects.get(pk=roller.pk).busy_count, 0)
-
-        # Y con la obra llena, no hay nada que mandar.
-        again = self.post('operations/crew/', x=x, y=y)
-        self.assertIn('error', again)
-
-    def test_min_leaves_one_and_sends_the_rest_home(self):
-        """`min` deja **una sola** y devuelve el resto. La jugada de recoger sin parar la obra.
-
-        Con una máquina la fase sigue avanzando, así que la celda se completa igual —más despacio— y
-        las plazas que vuelven abren otro frente. Con el `−` a pulsaciones se llega al mismo sitio
-        contando de uno en uno y con el riesgo de pasarse: quitar la última para la obra en seco, y
-        una obra parada es el peor estado del modelo.
-        """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, all=True)
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertEqual(operation.units.count(), soldier.slots)
-
-        answer = self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, min=True)
-        self.assertNotIn('error', answer)
-        self.assertEqual(operation.units.count(), 1)
-        # Y la obra **no se ha parado**: sigue teniendo su oficio dentro.
-        self.assertEqual(answer['operation']['blocked'], [])
-        self.assertGreater(Decimal(answer['operation']['rate']), 0)
-        # Las demás plazas están libres de verdad.
-        self.assertEqual(Soldier.objects.get(pk=soldier.pk).busy_count, 1)
-
-        # Y pedirlo otra vez no hace nada: el estado que pedía ya es el que hay.
-        again = self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, min=True)
-        self.assertIn('error', again)
-        self.assertEqual(operation.units.count(), 1)
-
-    def test_a_machine_goes_home_when_its_phase_is_done(self):
-        """**Al acabar su fase, la máquina vuelve sola.**
-
-        Una celda de anillo 8 tiene enfriado, brecha y limpieza. Cuando el enfriado acaba, la Nevera
-        que lo hizo se quedaba de pie en la obra con su plaza ocupada, y recuperarla era acordarse de
-        traerla a mano — con una o dos plazas por chasis, eso es media partida de administración.
-
-        Lo que esta prueba fija es lo fino de la regla, que es donde estaba la decisión: se va la que
-        **ya no hace falta aquí**, no todas.
-        """
-        # Una celda con enfriado y limpieza: se busca por sus fases, que salen del anillo.
-        target = next(
-            ((x, y) for x in range(-9, 10) for y in range(-9, 10)
-             if [phase['role'] for phase in operations.phases_for(x, y)] == ['freezer', 'shooter']),
-            None,
-        )
-        self.assertIsNotNone(target, 'el mapa no tiene una celda de enfriado + limpieza')
-        x, y = target
-        parcel = Parcel.objects.get_or_create(x=x, y=y)[0]
-        cryo = self.grant_soldier('cryo')
-        raso = self.player.soldiers()[0]
-        operation = Operation.objects.create(
-            player=self.player, parcel=parcel, defence=Decimal('10'),
-            setbacks=operations.setbacks(x, y))
-        OperationUnit.objects.create(operation=operation, soldier=cryo)
-        OperationUnit.objects.create(operation=operation, soldier=raso)
-
-        # Nada mientras el enfriado está a medias.
-        operation.advance(operation.advanced_at + timedelta(seconds=1))
-        operation.save()
-        self.assertEqual(len(operation.release_done()), 0)
-        self.assertEqual(operation.units.count(), 2)
-
-        # Y con el enfriado hecho, la Nevera se va y la escolta se queda.
-        operation.advance(operation.advanced_at + timedelta(seconds=600))
-        operation.save()
-        self.assertEqual(
-            operations.phase_of(operation.progress, operation.total(), operation.phase_list()),
-            'limpieza')
-        self.assertEqual(len(operation.release_done()), 1)
-        self.assertEqual(
-            [unit.soldier.soldier_type.role for unit in operation.units.all()], ['shooter'])
-        # Y su plaza está libre de verdad: es de lo que iba todo esto.
-        self.assertEqual(Soldier.objects.get(pk=cryo.pk).busy_count, 0)
-
-    def test_a_machine_with_nothing_to_do_here_does_not_stay(self):
-        """Y una máquina que **ninguna** fase de la celda pide tampoco se queda.
-
-        Esto fue una excepción durante un rato: se le llamaba «voluntaria» y se dejaba, porque fuera
-        de su fase rendía la mitad y echarla habría sido quitarle al jugador una jugada. Desde que
-        rinde **cero** fuera de su fase (`operations.machine_yield`), dejarla ahí solo sería tenerle
-        una plaza secuestrada.
-        """
-        (x, y), _ = self.open_on()
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        roller = self.grant_soldier('rodillo')
-        OperationUnit.objects.create(operation=operation, soldier=roller)
-
-        operation.advance(operation.advanced_at + timedelta(seconds=2))
-        operation.save()
-        self.assertEqual(len(operation.release_done()), 1)
-        self.assertEqual(
-            [unit.soldier.soldier_type.role for unit in operation.units.all()], ['shooter'])
-
-    def test_a_machine_cannot_be_on_two_fronts(self):
-        """Las plazas son la moneda de este modelo: una ocupada no está en otro sitio.
-
-        Y desde que **abrir una obra manda la cuadrilla**, la moneda se gasta al abrir: con las dos
-        plazas del Trípode de salida caben dos frentes, y el tercero no se puede ni abrir. Es la
-        misma regla de antes contada donde ahora se nota — antes se abrían tres obras vacías y el
-        jugador descubría el problema al repartir.
-        """
-        soldier = self.player.soldiers()[0]
-        self.assertEqual(soldier.slots, 2)
-        cells = self.free_frontier(3)
-        (a, b, c) = cells[0], cells[1], cells[2]
-        self.assertNotIn('error', self.post('operations/start/', x=a[0], y=a[1]))
-        self.assertNotIn('error', self.post('operations/start/', x=b[0], y=b[1]))
-
-        third = self.post('operations/start/', x=c[0], y=c[1])
-        self.assertIn('error', third)
-        self.assertIn('escolta', third['error'])
-        self.assertFalse(Operation.objects.filter(parcel__x=c[0], parcel__y=c[1]).exists())
-
-        # Y traerla de vuelta libera la plaza al momento: la obra se puede abrir.
-        self.post('operations/assign/', x=a[0], y=a[1], soldier=soldier.pk, remove=True)
-        self.assertNotIn('error', self.post('operations/start/', x=c[0], y=c[1]))
-
-    # ── terminar y abandonar ─────────────────────────────────────────────────
+class ConqueredGroundTests(ColonyTests):
+    """Lo que da ganar una celda, la apertura que se apoya en ello y los atajos de depuración."""
 
     def test_finishing_takes_the_cell_and_pays_for_it(self):
-        """Una obra terminada da exactamente lo que daba un asedio ganado.
-
-        El botín, la experiencia y la celda. Es lo que garantiza que el modo de conquista sea una
-        forma de jugar y no una forma de cobrar — y sale de que el premio es una función compartida,
-        `views._take_cell`.
-        """
-        (x, y), _ = self.open_on()
-        parcel = Parcel.objects.get(x=x, y=y)
+        """Una partida ganada da la celda, el botín y la experiencia, por `views._take_cell`."""
+        x, y = self.frontier_cell()
+        parcel = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=x, y=y)[0]
         expected = parcel.loot()
         before = self.player.money
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-        # Tiempo de sobra para la obra entera, y con eso se comprueba de paso que el avance no se
-        # pasa del total.
-        self.rewind(60 * 60 * 24)
-        data = self.tick()
+
+        self.win_cell(x, y)
 
         parcel.refresh_from_db()
         self.player.refresh_from_db()
         self.assertEqual(parcel.owner_id, self.player.pk)
         self.assertEqual(self.player.money - before, expected)
         self.assertGreater(self.player.xp, 0)
-        self.assertEqual(
-            Operation.objects.get(parcel=parcel).outcome, Operation.WON)
         # Y la máquina ha vuelto a casa.
-        entry = next(s for s in data['soldiers'] if s['id'] == soldier.pk)
-        self.assertEqual(entry['out'], 0)
+        self.assertEqual(self.player.soldiers()[0].busy_count, 0)
 
-    def finish_work_on(self, cell):
-        """Abrir la obra de `cell`, pegada a la ciudad, y dejarla terminar."""
+    def win_next_to(self, cell):
+        """Ganar `cell`, pegada a la ciudad."""
         neighbour = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=cell[0] + 1, y=cell[1])[0]
         neighbour.capture(self.player, timezone.now())
         neighbour.save()
-        self.assertNotIn('error', self.post('operations/start/', x=cell[0], y=cell[1]))
-        # La obra, casi acabada: lo que se prueba es el premio, no el reloj.
-        Operation.objects.filter(parcel__x=cell[0], parcel__y=cell[1]).update(
-            progress=Decimal('999999'))
-        self.tick()
-        self.player.refresh_from_db()
+        self.win_cell(*cell)
         return self.player.parcels.get(x=cell[0], y=cell[1])
 
-    def test_a_former_arena_cell_hands_over_its_find_when_the_work_ends(self):
-        """Lo que antes se peleaba se conquista con obra, y el hallazgo llega al terminarla."""
+    def test_a_former_arena_cell_hands_over_its_find_when_the_game_is_won(self):
+        """El hallazgo enterrado llega al ganar la celda."""
         cell = self.cache_of('cryo')
         self.assertNotIn('cryo', self.player.unlocked or [])
 
-        taken = self.finish_work_on(cell)
+        taken = self.win_next_to(cell)
 
         self.assertIn('cryo', self.player.unlocked)
         self.assertEqual(taken.blueprint.key, 'cryo', 'la Nevera se levanta en su celda')
         self.assertEqual(taken.level, 1)
 
-    def test_a_chest_is_paid_when_the_work_ends(self):
+    def test_a_chest_is_paid_when_the_game_is_won(self):
         x, y = self.chest_of()
         parcel = Parcel(x=x, y=y)
         chest = parcel.chest_value(self.player.map_seed)
@@ -1752,7 +1271,7 @@ class OperationTests(ColonyTests):
             paid.append(player.money - before)
 
         with mock.patch.object(views, '_take_cell', spy):
-            self.finish_work_on((x, y))
+            self.win_next_to((x, y))
         self.assertEqual(paid, [parcel.loot() + chest])
 
     def test_the_chests_are_spread_and_deterministic(self):
@@ -1770,183 +1289,26 @@ class OperationTests(ColonyTests):
             self.assertGreaterEqual(max(abs(x), abs(y)), 2)
             self.assertIsNone(terrain.cache_key(x, y, seed))
 
-    def test_abandoning_leaves_the_work_on_the_cell(self):
-        """Y se queda como defensa derribada, que es lo que luego se cura solo."""
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-        # Un cuarto de la obra, más o menos: con la prisa de la apertura, medio minuto la habría
-        # terminado y no habría nada que abandonar.
-        self.rewind(4)
-        self.tick()
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        done = operation.progress / operation.total()
-        self.assertGreater(done, 0)
-
-        self.post('operations/abandon/', x=x, y=y)
-        parcel = Parcel.objects.get(x=x, y=y)
-        self.assertIsNotNone(parcel.defence)
-        self.assertLess(parcel.defence, parcel.max_defence())
-        self.assertEqual(
-            Operation.objects.get(pk=operation.pk).outcome, Operation.ABANDONED)
-        # Las máquinas vuelven a casa.
-        self.assertEqual(self.player.soldiers()[0].busy_count, 0)
-
-    def test_the_first_works_are_quick_and_then_slow_down_in_steps(self):
-        """La apertura corre, y **baja en rampa** en vez de caer de golpe.
-
-        Cinco minutos para la primera celda es lo que tarda en cerrar el juego alguien que acaba de
-        aterrizar: la primera conquista no es contenido, es el tutorial. Pero el descuento tampoco
-        puede apagarse en seco — lo midió el robot de `tests_hour.py`: con el acantilado, la cuarta
-        celda de una partida tardaba cinco segundos y la quinta setenta, justo cuando el jugador
-        acaba de aprender a jugar. Así que hay tres tramos, y esta prueba los recorre:
-
-            cadena a medias   ÷12   el tour
-            hasta 6 celdas    ÷4    el primer viaje, a desenterrar la primera máquina
-            hasta 12 celdas   ÷2
-            más               ÷1    y la obra dura horas (`trabajo_de_horas`)
-
-        Ver `GAME_OPERATION_HASTE` y `GAME_OPERATION_RAMP`.
-        """
-        (x, y), data = self.open_on()
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        full = operations.work_total(operation.defence)
-        # Recién aterrizada, la cadena no existe: el descuento entero.
-        self.assertEqual(operation.haste, settings.GAME_OPERATION_HASTE)
-        self.assertLess(operation.total(), full / 4)
-        self.assertEqual(data['operation']['total'], str(operation.total()))
-        self.post('operations/abandon/', x=x, y=y)
-
-        # Con la cadena en pie se acaba el tramo del tutorial, pero no la prisa: **la condición del
-        # primero es lo construido** —para que se apague en el mismo momento en que el tour termina—
-        # y la de los siguientes es cuánto terreno llevas.
-        for key in operations.CHAIN:
-            parcel = self.grant_parcel()
-            parcel.blueprint = BuildingBlueprint.objects.get(key=key)
-            parcel.level = 1
-            parcel.save()
-        self.assertEqual(self.haste_now(), Decimal('4'))
-
-        # Un tramo más allá, la mitad.
-        while self.player.parcels.count() <= 6:
-            self.grant_parcel()
-        self.assertEqual(self.haste_now(), Decimal('2'))
-
-        # Y con colonia de verdad, el precio entero.
-        while self.player.parcels.count() <= 12:
-            self.grant_parcel()
-        self.assertEqual(self.haste_now(), Decimal('1'))
-        cell = self.free_frontier(1)[0]
-        again = self.post('operations/start/', x=cell[0], y=cell[1])
-        self.assertNotIn('error', again)
-        later = Operation.objects.filter(outcome=Operation.ACTIVE).order_by('-id').first()
-        self.assertEqual(later.haste, Decimal('1'))
-        self.assertEqual(later.total(), operations.trabajo_de_horas(
-            later.parcel.x, later.parcel.y, later.defence, self.player.parcels.count()))
-
-    def haste_now(self):
-        """La prisa que le tocaría a una obra abierta ahora mismo."""
-        return operations.haste(self.player.active_parcels(), self.player.parcels.count())
-
-    def test_only_tripods_cannot_take_the_whole_map(self):
-        """**Con solo Trípodes no se conquista el mapa esperando**, y ésta es la puerta.
-
-        Es la propiedad que el modelo de la obra había perdido y que el asedio tenía gratis. Un
-        asedio se puede *perder*, así que había celdas imposibles; una obra solo tarda, así que sin
-        puertas el anillo 30 es el anillo 1 con siete horas de paciencia.
-
-        La puerta es **el número de fases**: una celda tiene las que su anillo ha abierto, y cada
-        fase pide su máquina. Así que lo que hay que garantizar son dos cosas:
-
-        1. **La apertura está abierta.** Hasta el anillo 5, ninguna celda pide nada que no sea el
-           Trípode: es la zona del tutorial y de la primera cadena.
-        2. **Y a partir de ahí hay puerta.** Del 6 en adelante, una colonia de Trípodes se queda
-           fuera — y con la máquina de esa banda, entra.
-        """
-
-        def shut(x, y, have):
-            needs = operations.requirements(x, y)
-            return [role for roles in needs.values() for role in roles if role not in have]
-
-        only = {'shooter'}
-        for ring in (1, 3, 5):
-            for x, y in ring_sample(ring, samples=8 * ring):
-                with self.subTest(ring=ring, cell=(x, y)):
-                    self.assertEqual(shut(x, y, only), [], 'la apertura tiene que estar abierta')
-
-        # Y del 6 en adelante, cada banda pide la máquina que se desentierra justo antes.
-        bands = [
-            (6, {'freezer'}),
-            (8, {'freezer', 'mortar'}),
-            (10, {'freezer', 'mortar', 'scout'}),
-            (13, {'freezer', 'mortar', 'scout', 'roller'}),
-        ]
-        for ring, keys in bands:
-            cell = ring_sample(ring, samples=8)[0]
-            with self.subTest(ring=ring):
-                self.assertNotEqual(
-                    shut(*cell, only), [],
-                    f'el anillo {ring} se puede tomar con solo Trípodes: no hay puerta')
-                self.assertEqual(
-                    shut(*cell, only | keys), [],
-                    f'el anillo {ring} sigue cerrado con {sorted(keys)}: la banda no abre')
-
-    def test_no_phase_arrives_before_its_machine(self):
-        """Y ninguna fase aparece antes de que su máquina esté enterrada por el mapa.
-
-        Es la regla que hace que la escalera sea una escalera y no un peaje: cuando el anillo 8 pide
-        una Oruga, la Oruga lleva un anillo entero al alcance. Se comprueba contra el final de su
-        banda, que es el peor caso — la máquina puede haber caído en el anillo más lejano de las
-        tres que su banda cubre.
-        """
-        latest = {}
-        for start, end, key, _ in settings.GAME_CACHE_BANDS:
-            latest[key] = max(latest.get(key, 0), end)
-        chassis = {kind.role: kind.key for kind in SoldierType.objects.all()}
-        for phase in operations.PHASES:
-            if phase['ring'] == 0:
-                continue
-            key = chassis.get(phase['role'])
-            with self.subTest(phase['key']):
-                self.assertIsNotNone(key, f'{phase["role"]} no es el rol de ningún chasis')
-                self.assertGreater(
-                    phase['ring'], latest.get(key, 0),
-                    f'la fase {phase["key"]} sale en el anillo {phase["ring"]} y su {key} puede '
-                    f'estar en el {latest.get(key)}',
-                )
-
-    def test_the_opening_cells_have_one_phase(self):
-        """Las celdas de la apertura tienen **una** fase, y es la del Trípode.
-
-        Es lo que hace que el tour del arranque se pueda enseñar: cuatro fases en la primera celda
-        eran tres explicaciones de máquinas que el jugador no tiene.
-        """
-        for ring in (1, 2, 3, 4, 5):
-            for x, y in ring_sample(ring, samples=8 * ring):
-                phases = operations.phases_for(x, y)
-                with self.subTest(ring=ring, cell=(x, y)):
-                    self.assertEqual([phase['key'] for phase in phases], ['limpieza'])
-
     def test_the_opening_builds_are_instant(self):
         """Y los edificios de la apertura no tardan nada, que era el poste largo.
 
         El tour pide cuatro celdas y cuatro edificios, y los edificios eran una hora larga en fila
         con una sola cuadrilla. Primero se dividieron por la prisa y se les puso un tope de dos
         minutos; ocho minutos de barra en la única parte del juego que hay que aprender siguen siendo
-        demasiados. Ver `operations.opening_build`.
+        demasiados. Ver `construccion.opening_build`.
         """
         fresh = self.player.active_parcels()
-        self.assertEqual(operations.opening_build(3600, fresh, 1), 0)
-        self.assertEqual(operations.opening_build(60, fresh, 1), 0)
+        self.assertEqual(construccion.opening_build(3600, fresh, 1, settings), 0)
+        self.assertEqual(construccion.opening_build(60, fresh, 1, settings), 0)
 
         # Con la cadena en pie, los relojes de verdad.
-        for key in operations.CHAIN:
+        for key in construccion.CHAIN:
             parcel = self.grant_parcel()
             parcel.blueprint = BuildingBlueprint.objects.get(key=key)
             parcel.level = 1
             parcel.save()
         done = self.player.active_parcels()
-        self.assertEqual(operations.opening_build(3600, done, 5), 3600)
+        self.assertEqual(construccion.opening_build(3600, done, 5, settings), 3600)
 
     def test_and_the_build_endpoint_uses_it(self):
         """La regla no vale de nada si el extremo que planta el edificio no la aplica."""
@@ -1967,26 +1329,6 @@ class OperationTests(ColonyTests):
         menu = self.get('blueprints/')
         solar = next(entry for entry in menu if entry['key'] == 'solar')
         self.assertEqual(solar['build_seconds'], 0)
-
-    def test_the_eta_never_says_zero_with_work_left(self):
-        """Y la cuenta atrás nunca dice cero mientras quede trabajo.
-
-        Es un contrato con el cliente y no un detalle de redondeo: el navegador arma una
-        sincronización **justo para cuando la obra termine**, porque el servidor solo cuenta el
-        trabajo cuando le llega una petición y sin eso la barra se queda llena hasta veinte segundos.
-        Con un `eta` truncado, esa petición llegaba antes de tiempo y había que repetirla.
-        """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-
-        # A cuatro décimas del final: queda trabajo, así que el reloj no puede decir cero.
-        total = operation.total()
-        operation.progress = total - (operation.rate() * Decimal('0.4'))
-        operation.save(update_fields=['progress'])
-        self.assertGreaterEqual(operation.eta(), 1)
-        self.assertFalse(operation.advance(operation.advanced_at))
 
     def test_the_opening_pays_for_its_own_tour(self):
         """**El tour se tiene que poder pagar jugándolo**, no en un papel.
@@ -2058,26 +1400,14 @@ class OperationTests(ColonyTests):
         self.assertEqual(post.level, 2, 'el segundo ascenso también salió gratis de reloj')
         self.assertIsNotNone(post.ready_at)
 
-    # ── la mudanza ───────────────────────────────────────────────────────────
-
-    def test_a_workshop_can_move_house_with_its_machine_at_work(self):
-        """**Un taller se muda aunque su máquina esté en una obra.**
-
-        Era el fallo de «no puedo mover el taller del Zumbador»: la regla venía del asedio —«su
-        máquina no está en casa para recoger»— y se aplicaba con `at_front`, que es cierto en cuanto
-        hay una plaza fuera. Un taller de una sola plaza metida en una obra quedaba inamovible, y en
-        el mapa no había ni aro ni mensaje: la pulsación larga no levantaba nada.
-
-        En el modelo de obras la regla no dice nada: una obra no es un tablero, la máquina está en
-        una celda del mapa y **nada de la obra depende de dónde esté su taller** — la brigada guarda
-        la máquina, no sus coordenadas. Así que se muda, y lo que esta prueba fija es que la obra no
-        se enteró: sigue con su unidad dentro y sigue avanzando.
-        """
-        (x, y), _ = self.open_on()
+    def test_a_workshop_can_move_house_with_its_machine_playing(self):
+        """Un taller se muda aunque su máquina esté en una partida: la partida guarda la máquina,
+        no la celda de su taller."""
+        x, y = self.frontier_cell()
+        game = self.post('conquista/empezar/', x=x, y=y)
+        self.assertNotIn('error', game)
         soldier = self.player.soldiers()[0]
         post = soldier.parcel
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertEqual(operation.units.count(), 1, 'abrir la obra manda una máquina')
         self.assertTrue(soldier.at_front)
 
         target = self.grant_parcel()
@@ -2089,42 +1419,9 @@ class OperationTests(ColonyTests):
 
         target.refresh_from_db()
         self.assertEqual(target.blueprint.key, 'raso')
-        self.assertEqual(Soldier.objects.get(pk=soldier.pk).parcel_id, target.pk)
-        # Y la obra sigue: su unidad apunta a la máquina, no a la celda del taller.
-        self.assertEqual(operation.units.count(), 1)
-        before = Operation.objects.get(pk=operation.pk).progress
-        self.rewind(5)
-        self.tick()
-        self.assertGreater(Operation.objects.get(pk=operation.pk).progress, before)
-
-    # ── lo que el mapa necesita para pintarse ────────────────────────────────
-
-    def test_the_config_carries_what_the_heat_map_needs(self):
-        """El mapa de calor estima **en el cliente** lo que costaría cada celda visible, y para eso
-        necesita la tabla de fases entera: su anillo, su oficio y **su peso**.
-
-        El peso es el que reparte el trabajo de una celda entre sus fases, así que sin él la
-        estimación se iría por un factor de tres en las celdas de varias fases — y una estimación
-        que miente es peor que ninguna, porque el jugador decide con ella hacia dónde tira. Es un
-        contrato de forma y por eso tiene prueba: el día que alguien recorte este payload, lo que se
-        rompe no es un error en pantalla, es un color que dice «un minuto» donde hay diez.
-        """
-        table = self.get('config/')['conquest']['phases']
-        self.assertEqual(len(table), len(operations.PHASES))
-        for phase, spec in zip(table, operations.PHASES):
-            self.assertEqual(phase['key'], spec['key'])
-            self.assertEqual(phase['role'], spec['role'])
-            self.assertEqual(Decimal(phase['weight']), spec['weight'])
-            self.assertEqual(phase['ring'], spec['ring'])
-        # Y las dos cifras con las que el cliente convierte trabajo en segundos.
-        conquest = self.get('config/')['conquest']
-        self.assertEqual(Decimal(str(conquest['work'])), settings.GAME_OPERATION_WORK)
-        self.assertEqual(
-            Decimal(str(conquest['yield_step'])), settings.GAME_OPERATION_YIELD_STEP)
-        self.assertEqual(
-            Decimal(str(conquest['verb_factor'])), settings.GAME_OPERATION_VERB_FACTOR)
-
-    # ── el catálogo ──────────────────────────────────────────────────────────
+        moved = Soldier.objects.get(pk=soldier.pk)
+        self.assertEqual(moved.parcel_id, target.pk)
+        self.assertEqual(moved.playing_count, len(game['automatas']))
 
     def test_the_catalogue_hides_what_would_do_nothing(self):
         """**El catálogo no vende lo retirado.**
@@ -2137,7 +1434,6 @@ class OperationTests(ColonyTests):
             self.assertNotIn(key, listed, f'{key} está retirado')
         # Y lo que sí sirve sigue en el menú. La grúa y la vigía no salen, pero
         # por otra razón —están enterradas, se encuentran— y eso lo cubre `buried_keys`.
-        self.assertIn(support.BATTERY, listed)
         self.assertIn(support.PURIFIER, listed)
 
         # La puerta también cierra.
@@ -2163,15 +1459,13 @@ class OperationTests(ColonyTests):
         cell.refresh_from_db()
         self.assertIsNone(cell.blueprint_id)
 
-    # ── el atajo de depuración ───────────────────────────────────────────────
-
     @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_shortcut_leaves_the_colony_where_the_tour_would(self):
         """El atajo del tutorial deja **el estado que deja el tour**, no uno parecido.
 
         Es una herramienta para poder mirar el paso once veinte veces seguidas, y sirve para eso
         solo si lo que deja es lo que el jugador se habría encontrado: la cadena en pie sobre celdas
-        conquistadas de verdad, el taller en serie 2 y ningún frente abierto.
+        conquistadas de verdad, el taller en serie 2 y ninguna partida abierta.
         """
         before = self.player.parcels.count()
         answer = self.post('player/skip-tutorial/')
@@ -2182,13 +1476,13 @@ class OperationTests(ColonyTests):
             parcel.blueprint.key for parcel in self.player.parcels.filter(level__gte=1)
             if parcel.blueprint_id
         }
-        for key in operations.CHAIN:
+        for key in construccion.CHAIN:
             self.assertIn(key, standing, f'el atajo no ha dejado {key} en pie')
-        self.assertEqual(self.player.parcels.count(), before + len(operations.CHAIN))
+        self.assertEqual(self.player.parcels.count(), before + len(construccion.CHAIN))
         post = self.player.parcels.get(blueprint__kind=BuildingKind.SOLDIER)
         self.assertEqual(post.level, 2)
         self.assertIsNone(post.ready_at, 'el atajo ha dejado el ascenso en obra')
-        self.assertFalse(Operation.objects.filter(player=self.player).exists())
+        self.assertFalse(ConquistaJugada.objects.filter(player=self.player).exists())
         # Y ha pasado por caja: la cartera no es la de salida.
         self.assertNotEqual(self.player.money, Decimal(Player._meta.get_field('money').default))
         self.assertGreaterEqual(self.player.money, Decimal('0'))
@@ -2205,35 +1499,28 @@ class OperationTests(ColonyTests):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.player.parcels.count(), 1)
 
-    # ── el salto de reloj ────────────────────────────────────────────────────
-
     @override_settings(GAME_DEBUG_TOOLS=True, GAME_STIPEND_RATE=Decimal('0.1'))
     def test_the_clock_can_be_pushed_a_minute_and_everything_moves(self):
-        """Adelantar el reloj tiene que mover **todo** el minuto, no unas cuantas cosas.
+        """Adelantar el reloj mueve **todo** el minuto: la subvención y la partida abierta.
 
-        Aquí no hay proceso de fondo: la subvención, los bancos, las obras y las brigadas se calculan
-        al leer, comparando el reloj con una marca guardada. Así que el atajo mueve las marcas y deja
-        que el juego cuente — la misma técnica que `rewind` en estas pruebas.
-
-        Y se comprueban dos relojes distintos a propósito, uno de la colonia y uno de la brigada: es
-        lo que separa «he adelantado el reloj» de «he tocado un número». Si alguien añade una marca
-        nueva y se olvida de esta ruta, la colonia acaba en un instante que su propio reloj no puede
-        explicar — un banco que ha producido un minuto más que la obra de al lado.
+        No hay proceso de fondo: todo se calcula al leer, comparando el reloj con una marca
+        guardada. El atajo mueve las marcas y deja que el juego cuente.
         """
-        (x, y), _ = self.open_on()
-        soldier = self.player.soldiers()[0]
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-        operation = Operation.objects.get(player=self.player, outcome=Operation.ACTIVE)
-        before = operation.progress
+        x, y = self.frontier_cell()
+        game = self.post('conquista/empezar/', x=x, y=y)
+        self.assertNotIn('error', game)
+        started = ConquistaJugada.objects.get(pk=game['partida']).iniciada_en
+        self.player.refresh_from_db()
         monedas = self.player.money
 
         answer = self.post('player/skip-clock/')
         self.assertNotIn('error', answer)
         self.assertEqual(answer['seconds'], 60)
 
-        operation.refresh_from_db()
         self.player.refresh_from_db()
-        self.assertGreater(operation.progress, before, 'la obra no ha avanzado')
+        self.assertEqual(
+            ConquistaJugada.objects.get(pk=game['partida']).iniciada_en,
+            started - timedelta(seconds=60))
         self.assertGreater(self.player.money, monedas, 'la subvención no ha corrido')
 
     @override_settings(GAME_DEBUG_TOOLS=True)
@@ -2243,8 +1530,7 @@ class OperationTests(ColonyTests):
         Es el caso por el que existe el botón: mirar lo que pasa **después** de una obra sin
         esperarla. Con la prisa de la apertura apagada, para medir el reloj de verdad.
         """
-        with override_settings(GAME_OPERATION_OPENING=0, GAME_OPERATION_HASTE=1,
-                               GAME_OPERATION_RAMP=()):
+        with override_settings(GAME_APERTURA_CELDAS=0):
             parcel = self.grant_parcel()
             self.player.money = Decimal('20000')
             self.player.save()
@@ -2271,20 +1557,11 @@ class OperationTests(ColonyTests):
         señala, las mismas máquinas y los mismos precios. Lo que se mire al final —la cartera, el
         reloj del ascenso— es lo que el jugador se encuentra.
         """
-        soldier = self.player.soldiers()[0]
-        for key in operations.CHAIN:
+        for key in construccion.CHAIN:
             cell = self.softest_free_cell()
             self.assertIsNotNone(cell, 'el tour se queda sin celdas que señalar')
             x, y = cell
-            self.post('operations/start/', x=x, y=y)
-            for _ in range(soldier.slots):
-                self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
-            # Lo que el tour tarda de verdad: la prisa de la apertura lo deja en segundos.
-            self.rewind(600)
-            self.tick()
-            self.assertTrue(
-                Parcel.objects.filter(x=x, y=y, owner=self.player).exists(),
-                f'la obra de {cell} no acabó con la brigada entera encima')
+            self.win_cell(x, y)
             answer = self.post('parcels/build/', x=x, y=y, blueprint=key)
             self.assertNotIn('error', answer, f'el tour no puede pagar el {key}: {answer}')
         self.player.refresh_from_db()
@@ -2312,93 +1589,6 @@ class OperationTests(ColonyTests):
                     if best is None or hardness < best[0]:
                         best = (hardness, (x, y))
         return best[1] if best else None
-
-    def test_the_payload_carries_what_the_panel_draws(self):
-        """El panel dibuja el plan de la obra sin una frase, así que la respuesta tiene que traer
-        **el estado de cada marca**: qué pide cada fase y en qué anda cada contratiempo.
-
-        Es un contrato de forma y merece una prueba: el día que uno de estos campos deje de viajar,
-        lo que se rompe no es un error en pantalla — es un candado que desaparece, y una fase que
-        el jugador no sabe por qué no avanza.
-        """
-        (x, y), data = self.open_on()
-        operation = data['operation']
-        # Las fases de la celda, con el rol que pide cada una.
-        self.assertEqual(len(operation['phases']), len(operations.phases_for(x, y)))
-        needs = {phase['key']: phase['needs'] for phase in operation['phases']}
-        self.assertIn('shooter', needs['limpieza'])
-        # Y un contratiempo por fase, con su estado y con si la brigada de ahora lo cubre.
-        self.assertEqual(len(operation['setbacks']), len(operation['phases']))
-        for setback in operation['setbacks']:
-            self.assertIn(setback['phase'], operations.PHASE_KEYS)
-            self.assertFalse(setback['done'])
-            self.assertTrue(setback['name'] and setback['note'])
-
-        # Y `covered` dice la verdad de la brigada que hay dentro. Abrir la obra ya mandó una
-        # máquina de cada oficio que la celda pide, así que en una celda de la apertura el
-        # contratiempo de la escolta sale cubierto y cualquier otro no.
-        here = {machine['role'] for machine in operation['machines']}
-        self.assertEqual(
-            {s['key']: s['covered'] for s in operation['setbacks']},
-            {s['key']: s['needs'] in here for s in operation['setbacks']},
-        )
-        # Y al traerse la máquina, deja de estarlo.
-        soldier = self.player.soldiers()[0]
-        after = self.post(
-            'operations/assign/', x=x, y=y, soldier=soldier.pk, remove=True)['operation']
-        self.assertFalse(any(s['covered'] for s in after['setbacks']))
-
-    def test_the_briefing_says_what_the_cell_will_ask_for(self):
-        """El informe trae la obra: el trabajo, las cerraduras y los contratiempos.
-
-        Es lo que hace que el modelo sea leíble antes de empezar. Un requisito que se descubre a
-        mitad de la fase no es una decisión difícil, es una emboscada.
-        """
-        x, y = self.frontier_cell()
-        briefing = self.get(f'parcels/briefing/?x={x}&y={y}')
-        work = briefing['work']
-        # El trabajo del informe **es el que va a costar**, prisa de la apertura incluida: una cifra
-        # que no se cumple en la pantalla donde se decide atacar es la peor clase de mentira.
-        answer = self.post('operations/start/', x=x, y=y)
-        self.assertEqual(work['total'], answer['operation']['total'])
-        self.post('operations/abandon/', x=x, y=y)
-        self.assertEqual(len(work['phases']), len(operations.phases_for(x, y)))
-        self.assertIn('shooter', work['needs']['limpieza'])
-        self.assertEqual(len(work['setbacks']), len(operations.phases_for(x, y)))
-        for setback in work['setbacks']:
-            self.assertIn(setback['needs'], {r for r, _ in [(s['needs'], 0)
-                                                            for s in operations.SETBACKS]})
-
-
-class TraitTests(TestCase):
-    """Las cerraduras: velo, coraza y prole.
-
-    Los rasgos son lo que hace que los otros cinco chasis existan por algo.
-    """
-
-    def test_every_locked_roster_arrives_after_its_key(self):
-        """La cerradura aparece **después** de que su llave esté enterrada por el mapa.
-
-        Es la mitad del diseño que no está en `bichos.py`: un rasgo cuya respuesta se desentierra
-        cinco anillos más tarde no es una decisión, es una temporada de castigo. Se comprueba
-        contra `GAME_CACHE_BANDS`, que es donde de verdad se decide.
-        """
-        latest = {}
-        for start, end, key, _ in settings.GAME_CACHE_BANDS:
-            latest[key] = max(latest.get(key, 0), end)
-        keys = {'velo': ('zumbador', 'mortero', 'rodillo'),
-                'coraza': ('mortero', 'rodillo'),
-                'prole': ('mortero',)}
-        for roster in bichos.CUERPOS['marte'].guarniciones:
-            if roster['key'] not in keys:
-                continue
-            with self.subTest(roster['key']):
-                soonest = min(latest[k] for k in keys[roster['key']] if k in latest)
-                self.assertLessEqual(
-                    soonest, roster['min_ring'],
-                    f'{roster["key"]} sale en el anillo {roster["min_ring"]} y su llave más '
-                    f'temprana no está enterrada hasta el {soonest}',
-                )
 
 
 class BossCellTests(TestCase):
@@ -2624,7 +1814,7 @@ class WorldTests(ColonyTests):
         es que nadie le pida una celda de fuera.
         """
         x, y = self.edge_cell()
-        answer = self.post('operations/start/', x=x, y=y)
+        answer = self.post('conquista/empezar/', x=x, y=y)
         self.assertIn('error', answer)
         self.assertFalse(Parcel.objects.filter(x=x, y=y).exists())
 
@@ -2649,9 +1839,7 @@ class WorldTests(ColonyTests):
                 self.assertTrue(terrain.in_world(x, y))
 
 
-@override_settings(GAME_OPERATION_HASTE=1)
-@override_settings(GAME_OPERATION_OPENING=0)
-@override_settings(GAME_OPERATION_RAMP=())
+@override_settings(GAME_APERTURA_CELDAS=0)
 class WorksTests(ColonyTests):
     """La obra: el reloj de la colonia, y la cuadrilla que lo lleva.
 
@@ -2660,10 +1848,9 @@ class WorksTests(ColonyTests):
     que **la cuadrilla sea un cuello de botella real**, sí.
 
     **Sin la apertura.** Con la cadena a medias construir es instantáneo y el primer ascenso del
-    taller también —ver `operations.opening_build` y `opening_upgrade`— así que estas pruebas no
-    tendrían obra que medir: lo que fijan es el reloj de una partida en marcha. Se apagan las dos
-    cosas, la prisa y la apertura, porque el ascenso no mira la prisa: mira cuántas celdas tiene la
-    colonia. La apertura tiene sus propias pruebas en `OperationTests`.
+    taller también —ver `construccion.opening_build` y `opening_upgrade`— así que estas pruebas no
+    tendrían obra que medir: lo que fijan es el reloj de una partida en marcha. Se apaga con
+    `GAME_APERTURA_CELDAS=0`. La apertura tiene sus propias pruebas en `ConqueredGroundTests`.
     """
 
     def order(self, key='solar'):
@@ -2820,23 +2007,6 @@ class SupportTests(ColonyTests):
     fija aquí son las cuatro reglas de `support.py`; los números concretos se tocan.
     """
 
-    def free_target(self, battery):
-        """Una celda libre a tiro de esta batería.
-
-        Hace falta buscarla: `grant_parcel` reparte terreno por la frontera, así que las vecinas de
-        cualquier edificio suelen ser ya de la colonia — y a lo propio no se le dispara.
-        """
-        reach = support.BATTERY_RANGE
-        for dx in range(-reach, reach + 1):
-            for dy in range(-reach, reach + 1):
-                x, y = battery.x + dx, battery.y + dy
-                if (x, y) == (battery.x, battery.y) or (x, y) == tuple(settings.GAME_ORIGIN):
-                    continue
-                if Parcel.objects.filter(x=x, y=y).exclude(owner__isnull=True).exists():
-                    continue
-                return x, y
-        raise AssertionError('la batería no tiene ninguna celda libre a tiro')
-
     def put(self, key, at=None):
         """Plantar uno, terminado, sin pasar por la obra ni por la caja."""
         parcel = at or self.grant_parcel()
@@ -2883,113 +2053,6 @@ class SupportTests(ColonyTests):
 
     # ── los cinco de conquista ───────────────────────────────────────────
 
-    def test_a_battery_softens_its_target_by_exactly_one_ring(self):
-        """El techo es un anillo justo, y eso sale de la aritmética del mapa.
-
-        La defensa crece ×1,45 por anillo, así que quitar el 31 % es retroceder un anillo exacto. Si
-        alguien cambia `GAME_DEFENCE_GROWTH` o el techo de la batería sin mirar al otro, esta prueba lo
-        dice — y **ya lo ha dicho una vez**: al recalibrar el sector de 50/×1,25 a 20/×1,45, esta
-        prueba fue la que avisó de que el 20 % había dejado de valer un anillo.
-
-        La tolerancia es de dos decimales porque el techo es una cifra redonda (0,31) y la curva no
-        (1/1,45 = 0,6897): lo que se fija es que sigan siendo la misma cosa, no que coincidan al
-        milímetro.
-        """
-        growth = settings.GAME_DEFENCE_GROWTH
-        self.assertAlmostEqual(
-            float(1 - support.BATTERY_CEILING), float(1 / growth), places=2,
-            msg='el techo de la batería ha dejado de valer un anillo')
-
-        battery = self.put('bateria')
-        target = self.free_target(battery)
-        answer = self.post('parcels/aim/', x=battery.x, y=battery.y,
-                           target={'x': target[0], 'y': target[1]})
-        self.assertNotIn('error', answer)
-
-        battery.refresh_from_db()
-        # Cinco minutos de fuego: el efecto completo.
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(seconds=support.BATTERY_FULL_SECONDS + 1))
-        battery.refresh_from_db()
-        self.assertEqual(battery.suppression(), support.BATTERY_CEILING)
-
-        cell = Parcel.objects.get_or_create(x=target[0], y=target[1])[0]
-        soft = support.softened(cell.max_defence(), self.player.active_parcels(), *target)
-        self.assertAlmostEqual(float(soft / cell.max_defence()),
-                               float(1 - support.BATTERY_CEILING), places=6)
-
-    def test_a_battery_reaches_its_ceiling_in_five_minutes(self):
-        battery = self.put('bateria')
-        start = timezone.now()
-        battery.aim(*self.free_target(battery), start)
-        self.assertLess(battery.suppression(start + timedelta(minutes=4)), support.BATTERY_CEILING)
-        self.assertEqual(battery.suppression(start + timedelta(minutes=5, seconds=1)),
-                         support.BATTERY_CEILING)
-
-    def test_a_battery_cannot_reach_further_than_its_range(self):
-        battery = self.put('bateria')
-        far = support.BATTERY_RANGE + 1
-        answer = self.post('parcels/aim/', x=battery.x, y=battery.y,
-                           target={'x': battery.x + far, 'y': battery.y})
-        self.assertIn('error', answer)
-
-    def test_moving_the_aim_throws_away_the_bombardment(self):
-        """Y es diseño, no un descuido: si el trabajo viajara, la batería no sería direccional."""
-        battery = self.put('bateria')
-        first = self.free_target(battery)
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': first[0], 'y': first[1]})
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(hours=4))
-
-        second = next(cell for cell in [
-            (battery.x + dx, battery.y + dy)
-            for dx in range(-support.BATTERY_RANGE, support.BATTERY_RANGE + 1)
-            for dy in range(-support.BATTERY_RANGE, support.BATTERY_RANGE + 1)
-        ] if cell != first and cell != (battery.x, battery.y)
-            and not Parcel.objects.filter(x=cell[0], y=cell[1])
-            .exclude(owner__isnull=True).exists()
-            and cell != tuple(settings.GAME_ORIGIN))
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': second[0], 'y': second[1]})
-        battery.refresh_from_db()
-        # Casi cero y no cero: acaba de empezar a disparar al objetivo nuevo, así que lleva los
-        # microsegundos de la petición. Lo que importa es que las cuatro horas se han ido.
-        self.assertLess(battery.suppression(), Decimal('0.001'))
-
-    def test_two_batteries_on_one_cell_do_not_stack(self):
-        first = self.put('bateria')
-        second = self.put('bateria', at=Parcel.objects.create(
-            x=first.x, y=first.y + 1, owner=self.player))
-        target = self.free_target(first)
-        for battery in (first, second):
-            self.post('parcels/aim/', x=battery.x, y=battery.y,
-                      target={'x': target[0], 'y': target[1]})
-        Parcel.objects.filter(pk__in=[first.pk, second.pk]).update(
-            aimed_at=timezone.now() - timedelta(hours=4))
-
-        self.assertEqual(
-            support.suppression_on(self.player.active_parcels(), *target),
-            support.BATTERY_CEILING,
-            'dos cañones sobre la misma celda valen lo que el mejor de los dos')
-
-    def test_a_battery_that_cannot_pay_its_ammunition_goes_quiet(self):
-        battery = self.put('bateria')
-        target = self.free_target(battery)
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': target[0], 'y': target[1]})
-
-        # A medio bombardeo: al tope ya no gastaría.
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(minutes=2))
-        self.player.money = Decimal('0')
-        self.player.last_tick_at = timezone.now() - timedelta(minutes=2)
-        self.player.save()
-        self.get('player/')
-
-        battery.refresh_from_db()
-        self.assertFalse(battery.firing, 'sin munición, calla')
-
     # ── la cochera ───────────────────────────────────────────────────────
 
     def test_a_garage_gives_the_workshop_it_touches_one_more_slot(self):
@@ -3008,8 +2071,7 @@ class SupportTests(ColonyTests):
         monedas, y siguió desplegando cuatro máquinas sin un solo aviso.
 
         Rodear un taller de cocheras es una jugada legítima mirada de cerca: ocho celdas que no son
-        bancos ni fábricas, y el tope de tres frentes limita lo que se puede hacer con tanta plaza.
-        Así que apilan, y lo que había que arreglar era que se contaran — y que el mapa lo enseñe.
+        bancos ni fábricas. Así que apilan, y lo que había que arreglar era que se contaran — y que el mapa lo enseñe.
         """
         post = self.player.parcels.get(blueprint__key='raso')
         before = self.player.soldiers()[0].slots
@@ -3082,13 +2144,9 @@ class SupportTests(ColonyTests):
         self.assertEqual(soldier.slots, before + support.GARAGE_SLOTS)
 
         x, y = self.frontier_cell()
-        self.assertNotIn('error', self.post('operations/start/', x=x, y=y))
-        self.post('operations/assign/', x=x, y=y, soldier=soldier.pk, all=True)
-        operation = Operation.objects.get(parcel__x=x, parcel__y=y)
-        self.assertEqual(operation.units.count(), soldier.slots)
-
-        # Y la siguiente ya no cabe: la cochera da una plaza, no plazas infinitas.
-        self.assertIn('error', self.post('operations/assign/', x=x, y=y, soldier=soldier.pk))
+        game = self.post('conquista/empezar/', x=x, y=y)
+        self.assertNotIn('error', game)
+        self.assertEqual(len(game['automatas']), soldier.slots)
 
     def test_a_garage_still_under_construction_gives_nothing(self):
         """Una obra no hace nada todavía, igual que el resto de los edificios de apoyo."""
@@ -3101,17 +2159,6 @@ class SupportTests(ColonyTests):
         parcel.save()
 
         self.assertEqual(self.player.soldiers()[0].slots, before)
-
-    def test_the_loot_does_not_drop_when_a_cell_is_softened(self):
-        """La batería se paga con munición, no con un recorte escondido en la recompensa."""
-        cell = Parcel.objects.create(x=6, y=6)
-        before = cell.loot()
-        battery = self.put('bateria', at=Parcel.objects.create(
-            x=5, y=5, owner=self.player))
-        battery.aim(6, 6, timezone.now() - timedelta(hours=4))
-        battery.save()
-        self.assertEqual(cell.loot(), before)
-
 
 class FootprintTests(ColonyTests):
     """Los edificios que no caben en una celda. Hoy no hay ninguno en el catálogo, así que se
@@ -3228,361 +2275,6 @@ class FootprintTests(ColonyTests):
     def test_only_one_of_them(self):
         self.build_big(*self.square(4, 4))
         self.assertIn('error', self.build_big(*self.square(8, 8)))
-
-
-class ManyFrontsTests(ColonyTests):
-    """Abrir varias obras de una vez: **tantas como dé la brigada**.
-
-    > «Si selecciono más de una celda con ctrl, el programa debe calcular, con las unidades
-    > disponibles, hasta cuántas celdas puedo iniciar la obra. La idea es que voy a dejar el juego un
-    > rato y dejo conquistando el máximo de celdas posible.»
-
-    Lo que se fija aquí es lo que hace que esa frase se cumpla: que el orden sea el del jugador, que
-    una celda imposible no pare a las siguientes, y que el motivo de cada una que no entra viaje de
-    vuelta — un «abre lo que puedas» que no dice qué no pudo es un botón que miente.
-    """
-
-    def many(self, cells):
-        return self.post('operations/start-many/',
-                         cells=[{'x': x, 'y': y} for x, y in cells])
-
-    def test_it_opens_as_many_as_the_brigade_allows(self):
-        """Con dos plazas de Trípode y cuatro celdas marcadas, se abren dos."""
-        soldier = self.player.soldiers()[0]
-        self.assertEqual(soldier.slots, 2)
-        cells = self.free_frontier(4)
-
-        answer = self.many(cells)
-        self.assertNotIn('error', answer)
-        self.assertEqual(len(answer['opened']), 2, 'dos plazas, dos obras')
-        self.assertEqual(len(answer['refused']), 2)
-        # Y el motivo es la cuadrilla, no un error genérico: es lo que el panel enseña.
-        self.assertIn('libre', answer['refused'][0]['error'])
-
-    def test_the_order_is_the_players_order(self):
-        """Se abren **las primeras** que marcó, no las que el servidor prefiera."""
-        cells = self.free_frontier(4)
-        answer = self.many(cells)
-
-        opened = [(op['x'], op['y']) for op in answer['opened']]
-        self.assertEqual(opened, [tuple(cells[0]), tuple(cells[1])])
-
-    def test_one_impossible_cell_does_not_stop_the_rest(self):
-        """Una celda que no se puede abrir se salta y se explica; las de detrás siguen.
-
-        Es la diferencia entre «abre todo lo que puedas» y «abre hasta que algo falle». Aquí la
-        imposible es el Núcleo, que no se conquista.
-        """
-        core = tuple(settings.GAME_ORIGIN)
-        cells = self.free_frontier(3)
-        mixed = [core, cells[0], cells[1]]
-
-        answer = self.many(mixed)
-        opened = [(op['x'], op['y']) for op in answer['opened']]
-        self.assertEqual(len(opened), 2, 'las dos de detrás se abren igual')
-        self.assertNotIn(core, opened)
-        refused = {(entry['x'], entry['y']): entry['error'] for entry in answer['refused']}
-        self.assertIn(core, refused)
-
-    def test_the_machines_are_counted_again_on_every_cell(self):
-        """La comprobación que evita obras sin cuadrilla.
-
-        Abrir una obra ocupa plazas, así que la lista de máquinas de la vuelta anterior ya no dice la
-        verdad. Si no se releyera, la segunda celda contaría como libres las máquinas que acaba de
-        mandar la primera — y se abrirían obras que nacen muertas.
-        """
-        cells = self.free_frontier(4)
-        self.many(cells)
-
-        for operation in Operation.objects.filter(player=self.player):
-            self.assertGreaterEqual(operation.units.count(), 1,
-                                    'ninguna obra puede nacer sin nadie dentro')
-        soldier = self.player.soldiers()[0]
-        self.assertLessEqual(soldier.busy_count, soldier.slots,
-                             'y no se puede mandar la misma plaza dos veces')
-
-    def test_a_silly_request_is_refused(self):
-        self.assertIn('error', self.post('operations/start-many/', cells=[]))
-        self.assertIn('error', self.post('operations/start-many/',
-                                         cells=[{'x': 0, 'y': 1}] * 200))
-
-
-# Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
-@override_settings(GAME_NIEBLA=False)
-class SweepTests(ColonyTests):
-    """El barrido: **una obra masiva** que el juego dibuja solo.
-
-    > «Que si clico con Alt me haga una introspección que comience por la celda que cliques y se
-    > extienda por celdas adyacentes (yendo a la siguiente que pide menos recursos) hasta acabarse.»
-
-    Lo que se fija aquí son las reglas del área —hasta dónde crece, sin diagonales, pegada a la ciudad
-    por dentro del área, el reparto de las que sobran y la espera de las que no tocan— y **la
-    aritmética se prueba aparte**, sin base de datos, en `SweepShapeTests`.
-    """
-
-    def setUp(self):
-        super().setUp()
-        self.player.money = Decimal('200000')
-        self.player.save()
-
-    def sweep(self, cell):
-        return self.post('operations/sweep/', x=cell[0], y=cell[1])
-
-    def bigger_brigade(self, slots=6):
-        """Un taller con plazas de sobra: es lo que hace que un barrido tenga tamaño."""
-        post = self.player.parcels.get(blueprint__key='raso')
-        spots = [(1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1), (-1, 1)]
-        for dx, dy in spots[:slots]:
-            garage = Parcel.objects.get_or_create(
-                planeta=Planeta.de(self.player), x=post.x + dx, y=post.y + dy)[0]
-            if garage.is_origin:
-                continue
-            garage.owner = self.player
-            garage.conquered_at = timezone.now()
-            garage.blueprint = BuildingBlueprint.objects.get(key='cochera')
-            garage.level = 1
-            garage.attached_to = post
-            garage.save()
-        return self.player.soldiers()[0]
-
-    def test_a_sweep_opens_an_area_and_not_a_cell(self):
-        self.bigger_brigade()
-        answer = self.sweep(self.frontier_cell())
-
-        self.assertNotIn('error', answer)
-        cells = [tuple(cell) for cell in answer['cells']]
-        self.assertGreater(len(cells), 1, 'un barrido es más de una celda')
-        batches = {op.batch for op in Operation.objects.filter(player=self.player)}
-        self.assertEqual(len(batches), 1)
-        self.assertIsNotNone(batches.pop())
-
-    def test_the_area_is_orthogonal_and_connected(self):
-        """Sin diagonales, y cada celda llega a la ciudad **por dentro del área**."""
-        self.bigger_brigade()
-        answer = self.sweep(self.frontier_cell())
-        cells = [tuple(cell) for cell in answer['cells']]
-
-        mine = {(p.x, p.y) for p in self.player.parcels.all()}
-        reached = set()
-        for cell in cells:
-            sides = {(cell[0] + 1, cell[1]), (cell[0] - 1, cell[1]),
-                     (cell[0], cell[1] + 1), (cell[0], cell[1] - 1)}
-            self.assertTrue(sides & (mine | reached),
-                            f'{cell} no toca ni la ciudad ni el area ya trazada')
-            reached.add(cell)
-
-    def test_a_sweep_counts_as_one_front(self):
-        """Muchas filas, un frente: si contara como muchas, el barrido no cabría en el tope."""
-        self.bigger_brigade()
-        answer = self.sweep(self.frontier_cell())
-        self.assertGreater(len(answer['cells']), 1)
-        data = self.get('player/')
-        self.assertEqual(len(data['operations']), len(answer['cells']),
-                         'las obras siguen siendo una por celda')
-
-    def test_the_spares_are_spread_over_the_area(self):
-        """Las plazas que sobran se reparten, y no se quedan en casa."""
-        self.bigger_brigade(slots=6)
-        self.sweep(self.frontier_cell())
-
-        soldier = self.player.soldiers()[0]
-        self.assertEqual(soldier.busy_count, soldier.slots,
-                         'un barrido usa todas las plazas que puede')
-        for operation in Operation.objects.filter(player=self.player):
-            self.assertGreaterEqual(operation.units.count(), 1)
-
-    def test_the_inner_cells_get_the_spares_first(self):
-        """De dentro hacia fuera: las de la muralla desbloquean a las de detrás."""
-        self.bigger_brigade(slots=6)
-        self.sweep(self.frontier_cell())
-        by_ring = sorted(
-            Operation.objects.filter(player=self.player).select_related('parcel'),
-            key=lambda op: op.parcel.ring)
-        if len(by_ring) < 2:
-            self.skipTest('el barrido se quedo en una celda')
-        self.assertGreaterEqual(by_ring[0].units.count(), by_ring[-1].units.count())
-
-    def test_a_finished_cell_that_does_not_touch_waits(self):
-        """La regla de la espera, que es la que hace que un area se pueda trabajar entera.
-
-        Se fuerza el caso a mano: una obra acabada en una celda que no toca la ciudad. El tick no la
-        puede anexionar —la colonia es un recinto— así que se queda hecha y esperando; y en cuanto una
-        vecina le abre camino, entra.
-        """
-        far = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=6, y=6)[0]
-        operation = Operation.objects.create(
-            player=self.player, parcel=far, defence=Decimal('1'),
-            progress=Decimal('9999'), advanced_at=timezone.now(), started_at=timezone.now(),
-            batch=uuid.uuid4(),
-        )
-        self.tick()
-
-        operation.refresh_from_db()
-        far.refresh_from_db()
-        self.assertTrue(operation.waiting, 'acabada, pero sin por donde entrar')
-        self.assertIsNone(far.owner_id)
-
-        bridge = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=5, y=6)[0]
-        bridge.capture(self.player, timezone.now())
-        bridge.save()
-        self.tick()
-
-        operation.refresh_from_db()
-        far.refresh_from_db()
-        self.assertEqual(operation.outcome, Operation.WON)
-        self.assertFalse(operation.waiting)
-        self.assertEqual(far.owner_id, self.player.pk, 'y entra en cuanto toca')
-
-    def test_the_area_is_a_block_and_not_a_snake(self):
-        """**Un área cerrada**, no un reguero de celdas sueltas.
-
-        La primera versión crecía solo por precio y salía una serpiente de una celda de ancho: siete
-        celdas en fila no se leen como una obra ni con un cerco alrededor. Ahora gana la candidata que
-        más pegada está a lo ya trazado, así que el área se cierra. Lo que se mide es eso: que la caja
-        que contiene el área no sea una línea, y que cada celda toque al menos a dos vecinas del
-        conjunto (o a la ciudad) en cuanto el área tenga tamaño.
-        """
-        self.bigger_brigade(slots=6)
-        answer = self.sweep(self.frontier_cell())
-        cells = [tuple(cell) for cell in answer['cells']]
-        if len(cells) < 4:
-            self.skipTest('el barrido se quedo corto para medir la forma')
-        xs = [cell[0] for cell in cells]
-        ys = [cell[1] for cell in cells]
-        self.assertGreater(min(max(xs) - min(xs), max(ys) - min(ys)), 0,
-                           'un area de una celda de ancho es un reguero, no un area')
-
-    def test_alt_fills_the_area_with_everything(self):
-        """El gesto de «ve con todo» aplicado al área entera. Ver `views.crew_sweep`."""
-        self.bigger_brigade(slots=6)
-        answer = self.sweep(self.frontier_cell())
-        first = answer['cells'][0]
-        # Se traen máquinas a casa para que haya algo que repartir.
-        for operation in Operation.objects.filter(player=self.player)[:2]:
-            operation.units.all().delete()
-        before = sum(op.units.count() for op in Operation.objects.filter(player=self.player))
-
-        filled = self.post('operations/crew-sweep/', x=first[0], y=first[1])
-        self.assertNotIn('error', filled)
-        after = sum(op.units.count() for op in Operation.objects.filter(player=self.player))
-        self.assertGreater(after, before, 'reparte lo que hay libre')
-
-    def test_a_freed_machine_stays_in_the_area(self):
-        """Lo que se libera de una celda se queda en el área si alguien lo necesita.
-
-        Se monta el caso más limpio posible: dos celdas del mismo lote, una acabada y otra a medias
-        que pide el mismo oficio. Al pasar el tick, la máquina de la que acaba **no vuelve a casa**:
-        se va a la otra.
-        """
-        self.bigger_brigade(slots=4)
-        answer = self.sweep(self.frontier_cell())
-        group = list(Operation.objects.filter(player=self.player).select_related('parcel'))
-        if len(group) < 2:
-            self.skipTest('el barrido se quedo en una celda')
-        done = group[0]
-        Operation.objects.filter(pk=done.pk).update(progress=Decimal('99999'))
-        crew = done.units.count()
-        self.assertGreaterEqual(crew, 1)
-        busy_before = self.player.soldiers()[0].busy_count
-
-        self.tick()
-
-        done.refresh_from_db()
-        self.assertEqual(done.outcome, Operation.WON)
-        self.assertEqual(done.units.count(), 0, 'la celda acabada no se queda con nadie')
-        # **Lo que importa: siguen ocupadas.** No se comprueba en qué celda han caído —eso lo decide
-        # el reparto de dentro hacia fuera, y la de dentro puede no ser la de al lado— sino que la
-        # plaza no ha vuelto a casa: la máquina se ha quedado en el área.
-        self.assertEqual(self.player.soldiers()[0].busy_count, busy_before,
-                         'la maquina liberada se queda en el area, no pasa por casa')
-        inside = sum(
-            operation.units.count() for operation in
-            Operation.objects.filter(player=self.player, outcome=Operation.ACTIVE))
-        self.assertGreaterEqual(inside, crew, 'y sigue habiendo tanta gente dentro como antes')
-
-    def test_the_dry_run_says_what_it_would_do_and_changes_nothing(self):
-        """El ensayo del diálogo: el área, el trabajo y el reloj, sin abrir nada."""
-        self.bigger_brigade(slots=4)
-        cell = self.frontier_cell()
-        answer = self.post('operations/sweep/', x=cell[0], y=cell[1], dry=True)
-
-        self.assertNotIn('error', answer)
-        self.assertTrue(answer['dry'])
-        self.assertGreater(len(answer['cells']), 1)
-        plan = answer['plan']
-        self.assertGreater(Decimal(plan['work']), 0)
-        self.assertGreater(plan['machines'], 0)
-        self.assertEqual(len(plan['cells']), len(answer['cells']))
-        self.assertEqual(Operation.objects.filter(player=self.player).count(), 0,
-                         'un ensayo no abre ni una obra')
-
-    def test_the_dry_run_and_the_real_one_agree(self):
-        """El diálogo no puede prometer un área y abrir otra."""
-        self.bigger_brigade(slots=4)
-        cell = self.frontier_cell()
-        dry = self.post('operations/sweep/', x=cell[0], y=cell[1], dry=True)
-        real = self.sweep(cell)
-        self.assertEqual(dry['cells'], real['cells'])
-
-    def test_a_sweep_from_the_middle_of_nowhere_is_refused(self):
-        self.assertIn('error', self.sweep((30, 30)))
-
-
-class SweepShapeTests(TestCase):
-    """La forma del área, sin base de datos: **es aritmética y se prueba como tal**.
-
-    `operations.sweep_cells` recibe funciones —el coste de una celda, lo que pide— y un diccionario de
-    plazas que consume. Así que su comportamiento se fija con un mapa de mentira, y las pruebas dicen
-    exactamente lo que se pidió: crece por la más barata, no va en diagonal, y se para cuando se
-    acaban las máquinas.
-    """
-
-    def test_it_grows_by_the_cheapest_neighbour(self):
-        owned = {(0, 0)}
-        cost = {(1, 0): 1, (2, 0): 9, (1, 1): 2, (1, -1): 3}
-        area = operations.sweep_cells(
-            (1, 0), {'shooter': 3}, owned,
-            lambda cell: cost.get(cell, 5), lambda cell: ['shooter'],
-        )
-        self.assertEqual(area[0], (1, 0))
-        self.assertEqual(area[1], (1, 1), 'la segunda es la mas barata de las candidatas')
-        self.assertEqual(len(area), 3, 'tres plazas, tres celdas')
-
-    def test_it_never_goes_diagonal(self):
-        owned = {(0, 0)}
-        area = operations.sweep_cells(
-            (1, 0), {'shooter': 8}, owned, lambda cell: 1, lambda cell: ['shooter'],
-        )
-        for index, cell in enumerate(area[1:], start=1):
-            sides = {(cell[0] + 1, cell[1]), (cell[0] - 1, cell[1]),
-                     (cell[0], cell[1] + 1), (cell[0], cell[1] - 1)}
-            self.assertTrue(sides & (set(area[:index]) | owned),
-                            f'{cell} solo toca por la esquina')
-
-    def test_it_stops_when_the_brigade_runs_out(self):
-        area = operations.sweep_cells(
-            (1, 0), {'shooter': 2}, {(0, 0)}, lambda cell: 1, lambda cell: ['shooter'],
-        )
-        self.assertEqual(len(area), 2)
-
-    def test_a_cell_that_asks_for_a_missing_trade_is_skipped(self):
-        """Y no para el barrido: se salta y sigue por otra."""
-        area = operations.sweep_cells(
-            (1, 0), {'shooter': 4}, {(0, 0)}, lambda cell: 1,
-            lambda cell: ['shooter', 'mortar'] if cell == (2, 0) else ['shooter'],
-        )
-        self.assertNotIn((2, 0), area)
-        self.assertGreater(len(area), 1, 'las otras entran igual')
-
-    def test_the_cap_is_the_cap(self):
-        area = operations.sweep_cells(
-            (1, 0), {'shooter': 999}, {(0, 0)}, lambda cell: 1, lambda cell: ['shooter'],
-        )
-        self.assertEqual(len(area), operations.SWEEP_CAP)
-
-    def test_nothing_without_a_foothold(self):
-        self.assertEqual(operations.sweep_cells(
-            (9, 9), {'shooter': 5}, {(0, 0)}, lambda cell: 1, lambda cell: ['shooter']), [])
 
 
 class OneGameTests(ColonyTests):
@@ -4115,9 +2807,7 @@ class ChargeTests(ColonyTests):
 
 
 @override_settings(GAME_DEBUG_TOOLS=True)
-@override_settings(GAME_OPERATION_HASTE=1)
-@override_settings(GAME_OPERATION_OPENING=0)
-@override_settings(GAME_OPERATION_RAMP=())
+@override_settings(GAME_APERTURA_CELDAS=0)
 class InstantWorkTests(ColonyTests):
     """El interruptor de obra instantánea: construir al momento, sin obra y sin cuadrilla.
 
@@ -4127,7 +2817,7 @@ class InstantWorkTests(ColonyTests):
     alguna vez esto sale de una máquina de desarrollo.
 
     **Sin la apertura.** Mientras la cadena no está en pie construir ya es instantáneo, y el primer
-    ascenso del taller también —ver `operations.opening_build` y `opening_upgrade`— así que en una
+    ascenso del taller también —ver `construccion.opening_build` y `opening_upgrade`— así que en una
     colonia recién aterrizada no habría nada que distinguir: el interruptor y la apertura harían lo
     mismo. Con las dos apagadas, lo que se mide es el interruptor.
     """
@@ -4258,7 +2948,7 @@ class SinglePlayerTests(ColonyTests):
     def test_free_ground_still_travels(self):
         """Lo que el filtro no puede llevarse por delante: el suelo libre es la mitad del mapa."""
         chewed = Parcel.objects.create(planeta=Planeta.de(self.player), x=3, y=0)
-        chewed.record_assault(Decimal('1.5'), timezone.now())
+        chewed.muralla = [1, 0, 0, 0, 0, 0, 0]
         chewed.save()
 
         cells = self.client.get('/api/marsform/map/?cx=0&cy=0&radius=6').json()
@@ -4270,7 +2960,7 @@ class ResetTests(ColonyTests):
 
     Es la única operación del juego que destruye lo que el jugador ha hecho, así que lo que se
     prueba aquí no es que funcione, es **que no deje nada detrás**: ni una celda, ni un autómata,
-    ni una obra a medias, ni una celda del mundo libre más blanda de lo que su terreno dice.
+    ni una obra a medias, ni un tramo de muralla levantado en una celda libre.
     """
 
     def reset(self):
@@ -4308,28 +2998,15 @@ class ResetTests(ColonyTests):
         self.assertEqual(self.player.level, 1)
         self.assertEqual(self.player.unlocked, [])
 
-    def test_the_free_ground_heals(self):
-        """Una celda machacada no puede empezar la partida nueva medio machacada.
-
-        Y ahora se cura de la forma más limpia posible: **su fila se va con el mundo**. El daño del
-        suelo libre se curaba a mano en el reinicio porque las celdas libres eran del servidor y
-        borrarlas habría borrado las de otro; desde que el mapa es de la partida, empezar de nuevo es
-        tirar el planeta entero y volver a aterrizar. Ver `models.Parcel`.
-        """
+    def test_the_free_ground_forgets(self):
+        """La muralla a medias de una celda se va con el mundo: la partida nueva no la hereda."""
         x, y = self.frontier_cell()
-        target = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
-        full = target.max_defence()
-        target.defence = full / 2
-        target.defence_at = timezone.now()
-        target.save()
+        target = Parcel.objects.create(
+            planeta=Planeta.de(self.player), x=x, y=y, muralla=[1, 1, 0, 0, 0, 0, 0])
 
         self.reset()
 
-        self.assertFalse(Parcel.objects.filter(pk=target.pk).exists(),
-                         'la celda machacada no sobrevive al reinicio')
-        fresh = Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=y)
-        self.assertIsNone(fresh.defence)
-        self.assertEqual(fresh.current_defence(), full)
+        self.assertFalse(Parcel.objects.filter(pk=target.pk).exists())
 
     def test_it_is_a_post_and_never_a_get(self):
         """Nada que borre una partida puede viajar en un enlace."""
@@ -4440,191 +3117,13 @@ class LevelTableTests(ColonyTests):
         self.assertNotIn('power', self.get('blueprints/ladders/')['solar'][0])
 
 
-class BrigadeAdviceTests(ColonyTests):
-    """El panel de «dónde invertir»: que la conclusión sea cierta y esté en las unidades de la obra.
-
-    Ver `brigade.py`. Lo que se fija no son las cifras —cambian con cada ajuste de balance— sino que
-    el informe **no pueda mentir**: que el ahorro prometido sea el que la obra da, que el titular sea
-    de verdad la mejor compra, y que el reparto por oficios sume la obra entera.
-    """
+class ProducerInvariantTests(ColonyTests):
+    """Invariantes del catálogo: quién tiene escalera y cuánto cuesta apurarla."""
 
     def setUp(self):
         super().setUp()
         self.player.money = Decimal('500000')
         self.player.save()
-
-    def test_the_report_splits_the_whole_job(self):
-        """El reparto por oficios suma el 100 % de la celda: no hay trabajo sin dueño."""
-        answer = self.get('brigade/')
-
-        self.assertIn('trades', answer)
-        self.assertAlmostEqual(sum(row['share'] for row in answer['trades']), 1.0, places=3)
-        # Y cada fila es un oficio distinto, en orden de fase.
-        roles = [row['role'] for row in answer['trades']]
-        self.assertEqual(len(roles), len(set(roles)))
-
-    def test_the_saving_is_what_the_job_would_really_give(self):
-        """La cifra del panel se comprueba **volviendo a pedir la obra** con la compra hecha.
-
-        Es la propiedad que hace que el consejo valga: si el ahorro saliera de una fórmula aparte, el
-        día que cambie el rendimiento de una serie el panel prometería un ahorro que la obra no da.
-        """
-        answer = self.get('brigade/')
-        row = next(one for one in answer['trades'] if one.get('level_up'))
-
-        soldiers = self.player.soldiers()
-        celdas = self.player.parcels.count()
-        base = brigade._seconds((answer['cell']['x'], answer['cell']['y']),
-                               brigade._roles(soldiers), celdas)
-        better = brigade._seconds(
-            (answer['cell']['x'], answer['cell']['y']),
-            brigade._roles(soldiers, extra_role=row['role'], extra_level=1), celdas)
-
-        self.assertEqual(row['level_up']['saves'], base - better)
-        self.assertAlmostEqual(
-            row['level_up']['saves_share'], (base - better) / base, places=3)
-
-    def test_the_headline_is_the_best_buy_there_is(self):
-        """El titular no es una fila cualquiera: es la de más segundos ahorrados por moneda."""
-        answer = self.get('brigade/')
-        best = answer['best']
-        self.assertIsNotNone(best, 'una colonia joven siempre tiene algo que comprar')
-
-        every = [
-            Decimal(one[key]['per_coin'])
-            for one in answer['trades'] for key in ('garage', 'level_up') if one.get(key)
-        ]
-        self.assertEqual(Decimal(best['per_coin']), max(every))
-
-    def test_the_reach_says_where_the_wall_is(self):
-        """El alcance: el último anillo que la brigada hace en menos de una hora.
-
-        Y con una colonia de aterrizaje —un solo chasis— el muro es «te falta un oficio» y no «tarda
-        mucho», que es otra frase y otra decisión: eso no se arregla con dinero.
-        """
-        answer = self.get('brigade/')
-        reach = answer['reach']
-
-        self.assertGreaterEqual(reach['ring'], 1)
-        self.assertTrue(reach['blocked'], 'con un solo chasis, la escalada se para por oficios')
-        # El muro está más allá de donde llega, y es donde aparece la primera fase que no puede hacer.
-        self.assertGreater(reach['wall'], reach['ring'])
-
-
-class RunwayTests(TestCase):
-    """**El reloj de una partida**: cuánto tarda un jugador racional en cada hito.
-
-    > «Un test (que sea orientativo, no quiero que tarde 1 minuto en ejecutarse) que permita saber
-    > cuánto le llevaría a un jugador que está conectado todo el rato y tomando decisiones racionales
-    > en asumir cada hito.»
-
-    Orientativo, y por eso lo que se fija son **órdenes de magnitud y formas**, no cifras: que los
-    hitos lleguen en orden, que el mapa entero no sea un fin de semana ni una vida, y que el modelo
-    siga siendo el del juego. Una prueba que exigiera «6,6 h para el último chasis» se pondría roja
-    con cualquier ajuste de balance y no diría nada útil.
-
-    Y lo que sí es un contrato: **que corra en un pestañeo**. Ver `runway.py`, cuya primera versión
-    tardaba dos minutos por materializar la brigada plaza a plaza.
-    """
-
-    def setUp(self):
-        runway.reset()
-
-    def test_the_whole_map_is_measured_in_a_blink(self):
-        """El sector entero, diez mil celdas, en menos de cinco segundos.
-
-        Es el requisito que hace que esto pueda vivir en la suite: si tardara un minuto, se ejecutaría
-        una vez y se dejaría de ejecutar.
-        """
-        started = time.monotonic()
-        rows, marks = runway.run()
-        spent = time.monotonic() - started
-
-        self.assertLess(spent, 5, f'el reloj ha tardado {spent:.1f} s')
-        self.assertEqual(len(rows), settings.GAME_WORLD_RADIUS)
-        self.assertIsNone(marks['blocked'], 'la partida no debería atascarse en ningún anillo')
-        self.assertEqual(marks['cells'], (2 * settings.GAME_WORLD_RADIUS + 1) ** 2)
-
-    def test_the_milestones_arrive_in_order(self):
-        """Los tres hitos, y el orden es la mitad del diseño.
-
-        Los chasis salen de las bandas (`GAME_CACHE_BANDS`), puestas en el orden en el que la
-        escalada los pide; si un chasis llegara antes que el anterior, la escalera de componentes
-        estaría mal colocada y el juego enseñaría una fábrica que no se puede alimentar.
-        """
-        _rows, marks = runway.run()
-
-        rings = marks['rings']
-        self.assertEqual(sorted(rings), list(rings), 'los anillos se alcanzan en orden')
-        self.assertEqual(
-            [rings[ring] for ring in sorted(rings)],
-            sorted(rings[ring] for ring in sorted(rings)),
-            'el reloj de la frontera no puede ir hacia atrás',
-        )
-        # Y todos los chasis del convoy, antes de que el mapa se acabe.
-        self.assertEqual(set(marks['chassis']), runway.CHASSIS - {'raso'})
-        self.assertLess(max(marks['chassis'].values()), marks['map'])
-
-    def test_the_opening_is_short_and_the_toolkit_arrives_early(self):
-        """Las dos cifras que sí son de diseño, con margen ancho.
-
-        El juego tiene que **empezar** rápido —la primera celda no es un rato de espera— y la caja de
-        herramientas entera (los seis chasis) tiene que estar en la mano en el primer día de juego,
-        porque cada chasis abre una fase y sin ellos media escalada no existe.
-        """
-        _rows, marks = runway.run()
-
-        self.assertLess(marks['rings'][1], 1, 'el primer anillo es cuestión de minutos')
-        self.assertLess(max(marks['chassis'].values()), 48, 'los seis chasis, en el primer día')
-
-    def test_the_map_is_a_game_you_can_finish(self):
-        """**El sector recalibrado**: 1.681 celdas y unas setenta y cuatro horas de juego.
-
-        Esta prueba medía lo contrario. Con el sector viejo —radio 50, ×1,25— el mapa entero eran
-        12.205 h de juego continuo (quinientos ocho días sin dormir) con el 71 % en los cinco últimos
-        anillos: el sector no era grande, era **decorado**. La prueba decía «si algún día se recorta el
-        sector, ponme roja y actualiza la cifra», y es lo que ha pasado.
-
-        Ahora lo que se fija es que el mapa siga siendo **una partida**: que se acabe en un orden de
-        magnitud de decenas de horas, no de miles ni de una tarde. Y sigue habiendo cola —la defensa es
-        exponencial y la brigada tiene techo (seis talleres × (1 + ocho cocheras × cinco niveles) =
-        246 plazas)— pero la cola es ahora el juego tardío y no una pared.
-        """
-        rows, marks = runway.run()
-
-        self.assertLess(marks['map'], 250, 'el mapa se ha vuelto inacabable otra vez: recalibra')
-        self.assertGreater(marks['map'], 24, 'y no puede acabarse en una tarde')
-        # El techo de la brigada, que es lo que da forma a la cola.
-        self.assertEqual(marks['slots'], 6 * (1 + 8 * 5))
-        # Y la última celda cuesta de verdad: es lo que hace que el borde se sienta como el borde.
-        self.assertGreater(rows[-1]['each'], 120, 'la última celda tiene que costar')
-
-    def test_the_old_wide_map_was_two_orders_of_magnitude_worse(self):
-        """**La medición que decidió el tamaño del sector**, conservada.
-
-        > «Quizás podemos mantener los parámetros de tiempo constantes calibrando conjuntamente
-        > grandaria del mapa con dificultad por celdas.»
-
-        El sector de hoy es radio 20 a ×1,45. El de antes era radio 50 a ×1,25, y aquí se vuelve a
-        medir para que la comparación no se pierda: **dos órdenes de magnitud**. Con las dos palancas
-        moviéndose juntas se pueden cambiar las dos cosas —mapa más pequeño, celdas más caras— sin
-        tocar el reloj de la apertura, que es lo que se pedía.
-
-        Y ése es el hallazgo que hace posible la calibración: **la apertura no se mueve**. En el anillo
-        5 la exponencial todavía no ha empezado, así que las dos curvas cuestan lo mismo ahí. Si algún
-        día deja de ser verdad, empinar la curva dejará de ser gratis y habrá que rehacer la apertura.
-        """
-        runway.reset()
-        _rows, small = runway.run()
-        with override_settings(GAME_DEFENCE_GROWTH=Decimal('1.25')):
-            runway.reset()
-            _rows, wide = runway.run(radius=50)
-        runway.reset()
-
-        self.assertGreater(wide['map'], small['map'] * 100, 'el mapa viejo era otro orden de magnitud')
-        # La apertura, intacta con las dos calibraciones.
-        self.assertAlmostEqual(small['rings'][5], wide['rings'][5], delta=1)
-
 
 class ProducerLadderTests(ColonyTests):
     """Los productores suben de nivel, y el trato tiene que seguir siendo un trato.
@@ -4779,7 +3278,7 @@ class ProducerLadderTests(ColonyTests):
         La cochera salió de esta lista con los ojos abiertos al hacerse ampliable: su
         calibración era «el tope son las ocho casillas de alrededor», y en una colonia madura esas
         ocho están puestas, así que el tope había dejado de ser una decisión y era una pared. Mover
-        **esa** frontera es lo que se quería; el freno que queda es el tope de frentes y el caudal.
+        **esa** frontera es lo que se quería; el freno que queda es el caudal.
         """
         for key in support.ALL:
             blueprint = BuildingBlueprint.objects.get(key=key)
@@ -4895,7 +3394,6 @@ class BuriedBuildingTests(ColonyTests):
         self.assertEqual(listed & terrain.buried_keys(), set())
         # Y el catálogo sigue teniendo lo que sí se compra.
         self.assertIn('banco', listed)
-        self.assertIn('bateria', listed)
 
     def test_a_buried_building_cannot_be_built_through_the_api(self):
         """Porque una petición no viene solo del menú."""

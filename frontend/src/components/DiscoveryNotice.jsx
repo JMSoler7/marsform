@@ -1,6 +1,6 @@
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
-import { tradeName } from '../game/operations'
+import { ROLE_HINT } from '../render/automata'
 
 /**
  * «Has desenterrado un chasis nuevo.»
@@ -12,7 +12,7 @@ import { tradeName } from '../game/operations'
  * Se enseña **en el mapa**, que es donde está el taller del que habla: el cartel y la cosa de la
  * que habla se ven a la vez.
  *
- * Y dice lo justo (`docs/diseno.md` §17): el dibujo, el nombre y el icono de su oficio. Lo demás
+ * Y dice lo justo (`docs/diseno.md` §17): el dibujo, el nombre y el icono de su chapa. Lo demás
  * se mira en el taller, sin tapar el mapa.
  */
 export default function DiscoveryNotice({ soldier, onClose }) {
@@ -20,7 +20,7 @@ export default function DiscoveryNotice({ soldier, onClose }) {
 
   const role = soldier.role ?? 'shooter'
   const name = soldier.type?.name ?? 'Chasis desconocido'
-  const trade = `Oficio: ${tradeName(role)}`
+  const trade = ROLE_HINT[role]
 
   return (
     <div className="notice-scrim" onClick={onClose} role="presentation">
@@ -47,7 +47,7 @@ export default function DiscoveryNotice({ soldier, onClose }) {
         </div>
 
         <button type="button" className="btn btn-go btn-block" onClick={onClose}>
-          A la obra
+          Vale
         </button>
       </div>
     </div>

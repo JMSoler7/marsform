@@ -11,9 +11,8 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import terrain
-from .models import Operation, OperationUnit, Planeta
+from .models import Planeta
 from .motor import niebla, planeta, poblacion, terraformacion, toma
-from .motor import obra as motor_obra
 
 
 def celdas_en_la_niebla(partida):
@@ -33,8 +32,6 @@ def leer(partida, parcelas_activas, automatas):
 
     `parcelas_activas` y `automatas` son los que devuelve el tick, con la partida ya al día.
     """
-    obras = list(
-        partida.obras_de_conquista().filter(outcome=Operation.ACTIVE).select_related('parcel'))
     mundo = Planeta.de(partida)
     cruzados = planeta.cruzados(mundo)
     return {
@@ -52,21 +49,18 @@ def leer(partida, parcelas_activas, automatas):
         },
         # La misma cifra que la consola (`serialize_population`).
         'personas': poblacion.TRIPULACION_INICIAL + partida.colonos,
-        'celdas': _celdas(partida, obras, planeta.tope_de_etapa(mundo)),
-        'maquinas': _maquinas(automatas, obras),
+        'celdas': _celdas(partida, planeta.tope_de_etapa(mundo)),
+        'maquinas': _maquinas(automatas),
     }
 
 
-def _celdas(partida, obras, tope):
+def _celdas(partida, tope):
     """Todas las celdas del sector, por filas."""
     filas = {
         (p.x, p.y): p
         for p in partida.terreno().select_related('blueprint', 'attached_to')
     }
     propias = set(filas)
-    en_conquista = {(obra.parcel.x, obra.parcel.y): obra for obra in obras}
-    ayudadas = set(partida.obras_de_conquista().filter(ayudada=True)
-                   .values_list('parcel__x', 'parcel__y'))
     ocultas = celdas_en_la_niebla(partida)
     reconocidas = partida.reconocidas()
     viajes = {
@@ -104,13 +98,6 @@ def _celdas(partida, obras, tope):
             parcela = filas.get((x, y))
             if parcela is not None:
                 celda['estado'] = 'conquistada'
-            elif (x, y) in en_conquista:
-                celda['estado'] = 'en_conquista'
-                obra = en_conquista[(x, y)]
-                if ((x, y) not in ayudadas
-                        and motor_obra.ayuda(obra, obra.machines(), ajustes=settings)
-                        > obra.progress):
-                    celda['ayuda'] = True
             else:
                 celda['estado'] = 'reconocida'
 
@@ -135,29 +122,21 @@ def _celdas(partida, obras, tope):
     return celdas
 
 
-def _maquinas(automatas, obras):
-    """Una entrada por máquina: cada plaza de cada taller, esté en casa o en una obra."""
-    fuera = {}
-    for unidad in OperationUnit.objects.filter(
-            operation__in=obras).select_related('operation__parcel'):
-        celda = unidad.operation.parcel
-        fuera.setdefault(unidad.soldier_id, []).append((celda.x, celda.y))
-
+def _maquinas(automatas):
+    """Una entrada por máquina: cada plaza de cada taller."""
     maquinas = []
     for automata in automatas:
-        taller = (automata.parcel.x, automata.parcel.y)
-        en_obra = fuera.get(automata.pk, [])
-        en_casa = max(0, automata.slots - len(en_obra))
-        for lugar, (x, y) in [('obra', celda) for celda in en_obra] + [('taller', taller)] * en_casa:
+        x, y = automata.parcel.x, automata.parcel.y
+        for _ in range(automata.slots):
             maquinas.append({
                 'automata': automata.pk,
                 'chasis': automata.soldier_type.key,
                 'nombre': automata.soldier_type.name,
                 'oficio': automata.soldier_type.role,
                 'nivel': automata.level,
-                'en': lugar,
+                'en': 'taller',
                 'x': x,
                 'y': y,
-                'taller': list(taller),
+                'taller': [x, y],
             })
     return maquinas

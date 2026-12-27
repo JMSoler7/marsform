@@ -6,6 +6,46 @@
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
+## La conquista se juega (#488)
+
+> Desde aquí ya no hay conquista por espera. **Todo lo que sigue a esta sección se midió con las
+> obras de conquista** y vale como historia.
+
+Medido el 28/12/2026. Primera hora y primeras 5 horas: `ritmo`, semillas 1–3, radio 20. Las
+esperas: `simular --ritmo --semilla 1`.
+
+### Cómo lo simula
+
+- Cada celda es una partida. La probabilidad de ganar y lo que dura salen de
+  `catalogo/calibracion.json`: 12 partidas por caso, jugadas sin pantalla por la IA del prototipo
+  (`node frontend/scripts/muralla-calibra.mjs`), según anillo, nido o guardia, autómatas y nivel.
+- Al perder se averían los caídos (3 min) y queda parte del muro, que sube la probabilidad
+  siguiente. Esa subida es una aproximación del simulador, no está medida con la IA.
+
+### La primera hora
+
+| | a la hora | a las 5 h |
+| --- | --- | --- |
+| celdas propias | 10 (antes 121) | 19–22 (antes 254) |
+| partidas jugadas | 18–19 | 45–49 |
+| partidas ganadas | 9 | 18–21 |
+| minutos jugando | 34–41 | 277–284 |
+
+- El primer cambio de Marte (agua líquida) llega a los 76 min en la semilla 1.
+- El anillo 1 dura 43 min; el 2, 5,3 h.
+
+### Lo que no cumple
+
+- **§9, primera hora:** la espera más larga es de **3 min** (el límite son 2), y la mediana de las
+  esperas de las primeras 5 horas, también 3 min (el límite es 1). Todas son lo mismo: se pierde
+  con los dos autómatas, los dos quedan averiados y no hay nada más que hacer. Choca con §18
+  («averiados unos minutos», `averia_segundos` de `muralla.json`). Falla `RitmoTests`.
+- **Primeras plantas**, cada 8 h: 193,8 h de mediana (el máximo son 192). Falla
+  `PrimerasPlantasTests`.
+- **Duración:** §18 pide 1–2 min. La IA se atasca en muchas derrotas y llega a los 10 min del
+  tope; con 2 autómatas de nivel 1 gana solo el 17 % de las del anillo 1. Una persona
+  probablemente juegue mejor: estas cifras son un suelo, no una medida de jugadores.
+
 ## En corto
 
 - **Los objetivos de §9 se cumplen** en las 20 semillas, ya sin la faena (#322).

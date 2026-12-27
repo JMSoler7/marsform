@@ -19,7 +19,7 @@
  *   ?obras    uno de cada edificio de apoyo, para comprobar sus siluetas
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
  *             `?ahora=libre`, con cosas que hacer y nada en marcha;
- *             `?ahora=inicio`, una partida recién empezada con una obra abierta
+ *             `?ahora=inicio`, una partida recién empezada con una obra en marcha
  *   ?marte=quieto  Marte sin mover: ningún parámetro sube ni ha avanzado (lo mismo que `?ahora=inicio`)
  *   ?marte=sube    Marte en sus valores de partida, con solo la temperatura subiendo
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
@@ -34,7 +34,9 @@
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
- *   ?fuera    la celda elegida queda fuera de la muralla (con `&lejos`, además le faltan máquinas)
+ *   ?fuera    la celda elegida queda fuera de la muralla
+ *   ?boveda   la celda elegida es dura: nido, gigante y un chasis enterrado
+ *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás)
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
  * aquí no se copia a propósito: una segunda escalera de «qué deshace Escape» se desincronizaría con
@@ -46,9 +48,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import api from './api/client'
-import MarkQueue from './components/MarkQueue'
-import SweepDialog from './components/SweepDialog'
-import { planFronts } from './game/operations'
 import MapCanvas from './components/MapCanvas'
 import WorldMap from './components/WorldMap'
 import DebugToggle from './components/DebugToggle'
@@ -72,7 +71,6 @@ import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
 import { CELL, cellAction, opensCatalogue, opensDetail } from './game/selection'
 import Coach from './components/Coach'
-import { cellLocked } from './game/locks'
 import { suggestedCell, tutorialStep } from './game/tutorial'
 import { spritesReady } from './game/sprites'
 import './index.css'
@@ -80,19 +78,13 @@ import './index.css'
 const now = Date.now()
 const params = new URLSearchParams(window.location.search)
 const fresh = params.has('fresh')
-/*
- * ?frentes: un taller del Trípode con su cochera y la brigada repartida entre dos obras, (2,1) y
- * (0,-1), con una máquina libre. `?frentes=llenas`, sin ninguna libre; `?frentes=abrir`, todas en
- * casa y ninguna obra, para mirar la ficha antes de abrir.
- */
-const FRENTES = params.has('frentes')
 const big = params.has('big')
 const parque = params.has('parque')
 const obras = params.has('obras')
 // ?bloque: un taller rodeado de sus ocho cocheras, que es el edificio de 3×3 del que habla
 // `models.Parcel.attached_to`. Es donde se miran las ocho rampas y la mudanza del conjunto.
 const bloque = params.has('bloque')
-// `?boveda`: el informe y una celda guardada.
+// `?boveda`: el informe de una celda dura, con un chasis enterrado.
 const guarded = params.has('boveda')
 // ?still apaga las animaciones. Es para las capturas: el navegador headless congela el reloj de
 // CSS, así que la animación de entrada se queda en su primer fotograma y sale la
@@ -119,9 +111,8 @@ if (params.has('debug') || params.has('instant')) setDebugShown(true)
 if (params.has('instant')) setInstant(true)
 
 const CONFIG = {
-  // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45): de aquí sale el
-  // mapa de calor, así que un crecimiento viejo aquí pinta un mapa que el juego no tiene.
-  defence: { base: '5', growth: '1.45', spread: '0.3', recovery_seconds: '300' },
+  // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45).
+  defence: { base: '5', growth: '1.45', spread: '0.3' },
   origin: { x: 0, y: 0, name: 'Núcleo de la Colonia' },
   boss: { block: '5', min_ring: '2', defence: '1', loot: '1' },
   // Las mismas bandas que `GAME_CACHE_BANDS`, con los edificios enterrados incluidos: es lo que
@@ -151,36 +142,9 @@ const CONFIG = {
       { key: 'minerales', name: 'Minerales', por_mil: 50 },
     ],
   },
-  conquest: {
-    work: '60', fronts: 3, brood_count: 2, yield_step: '0.4', verb_factor: '2', setback: '0.25',
-    // La escalera de fases y las guarniciones, **en el mismo orden que las tuplas del servidor**: el
-    // sorteo de la celda es por índice, así que reordenarlas aquí marcaría el mapa con las llaves de
-    // otras celdas. Si se mueven en `operations.PHASES` o las guarniciones de `catalogo/castas.json`, se mueven aquí.
-    // Con su **peso**, como lo manda el servidor: es lo que reparte el trabajo de una celda entre
-    // sus fases, y de ahí sale el mapa de calor. Sin él, las capturas del calor mentirían.
-    phases: [
-      { key: 'prospeccion', name: 'Prospección', role: 'scout', ring: 10, weight: '1.5' },
-      { key: 'enfriado', name: 'Enfriado', role: 'freezer', ring: 6, weight: '1.5' },
-      { key: 'brecha', name: 'Brecha', role: 'mortar', ring: 8, weight: '3' },
-      { key: 'limpieza', name: 'Limpieza', role: 'shooter', ring: 0, weight: '4' },
-      { key: 'apuntalado', name: 'Apuntalado', role: 'mender', ring: 17, weight: '1.5' },
-      { key: 'consolidacion', name: 'Consolidación', role: 'roller', ring: 13, weight: '1.5' },
-    ],
-    rosters: [
-      { key: 'horda', name: 'Horda', min_ring: 0, forces: [] },
-      { key: 'avanzada', name: 'Avanzada', min_ring: 3, forces: [] },
-      { key: 'enjambre', name: 'Enjambre', min_ring: 5, forces: [] },
-      { key: 'falange', name: 'Falange', min_ring: 7, forces: [] },
-      { key: 'zapa', name: 'Zapa', min_ring: 9, forces: [] },
-      { key: 'ariete', name: 'Ariete', min_ring: 12, forces: [] },
-      { key: 'velo', name: 'El Velo', min_ring: 10, forces: ['prospeccion'] },
-      { key: 'coraza', name: 'La Coraza', min_ring: 12, forces: ['brecha'] },
-      { key: 'prole', name: 'La Prole', min_ring: 14, forces: ['consolidacion'] },
-    ],
-  },
   // El arnés concede las herramientas de depuración: es lo que hace aparecer el interruptor de
   // obra instantánea en la esquina del mapa.
-  debug: { tools: !new URLSearchParams(window.location.search).has('frentes') },
+  debug: { tools: true },
   support: { watchtower_sight: 7 },
   scout: { ring_growth: '1.4', min_seconds: 20, max_seconds: 14400 },
   // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
@@ -239,8 +203,6 @@ const OBRAS = [
   [0, 6, 'huerto_exterior', 1, false], [1, 6, 'puerto', 1, false],
 ]
 
-// Con `?frentes` hay un solo taller del Trípode y una sola cochera.
-const onlyOne = ([x, y]) => !(FRENTES && ((x === 0 && y === 3) || (x === -1 && y === 2)))
 
 // ?solo=clave deja un único edificio en el mapa, para mirar una silueta sin nada al lado.
 const solo = params.get('solo')
@@ -322,7 +284,7 @@ const CITY = solo ? SOLO : fresh
     [-2, 0, 'perforadora', 1, false],
     [-2, 1, 'vivienda', 1, false],
     [-2, 3, 'calefactor', 1, false],
-  ].filter(onlyOne)
+  ]
 
 const ROLES = {
   raso: 'shooter', cryo: 'freezer', mortero: 'mortar',
@@ -530,17 +492,6 @@ CITY.forEach(([x, y, key, level]) => {
   }
 })
 
-// La batería, apuntando a una celda libre de fuera: es lo que dibuja la línea de puntería.
-if (obras) {
-  const battery = parcels.get('1,1')
-  if (battery) {
-    battery.battery = {
-      range: 2, ceiling: '0.31', ammo: '480', full_seconds: 300,
-      target: { x: 3, y: 0 }, suppression: '0.13',
-    }
-  }
-}
-
 // Dos obras: una a medias y otra recién empezada, para ver el andamio a dos alturas.
 if (obras) {
   parcels.set('2,1', {
@@ -556,7 +507,7 @@ if (obras) {
 }
 
 // Una celda libre castigada por un intento anterior: se ve con brechas y humo, y se cura sola.
-parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', max_defence: '9.1', ring: 3, _syncedAt: now })
+parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', ring: 3, _syncedAt: now })
 
 // Aquí había otra colonia al lado, para comprobar que su muralla salía de otro color. Se ha ido con
 // el multijugador: el mapa solo devuelve lo tuyo y lo libre, así que una colonia ajena en el arnés
@@ -582,43 +533,24 @@ const FOG = (() => {
   }
 })()
 
-// Las máquinas de `?frentes`: 3 Trípodes (2 del taller y 1 de la cochera) y sus obras.
-const FRONTS_MODE = params.get('frentes')
-const FRONT_SLOTS = FRONTS_MODE === 'llenas' ? 2 : 3
-const FRONT_CELLS = FRONTS_MODE === 'abrir' ? [] : [[2, 1], [0, -1]]
-if (FRENTES) {
-  const shop = parcels.get('0,1')
-  shop.soldier = {
-    ...shop.soldier, id: 1, slots: FRONT_SLOTS, out: FRONT_CELLS.length, garage: FRONT_SLOTS - 2,
-  }
-}
-const frontWork = ([x, y], index) => ({
-  id: index + 1, x, y, defence: '20.0', progress: String(index ? 200 : 500), total: '1200', lost: '0',
-  phase: 'limpieza', rate: '2.80', blocked: [], eta: index ? 357 : 250,
-  phases: [{ key: 'limpieza', name: 'Limpieza', role: 'shooter', from: '0', to: '1200', needs: ['shooter'] }],
-  machines: [{ unit: index + 1, soldier: 1, role: 'shooter', level: 2, x: 0, y: 1, yield: '2.80' }],
-  setbacks: [], setback: null, loot: '176', _syncedAt: now,
-})
-
 // `?ahora`: lo que manda `serialize_now`.
 const INICIO = params.get('ahora') === 'inicio'
 const NOW = params.get('ahora') === 'nada'
   ? { opciones: [], proximo: { segundos: 4500, tipo: 'obra', x: 1, y: 1 } }
   : INICIO ? {
     opciones: [
-      { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, reservas: [] },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, dificultad: { ritmo: 0.7, gigantes: 0 } },
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 10, reservas: [] },
     ],
     proximo: { segundos: 1740, tipo: 'obra', x: 1, y: 1 },
   } : {
     opciones: [
-      { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, reservas: [] },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, dificultad: { ritmo: 1.3, gigantes: 1 } },
       { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
       { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
     ],
-    // La conquista abierta del arnés, en (2, 1).
-    proximo: { segundos: 240, tipo: 'conquista', x: 2, y: 1 },
+    proximo: { segundos: 240, tipo: 'obra', x: 1, y: 1 },
   }
 if (params.get('ahora') === 'libre') NOW.proximo = null
 // `?ahora=ocupadas`: sin máquina libre, el servidor no manda «Conquistar».
@@ -630,7 +562,7 @@ api.interceptors.request.use((request) => {
   if (request.url !== '/marsform/overview/') return request
   const cells = [[0, 0], ...CITY].map(([x, y]) => [x, y, 1])
   const data = {
-    cells, fronts: [], owned: cells.length,
+    cells, owned: cells.length,
     radius: CONFIG.world.radius, total: CONFIG.world.cells,
   }
   return { ...request, adapter: async () => ({ data, status: 200, headers: {}, config: request }) }
@@ -738,177 +670,15 @@ const PLAYER = {
   // `?luz=5` deja ese margen de luz: es como se mira una ficha a la que le falta caudal.
   headroom: { energy: params.get('luz') ?? '84.0', parts: '45.0', coolant: '30.0' },
   buildings: CITY.length,
-  fronts: 3,
-  /*
-   * Una obra abierta en (2,1): suelo libre pegado a la ciudad y lejos de las torres, que es donde
-   * se puede mirar el corro entero sin que la muralla le tape media máquina.
-   *
-   * Con la fase de limpieza puesta a propósito: es la única en la que el corro dispara y en la que
-   * la cacería se muda a la obra, así que es la captura que hay que mirar. `?fase=brecha` (o
-   * cualquier otra clave) mueve el progreso a esa fase para ver las otras tres.
-   */
-  operations: (() => {
-    const total = 1200
-    const bands = [
-      ['prospeccion', 'Prospección', 'scout', 0.15],
-      ['brecha', 'Brecha', 'mortar', 0.3],
-      ['limpieza', 'Limpieza', 'shooter', 0.4],
-      ['consolidacion', 'Consolidación', 'roller', 0.15],
-    ]
-    let running = 0
-    const phases = bands.map(([key, name, role, share]) => {
-      const from = running
-      running += total * share
-      return {
-        key, name, role, note: '', from: String(from), to: String(running),
-        // **Listas**, como en el servidor: `needs` es una lista de roles por fase y `blocked` una
-        // lista de los que faltan. El mock decía un string y una lista vacía es `true`, así que el
-        // aviso rojo de «no avanza» salía siempre en el juego y nunca aquí.
-        needs: key === 'limpieza' ? ['shooter'] : key === 'prospeccion' ? ['scout'] : [],
-      }
-    })
-    /*
-     * `?apertura` es la obra del tutorial: **una sola fase**, limpieza, con su contratiempo de
-     * escolta y los dos Trípodes dentro. Es el caso que enseñó que el panel sacaba dos líneas rojas
-     * donde no pasaba nada, así que se queda aquí para que no vuelva.
-     */
-    /*
-     * `?abierta` es el primer instante de una obra: fase abierta y **ninguna máquina dentro**. Es
-     * el caso del aviso ámbar, y por qué existe está en `OperationPanel`.
-     */
-    if (params.has('abierta')) {
-      return [{
-        id: 1, x: 2, y: 1,
-        defence: '4.4', progress: '0', total: String(total), lost: '0',
-        phase: 'limpieza', rate: '0.00', blocked: ['shooter'], eta: null,
-        phases: [{
-          key: 'limpieza', name: 'Limpieza', role: 'shooter', from: '0', to: String(total),
-          note: 'Vaciar el nido.', needs: ['shooter'],
-        }],
-        machines: [],
-        setbacks: [
-          { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-            note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.',
-            at: '0.5', done: false, paid: false, covered: false },
-        ],
-        setback: {
-          key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.',
-          covered: false,
-        },
-        loot: '176',
-        started_at: new Date(now).toISOString(),
-        synced_at: new Date(now).toISOString(),
-        _syncedAt: now,
-      }]
-    }
-    if (params.has('apertura')) {
-      const one = {
-        key: 'limpieza', name: 'Limpieza', role: 'shooter', from: '0', to: String(total),
-        note: 'Vaciar el nido.', needs: ['shooter'],
-      }
-      // `?avance=0.6` fija el trabajo hecho: la obra se ve vaciarse con el progreso, así que para
-      // mirarla hay que poder pararla en un punto. Ver `render/worksite.js`.
-      const at = Number(params.get('avance') ?? 0.1)
-      return [{
-        id: 1, x: 2, y: 1,
-        defence: '4.4', progress: String(Math.round(total * at)), total: String(total), lost: '0',
-        phase: 'limpieza', phases: [one], rate: '4.00', blocked: [], eta: 120,
-        machines: [
-          { unit: 1, soldier: 1, role: 'shooter', level: 1, x: 0, y: 1, yield: '2.00' },
-          { unit: 2, soldier: 1, role: 'shooter', level: 1, x: 0, y: 1, yield: '2.00' },
-        ],
-        setbacks: [
-          { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-            note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.',
-            at: '0.5', done: false, paid: false, covered: true },
-        ],
-        setback: {
-          key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.',
-          covered: true,
-        },
-        loot: '176',
-        started_at: new Date(now - 30000).toISOString(),
-        synced_at: new Date(now).toISOString(),
-        _syncedAt: now,
-      }]
-    }
-    /*
-     * `?barrido` monta una **obra masiva**: siete celdas del mismo lote, en L, con su gente dentro.
-     * Es la vista donde se juzga lo único que esta escena tiene que cumplir — que el área se lea como
-     * **una obra** y no como siete vallas pegadas. Ver `render/worksite.drawSweepFence`.
-     */
-    if (params.has('barrido')) {
-      const area = [[2, 0], [2, 1], [2, 2], [3, 2], [4, 2], [4, 1], [3, 0]]
-      const one = {
-        key: 'limpieza', name: 'Limpieza', role: 'shooter', from: '0', to: String(total),
-        note: 'Vaciar el nido.', needs: ['shooter'],
-      }
-      const at = Number(params.get('avance') ?? 0.35)
-      return area.map(([x, y], index) => ({
-        id: 10 + index, x, y,
-        defence: '4.4', progress: String(Math.round(total * at * (1 - index * 0.08))),
-        total: String(total), lost: '0',
-        phase: 'limpieza', phases: [one], rate: '2.00', blocked: [], eta: 180 + index * 40,
-        batch: 'b-1', waiting: false,
-        machines: index < 4
-          ? [{ unit: index, soldier: 1, role: 'shooter', level: 2, x: 0, y: 1, yield: '2.80' }]
-          : [],
-        setbacks: [], setback: null, loot: '176',
-        started_at: new Date(now - 60000).toISOString(),
-        synced_at: new Date(now).toISOString(),
-        _syncedAt: now,
-      }))
-    }
-    const want = params.get('fase') ?? 'limpieza'
-    const band = phases.find((phase) => phase.key === want) ?? phases[2]
-    const progress = Number(band.from) + (Number(band.to) - Number(band.from)) * 0.45
-    return [{
-      id: 1, x: 2, y: 1,
-      defence: '20.0', progress: String(progress), total: String(total), lost: '48',
-      phase: band.key, phases,
-      rate: '4.60', blocked: params.has('bloqueada') ? ['mortar'] : [], eta: 260,
-      machines: [
-        { unit: 1, soldier: 1, role: 'shooter', level: 2, x: 0, y: 1, yield: '2.80' },
-        { unit: 2, soldier: 3, role: 'mortar', level: 1, x: 1, y: 1, yield: '1.00' },
-        { unit: 3, soldier: 2, role: 'freezer', level: 3, x: 0, y: 2, yield: '1.80' },
-      ],
-      setbacks: [
-        { phase: 'prospeccion', key: 'polvareda', name: 'Polvareda', needs: 'scout',
-          note: 'El polvo lo tapa todo. Sin ojos, la brigada trabaja a ciegas.',
-          at: '0.5', done: true, paid: true, covered: false },
-        { phase: 'brecha', key: 'basalto', name: 'Roca madre', needs: 'mortar',
-          note: 'Basalto macizo. Sin nada que lo rompa, se pica a mano.',
-          at: '0.4', done: true, paid: false, covered: true },
-        { phase: 'limpieza', key: 'derrumbe', name: 'Derrumbe', needs: 'roller',
-          note: 'El túnel se ha hundido. Sin un Rodillo que lo allane, hay que rodearlo.',
-          at: '0.7', done: false, paid: false, covered: false },
-        { phase: 'consolidacion', key: 'averia', name: 'Avería', needs: 'mender',
-          note: 'Una máquina se ha atascado. Sin remaches, se pierde lo que llevaba hecho.',
-          at: '0.5', done: false, paid: false, covered: false },
-      ],
-      setback: {
-        key: 'derrumbe', name: 'Derrumbe', needs: 'roller',
-        note: 'El túnel se ha hundido. Sin un Rodillo que lo allane, hay que rodearlo.',
-        covered: false,
-      },
-      loot: '800',
-      started_at: new Date(now - 600000).toISOString(),
-      synced_at: new Date(now).toISOString(),
-      _syncedAt: now,
-    }]
-  })(),
+  // Las partidas abiertas.
+  conquistas: [],
   soldiers: CITY.filter(([, , k]) => WORKSHOP_KEYS.has(k)).map(([x, y, k, level]) => ({
     id: x * 10 + y, x, y, level, role: ROLES[k],
-    // Con `?plazas` los talleres traen tres plazas y ninguna fuera: es el estado en el que el
-    // «máx» de la brigada está encendido, que si no no hay forma de mirarlo ni de probarlo.
+    // Con `?plazas` los talleres traen tres plazas; `?jugando` y `?averiados` ocupan una.
     slots: params.has('plazas') ? 3 : (level >= 5 ? 2 : 1),
-    // `?ocupada` deja todas las plazas fuera: con `&sel=2,3`, la celda pide un Trípode que se tiene
-    // y está ocupado, y «Falta Trípode» es texto. Con `?lejos&sel=2,3` pide chasis que no se
-    // tienen, y el aviso es un botón.
-    out: params.has('ocupada') ? (level >= 5 ? 2 : 1)
-      : params.has('plazas') ? 0 : (level >= 5 ? 1 : 0),
+    out: (params.has('jugando') ? 1 : 0) + (params.has('averiados') ? 1 : 0),
+    jugando: params.has('jugando') ? 1 : 0,
+    averias: params.has('averiados') ? [150] : [],
     // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
     // servidor manda en `serialize_soldier.garage`, y lo que el panel enseña como «de ésas, dos las
     // dan sus cocheras».
@@ -919,16 +689,6 @@ const PLAYER = {
     deployed: false, supplied: true,
   })),
   _syncedAt: now,
-}
-
-if (FRENTES) {
-  PLAYER.operations = FRONT_CELLS.map(frontWork)
-  // «Ahora» cuenta la obra que antes acaba, con su mismo tiempo.
-  if (NOW.proximo && FRONT_CELLS.length > 0) NOW.proximo.segundos = PLAYER.operations[0].eta
-  PLAYER.soldiers = [{
-    ...parcels.get('0,1').soldier, x: 0, y: 1,
-    type: { key: 'raso', name: 'Trípode', icon: '', ladder: CHASSIS_LADDERS.raso },
-  }]
 }
 
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los
@@ -942,7 +702,6 @@ const BLUEPRINTS = [
   // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, rate_lvl1: '0', max_level: 1, build_seconds: 150 },
-  { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, rate_lvl1: '0', max_level: 1, build_seconds: 240 },
   { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
   { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
@@ -974,53 +733,18 @@ if (SHORT) {
   depot.build_cost = { ...depot.build_cost, ...SHORT }
 }
 
-/* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
-const BRIEFING = (() => {
-  return {
-    x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '492',
-    guarnicion: { key: 'horda', name: 'Horda' },
-    // `?fuera` la pone fuera de la muralla.
-    adjacent: !params.has('fuera'),
-    // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
-    work: {
-      // Con la prisa de la apertura puesta, que es lo que enseña el informe: una celda cercana en
-      // una colonia recién aterrizada. Ver `GAME_OPERATION_HASTE`.
-      total: '108',
-      needs: params.has('lejos')
-        ? { prospeccion: ['scout'], enfriado: ['freezer'], brecha: ['mortar'],
-          limpieza: ['shooter'] }
-        : { limpieza: ['shooter'] },
-      // Una celda del anillo 3: **una sola fase**, la del Trípode. Con `?lejos` sale una del anillo
-      // 12, con cuatro, que es la otra pantalla que hay que poder mirar.
-      phases: params.has('lejos') ? [
-        { key: 'prospeccion', name: 'Prospección', role: 'scout', share: '0.15',
-          note: 'Leer el terreno: qué hay debajo y por dónde se entra.' },
-        { key: 'enfriado', name: 'Enfriado', role: 'freezer', share: '0.15',
-          note: 'Los túneles hondos echan gas caliente. Sin enfriarlos no se puede bajar.' },
-        { key: 'brecha', name: 'Brecha', role: 'mortar', share: '0.30',
-          note: 'Abrir el suelo y derribar la quitina que tapa la boca del nido.' },
-        { key: 'limpieza', name: 'Limpieza', role: 'shooter', share: '0.40',
-          note: 'Vaciar el nido. Es la fase en la que se pelea.' },
-      ] : [
-        { key: 'limpieza', name: 'Limpieza', role: 'shooter', share: '1',
-          note: 'Vaciar el nido. Es la fase en la que se pelea, y la única que tiene toda celda.' },
-      ],
-      setbacks: params.has('lejos') ? [
-        { phase: 'prospeccion', key: 'polvareda', name: 'Polvareda', needs: 'scout',
-          note: 'El polvo lo tapa todo. Sin ojos, la brigada trabaja a ciegas.' },
-        { phase: 'brecha', key: 'basalto', name: 'Roca madre', needs: 'mortar',
-          note: 'Basalto macizo. Sin nada que lo rompa, se pica a mano.' },
-        { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.' },
-      ] : [
-        { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.' },
-      ],
-    },
-    guarded,
-    enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
-  }
-})()
+/* El informe de una celda libre, como lo manda `parcels/briefing/`. Con `?boveda`, una dura. */
+const BRIEFING = {
+  x: 2, y: 3, ring: 3, loot: '492', boss: guarded, guarded, chest: null, boss_reward: null,
+  // `?fuera` la pone fuera de la muralla.
+  adjacent: !params.has('fuera'),
+  enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
+  partida: {
+    ritmo: guarded ? 1.3 : 0.86, tope: guarded ? 36 : 29, gigantes: guarded ? 1 : 0,
+    vida_bichos: guarded ? 1.3 : 1.12, velocidad_bichos: 1.06,
+    alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
+  },
+}
 
 /** Los chasis, como los manda `/marsform/soldiers/`. */
 const SOLDIER_TYPES = Object.entries(ROLES).map(([key, role]) => ({
@@ -1063,7 +787,7 @@ function colonyFor(tour) {
   return {
     parcels: cells,
     player: {
-      operations: [],
+      conquistas: [],
       parcels_owned: cells.size,
       // `pobre` es la cadena montada y la cartera vacía: el caso en el que el paso del ascenso
       // no puede señalar el botón, porque el botón está apagado.
@@ -1088,45 +812,6 @@ function Harness() {
     return { x, y }
   })
   const [spot, setSpot] = React.useState(params.get('foco') ?? null)
-  /*
-   * `?propuesta` monta un barrido **propuesto**: el área con su diálogo, sin nada abierto. Es la
-   * vista donde se juzga lo único que este paso tiene que cumplir — que se vea la forma y las cifras
-   * a la vez, sin que la tarjeta tape el área.
-   */
-  /*
-   * **Y llega tarde a propósito.** La propuesta se monta a los 300 ms de arrancar, no en el primer
-   * render, porque así es como llega en el juego: la pide el servidor y contesta después. Con el
-   * arnés dándola desde el primer fotograma, un mapa que leyera la prop del cierre en vez del `ref`
-   * de la escena parecía funcionar — y era justo el fallo que tenía («me abre el diálogo pero NO me
-   * marca el área»). Un arnés que no reproduce el momento no reproduce el fallo.
-   */
-  const [late, setLate] = React.useState(false)
-  React.useEffect(() => {
-    if (!params.has('propuesta')) return undefined
-    const timer = setTimeout(() => setLate(true), 300)
-    return () => clearTimeout(timer)
-  }, [])
-  const proposal = params.has('propuesta') && late ? (() => {
-    const area = [[2, 0], [2, 1], [3, 0], [3, 1], [4, 0], [2, -1], [3, -1]]
-    return {
-      from: { x: 2, y: 0 },
-      cells: area.map(([x, y]) => ({ x, y })),
-      plan: {
-        work: '4200',
-        eta: 640,
-        machines: 9,
-        cells: area.map(([x, y], i) => ({
-          x, y, work: '600', needs: i % 3 === 0 ? ['shooter', 'mortar'] : ['shooter'],
-          crew: i < 5 ? 2 : 1, eta: i === 6 ? null : 300 + i * 40,
-        })),
-      },
-    }
-  })() : null
-  const [marked, setMarked] = React.useState(() => (params.get('marcas') ?? '')
-    .split(';').filter(Boolean).map((raw) => {
-      const [x, y] = raw.split(',').map(Number)
-      return { x, y }
-    }))
   // `?tab=` en castellano, que es como se escribe una query a mano.
   const TABS_ES = { construir: SECTIONS.BUILD, parque: SECTIONS.ARMY, ayuda: SECTIONS.HELP }
   const asked = params.get('tab')
@@ -1141,10 +826,9 @@ function Harness() {
   const apaisado = useApaisado()
   const debugShown = useDebugShown()
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora(params.has('situacion'))
-  // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
-  // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
+  // La ventana del sector (▦, o `?sector`). La ventana pide `/marsform/overview/`, que aquí se
+  // contesta con la colonia del arnés.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
-  const [heat, setHeat] = React.useState(params.has('calor'))
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
   // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es girarle la rueda.
@@ -1163,35 +847,26 @@ function Harness() {
     }))
   }, [])
   // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
-  // sprites y las letras cargados, la propuesta montada si se pide, y dos fotogramas de margen.
+  // sprites y las letras cargados, y dos fotogramas de margen.
   React.useEffect(() => {
-    if (params.has('propuesta') && !late) return
     Promise.all([spritesReady, document.fonts.ready]).then(() => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         document.documentElement.dataset.listo = '1'
       }))
     })
-  }, [late])
+  }, [])
 
   const key = selected ? `${selected.x},${selected.y}` : null
   const parcel = key ? parcels.get(key) : null
   const free = !parcel?.owner && !(selected?.x === 0 && selected?.y === 0)
 
   /*
-   * `?tutorial=N` monta el estado mínimo del paso N y deja que lo elija la función de verdad.
-   *
-   * No se falsifica el paso: se falsifica **la partida** —una colonia de una celda, con obra o sin
-   * ella— y `tutorialStep` decide. Así el arnés comprueba la lógica del tutorial y no solo su
-   * tarjeta, que es la mitad que puede estar mal.
-   */
-  /*
    * `?tour=<caso>` monta la partida mínima de un tramo del tour y deja que el paso lo elija la
-   * función de verdad. Los casos son los que no se pueden ver con `?tutorial=N`, porque no dependen
-   * de la obra sino de **lo construido**: construir, volver a conquistar, subir y salir.
+   * función de verdad.
    *
    *   ?tour=build    una celda vacía y nada en pie   → «levanta una placa solar»
    *   ?tour=take     la placa en pie y sin sitio     → «conquista otra celda»
-     *   ?tour=upgrade  la cadena y dinero              → «sube el taller»
+   *   ?tour=upgrade  la cadena y dinero              → «sube el taller»
    *   ?tour=pobre    la cadena y sin dinero           → «falta caja», el suelo del paso
    *   ?tour=last     el taller subido                → «niebla»; con `&leido=2.4`, «Marte», y
    *                                                    con `&leido=2.7`, «explora»
@@ -1199,27 +874,10 @@ function Harness() {
   const tour = params.get('tour')
   const tourWorld = React.useMemo(() => (tour ? colonyFor(tour) : null), [])
 
+  // `?tutorial=0`, sin celda elegida («pulsa la celda»); `?tutorial=1`, con una libre elegida
+  // («Conquistar»).
   const wanted = params.has('tutorial') ? Number(params.get('tutorial') || 0) : null
-  // El jugador que ve **todo el arnés** en modo tutorial, no solo el tutorial: el panel tiene que
-  // enseñar la obra que el paso está señalando, o el foco apuntaría a un botón que no existe. Es la
-  // diferencia entre probar la tarjeta y probar el tutorial.
-  /*
-   * Los cinco pasos del primer objetivo, cada uno con el estado que lo produce:
-   *
-   *   ?tutorial=0  sin celda seleccionada          → «pulsa la celda»
-   *   ?tutorial=1  celda libre seleccionada        → el plan de las cuatro fases
-   *   ?tutorial=2  lo mismo, con el plan ya leído  → «abre la obra»
-   *   ?tutorial=3  obra abierta y sin máquinas     → «manda la brigada»
-   *   ?tutorial=4  obra con máquinas               → «ya está trabajando»
-   */
-  const shown = tourWorld ? { ...PLAYER, ...tourWorld.player }
-    : wanted == null ? PLAYER : {
-      ...PLAYER,
-      parcels_owned: 1,
-      operations: wanted <= 2 ? []
-        : wanted === 3 ? [{ ...PLAYER.operations[0], machines: [] }]
-          : PLAYER.operations,
-    }
+  const shown = tourWorld ? { ...PLAYER, ...tourWorld.player } : PLAYER
   const world = tourWorld ? tourWorld.parcels : parcels
   const lesson = (wanted == null && !tour) ? null : tutorialStep({
     player: shown,
@@ -1231,14 +889,12 @@ function Harness() {
     // El catálogo, que es de donde el paso de construir saca **en qué sección** vive la ficha.
     blueprints: BLUEPRINTS,
     briefing: BRIEFING,
-    hint: suggestedCell(world, shown, CONFIG,
-      (x, y) => cellLocked(x, y, CONFIG, shown.map_seed, new Set(['shooter']))),
+    hint: suggestedCell(world, shown, CONFIG),
     // `?leido=N` salta los pasos que se cierran leyendo, para poder mirar los del final.
-    seen: params.has('leido') ? Number(params.get('leido')) : (wanted === 2 ? 1 : 0),
+    seen: Number(params.get('leido') ?? 0),
   })
   const hint = lesson?.at ?? (lesson?.target === 'map'
-    ? suggestedCell(world, shown, CONFIG,
-      (x, y) => cellLocked(x, y, CONFIG, shown.map_seed, new Set(['shooter']))) : null)
+    ? suggestedCell(world, shown, CONFIG) : null)
 
   const popup = !!selected && opensDetail(cellAction(world.get(key), {
     username: ME, origin: CONFIG.origin, x: selected.x, y: selected.y,
@@ -1248,7 +904,7 @@ function Harness() {
 
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
+    : !narrow || (!lesson && !popup && !dockOpen)
 
   const showSources = (key) => {
     point(key)
@@ -1325,17 +981,7 @@ function Harness() {
         }}
         origin={CONFIG.origin}
         onWorld={() => setSectorOpen(true)}
-        heat={heat}
-        onHeatOff={() => setHeat(false)}
         spotlight={spot}
-        // `?marcas=2,1;3,1` deja celdas marcadas con Ctrl: es como se fotografía la cola.
-        proposal={proposal?.cells ?? null}
-        onSweep={(x, y) => { window.__sweep = { from: [x, y] } }}
-        onCrewSweep={(x, y) => { window.__sweep = { crew: [x, y] } }}
-        marks={marked}
-        onMark={(x, y) => setMarked((prev) => (prev.some((c) => c.x === x && c.y === y)
-          ? prev.filter((c) => c.x !== x || c.y !== y)
-          : [...prev, { x, y }]))}
         hint={hint}
         onHintRect={(box) => { hintBox.current = box }}
       />
@@ -1345,21 +991,6 @@ function Harness() {
         soldierTypes={SOLDIER_TYPES}
         open={sectorOpen}
         onClose={() => setSectorOpen(false)}
-        onHeat={() => setHeat(true)}
-      />
-      <SweepDialog
-        proposal={proposal}
-        busy={false}
-        onConfirm={() => { window.__sweep = { go: true } }}
-        onCancel={() => { window.__sweep = { cancel: true } }}
-      />
-
-      <MarkQueue
-        marks={marked}
-        plan={planFronts(marked, shown, CONFIG, shown.map_seed)}
-        busy={false}
-        onStart={() => { window.__marks = { start: marked } }}
-        onClear={() => setMarked([])}
       />
 
       <div className="hud-layer">
@@ -1398,8 +1029,6 @@ function Harness() {
             se aparte de la consola y que dentro esté todo lo que había en la pestaña. */}
         {popup && (
           <ParcelPopup
-            soldierTypes={SOLDIER_TYPES}
-            onShowSoldier={(x, y) => setSelected({ x, y })}
             onClose={() => setSelected(null)}
             onShowSources={showSources}
             blueprints={BLUEPRINTS}
@@ -1411,12 +1040,7 @@ function Harness() {
             colony={world}
             busy={false}
             briefing={free ? BRIEFING : null}
-            // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
-            // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
-            onAssign={(cell, soldier, options) => {
-              window.__assign = { cell, soldier, options }
-            }}
-            onCrew={(cell) => { window.__assign = { crew: cell } }}
+            onConquer={(cell) => { window.__conquer = cell }}
             // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia y con
             // ella la plaza, para poder ver en una captura que el botón dice la verdad.
             onAttach={(garage, host) => {

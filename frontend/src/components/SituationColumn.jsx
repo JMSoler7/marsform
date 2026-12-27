@@ -104,7 +104,7 @@ function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', chil
  */
 export default function SituationColumn({
   player, narrow = false, apaisado = false, open = false, onToggle, onShowSources, onGo,
-  busy, onPlanetWork, config, onAssign, onShowCell,
+  busy, onPlanetWork, onShowCell,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
@@ -127,7 +127,7 @@ export default function SituationColumn({
 
   const fleet = (
     <BrigadeStrip
-      player={player} config={config} busy={busy} onAssign={onAssign} onShow={onShowCell}
+      player={player} onShow={onShowCell}
     />
   )
 

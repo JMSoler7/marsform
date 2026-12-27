@@ -31,17 +31,13 @@ import { resourceMeta } from '../game/resources'
 import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
-import MarkQueue from '../components/MarkQueue'
 import Muralla from '../components/Muralla'
 import { enciendeSonido } from '../game/muralla/sonido'
-import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
 import { liveLeft } from '../game/clock'
-import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
-import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
@@ -104,9 +100,6 @@ export default function GamePage() {
   // The server describes the ground and the force for the selected cell; nothing here
   // predicts an outcome, because in a tower defence the placement decides it.
   const [briefing, setBriefing] = useState(null)
-  // La batería que está eligiendo objetivo, o null. Vive aquí y no en el mapa porque la orden sale
-  // del panel y se resuelve en el mapa: son dos componentes hermanos.
-  const [aiming, setAiming] = useState(null)
   /*
    * El recurso que el HUD tiene encendido, o `null`.
    *
@@ -114,28 +107,10 @@ export default function GamePage() {
    * el mapa lo dibuja, así que el estado es de la pantalla y no de ninguno de los dos.
    */
   const [spotlight, setSpotlight] = useState(null)
-  /*
-   * **Las celdas marcadas con Ctrl**, en el orden en el que se marcaron.
-   *
-   * Ese orden es la prioridad del jugador: cuando la brigada no llega para todas, se abren las
-   * primeras. Vive aquí y no en el mapa porque lo que hace con ellas es una petición.
-   */
-  const [marks, setMarks] = useState([])
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
   // Si el sector entero está abierto. Ver `WorldMap`.
   const [world, setWorld] = useState(false)
-  // El mapa de calor: apagado por defecto. Se enciende en la ventana del sector y se apaga en su
-  // leyenda, sobre el mapa.
-  const [heat, setHeat] = useState(false)
-  /*
-   * **El barrido propuesto**: el área que Mayús+clic ha pedido, con su plan, esperando un sí.
-   *
-   * No hay nada abierto todavía —el servidor ha hecho un ensayo— así que esto es a la vez el
-   * contenido del diálogo y lo que el mapa dibuja: las dos cosas salen del mismo objeto para que no
-   * puedan discrepar. Ver `SweepDialog` y `views.sweep_operations`.
-   */
-  const [proposal, setProposal] = useState(null)
   // El chasis recién desenterrado, esperando a que se vuelva al mapa para anunciarse. Ver más
   // abajo el efecto que lo detecta.
   const [discovery, setDiscovery] = useState(null)
@@ -160,7 +135,7 @@ export default function GamePage() {
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
   }, [loadMap])
 
-  // Las guarniciones son las del cuerpo que se mira: al cambiar de cuerpo se vuelve a pedir.
+  // La configuración es la del cuerpo que se mira: al cambiar de cuerpo se vuelve a pedir.
   useEffect(() => {
     api.get('/marsform/config/').then((res) => setConfig(res.data))
   }, [player?.planeta?.cuerpo])
@@ -195,8 +170,8 @@ export default function GamePage() {
   /*
    * **Y una sincronización justo cuando algo termina.**
    *
-   * El servidor no tiene reloj propio: cuenta el trabajo de una obra —y cierra las de
-   * construcción— cuando le llega una petición, cualquiera. Ver `views._tick`. Eso está bien para
+   * El servidor no tiene reloj propio: cierra las obras de
+   * construcción cuando le llega una petición, cualquiera. Ver `views._tick`. Eso está bien para
    * todo menos para el instante en el que algo acaba: la barra del cliente llega al final, la celda
    * sigue sin ser tuya, y no lo será hasta la siguiente sincronización periódica — **hasta veinte
    * segundos mirando una barra llena**.
@@ -212,10 +187,7 @@ export default function GamePage() {
    */
   useEffect(() => {
     const due = []
-    ;(player?.operations ?? []).forEach((front) => {
-      const left = liveWorkLeft(front)
-      if (left != null) due.push(left)
-    })
+    ;(player?.soldiers ?? []).forEach((soldier) => due.push(...(soldier.averias ?? [])))
     parcels.forEach((parcel) => {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
@@ -433,9 +405,7 @@ export default function GamePage() {
    * gesto —«déjame ver el mapa»— y partirlo en dos pulsaciones sería contarlo como dos.
    */
   useEscape(() => {
-    if (aiming) return setAiming(null)
     if (armed) return setArmed(null)
-    if (marks.length > 0) return setMarks([])
     setSelected(null)
     setDockOpen(false)
     return undefined
@@ -466,10 +436,7 @@ export default function GamePage() {
    * pestaña abierta. Es una pasada por las parcelas propias en cada render, que en la apertura son
    * cinco.
    */
-  const trades = new Set((player?.soldiers ?? []).map((soldier) => soldier.role))
-  const spot = suggestedCell(parcels, player, config, (x, y) => (
-    inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades,
-      bugsResponded(player, config, x, y))))
+  const spot = suggestedCell(parcels, player, config, (x, y) => inFog(known, x, y))
   const tour = {
     player,
     config,
@@ -595,7 +562,6 @@ export default function GamePage() {
       syncPlayer(res.data.player)
       setBriefing(null)
       setSelected(null)
-      setAiming(null)
       colonyReport.drop()
       toldByReport.current.clear()
       setThresholdToast(null)
@@ -718,103 +684,6 @@ export default function GamePage() {
   }
 
   /**
-   * **El barrido**: una obra masiva que empieza en esa celda y crece sola.
-   *
-   * El cliente no calcula el área: la calcula el servidor con las máquinas de verdad y la devuelve ya
-   * abierta (`views.sweep_operations`). Aquí solo se recarga el mapa —el área cambia la frontera y la
-   * escena de esas celdas— y se cuenta lo que ha cogido, que es lo único que el jugador quiere saber
-   * después de pulsar una vez.
-   */
-  const proposeSweep = async (x, y) => {
-    setBusy(true)
-    setError(null)
-    setProposal(null)
-    try {
-      const res = await api.post('/marsform/operations/sweep/', { x, y, dry: true })
-      setProposal({
-        from: { x, y },
-        cells: (res.data.cells ?? []).map(([cx, cy]) => ({ x: cx, y: cy })),
-        plan: res.data.plan,
-      })
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido barrer')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** El sí del diálogo: ahora sí se abre, y con el mismo área que se enseñó. */
-  const confirmSweep = async () => {
-    if (!proposal) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/operations/sweep/', proposal.from)
-      syncPlayer(res.data.player)
-      setProposal(null)
-      await loadMap()
-      // Sin aviso de «ha ido bien»: **el aviso es el mapa**. El área aparece con su cerco, su
-      // gente dentro y su barra — un cartel encima diciendo «7 celdas» sería contar lo que se ve.
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido barrer')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** Alt+clic sobre un área en obras: todas las plazas libres allí, repartidas. */
-  const crewSweep = async (x, y) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/operations/crew-sweep/', { x, y })
-      syncPlayer(res.data.player)
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido repartir la brigada')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** Marcar o desmarcar una celda de la cola. Solo suelo libre: lo demás no se abre. */
-  const toggleMark = (x, y) => {
-    const parcel = parcels.get(`${x},${y}`)
-    if (parcel?.owner || inFog(known, x, y) || (origin.x === x && origin.y === y)) return
-    setMarks((prev) => (prev.some((cell) => cell.x === x && cell.y === y)
-      ? prev.filter((cell) => cell.x !== x || cell.y !== y)
-      : [...prev, { x, y }]))
-  }
-
-  /**
-   * Abrir de golpe todas las marcadas que quepan.
-   *
-   * El servidor recorre la lista en este mismo orden y contesta con las que abrió y las que no, con
-   * su motivo (ver `views.start_operations`). Las que sí se quitan de la cola y las que no **se
-   * quedan marcadas**: son las que se abrirán en cuanto vuelva una máquina, y borrarlas obligaría a
-   * volver a marcarlas a mano.
-   */
-  const startMarked = async () => {
-    if (marks.length === 0) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/operations/start-many/', { cells: marks })
-      syncPlayer(res.data.player)
-      const opened = new Set((res.data.opened ?? []).map((op) => `${op.x},${op.y}`))
-      setMarks((prev) => prev.filter((cell) => !opened.has(`${cell.x},${cell.y}`)))
-      await loadMap()
-      if (opened.size === 0 && (res.data.refused ?? []).length > 0) {
-        setError(res.data.refused[0].error)
-      }
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se han podido abrir las obras')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-
-  /**
    * Cambiar de taller una cochera.
    *
    * Gratis y sin obra, como la mudanza: lo que cambia es de quién es, no dónde está. Responde con
@@ -834,17 +703,7 @@ export default function GamePage() {
     }
   }
 
-  /**
-   * Las obras de conquista: abrir, repartir la brigada y levantarla.
-   *
-   * **No hay estado propio.** Las obras viajan dentro del jugador —`player.operations`— así que
-   * sincronizar al jugador es sincronizar los frentes, y el intervalo de refresco que ya existía
-   * para el caudal de la colonia los pone al día solos. Un segundo cargador, un segundo intervalo y
-   * un segundo estado serían tres sitios donde el mismo dato puede quedarse viejo.
-   *
-   * Y el progreso entre sincronizaciones lo extrapola el cliente con el ritmo que manda el
-   * servidor, igual que el silo de un banco. Ver `game/operations.js`.
-   */
+  /** Una petición que puede devolver el jugador, una parcela o las dos. */
   const workAction = async (request) => {
     setBusy(true)
     setError(null)
@@ -858,23 +717,6 @@ export default function GamePage() {
       return null
     } finally {
       setBusy(false)
-    }
-  }
-
-  // Con `all`, además de abrirla se manda el resto de plazas libres, lo mismo que «Todo» en la
-  // brigada. Si eso fallara, la obra se queda abierta con su cuadrilla y se enseña el error.
-  // Si va bien, la ficha se suelta (salvo en el tutorial): la obra ya se ve en el mapa.
-  const handleOpenWork = async (cell, { all = false } = {}) => {
-    if (!cell) return
-    const data = await workAction(
-      () => api.post('/marsform/operations/start/', { x: cell.x, y: cell.y }))
-    const ok = data && all ? await handleCrew(cell) : data
-    // El informe de la celda cambia al abrir la obra —deja de ofrecerla y pasa a contarla— y el
-    // mapa tiene que enseñar la obra ya, no en el refresco de dentro de veinte segundos.
-    if (data) {
-      if (ok && !step) setSelected(null)
-      else loadBriefing(cell.x, cell.y)
-      loadMap().catch(() => {})
     }
   }
 
@@ -905,41 +747,6 @@ export default function GamePage() {
   const handleSendExpedition = () => workAction(
     () => api.post('/marsform/expedicion/mandar/'),
   )
-
-  /** Ir con todo: llenar la obra con cada plaza libre que le sirva. Ver `views.crew_operation`. */
-  const handleCrew = (cell) => workAction(
-    () => api.post('/marsform/operations/crew/', { x: cell.x, y: cell.y }),
-  )
-
-  // Con `from`, la máquina se trae de esa otra obra, en la misma petición.
-  const handleAssign = (
-    cell, soldier, { remove = false, all = false, min = false, from } = {},
-  ) => workAction(
-    () => api.post('/marsform/operations/assign/', {
-      x: cell.x, y: cell.y, soldier, remove, all, min, from,
-    }),
-  )
-
-  const handleAbandonWork = async (cell) => {
-    if (!cell) return
-    const data = await workAction(
-      () => api.post('/marsform/operations/abandon/', { x: cell.x, y: cell.y }))
-    if (data) loadBriefing(cell.x, cell.y)
-  }
-
-  /**
-   * Apuntar una batería a una celda, o mandar alto el fuego con `target` nulo.
-   *
-   * Se sale del modo puntería en cuanto se contesta, acierte o falle: si al fallar se quedara
-   * armado, el siguiente clic en el mapa — que el jugador dará para leer el error o mirar otra
-   * cosa — volvería a apuntar sin querer.
-   */
-  const aimBattery = async (battery, target) => {
-    setAiming(null)
-    await runAction(
-      () => api.post('/marsform/parcels/aim/', { x: battery.x, y: battery.y, target }),
-    )
-  }
 
   const handleSelect = (rawX, rawY) => {
     /*
@@ -997,7 +804,7 @@ export default function GamePage() {
 
   /**
    * Llevar el mapa y el panel a una celda: la de un autómata o la de una máquina enterrada, desde
-   * el parque o desde el «Falta …» de una obra.
+   * el parque o desde la brigada.
    *
    * El objeto de foco se recrea siempre, marca de tiempo incluida: pulsar «Ver» dos veces
    * sobre el mismo autómata tiene que volver a viajar, y con un objeto igual React no vería
@@ -1061,22 +868,6 @@ export default function GamePage() {
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args))
 
   /*
-   * **La cuenta de la cola**: cuántas de las marcadas caben con la brigada de ahora.
-   *
-   * Se recalcula en cada render porque cambia con todo — cada marca, cada máquina que vuelve, cada
-   * obra que termina — y es barata: una vuelta a la lista marcada. Ver `planFronts`.
-   */
-  const queue = (() => {
-    const plan = planFronts(marks, player, config, player?.map_seed)
-    const ready = new Set(plan.ok.map((cell) => `${cell.x},${cell.y}`))
-    return {
-      plan,
-      // Lo que el mapa dibuja: la marca sabe si entra o no, para poder apagarse.
-      shown: marks.map((cell) => ({ ...cell, ready: ready.has(`${cell.x},${cell.y}`) })),
-    }
-  })()
-
-  /*
    * La huella de cada plano, por clave. Sale del catálogo y viaja al mapa para que arrastrar un
    * edificio de 2×2 marque **su cuadrado** en verde o en rojo, y no una casilla de cuatro.
    */
@@ -1094,13 +885,12 @@ export default function GamePage() {
 
   /*
    * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
-   * sitio: el tutorial, la cola de marcadas, el barrido, la ficha y la consola. ▦ y ☰ van con ella.
+   * sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
    */
   // En horizontal la columna es el carril de la derecha (o su franja), y la ficha y la consola la
   // sustituyen.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (!step && !reviewStep(review) && marks.length === 0 && !proposal
-      && !popup && !dockOpen)
+    : !narrow || (!step && !reviewStep(review) && !popup && !dockOpen)
 
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
@@ -1118,15 +908,8 @@ export default function GamePage() {
       <MapCanvas
         paused={!!conquista}
         spotlight={spotlight}
-        marks={queue.shown}
-        onMark={toggleMark}
-        proposal={proposal?.cells ?? null}
         footprints={footprints}
-        onSweep={proposeSweep}
-        onCrewSweep={crewSweep}
         onWorld={() => setWorld(true)}
-        heat={heat}
-        onHeatOff={() => setHeat(false)}
         parcels={parcels}
         username={player.username}
         player={player}
@@ -1135,8 +918,6 @@ export default function GamePage() {
         onSelect={handleSelect}
         onDropBuild={handleDropBuild}
         onRelocate={handleRelocate}
-        aiming={aiming}
-        onAim={(battery, cell) => aimBattery(battery, { x: cell.x, y: cell.y })}
         origin={origin}
         // La ficha que se está plantando a clics, si hay alguna: el mapa marca la casilla bajo el
         // cursor en verde o en rojo, igual que mientras se arrastra. Ver `MapCanvas`.
@@ -1245,25 +1026,6 @@ export default function GamePage() {
         onClose={() => setWorld(false)}
         soldierTypes={soldierTypes}
         onGo={(x, y) => setFocus({ x, y, at: Date.now() })}
-        onHeat={() => setHeat(true)}
-      />
-
-      {/* El barrido propuesto: sus cifras aquí y su forma en el mapa. Ver `SweepDialog`. */}
-      <SweepDialog
-        proposal={proposal}
-        busy={busy}
-        onConfirm={confirmSweep}
-        onCancel={() => setProposal(null)}
-      />
-
-      {/* La cola de celdas marcadas con Ctrl. Fuera de la capa del HUD y sobre el mapa, porque lo
-          que hay que ver mientras se marca es el mapa. Ver `MarkQueue`. */}
-      <MarkQueue
-        marks={marks}
-        plan={queue.plan}
-        busy={busy}
-        onStart={startMarked}
-        onClear={() => setMarks([])}
       />
 
       <div className="hud-layer">
@@ -1288,8 +1050,6 @@ export default function GamePage() {
               onPlanetWork={(parametro) => runAction(
                 () => api.post('/marsform/planeta/obra/', { parametro }))}
               onGo={handleGoNow}
-              config={config}
-              onAssign={handleAssign}
               onShowCell={handleShowSoldier}
             />
           )}
@@ -1307,23 +1067,14 @@ export default function GamePage() {
             ladders={ladders}
             busy={busy}
             briefing={briefing}
-            onOpenWork={handleOpenWork}
             onConquer={handleConquer}
             onScout={handleScout}
             onSendExpedition={handleSendExpedition}
-            onAssign={handleAssign}
-            onCrew={handleCrew}
-            onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             colony={parcels}
-            soldierTypes={soldierTypes}
-            onShowSoldier={handleShowSoldier}
             onShowSources={handleShowSources}
             blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}
-            aiming={aiming}
-            onAimStart={setAiming}
-            onCease={withSelected(({ x, y }) => api.post('/marsform/parcels/aim/', { x, y }))}
             onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}

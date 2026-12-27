@@ -3,7 +3,7 @@
  *
  * ### Qué enseña, y por qué en este orden
  *
- * No es «un tutorial de la obra»: es **la apertura entera**, y son diez objetivos que encadenan solos.
+ * Es **la apertura entera**: objetivos que encadenan solos.
  *
  *     conquista → placa → conquista → banco → conquista → fábrica de piezas
  *                                                              ↓
@@ -14,18 +14,17 @@
  *
  * ### Objetivos y pasos
  *
- * Un objetivo —«conquista una celda»— son varios pasos: pulsa la celda, abre la obra, manda la
- * máquina, mira cómo avanza. Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**, y
+ * Un objetivo —«conquista una celda»— son varios pasos: pulsa la celda y juega la partida. Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**, y
  * el foco no se suelta hasta que el tour acaba: mientras dura no se puede hacer la cosa equivocada,
  * así que no hay que explicar cuál es la correcta.
  *
- * Los pasos del primer objetivo explican; los de los otros tres son la misma secuencia dicha en
- * tres palabras, porque repetir la explicación de algo que acabas de hacer es ruido.
+ * Los pasos del primer objetivo explican; los siguientes son la misma secuencia en tres palabras,
+ * porque repetir la explicación de algo que acabas de hacer es ruido.
  *
  * ### No guarda estado
  *
  * El paso se **deduce de la partida**, como todo en este juego: cuántas celdas tienes, qué has
- * construido, si hay obra abierta y con qué máquinas. No hay un contador que pueda quedarse a
+ * construido y qué autómatas tienes libres. No hay un contador que pueda quedarse a
  * medias, así que cerrar el juego y volver mañana deja el tour donde estaba porque *la partida* está
  * donde estaba. En `localStorage` solo van los dos avisos que se leen. Si se enseña o no lo dice la
  * cuenta, en el servidor (`player.tutorial`): se pregunta una vez.
@@ -35,19 +34,19 @@
  * La primera explicaba la obra **en prosa dentro del panel**: catorce líneas de texto delante de un
  * mapa al que el jugador ya miraba. La segunda era una tarjeta discreta en una esquina, del color de
  * la chapa del HUD, y tampoco se veía. La tercera ya tenía foco, pero **lo soltaba** en cuanto
- * empezaba la cadena — y sobre todo, iluminaba el botón de abrir la obra mientras dejaba a oscuras
- * las cuatro fases que estaba explicando. Ahora cada paso ilumina *lo que está contando*.
+ * empezaba la cadena. Ahora cada paso ilumina *lo que está contando*.
  */
 
 import { liveMoney } from './economy'
+import { libres } from './plazas'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
 const STORE = 'marsform:tutorial'
 
-/** Los pasos que no se deducen de la partida, y el valor con el que quedan atrás. */
-const READ_PLAN = 1
 /*
+ * Los pasos que no se deducen de la partida, y el valor con el que quedan atrás.
+ *
  * Las tarjetas de la niebla y de Marte van entre subir el taller y terminar. Son decimales a
  * propósito: en los navegadores ya hay guardado un 3 (terminado) que tiene que seguir queriendo
  * decir lo mismo, y un 2 de cuando había que cobrar, que queda antes de las tarjetas.
@@ -70,7 +69,7 @@ export const TUTORIAL_FINISHED = FINISHED
  * los componentes se llevó esos dos y puso otro: la **fábrica de piezas**, que es lo que el taller
  * necesita para crecer desde que el módulo de aterrizaje no las regala. Y ése es el tour entero,
  * porque es la partida entera en pequeño: conquistar da sitio, la placa da luz, el banco da
- * monedas, la fábrica deja crecer al taller, y el taller conquista más rápido.
+ * monedas, la fábrica deja crecer al taller, y el taller hace más fuerte al autómata.
  *
  * Lo que viene después ya no es una lista, es una elección —otro banco, otra fábrica, más serie— y
  * eso no se enseña con un foco.
@@ -89,10 +88,10 @@ export const CHAIN = [
  * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
  */
 const REVIEW = [
-  ['Conquistar', 'Pulsa una celda junto a tu muralla y abre la obra.'],
-  ['Máquinas', 'Manda máquinas: sin ellas la obra no avanza.'],
+  ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
+  ['La partida', 'Arrastra los autómatas y cierra el muro.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
-  ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
+  ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
   ['El mapa', 'Cada taller que desentierras abre otro anillo.'],
@@ -175,93 +174,33 @@ export function tutorialStep(state) {
   const step = CHAIN.indexOf(link)
   const empty = mine.find((parcel) => parcel.level < 1 && !parcel.building)
   if (empty) return { ...buildStep(link, state, empty, step), goal: step * 2 + 1 }
-  return { ...takeStep(state, step, read, link), goal: step * 2 }
+  return { ...takeStep(state, step, link), goal: step * 2 }
 }
 
 /**
- * Los pasos de una conquista: pulsa, lee el plan, abre, manda, mira.
+ * Los pasos de una conquista: pulsa la celda y juégala.
  *
- * El primero de los cuatro objetivos explica; los otros tres son la misma secuencia en tres
- * palabras. Y el paso que cuenta de qué va una obra **ilumina el plan de fases**, no el botón de al
- * lado: era el fallo de la versión anterior — explicaba las cuatro fases con las cuatro fases a
- * oscuras.
+ * Se deducen de la partida: si se pierde, la celda sigue libre y los mismos pasos vuelven. Sin
+ * ningún autómata libre (averiados) no se señala un botón apagado: la tarjeta espera, sin foco.
  */
-function takeStep(state, step, read, link) {
-  const { player, selected, parcel, briefing, narrow } = state
+function takeStep(state, step, link) {
+  const { player, selected, parcel, briefing } = state
   const first = step === 0
-  const front = (player?.operations ?? [])[0] ?? null
 
-  if (front) {
-    const there = { x: front.x, y: front.y }
-    /*
-     * **Las dos plazas, no una.** El paso no se cierra hasta que la brigada tiene todas las que el
-     * taller puede sacar (dos, en el Trípode de aterrizaje): mandar una y seguir es aprender la
-     * mitad de la regla, y encima deja la primera obra al doble de lento en el momento en el que la
-     * paciencia del jugador está más cara.
-     */
-    const slots = (player?.soldiers ?? []).reduce(
-      (most, soldier) => Math.max(most, Number(soldier.slots ?? 1)), 1,
-    )
-    if ((front.machines ?? []).length < Math.min(slots, 2)) {
-      // En estrecho la ventana de la celda no convive con el mapa: si está cerrada, primero hay que
-      // volver a abrirla, o el paso señalaría un mando que no está en pantalla.
-      if (narrow && !(selected?.x === front.x && selected?.y === front.y)) {
-        return {
-          key: 'send:cell', target: 'map', at: there,
-          title: 'Manda la brigada', text: 'Toca la obra marcada.',
-        }
-      }
-      return {
-        key: 'send',
-        target: '[data-coach="assign"]',
-        at: there,
-        title: first ? 'Sin máquinas no avanza' : 'Manda la brigada',
-        text: first
-          ? 'Manda los dos Trípodes: la obra irá el doble de rápido.'
-          : 'Manda los dos Trípodes.',
-      }
-    }
+  if (libres(player) === 0 && (player?.conquistas ?? []).length === 0) {
     return {
-      key: 'watch',
-      /*
-       * **La consola entera**, y no solo el plan de fases.
-       *
-       * Es el único paso del tour en el que no hay nada que pulsar: la obra avanza sola y hay que
-       * verla. Con el foco clavado en el plan, la pantalla se quedaba bloqueada media docena de
-       * segundos sin que el jugador pudiera tocar nada — y «no puedo empezar a jugar» es justo la
-       * queja que este tour viene a arreglar. Iluminando la consola se puede mirar la barra, mandar
-       * la otra plaza del Trípode; lo que no se puede es irse.
-       */
-      // En estrecho no hay foco: la consola está plegada, y la obra se mira en la ventana de la celda.
-      target: narrow ? null : '.dock',
-      at: there,
-      title: first ? 'Ya está trabajando' : 'En marcha',
-      text: first
-        ? 'Avanza sola, aunque cierres. Al terminar, la celda es tuya.'
-        : 'Al terminar, la celda es tuya.',
+      key: 'repair', target: null,
+      title: 'Averiados', text: 'Vuelven en unos minutos.',
     }
   }
-
-  // Con una celda libre de la frontera seleccionada, toca leer el plan y abrirla.
+  // Con una celda libre de la frontera seleccionada, toca jugarla.
   if (selected && !parcel?.owner && briefing?.adjacent !== false) {
-    // El plan sale en el popup de la celda, que se abre solo al pulsarla: ya no hay pestaña que
-    // comprobar. Antes esto pedía `section === 'parcel'` y era la misma condición dicha con la
-    // maquetación vieja. Ver `ParcelPopup`.
-    if (first && read < READ_PLAN) {
-      return {
-        key: 'plan',
-        ack: READ_PLAN,
-        target: '[data-coach="plan"]',
-        title: 'Una sola fase',
-        text: 'Limpieza: el Trípode vacía el nido.',
-      }
-    }
     return {
       key: 'open',
-      target: '[data-coach="open"]',
-      title: 'Abre la obra',
+      target: '[data-coach="conquer"]',
+      title: 'Conquístala',
       text: first
-        ? 'Pulsa el botón marcado: la brigada empieza.'
+        ? 'Pulsa «Conquistar» y levanta el muro.'
         : `Sitio para ${link.article} ${link.name}.`,
     }
   }
@@ -366,7 +305,7 @@ const UPGRADE = {
   key: 'upgrade',
   target: '[data-coach="upgrade"]',
   title: 'Sube el taller',
-  text: 'Súbelo: la máquina rendirá más.',
+  text: 'Súbelo: tu Trípode será más fuerte.',
 }
 
 /*
@@ -411,13 +350,12 @@ const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 /**
  * Qué celda señalar para conquistar: la más blanda que toque la ciudad **y que se pueda tomar**.
  *
- * Tres condiciones, y las tres son la misma: que la primera conquista de una partida no sea una
- * derrota. Sin nada enterrado —esas las defiende un jefe—, sin puerta que la colonia no pueda abrir,
- * y la más blanda de las que quedan.
+ * Que la primera conquista de una partida no sea una derrota: sin nada enterrado —esas las defiende
+ * un jefe—, a la vista, y la más blanda de las que quedan.
  *
  * El desempate va por coordenada para que la marca no salte de sitio entre fotogramas.
  */
-export function suggestedCell(parcels, player, config, locked) {
+export function suggestedCell(parcels, player, config, hidden) {
   const origin = config?.origin
   const candidates = []
   owned(parcels, player).forEach((parcel) => {
@@ -429,8 +367,7 @@ export function suggestedCell(parcels, player, config, locked) {
         if (origin && x === origin.x && y === origin.y) continue
         if (parcels.get(`${x},${y}`)?.owner) continue
         if (cacheKey(x, y, config, player?.map_seed)) continue
-        // Y sin puerta: una celda que pide una máquina que no tienes no es sitio para empezar.
-        if (locked && locked(x, y).length > 0) continue
+        if (hidden?.(x, y)) continue
         candidates.push({ x, y, cost: Number(cellDefence(x, y, config, origin)) })
       }
     }

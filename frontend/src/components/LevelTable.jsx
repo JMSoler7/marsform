@@ -2,7 +2,6 @@ import { useState } from 'react'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import { formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
-import { workYield } from '../game/operations'
 
 /**
  * **Los niveles del edificio**: qué cuesta cada uno y qué da a cambio, todos.
@@ -67,7 +66,7 @@ function damage(value) {
 }
 
 export default function LevelTable({
-  rows, level, wallet, isPost, resource, config, slots = false,
+  rows, level, wallet, isPost, resource, slots = false,
 }) {
   // Se pliega sola al abrir otra ficha: `BuildingPanel` lleva la celda de `key`.
   const [open, setOpen] = useState(false)
@@ -76,10 +75,8 @@ export default function LevelTable({
   const meta = isPost ? null : resourceMeta(resource)
   const money = resourceMeta('money')
   const lacks = (key, amount) => Number(wallet?.[key] ?? 0) < Number(amount)
-  /*
-   * **En un taller, la columna es lo que rinde su máquina por segundo**, que es la cifra que la
-   * tarjeta de encima enseña y sale de la misma función (`workYield`).
-   */
+  // En un taller no hay columna de producción: solo lo que cuesta cada serie.
+  const output = slots || !isPost
 
   return (
     <div className="ladder-block">
@@ -100,10 +97,11 @@ export default function LevelTable({
               <th className="ladder-cost">
                 <ResourceIcon resource="money" size={12} /> Cuesta
               </th>
-              <th className="ladder-out">
-                {slots ? 'A la vez' : isPost ? 'Rinde'
-                  : <><ResourceIcon resource={resource} size={12} /> Produce</>}
-              </th>
+              {output && (
+                <th className="ladder-out">
+                  {slots ? 'A la vez' : <><ResourceIcon resource={resource} size={12} /> Produce</>}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -145,14 +143,14 @@ export default function LevelTable({
                       </span>
                     ))}
                   </td>
+                  {output && (
                   <td
-                    className="ladder-out"
-                    style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
-                  >
-                    {slots ? row.level
-                      : isPost ? `${workYield(row.level, config)}/s`
-                        : `${formatAmount(perHour(row.rate))}/h`}
-                  </td>
+                      className="ladder-out"
+                      style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
+                    >
+                      {slots ? row.level : `${formatAmount(perHour(row.rate))}/h`}
+                    </td>
+                  )}
                 </tr>
               )
             })}

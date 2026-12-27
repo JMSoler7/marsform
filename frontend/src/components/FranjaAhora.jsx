@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
+import { resumen } from '../game/dificultad'
 import { probeWait } from '../game/scouting'
 import Glyph from './Glyph'
 
@@ -9,7 +10,9 @@ export function textOf(option) {
   switch (option.tipo) {
     case 'construir': return ['Construir', option.nombre]
     case 'subir': return ['Subir de nivel', option.nombre]
-    case 'conquistar': return ['Conquistar', cells]
+    case 'conquistar': return [
+      'Conquistar', [cells, resumen(option.dificultad)].filter(Boolean).join(': '),
+    ]
     case 'reconocer': return ['Reconocer', cells]
     case 'almacen': return [
       'Almacén lleno', option.reservas.map((name) => name.toLowerCase()).join(', '),
@@ -34,11 +37,11 @@ const OPTION_GLYPHS = {
 const MAX_OPTIONS = 3
 
 /** Lo que puede estar en marcha. */
-const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador' }
+const UPCOMING = { obra: 'obra', explorador: 'explorador' }
 
 /** El icono de lo que está en marcha. */
 const RUNNING_GLYPHS = {
-  obra: 'build', conquista: 'flag', explorador: 'target', expedicion: 'nave',
+  obra: 'build', explorador: 'target', expedicion: 'nave',
 }
 
 /** Lo que está en marcha, en pocas palabras. */
@@ -55,8 +58,7 @@ function runningText(one) {
  * que le queda: lo primero que va a acabar, y la expedición en camino (`player.expedicion`), que sale
  * siempre.
  *
- * Una conquista en marcha no tiene fila aparte: su tiempo va dentro de «Conquistar». Sin celda libre
- * que abrir (máquinas ocupadas), el mismo botón, en el mismo sitio, lleva a la obra en marcha.
+ * «Conquistar» dice en pocas palabras cómo es la partida de la celda que propone.
  *
  * Tiene dos formas, las dos dentro de `SituationColumn`: primero lo que está en marcha y debajo hasta
  * tres botones. Con `column` (ancho) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
@@ -72,11 +74,6 @@ export default function FranjaAhora({ player, onGo, column = false, folded = fal
   const now = player?.ahora
   const all = now?.opciones ?? []
   const listed = column ? [...all] : all.filter((option) => option.tipo !== 'almacen')
-  const conquest = now?.proximo?.tipo === 'conquista' ? now.proximo : null
-  if (conquest && !listed.some((option) => option.tipo === 'conquistar')) {
-    // Primero, que es donde lo manda el servidor cuando se puede.
-    listed.unshift({ tipo: 'conquistar', running: true })
-  }
   // Sin sondas libres, «Reconocer» se queda en su sitio, apagado y con lo que falta.
   const wait = now ? probeWait(player) : null
   if (wait != null && !listed.some((option) => option.tipo === 'reconocer')) {
@@ -106,32 +103,29 @@ export default function FranjaAhora({ player, onGo, column = false, folded = fal
 
   const buttons = options.map((option) => {
     const off = option.wait != null
-    const work = option.tipo === 'conquistar' ? conquest : null
     const [verb, detail] = off
       ? ['Reconocer', `sin sondas libres, la primera vuelve en ${formatLeft(option.wait)}`]
-      : option.running ? ['Conquistar', `en marcha: ${runningText(work)}`] : textOf(option)
-    let label = `${verb}: ${detail}`
-    if (work) {
-      label += option.running ? `, ${leftOf(work)}` : `; ${runningText(work)}, ${leftOf(work)}`
-    }
+      : textOf(option)
+    const label = `${verb}: ${detail}`
+    const hard = option.tipo === 'conquistar' ? resumen(option.dificultad) : ''
     return (
       <button
         key={option.tipo}
         type="button"
-        className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}${work ? ' is-timed' : ''}`}
-        title={work ? label : `${verb}: ${detail}`}
+        className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}`}
+        title={label}
         aria-label={label}
         disabled={off}
-        onClick={() => onGo?.(option.running ? work : option)}
+        onClick={() => onGo?.(option)}
       >
         <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />
         <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
         {off && <span>{formatLeft(option.wait)}</span>}
-        {work && <span>· {leftOf(work)}</span>}
+        {hard && <span>· {hard}</span>}
       </button>
     )
   })
-  const clocks = going.filter((one) => one !== conquest).map((one) => (
+  const clocks = going.map((one) => (
     <button
       key={one.tipo}
       type="button"

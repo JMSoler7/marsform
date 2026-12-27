@@ -5,7 +5,7 @@ centre run out and the frontier hardens by itself. It depends only on the cell a
 on who is attacking, which keeps it honest when two players want the same ground.
 
 That number is the cell's difficulty in the abstract. What it actually means in a fight -
-which trades it asks for and what goes wrong in it - is operations.py.
+what waits inside its game - is motor/muralla.py.
 """
 
 from collections import Counter
@@ -248,7 +248,7 @@ def is_guarded(x, y, seed):
     Que hoy coincidan es una decisión de diseño y no una identidad — el día que haya jefes sin
     premio, o premios sin jefe, esto es el único sitio donde hay que decirlo.
 
-    Lo que cambia en una celda guardada es la guarnición (`bichos.GUARD`), **no la defensa**.
+    Lo que cambia en una celda guardada es la partida (ver `motor.muralla`), **no la defensa**.
     """
     return cache_key(x, y, seed) is not None
 

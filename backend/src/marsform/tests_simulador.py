@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 from statistics import median
 
 from django.conf import settings
@@ -52,9 +53,10 @@ class SinDecisionesTests(SimpleTestCase):
         cuenta.pasa(200, None)
         self.assertEqual((cuenta.total, cuenta.mas_largo), (680, 230))
 
-    @override_settings(GAME_STIPEND_RATE=Decimal('0.5'), GAME_OPERATION_FRONTS=0)
-    def test_la_espera_es_la_de_juntar_lo_mas_barato(self):
-        # Recién aterrizada: sin celdas libres ni frentes, solo cabe subir el taller.
+    @override_settings(GAME_STIPEND_RATE=Decimal('0.5'))
+    @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
+    def test_la_espera_es_la_de_juntar_lo_mas_barato(self, _):
+        # Recién aterrizada: sin celdas libres ni partidas, solo cabe subir el taller.
         partida = simulador.Partida(semilla=1, radio=2)
         taller = partida.maquinas[0].parcela
         coste = taller.blueprint.cost_at(1)['money']
@@ -73,7 +75,7 @@ class SinDecisionesTests(SimpleTestCase):
         partida._margen = sobrado
         self.assertIsNone(partida.espera_de_decision())
 
-    def test_poder_abrir_una_obra_es_una_decision(self):
+    def test_poder_jugar_una_celda_es_una_decision(self):
         partida = simulador.Partida(semilla=1, radio=2)
         partida.cartera.money = Decimal('0')
         self.assertEqual(partida.espera_de_decision(), 0)
@@ -107,9 +109,10 @@ class SesionesTests(SimpleTestCase):
         self.assertAlmostEqual(partida.cartera.money, monedas + ritmo * 8 * 3600, delta=1)
         self.assertEqual((banco.stored, partida.cartera.stipend), (0, 0))
 
-    @override_settings(GAME_OPERATION_FRONTS=0)
-    def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self):
-        # Sin frentes no se conquista, y sin celdas libres solo cabe subir el taller. Cuando ya no
+    @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
+    @patch.object(simulador.Partida, 'empezar_partida', return_value=False)
+    def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self, *_):
+        # Sin partidas no se conquista, y sin celdas libres solo cabe subir el taller. Cuando ya no
         # sube más, esperar no arregla nada.
         partida = simulador.Partida(semilla=1, radio=2, cada=8)
         taller = partida.maquinas[0].parcela
@@ -130,7 +133,7 @@ class SesionesTests(SimpleTestCase):
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
              'reservas', 'sesiones', 'reconocer', 'poblacion', 'tramos', 'puerto',
-             'obras_de_planeta'})
+             'conquista', 'obras_de_planeta'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['tramos']['2']),
@@ -194,8 +197,9 @@ class ReservasTests(SimpleTestCase):
         self.assertEqual(partida.resultado.reservas[24][clase], float(24 * por_hora))
         self.assertEqual(getattr(partida.planeta, clase), 25 * por_hora)
 
-    def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self):
-        # A 300 por hora, los 300 del techo se llenan en una hora, mucho antes de que vuelva.
+    @patch.object(simulador.Partida, 'empezar_partida', return_value=False)
+    def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self, _):
+        # Sin partidas, que cortarían los pasos del reloj en cualquier segundo. A 300 por hora, los 300 del techo se llenan en una hora, mucho antes de que vuelva.
         partida, _ = self.con_perforadora(cada=8)
 
         resultado = partida.jugar()
@@ -500,7 +504,7 @@ class ResumenTests(SimpleTestCase):
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
              'atascadas', 'reservas', 'reconocer', 'poblacion', 'tramos', 'puerto',
-             'obras_de_planeta'})
+             'conquista', 'obras_de_planeta'})
         self.assertEqual(list(resumen['tramos']), ['1', '2', '3'])
         self.assertEqual(
             set(resumen['tramos']['2']),

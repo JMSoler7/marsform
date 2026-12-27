@@ -21,29 +21,13 @@ urlpatterns = [
     # ── la conquista jugada ───────────────────────────────────────────────────
     path('conquista/empezar/', views.start_game, name='game-start'),
     path('conquista/terminar/', views.finish_game, name='game-finish'),
-    # ── las obras de conquista ────────────────────────────────────────────────
-    path('operations/start/', views.start_operation, name='operation-start'),
-    path('operations/assign/', views.assign_machine, name='operation-assign'),
-    # Llenar la obra con todo lo que le sirva, de una vez.
-    # El barrido: una obra masiva que el juego dibuja solo. Ver `views.sweep_operations`.
-    path('operations/sweep/', views.sweep_operations, name='operation-sweep'),
-    # Abrir varias obras de una vez, tantas como dé la brigada. Ver `views.start_operations`.
-    path('operations/start-many/', views.start_operations, name='operation-start-many'),
-    path('operations/crew/', views.crew_operation, name='operation-crew'),
-    # Repartir todas las plazas libres por un área. Ver `views.crew_sweep`.
-    path('operations/crew-sweep/', views.crew_sweep, name='operation-crew-sweep'),
-    path('operations/abandon/', views.abandon_operation, name='operation-abandon'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),
     # Lo que lee el visor 3D, de solo lectura. Ver `docs/planeta-api.md`.
     path('planeta/', views.get_planet, name='planet'),
-    # Lo único que el visor cambia, con el autómata conectado: reconocer a pie y ayudar en una obra.
+    # Lo único que el visor cambia, con el autómata conectado: reconocer a pie.
     path('planeta/reconocer/', views.scout_on_foot, name='scout-on-foot'),
-    path('planeta/ayudar/', views.help_on_foot, name='help-on-foot'),
-    # El cuello de botella de la brigada: qué oficio se come la obra y qué lo arregla. Ver
-    # `views.get_brigade`.
-    path('brigade/', views.get_brigade, name='brigade'),
     # Las tres ranuras de partida: cuáles hay, en cuál entro, y borrar una. Ver `models.Player`.
     path('games/', views.list_games, name='games'),
     path('games/select/', views.select_game, name='game-select'),
@@ -57,7 +41,6 @@ urlpatterns = [
     path('parcels/relocate/', views.relocate_building, name='relocate'),
     # A qué taller pertenece una cochera. Ver `models.Parcel.attached_to`.
     path('parcels/attach/', views.attach_garage, name='attach'),
-    path('parcels/aim/', views.aim_battery, name='aim-battery'),
     path('parcels/cancel/', views.cancel_work, name='cancel-work'),
     path('parcels/rush/', views.rush_work, name='rush-work'),
     # La respuesta a «¿Tutorial?», guardada en la cuenta. Ver `models.Cuenta`.

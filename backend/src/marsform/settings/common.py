@@ -164,7 +164,7 @@ GAME_DEFENCE_BASE = Decimal(os.environ.get('GAME_DEFENCE_BASE', '5'))
 # límite dejó de ser geométrico y pasó a ser aritmético: más plazas y más serie son más trabajo por
 # segundo, sin tope de tablero. Y entonces 1,25 era demasiado plano.
 #
-# Medido con `manage.py runway` —una partida entera de un jugador racional en un cuarto de segundo—:
+# Medido con `manage.py runway` (retirado con la conquista por espera) —una partida entera de un jugador racional en un cuarto de segundo—:
 #
 # ```
 #   radio 50, ×1,25    12.205 h para el mapa entero, el 71 % en los últimos cinco anillos
@@ -176,9 +176,6 @@ GAME_DEFENCE_BASE = Decimal(os.environ.get('GAME_DEFENCE_BASE', '5'))
 # Se puede encarecer la celda profunda cuanto haga falta sin tocar la primera hora de juego.
 GAME_DEFENCE_GROWTH = Decimal(os.environ.get('GAME_DEFENCE_GROWTH', '1.45'))
 GAME_DEFENCE_SPREAD = Decimal(os.environ.get('GAME_DEFENCE_SPREAD', '0.3'))
-# A failed assault leaves its damage behind and the cell heals back over this long.
-# Without the healing, one soldier at a time would eventually break anything.
-GAME_DEFENCE_RECOVERY = Decimal(os.environ.get('GAME_DEFENCE_RECOVERY', '300'))
 
 # Coins taken off a cell for every point of defence it had, when it is taken.
 #
@@ -291,7 +288,7 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # Ahora las dos mitades de esa pinza se han movido a la vez:
 #
 # * **Las cerraduras.** Tres guarniciones piden herramienta y no nivel: El Velo en el anillo 10, La
-#   Coraza en el 12, La Prole en el 14 (ver las guarniciones de `catalogo/castas.json`).
+#   Coraza en el 12, La Prole en el 14 (guarniciones que se retiraron con la conquista por espera).
 # * **Las llaves, antes.** El Mortero al 5-7, el Zumbador al 7-9, el Rodillo al 10-12 y la
 #   Remachadora al 14-16. Cada llave queda enterrada **antes** de que aparezca la cerradura que
 #   abre, que es la diferencia entre una decisión y un peaje; lo comprueba
@@ -371,130 +368,11 @@ GAME_STARTING_CHASSIS = os.environ.get('GAME_STARTING_CHASSIS', 'raso')
 # presupuesto de arranque que gastar en los primeros edificios.
 GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 
-# ── La obra de conquista ─────────────────────────────────────────────────────
+# ── La apertura ──────────────────────────────────────────────────────────────
 #
-# Máquina-segundos de trabajo por punto de defensa de la celda. Es **el reloj de la conquista**, y
-# la cifra sale de ponerla al lado de los otros dos relojes que el juego ya tiene: una placa solar
-# tarda un minuto y un banco una hora.
-#
-#   anillo  defensa   una máquina nv1   tres máquinas nv5
-#        1      5,0            5 min             40 s
-#        5     15,3           15 min            2,6 min
-#       12     73,0           73 min             12 min
-#       20    435,0            7,2 h            1,2 h
-#
-# Lo que se busca es que la frontera cercana se tome en lo que dura un recado y la lejana sea una
-# tarde de dos o tres frentes. Si hay que moverla, esta es la única palanca: el reparto entre fases
-# y el rendimiento por nivel están en `operations.py`.
-GAME_OPERATION_WORK = Decimal(os.environ.get('GAME_OPERATION_WORK', '60'))
-
-# **Pasadas las 12 celdas** la cifra de arriba deja de contar (`docs/diseno.md` §9). Con una máquina de
-# nivel 1 por cada oficio que la celda pide, el anillo 1 son `base_segundos` y cada anillo multiplica
-# por `por_anillo`, hasta `max_segundos` (`catalogo/tiempos.json`). Ver `operations.trabajo_de_horas`.
-#
-#     anillo    una de cada, nv1
-#        2          1 min 30 s
-#        5          6 min
-#        8          22 min
-#        9 y más    30 min
-GAME_OPERATION_SHORT_CELLS = int(os.environ.get('GAME_OPERATION_SHORT_CELLS', '12'))
-GAME_OPERATION_MIN_SECONDS = int(os.environ.get(
-    'GAME_OPERATION_MIN_SECONDS', str(_TIEMPOS['conquista']['base_segundos'])))
-GAME_OPERATION_MAX_SECONDS = int(os.environ.get(
-    'GAME_OPERATION_MAX_SECONDS', str(_TIEMPOS['conquista']['max_segundos'])))
-# Por cuánto se multiplica en cada anillo.
-GAME_OPERATION_RING_GROWTH = Decimal(os.environ.get(
-    'GAME_OPERATION_RING_GROWTH', _TIEMPOS['conquista']['por_anillo']))
-
-# ── La prisa de la apertura ──────────────────────────────────────────────────
-#
-# **Mientras la colonia no se sostenga, las obras van seis veces más rápido.**
-#
-# La cifra de arriba está bien para una partida en marcha y es un desastre para el primer minuto: la
-# celda más blanda del anillo 1 cuesta cinco minutos de una máquina, y cinco minutos es lo que tarda
-# en cerrar el juego alguien que acaba de aterrizar. La primera conquista no es contenido, es **el
-# tutorial**: hay que poder hacerla, verla terminar, construir lo que da, y volver a por otra — todo
-# eso antes de que la paciencia se acabe.
-#
-# Y la condición no es un contador de celdas, es **la cadena**: placa, pozo, huerto y banco.
-# Mientras falte alguno, la colonia no se sostiene y el planeta le hace un descuento; con los cuatro
-# en pie, la prisa se acaba. Eso apaga el descuento exactamente cuando el tour del arranque
-# termina — el mismo momento, sin dos reglas que puedan discrepar — y de paso que el jugador que se
-# salta la cadena para farmear celdas baratas se quede sin economía, que es su problema.
-#
-#     con la cadena a medias   la celda más blanda del anillo 1 son ~22 s de una máquina, 11 de dos
-#     con la cadena montada    los cinco minutos de siempre
-#
-# Doce y no seis, y la razón es el tour: cuatro conquistas de veinte segundos son un minuto y medio
-# de tutorial, y de cincuenta eran tres minutos y medio de barras. La apertura no es contenido — es
-# la clase de conducir — y lo que tiene que enseñar es el bucle, no la paciencia.
-#
-# Es la misma clase de regla que la de las fases, que no aparecen hasta su anillo: la apertura se trata
-# aparte a propósito.
-#
-# Y tiene tope de celdas, que es el cinturón: sin él, una colonia que nunca construyera nada
-# conquistaría a este ritmo para siempre. Ocho es la cadena más el aterrizaje y algo de sitio.
-GAME_OPERATION_HASTE = Decimal(os.environ.get('GAME_OPERATION_HASTE', '12'))
-GAME_OPERATION_OPENING = int(os.environ.get('GAME_OPERATION_OPENING', '8'))
-
-# **Y la prisa se apaga en rampa, no de golpe.**
-#
-# Se midió jugando la primera hora con un robot (`tests_hour.py`) y el resultado fue un acantilado:
-# el tutorial va a ÷12 y en el instante en que la cadena queda en pie el trabajo se multiplica por
-# doce. La cuarta celda de una partida tarda cinco segundos y la quinta setenta, y eso es justo el
-# momento en el que el jugador acaba de aprender a jugar y quiere jugar.
-#
-# La rampa es por celdas conquistadas, que es la medida de «lo lejos que has llegado» que este juego
-# usa para todo. Cada tramo dura lo que dura ir a buscar la primera máquina enterrada — unas cinco o
-# seis celdas — así que la prisa acompaña el primer viaje y se apaga cuando ya hay colonia:
-#
-#     celdas     divisor    lo que tarda la celda blanda del anillo 1 con dos Trípodes
-#     cadena a medias  12     5 s      (el tour)
-#     hasta 6           4     16 s
-#     hasta 12          2     33 s
-#     más               1     66 s     (el precio de siempre)
-GAME_OPERATION_RAMP = (
-    (6, Decimal('4')),
-    (12, Decimal('2')),
-)
-
-# Aquí estaba `GAME_OPENING_BUILD_CAP`, el tope de dos minutos del reloj de una obra de construcción
-# mientras la cadena no estuviera en pie. Se ha ido porque dos minutos por edificio siguen siendo
-# ocho de reloj mirando una barra en la única parte del juego que hay que aprender: en la apertura,
-# **construir es instantáneo**. Ver `operations.opening_build`, que es donde vive ahora la regla — y
-# el aviso de que esto solo pasa ahora lo da el tour y la ficha del catálogo.
-
-# Cuántas obras se pueden tener abiertas a la vez.
-#
-# **Ocho**, y aquí decía tres. El argumento de los tres era bueno cuando se escribió: «con una, la
-# brigada entera va siempre al mismo sitio y no hay nada que repartir; con muchas, la pantalla es una
-# lista de barras y ninguna decisión». Lo que ha cambiado no es la opinión, es el juego:
-#
-# * **Abrir una obra dejó de ser gratis.** Cuando el tope se escribió, una obra se abría vacía y el
-#   jugador la iba llenando; hoy abrir **manda una máquina de cada oficio que la celda pide** (ver
-#   `views._open_operation`), así que el límite de verdad son las plazas de los talleres. Con quince
-#   máquinas y celdas de una a cuatro fases, la brigada se agota sola entre la cuarta y la octava
-#   obra: el tope ya no elegía nada, solo llegaba antes.
-# * **Y hay una forma legítima de jugar que bloqueaba**: marcar celdas con Ctrl y dejar la colonia
-#   conquistando mientras no estás (`views.start_operations`). Con tres, esa función abre tres.
-#
-# Sigue habiendo tope, y por lo que decía la frase original: cuarenta barras en pantalla no son una
-# decisión. Ocho es lo que cabe leído de un vistazo en el mapa y por encima de lo que la brigada
-# suele poder sostener, así que quien manda es la cuadrilla y no la constante.
-GAME_OPERATION_FRONTS = int(os.environ.get('GAME_OPERATION_FRONTS', '8'))
-
-# Lo que suma cada nivel de taller al rendimiento de su máquina, y lo que multiplica hacer su
-# oficio. Con 0,4 una máquina de nivel 10 rinde 4,6 veces una recién montada.
-#
-# El factor del oficio ya **no es una ventaja, es la condición**: fuera de su fase una máquina rinde
-# cero, así que este dos es la calibración con la que se midió `GAME_OPERATION_WORK` y no un premio
-# comparativo. Ver `operations.machine_yield` para por qué la ayuda a medias se fue.
-GAME_OPERATION_YIELD_STEP = Decimal(os.environ.get('GAME_OPERATION_YIELD_STEP', '0.4'))
-GAME_OPERATION_VERB_FACTOR = Decimal(os.environ.get('GAME_OPERATION_VERB_FACTOR', '2'))
-
-# Lo que cuesta cruzar un contratiempo sin la máquina que pide, en proporción al trabajo de su
-# fase. Un cuarto: se nota, se puede pagar, y no convierte una obra en dos.
-GAME_OPERATION_SETBACK = Decimal(os.environ.get('GAME_OPERATION_SETBACK', '0.25'))
+# Mientras falte un eslabón de la cadena (placa, banco, piezas) y la colonia tenga como mucho estas
+# celdas, construir es instantáneo. Ver `motor.construccion.opening_build`.
+GAME_APERTURA_CELDAS = int(os.environ.get('GAME_APERTURA_CELDAS', '8'))
 
 # ── Las herramientas de depuración ───────────────────────────────────────────
 #
@@ -559,7 +437,7 @@ GAME_RELOCATE_SHARE = Decimal(os.environ.get('GAME_RELOCATE_SHARE', '0.25'))
 #
 # Estuvo en 50 —10.201 celdas— y esa cifra se midió cuando la conquista era un asedio: era el anillo
 # donde un ejército máximo empezaba a perder. Con la conquista convertida en obra, se volvió a medir
-# con `manage.py runway`, que juega una partida entera de un jugador racional, y lo que salió fue esto:
+# con `manage.py runway` (retirado), que juega una partida entera de un jugador racional, y lo que salió fue esto:
 #
 # ```
 #   radio 50, ×1,25     12.205 h de juego continuo para el mapa entero
@@ -608,10 +486,6 @@ GAME_SCOUT_RING_GROWTH = Decimal(os.environ.get(
     'GAME_SCOUT_RING_GROWTH', _TIEMPOS['exploracion']['por_anillo']))
 # A pie, con el autómata conectado desde el 3D: poco y siempre lo mismo. Provisional.
 GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)))
-
-# La parte del trabajo que queda que quita el autómata al ayudar en una obra, una vez por celda
-# (decisión #137).
-GAME_HELP_SHARE = Decimal(os.environ.get('GAME_HELP_SHARE', '0.2'))
 
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
 GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(10 * 60)))

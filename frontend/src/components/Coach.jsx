@@ -76,7 +76,7 @@ export default function Coach({ step, mapRect, onAck, onDismiss }) {
   /*
    * **Apagar la pantalla solo en los pasos duros.**
    *
-   * Los cuatro de la primera obra lo son: es un modelo nuevo, y no dejar pulsar nada más es lo que
+   * Los de la primera conquista lo son: es un modelo nuevo, y no dejar pulsar nada más es lo que
    * quita la posibilidad de perderse. Los ocho de la cadena y los tres del final no: el jugador ya
    * sabe conquistar y construir, y encerrarlo para que dé el mismo clic que acaba de dar dos veces
    * es tratarlo como si no. Ahí el aro señala y la partida sigue viva — se puede mirar otra celda,
@@ -229,7 +229,7 @@ function cardSpot(hole) {
     window.innerWidth - width - 12,
     hole.left + hole.width / 2 - width / 2,
   ))
-  // Un agujero muy alto —la consola entera, en el paso de mirar la obra— no deja sitio ni arriba ni
+  // Un agujero muy alto —la consola entera— no deja sitio ni arriba ni
   // abajo sin taparlo. Ahí la tarjeta se va **al lado**, que es donde no estorba.
   if (hole.height > window.innerHeight * 0.5) {
     const room = hole.left - gap - 12

@@ -18,7 +18,7 @@ const CHASSIS = [
  * Las cuatro entradas del índice. Cada línea es una regla del juego tal como la aplica el servidor:
  * si cambia la regla, cambia la línea.
  */
-function sections({ fronts, green, probes }) {
+function sections({ green, probes }) {
   const touch = window.matchMedia('(pointer: coarse)').matches
   return [
     {
@@ -30,7 +30,6 @@ function sections({ fronts, green, probes }) {
         'Solo se conquista lo que toca tu muralla, también en diagonal.',
         'Niebla: pulsa una celda junto a lo conocido y «Reconocer». Lo cercano tarda segundos; lo lejano, horas.',
         `Reconoce una sonda, no tus máquinas. Hasta ${probes} a la vez.`,
-        !touch && 'Ctrl+clic marca varias celdas para abrir sus obras a la vez.',
       ],
     },
     {
@@ -48,13 +47,12 @@ function sections({ fronts, green, probes }) {
     {
       id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
       lines: [
-        'La obra avanza aunque cierres el juego.',
-        'Cada fase la trabaja solo su máquina. Cuantas más, más rápido.',
-        `Hasta ${fronts} obras abiertas a la vez.`,
+        'Cada celda se conquista jugando: pulsa «Conquistar» y cierra el muro entero.',
+        'Arrastra los autómatas: quietos, construyen el tramo que tienen al lado.',
+        'Juegas con los que tengas libres. Subir talleres y poner cocheras los mejora.',
+        'Si pierdes, los tramos levantados se quedan y los caídos vuelven averiados unos minutos.',
         'Los talleres están enterrados: conquista su celda.',
-        'Una cochera pegada a un taller deja sacar una máquina más a la vez.',
-        'Algunos bichos obligan a llevar Zumbador, Oruga o Rodillo. La ficha de la celda lo dice.',
-        'Si abandonas una obra, lo hecho se pierde en minutos. Las máquinas vuelven enteras.',
+        'Una cochera pegada a un taller da una máquina más.',
       ],
       chassis: true,
     },
@@ -78,7 +76,6 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
   const debugShown = useDebugShown()
   const list = sections({
     probes: player?.niebla?.plazas ?? 2,
-    fronts: Number(config?.conquest?.fronts ?? 8),
     green: (Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
       .toLocaleString('es-ES', { style: 'percent' }),
   })

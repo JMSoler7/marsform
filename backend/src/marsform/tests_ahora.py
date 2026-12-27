@@ -56,7 +56,7 @@ def colonia(**cambios):
     solar = Parcela(1, 1, pk=2)
     datos = {
         'parcelas': [placa, solar], 'activas': [placa], 'obras': [],
-        'maquinas': [Maquina(Chasis())], 'frentes': 0, 'colonos': 0,
+        'maquinas': [Maquina(Chasis())], 'colonos': 0,
         'monedas': Decimal('100000'), 'margen': {}, 'existencias': {}, 'semilla': 1,
     }
     datos.update(cambios)
@@ -78,10 +78,15 @@ def marte(**valores):
     return SimpleNamespace(cuerpo=planeta.MARTE, **{**planeta.iniciales(), **valores})
 
 
+def partida(ritmo=1.0):
+    """La dificultad de una celda, con lo que `ahora` mira para elegir."""
+    return {'anillo': 1, 'gigantes': 0, 'ritmo': ritmo, 'vida_bichos': 1.0}
+
+
 def opciones(una, planos_=(PLACA,)):
     return {opcion.tipo: opcion for opcion in ahora.opciones(
         una, planos=list(planos_), sabe=lambda plano: True, yacimiento_en=lambda x, y: None,
-        en_niebla=lambda x, y: False, defensa_en=lambda x, y: Decimal('5'), now=AHORA,
+        en_niebla=lambda x, y: False, dificultad_en=lambda x, y: partida(), now=AHORA,
         ajustes=settings)}
 
 
@@ -126,18 +131,26 @@ class MotorTests(SimpleTestCase):
                 que = ahora.conquistar(
                     colonia(), planos=[PLACA, nevera],
                     sabe=lambda plano: plano.key in sabidos, en_niebla=lambda x, y: False,
-                    defensa_en=lambda x, y: Decimal(1 if (x, y) == blanda else 9 if (x, y) == dura
-                                                    else 5),
-                    now=AHORA, ajustes=settings)
+                    dificultad_en=lambda x, y: partida(
+                        1 if (x, y) == blanda else 9 if (x, y) == dura else 5),
+                    ajustes=settings)
             return que.x, que.y
 
         self.assertEqual(senalada({dura}), dura)
-        # Con varias, la más blanda de ellas.
+        # Con varias, la más fácil de ellas.
         otra = vecinas[1]
         self.assertEqual(senalada({dura, otra}), otra)
-        # Sin ninguna, o si ya se tiene el chasis, la más blanda.
+        # Sin ninguna, o si ya se tiene el chasis, la más fácil.
         self.assertEqual(senalada(set()), blanda)
         self.assertEqual(senalada({dura}, sabidos=('cryo',)), blanda)
+
+    def test_conquistar_es_jugar_y_trae_la_dificultad(self):
+        opcion = opciones(colonia())['conquistar']
+        self.assertEqual(opcion.dificultad, partida())
+
+    def test_sin_automatas_libres_no_se_propone_conquistar(self):
+        for maquinas in ([], [Maquina(Chasis(), busy_count=2)]):
+            self.assertNotIn('conquistar', opciones(colonia(maquinas=maquinas)))
 
     def test_con_luz_de_sobra_no_se_recomienda_la_placa(self):
         justo = ahora.SOBRA_DESDE * PLACA.rate_at(1)
@@ -286,7 +299,7 @@ class MotorTests(SimpleTestCase):
         que = opciones(colonia(
             parcelas=[Parcela(0, 1, pk=1)], activas=[], maquinas=[], monedas=Decimal('0')))
         self.assertEqual(que, {})
-        pendientes = [ahora.Pendiente(900, 'conquista', 2, 2), ahora.Pendiente(60, 'obra', 0, 1)]
+        pendientes = [ahora.Pendiente(900, 'exploracion', 2, 2), ahora.Pendiente(60, 'obra', 0, 1)]
         self.assertEqual(ahora.proximo(pendientes).tipo, 'obra')
         self.assertIsNone(ahora.proximo([]))
 
@@ -303,12 +316,17 @@ class ApiTests(TestCase):
         self.assertIn('conquistar', [una['tipo'] for una in que['opciones']])
         self.assertIsNone(que['proximo'])
 
-        # La orden se acepta donde la franja dice que se puede.
+        # La orden se acepta donde la franja dice que se puede, con la dificultad que anuncia.
         donde = next(una for una in que['opciones'] if una['tipo'] == 'conquistar')
         abierta = self.client.post(
-            '/api/marsform/operations/start/', {'x': donde['x'], 'y': donde['y']})
+            '/api/marsform/conquista/empezar/', {'x': donde['x'], 'y': donde['y']},
+            content_type='application/json')
         self.assertEqual(abierta.status_code, 201, abierta.content)
-        self.assertEqual(abierta.json()['player']['ahora']['proximo']['tipo'], 'conquista')
+        self.assertEqual(abierta.json()['dificultad'], donde['dificultad'])
+        # Con los autómatas jugando no hay otra que proponer.
+        despues = abierta.json()['player']['ahora']
+        self.assertNotIn('conquistar', [una['tipo'] for una in despues['opciones']])
+        self.assertIsNone(despues['proximo'])
 
     def test_el_informe_dice_que_maquina_hay_enterrada(self):
         user = User.objects.create_user(username='informe', password='informe123')

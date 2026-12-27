@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import AmountTags from './AmountTags'
-import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import AutomatonArt from './AutomatonArt'
-import { Dots } from './Fleet'
+import Dots from './Dots'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
@@ -21,7 +20,9 @@ import {
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
-import { operationAt, chassisCount, tradeName, workYield } from '../game/operations'
+import { chassisCount } from '../game/chasis'
+import { plazas } from '../game/plazas'
+import { ROLE_HINT } from '../render/automata'
 import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
@@ -34,15 +35,11 @@ export default function ParcelPanel({
   ladders,
   onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
-  aiming, onAimStart, onCease,
-  onOpenWork, onAssign, onCrew, onAbandonWork,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer,
   onAttach, onScout, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
-  // Los chasis y el viaje del mapa, para el «Falta …» de la obra.
-  soldierTypes, onShowSoldier,
   // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
   onShowSources,
   // El catálogo: dice qué plano produce cada caudal.
@@ -58,9 +55,9 @@ export default function ParcelPanel({
   if (!selected) {
     return (
       <>
-        <p className="note">Pulsa una parcela del mapa para atacarla o gestionarla.</p>
+        <p className="note">Pulsa una parcela del mapa para conquistarla o gestionarla.</p>
         <p className="note">
-          El suelo libre está infestado y se conquista con autómatas, no con dinero. Si la
+          El suelo libre está infestado y se conquista jugando, no con dinero. Si la
           parcela es tuya y tiene un edificio, al pulsarla se recolecta sola. La pestaña de
           ayuda explica el resto.
         </p>
@@ -100,33 +97,9 @@ export default function ParcelPanel({
       <>
         {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
         <div className="free-head">{deposit}</div>
-        {onConquer && !operationAt(player, selected.x, selected.y) && (
-          <CeldaMuralla
-            briefing={briefing} player={player} busy={busy}
-            onConquer={() => onConquer(selected)}
-          />
-        )}
-        <OperationPanel
-          // Jugar la celda es lo principal: la obra por espera queda detrás.
-          secundaria={!!(onConquer && briefing?.partida)}
-          selected={selected}
-          briefing={briefing}
-          operation={operationAt(player, selected.x, selected.y)}
-          player={player}
-          config={config}
-          busy={busy}
-          onOpen={(options) => onOpenWork?.(selected, options)}
-          // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
-          // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
-          // con un tercero, el tercero se quedaba aquí: el botón de mandarlas todas metía una sola máquina y
-          // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
-          // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
-          onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
-          onCrew={() => onCrew?.(selected)}
-          onAbandon={onAbandonWork}
-          colony={colony}
-          soldierTypes={soldierTypes}
-          onShowSoldier={onShowSoldier}
+        <CeldaMuralla
+          briefing={briefing} player={player} busy={busy}
+          onConquer={() => onConquer?.(selected)}
         />
       </>
     )
@@ -156,13 +129,6 @@ export default function ParcelPanel({
           <Glyph name="build" size={13} />
           Ver edificios
         </button>
-      )}
-
-      {hasBuilding && parcel.battery && (
-        <BatteryPanel
-          parcel={parcel} busy={busy} aiming={aiming}
-          onAimStart={onAimStart} onCease={onCease}
-        />
       )}
 
       {hasBuilding && (
@@ -234,77 +200,6 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
           Cancelar
         </button>
       </div>
-    </div>
-  )
-}
-
-/**
- * La batería de sitio: a qué está disparando y cuánto lleva ablandado.
- *
- * Es el único panel del juego que manda una orden sobre **otra** celda, así que elegir objetivo no
- * puede resolverse aquí: se pasa al mapa, que es donde están las celdas. El botón enciende el modo
- * y el mapa dibuja el alcance.
- *
- * La cifra que se enseña es «cuánto de un anillo», no un porcentaje suelto. Un 12 % de defensa no
- * significa nada para nadie; «medio anillo» sí, porque anillos es la unidad en la que el jugador
- * mide lo dura que está la frontera.
- */
-function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
-  const battery = parcel.battery
-  const target = battery.target
-  const ceiling = Number(battery.ceiling ?? 0.2)
-  const done = Number(battery.suppression ?? 0)
-  const share = ceiling > 0 ? Math.min(1, done / ceiling) : 0
-  const armed = aiming && aiming.x === parcel.x && aiming.y === parcel.y
-
-  return (
-    <div className="card">
-      <p className="section-title">
-        <Glyph name="target" size={13} /> Puntería
-      </p>
-
-      {target ? (
-        <>
-          <div className="track">
-            <div className="track-fill" style={{ background: '#D8A84A', width: `${share * 100}%` }} />
-          </div>
-          <div className="stat">
-            <span className="stat-label">Ablandando</span>
-            <span className="stat-value" style={{ color: '#D8A84A' }}>
-              {(share).toLocaleString('es-ES', { style: 'percent' })} de un anillo
-            </span>
-          </div>
-          <p className="note">
-            Disparando a <strong>({target.x}, {target.y})</strong>. Al completarse, esa celda
-            peleará como si estuviera <strong>un anillo más cerca</strong>. Tarda{' '}
-            {battery.full_seconds / 60} min y gasta {formatAmount(battery.ammo)} monedas de munición;
-            después aguanta sin gastar. Si te quedas sin dinero antes, calla.
-          </p>
-          <button type="button" className="btn btn-block" disabled={busy} onClick={onCease}>
-            Alto el fuego
-          </button>
-        </>
-      ) : (
-        <p className="note">
-          Sin objetivo. Llega a <strong>{battery.range} casillas</strong>, y cambiar de objetivo
-          <strong> empieza de cero</strong>: lo que lleva ablandado no viaja. Cada bombardeo tarda{' '}
-          {battery.full_seconds / 60} min y cuesta {formatAmount(battery.ammo)} monedas.
-        </p>
-      )}
-
-      <button
-        type="button"
-        className={`btn btn-block${armed ? '' : ' btn-go'}`}
-        disabled={busy}
-        onClick={() => onAimStart?.(armed ? null : { x: parcel.x, y: parcel.y,
-          range: battery.range })}
-      >
-        <Glyph name="target" size={13} />
-        {armed ? 'Cancelar' : target ? 'Cambiar de objetivo' : 'Elegir objetivo'}
-      </button>
-      {armed && (
-        <p className="note">Pulsa en el mapa la celda libre a la que quieras apuntar.</p>
-      )}
     </div>
   )
 }
@@ -409,8 +304,9 @@ function BuildingPanel({
       )}
       {isPost && machine && (
         <p className="fleet-line">
-          <Dots soldier={machine} />
-          {chassisCount(machine.role, 2)}: {machine.out ?? 0} de {machine.slots} trabajando
+          <Dots role={machine.role} state={plazas(machine, player._syncedAt)} />
+          {chassisCount(machine.role, 2)}: {plazas(machine, player._syncedAt).free} de{' '}
+          {machine.slots} libres
         </p>
       )}
 
@@ -495,7 +391,7 @@ function BuildingPanel({
       )}
 
       {/* En un taller, lo que se gana al subir va pegado al botón. */}
-      {isPost && <SoldierStats soldier={soldier} next={next} config={config} />}
+      {isPost && <SoldierStats soldier={soldier} next={next} />}
 
       {/* Subir: la flecha, el nivel al que se llega y su precio, en rojo si no llega. */}
       {parcel.next_upgrade_cost && (
@@ -548,7 +444,7 @@ function BuildingPanel({
           )}
           {isPost && soldier && (
             <p className="note">
-              Oficio: {tradeName(soldier.role)}. Rinde el doble en su fase.
+              {ROLE_HINT[soldier.role]}.
               {Number(soldier.garage ?? 0) > 0
                 && ` De cochera: ${soldier.garage}.`}
             </p>
@@ -562,7 +458,6 @@ function BuildingPanel({
         wallet={balances}
         isPost={isPost}
         resource={parcel.resource}
-        config={config}
         // La cochera: sus niveles se leen en plazas, que es lo único que compra.
         slots={parcel.blueprint === 'cochera'}
       />
@@ -704,36 +599,24 @@ function upgradeShortfall(now, then, headroom) {
   })
 }
 
-/**
- * Lo que gana la siguiente serie: cuánto menos tarda cada máquina en una obra y, si toca, la máquina
- * de más. En el nivel máximo no hay siguiente y no sale nada.
- */
-function SoldierStats({ soldier, next, config }) {
+/** La máquina de más que trae la siguiente serie, si la trae. */
+function SoldierStats({ soldier, next }) {
   if (!soldier) {
     return (
       <p className="note">Taller sin autómata. No debería pasar: vuelve a cargar la página.</p>
     )
   }
   if (!next) return null
-  // El mismo trabajo a más ritmo: el tiempo va con el inverso de lo que rinde.
-  const saved = 1 - workYield(soldier.level, config) / workYield(next.level, config)
   const ladder = soldier.type?.ladder
   const slots = slotsAt(ladder, next.level) - slotsAt(ladder, soldier.level)
+  if (slots <= 0) return null
 
   return (
     <div className="stat-gain">
       <span>
-        <span className="stat-label" role="img" aria-label="Tiempo de obra" title="Tiempo de obra">
-          <Glyph name="clock" size={13} />
-        </span>
-        −{saved.toLocaleString('es-ES', { style: 'percent' })}
+        <Glyph name="maquinas" size={13} />
+        +{slots} a la vez
       </span>
-      {slots > 0 && (
-        <span>
-          <Glyph name="maquinas" size={13} />
-          +{slots} a la vez
-        </span>
-      )}
     </div>
   )
 }

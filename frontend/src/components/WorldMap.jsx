@@ -40,7 +40,7 @@ const GROUND = '#8A5A38'
 const BEYOND = '#231A14'
 
 export default function WorldMap({
-  config, player, soldierTypes, open, onClose, onGo, onHeat,
+  config, player, soldierTypes, open, onClose, onGo,
 }) {
   // Escape lo cierra, y se apunta solo mientras está abierto: cerrado no tiene nada que deshacer y
   // la tecla es de quien esté encima. Ver `useEscape`.
@@ -88,9 +88,9 @@ export default function WorldMap({
     ctx.fillStyle = GROUND
     ctx.fillRect(0, 0, size, size)
 
-    // Lo tuyo: la colonia y las obras abiertas fuera de ella.
+    // Lo tuyo.
     ctx.fillStyle = YOURS
-    ;[...(data.cells ?? []), ...(data.fronts ?? [])].forEach(([x, y]) => {
+    ;(data.cells ?? []).forEach(([x, y]) => {
       const [px, py] = at(x, y)
       ctx.fillRect(px, py, cell, cell)
     })
@@ -187,17 +187,6 @@ export default function WorldMap({
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="world-foot">
-          {/* Enciende el mapa de calor sobre el mapa de jugar: se cierra esto para verlo. */}
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => { onHeat?.(); onClose?.() }}
-          >
-            Tiempos
-          </button>
         </div>
       </div>
     </div>

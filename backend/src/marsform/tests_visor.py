@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain, visor
-from .models import BuildingBlueprint, Operation, OperationUnit, Parcel, Planeta, Player, Soldier
+from .models import BuildingBlueprint, Parcel, Planeta, Player, Soldier
 from .motor import planeta, poblacion, terraformacion
 
 URL = '/api/marsform/planeta/'
@@ -137,26 +137,16 @@ class VisorTests(TestCase):
             {'clave': 'solar', 'nivel': 2, 'en_obra': False, 'lado': plano.footprint})
         self.assertEqual(celdas[(9, 8)]['patio_de'], [8, 8])
 
-    def test_la_maquina_que_esta_en_una_obra_sale_en_su_celda(self):
-        plano = BuildingBlueprint.objects.filter(soldier_type__isnull=False).first()
-        taller = self.player.parcels.filter(blueprint=plano).first()
-        if taller is None:
-            taller = Parcel.objects.create(
-                planeta=Planeta.de(self.player), owner=self.player, x=4, y=4, blueprint=plano, level=1)
-        automata = Soldier.objects.get_or_create(parcel=taller)[0]
-        frente = Parcel.objects.create(planeta=Planeta.de(self.player), x=10, y=10)
-        obra = Operation.objects.create(
-            player=self.player, parcel=frente, defence=frente.max_defence(),
-            # Sin nada que avanzar, para que la lectura no la dé por terminada.
-            advanced_at=timezone.now())
-        OperationUnit.objects.create(operation=obra, soldier=automata)
+    def test_jugando_los_automatas_siguen_saliendo_en_su_taller(self):
+        automata = self.player.soldiers()[0]
+        ox, oy = automata.parcel.x, automata.parcel.y
+        response = self.client.post(
+            '/api/marsform/conquista/empezar/', {'x': ox + 1, 'y': oy},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 201, response.content)
 
         datos = self.leer()
 
-        self.assertEqual(self.celdas(datos)[(10, 10)]['estado'], 'en_conquista')
         suyas = [m for m in datos['maquinas'] if m['automata'] == automata.pk]
         self.assertEqual(len(suyas), automata.slots)
-        fuera = [m for m in suyas if m['en'] == 'obra']
-        self.assertEqual([(m['x'], m['y']) for m in fuera], [(10, 10)])
-        self.assertEqual(fuera[0]['taller'], [taller.x, taller.y])
-        self.assertEqual(fuera[0]['nombre'], automata.soldier_type.name)
+        self.assertEqual({(m['en'], m['x'], m['y']) for m in suyas}, {('taller', ox, oy)})

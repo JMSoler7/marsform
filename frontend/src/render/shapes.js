@@ -122,11 +122,9 @@ export function tank(ctx, x, y, w, h, ratio, colour) {
  * Y lleva **el tiempo que falta**, escrito con `formatLeft`: el mismo reloj que «Ahora» y la ficha,
  * para que los tres digan lo mismo de la misma obra.
  *
- * `blocked` es una obra que no avanza —sin brigada, o le falta un oficio— y entonces la barra y el
- * borde de la chapa se pintan en rojo apagado, con un punto rojo aunque no lleve nada hecho: parada
- * no es lenta. Con `seconds` a `null` no hay tiempo que dar y la chapa se queda en la barra.
+ * Con `seconds` a `null` no hay tiempo que dar y la chapa se queda en la barra.
  */
-export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked = false } = {}) {
+export function workBar(ctx, cx, y, tile, { share = 0, seconds = null } = {}) {
   const done = Math.max(0, Math.min(1, share))
   const label = seconds == null ? '' : formatLeft(seconds)
   // Con un suelo de 11 px: en el móvil y con el mapa alejado tiene que seguir leyéndose.
@@ -152,7 +150,7 @@ export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked =
   ctx.fillStyle = 'rgba(24,18,14,.9)'
   roundRect(ctx, x, top, w, h, h * 0.3)
   ctx.fill()
-  ctx.strokeStyle = blocked ? 'rgba(224,104,76,.6)' : 'rgba(224,163,58,.45)'
+  ctx.strokeStyle = 'rgba(224,163,58,.45)'
   ctx.lineWidth = Math.max(1, tile * 0.012)
   ctx.stroke()
 
@@ -163,23 +161,18 @@ export function workBar(ctx, cx, y, tile, { share = 0, seconds = null, blocked =
   ctx.fillStyle = '#33241a'
   roundRect(ctx, barX, barY, barW, barH, barH / 2)
   ctx.fill()
-  if (done > 0.004 || blocked) {
+  if (done > 0.004) {
     const grad = ctx.createLinearGradient(0, barY, 0, barY + barH)
-    if (blocked) {
-      grad.addColorStop(0, '#E0684C')
-      grad.addColorStop(1, '#8E3A28')
-    } else {
-      grad.addColorStop(0, '#F0C98E')
-      grad.addColorStop(0.55, P.amber)
-      grad.addColorStop(1, '#B8862F')
-    }
+    grad.addColorStop(0, '#F0C98E')
+    grad.addColorStop(0.55, P.amber)
+    grad.addColorStop(1, '#B8862F')
     ctx.fillStyle = grad
     roundRect(ctx, barX, barY, Math.max(barH, barW * done), barH, barH / 2)
     ctx.fill()
   }
 
   if (label) {
-    ctx.fillStyle = blocked ? '#F2B8A6' : '#F6ECD8'
+    ctx.fillStyle = '#F6ECD8'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillText(label, barX + barW + gap, y + fontSize * 0.06)

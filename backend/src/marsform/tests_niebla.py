@@ -11,8 +11,8 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
-from .models import BuildingBlueprint, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player
-from .motor import apertura, niebla
+from .models import BuildingBlueprint, ConquistaAutomata, ConquistaJugada, Exploracion, Parcel, Planeta, Player
+from .motor import niebla
 
 API = '/api/marsform/'
 
@@ -34,16 +34,6 @@ class MotorTests(SimpleTestCase):
         self.assertFalse(niebla.se_puede_reconocer(3, 0, reconocidas=set(), ajustes=settings))
         self.assertTrue(niebla.se_puede_reconocer(3, 0, reconocidas={(2, 0)}, ajustes=settings))
         self.assertFalse(niebla.se_puede_reconocer(1, 0, reconocidas=set(), ajustes=settings))
-
-    def test_no_se_conquista_una_celda_en_la_niebla(self):
-        def mirar_celda():
-            self.fail('Una celda en la niebla no se mira')
-
-        resultado = apertura.abrir(
-            3, 0, maquinas=[object()], frentes=0, colonia={(2, 0)}, parcelas=[], semilla=1,
-            mirar_celda=mirar_celda, now=timezone.now(), ajustes=settings, en_niebla=True)
-
-        self.assertEqual(resultado, apertura.Rechazo(apertura.EN_LA_NIEBLA))
 
     def reconocer(self, x, y, **cambios):
         datos = dict(
@@ -126,18 +116,18 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.player = Player.objects.get(user=user)
 
-    def abrir(self, ruta='operations/start/'):
-        return self.client.post(API + ruta, {'x': 0, 'y': 2})
+    def abrir(self):
+        return self.client.post(
+            API + 'conquista/empezar/', {'x': 0, 'y': 2}, content_type='application/json')
 
     def test_una_partida_nueva_tiene_niebla(self):
         self.assertTrue(self.player.con_niebla)
 
-    def test_no_se_abre_una_obra_en_la_niebla(self):
-        for ruta in ('operations/start/', 'operations/sweep/'):
-            response = self.abrir(ruta)
-            self.assertEqual(response.status_code, 400, response.content)
-            self.assertIn('niebla', response.json()['error'])
-        self.assertFalse(Operation.objects.exists())
+    def test_no_se_juega_una_celda_en_la_niebla(self):
+        response = self.abrir()
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('niebla', response.json()['error'])
+        self.assertFalse(ConquistaJugada.objects.exists())
 
     def test_reconocida_si_se_abre(self):
         Parcel.objects.create(planeta=Planeta.de(self.player), x=0, y=2, reconocida=True)
@@ -199,20 +189,17 @@ class ExploradorApiTests(TestCase):
         return maquinas[0]
 
     def conquistar_con_todo(self, tripode):
-        response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
-        self.assertEqual(response.status_code, 201, response.content)
         response = self.client.post(
-            API + 'operations/assign/',
-            {'x': 1, 'y': 1, 'soldier': tripode['id'], 'all': True},
-            content_type='application/json')
-        self.assertEqual(response.status_code, 200, response.content)
+            API + 'conquista/empezar/', {'x': 1, 'y': 1}, content_type='application/json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(len(response.json()['automatas']), tripode['slots'])
 
     def las_dos_cosas_a_la_vez(self, tripode):
         estado = self.jugador()
         self.assertEqual(len(estado['niebla']['exploradores']), 1)
-        # La obra se lleva todas las plazas: explorar no le quita ninguna.
+        # La partida se lleva todas las plazas: explorar no le quita ninguna.
         self.assertEqual(estado['soldiers'][0]['out'], tripode['slots'])
-        self.assertEqual(OperationUnit.objects.count(), tripode['slots'])
+        self.assertEqual(ConquistaAutomata.objects.count(), tripode['slots'])
 
     def test_explorar_y_despues_conquistar(self):
         tripode = self.un_solo_tripode()
@@ -303,7 +290,8 @@ class ExploradorApiTests(TestCase):
         self.assertEqual(estado['exploradores'], [])
         self.assertEqual([(v['x'], v['y']) for v in estado['vueltas']], [(0, 2)])
         self.assertEqual(self.plazas_fuera(), 0)
-        response = self.client.post(API + 'operations/start/', {'x': 0, 'y': 2})
+        response = self.client.post(
+            API + 'conquista/empezar/', {'x': 0, 'y': 2}, content_type='application/json')
         self.assertEqual(response.status_code, 201, response.content)
 
         response = self.client.post(

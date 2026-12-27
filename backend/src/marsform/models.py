@@ -8,9 +8,9 @@ from django.db.models import Q
 from django.dispatch import receiver
 from django.utils import timezone
 
-from . import levels, operations, support, terrain
+from . import levels, support, terrain
 from .motor import (
-    construccion, economia, niebla, obra, planeta, planos, poblacion, reservas, talleres, terraformacion, toma)
+    construccion, economia, niebla, planeta, planos, poblacion, reservas, talleres, terraformacion, toma)
 from .motor.planos import RATE, scaled_amounts
 from .motor.tramos import segundos_en_marcha
 
@@ -195,10 +195,6 @@ class Player(models.Model):
     def terreno(self):
         """Las celdas conquistadas en el planeta que se mira. `parcels` son las de todos."""
         return self.parcels.filter(planeta__cuerpo=self.cuerpo_actual)
-
-    def obras_de_conquista(self):
-        """Las obras de conquista del planeta que se mira."""
-        return self.operations.filter(parcel__planeta__cuerpo=self.cuerpo_actual)
 
     def viajes(self):
         """Las exploraciones del planeta que se mira."""
@@ -540,15 +536,12 @@ class Player(models.Model):
                         verdes=verdes.get(cuerpo, frozenset()), ciclo=ciclo)
             # El mismo intervalo para todos, y la subvención, que es de la partida, una sola vez.
             self.last_tick_at = desde
-            touched, silenced = economia.advance(
+            cambiadas.extend(economia.advance(
                 self, suyas, now,
                 stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
                 verdes=verdes.get(cuerpo, frozenset()),
                 trabajado=trabajado,
-            )
-            cambiadas.extend(touched)
-            for parcel in silenced:
-                parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
+            ))
         return cambiadas
 
     def ingreso_monedas(self, now, parcels):
@@ -883,13 +876,6 @@ class Parcel(models.Model):
     level = models.IntegerField(default=0)
     stored = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'),
                                  help_text='Produced but not yet collected')
-    # Defence left after the last assault. Null means untouched, so the cell is at the
-    # full strength its coordinates imply - the overwhelming majority of the map, which
-    # is why it is stored this way instead of seeding a row per cell.
-    defence = models.DecimalField(max_digits=20, decimal_places=2, null=True, blank=True,
-                                  help_text='Defence left after the last assault; null means full')
-    defence_at = models.DateTimeField(null=True, blank=True,
-                                      help_text='When that defence was measured, for the regen')
     # ── la obra ───────────────────────────────────────────────────────────
     #
     # Dos columnas, y con ellas se cuentan las tres obras que existen:
@@ -905,20 +891,6 @@ class Parcel(models.Model):
     # de nivel **sigue funcionando mientras suben** — que es lo justo, porque ya estaba.
     ready_at = models.DateTimeField(null=True, blank=True,
                                     help_text='Cuándo termina la obra; nulo si no hay obra')
-    # ── la puntería de una batería ────────────────────────────────────────
-    #
-    # A qué celda enemiga está disparando, y desde cuándo. Tres columnas y solo significan algo en
-    # una batería de sitio; van aquí y no en una tabla aparte porque **una batería es una parcela**
-    # igual que un banco es una parcela, y una tabla de uno a uno con `Parcel` no compraría nada.
-    #
-    # `aimed_at` es la hora de empezar, no un acumulado: la supresión se calcula al leer, como la
-    # defensa de una celda y como el silo de un banco. Así mudar la batería o cambiar de objetivo
-    # borra el progreso sin tener que acordarse de restar nada — y eso es diseño, no comodidad: una
-    # batería que pudiera moverse conservando su trabajo dejaría de ser «poder en una dirección».
-    target_x = models.IntegerField(null=True, blank=True)
-    target_y = models.IntegerField(null=True, blank=True)
-    aimed_at = models.DateTimeField(null=True, blank=True,
-                                    help_text='Desde cuándo dispara a ese objetivo')
     pending_level = models.IntegerField(
         default=0, help_text='El nivel que tendrá al terminar la obra')
     obra_segundos = models.PositiveIntegerField(
@@ -1020,26 +992,6 @@ class Parcel(models.Model):
         """El consumo que la obra va a añadir. Ver `construccion.consumo_pendiente`."""
         return construccion.consumo_pendiente(self)
 
-    @property
-    def firing(self):
-        """Si esta batería está disparando a algo ahora mismo."""
-        return economia.firing(self)
-
-    def aim(self, x, y, now):
-        self.target_x, self.target_y, self.aimed_at = x, y, now
-
-    def cease(self):
-        """Alto el fuego. Ver `economia.cease`."""
-        economia.cease(self)
-
-    def suppression(self, now=None):
-        """Cuánta defensa le está quitando al objetivo, de 0 a `BATTERY_CEILING`."""
-        if not self.firing or self.level < 1:
-            return ZERO
-        hours = Decimal(str(
-            max(0.0, ((now or timezone.now()) - self.aimed_at).total_seconds()))) / Decimal('3600')
-        return support.suppression(hours)
-
     def rush_price(self, now=None):
         """Lo que cuesta terminar la obra ahora. Ver `construccion.precio_de_acelerar`."""
         return construccion.precio_de_acelerar(self, now or timezone.now(), ajustes=settings)
@@ -1062,27 +1014,6 @@ class Parcel(models.Model):
         return toma.cofre(
             self.loot(), anillo=self.ring, hay_cofre=terrain.has_chest(self.x, self.y, seed),
             ajustes=settings)
-
-    def current_defence(self, now=None):
-        """Defence right now, healing back towards full since the last assault.
-
-        Computed on read rather than ticked, the same way the colony's economy is: a map
-        has far more cells than a player will ever touch, and only the ones that have
-        actually been attacked carry any state worth advancing.
-        """
-        ceiling = self.max_defence()
-        if self.defence is None or self.defence_at is None:
-            return ceiling
-        if now is None:
-            now = timezone.now()
-        elapsed = Decimal(str(max(0.0, (now - self.defence_at).total_seconds())))
-        healed = self.defence + ceiling / settings.GAME_DEFENCE_RECOVERY * elapsed
-        return min(ceiling, healed).quantize(terrain.STEP, rounding=ROUND_HALF_UP)
-
-    def record_assault(self, defence_left, now):
-        """Remember the damage an assault left behind, so it heals from there."""
-        self.defence = Decimal(defence_left)
-        self.defence_at = now
 
     @property
     def soldier_type(self):
@@ -1118,10 +1049,6 @@ class Parcel(models.Model):
         if self.planeta_id is None or self.planeta.partida_id != player.pk:
             self.planeta = Planeta.de(player)
         self.conquered_at = now
-        # Cleared rather than zeroed: if this cell is ever free again it should be worth
-        # defending, not a permanent hole in the map.
-        self.defence = None
-        self.defence_at = None
         self.muralla = []
 
 class SoldierRole(models.TextChoices):
@@ -1346,11 +1273,6 @@ class Soldier(models.Model):
         self._extra_slots = int(value)
 
     @property
-    def assigned_count(self):
-        """Cuántas copias suyas están en una obra de conquista. Ver `operations.py`."""
-        return self.sites.filter(operation__outcome=Operation.ACTIVE).count()
-
-    @property
     def playing_count(self):
         """Cuántas copias suyas están en una conquista jugada sin terminar."""
         return self.conquistas.filter(conquista__resultado=ConquistaJugada.ABIERTA).count()
@@ -1362,10 +1284,9 @@ class Soldier(models.Model):
 
     @property
     def busy_count(self):
-        """Cuántas plazas suyas no se pueden usar: las que están en una obra o en una partida y las
-        averiadas. Explorar no cuenta: las sondas tienen sus propias plazas (ver `motor.niebla`).
+        """Cuántas plazas suyas no se pueden usar: las que están en una partida y las averiadas. Explorar no cuenta: las sondas tienen sus propias plazas (ver `motor.niebla`).
         """
-        return self.assigned_count + self.playing_count + self.broken_count
+        return self.playing_count + self.broken_count
 
     @property
     def deployed(self):
@@ -1393,221 +1314,6 @@ class Soldier(models.Model):
             return Decimal('0')
         growth = kind.power_growth ** (self.level - 1)
         return (kind.power * growth).quantize(CENTS, rounding=ROUND_DOWN)
-
-
-class Operation(models.Model):
-    """Una obra de conquista: la brigada plantada en una celda, trabajando.
-
-    Lo que guarda es **cuánto trabajo lleva hecho**. Todo lo demás —en qué fase va, qué le falta, cuánto queda— sale
-    de esa cifra y de las máquinas que hay asignadas ahora mismo. Las cuentas están en `motor/obra.py`
-    y las reglas en `operations.py`; aquí se leen las máquinas, se llama al motor y se guarda.
-
-    ### Por qué la defensa se congela al empezar
-
-    `defence` es la de la celda en el momento de abrir la obra, y no se vuelve a leer: el plan no
-    se puede mover bajo el jugador. Y eso tiene una consecuencia práctica que se nota — la celda **no se regenera mientras la obra está
-    abierta**, así que dejar una obra a medias es una decisión y no un castigo silencioso: lo que se
-    pierde se pierde al abandonarla, cuando el trabajo hecho se convierte en defensa derribada y
-    empieza a curarse. `Parcel.record_assault`, igual que un asedio perdido.
-    """
-
-    ACTIVE = ''
-    WON = 'won'
-    ABANDONED = 'abandoned'
-
-    player = models.ForeignKey(Player, related_name='operations', on_delete=models.CASCADE)
-    parcel = models.ForeignKey('Parcel', related_name='operations', on_delete=models.CASCADE)
-    # La defensa con la que se abrió, que es de donde sale el trabajo total.
-    defence = models.DecimalField(max_digits=20, decimal_places=2)
-    # Por cuánto se dividió el trabajo por ser una colonia joven, congelado al abrir. Ver
-    # `GAME_OPERATION_HASTE`: una obra no puede acelerarse a mitad porque hayas terminado otra.
-    haste = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('1'))
-    trabajo = models.DecimalField(
-        max_digits=20, decimal_places=2, null=True, blank=True,
-        help_text='El trabajo entero, apuntado al abrirla cuando las obras ya duran horas')
-    # Máquina-segundos hechos. Es el único estado que avanza.
-    progress = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'))
-    # Trabajo perdido en contratiempos, para que el parte pueda decirlo. No entra en las cuentas:
-    # un contratiempo no atendido **resta progreso**, no suma total, y eso deja las fases quietas.
-    lost = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'))
-    # Los contratiempos de esta celda, con su punto de la fase y si ya se cruzaron. Se generan al
-    # abrir y se guardan porque llevan estado (`done`), no porque no se puedan recalcular.
-    setbacks = models.JSONField(default=list, blank=True)
-    # Hasta cuándo está contado el trabajo. Es el reloj de la obra: avanzar es multiplicar lo que
-    # rinde la brigada por lo que ha pasado desde aquí, igual que la economía de la colonia.
-    # ── el barrido ────────────────────────────────────────────────────────────
-    #
-    # **De qué obra masiva forma parte esta obra.** Nulo en una obra normal.
-    #
-    # Un barrido (ver `views.sweep_operations`) no es una obra de doce celdas: son doce obras que se
-    # abrieron juntas y que el jugador ve, cuenta y espera **como una**. Modelarlo así —una fila por
-    # celda, con una etiqueta que las agrupa— es lo que deja intacto todo lo que ya funciona: cada
-    # celda tiene su progreso, sus fases, sus contratiempos y su brigada, y lo único nuevo es que se
-    # dibujan con un solo cerco y que cuentan como un frente.
-    #
-    # La alternativa era una obra con una lista de celdas dentro, y con ella habría que reescribir el
-    # progreso, las fases, la captura y el reparto de máquinas. Doce filas con una etiqueta no cuestan
-    # nada; un modelo nuevo cuesta el resto del juego.
-    batch = models.UUIDField(null=True, blank=True, db_index=True,
-                             help_text='El barrido del que forma parte, si es una obra masiva')
-    # **Terminada y esperando a que la celda toque la colonia.**
-    #
-    # Un barrido puede acabar una celda del interior antes que la que la conecta con la muralla, y una
-    # celda que no toca la ciudad no se puede anexionar: la colonia es un solo recinto. Así que la
-    # obra se queda hecha y en espera, y el tick la anexiona en cuanto una vecina la conecta — en
-    # cascada, porque anexionar una puede conectar a la siguiente.
-    waiting = models.BooleanField(
-        default=False, help_text='Trabajo acabado, esperando a poder anexionarse')
-    advanced_at = models.DateTimeField(default=timezone.now)
-    # Con qué guarnición se abrió: la de antes o la de después de que los bichos respondieran al
-    # planeta. La conserva aunque el umbral se cruce a mitad. Ver `bichos.han_respondido`.
-    con_plantas = models.BooleanField(default=False)
-    # Si el autómata conectado ya ha ayudado aquí. Las obras abandonadas se conservan, así que
-    # reabrir la celda no da otra ayuda. Ver `motor.obra.ayudar`.
-    ayudada = models.BooleanField(default=False)
-    outcome = models.CharField(max_length=12, blank=True, default=ACTIVE)
-    started_at = models.DateTimeField(default=timezone.now)
-    finished_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ('started_at', 'id')
-
-    def __str__(self):
-        return f'Obra en ({self.parcel.x},{self.parcel.y}) de {self.player}'
-
-    @property
-    def active(self):
-        return self.outcome == self.ACTIVE
-
-    @property
-    def guarded(self):
-        return terrain.is_guarded(self.parcel.x, self.parcel.y, self.player.map_seed)
-
-    def total(self):
-        """El trabajo que cuesta la celda entera, en máquina-segundos. Ver `motor.obra.total`."""
-        return obra.total(self, ajustes=settings)
-
-    def machines(self):
-        """Las máquinas asignadas, como `[(rol, nivel)]`.
-
-        Se salta las que se hayan quedado sin taller —una parcela arrasada deja la fila del soldado
-        huérfana— porque una obra no puede caerse por un dato viejo.
-        """
-        roles = []
-        for unit in self.units.all():
-            kind = unit.soldier.soldier_type
-            if kind is None:
-                continue
-            roles.append((kind.role, unit.soldier.level))
-        return roles
-
-    @property
-    def cuerpo(self):
-        """La `key` del cuerpo de su celda. Una celda sin planeta es de Marte."""
-        mundo = self.parcel.planeta
-        return planeta.MARTE if mundo is None else mundo.cuerpo
-
-    def needs(self):
-        """Qué rol pide cada fase de esta celda para poder avanzar."""
-        return operations.requirements(
-            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas, self.cuerpo)
-
-    def phase_list(self):
-        """Las fases que tiene esta celda, en orden.
-
-        De las coordenadas y no de una columna: una celda tiene las fases que su anillo abre, y eso
-        no cambia nunca. Guardarlas sería guardar algo que ya se puede calcular — y que además se
-        quedaría viejo el día que la escalera de fases se toque.
-        """
-        return operations.phases_for(
-            self.parcel.x, self.parcel.y, self.guarded, self.con_plantas, self.cuerpo)
-
-    @property
-    def phase(self):
-        return obra.phase(self, ajustes=settings)
-
-    def blocked_by(self, roles=None):
-        """Los roles que le faltan a la fase de ahora. Ver `motor.obra.blocked_by`."""
-        roles = self.machines() if roles is None else roles
-        return obra.blocked_by(self, roles, ajustes=settings)
-
-    def rate(self, roles=None):
-        """Lo que rinde la brigada en la fase de ahora, por segundo. Cero si está bloqueada."""
-        roles = self.machines() if roles is None else roles
-        return obra.rate(self, roles, ajustes=settings)
-
-    def eta(self, roles=None):
-        """Segundos hasta terminar con la brigada de ahora, o `None` si no puede terminar."""
-        roles = self.machines() if roles is None else roles
-        return obra.eta(self, roles, ajustes=settings)
-
-    def pending_setback(self):
-        """El contratiempo que viene, si está en la fase de ahora y todavía no se ha cruzado."""
-        return next(
-            (s for s in self.setbacks
-             if not s['done'] and s['phase'] == self.phase),
-            None,
-        )
-
-    def advance(self, now):
-        """Contar el trabajo hecho desde la última vez. Devuelve si la obra ha terminado.
-
-        No guarda: eso es de quien llama. Ver `motor.obra.advance`.
-        """
-        if not self.active:
-            return False
-        return obra.advance(self, self.machines(), now, ajustes=settings)
-
-    def roles_left(self):
-        """Los oficios que esta obra todavía necesita. Ver `motor.obra.roles_left`."""
-        return obra.roles_left(self, ajustes=settings)
-
-    def release_done(self):
-        """Manda a casa las máquinas cuyo oficio ya ha terminado aquí. **Devuelve cuáles.**
-
-        Devuelve los autómatas y no un número desde que los barridos existen: una máquina que se
-        libera de una celda de un área **se queda en el área** si alguna de las otras la necesita
-        (ver `views._recycle`), y para eso hay que saber quién ha salido. Fuera de un barrido la
-        lista se ignora y el efecto es el de siempre: se va a casa.
-
-        Quién sobra, y por qué, está en `motor.obra.sobran`; borrar la plaza es cosa de aquí.
-        """
-        if not self.active:
-            return []
-        # Las que se hayan quedado sin taller no tienen oficio que mirar: ver `machines`.
-        units = [
-            unit for unit in
-            self.units.select_related('soldier__parcel__blueprint__soldier_type')
-            if unit.soldier.soldier_type is not None
-        ]
-        brigada = [(unit.soldier.soldier_type.role, unit.soldier.level) for unit in units]
-        freed = []
-        for index in obra.sobran(self, brigada, ajustes=settings):
-            freed.append(units[index].soldier)
-            units[index].delete()
-        return freed
-
-
-class OperationUnit(models.Model):
-    """Una máquina plantada en una obra.
-
-    Una fila por **plaza** y no por taller: un taller de nivel 5 pone dos
-    máquinas, y puede ponerlas en dos obras distintas o las dos en la misma. Eso es lo que hace que
-    repartir la brigada entre frentes sea la decisión del modelo.
-
-    Sin posición: una obra no es un tablero. La máquina está *en la celda*, y dónde se dibuja lo
-    decide el mapa.
-    """
-
-    operation = models.ForeignKey(Operation, related_name='units', on_delete=models.CASCADE)
-    soldier = models.ForeignKey(Soldier, related_name='sites', on_delete=models.CASCADE)
-    joined_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        ordering = ('id',)
-
-    def __str__(self):
-        return f'{self.soldier} en {self.operation}'
 
 
 class ConquistaJugada(models.Model):

@@ -532,7 +532,7 @@
     "key": "bateria",
     "name": "Batería de sitio",
     "icon": "🏗️",
-    "description": "Abarata la obra de una celda",
+    "description": "Retirada",
     "kind": "support",
     "familia": "obra",
     "produces": null,
