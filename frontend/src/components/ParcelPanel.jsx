@@ -19,6 +19,7 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { operationAt, tradeName, workYield } from '../game/operations'
+import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
 import { useTicker } from '../hooks/useTicker'
 
@@ -322,10 +323,26 @@ function BuildingPanel({
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
   const next = parcel.next_level ?? null
-  // En un taller el consumo solo se enseña cuando impide subir.
-  const lacking = isPost ? upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom) : []
+  const lacking = upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom)
   const payable = canAfford(balances, parcel.next_upgrade_cost)
-  const upgradable = payable && lacking.length === 0
+  // Cuánto falta para que quede una cuadrilla libre; `null` si ya la hay. Con la obra en marcha
+  // en esta misma parcela el tiempo ya lo enseña su panel.
+  const crewWait = parcel.building || (config?.debug?.tools && isInstant())
+    ? null : crewLeft(player, colony)
+  const upgradable = payable && lacking.length === 0 && crewWait === null
+  const upgradeLabel = `${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`
+  // Todo lo que frena la subida, para `title` y `aria-label`: en pantalla no van frases.
+  const missing = [
+    !payable && missingText(parcel.next_upgrade_cost, balances),
+    ...lacking.map(({ key, amount }) => (
+      `${formatAmount(amount)}/h de ${resourceMeta(key).label.toLowerCase()}`
+    )),
+  ].filter(Boolean).join(', ')
+  const upgradeHint = [
+    upgradeLabel,
+    crewWait !== null && `Cuadrilla libre en ${formatLeft(crewWait)}`,
+    missing && `Te faltan: ${missing}`,
+  ].filter(Boolean).join('. ')
   // Lo que hay esperando en toda la colonia, para el recolector. Con `liveHarvest`, que es el
   // ayudante que usaba el botón de «Recolectar todo» del HUD y que se quedó sin llamar cuando ese
   // botón se fue: cuenta los silos **y** la subvención, y extrapola desde la última sincronización
@@ -480,7 +497,7 @@ function BuildingPanel({
         </button>
       )}
 
-      {/* Solo lo que falta para sostener la serie siguiente, y cuánto por hora. */}
+      {/* Solo lo que falta para sostener el nivel siguiente, y cuánto por hora. */}
       {lacking.length > 0 && (
         <p className="stat-lack">
           {lacking.map(({ key, amount }) => {
@@ -508,16 +525,15 @@ function BuildingPanel({
           disabled={busy || !upgradable}
           onClick={onUpgrade}
           data-coach="upgrade"
-          aria-label={`${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`}
-          title={upgradable
-            ? `${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`
-            : `Te faltan: ${[
-              !payable && missingText(parcel.next_upgrade_cost, balances),
-              ...lacking.map(({ key, amount }) => (
-                `${formatAmount(amount)}/h de ${resourceMeta(key).label.toLowerCase()}`
-              )),
-            ].filter(Boolean).join(', ')}`}
+          aria-label={upgradeHint}
+          title={upgradeHint}
         >
+          {crewWait !== null && (
+            <>
+              <Glyph name="pause" size={13} />
+              {formatLeft(crewWait)}
+            </>
+          )}
           <Glyph name="upgrade" size={13} />
           {parcel.level + 1}
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
@@ -683,7 +699,23 @@ function workshopsTouching(garage, colony) {
 }
 
 /**
- * Lo que falta por hora para sostener la serie siguiente. La misma regla que el servidor
+ * Los segundos hasta que quede una cuadrilla libre, o `null` si ya la hay. La misma regla que el
+ * servidor (`construccion.sin_cuadrilla`): las obras de construcción contra las cuadrillas.
+ */
+function crewLeft(player, colony) {
+  const over = Number(player?.crews_busy ?? 0) - Number(player?.crews ?? 1)
+  if (over < 0) return null
+  const lefts = []
+  colony?.forEach((other) => {
+    if (other.owner === player.username && other.building) lefts.push(liveLeft(other))
+  })
+  lefts.sort((a, b) => a - b)
+  // Con más obras que cuadrillas tienen que acabar varias antes de que quede una.
+  return lefts[over] ?? 0
+}
+
+/**
+ * Lo que falta por hora para sostener el nivel siguiente. La misma regla que el servidor
  * (`economia.can_support`): cuenta la diferencia de consumo, y solo estorba lo que deja el margen
  * en rojo y peor que antes. El consumo llega por segundo; el margen, por hora.
  */
