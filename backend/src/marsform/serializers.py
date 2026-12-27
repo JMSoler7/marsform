@@ -955,6 +955,26 @@ def serialize_operation(operation, now=None):
     }
 
 
+def _enterrado(parcel, player):
+    """Lo que traería tomar la celda, para su miniatura, o `None`. Un chasis que ya se tiene no
+    trae nada (ver `motor.toma.tomar`).
+    """
+    key = terrain.cache_key(parcel.x, parcel.y, player.map_seed)
+    blueprint = (BuildingBlueprint.objects.select_related('soldier_type').filter(key=key).first()
+                 if key else None)
+    if blueprint is None:
+        return None
+    chasis = blueprint.kind == BuildingKind.SOLDIER
+    if chasis and key in (player.unlocked or ()):
+        return None
+    return {
+        'key': key,
+        # De un chasis, el nombre que le da el Parque.
+        'name': blueprint.soldier_type.name if chasis else blueprint.name,
+        'role': blueprint.soldier_type.role if chasis else None,
+    }
+
+
 def serialize_briefing(parcel, player, now=None, colony=None):
     """Lo que se ve antes de abrir una obra en una celda: cuánto cuesta, qué pide y qué paga."""
     moment = now or timezone.now()
@@ -1003,6 +1023,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         'boss': parcel.is_boss,
         # Si la celda esconde algo.
         'guarded': guarded,
+        'enterrado': _enterrado(parcel, player),
         'guarnicion': {'key': roster['key'], 'name': roster['name']},
         # Las monedas del cofre enterrado, que se cobran al terminar la obra. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),

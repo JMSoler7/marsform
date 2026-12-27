@@ -2038,11 +2038,15 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* El botín, al final de la fila de oficios y sin rótulo. */
 .report-loot {
+  display: flex;
   align-items: center;
+  gap: 6px;
   margin-left: auto;
   padding-left: 8px;
   color: #E0A33A;
 }
+
+.report-buried { display: flex; }
 
 /* El plan antes de abrir: las chapas en una sola fila. Las medidas están para que quepan las seis
    fases con su aviso en la ficha de escritorio. */

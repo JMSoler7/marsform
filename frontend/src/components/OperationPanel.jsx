@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
+import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import RoleBadge from './RoleBadge'
@@ -325,10 +326,13 @@ function Report({
           work={work} owned={owned}
           busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
         >
-          <span className="stat-value report-loot" role="img"
-            aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
-            <ResourceIcon resource="money" size={14} />
-            +{formatAmount(briefing?.loot ?? 0)}
+          <span className="report-loot">
+            <span className="stat-value" role="img"
+              aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
+              <ResourceIcon resource="money" size={14} />
+              +{formatAmount(briefing?.loot ?? 0)}
+            </span>
+            <Buried found={briefing?.enterrado} />
           </span>
         </PlanChips>
       </div>
@@ -342,8 +346,6 @@ function Report({
           </span>
         </div>
       )}
-
-      {briefing?.guarded && <p className="alarm">Enterrado</p>}
 
       {full ? (
         <p className="alarm">Brigada ocupada</p>
@@ -391,6 +393,18 @@ function Report({
         </div>
       )}
     </>
+  )
+}
+
+/** La miniatura de lo enterrado: la de Parque si es una máquina, la del catálogo si es un edificio. */
+function Buried({ found }) {
+  if (!found) return null
+  return (
+    <span className="report-buried" role="img" aria-label={found.name}>
+      {found.role
+        ? <AutomatonArt size={30} level={1} role={found.role} />
+        : <BuildingArt kind={found.key} size={30} />}
+    </span>
   )
 }
 
