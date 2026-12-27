@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Catálogo: dibujos que se vean, sin chapa repetida ni rótulos de pestaña",
+    "texto": "En «Construir» los edificios se ven más grandes y sobre suelo claro, y las pestañas de arriba quedan solo con su icono.",
+    "pr": 368,
+    "issue": 365
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Ficha de celda libre: guarnición, botín, máquinas y «Abrir»",
     "texto": "La ficha de una celda libre es mucho más corta: enemigo, botín, las máquinas que hacen falta y el botón de abrir; toca el ⚠ para saber qué puede salir mal.",
     "pr": 367,
