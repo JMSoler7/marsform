@@ -15,6 +15,52 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## El suelo que se ve madurar (#452)
+
+Medido el 27/12/2026. El suelo madura **un paso cada 5 min** (`segundos_por_paso`, de 1800 a 300) y
+**primero donde se ve**: las celdas por debajo del tope que deja el clima. Cuando no queda ninguna,
+los pasos se guardan como antes, desde la muralla y hasta el verde.
+
+**Bajar el reloj no bastaba.** Con «Agua líquida» el tope es 2 y casi toda la colonia ya está en 2 por
+sus edificios: los pasos se gastaban en celdas que no podían cambiar a la vista.
+
+**Celdas que cambian a la vista por madurar, en la hora siguiente a «Agua líquida»** (conectado de
+`ritmo`, radio 20, semillas 1 a 3; cruzan en el minuto 68–69):
+
+| | orden de antes | primero donde se ve |
+| --- | --- | --- |
+| un paso cada 30 min | 0 | 2 |
+| un paso cada 5 min | 0 | **12** |
+
+Lo de las 10 celdas lo vigila `RitmoDelSueloTests` (semilla 1). El margen es corto: hay 12 pasos por
+hora, así que con un paso cada más de 6 min no se llega.
+
+**Los umbrales no se mueven** (antes → ahora):
+
+| conectado de `simular`, semilla 1, radio 20 | |
+| --- | --- |
+| «Agua líquida», «Primera escarcha», «Aire denso» | 0,3, 4,3 y 81,7 h → igual |
+| «Primeras plantas» | 117,8 → 117,8 h |
+| «Aire respirable» | 395,5 → 394,9 h |
+| Primer colono, Puerto y colonos al final | 130 h, 122 h y 140 → igual |
+
+El que vuelve cada 8 horas (radio 3, semillas 1 a 3) tampoco cambia: «Aire denso» a las 105 h y, en la
+semilla 3, «Primeras plantas» a las 174 h.
+
+**Las celdas verdes** llegan cuando antes, con «Primeras plantas», pero **llegan de golpe**:
+
+| verdes / propias | antes | ahora |
+| --- | --- | --- |
+| al cruzar «Primeras plantas» (117,8 h) | 321 / 969 | **968 / 969** |
+| al cruzar «Aire respirable» | 889 / 1267 | 1266 / 1266 |
+
+- **Lo que dan:** cada verde rinde ×1,25 y da 4 raciones. Ahora, desde «Primeras plantas», lo tiene
+  casi toda la colonia (unas 3.900 raciones frente a 1.300). En la partida medida no adelanta colonos
+  ni hitos.
+- **Ojo:** como se guardan 12 pasos por hora durante días, después de «Primeras plantas» casi no queda
+  suelo por madurar: solo cambian las celdas recién tomadas. Que se vea también entonces pide no
+  guardar tantos pasos, y eso toca la decisión #320.
+
 ## Las reservas en minutos (#449)
 
 Medido el 27/12/2026. Con 25 t/h, el metal frenaba los talleres desde la primera hora y una subida a
@@ -152,7 +198,7 @@ ve ventanas: lo de silos, batería y avisos sale de las reglas y del código, no
 | 1 | **Reservas a ritmo de horas** (hecho en la #449, arriba). Una perforadora saca 25 t/h. Desde el nivel 6 las subidas piden reservas: taller del Trípode 13 y 18 t (31 y 43 min); banco, placa o fábrica 76 t (3 h), y 245 t en 7→8, por encima del techo de 200 t. Depuradora 80 + 80 t y batería 150 + 100 t | `catalogo/edificios.json`, `catalogo/reservas.json` | **Alto.** El Trípode llega a la serie 5–6 en la primera hora y ahí lo frena el metal: a los 60 min hay 2,5 t (mediana) | Acortar (issue A) |
 | 2 | **Curvas por anillo y por nivel.** Conquistar ×1,55 por anillo (anillo 10, 52 min; 14, 5 h; tope 8 h); obra ×1,25 por anillo y ×1,3 por nivel (nivel 9 en el anillo 5, 26 min); explorar ×1,4 (tope 4 h). Cifras con máquinas de nivel 1 | `catalogo/tiempos.json` | **Nada en la primera hora; alto desde la hora 4:** una celda pasa de 79 s a 5 min, y a 16 min a las 24 h | Decisión (issue D) |
 | 3 | **Silos que se llenan.** Cada banco se llena en 50 min a cualquier nivel, y la subvención en 33 min; llenos, dejan de producir. Hay que pulsar «Cobrar» hasta encontrar el Recolector | `motor/economia.py`, `support.py` (`STORE_FACTOR`), `GAME_STIPEND_CAP` | **Bajo en monedas:** en la primera hora, bancos y subvención dan 6.900 y el botín 87.000 (7 %), con 23 bancos. Es un toque de relleno y castiga no volver (§9, regla 3) | Decisión (issue E) |
-| 4 | **El suelo madura un paso cada 30 min** en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |
+| 4 | **El suelo madura un paso cada 30 min** (hecho en la #452, arriba) en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |
 | 5 | **Colonos y naves.** La comida sale de celdas verdes, que piden «Primeras plantas» (unas 100 h). Después, 2 personas cada 12 h: 4 días por cada 15 colonos | `catalogo/poblacion.json`, `catalogo/planeta.json` | **Cero:** 0 colonos a la hora y a las 24 h | Decisión (issue F) |
 | 6 | **Recarga forzosa** a los 5 s de publicarse una versión, aunque estés jugando | `components/News.jsx` | Poco frecuente, pero corta lo que se esté haciendo | Cambiar (issue C) |
 | 7 | **La batería** tarda 4 h en hacer todo su efecto («se deja puesta y se vuelve») | `support.py` (`BATTERY_PER_HOUR`) | **Cero:** en una celda de 5 min quita un 0,6 % de defensa, y pide 6 h de una perforadora | Acortar (issue G) |

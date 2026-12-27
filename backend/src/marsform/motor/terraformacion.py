@@ -18,9 +18,11 @@ empieza a rendir en el siguiente y nunca se bonifica tiempo anterior.
 ### El suelo madura solo
 
 Cada `segundos_por_paso` (`catalogo/etapas.json`, provisional) el suelo de **una** celda propia del
-planeta sube un paso, sin que nadie haga nada: primero las más cercanas a la muralla, y cada una
-hasta el verde antes de pasar a la siguiente. Lo que el clima todavía no deja ver queda guardado en
-la celda (`madurado`) y aparece cuando lo permite (decisión #320).
+planeta sube un paso, sin que nadie haga nada. **Primero donde se ve**: las celdas que todavía no
+llegan al tope del planeta, las más cercanas a la muralla antes, y cada una hasta el tope. Cuando
+todo lo que se ve está al día, los pasos siguen en el mismo orden hasta el verde: lo que el clima
+todavía no deja ver queda guardado en la celda (`madurado`) y aparece cuando lo permite (decisión
+#320).
 """
 
 import json
@@ -80,8 +82,9 @@ def verdes(niveles, tope, madurado=None):
         celda for celda, valor in etapas(niveles, tope, madurado).items() if valor == ETAPA_VERDE)
 
 
-def madurar(niveles, madurado, desde, now):
-    """Poner al día el suelo de un planeta desde `desde`, hasta cuándo estaba contado.
+def madurar(niveles, madurado, desde, now, tope):
+    """Poner al día el suelo de un planeta desde `desde`, hasta cuándo estaba contado. `tope` es la
+    etapa hasta la que deja llegar hoy el planeta: dice qué pasos se ven.
 
     Devuelve `(cambios, desde)`: `{(x, y): pasos}` de las celdas que han madurado y hasta cuándo
     queda contado. Sin `desde`, el reloj empieza ahora. El tiempo que sobra cuando ya no queda
@@ -97,15 +100,18 @@ def madurar(niveles, madurado, desde, now):
 
     quedan = pasos
     cambios = {}
-    for x, y in sorted(niveles, key=lambda celda: (terrain.cell_ring(*celda), celda)):
-        lleva = madurado.get((x, y), 0)
-        falta = ETAPA_VERDE - etapa(x, y, niveles[(x, y)], niveles, ETAPA_VERDE, lleva)
-        dados = min(falta, quedan)
-        if dados:
-            cambios[(x, y)] = lleva + dados
-            quedan -= dados
-        if not quedan:
-            return cambios, desde + pasos * PASO_DE_SUELO
+    orden = sorted(niveles, key=lambda celda: (terrain.cell_ring(*celda), celda))
+    # Primero hasta donde se ve y después hasta el verde.
+    for hasta in (min(tope, ETAPA_VERDE), ETAPA_VERDE):
+        for x, y in orden:
+            lleva = cambios.get((x, y), madurado.get((x, y), 0))
+            falta = hasta - etapa(x, y, niveles[(x, y)], niveles, hasta, lleva)
+            dados = min(falta, quedan)
+            if dados:
+                cambios[(x, y)] = lleva + dados
+                quedan -= dados
+            if not quedan:
+                return cambios, desde + pasos * PASO_DE_SUELO
     return cambios, now
 
 
