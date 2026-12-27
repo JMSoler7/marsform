@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Recolector: con él en pie, las monedas pasan solas a la cartera",
+    "texto": "Con el Recolector en pie, las monedas de tus bancos y del Núcleo entran solas en la cartera, aunque no estés jugando.",
+    "pr": 436,
+    "issue": 419
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: que se entienda para qué sirven los colonos",
     "texto": "Ahora se ve cuántos colonos faltan para tu próxima cuadrilla y qué necesitan las naves para venir, y el juego te avisa cuando ganas una cuadrilla.",
     "pr": 434,
