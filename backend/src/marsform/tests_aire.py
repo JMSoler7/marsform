@@ -160,7 +160,7 @@ class PartidaTests(TestCase):
         self.assertEqual(meta, {
             'key': 'aire_denso', 'name': 'Aire denso', 'conseguido': False,
             'minimos': {'presion': '18'}, 'desbloquea': [], 'tope_de_etapa': 1,
-            'efecto': {'duracion_obras': '0.8'},
+            'efecto': {'duracion_obras': '0.8'}, 'colonos': 6,
         })
         self.assertTrue(BuildingBlueprint.objects.exists())
 
