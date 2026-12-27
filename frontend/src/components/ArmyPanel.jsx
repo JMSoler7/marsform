@@ -1,4 +1,3 @@
-import BrigadePanel from './BrigadePanel'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import { livePhase, tradeName } from '../game/operations'
@@ -39,14 +38,8 @@ export default function ArmyPanel({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/*
-        **Dónde invertir**, antes que nada. Es lo que el jugador viene a preguntar al parque cuando ya
-        tiene seis chasis y dinero de sobra: no «qué tengo» —eso lo ve abajo— sino «qué compro». Ver
-        `BrigadePanel`, que lo pide al servidor porque la cuenta es de la obra y no del inventario.
-      */}
-      <BrigadePanel />
-      {/*
         Los frentes abiertos, antes del parque.
-        
+
         Con la brigada repartida entre varias obras, «¿dónde está mi Oruga?» es la pregunta más
         frecuente del modo — y la respuesta no se puede dar en el mapa sin barrerlo. Así que la
         lista de frentes vive donde vive el parque: al lado de las máquinas que hay que repartir,
