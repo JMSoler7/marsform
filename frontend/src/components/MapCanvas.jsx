@@ -10,7 +10,7 @@ import { liveHarvest, livePending, liveStipend, siloFull } from '../game/economy
 // para que la barra de cada una escriba la cifra de la suya.
 import { liveLeft as operationLeft, livePhase, liveShare } from '../game/operations'
 import { bossTier, holdingIntegrity } from '../game/holdings'
-import { bugsResponded, cellLocked } from '../game/locks'
+import { bugsResponded, cellLocked, lockMarks } from '../game/locks'
 import { HARVESTER } from '../game/selection'
 import {
   cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
@@ -296,6 +296,14 @@ export default function MapCanvas({
     [player],
   )
 
+  // Las chapas de candado. Se eligen sobre toda la frontera y no sobre lo que enfoca la cámara, para
+  // que no salten al mover el mapa. Lo que tapa la niebla no cuenta: ahí la chapa no se vería.
+  const locks = useMemo(() => lockMarks(
+    ramparts.filter(({ x, y }) => isVisible(x, y)), config, origin,
+    (x, y) => cellLocked(x, y, config, player?.map_seed, trades,
+      bugsResponded(player, config, x, y)),
+  ), [ramparts, isVisible, config, origin, player, trades])
+
   const guards = useMemo(() => {
     const list = []
     parcels.forEach((parcel) => {
@@ -494,7 +502,7 @@ export default function MapCanvas({
     // mano: es el mismo verde y el mismo rojo que un `dragover`, con el ratón como único aviso.
     canBuildOn,
     dropCells,
-    ramparts, guards, hint, trades,
+    ramparts, guards, hint, locks,
   }
 
   const worldAt = useCallback((sx, sy) => {
@@ -775,20 +783,6 @@ export default function MapCanvas({
         // mueven en píxeles y esta máscara es la que dice contra qué se recortan. Ver
         // `drawProwlers`. Se pregunta por el **recinto** y no por la propiedad, que es lo que
         // mete al Núcleo dentro.
-        /*
-         * **La celda cerrada**, con la chapa de la máquina que le falta.
-         *
-         * Va aquí, en el mismo recorrido que ya decide qué celdas están libres y a la vista, porque
-         * es la misma pregunta hecha de otra forma: qué se puede hacer con esta casilla. Y solo con
-         * la celda grande — a cincuenta píxeles la chapa es un borrón, y el mapa alejado se está
-         * mirando para orientarse y no para elegir dónde cavar.
-         */
-        if (lod !== 'orbita') {
-          const shut = cellLocked(x, y, s.config, s.player?.map_seed, s.trades,
-            bugsResponded(s.player, s.config, x, y))
-          if (shut.length > 0) drawLock(ctx, x, y, tile, shut[0], drawRoleBadge)
-        }
-
         // Una celda con obra abierta **no lleva bichos sueltos**: la brigada está trabajando ahí, y
         // el suelo se ve despejado con su corro de máquinas en medio. Lo que llega a una obra en
         // limpieza son asaltantes, que los trae la cacería — ver `planHunt` más abajo.
@@ -1029,6 +1023,16 @@ export default function MapCanvas({
 
     // Los trepadores, encima del muro que están intentando pasar.
     drawClimbers(ctx, swarm.climbers, swarm.detail, dpr)
+
+    // **La celda cerrada**, con la chapa de la máquina que le falta: una sola por máquina en todo el
+    // mapa (ver `lockMarks`). Encima de los bichos y de la muralla, que si no le tapan el candado.
+    // Desde 'orbita' no: a cincuenta píxeles la chapa es un borrón.
+    if (lod !== 'orbita') {
+      s.locks.forEach((role, key) => {
+        const [x, y] = key.split(',').map(Number)
+        drawLock(ctx, x, y, tile, role, drawRoleBadge)
+      })
+    }
 
     // ── los edificios, ordenados por Y ──────────────────────────────
     // De aquí sale toda la profundidad: los sprites rebasan su celda hacia arriba y el que
