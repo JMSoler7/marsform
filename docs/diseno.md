@@ -587,3 +587,7 @@ cualquier propuesta de interfaz, también las del agente UX.
 5. **Los indicadores de terraformación, mínimos:** un icono, una barra y la marca del siguiente
    umbral. Lo demás, al tocar.
 6. **El tutorial es opcional** y se ofrece al empezar una partida, una sola vez por cuenta.
+7. **Es un juego de navegador de escritorio** (el dueño, 27/12/2026): ratón, teclado y pantalla
+   grande. **El móvil queda aparcado**: lo que ya hay no se borra, pero no se desarrolla más, y
+   ninguna propuesta se recorta para que quepa en él. Donde otra sección hable de jugar desde el
+   móvil, manda esta.
