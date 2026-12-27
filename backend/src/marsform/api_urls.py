@@ -18,6 +18,9 @@ urlpatterns = [
     # El explorador, que reconoce una celda en la niebla, y el aviso de que ha vuelto.
     path('parcels/scout/', views.scout_parcel, name='scout'),
     path('parcels/scout/seen/', views.scouts_seen, name='scouts-seen'),
+    # ── la conquista jugada ───────────────────────────────────────────────────
+    path('conquista/empezar/', views.start_game, name='game-start'),
+    path('conquista/terminar/', views.finish_game, name='game-finish'),
     # ── las obras de conquista ────────────────────────────────────────────────
     path('operations/start/', views.start_operation, name='operation-start'),
     path('operations/assign/', views.assign_machine, name='operation-assign'),

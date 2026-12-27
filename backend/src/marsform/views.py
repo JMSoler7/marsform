@@ -21,12 +21,14 @@ from . import support
 from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
+from .catalogo import MURALLA
 from .models import (
-    BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
-    Soldier, SoldierType, Visita,
+    Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
+    Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
+    Visita,
 )
-from .motor import (apertura, construccion, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
-    reparto, reservas, talleres, toma, terraformacion)
+from .motor import (apertura, construccion, expedicion, muralla, niebla, obra, obras_de_planeta, parte,
+    planeta, poblacion, reparto, reservas, talleres, toma, terraformacion)
 from . import brigade
 from .serializers import (
     blueprint_levels, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
@@ -121,6 +123,18 @@ SCOUT_FOOT_REFUSED = {
 }
 
 
+GAME_HERE = 'Ya hay una partida abierta en esa celda'
+NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están trabajando, jugando o averiados'
+NO_GAME = 'Esa partida ya no está abierta'
+GAME_REFUSED = {
+    muralla.ALTURAS: 'Faltan las alturas de los tramos, de 0 a 1',
+    muralla.DURACION: 'La duración no cuadra con la partida',
+    muralla.SIN_CERRAR: 'La partida no está ganada: queda muro por cerrar',
+    muralla.CERRADA: 'Con el muro cerrado, la partida está ganada',
+    muralla.CAIDOS: 'Los autómatas caídos no son de esta partida',
+}
+
+
 EXPEDITION_REFUSED = {
     expedicion.YA_ALCANZADO: 'Esa expedición ya ha llegado',
     expedicion.YA_EN_CAMINO: 'Ya hay una expedición en camino',
@@ -193,6 +207,7 @@ def _tick(player):
     para que la respuesta no enseñe una obra que ya no existe.
     """
     now = timezone.now()
+    _expire_games(player, now)
     # **Antes de cambiar nada**: las celdas que ya eran verdes en el último tick. Lo que se vuelva
     # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
     verdes = player.verdes_por_cuerpo()
@@ -222,6 +237,15 @@ def _tick(player):
         parcel.save(update_fields=['stored'])
     player.save()
     return now, parcels, soldiers
+
+
+def _expire_games(player, now):
+    """Cerrar las conquistas jugadas que se quedaron abiertas y borrar las averías ya pasadas."""
+    limit = MURALLA['duracion']['maxima'] + MURALLA['duracion']['margen']
+    player.conquistas.filter(
+        resultado=ConquistaJugada.ABIERTA, iniciada_en__lt=now - timedelta(seconds=limit),
+    ).update(resultado=ConquistaJugada.CADUCADA, terminada_en=now)
+    Averia.objects.filter(soldier__parcel__owner=player, hasta__lte=now).delete()
 
 
 def _advance_planets(player, now, verdes):
@@ -1469,6 +1493,138 @@ def _operation_payload(player, operation, parcels=None):
     }
 
 
+# ── la conquista jugada ───────────────────────────────────────────────────
+
+
+def _game_at(player, x, y):
+    return player.conquistas.filter(
+        resultado=ConquistaJugada.ABIERTA, parcel__x=x, parcel__y=y,
+        parcel__planeta__cuerpo=player.cuerpo_actual).first()
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def start_game(request):
+    """Empezar a jugar la conquista de una celda (`docs/diseno.md` §18).
+
+    Entran **todos los autómatas libres**, que quedan ocupados hasta que se termine. Devuelve la
+    semilla, la dificultad, las alturas de las que se parte y los autómatas.
+    """
+    x, y, error = _target_coords(request)
+    if error:
+        return Response({'error': error}, status=400)
+
+    player = _player_for_update(request.user)
+    now, active, soldiers = _tick(player)
+    if player.niebla()(x, y):
+        return Response({'error': IN_FOG}, status=400)
+    if not player.touches_colony(x, y):
+        return Response({'error': NOT_ADJACENT}, status=400)
+    parcel = _cell(player, x, y)
+    if parcel.owner_id is not None:
+        return Response({'error': ALREADY_TAKEN}, status=400)
+    if _operation_at(player, x, y) is not None:
+        return Response({'error': OPERATION_HERE}, status=400)
+    running = _game_at(player, x, y)
+    if running is not None:
+        return Response({'error': GAME_HERE, 'partida': running.pk}, status=400)
+
+    crew = []
+    for soldier in soldiers:
+        kind = soldier.soldier_type
+        if kind is None:
+            continue
+        stats = muralla.estadisticas(kind.key, soldier.level, kind.power_growth, reglas=MURALLA)
+        if stats is None:
+            continue
+        crew += [(soldier, stats)] * max(0, soldier.slots - soldier.busy_count)
+    if not crew:
+        return Response({'error': NO_FREE_AUTOMATA}, status=400)
+
+    heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
+    seed = player.map_seed
+    game = ConquistaJugada.objects.create(
+        player=player, parcel=parcel, iniciada_en=now,
+        semilla=terrain.cell_hash(x + seed, y + seed * 7),
+        dificultad=muralla.dificultad(
+            parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
+            alturas=heights, reglas=MURALLA))
+    automata = []
+    for soldier, stats in crew:
+        unit = ConquistaAutomata.objects.create(conquista=game, soldier=soldier)
+        automata.append({
+            'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
+            'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
+
+    return Response({
+        'partida': game.pk, 'x': x, 'y': y, 'semilla': game.semilla,
+        'dificultad': game.dificultad, 'alturas': heights, 'automatas': automata,
+        'player': serialize_player(player, active),
+    }, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def finish_game(request):
+    """Terminar una conquista jugada. Pide `partida`, `ganada`, `alturas`, `duracion` y `caidos`
+    (los `id` de autómata que dio `start_game`).
+
+    Ganada, la celda es tuya, igual que al acabar una obra. Perdida, se queda con sus tramos y los
+    caídos se averían un rato. Rendirse es perder.
+    """
+    game_id, won = request.data.get('partida'), request.data.get('ganada')
+    if type(game_id) is not int or type(won) is not bool:
+        return Response({'error': 'Faltan la partida y si está ganada'}, status=400)
+
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+    game = player.conquistas.filter(
+        pk=game_id, resultado=ConquistaJugada.ABIERTA).select_related('parcel__planeta').first()
+    if game is None:
+        return Response({'error': NO_GAME}, status=400)
+
+    units = {unit.pk: unit for unit in game.automatas.all()}
+    result = muralla.revisar(
+        ganada=won, alturas=request.data.get('alturas'), duracion=request.data.get('duracion'),
+        caidos=request.data.get('caidos', []), automatas=units,
+        transcurrido=(now - game.iniciada_en).total_seconds(), dificultad=game.dificultad,
+        reglas=MURALLA)
+    if isinstance(result, muralla.Rechazo):
+        return Response({'error': GAME_REFUSED[result.motivo]}, status=400)
+
+    game.resultado = ConquistaJugada.GANADA if won else ConquistaJugada.PERDIDA
+    game.terminada_en = now
+    game.duracion = result.duracion
+    game.save(update_fields=['resultado', 'terminada_en', 'duracion'])
+
+    parcel = game.parcel
+    loot = Decimal('0')
+    with player.en(parcel.planeta.cuerpo):
+        if won:
+            loot = _take_cell(parcel, player, now)
+            parcel.save()
+            # La celda nueva puede dar paso a obras de un barrido que esperaban.
+            _settle_waiting(player, now)
+        else:
+            parcel.muralla = result.alturas
+            parcel.save(update_fields=['muralla'])
+            until = now + timedelta(seconds=MURALLA['averia_segundos'])
+            for pk in result.caidos:
+                units[pk].caido = True
+                units[pk].save(update_fields=['caido'])
+                Averia.objects.create(soldier_id=units[pk].soldier_id, hasta=until)
+
+    active = player.active_parcels()
+    return Response({
+        'ganada': won,
+        'botin': str(loot),
+        'parcel': serialize_parcel(parcel, player, now, active),
+        'player': serialize_player(player, active),
+    })
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
@@ -1804,6 +1960,8 @@ def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None)
     código**. Devuelve el motivo como texto en vez de una respuesta HTTP porque quien abre muchas no
     puede contestar 400 a la primera que falle: necesita el motivo para ponerlo en la lista y seguir.
     """
+    if _game_at(player, x, y) is not None:
+        return None, GAME_HERE
     open_fronts = _open_fronts(player)
     parcel = None
 
@@ -2666,6 +2824,12 @@ def skip_clock(request):
     for trip in player.expediciones.filter(llego_en__isnull=True):
         Expedicion.objects.filter(pk=trip.pk).update(
             salio_en=trip.salio_en - jump, llega_en=trip.llega_en - jump)
+
+    # Las partidas abiertas y las averías.
+    for game in player.conquistas.filter(resultado=ConquistaJugada.ABIERTA):
+        ConquistaJugada.objects.filter(pk=game.pk).update(iniciada_en=game.iniciada_en - jump)
+    for broken in Averia.objects.filter(soldier__parcel__owner=player):
+        Averia.objects.filter(pk=broken.pk).update(hasta=broken.hasta - jump)
 
     # Las brigadas, que son las que el jugador está mirando cuando pulsa esto.
     for operation in Operation.objects.filter(player=player, outcome=Operation.ACTIVE):
