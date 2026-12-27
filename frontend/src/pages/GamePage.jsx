@@ -27,9 +27,9 @@ import Pista from '../components/Pista'
 import { usePointedCard } from '../hooks/usePointedCard'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
-import { formatAmount, resourceMeta } from '../game/resources'
+import { resourceMeta } from '../game/resources'
 import {
-  CELL, cellAction, claimsOnClick, collectsOnClick, opensCatalogue, opensDetail,
+  CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import MarkQueue from '../components/MarkQueue'
 import SweepDialog from '../components/SweepDialog'
@@ -37,12 +37,11 @@ import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
 import { liveLeft } from '../game/clock'
-import { livePending, liveStipend } from '../game/economy'
 import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
 import {
-  TUTORIAL_COLLECTED, TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
+  TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
 import { crossedThresholds } from '../game/terraform'
 import { countFinds, newFinds } from '../game/finds'
@@ -95,9 +94,6 @@ export default function GamePage() {
   const [focus, setFocus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const [floatingTexts, setFloatingTexts] = useState([])
-  // El «+total» de cobrar toda la colonia, bajo el pozo de monedas. Ver `handleCollectAll`.
-  const [harvested, setHarvested] = useState(null)
   // The server describes the ground and the force for the selected cell; nothing here
   // predicts an outcome, because in a tower defence the placement decides it.
   const [briefing, setBriefing] = useState(null)
@@ -135,7 +131,6 @@ export default function GamePage() {
   // abajo el efecto que lo detecta.
   const [discovery, setDiscovery] = useState(null)
   const knownChassis = useRef(null)
-  const nextFloatId = useRef(0)
   // El parte de la colonia al volver. Ver `ColonyReport`.
   const colonyReport = useColonyReport()
 
@@ -542,30 +537,17 @@ export default function GamePage() {
    */
   const hintRect = useRef(null)
 
-  const spawnFloatingText = (x, y, amount, resource) => {
-    if (Number(amount) < 1) return
-    const meta = resourceMeta(resource)
-    const id = nextFloatId.current++
-    setFloatingTexts((prev) => [...prev, {
-      // Sin icono en el texto: el color ya dice de qué recurso es, y el emoji que iba aquí
-      // era del sistema operativo. Un icono propio exigiría dibujar SVG en el canvas.
-      id, x, y, text: `+${formatAmount(amount)}`, color: meta.color, createdAt: Date.now(),
-    }])
-    setTimeout(() => setFloatingTexts((prev) => prev.filter((f) => f.id !== id)), 1300)
-  }
-
-  const runAction = async (request, { x, y }) => {
+  const runAction = async (request) => {
     setBusy(true)
     setError(null)
     try {
       const res = await request()
       syncPlayer(res.data.player)
-      // Market and stipend actions touch the wallet without touching a parcel.
+      // Las obras de planeta tocan la cartera sin tocar ninguna parcela.
       if (res.data.parcel) applyParcel(res.data.parcel)
       // Y las de al lado, cuando la acción cambia más de una celda: comprar una cochera cambia
       // también el taller del que pasa a ser parte.
       ;(res.data.parcels ?? []).forEach(applyParcel)
-      spawnFloatingText(x, y, res.data.collected ?? 0, res.data.collected_resource)
       return true
     } catch (e) {
       setError(e.response?.data?.error || 'Ha ocurrido un error')
@@ -601,7 +583,6 @@ export default function GamePage() {
       setThresholdToast(null)
       setFindToast(null)
       seenFinds.current = null
-      setFloatingTexts([])
       // El parque vuelve a ser solo el chasis de salida, así que lo que el aviso de
       // descubrimiento tenía apuntado ya no vale: se olvida para que la partida nueva pueda
       // anunciar el primer hallazgo otra vez.
@@ -657,45 +638,10 @@ export default function GamePage() {
       syncPlayer(res.data.player)
       setBriefing(null)
       setSelected(null)
-      setFloatingTexts([])
       teach(TUTORIAL_FINISHED)
       await loadMap()
     } catch (e) {
       setError(e.response?.data?.error || 'No se ha podido saltar el tutorial')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /**
-   * Cobrar toda la colonia de una vez, desde «Cobrar» en «Ahora».
-   *
-   * No pasa por `runAction` y no es pereza: `runAction` está escrito para una acción sobre **una**
-   * celda —sincroniza al jugador, aplica una parcela y suelta la cifra flotando sobre ella— y esto
-   * toca todos los bancos a la vez. Así que aplica la lista entera de parcelas que devuelve el
-   * servidor y enseña **una sola cifra con el total**, bajo el pozo de monedas, que es adonde va el
-   * dinero. Una por banco eran docenas de «+600» a la vez, encima de bancos y murallas, y no se
-   * podían leer ni sumar.
-   *
-   * Quién puede llamarlo lo decide el servidor: `views.collect_all` exige algún silo lleno (un
-   * banco o la subvención del Núcleo).
-   */
-  const handleCollectAll = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/parcels/collect-all/')
-      syncPlayer(res.data.player)
-      ;(res.data.parcels ?? []).forEach(applyParcel)
-      const total = (res.data.collected ?? [])
-        .reduce((sum, entry) => sum + Number(entry.amount), 0)
-      if (total >= 1) {
-        const id = nextFloatId.current++
-        setHarvested({ id, amount: total })
-        setTimeout(() => setHarvested((prev) => (prev?.id === id ? null : prev)), 1300)
-      }
-    } catch (e) {
-      setError(e.response?.data?.error || 'Ha ocurrido un error')
     } finally {
       setBusy(false)
     }
@@ -713,7 +659,7 @@ export default function GamePage() {
    */
   const buildAt = async (x, y, blueprint, sticky = false) => {
     const ok = await runAction(
-      () => api.post('/marsform/parcels/build/', { x, y, blueprint }), { x, y },
+      () => api.post('/marsform/parcels/build/', { x, y, blueprint }),
     )
     if (ok && !sticky) setArmed(null)
     if (ok && !sticky) {
@@ -870,14 +816,6 @@ export default function GamePage() {
     }
   }
 
-  /*
-   * Aquí estaba `handleCollectAll`, que vaciaba todos los edificios de una vez.
-   *
-   * Se ha ido con el botón: cobrar es pulsar el banco, y eso es lo que hace que dónde estén los
-   * bancos importe. Un atajo que los cobra todos desde la barra superior le quitaría a la
-   * colocación la única consecuencia que tiene.
-   */
-
   /**
    * Las obras de conquista: abrir, repartir la brigada y levantarla.
    *
@@ -964,7 +902,6 @@ export default function GamePage() {
     setAiming(null)
     await runAction(
       () => api.post('/marsform/parcels/aim/', { x: battery.x, y: battery.y, target }),
-      battery,
     )
   }
 
@@ -1020,20 +957,6 @@ export default function GamePage() {
       setDockOpen(false)
     }
 
-    if (collectsOnClick(parcel, action, player.username)) {
-      // Cobrar cierra el paso del tour que enseña a cobrar, y **solo si había algo que cobrar**:
-      // pulsar un banco vacío no es la lección. Es el único paso que no se deduce de la partida,
-      // porque el silo vuelve a tener monedas cinco segundos después de vaciarlo.
-      const full = livePending(parcel) >= 1
-      runAction(() => api.post('/marsform/parcels/collect/', { x, y }), { x, y })
-        .then((ok) => {
-          if (ok && full && step?.key === 'collect') teach(TUTORIAL_COLLECTED)
-        })
-    }
-    // Y el Núcleo cobra su subvención, que es la primera moneda que existe en una partida.
-    if (claimsOnClick(action, liveStipend(player, config?.market))) {
-      runAction(() => api.post('/marsform/origin/claim/'), origin)
-    }
   }
 
   /**
@@ -1056,17 +979,11 @@ export default function GamePage() {
   }
 
   /**
-   * Pulsar una entrada de «Ahora» (columna u hoja): llevar a donde se hace. No es un clic en el
-   * mapa, así que no cobra nada de paso.
+   * Pulsar una entrada de «Ahora» (columna u hoja): llevar a donde se hace.
    */
   const handleGoNow = (option) => {
     setError(null)
     setArmed(null)
-    // Cobrar se hace aquí mismo, sin mover la cámara.
-    if (option.tipo === 'cobrar') {
-      if (!busy) handleCollectAll()
-      return
-    }
     // Un almacén lleno: lo que hay que abrir es el catálogo, en la nave de acopio.
     if (option.x == null) {
       point(option.plano)
@@ -1105,7 +1022,7 @@ export default function GamePage() {
     if (oneSlot && popup) setSelected(null)
   }
 
-  const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args), selected)
+  const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args))
 
   /*
    * **La cuenta de la cola**: cuántas de las marcadas caben con la brigada de ahora.
@@ -1183,7 +1100,6 @@ export default function GamePage() {
         onRelocate={handleRelocate}
         aiming={aiming}
         onAim={(battery, cell) => aimBattery(battery, { x: cell.x, y: cell.y })}
-        floatingTexts={floatingTexts}
         origin={origin}
         // La ficha que se está plantando a clics, si hay alguna: el mapa marca la casilla bajo el
         // cursor en verde o en rojo, igual que mientras se arrastra. Ver `MapCanvas`.
@@ -1312,7 +1228,6 @@ export default function GamePage() {
             player={player}
             spotlight={spotlight}
             onSpotlight={setSpotlight}
-            harvested={harvested}
           />
           {showColumn && (
             <SituationColumn
@@ -1324,7 +1239,7 @@ export default function GamePage() {
               onShowSources={handleShowSources}
               busy={busy}
               onPlanetWork={(parametro) => runAction(
-                () => api.post('/marsform/planeta/obra/', { parametro }), origin)}
+                () => api.post('/marsform/planeta/obra/', { parametro }))}
               onGo={handleGoNow}
               config={config}
               onAssign={handleAssign}
@@ -1352,7 +1267,6 @@ export default function GamePage() {
             onCrew={handleCrew}
             onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
-            onCollect={withSelected(({ x, y }) => api.post('/marsform/parcels/collect/', { x, y }))}
             colony={parcels}
             soldierTypes={soldierTypes}
             onShowSoldier={handleShowSoldier}
@@ -1365,7 +1279,6 @@ export default function GamePage() {
             onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}
-            onClaim={() => runAction(() => api.post('/marsform/origin/claim/'), origin)}
             onShowBuildings={() => {
               setSection(SECTIONS.BUILD)
               setDockOpen(true)

@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from datetime import timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -287,15 +288,6 @@ class Player(models.Model):
             setattr(world, clase, getattr(world, clase) + amount)
         world.save(update_fields=list(amounts))
 
-    def claim_stipend(self):
-        """Move the origin's accrued stipend into the wallet, returning the amount."""
-        amount = self.stipend
-        if amount <= 0:
-            return Decimal('0.00')
-        self.earn(Resource.MONEY.value, amount)
-        self.stipend = Decimal('0.00')
-        return amount
-
     def posts(self, parcels=None):
         """Los talleres que la colonia ha levantado.
 
@@ -528,8 +520,6 @@ class Player(models.Model):
             with self.en(cuerpo):
                 suyas_de[cuerpo] = (
                     parcels if parcels is not None and cuerpo == mirado else self.active_parcels())
-        # La subvención es de la partida: basta un recolector en cualquier planeta.
-        nucleo_solo = any(support.harvests(suyas) for suyas in suyas_de.values())
         # Planeta a planeta: la adyacencia y las celdas verdes son de cada mapa.
         for indice, cuerpo in enumerate(cuerpos):
             with self.en(cuerpo):
@@ -547,10 +537,8 @@ class Player(models.Model):
             touched, silenced = economia.advance(
                 self, suyas, now,
                 stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
-                stipend_cap=settings.GAME_STIPEND_CAP,
                 verdes=verdes.get(cuerpo, frozenset()),
                 trabajado=trabajado,
-                nucleo_solo=nucleo_solo,
             )
             cambiadas.extend(touched)
             for parcel in silenced:
@@ -558,17 +546,12 @@ class Player(models.Model):
         return cambiadas
 
     def ingreso_monedas(self, now, parcels):
-        """Las monedas por segundo que entran solas en la cartera: los bancos con energía de los
-        planetas con recolector y, si hay alguno, la subvención. `parcels` son las terminadas del
-        planeta que se mira."""
+        """Las monedas por segundo que entran en la cartera: los bancos con energía de todos los
+        planetas y la subvención. `parcels` son las terminadas del planeta que se mira."""
         total = ZERO
-        alguno = False
         for cuerpo in self.cuerpos():
             with self.en(cuerpo):
                 suyas = parcels if cuerpo == self.mirando else self.active_parcels()
-                if not support.harvests(suyas):
-                    continue
-                alguno = True
                 verdes = self.verdes()
                 trabajado = {}
                 ciclo = Planeta.de(self).ciclo()
@@ -582,7 +565,7 @@ class Player(models.Model):
                     p.blueprint.rate_at(p.level) * terraformacion.rendimiento(p, verdes)
                     * trabajado.get((p.x, p.y), 1)
                     for p in suyas if p.blueprint.produces == Resource.MONEY), ZERO)
-        return total + settings.GAME_STIPEND_RATE if alguno else ZERO
+        return total + settings.GAME_STIPEND_RATE
 
 
 def _parametro():
@@ -1045,10 +1028,6 @@ class Parcel(models.Model):
             max(0.0, ((now or timezone.now()) - self.aimed_at).total_seconds()))) / Decimal('3600')
         return support.suppression(hours)
 
-    def silo_capacity(self, parcels=()):
-        """Lo que le cabe en el silo. Ver `economia.silo_capacity`."""
-        return economia.silo_capacity(self, parcels)
-
     def rush_price(self, now=None):
         """Lo que cuesta terminar la obra ahora. Ver `construccion.precio_de_acelerar`."""
         return construccion.precio_de_acelerar(self, now or timezone.now(), ajustes=settings)
@@ -1131,33 +1110,6 @@ class Parcel(models.Model):
         # defending, not a permanent hole in the map.
         self.defence = None
         self.defence_at = None
-
-    def capacity(self):
-        return self.blueprint.capacity_at(self.level) if self.blueprint_id else Decimal('0')
-
-    def produce(self, seconds):
-        """Add a step's worth of output, deliberately *not* capped yet.
-
-        Upkeep is served out of this same flow, so the silo's cap has to apply to what
-        survives the bill. Capping the inflow first would let an hour of production be
-        trimmed to the cap and then billed for more than the cap holds, which silently
-        forgives the difference.
-        """
-        self.stored += self.blueprint.rate_at(self.level) * seconds
-
-    def clamp_storage(self):
-        """Trim whatever overflowed the silo once the bill has been paid."""
-        self.stored = min(self.capacity(), self.stored).quantize(CENTS, rounding=ROUND_DOWN)
-
-    def collect(self, player):
-        """Move this parcel's storage into the player's wallet, returning the amount."""
-        amount = self.stored
-        if amount <= 0 or not self.blueprint.produces:
-            return Decimal('0')
-        player.earn(self.blueprint.produces, amount)
-        self.stored = Decimal('0')
-        return amount
-
 
 class SoldierRole(models.TextChoices):
     """Qué hace un autómata en el tablero.

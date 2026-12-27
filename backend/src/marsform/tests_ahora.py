@@ -8,7 +8,6 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.utils import timezone as reloj
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import support, terrain
@@ -198,16 +197,16 @@ class MotorTests(SimpleTestCase):
         una.parcelas.pop()
         self.assertIn('subir', opciones(una))
 
-    def test_conquistar_y_reconocer_van_delante_de_cobrar_y_de_la_obra(self):
+    def test_conquistar_y_reconocer_van_delante_de_la_obra(self):
         banco = CATALOGO['banco']
-        lleno = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
+        lleno = Parcela(0, 1, banco, level=1, pk=1)
         una = colonia(
             parcelas=[lleno, Parcela(1, 1, pk=2)], activas=[lleno],
             reconocidas={(0, 1), (1, 1)}, margen={'energy': Decimal('0.05')}, llenas=['Hielo'])
-        # Se puede construir y subir a la vez que cobrar, conquistar y reconocer.
+        # Se puede construir y subir a la vez que conquistar y reconocer.
         self.assertIsNotNone(ahora.subir(una))
         self.assertEqual(
-            list(opciones(una)), ['conquistar', 'reconocer', 'cobrar', 'construir', 'almacen'])
+            list(opciones(una)), ['conquistar', 'reconocer', 'construir', 'almacen'])
 
     def test_antes_un_plano_que_no_se_tiene_que_otro_mas_barato(self):
         calefactor = CATALOGO['calefactor']
@@ -270,46 +269,11 @@ class MotorTests(SimpleTestCase):
         # Y una partida sin niebla no tiene nada que reconocer.
         self.assertNotIn('reconocer', opciones(colonia()))
 
-    def test_cobrar_solo_con_un_banco_lleno_y_va_detras_de_conquistar(self):
+    def test_nunca_se_ofrece_cobrar(self):
         banco = CATALOGO['banco']
-        cabe = banco.capacity_at(1)
-        medio = Parcela(0, 1, banco, level=1, stored=cabe - 1, pk=1)
-        solar = Parcela(1, 1, pk=2)
-        self.assertNotIn('cobrar', opciones(colonia(parcelas=[medio, solar], activas=[medio])))
-
-        lleno = Parcela(0, 1, banco, level=1, stored=cabe, pk=1)
-        que = opciones(colonia(parcelas=[lleno, solar], activas=[lleno]))
-        self.assertEqual(list(que)[:2], ['conquistar', 'cobrar'])
-        self.assertEqual(que['cobrar'].cuantas, 1)
-        self.assertIsNone(que['cobrar'].x)
-
-    def test_con_recolector_no_hay_nada_que_cobrar(self):
-        banco = CATALOGO['banco']
-        lleno = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
-        recolector = Parcela(1, 1, CATALOGO['recolector'], level=1, pk=2)
-        activas = [lleno, recolector]
-        self.assertNotIn('cobrar', opciones(colonia(parcelas=activas, activas=activas)))
-
-    def test_la_subvencion_llena_cuenta_como_un_silo(self):
-        self.assertNotIn('cobrar', opciones(colonia(subvencion_llena=False)))
-        que = opciones(colonia(subvencion_llena=True))
-        self.assertEqual(list(que)[:2], ['conquistar', 'cobrar'])
-        self.assertEqual(que['cobrar'].cuantas, 1)
-        self.assertIsNone(que['cobrar'].x)
-        # Con un banco lleno además, son dos.
-        banco = CATALOGO['banco']
-        lleno = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
-        que = opciones(colonia(parcelas=[lleno], activas=[lleno], subvencion_llena=True))
-        self.assertEqual(que['cobrar'].cuantas, 2)
-
-    def test_con_almacen_pegado_la_capacidad_base_no_llena_el_banco(self):
-        banco, nave = CATALOGO['banco'], CATALOGO['almacen']
-        puesto = Parcela(0, 1, banco, level=1, stored=banco.capacity_at(1), pk=1)
-        al_lado = Parcela(1, 1, nave, level=1, pk=2)
-        parcelas = [puesto, al_lado]
-        self.assertNotIn('cobrar', opciones(colonia(parcelas=parcelas, activas=parcelas)))
-        puesto.stored = banco.capacity_at(1) * support.STORE_FACTOR
-        self.assertIn('cobrar', opciones(colonia(parcelas=parcelas, activas=parcelas)))
+        lleno = Parcela(0, 1, banco, level=1, stored=Decimal('100000'), pk=1)
+        que = opciones(colonia(parcelas=[lleno, Parcela(1, 1, pk=2)], activas=[lleno]))
+        self.assertNotIn('cobrar', que)
 
     def test_almacen_lleno(self):
         acopio = CATALOGO['acopio']
@@ -364,35 +328,6 @@ class ApiTests(TestCase):
         # Con la máquina ya en casa, la celda no la trae.
         Player.objects.filter(user=user).update(unlocked=['cryo'])
         self.assertIsNone(enterrado())
-
-    def test_la_subvencion_en_su_tope_se_cobra_sin_banco_ni_recolector(self):
-        user = User.objects.create_user(username='subvencion', password='subvencion123')
-        self.client.defaults['HTTP_AUTHORIZATION'] = (
-            f'Bearer {RefreshToken.for_user(user).access_token}')
-        self.client.get('/api/marsform/player/')
-        player = Player.objects.filter(user=user)
-        tope = settings.GAME_STIPEND_CAP
-
-        def poner(subvencion):
-            # Con el reloj al día, para que la subvención no crezca entre medias.
-            player.update(stipend=subvencion, last_tick_at=reloj.now())
-
-        def tipos():
-            que = self.client.get('/api/marsform/player/').json()['ahora']
-            return [una['tipo'] for una in que['opciones']]
-
-        poner(tope - 1)
-        self.assertNotIn('cobrar', tipos())
-        respuesta = self.client.post('/api/marsform/parcels/collect-all/')
-        self.assertEqual(respuesta.status_code, 400, respuesta.content)
-
-        poner(tope)
-        self.assertIn('cobrar', tipos())
-        monedas = player.get().money
-        respuesta = self.client.post('/api/marsform/parcels/collect-all/')
-        self.assertEqual(respuesta.status_code, 200, respuesta.content)
-        self.assertEqual(player.get().stipend, 0)
-        self.assertEqual(player.get().money, monedas + tope)
 
     def test_el_extractor_se_senala_y_al_terminar_marte_se_mueve(self):
         user = User.objects.create_user(username='arranque', password='arranque123')

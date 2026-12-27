@@ -7,7 +7,7 @@ No hay reglas propias: cada opción se pregunta a la misma función que valida l
 ### Qué tienen que tener los objetos
 
 * **La colonia:** ver `Colonia`.
-* **La parcela:** lo que piden `construccion.py` y `talleres.py`, y además `stored`.
+* **La parcela:** lo que piden `construccion.py` y `talleres.py`.
 * **El plano:** lo que pide `construccion.py`, y además `footprint` y `sube_techo`.
 * **La máquina:** lo que pide `apertura.py`.
 """
@@ -19,7 +19,6 @@ from typing import NamedTuple
 from .. import support, terrain
 from . import apertura, construccion, economia, niebla, planeta, talleres
 
-COBRAR = 'cobrar'
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
 CONQUISTAR = 'conquistar'
@@ -65,8 +64,6 @@ class Colonia:
     explorando: set = field(default_factory=set)
     # Los nombres de las reservas que están en el techo.
     llenas: list = field(default_factory=list)
-    # Si la subvención del Núcleo está en su tope y ya no crece.
-    subvencion_llena: bool = False
 
     def celdas(self):
         return {(p.x, p.y) for p in self.parcelas}
@@ -76,14 +73,12 @@ class Opcion(NamedTuple):
     """Algo que se puede hacer, y dónde."""
 
     tipo: str
-    # La celda a la que ir. `None` al cobrar, que no lleva a ninguna, y en los almacenes llenos, que
-    # llevan al catálogo.
+    # La celda a la que ir. `None` en los almacenes llenos, que llevan al catálogo.
     x: int = None
     y: int = None
     # La `key` del plano del que se habla.
     plano: str = None
-    # Cuántas hay de esta clase: silos llenos, planos que construir, edificios que subir, celdas o
-    # almacenes.
+    # Cuántas hay de esta clase: planos que construir, edificios que subir, celdas o almacenes.
     cuantas: int = 1
     # Los nombres de las reservas llenas.
     reservas: tuple = ()
@@ -103,17 +98,6 @@ def _sobra(colonia, plano):
     if plano.produces not in economia.FLOWS:
         return False
     return colonia.margen.get(plano.produces, 0) >= SOBRA_DESDE * plano.rate_at(1)
-
-
-def cobrar(colonia):
-    """Los silos llenos (bancos y subvención del Núcleo), o `None`. No señala celda: se cobran todos
-    a la vez. Con un recolector en pie no hay nada que cobrar.
-    """
-    if support.harvests(colonia.activas):
-        return None
-    llenos = sum(economia.banco_lleno(p, colonia.activas) for p in colonia.activas)
-    llenos += colonia.subvencion_llena
-    return Opcion(COBRAR, cuantas=llenos) if llenos else None
 
 
 def _faltan_para_el_hito(colonia):
@@ -194,10 +178,8 @@ def subir(colonia):
         if construccion.puede_subir(
                 parcela, activas=colonia.activas, obras=colonia.obras, colonos=colonia.colonos):
             continue
-        # La orden de subir recoge antes lo que el edificio tenga guardado, y con eso se paga.
-        guardado = parcela.stored if parcela.blueprint.produces == economia.MONEY else 0
         precio = construccion.precio_de_subir(
-            parcela, monedas=colonia.monedas + guardado, margen=colonia.margen,
+            parcela, monedas=colonia.monedas, margen=colonia.margen,
             existencias=colonia.existencias)
         if isinstance(precio, construccion.Rechazo):
             continue
@@ -303,7 +285,7 @@ def _una_obra(colonia, planos, levantar, ascenso):
 def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now, ajustes):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
 
-    El orden es el de la pantalla, que solo enseña las primeras: conquistar, reconocer, cobrar, una
+    El orden es el de la pantalla, que solo enseña las primeras: conquistar, reconocer, una
     obra (construir o subir, nunca las dos) y el almacén.
 
     `planos` es el catálogo; `sabe(plano)`, si la colonia sabe construirlo; y las tres funciones de
@@ -314,7 +296,6 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now
             colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, defensa_en=defensa_en, now=now,
             ajustes=ajustes),
         reconocer(colonia, now=now, ajustes=ajustes),
-        cobrar(colonia),
         _una_obra(
             colonia, planos,
             construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),

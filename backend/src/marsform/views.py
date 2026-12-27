@@ -25,7 +25,7 @@ from .models import (
     BuildingBlueprint, BuildingKind, Cuenta, Expedicion, Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource,
     Soldier, SoldierType, Visita,
 )
-from .motor import (apertura, construccion, economia, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
+from .motor import (apertura, construccion, expedicion, niebla, obra, obras_de_planeta, parte, planeta, poblacion,
     reparto, reservas, talleres, toma, terraformacion)
 from . import brigade
 from .serializers import (
@@ -49,8 +49,6 @@ BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue toman
 # causa y el remedio, porque las dos están en el mapa.
 NOT_LEARNED = ('Todavía no sabes construir esto: hace falta la máquina que lo consume, y está '
                'enterrada ahí fuera.')
-NO_HARVESTER = ('Cobrar es ir al banco: todos a la vez, solo con algún silo lleno. Hay un recolector '
-                'enterrado ahí fuera que cobra solo.')
 NO_WORK = 'Aquí no hay ninguna obra'
 # Lo que contesta una ruta de depuración cuando el servidor no las concede. Ver `_instant`.
 NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
@@ -1001,7 +999,6 @@ def get_config(request):
         },
         'market': {
             'stipend_rate': str(settings.GAME_STIPEND_RATE),
-            'stipend_cap': str(settings.GAME_STIPEND_CAP),
         },
     })
 
@@ -2526,9 +2523,6 @@ def upgrade_parcel(request):
     if rejected:
         return _construction_refused(rejected)
 
-    # Harvest first: what the building already made can help pay for its own upgrade.
-    collected = parcel.collect(player)
-
     price = construccion.precio_de_subir(
         parcel, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves())
     if isinstance(price, construccion.Rechazo):
@@ -2550,8 +2544,6 @@ def upgrade_parcel(request):
     return Response({
         'player': serialize_player(player),
         'parcel': parcel_data,
-        'collected': str(collected),
-        'collected_resource': parcel.blueprint.produces,
     })
 
 
@@ -2582,113 +2574,12 @@ def buy_planet_work(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
-def collect_parcel(request):
-    x, y = _coords(request)
-
-    player = _player_for_update(request.user)
-    _tick(player)
-    try:
-        parcel = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    if parcel.level < 1 or parcel.blueprint_id is None:
-        return Response({'error': 'Esta parcela no tiene construcción'}, status=400)
-
-    collected = parcel.collect(player)
-    parcel.save(update_fields=['stored'])
-    player.save()
-
-    return Response({
-        'player': serialize_player(player),
-        'parcel': serialize_parcel(parcel, player, colony=player.active_parcels()),
-        'collected': str(collected),
-        'collected_resource': parcel.blueprint.produces,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def collect_all(request):
-    """Recolectar todos los bancos de una vez, más la subvención. **Con algún silo lleno**, sea un banco o la subvención en su tope (el botón «Cobrar» de «Ahora», ver
-    `motor.ahora`).
-
-    Solo los bancos tienen algo que recolectar: es lo único que se acumula. Los demás edificios
-    producen un caudal que se consume en el momento, así que no hay nada dentro que sacar.
-
-    Con un recolector en pie no hace falta: todo pasa solo a la cartera al ponerse al día (ver
-    `motor.economia.advance`), y esta orden se acepta sin más.
-    """
-    player = _player_for_update(request.user)
-    _, parcels, _ = _tick(player)
-
-    if not (support.harvests(parcels)
-            or player.stipend >= settings.GAME_STIPEND_CAP
-            or any(economia.banco_lleno(parcel, parcels) for parcel in parcels)):
-        return Response({'error': NO_HARVESTER}, status=400)
-
-    collected = []
-    for parcel in parcels:
-        amount = parcel.collect(player)
-        if amount > 0:
-            parcel.save(update_fields=['stored'])
-            collected.append({
-                'x': parcel.x,
-                'y': parcel.y,
-                'amount': str(amount),
-                'resource': parcel.blueprint.produces,
-            })
-
-    stipend = player.claim_stipend()
-    if stipend > 0:
-        origin_x, origin_y = settings.GAME_ORIGIN
-        collected.append({
-            'x': origin_x,
-            'y': origin_y,
-            'amount': str(stipend),
-            'resource': Resource.MONEY.value,
-        })
-    player.save()
-
-    verdes = player.verdes()
-    return Response({
-        'player': serialize_player(player, parcels),
-        'parcels': [
-            serialize_parcel(p, player, colony=parcels, verdes=verdes) for p in parcels],
-        'collected': collected,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def claim_stipend(request):
-    """Collect the origin's stipend - the colony's guaranteed minimum income."""
-    player = _player_for_update(request.user)
-    _tick(player)
-
-    claimed = player.claim_stipend()
-    if claimed <= 0:
-        return Response({'error': 'No hay subvención acumulada todavía'}, status=400)
-    player.save()
-
-    return Response({
-        'player': serialize_player(player),
-        'collected': str(claimed),
-        'collected_resource': Resource.MONEY.value,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
 def skip_clock(request):
     """Que pase un minuto **ahora**. Herramienta de depuración.
 
     ### Cómo se hace pasar el tiempo en un juego que no tiene bucle
 
-    Aquí no hay proceso de fondo: todo lo que avanza —la subvención, los silos de los bancos, las
+    Aquí no hay proceso de fondo: todo lo que avanza —la subvención, las monedas de los bancos, las
     obras, las brigadas, la defensa que se cura— se calcula al leer, comparando el reloj de ahora
     con una marca guardada. Ver `Player.advance` y `Operation.advance`.
 
@@ -2723,7 +2614,7 @@ def skip_clock(request):
 
     player = _player_for_update(request.user)
 
-    # El reloj de la colonia: la subvención y los silos.
+    # El reloj de la colonia: la subvención y los bancos.
     player.last_tick_at = player.last_tick_at - jump
     if player.proxima_nave is not None:
         player.proxima_nave = player.proxima_nave - jump
@@ -2853,11 +2744,7 @@ def skip_tutorial(request):
         parcel.ready_at = None
         parcel.save()
 
-    # El banco cobrado y el taller subido, que son los dos últimos pasos del tour.
-    for parcel in player.terreno().filter(level__gte=1):
-        if parcel.blueprint and parcel.blueprint.produces == Resource.MONEY:
-            parcel.collect(player)
-            parcel.save(update_fields=['stored'])
+    # El taller subido, que es el último paso del tour.
 
     post = player.terreno().filter(
         blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('level').first()

@@ -258,24 +258,6 @@ export function dropIndicator(ctx, cells, tile, valid) {
   cellGlow(ctx, cells, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.22 })
 }
 
-/** Texto flotante: ganancias, avisos. El único efecto que el mapa ya tenía. */
-export function floatingText(ctx, text, cx, cy, colour, age, life) {
-  const t = Math.min(1, age / life)
-  // easeOutCubic a la subida y desvanecido al final, en vez de lineal en las dos cosas.
-  const rise = (1 - (1 - t) ** 3) * 34
-  ctx.save()
-  ctx.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4
-  ctx.font = '700 15px ui-monospace, Menlo, monospace'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.lineWidth = 3.5
-  ctx.strokeStyle = 'rgba(28,20,16,.85)'
-  ctx.strokeText(text, cx, cy - rise)
-  ctx.fillStyle = colour
-  ctx.fillText(text, cx, cy - rise)
-  ctx.restore()
-}
-
 /**
  * La línea de puntería de una batería, del cañón a la celda que está machacando.
  *

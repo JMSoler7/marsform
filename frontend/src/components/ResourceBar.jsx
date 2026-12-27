@@ -11,8 +11,7 @@ import ResourceIcon from './ResourceIcon'
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
  * Lo que sobra de cada caudal, las cuadrillas libres y las monedas. Nada más:
- * cobrar no se hace desde aquí (al cobrarlo todo, aquí sale el total). Las reservas y el planeta van aparte,
- * en `SituationColumn`.
+ * las reservas y el planeta van aparte, en `SituationColumn`.
  *
  * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
@@ -41,7 +40,7 @@ import ResourceIcon from './ResourceIcon'
  * `player` llega por props y no por contexto, para que el arnés de `mapcheck` pueda montar el
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
-export default function ResourceBar({ player, spotlight = null, onSpotlight, harvested = null }) {
+export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`.
   const [picked, setPicked] = useState(null)
   const open = spotlight ?? picked
@@ -196,27 +195,11 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, har
         >
           <ResourceIcon resource="money" size={17} framed />
           <Figure value={money} />
-          {/* Lo que se acaba de cobrar de toda la colonia. La `key` repite la animación. */}
-          {harvested && (
-            <span key={harvested.id} className="res-gain" role="status">
-              +{formatAmount(harvested.amount)}
-            </span>
-          )}
         </button>
 
         {/* En la fila y no flotando: así no queda encima de nada. */}
         <ReloadButton />
 
-        {/*
-          Aquí estaban el contador de cosecha y el botón de «Recolectar todo». Se han ido, y no por
-          simplificar: **cobrar es ir al banco**.
-          
-          Con un botón global, dónde estuvieran los bancos daba exactamente igual — la distribución
-          de la colonia no tenía ni una consecuencia. Ahora cada banco lleva su contador encima y se
-          cobra pulsándolo, así que un banco en la esquina del mapa es un viaje de cámara cada vez
-          que se llena, y tenerlos juntos y cerca del Núcleo pasa a valer algo. Es la primera
-          decisión de urbanismo que el juego tiene.
-        */}
       </div>
 
       {details[open] && <p className="plate hud-tip" role="status">{details[open]}</p>}

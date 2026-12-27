@@ -32,7 +32,7 @@ from . import operations as ops
 from . import terrain
 from .bootstrap import bootstrap_colony
 from .models import (
-    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player, Resource,
+    BuildingBlueprint, BuildingKind, Operation, OperationUnit, Parcel, Player,
 )
 from .views import _take_cell
 
@@ -198,7 +198,7 @@ class FirstHourTests(TestCase):
         for tick in range(0, MINUTES * 60 + 1, STEP):
             clock = now + timedelta(seconds=tick)
 
-            # 1. El reloj de la colonia: silos, subvención y obras que vencen.
+            # 1. El reloj de la colonia: bancos, subvención y obras que vencen.
             player.advance(clock)
             player.save()
             for parcel in player.parcels.filter(ready_at__isnull=False):
@@ -206,15 +206,7 @@ class FirstHourTests(TestCase):
                     parcel.finish_work()
                     parcel.save()
 
-            # 2. Cobrar todo lo que haya (un jugador atento).
-            for parcel in player.parcels.filter(level__gte=1):
-                if parcel.blueprint and parcel.blueprint.produces == Resource.MONEY.value:
-                    parcel.collect(player)
-                    parcel.save()
-            player.claim_stipend()
-            player.save()
-
-            # 3. Las obras de conquista.
+            # 2. Las obras de conquista.
             fronts = Operation.objects.filter(player=player, outcome=Operation.ACTIVE)
             for operation in list(fronts):
                 # La misma secuencia que `views._advance_operations`, que es quien la cierra: el

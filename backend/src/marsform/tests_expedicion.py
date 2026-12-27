@@ -1,8 +1,9 @@
 """La primera expedición: sale del Puerto, se paga en Marte y al llegar crea Ceniza."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -27,6 +28,8 @@ class CargaTests(SimpleTestCase):
                 self.assertLessEqual(expedicion.CARGA[clase], techo)
 
 
+# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
+@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class MandarLaExpedicionTests(TestCase):
 
     MONEDAS = 50000

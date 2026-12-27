@@ -161,6 +161,8 @@ class PromotionTests(TestCase):
         self.assertEqual(self.soldier.level, 5)
 
 
+# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
+@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class ColonyTests(TestCase):
     """La fontanería común: una colonia recién aterrizada y un cliente autenticado."""
 
@@ -1205,12 +1207,8 @@ class CapacityTests(ColonyTests):
         post.refresh_from_db()
         self.assertEqual(post.level, 2)
 
-    def test_only_money_is_stored(self):
-        """Y lo que se recolecta son monedas.
-
-        Los demás edificios producen un caudal que se consume en el momento, así que no tienen
-        nada dentro que sacar: su silo se queda a cero por mucho que pase el tiempo.
-        """
+    def test_only_money_is_earned(self):
+        """Los demás edificios producen un caudal que se consume en el momento: no guardan nada."""
         self.player.money = Decimal('50000')
         self.player.save()
         for key in ('solar', 'pozo', 'huerto', 'banco'):
@@ -1220,12 +1218,10 @@ class CapacityTests(ColonyTests):
         player = Player.objects.get(pk=self.player.pk)
         player.last_tick_at = timezone.now() - timedelta(hours=2)
         player.save(update_fields=['last_tick_at'])
-        self.post('parcels/collect-all/')
+        self.get('player/')
 
         for parcel in self.player.active_parcels():
             with self.subTest(parcel.blueprint.key):
-                if parcel.blueprint.produces == Resource.MONEY.value:
-                    continue
                 self.assertEqual(parcel.stored, Decimal('0'))
 
 
@@ -2015,6 +2011,22 @@ class OperationTests(ColonyTests):
             f'el ascenso cuesta {upgrade} y el tour llega con {self.player.money}: no hay margen '
             f'para nada que el jugador compre por su cuenta')
 
+    def test_el_tour_se_termina_sin_el_paso_de_cobrar(self):
+        """Lo que haya hecho el banco ya está en la cartera al subir el taller (#457)."""
+        post = self.play_the_tour()
+        bank = self.player.parcels.get(blueprint__key='banco')
+        self.player.refresh_from_db()
+        before = self.player.money
+        upgrade = post.blueprint.cost_at(post.level)[Resource.MONEY.value]
+        self.wait(3600)
+
+        self.assertNotIn('error', self.post('parcels/upgrade/', x=post.x, y=post.y))
+
+        self.player.refresh_from_db()
+        bank.refresh_from_db()
+        self.assertEqual(bank.stored, Decimal('0'))
+        self.assertGreater(self.player.money, before - upgrade + bank.blueprint.rate_at(1) * 3500)
+
     def test_the_last_step_of_the_tour_is_not_nine_minutes_of_barra(self):
         """Y el ascenso del último paso **no se espera**.
 
@@ -2159,7 +2171,7 @@ class OperationTests(ColonyTests):
 
         Es una herramienta para poder mirar el paso once veinte veces seguidas, y sirve para eso
         solo si lo que deja es lo que el jugador se habría encontrado: la cadena en pie sobre celdas
-        conquistadas de verdad, el banco cobrado, el taller en serie 2 y ningún frente abierto.
+        conquistadas de verdad, el taller en serie 2 y ningún frente abierto.
         """
         before = self.player.parcels.count()
         answer = self.post('player/skip-tutorial/')
@@ -2195,11 +2207,11 @@ class OperationTests(ColonyTests):
 
     # ── el salto de reloj ────────────────────────────────────────────────────
 
-    @override_settings(GAME_DEBUG_TOOLS=True)
+    @override_settings(GAME_DEBUG_TOOLS=True, GAME_STIPEND_RATE=Decimal('0.1'))
     def test_the_clock_can_be_pushed_a_minute_and_everything_moves(self):
         """Adelantar el reloj tiene que mover **todo** el minuto, no unas cuantas cosas.
 
-        Aquí no hay proceso de fondo: la subvención, los silos, las obras y las brigadas se calculan
+        Aquí no hay proceso de fondo: la subvención, los bancos, las obras y las brigadas se calculan
         al leer, comparando el reloj con una marca guardada. Así que el atajo mueve las marcas y deja
         que el juego cuente — la misma técnica que `rewind` en estas pruebas.
 
@@ -2213,7 +2225,7 @@ class OperationTests(ColonyTests):
         self.post('operations/assign/', x=x, y=y, soldier=soldier.pk)
         operation = Operation.objects.get(player=self.player, outcome=Operation.ACTIVE)
         before = operation.progress
-        stipend = self.player.stipend
+        monedas = self.player.money
 
         answer = self.post('player/skip-clock/')
         self.assertNotIn('error', answer)
@@ -2222,7 +2234,7 @@ class OperationTests(ColonyTests):
         operation.refresh_from_db()
         self.player.refresh_from_db()
         self.assertGreater(operation.progress, before, 'la obra no ha avanzado')
-        self.assertGreater(self.player.stipend, stipend, 'la subvención no ha corrido')
+        self.assertGreater(self.player.money, monedas, 'la subvención no ha corrido')
 
     @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_clock_jump_finishes_a_building(self):
@@ -2564,7 +2576,7 @@ class ExperienceTests(ColonyTests):
         self.player.save()
         # Por `player/`, que es de donde el cliente lee esto de verdad. Antes se pedía por
         # `collect-all/` — servía cualquier respuesta que llevara al jugador dentro — y se rompió el
-        # día que cobrar de golpe pasó a necesitar un recolector. Una prueba que usa un extremo del
+        # día que cambió la regla de cobrar. Una prueba que usa un extremo del
         # que no habla se rompe por cosas que no está probando.
         player = self.get('player/')
 
@@ -2847,20 +2859,6 @@ class SupportTests(ColonyTests):
         return parcel
 
     # ── los tres de logística ────────────────────────────────────────────
-
-    def test_a_store_doubles_the_silo_of_the_bank_it_touches(self):
-        """Y solo del que toca: la adyacencia *es* la decisión."""
-        bank = self.put('banco')
-        alone = bank.silo_capacity(self.player.active_parcels())
-
-        self.put('almacen', at=Parcel.objects.create(x=bank.x + 1, y=bank.y, owner=self.player))
-        near = bank.silo_capacity(self.player.active_parcels())
-        self.assertEqual(near, alone * support.STORE_FACTOR)
-
-        far = self.put('banco', at=Parcel.objects.create(
-            x=bank.x + 9, y=bank.y + 9, owner=self.player))
-        self.assertEqual(far.silo_capacity(self.player.active_parcels()), alone,
-                         'el almacén no llega a la otra punta de la colonia')
 
     def test_a_purifier_lowers_what_its_neighbours_drink(self):
         post = self.player.parcels.get(blueprint__key='raso')
@@ -4941,15 +4939,11 @@ class BuriedBuildingTests(ColonyTests):
         self.assertIn('cryo', self.player.unlocked)
 
 
-class HarvesterTests(ColonyTests):
-    """El recolector: la comodidad que se gana.
+@override_settings(GAME_STIPEND_RATE=Decimal('0.1'))
+class CobroSoloTests(ColonyTests):
+    """Las monedas de los bancos y la subvención van solas a la cartera, sin tope (#451, #457)."""
 
-    Cobrar es ir al banco, y eso no cambia — lo que cambia es que hay una celda ahí fuera que compra
-    la excepción. Así que lo que se prueba es la puerta: sin recolector no se cobra de golpe, salvo
-    que algún banco esté lleno.
-    """
-
-    def bank_with_coins(self, stored='300'):
+    def bank_with_coins(self, stored='0'):
         parcel = self.grant_parcel()
         parcel.blueprint = BuildingBlueprint.objects.get(key='banco')
         parcel.level = 1
@@ -4957,43 +4951,14 @@ class HarvesterTests(ColonyTests):
         parcel.save()
         return parcel
 
-    def test_without_a_harvester_there_is_no_collecting_it_all(self):
-        self.bank_with_coins()
-
-        answer = self.post('parcels/collect-all/')
-
-        self.assertIn('error', answer)
-        self.assertIn('recolector', answer['error'])
-
-    def test_sin_recolector_un_banco_lleno_deja_cobrarlos_todos(self):
-        lleno = self.bank_with_coins()
-        lleno.stored = lleno.silo_capacity(self.player.active_parcels())
-        lleno.save()
-        otro = self.bank_with_coins('120')
-        before = self.player.money
-
-        answer = self.post('parcels/collect-all/')
-
-        self.assertNotIn('error', answer)
-        lleno_antes = lleno.stored
-        lleno.refresh_from_db()
-        otro.refresh_from_db()
-        self.assertEqual(lleno.stored, Decimal('0'))
-        self.assertEqual(otro.stored, Decimal('0'))
-        self.player.refresh_from_db()
-        self.assertGreaterEqual(self.player.money, before + lleno_antes + Decimal('120'))
-
-    def test_con_recolector_lo_de_una_ausencia_larga_entra_entero_en_la_cartera(self):
+    def test_tras_ocho_horas_fuera_todo_lo_producido_esta_en_la_cartera(self):
+        # Con 300 en el banco y 150 de subvención guardados de cuando se cobraba a mano.
         bank = self.bank_with_coins('300')
-        self.grant_building('recolector')
-        semana = 7 * 86400
-        # Más de lo que caben el silo y la subvención.
-        produced = bank.blueprint.rate_at(1) * semana
-        stipend = settings.GAME_STIPEND_RATE * semana
-        self.assertGreater(produced, bank.silo_capacity(self.player.active_parcels()))
-        self.assertGreater(stipend, settings.GAME_STIPEND_CAP)
+        Player.objects.filter(pk=self.player.pk).update(stipend=Decimal('150'))
+        self.player.refresh_from_db()
         before = self.player.money
-        self.wait(semana)
+        ausencia = 8 * 3600
+        self.wait(ausencia)
 
         answer = self.client.get('/api/marsform/player/').json()
 
@@ -5001,47 +4966,28 @@ class HarvesterTests(ColonyTests):
         bank.refresh_from_db()
         self.assertEqual(bank.stored, Decimal('0'))
         self.assertEqual(self.player.stipend, Decimal('0'))
+        ritmo = bank.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE
         # Con margen para lo que tarda la propia prueba.
         self.assertAlmostEqual(
-            float(self.player.money - before), float(300 + produced + stipend), delta=5)
-        self.assertTrue(answer['subvencion_sola'])
-        self.assertAlmostEqual(
-            float(answer['ingreso_monedas']),
-            float(bank.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE), places=4)
+            float(self.player.money - before), float(450 + ritmo * ausencia), delta=5)
+        self.assertAlmostEqual(float(answer['ingreso_monedas']), float(ritmo), places=4)
 
-    def test_sin_recolector_el_silo_y_la_subvencion_se_quedan_en_su_tope(self):
-        bank = self.bank_with_coins('0')
-        before = self.player.money
-        self.wait(7 * 86400)
-
-        answer = self.client.get('/api/marsform/player/').json()
-
-        self.player.refresh_from_db()
-        bank.refresh_from_db()
-        self.assertEqual(bank.stored, bank.silo_capacity(self.player.active_parcels()))
-        self.assertEqual(self.player.stipend, settings.GAME_STIPEND_CAP)
-        self.assertEqual(self.player.money, before)
-        self.assertFalse(answer['subvencion_sola'])
-        self.assertEqual(Decimal(answer['ingreso_monedas']), 0)
-
-    def test_con_recolector_un_banco_sin_energia_no_produce(self):
+    def test_un_banco_sin_energia_no_produce(self):
         bank = self.bank_with_coins('300')
-        harvester = self.grant_building('recolector')
         self.player.refresh_from_db()
         before = self.player.money
         ahora = self.player.last_tick_at + timedelta(hours=1)
 
         economia.advance(
-            self.player, [bank, harvester], ahora, stipend_rate=Decimal('0'),
-            stipend_cap=settings.GAME_STIPEND_CAP, trabajado={(bank.x, bank.y): Decimal('0')})
+            self.player, [bank], ahora, stipend_rate=Decimal('0'),
+            trabajado={(bank.x, bank.y): Decimal('0')})
 
         # Solo pasa lo que ya tenía guardado.
         self.assertEqual(self.player.money, before + Decimal('300'))
         self.assertEqual(bank.stored, Decimal('0'))
 
     def test_el_cobro_solo_no_abre_el_parte(self):
-        self.bank_with_coins('0')
-        self.grant_building('recolector')
+        self.bank_with_coins()
         self.client.get('/api/marsform/parte/')
         Visita.objects.filter(partida=self.player).update(
             tomada_en=timezone.now() - timedelta(days=1))
@@ -5051,15 +4997,14 @@ class HarvesterTests(ColonyTests):
 
         self.assertIsNone(answer['parte'])
 
-    def test_a_bank_can_still_be_collected_one_by_one(self):
-        """La regla de siempre sigue siendo la regla: el recolector es la excepción, no el camino."""
-        bank = self.bank_with_coins('200')
-
-        answer = self.post('parcels/collect/', x=bank.x, y=bank.y)
-
-        self.assertNotIn('error', answer)
-        bank.refresh_from_db()
-        self.assertEqual(bank.stored, Decimal('0'))
+    def test_ningun_hallazgo_nuevo_da_un_recolector(self):
+        self.assertIn(support.HARVESTER, support.RETIRED)
+        self.assertNotIn(support.HARVESTER, {band[2] for band in settings.GAME_CACHE_BANDS})
+        for seed in range(1, 51):
+            with self.subTest(seed=seed):
+                self.assertNotIn(support.HARVESTER, terrain.cache_map(seed).values())
+        # Y al no estar enterrado, tampoco sale en el catálogo de construir.
+        self.assertNotIn(support.HARVESTER, {b['key'] for b in self.get('blueprints/')})
 
 
 class GuardedCellTests(ColonyTests):

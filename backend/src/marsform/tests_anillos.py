@@ -69,18 +69,9 @@ class SegundoAnilloTests(TestCase):
     def pasar_a_lo_proximo(self):
         self.ahora += timedelta(seconds=self.que()['proximo']['segundos'] + 1)
 
-    def cobrar(self):
-        """Los silos, banco a banco (`collect-all` pide un recolector), y la subvención."""
-        self.que()   # Pone la partida al día.
-        for x, y in sorted(self.player.parcels.filter(
-                level__gte=1, blueprint__produces='money').values_list('x', 'y')):
-            self.orden('parcels/collect/', x=x, y=y)
-        # Sin nada acumulado la rechaza.
-        self.client.post(f'{API}origin/claim/')
-
     def cerrar_el_primer_anillo(self):
         for _ in range(100):
-            self.cobrar()
+            self.que()   # Pone la partida al día.
             if ANILLO_1 <= self.mias():
                 return
             for x, y in sorted(ANILLO_1 - self.mias()):
@@ -136,8 +127,8 @@ class SegundoAnilloTests(TestCase):
         sesiones = sin_decision = 0
 
         for _ in range(100):
-            # La sesión: cobrar, mirar si hay algo que decidir y hacerlo todo.
-            self.cobrar()
+            # La sesión: mirar si hay algo que decidir y hacerlo todo.
+            self.que()   # Pone la partida al día.
             sesiones += 1
             if not any(una['tipo'] in TODO for una in self.que()['opciones']):
                 sin_decision += 1

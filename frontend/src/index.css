@@ -365,34 +365,6 @@ button:disabled {
     inset 0 0 8px -2px var(--res);
 }
 
-/* El «+total» de cobrar, colgado del pozo de monedas. Sale de la fila sin ocupar sitio y baja un
-   poco: hacia arriba taparía el pozo. Sin `forwards`: con la animación anulada se tiene que ver. */
-.res-money { position: relative; }
-
-.res-gain {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-  pointer-events: none;
-  white-space: nowrap;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--res);
-  text-shadow: 0 0 3px #18120e, 0 0 3px #18120e, 0 1px 2px #18120e;
-  animation: res-gain 1.3s ease-out;
-}
-
-@keyframes res-gain {
-  from { opacity: 0; transform: translate(-50%, -4px); }
-  15% { opacity: 1; }
-  75% { opacity: 1; }
-  to { opacity: 0; transform: translate(-50%, 6px); }
-}
-
 .hud-tip {
   margin: 0;
   padding: 5px 10px;

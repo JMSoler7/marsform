@@ -75,13 +75,11 @@ lo que haya en pie y el jugador sigue haciendo lo que pueda.
 
 ### El jugador por sesiones
 
-Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: cobra los silos
-y la subvención, compra, abre obras y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
-—terminan las construcciones, avanzan las conquistas y el botín entra solo, como en el juego—, pero
-no se decide ni se cobra nada: los silos y la subvención se llenan hasta su tope y **lo que ya no
-cabe se cuenta como perdido**. Cada banco produce desde que termina su obra (con el margen de un
+Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: compra, abre obras y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
+—terminan las construcciones, avanzan las conquistas y el botín, los bancos y la subvención entran
+solos, como en el juego—, pero no se decide nada. Cada banco produce desde que termina su obra (con el margen de un
 paso del reloj). En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
-había nada que decidir al llegar, ya cobrado. También en cuántas se llega con alguna reserva en el
+había nada que decidir al llegar. También en cuántas se llega con alguna reserva en el
 techo, mirado antes de comprar, y cuándo se llena un almacén por primera vez (con el margen de un
 paso del reloj).
 
@@ -113,9 +111,7 @@ tiene tramo.
 * **Reforzar una obra abierta** (`operations/assign/` y `operations/crew/`): las plazas libres no se
   mandan a un frente que ya está en marcha.
 
-Cobrar los silos y la subvención (`Parcel.collect`, `Player.claim_stipend`) es aquí pasar el saldo a
-la cartera. El jugador conectado cobra a cada paso del reloj. Con un recolector en pie, el ausente
-también: lo hace `economia.advance`, sin tope.
+Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`).
 """
 
 from collections import Counter
@@ -137,7 +133,7 @@ ZERO = Decimal('0')
 #: La hora a la que empieza toda partida. Fija, para que el resultado no dependa del reloj real.
 INICIO = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
-#: El paso más largo del reloj, en segundos: el jugador pasa a cobrar antes de que se llene un silo.
+#: El paso más largo del reloj, en segundos.
 PASO_MAXIMO = 600
 
 #: El plano que se levanta cuando no hay ningún taller que subir ya mismo.
@@ -285,13 +281,10 @@ class Resultado:
     sin_decisiones: int = 0
     tramo_sin_decisiones: int = 0
     # Solo con el jugador por sesiones: cada cuántas horas vuelve (`None` si está conectado todo el
-    # rato), cuántas sesiones ha habido, en cuántas no había nada que decidir y las monedas que no
-    # cupieron en los silos y en la subvención.
+    # rato), cuántas sesiones ha habido y en cuántas no había nada que decidir.
     cada: float = None
     sesiones: int = 0
     sesiones_sin_decision: int = 0
-    perdido_silos: float = 0
-    perdido_subvencion: float = 0
     # También solo por sesiones: en cuántas se llegó con alguna reserva en el techo, y cuándo se
     # llenó un almacén por primera vez (`None` si nunca).
     sesiones_almacen_lleno: int = 0
@@ -358,8 +351,6 @@ class Partida:
     def __init__(self, semilla, radio, cada=None, dias=None):
         self.cada = cada
         self.hasta = None if dias is None else INICIO + timedelta(days=dias)
-        self.perdido_silos = ZERO
-        self.perdido_subvencion = ZERO
         self.semilla = semilla
         self.radio = radio
         self.now = INICIO
@@ -1058,10 +1049,8 @@ class Partida:
         # Como `views._tick`: después de las conquistas.
         self._madurar()
 
-        if self.cada is None:
-            self._caja_conectado(verdes)
-        else:
-            self._caja_ausente(segundos, verdes)
+        self._caja(verdes)
+        if self.cada is not None:
             if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
                 self.resultado.primer_almacen_lleno = self._segundos()
 
@@ -1131,46 +1120,12 @@ class Partida:
     def _producir(self, parcelas, verdes):
         economia.advance(
             self.cartera, parcelas, self.now,
-            stipend_rate=settings.GAME_STIPEND_RATE, stipend_cap=settings.GAME_STIPEND_CAP,
+            stipend_rate=settings.GAME_STIPEND_RATE,
             verdes=verdes)
 
-    def _caja_conectado(self, verdes):
-        """El jugador está delante: lo producido va a la cartera a cada paso."""
-        # Los bancos son todos iguales (nivel 1, sin almacén), salvo por estar o no en verde, y se
-        # vacían antes de llenarse: basta con pedirle a la economía uno de cada y multiplicar.
-        iguales = {}
-        for banco in self._bancos():
-            iguales.setdefault((banco.x, banco.y) in verdes, []).append(banco)
-        self._producir([grupo[0] for grupo in iguales.values()], verdes)
-        for grupo in iguales.values():
-            self.cartera.money += grupo[0].stored * len(grupo)
-            grupo[0].stored = ZERO
-        self.cartera.money += self.cartera.stipend
-        self.cartera.stipend = ZERO
-
-    def _caja_ausente(self, segundos, verdes):
-        """Nadie cobra: cada silo y la subvención se llenan hasta su tope, y el resto se pierde."""
-        bancos = self._bancos()
-        recolectores = [p for p in self.activas() if p.blueprint.key == support.HARVESTER]
-        if recolectores:
-            self._producir(bancos + recolectores, verdes)
-            return
-        # Lo único que cambia lo que cabe en un silo es tener un almacén al lado.
-        almacenes = [p for p in self.activas() if p.blueprint.key == support.STORE]
-        for banco in bancos:
-            llegaria = banco.stored + self._renta(banco, verdes) * segundos
-            self.perdido_silos += max(ZERO, llegaria - economia.silo_capacity(banco, almacenes))
-        llegaria = self.cartera.stipend + settings.GAME_STIPEND_RATE * segundos
-        self.perdido_subvencion += max(ZERO, llegaria - settings.GAME_STIPEND_CAP)
-        self._producir(bancos + almacenes, verdes)
-
-    def cobrar(self):
-        """Pasar a la cartera los silos y la subvención."""
-        for banco in self._bancos():
-            self.cartera.money += banco.stored
-            banco.stored = ZERO
-        self.cartera.money += self.cartera.stipend
-        self.cartera.stipend = ZERO
+    def _caja(self, verdes):
+        """Lo de los bancos y la subvención va a la cartera a cada paso, esté o no el jugador."""
+        self._producir(self._bancos(), verdes)
 
     # ── las dos políticas ─────────────────────────────────────────────────
 
@@ -1209,7 +1164,6 @@ class Partida:
         intervalo = timedelta(seconds=round(self.cada * 3600))
         sesion = self.now
         while self._sigue():
-            self.cobrar()
             self.resultado.sesiones += 1
             self.tramo.sesiones += 1
             # Antes de comprar, que es lo que vacía los almacenes.
@@ -1263,8 +1217,6 @@ class Partida:
         resultado.obras_de_planeta = dict(self.planeta.obras)
         resultado.sin_decisiones = self.silencios.total
         resultado.tramo_sin_decisiones = self.silencios.mas_largo
-        resultado.perdido_silos = round(float(self.perdido_silos), 2)
-        resultado.perdido_subvencion = round(float(self.perdido_subvencion), 2)
         for parcela in sorted(self.activas(), key=lambda p: (p.blueprint.key, p.level)):
             resultado.edificios.setdefault(parcela.blueprint.key, []).append(parcela.level)
         return resultado
@@ -1396,8 +1348,6 @@ def resumir(resultados):
             'numero': _cifras([r.sesiones for r in resultados]),
             'porcentaje_sin_decisiones': _cifras(
                 [100 * r.sesiones_sin_decision / r.sesiones for r in resultados]),
-            'monedas_perdidas_silos': _cifras([r.perdido_silos for r in resultados]),
-            'monedas_perdidas_subvencion': _cifras([r.perdido_subvencion for r in resultados]),
             'con_almacen_lleno': _cifras([r.sesiones_almacen_lleno for r in resultados]),
             'primer_almacen_lleno_horas': _cifras(
                 [r.primer_almacen_lleno / 3600

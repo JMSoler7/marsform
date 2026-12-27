@@ -57,9 +57,6 @@ urlpatterns = [
     path('parcels/aim/', views.aim_battery, name='aim-battery'),
     path('parcels/cancel/', views.cancel_work, name='cancel-work'),
     path('parcels/rush/', views.rush_work, name='rush-work'),
-    path('parcels/collect/', views.collect_parcel, name='collect'),
-    path('parcels/collect-all/', views.collect_all, name='collect-all'),
-    path('origin/claim/', views.claim_stipend, name='claim-stipend'),
     # La respuesta a «¿Tutorial?», guardada en la cuenta. Ver `models.Cuenta`.
     path('player/tutorial/', views.set_tutorial, name='tutorial'),
     # Borra la partida y vuelve a aterrizar. POST, nunca GET: nada que borre una partida puede

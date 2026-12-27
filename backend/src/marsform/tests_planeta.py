@@ -722,7 +722,8 @@ class PlanetaDeLaPartidaTests(TestCase):
         self.assertAlmostEqual(float(Decimal(despues['presion']) - antes), 10, delta=0.1)
 
 
-@override_settings(GAME_DEBUG_TOOLS=True)
+# Sin subvención, que entra sola en la cartera y aquí se comparan monedas al céntimo.
+@override_settings(GAME_DEBUG_TOOLS=True, GAME_STIPEND_RATE=Decimal('0'))
 class TerraformadoresTests(TestCase):
     """El calefactor, el extractor y el condensador, tal como vienen en el catálogo."""
 

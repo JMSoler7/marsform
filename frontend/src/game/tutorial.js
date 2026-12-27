@@ -7,7 +7,7 @@
  *
  *     conquista → placa → conquista → pozo → conquista → huerto → conquista → banco
  *                                                                              ↓
- *                                          explora ← sube el taller ← cobra el banco
+ *                                                   explora ← sube el taller
  *
  * Cada conquista da una celda vacía y cada celda vacía pide el siguiente eslabón de la cadena, así
  * que el tour no tiene que inventarse deberes: **va detrás del bucle que el juego ya tiene**.
@@ -39,6 +39,7 @@
  * las cuatro fases que estaba explicando. Ahora cada paso ilumina *lo que está contando*.
  */
 
+import { liveMoney } from './economy'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -47,21 +48,14 @@ const STORE = 'marsform:tutorial'
 /** Los pasos que no se deducen de la partida, y el valor con el que quedan atrás. */
 const READ_PLAN = 1
 /*
- * Cobrar es el único paso del tour que **no se puede deducir**: el banco vuelve a tener monedas
- * cinco segundos después de vaciarlo, así que «tiene monedas» no distingue entre antes y después. Lo
- * apunta quien cobra — ver `GamePage` — que es la única que sabe que acaba de pasar.
- */
-const COLLECTED = 2
-/*
- * Las tarjetas de la niebla y de Marte van entre cobrar y terminar. Son decimales a propósito: en
- * los navegadores ya hay guardados un 2 (cobrado) y un 3 (terminado) que tienen que seguir
- * queriendo decir lo mismo.
+ * Las tarjetas de la niebla y de Marte van entre subir el taller y terminar. Son decimales a
+ * propósito: en los navegadores ya hay guardado un 3 (terminado) que tiene que seguir queriendo
+ * decir lo mismo, y un 2 de cuando había que cobrar, que queda antes de las tarjetas.
  */
 const READ_FOG = 2.4
 const READ_MARS = 2.7
 const FINISHED = 3
 
-export const TUTORIAL_COLLECTED = COLLECTED
 /** El tour cerrado. Lo usa el atajo de depuración, que deja la partida donde el tour la deja. */
 export const TUTORIAL_FINISHED = FINISHED
 
@@ -98,7 +92,6 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y abre la obra.'],
   ['Máquinas', 'Manda máquinas: sin ellas la obra no avanza.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
-  ['Cobrar', 'Pulsa el banco para pasar sus monedas a tu cartera.'],
   ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
@@ -112,10 +105,10 @@ export function reviewStep(index) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, cobrar, subir, niebla,
- * Marte y salir. */
+/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, subir, niebla, Marte y
+ * salir. */
 export function total() {
-  return CHAIN.length * 2 + 5
+  return CHAIN.length * 2 + 4
 }
 
 /** Hasta qué aviso ha llegado este navegador. */
@@ -156,7 +149,7 @@ export function tutorialStep(state) {
     mine.filter((parcel) => parcel.level >= 1 && parcel.blueprint).map((p) => p.blueprint),
   )
 
-  // ── el final: cobrar, subir el taller, niebla, Marte y salir ────────────
+  // ── el final: subir el taller, niebla, Marte y salir ──────────────────────
   if (CHAIN.every((link) => built.has(link.key))) {
     const post = mine.find((parcel) => parcel.soldier)
     if (Number(post?.level ?? 1) > 1) {
@@ -164,21 +157,16 @@ export function tutorialStep(state) {
       if (read < READ_MARS) return { ...MARS, goal: total() - 2 }
       return { ...LAST, goal: total() - 1 }
     }
-    // Cobrar va **siempre** antes de subir, y no solo cuando falta dinero. Es la única forma de
-    // convertir un banco en monedas, y una colonia que no lo sepa se queda parada con la cadena
-    // montada — que es el estado en el que más fácil es abandonar un juego.
-    if (read < COLLECTED) return { ...COLLECT, goal: total() - 5, at: bank(mine) }
     /*
-     * **Y si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
+     * **Si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
      * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
-     * Con la cartera de aterrizaje de ahora la cuenta sale con holgura —lo mide
-     * `test_the_opening_pays_for_its_own_tour`, jugando el tour— pero «no debería pasar» y una
-     * pantalla bloqueada no caben en la misma frase. Así que mientras falte caja, el paso vuelve al
-     * banco con la cifra que falta: es lo único que hace monedas, y pulsarlo siempre avanza.
+     * Con la cartera de aterrizaje la cuenta sale con holgura —lo mide
+     * `test_the_opening_pays_for_its_own_tour`, jugando el tour— y lo que falte lo trae el banco
+     * solo.
      */
     const price = Number(post?.next_upgrade_cost?.money ?? 0)
-    const short = price - Number(player?.money ?? 0)
-    if (short > 0) return { ...shortStep(short), goal: total() - 5, at: bank(mine) }
+    const short = price - liveMoney(player)
+    if (short > 0) return { ...shortStep(short), goal: total() - 4, at: bank(mine) }
     return { ...onCell(UPGRADE, post, state), goal: total() - 4 }
   }
 
@@ -364,20 +352,13 @@ function onCell(step, post, state) {
   }
 }
 
-const COLLECT = {
-  key: 'collect',
-  target: 'map',
-  title: 'Cobra el banco',
-  text: 'Púlsalo en el mapa: las monedas van a tu cartera.',
-}
-
-/** Cobrar otra vez, cuando el ascenso todavía no se puede pagar. */
+/** Esperar al banco, cuando el ascenso todavía no se puede pagar. */
 function shortStep(missing) {
   return {
-    key: 'collect',
+    key: 'money',
     target: 'map',
     title: 'Falta caja',
-    text: `Faltan monedas: ${Math.ceil(missing)}. Pulsa el banco cuando tenga.`,
+    text: `Faltan monedas: ${Math.ceil(missing)}. Tu banco las trae solo.`,
   }
 }
 
@@ -425,7 +406,7 @@ function owned(parcels, player) {
   return mine
 }
 
-/** El banco de la colonia, para señalarlo cuando toca cobrar. */
+/** El banco de la colonia, para señalarlo cuando faltan monedas. */
 function bank(mine) {
   const found = mine.find((parcel) => parcel.blueprint === 'banco' && parcel.level >= 1)
   return found ? { x: found.x, y: found.y } : null

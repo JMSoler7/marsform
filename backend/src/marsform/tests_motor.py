@@ -81,14 +81,12 @@ class Colonia:
 PLACA = Plano('solar', produces='energy', rate=Decimal('2'))
 TALLER = Plano('taller', upkeep={'energy': Decimal('1')})
 DEPURADORA = Plano(support.PURIFIER, upkeep={'energy': Decimal('0.5')})
-BANCO = Plano('banco', produces='money', rate=Decimal('0.2'), capacity=Decimal('500'))
-ALMACEN = Plano(support.STORE)
+BANCO = Plano('banco', produces='money', rate=Decimal('0.2'))
 BATERIA = Plano(support.BATTERY)
 
 
-def avanzar(colonia, parcelas, ahora=UNA_HORA):
-    return economia.advance(
-        colonia, parcelas, ahora, stipend_rate=Decimal('0.1'), stipend_cap=Decimal('200'))
+def avanzar(colonia, parcelas, ahora=UNA_HORA, stipend_rate=Decimal('0')):
+    return economia.advance(colonia, parcelas, ahora, stipend_rate=stipend_rate)
 
 
 class CaudalTests(SimpleTestCase):
@@ -135,22 +133,14 @@ class CaudalTests(SimpleTestCase):
 
 class RelojTests(SimpleTestCase):
 
-    def test_el_banco_llena_su_silo_hasta_el_techo(self):
-        banco = Parcela(0, 0, BANCO)
-        colonia = Colonia()
-        self.assertEqual(avanzar(colonia, [banco]), ([banco], []))
-        # En una hora daría 720; caben 500.
-        self.assertEqual(banco.stored, Decimal('500'))
-        self.assertEqual(colonia.stipend, Decimal('200'))
+    def test_el_banco_y_la_subvencion_van_a_la_cartera_sin_tope(self):
+        banco = Parcela(0, 0, BANCO, stored=Decimal('30'))
+        colonia = Colonia(stipend=Decimal('5'))
+        self.assertEqual(avanzar(colonia, [banco], stipend_rate=Decimal('0.1')), ([banco], []))
+        # Lo guardado (30 y 5) y una hora de cada uno (720 y 360).
+        self.assertEqual(colonia.money, Decimal('1115'))
+        self.assertEqual((banco.stored, colonia.stipend), (Decimal('0'), Decimal('0')))
         self.assertEqual(colonia.last_tick_at, UNA_HORA)
-
-    def test_con_un_almacen_al_lado_el_techo_sube(self):
-        banco = Parcela(0, 0, BANCO)
-        parcelas = [banco, Parcela(1, 0, ALMACEN)]
-        avanzar(Colonia(), parcelas)
-        self.assertEqual(banco.stored, Decimal('720'))
-        avanzar(Colonia(last_tick_at=UNA_HORA), parcelas, UNA_HORA + timedelta(hours=1))
-        self.assertEqual(banco.stored, Decimal('500') * support.STORE_FACTOR)
 
     def test_la_bateria_cobra_su_municion(self):
         bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)

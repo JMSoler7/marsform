@@ -56,10 +56,10 @@ CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 
 # **Los retirados.** Siguen en el catálogo (quitarlos es una migración de datos, y puede haber
 # colonias con alguno en pie), pero no se ofrecen ni se pueden construir. Búnker, arsenal y silo de
-# cargas solo hacían algo en el tower defence, que ya no existe. El Silo de banco (`STORE`) sí hace
-# algo, y el que esté en pie sigue doblando el silo de sus bancos: se retira por decisión del dueño
-# (#439), para tener una ficha menos que explicar.
-RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE)
+# cargas solo hacían algo en el tower defence, que ya no existe. El Silo de banco
+# (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
+# pasaron a ir solas a la cartera (#451): los que estén en pie se quedan.
+RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 
@@ -69,12 +69,6 @@ ALL = LOGISTICS + CONQUEST
 # Una grúa es una cuadrilla más. No acelera nada: **construye en paralelo**, que es lo único que
 # de verdad afloja el cuello de botella cuando la cola es larga.
 CREW_EACH = 1
-
-# El almacén sube la capacidad de los silos de los bancos **adyacentes**, no de todos: es lo que
-# hace que colocarlo sea una decisión y no una casilla que se rellena. Existe porque el tiempo de
-# obra te obliga a irte, y un banco que se llena en tres horas convierte una noche en producción
-# tirada.
-STORE_FACTOR = Decimal('2')
 
 # La depuradora baja el consumo de sus vecinos. Es el único multiplicador que la economía de caudal
 # admite, y con él la forma de la ciudad importa por primera vez.
@@ -183,17 +177,6 @@ GARAGE_SLOTS = 1
 # también se pagan con lo que de verdad escasea.
 GARAGE_LEVELS = 5
 
-# ── el recolector ────────────────────────────────────────────────────────────
-#
-# **Cobra solo** (decisiones #358 y #412): con él en pie, lo que producen los bancos y la
-# subvención del Núcleo pasa a la cartera sin tope de silo (ver `motor.economia.advance`).
-#
-# Sin él, cobrar es ir al banco: la comodidad **se gana**, en el anillo cinco.
-def harvests(parcels):
-    """Si la colonia tiene un recolector en pie."""
-    return bool(_standing(parcels, HARVESTER))
-
-
 def is_support(blueprint):
     """Si este plano es uno de los ocho."""
     return blueprint is not None and blueprint.key in ALL
@@ -243,13 +226,6 @@ def touching(parcels, x, y, key):
         1 for parcel in _standing(parcels, key)
         if max(abs(parcel.x - x), abs(parcel.y - y)) == 1
     )
-
-
-def capacity_factor(parcel, parcels):
-    """Por cuánto se multiplica el silo de esta parcela."""
-    if adjacent(parcels, parcel.x, parcel.y, STORE):
-        return STORE_FACTOR
-    return Decimal('1')
 
 
 def upkeep_factor(parcel, parcels):

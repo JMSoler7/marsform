@@ -4,7 +4,7 @@
  * Se compara **cuántos hay de cada uno**, no dónde están, para que mudarlos no cuente.
  */
 
-const BURIED_BUILDINGS = ['grua', 'vigia', 'recolector']
+const BURIED_BUILDINGS = ['grua', 'vigia']
 
 /** Cuántos edificios desenterrables de cada clase tiene `username`, por clave de plano. */
 export function countFinds(parcels, username) {

@@ -12,7 +12,7 @@ from django.utils import timezone
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import economia, planeta, planos, reservas, terraformacion
 from .serializers import serialize_parcel, serialize_player
-from .tests_motor import AHORA, SIN_ORIGEN, UNA_HORA, Colonia, ParcelaDeObra
+from .tests_motor import AHORA, SIN_ORIGEN, Colonia, ParcelaDeObra
 from .views import _tick
 
 PLANOS = planos.leer()
@@ -49,17 +49,17 @@ class MotorVerdeTests(SimpleTestCase):
         self.assertEqual(verde['production']['parts'], normal['production']['parts'] * BONO)
         self.assertEqual(verde['consumption'], normal['consumption'])
 
-    def test_el_silo_del_banco_se_llena_mas_deprisa_y_no_cabe_mas(self):
-        llenos = []
+    def test_el_banco_ingresa_mas_deprisa(self):
+        ingresos = []
         for verdes in (frozenset(), VERDE):
+            colonia = Colonia()
             banco = parcela('banco')
             banco.stored = Decimal('0')
             economia.advance(
-                Colonia(), [banco], AHORA + timedelta(seconds=60),
-                stipend_rate=Decimal('0'), stipend_cap=Decimal('0'), verdes=verdes)
-            llenos.append(banco.stored)
-            self.assertLess(banco.stored, economia.silo_capacity(banco))
-        self.assertAlmostEqual(llenos[1], llenos[0] * BONO, delta=Decimal('0.02'))
+                colonia, [banco], AHORA + timedelta(seconds=60),
+                stipend_rate=Decimal('0'), verdes=verdes)
+            ingresos.append(colonia.money)
+        self.assertAlmostEqual(ingresos[1], ingresos[0] * BONO, delta=Decimal('0.02'))
 
     def test_la_perforadora_y_los_terraformadores_tambien_rinden_mas(self):
         origen = {'origin_power': Decimal('1'), 'origin_parts': Decimal('1')}

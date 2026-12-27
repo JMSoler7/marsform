@@ -4,7 +4,7 @@ import Glyph from './Glyph'
  * Saltarse el tutorial: **deja la partida donde el tour la deja**, de golpe.
  *
  * No es un botón de «no me lo enseñes» —ése es la ✕ de la propia tarjeta del tour— sino el atajo
- * para trabajar en lo que hay *después*: cuatro celdas tomadas, la cadena en pie, el banco cobrado
+ * para trabajar en lo que hay *después*: cuatro celdas tomadas, la cadena en pie
  * y el taller en serie 2. Lo hace el servidor por las mismas puertas que el jugador (ver
  * `views.skip_tutorial`), así que lo que queda es una partida que se podría haber jugado a mano —y
  * por eso sirve para probar lo de después.

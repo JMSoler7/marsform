@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -26,6 +26,8 @@ class PrecioDelPuertoTests(SimpleTestCase):
                 self.assertLessEqual(coste[clase], base + catalogo['acopio'].sube_techo)
 
 
+# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
+@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class LevantarElPuertoTests(TestCase):
 
     def setUp(self):
@@ -39,7 +41,9 @@ class LevantarElPuertoTests(TestCase):
         libres = [
             (x, y) for x in range(-6, 7) for y in range(-6, 7)
             if terrain.cell_ring(x, y) >= 1 and (x, y) not in ocupadas]
-        # La cadena del tutorial en pie: sin ella las obras terminan al momento.
+        # La cadena del tutorial en pie: sin ella las obras terminan al momento. El banco no da
+        # nada, que sus monedas entran solas y aquí se compara al céntimo.
+        BuildingBlueprint.objects.filter(key='banco').update(base_rate=0)
         for celda, key in zip(libres, ('solar', 'banco', 'piezas')):
             self.parcela(celda, key, 1)
         self.vacia, self.otra = self.parcela(libres[3]), self.parcela(libres[4])
