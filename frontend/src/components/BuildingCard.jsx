@@ -7,7 +7,6 @@ import {
   FLOW_ORDER, formatAmount, perHour, resourceMeta,
 } from '../game/resources'
 import { buildState } from '../game/catalogue'
-import { FAMILIES } from '../game/families'
 import { formatLeft } from '../game/clock'
 import { cellRing } from '../game/terrain'
 
@@ -27,7 +26,7 @@ function missingFlows(keys) {
 }
 
 /**
- * Una ficha del menú de construcción: dibujo, icono de familia, nombre y precio. Lo demás —qué
+ * Una ficha del menú de construcción: dibujo, nombre y precio. Lo demás —qué
  * hace, qué da, qué come, cuánto tarda y por qué no se puede— sale al tocar.
  *
  * La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela seleccionada donde
@@ -62,7 +61,6 @@ export default function BuildingCard({
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
-  const family = FAMILIES[blueprint.familia]
   // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
   // el suyo, y sin ella el más corto, con un «desde» delante.
   const byRing = blueprint.build_seconds_by_ring
@@ -178,13 +176,8 @@ export default function BuildingCard({
         return ready ? onBuild(blueprint.key) : setOpen((was) => !was)
       }}
     >
-      <div className="build-card-art" style={{ borderColor: family?.color }}>
-        {family && (
-          <span className="build-card-family" style={{ color: family.color }}>
-            <Glyph name={family.glyph} size={13} />
-          </span>
-        )}
-        <BuildingArt kind={blueprint.key} size={46} />
+      <div className="build-card-art">
+        <BuildingArt kind={blueprint.key} size={72} />
         {/* Por qué no se puede, con un icono: si es el caudal, el del recurso que falta. El precio
             que no llega ya sale en rojo. */}
         {(sealed || taken || !supported || !free) && (
