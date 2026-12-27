@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Colonos: cada umbral del planeta trae gente",
+    "texto": "Cada gran cambio de Marte, como el agua líquida o la primera escarcha, trae ahora un grupo de seis colonos; si tu planeta ya había cambiado, también llegan.",
+    "pr": 481,
+    "issue": 463
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Colonos: cada módulo de vivienda trae gente al terminarse",
     "texto": "Los colonos llegan en cuanto terminas un módulo de vivienda, sin esperar naves ni comida, y cada módulo nuevo cuesta más que el anterior.",
     "pr": 480,
