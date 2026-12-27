@@ -15,6 +15,70 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Las reservas en minutos (#449)
+
+Medido el 27/12/2026. Con 25 t/h, el metal frenaba los talleres desde la primera hora y una subida a
+nivel 6 pedía 3 h.
+
+| cifra | antes | ahora |
+| --- | --- | --- |
+| Lo que saca una perforadora | 25 t/h | **300 t/h** (50 t en 10 min) |
+| Subidas de bancos, placas y fábricas (base en reservas) | 4 t | **1 t** |
+| Depuradora | 80 + 80 t | **25 + 25 t** |
+| Batería de sitio | 150 + 100 t | **30 + 20 t** |
+| Techo de cada reserva | 200 t | **300 t** |
+| Cada nave de acopio | +800 t | **+2.100 t** |
+
+**Lo que tarda en juntarse cada precio con una perforadora** (dos reservas: una detrás de otra):
+
+| precio | antes | ahora |
+| --- | --- | --- |
+| Taller, a nivel 6 / 7 | 13 / 18 t: 31 / 43 min | 13 / 18 t: **3 / 4 min** |
+| Banco, placa o fábrica, a nivel 6 | 76 t: 3 h | 19 t: **4 min** |
+| Banco, placa o fábrica, a nivel 7 | 136 t: 5,4 h | 34 t: **7 min** |
+| Depuradora | 160 t: 6,4 h | 50 t: **10 min** |
+| Batería de sitio | 250 t: 10 h | 50 t: **10 min** |
+| Banco, placa o fábrica, a nivel 8 / 9 / 10 | 245 / 441 / 793 t, sobre el techo base | 61 / 110 / 198 t: 12 / 22 / 40 min |
+| **Puerto** (no cumple los 10 min, a propósito) | 1.500 t: 60 h | 1.500 t: **5 h** (2 h con tres perforadoras) |
+
+El Puerto es de «lo largo y grande» (§9) y no se ha tocado; la carga de la expedición, tampoco
+(1.100 t: de 44 h a menos de 4 h). Lo de los 10 minutos hasta el nivel 7 lo vigila
+`PreciosDelCatalogoTests`. No cuenta el rato de levantar la perforadora ni el de tener un yacimiento.
+
+**Lo que tarda en llenarse el almacén** (una perforadora por reserva):
+
+| | antes | ahora |
+| --- | --- | --- |
+| Sin naves | 8 h | **1 h** |
+| Con una nave | 40 h | **8 h** |
+
+Sin naves aguanta una sesión; con una, una noche. El Puerto sigue pidiendo una nave.
+
+**Lo que mueve** (conectado de `ritmo`, radio 20, semillas 1 a 3, 24 h):
+
+| | antes | ahora |
+| --- | --- | --- |
+| Nivel del taller del Trípode a las 6 h (semillas 1 a 4) | 9–10 | 14 |
+| Nivel del taller del Trípode a las 24 h | 14 | 17 |
+| Monedas en cartera a las 6 h (mediana, semillas 1 a 10) | 278.000 | 32.000 |
+| Monedas en cartera a las 24 h | 2,5 millones | 0,4 millones |
+| Anillo 6 / 9 / 10 | 2,1 / 12 / 17,5 h | 1,9 / 8,3 / 13 h |
+| «Agua líquida» y «Primera escarcha» | 1,15 y 5,1 h | igual |
+
+El metal era lo que paraba los talleres: ahora se pagan con las monedas que sobraban y, a partir de
+la hora 6, el mapa avanza bastante más deprisa.
+
+**Los objetivos de §9 se siguen cumpliendo** («nada útil que hacer»):
+
+| tramo | mediana de las esperas: antes → ahora | la peor espera: antes → ahora |
+| --- | --- | --- |
+| primera hora | 13 s → 13 s | 90 s → 80 s |
+| horas 1–5 | 37 s → 39 s | 3,5 min → 3,4 min |
+| horas 5–24 | 107 s → 90 s | 6,2 min → 8,8 min |
+
+El jugador simulado no sube bancos ni fábricas ni levanta depuradoras o baterías: esos precios salen
+de la cuenta de arriba, no del simulador.
+
 ## Que sobren menos monedas (#445)
 
 Medido el 27/12/2026. Jugador conectado de `ritmo` (no compra obras de planeta, así que no esconde
@@ -85,7 +149,7 @@ ve ventanas: lo de silos, batería y avisos sale de las reglas y del código, no
 
 | # | qué | dónde | peso en una sesión de 30–60 min | propuesta |
 | --- | --- | --- | --- | --- |
-| 1 | **Reservas a ritmo de horas.** Una perforadora saca 25 t/h. Desde el nivel 6 las subidas piden reservas: taller del Trípode 13 y 18 t (31 y 43 min); banco, placa o fábrica 76 t (3 h), y 245 t en 7→8, por encima del techo de 200 t. Depuradora 80 + 80 t y batería 150 + 100 t | `catalogo/edificios.json`, `catalogo/reservas.json` | **Alto.** El Trípode llega a la serie 5–6 en la primera hora y ahí lo frena el metal: a los 60 min hay 2,5 t (mediana) | Acortar (issue A) |
+| 1 | **Reservas a ritmo de horas** (hecho en la #449, arriba). Una perforadora saca 25 t/h. Desde el nivel 6 las subidas piden reservas: taller del Trípode 13 y 18 t (31 y 43 min); banco, placa o fábrica 76 t (3 h), y 245 t en 7→8, por encima del techo de 200 t. Depuradora 80 + 80 t y batería 150 + 100 t | `catalogo/edificios.json`, `catalogo/reservas.json` | **Alto.** El Trípode llega a la serie 5–6 en la primera hora y ahí lo frena el metal: a los 60 min hay 2,5 t (mediana) | Acortar (issue A) |
 | 2 | **Curvas por anillo y por nivel.** Conquistar ×1,55 por anillo (anillo 10, 52 min; 14, 5 h; tope 8 h); obra ×1,25 por anillo y ×1,3 por nivel (nivel 9 en el anillo 5, 26 min); explorar ×1,4 (tope 4 h). Cifras con máquinas de nivel 1 | `catalogo/tiempos.json` | **Nada en la primera hora; alto desde la hora 4:** una celda pasa de 79 s a 5 min, y a 16 min a las 24 h | Decisión (issue D) |
 | 3 | **Silos que se llenan.** Cada banco se llena en 50 min a cualquier nivel, y la subvención en 33 min; llenos, dejan de producir. Hay que pulsar «Cobrar» hasta encontrar el Recolector | `motor/economia.py`, `support.py` (`STORE_FACTOR`), `GAME_STIPEND_CAP` | **Bajo en monedas:** en la primera hora, bancos y subvención dan 6.900 y el botín 87.000 (7 %), con 23 bancos. Es un toque de relleno y castiga no volver (§9, regla 3) | Decisión (issue E) |
 | 4 | **El suelo madura un paso cada 30 min** en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |

@@ -191,9 +191,10 @@ class ReservasTests(SimpleTestCase):
 
     def test_la_marca_se_apunta_a_su_hora_y_no_al_final_del_paso(self):
         partida, clase = self.con_perforadora()
-        # Con el techo base se llenaría antes de las 24 h: hace falta la nave.
-        nave = partida._anexionar(2, 2)
-        nave.blueprint, nave.level = partida.planos[simulador.ACOPIO], 1
+        # Con el techo base se llenaría antes de las 24 h: hacen falta naves.
+        for celda in ((2, 2), (-2, 2), (2, -2), (-2, -2)):
+            nave = partida._anexionar(*celda)
+            nave.blueprint, nave.level = partida.planos[simulador.ACOPIO], 1
         partida._cambio()
         por_hora = partida.situacion()[1][clase]
 
@@ -204,14 +205,14 @@ class ReservasTests(SimpleTestCase):
         self.assertEqual(getattr(partida.planeta, clase), 25 * por_hora)
 
     def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self):
-        # A 25 por hora, los 200 del techo se llenan en las 8 horas que no está.
+        # A 300 por hora, los 300 del techo se llenan en una hora, mucho antes de que vuelva.
         partida, _ = self.con_perforadora(cada=8)
 
         resultado = partida.jugar()
 
         self.assertGreater(resultado.sesiones_almacen_lleno, 0)
         self.assertLess(resultado.sesiones_almacen_lleno, resultado.sesiones)
-        self.assertEqual(resultado.primer_almacen_lleno, 8 * 3600)
+        self.assertAlmostEqual(resultado.primer_almacen_lleno, 3600, delta=60)
 
     def test_una_partida_mas_corta_que_una_marca_no_aparece_en_ella(self):
         partida = simulador.simular(semilla=1, radio=1)

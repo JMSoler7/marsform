@@ -32,6 +32,21 @@ class PreciosDelCatalogoTests(SimpleTestCase):
                         if clase != economia.MONEY:
                             self.assertLessEqual(cantidad, techo)
 
+    def test_hasta_el_nivel_7_se_junta_en_10_minutos_con_una_perforadora(self):
+        # Issue #449. Lo de dos reservas se suma: una sola perforadora las saca una detrás de otra.
+        # El Puerto queda fuera: es de «lo largo y grande» (`diseno.md` §9).
+        en_diez_minutos = self.planos['perforadora'].extrae_por_hora / 6
+        for key, plano in self.planos.items():
+            if key == 'puerto':
+                continue
+            for nivel, coste in self.precios(plano):
+                if nivel > 7:
+                    continue
+                pide = sum(coste.get(clase, 0) for clase in reservas.CLASES)
+                with self.subTest(plano=key, nivel=nivel):
+                    self.assertLessEqual(pide, en_diez_minutos)
+                    self.assertLessEqual(pide, reservas.CATALOGO['techo_base'])
+
     def test_lo_que_saca_y_guarda_reservas_se_paga_solo_con_monedas(self):
         for key in ('perforadora', 'acopio'):
             for nivel, coste in self.precios(self.planos[key]):
@@ -98,17 +113,17 @@ class CobroDeReservasTests(TestCase):
             content_type='application/json')
 
     def test_sin_reservas_no_se_levanta_y_dice_cuanto_falta(self):
-        self.dar(metales=Decimal('79.5'))
+        self.dar(metales=Decimal('24.5'))
 
         respuesta = self.post('build', self.vacia, blueprint='depuradora')
 
         self.assertEqual(respuesta.status_code, 400)
         self.assertEqual(
-            respuesta.json()['error'], 'Te faltan 1 t de metales y 80 t de minerales')
-        self.assertEqual(self.hay(), (50000, Decimal('79.5'), 0))
+            respuesta.json()['error'], 'Te faltan 1 t de metales y 25 t de minerales')
+        self.assertEqual(self.hay(), (50000, Decimal('24.5'), 0))
 
     def test_se_descuentan_y_al_cancelar_vuelven_enteras(self):
-        self.dar(metales=100, minerales=90)
+        self.dar(metales=45, minerales=35)
 
         respuesta = self.post('build', self.vacia, blueprint='depuradora')
 
@@ -118,7 +133,7 @@ class CobroDeReservasTests(TestCase):
         self.assertEqual(cantidades['metales'], '20.0000')
 
         self.assertEqual(self.post('cancel', self.vacia).status_code, 200)
-        self.assertEqual(self.hay(), (50000, 100, 90))
+        self.assertEqual(self.hay(), (50000, 45, 35))
 
     def test_subir_de_nivel_tambien_las_pide_y_las_cobra(self):
         banco = self.parcela((self.vacia.x, self.vacia.y + 20), 'banco', 5)
@@ -133,7 +148,7 @@ class CobroDeReservasTests(TestCase):
         self.assertEqual(self.hay()[1], 0)
 
     def test_acelerar_se_paga_solo_con_monedas(self):
-        self.dar(metales=80, minerales=80)
+        self.dar(metales=25, minerales=25)
         self.post('build', self.vacia, blueprint='depuradora')
 
         respuesta = self.post('rush', self.vacia)
@@ -146,7 +161,7 @@ class CobroDeReservasTests(TestCase):
     def test_el_motor_dice_lo_que_falta_de_cada_reserva(self):
         rechazo = construccion.precio_de_levantar(
             planos.leer()['depuradora'], monedas=Decimal('5000'),
-            margen={'energy': Decimal('100')}, existencias={'metales': Decimal('30')})
+            margen={'energy': Decimal('100')}, existencias={'metales': Decimal('10')})
 
         self.assertEqual(rechazo.motivo, construccion.SIN_RESERVAS)
-        self.assertEqual(rechazo.faltas, {'metales': 50, 'minerales': 80})
+        self.assertEqual(rechazo.faltas, {'metales': 15, 'minerales': 25})

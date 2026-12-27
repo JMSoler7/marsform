@@ -88,24 +88,30 @@ class CicloTests(SimpleTestCase):
 class MotorDeNocheTests(SimpleTestCase):
 
     def test_con_noches_se_acumula_menos(self):
-        hasta = AMANECE + 3 * (DIA + NOCHE)
+        # Dos ciclos, para que ninguna de las dos cuentas llegue al techo: 56 min sin noches y 40
+        # con ellas, a 300 t/h.
+        hasta = AMANECE + 2 * (DIA + NOCHE)
         con, sin = estado(), estado()
         extraer(con, colonia(), AMANECE, hasta)
         extraer(sin, colonia(), AMANECE, hasta, ciclo=None)
 
-        self.assertEqual(sin.hielo, 35)
-        self.assertAlmostEqual(con.hielo, 25, places=6)
+        self.assertAlmostEqual(sin.hielo, 280, places=6)
+        self.assertAlmostEqual(con.hielo, 200, places=6)
 
     def test_da_lo_mismo_de_una_vez_que_a_trozos(self):
         desde, hasta = AMANECE + 7 * MINUTO, AMANECE + 200 * MINUTO
+        # Con una nave de acopio: sin ella las dos cuentas acabarían en el techo, iguales siempre.
+        parcelas = colonia() + [Parcela(planos.leer()['acopio'], 21, 21)]
         de_una, a_trozos = estado(), estado()
-        extraer(de_una, colonia(), desde, hasta)
+        extraer(de_una, parcelas, desde, hasta)
         antes = desde
         while antes < hasta:
             despues = min(hasta, antes + timedelta(minutes=13, seconds=7))
-            extraer(a_trozos, colonia(), antes, despues)
+            extraer(a_trozos, parcelas, antes, despues)
             antes = despues
 
+        techo = reservas.CATALOGO['techo_base'] + parcelas[-1].blueprint.sube_techo
+        self.assertLess(de_una.hielo, techo)
         self.assertAlmostEqual(de_una.hielo, a_trozos.hielo, places=6)
 
     def test_de_noche_no_trabaja_y_vuelve_al_amanecer(self):

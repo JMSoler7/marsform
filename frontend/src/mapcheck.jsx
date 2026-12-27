@@ -746,11 +746,11 @@ const PLAYER = {
   },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [
-    ['hielo', 'Hielo', '1000', '25', true],
-    ['metales', 'Metales', '340', '25', false],
+    ['hielo', 'Hielo', '2400', '300', true],
+    ['metales', 'Metales', '340', '300', false],
     ['minerales', 'Minerales', '0', '0', false],
   ].map(([key, name, cantidad, rate, llena]) => ({
-    key, name, unidad: 't', techo: '1000',
+    key, name, unidad: 't', techo: '2400',
     // `?sinreservas`: una colonia sin perforadora, con las tres a cero.
     ...(params.has('sinreservas')
       ? { cantidad: '0', por_hora: '0', llena: false } : { cantidad, por_hora: rate, llena }),
@@ -977,7 +977,7 @@ const BLUEPRINTS = [
   { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '800 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
+  { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '2.100 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'condensador', name: 'Condensador', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube el agua', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: 'Para 6 colonos', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Sube el oxígeno', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, capacity_lvl1: '0', rate_lvl1: '0', max_level: 1, build_seconds: 180 },
@@ -995,8 +995,8 @@ if (params.has('avanzada')) BLUEPRINTS.push(
 )
 
 // `?falta`: un precio que no se puede pagar por una reserva. Ver `reserveFix`. De minerales no hay
-// ni entra nada, y 1.200 t de metales no caben bajo el techo de 1.000.
-const SHORT = { perforadora: { minerales: '40' }, acopio: { metales: '1200' } }[params.get('falta')]
+// ni entra nada, y 2.600 t de metales no caben bajo el techo de 2.400.
+const SHORT = { perforadora: { minerales: '40' }, acopio: { metales: '2600' } }[params.get('falta')]
 if (SHORT) {
   parcels.forEach((p) => {
     if (p.next_upgrade_cost) p.next_upgrade_cost = { ...p.next_upgrade_cost, ...SHORT }
