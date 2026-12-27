@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ritmo: la batería hace efecto en minutos",
+    "texto": "La batería de sitio ablanda su objetivo del todo en 5 minutos en vez de 4 horas, y una vez lista deja de gastar munición.",
+    "pr": 477,
+    "issue": 455
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "UX: la versión nueva no recarga mientras juegas",
     "texto": "Cuando hay una versión nueva, el juego ya no se recarga mientras juegas: aparece un botón «Recargar», y si no lo pulsas se actualiza al salir de la pestaña o al volver.",
     "pr": 476,
