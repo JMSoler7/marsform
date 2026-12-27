@@ -569,6 +569,20 @@ class RitmoTests(SimpleTestCase):
             max(e.duracion for e in primera_hora), ritmo.LARGA_PRIMERA_HORA,
             '\n' + ritmo.detalle(partida, 'util', horas=1))
 
+    def test_en_las_primeras_5_horas_no_se_espera_mas_de_diez_minutos(self):
+        # `docs/diseno.md` §9. Con el mismo margen que en la primera hora: se juega un poco más de
+        # las 5 horas para que una espera que empieza al final no salga recortada.
+        margen = ritmo.LARGA + ritmo.PASO
+        (partida,) = ritmo.jugar([1], radio=20, horas=5 + margen / 3600)
+        self.assertGreaterEqual(partida._segundos(), 5 * 3600 + margen)
+        self.assertTrue([e for e in partida.esperas['util'] if e.inicio < 5 * 3600])
+
+        cifras = ritmo.medir(partida)['primeras 5 horas']['util']
+
+        detalle = '\n' + ritmo.detalle(partida, 'util', horas=5)
+        self.assertLessEqual(cifras['maxima'], ritmo.LARGA, detalle)
+        self.assertLess(cifras['mediana'], 60, detalle)
+
     def test_la_orden_saca_las_tablas_y_el_detalle(self):
         salida = StringIO()
         call_command('simular', ritmo=True, radio=3, stdout=salida)
