@@ -17,7 +17,8 @@ todavía no se puede mirar ni colonizar. El radio de Marte lo manda `GAME_WORLD_
 Un umbral no se guarda: está cruzado si los valores llegan hoy a todos sus mínimos. Puede decir
 hasta qué etapa deja llegar a las celdas (`tope_de_etapa`) y traer un `efecto`; el único que hay es
 `duracion_obras`, por lo que se multiplica lo que dura una obra que se empiece con él cruzado
-(construir, subir de nivel y conquistar). Las ya empezadas no cambian.
+(construir, subir de nivel y conquistar). Las ya empezadas no cambian. Con `colonos`, al cruzarlo
+llega esa gente, una sola vez (ver `motor.poblacion`).
 
 El que lleva `sale_de_la_muralla` es el gran hito (`docs/diseno.md` §3): con él cruzado las personas
 pueden salir. De momento solo se avisa.
@@ -129,6 +130,8 @@ def leer(ruta=FICHERO):
             umbral.setdefault('tope_de_etapa', datos['tope_de_etapa'])
             umbral['efecto'] = {
                 clave: Decimal(valor) for clave, valor in umbral.get('efecto', {}).items()}
+            if type(umbral.setdefault('colonos', 0)) is not int or umbral['colonos'] < 0:
+                raise ValueError(f'{donde}: en «umbrales», «colonos» es un entero, cero o más')
         cuerpos[key] = datos
     return cuerpos
 

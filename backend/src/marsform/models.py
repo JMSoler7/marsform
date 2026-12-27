@@ -145,7 +145,9 @@ class Player(models.Model):
         default=False, help_text='Si esta partida tiene celdas en la niebla')
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
-        default=0, help_text='Los que han llegado a los módulos de vivienda')
+        default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')
+    # Los umbrales del planeta que ya han traído a su gente, `{key: colonos}`: para darla una vez.
+    gente_de_umbrales = models.JSONField(default=dict, blank=True)
 
     # Una partida tiene un planeta por cuerpo (`Planeta`); éste es el que está mirando.
     mirando = models.CharField(

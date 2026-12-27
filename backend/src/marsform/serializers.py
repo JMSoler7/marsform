@@ -493,6 +493,8 @@ def serialize_planet(world):
                 'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
                 # Los nombres de los edificios que se pueden levantar al cruzarlo.
                 'desbloquea': unlocks.get(umbral['key'], []),
+                # La gente que trae al cruzarlo.
+                'colonos': umbral['colonos'],
                 # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_obras`.
                 'efecto': {key: str(valor) for key, valor in umbral['efecto'].items()},
                 # Solo en el gran hito: al cruzarlo, las personas pueden salir de la muralla.
@@ -591,6 +593,10 @@ def serialize_population(player, parcels):
         'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
         'tripulacion': poblacion.TRIPULACION_INICIAL,
         'colonos': player.colonos,
+        # Los que anuncia el aviso de su umbral; el de salir de la muralla no lleva cifra.
+        'colonos_de_umbral': sum(
+            people for key, people in player.gente_de_umbrales.items()
+            if not planeta.todos_los_umbrales().get(key, {}).get('sale_de_la_muralla')),
         'plazas': poblacion.plazas(len(poblacion.altas(parcels))),
         'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
         # Sube con cada módulo, así que no vale el del catálogo.

@@ -112,13 +112,14 @@ class ApiTests(TestCase):
 
         self.assertEqual(self.historia(), [])
 
-    def test_al_cruzar_un_umbral_llega_solo_ese(self):
+    def test_al_cruzar_un_umbral_llega_el_suyo_y_el_del_primer_colono(self):
         self.cruzar_agua_liquida()
 
         self.assertEqual(
             self.historia(),
             [{'key': 'agua_liquida', 'name': 'Agua líquida',
-              **catalogo.HISTORIA['agua_liquida']}])
+              **catalogo.HISTORIA['agua_liquida']},
+             self.fragmento('primeros_colonos')])
 
     def test_el_parte_lo_cuenta_la_primera_vez_y_no_en_la_siguiente(self):
         self.assertIsNone(self.parte())

@@ -57,7 +57,8 @@ que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca n
 ### La población
 
 Después de terraformar, levanta módulos de vivienda, uno cada vez, en cuanto puede pagar el siguiente
-(cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`; de cada
+(cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`, que también dicen la que trae
+cada umbral del planeta; de cada
 partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Los colonos ponen cuadrillas
 de obra, y el jugador las usa como las demás.
 
@@ -378,6 +379,7 @@ class Partida:
         # Los exploradores que están fuera: `(celda, cuándo vuelve)`.
         self.exploradores = []
         self.colonos = 0
+        self.gente_de_umbrales = {}
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -1050,7 +1052,8 @@ class Partida:
 
     def _avanzar_poblacion(self, antes):
         despues = poblacion.avanzar(
-            self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()))
+            self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()),
+            de_umbral=sum(self.gente_de_umbrales.values()))
         # Una cuadrilla más cambia lo que se puede decidir.
         if poblacion.cuadrillas(despues.colonos) != poblacion.cuadrillas(self.colonos):
             self._cambio()
@@ -1058,6 +1061,17 @@ class Partida:
         if despues.llegadas and self.resultado.primer_colono is None:
             self.resultado.primer_colono = int(
                 (despues.llegadas[0].cuando - INICIO).total_seconds())
+
+    def _recibir(self, umbral):
+        """La gente que trae un umbral recién cruzado, como `views._advance_population`."""
+        nuevos = poblacion.de_umbrales([umbral], self.gente_de_umbrales)
+        if not nuevos:
+            return
+        self.gente_de_umbrales.update(nuevos)
+        self.colonos += sum(nuevos.values())
+        if self.resultado.primer_colono is None:
+            self.resultado.primer_colono = self._segundos()
+        self._cambio()
 
     def _avanzar_planeta(self, verdes):
         parcelas = [p for p in self.parcelas.values() if p.blueprint is not None]
@@ -1082,6 +1096,7 @@ class Partida:
         for umbral in cruzados:
             if umbral['key'] not in self.resultado.umbrales:
                 self.resultado.umbrales[umbral['key']] = self._segundos()
+                self._recibir(umbral)
                 # Lo que se desbloquea cambia lo que se puede decidir, y el tope, lo verde.
                 self._cambio()
 

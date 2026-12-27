@@ -25,7 +25,7 @@ def con_umbral_verde():
     cuerpos = copy.deepcopy(planeta.CUERPOS)
     cuerpos[planeta.MARTE]['umbrales'].append({
         'key': 'prueba_verde', 'name': 'Prueba', 'minimos': {'presion': Decimal('30')},
-        'tope_de_etapa': 4, 'efecto': {}})
+        'tope_de_etapa': 4, 'efecto': {}, 'colonos': 0})
     return mock.patch.object(planeta, 'CUERPOS', cuerpos)
 
 
