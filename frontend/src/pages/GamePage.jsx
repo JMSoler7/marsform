@@ -12,7 +12,8 @@ import WallNotice from '../components/WallNotice'
 import ThresholdNotice from '../components/ThresholdNotice'
 import FindNotice from '../components/FindNotice'
 import MachineNotice from '../components/MachineNotice'
-import { newMachines } from '../game/arrivals'
+import CrewNotice from '../components/CrewNotice'
+import { newCrews, newMachines } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
@@ -209,6 +210,8 @@ export default function GamePage() {
     })
     ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
     if (player?.expedicion?.segundos != null) due.push(player.expedicion.segundos)
+    const ship = player?.poblacion?.segundos_para_la_nave
+    if (ship != null) due.push(ship)
     if (due.length === 0) return undefined
     const next = Math.max(1, Math.min(...due) + 0.5)
     const timer = setTimeout(() => {
@@ -377,6 +380,23 @@ export default function GamePage() {
     const timer = setTimeout(() => setMachineToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [machineToast, findHidden])
+
+  // Una cuadrilla nueva de los colonos (ha aterrizado una nave), con la misma espera.
+  const [crewToast, setCrewToast] = useState(0)
+  const seenCrews = useRef(null)
+  const peopleCrews = player?.poblacion?.cuadrillas
+  useEffect(() => {
+    if (peopleCrews == null || document.hidden) return
+    const now = { key: player.map_seed, crews: Number(peopleCrews) }
+    const fresh = newCrews(seenCrews.current, now)
+    seenCrews.current = now
+    if (fresh > 0) setCrewToast(fresh)
+  }, [peopleCrews, player?.map_seed])
+  useEffect(() => {
+    if (!crewToast || findHidden) return undefined
+    const timer = setTimeout(() => setCrewToast(0), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [crewToast, findHidden])
 
   /*
    * **Qué enseña la celda elegida**, que ahora son dos sitios distintos: el catálogo si es un solar
@@ -1193,6 +1213,7 @@ export default function GamePage() {
         {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
         {findToast && !findHidden && <FindNotice finds={findToast} />}
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
+        {crewToast > 0 && !findHidden && <CrewNotice count={crewToast} />}
         {scoutToast && (
           <div className="aviso-explorador riveted" role="status">
             {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento

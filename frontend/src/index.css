@@ -1834,6 +1834,17 @@ button.alarm:hover { filter: brightness(1.2); }
 /* Las cuadrillas. En ámbar cuando están todas ocupadas: es el único indicador de la fila que
    señala un tope alcanzado, y el color es el mismo que lleva la obra en el mapa y en el panel. */
 .hud-crews { --res: #D9A94A; }
+/* Los colonos que hay de los que piden la siguiente cuadrilla: por detrás de las libres. */
+.res-next {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(230, 201, 164, 0.3);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-dim);
+}
 /* Sin cuadrilla libre el paréntesis dice «(0)», que es la respuesta, y se enciende en ámbar: no es
    un error de la colonia como faltar caudal, es una espera. */
 .hud-crews.is-busy .res-fig { color: var(--amber); }
