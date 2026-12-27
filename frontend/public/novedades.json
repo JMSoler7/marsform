@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "Ficha de edificio: fuera la miniatura negra, los triángulos y el «Recolectar» apagado",
+    "texto": "Las fichas de los edificios son más limpias: la producción y el consumo se leen con + y −, y el botón de cobrar solo aparece cuando hay algo que recoger.",
+    "pr": 399,
+    "issue": 396
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Cuando falta luz o piezas, un toque lleva a quien las produce",
     "texto": "Cuando te falte luz o piezas, tócalo y la consola te lleva a quien las produce.",
     "pr": 395,
