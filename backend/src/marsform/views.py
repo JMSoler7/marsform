@@ -58,7 +58,7 @@ NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
 # —el estado que pedía ya es el que hay— pero contestarlo evita que el panel se redibuje por nada.
 ONLY_ONE_LEFT = 'Ya solo hay una de ésas en esta obra'
 # Lo que se contesta a quien pide un edificio retirado. Ver `support.RETIRED`.
-RETIRED_BUILDING = 'Este edificio está retirado: no haría nada.'
+RETIRED_BUILDING = 'Este edificio está retirado.'
 # ── las cocheras ─────────────────────────────────────────────────────────────
 #
 # Una cochera no es un edificio suelto: es **un trozo del taller al que se pega**. Así que se
@@ -1023,7 +1023,7 @@ def list_blueprints(request):
     buildable = (BuildingBlueprint.objects
                  .exclude(kind=BuildingKind.SOLDIER)
                  .exclude(key__in=terrain.buried_keys()))
-    # Ni los retirados, que no hacen **nada**. Ver `support.RETIRED`.
+    # Ni los retirados. Ver `support.RETIRED`.
     buildable = buildable.exclude(key__in=support.RETIRED)
     # La colonia, para que cada ficha diga **lo que va a tardar de verdad**: en la apertura las
     # obras llevan prisa, y una ficha que prometa el reloj de una partida en marcha miente justo
