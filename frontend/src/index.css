@@ -1080,6 +1080,15 @@ button:disabled {
   gap: 6px;
 }
 
+/* Lo que falta y se puede ir a buscar: la etiqueta, con contorno de botón. */
+button.tag {
+  padding: 3px 8px;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
 /* Atenuado, no reetiquetado: el ojo lee el par como «ahora → después». */
 .stat-next {
   display: inline-flex;
@@ -1272,6 +1281,9 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .build-card-reason { color: #ff9f7f; }
+
+/* El botón que sustituye a la frase deja el mismo aire bajo ella. */
+.build-card-detail > .btn { margin-bottom: 7px; }
 
 /* El porqué no se puede, y el «?», en las esquinas del dibujo. */
 .build-card-badge {

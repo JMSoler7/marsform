@@ -1271,6 +1271,7 @@ export default function GamePage() {
             soldierTypes={soldierTypes}
             onShowSoldier={handleShowSoldier}
             onShowSources={handleShowSources}
+            blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}
             aiming={aiming}
             onAimStart={setAiming}

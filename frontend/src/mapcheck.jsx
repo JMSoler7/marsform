@@ -1376,6 +1376,7 @@ function Harness() {
             onShowSoldier={(x, y) => setSelected({ x, y })}
             onClose={() => setSelected(null)}
             onShowSources={showSources}
+            blueprints={BLUEPRINTS}
             selected={selected}
             parcel={world.get(key)}
             player={shown}
