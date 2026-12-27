@@ -432,8 +432,7 @@ export function drawWorkSite(ctx, {
   //
   // Aquí había un **arco** alrededor del corro, en el suelo. Se fue porque no se leía: medir un
   // ángulo sobre una elipse en perspectiva, con las máquinas encima, no dice si la obra va por la
-  // mitad. Ahora es una barra horizontal con el tiempo que falta escrito —la cifra que decide algo,
-  // si te da tiempo a ir a hacer otra cosa— y **la pinta `buildings.drawTags`**, en la pasada de
+  // mitad. Ahora es una barra horizontal, y **la pinta `buildings.drawTags`**, en la pasada de
   // chapas que va después de todos los edificios: si se pintara aquí, el contador de monedas de un
   // banco de la fila de delante la taparía. Ver `shapes.workBar`.
 
