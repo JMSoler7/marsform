@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import RoleBadge from './RoleBadge'
+import { setDebugShown, useDebugShown } from '../game/debug'
 import { ROLE_HINT } from '../render/automata'
 
 /** Los seis chasis. La frase de cada uno es la de su chapa (`ROLE_HINT`), para que no se separen. */
@@ -75,6 +76,7 @@ function sections({ fronts, green, stipendCap, probes }) {
 export default function HelpPanel({ config, player, onReset, onNews, onTutorial, onLogout, busy }) {
   const [open, setOpen] = useState(null)
   const top = useRef(null)
+  const debugShown = useDebugShown()
   const list = sections({
     probes: player?.niebla?.plazas ?? 2,
     fronts: Number(config?.conquest?.fronts ?? 8),
@@ -131,6 +133,22 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
           </button>
         )}
       </div>
+
+      {/* Solo donde el servidor concede las herramientas: en los demás no habría nada que enseñar. */}
+      {config?.debug?.tools && (
+        <div className="help-tools">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={debugShown}
+            className="btn help-switch"
+            onClick={() => setDebugShown(!debugShown)}
+          >
+            <span>Botones de depuración</span>
+            <strong>{debugShown ? 'Encendido' : 'Apagado'}</strong>
+          </button>
+        </div>
+      )}
 
       {onReset && <ResetButton onReset={onReset} busy={busy} />}
     </div>

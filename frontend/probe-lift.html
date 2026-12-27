@@ -33,6 +33,8 @@
   frame.height = 800
   // `?go=<url>` apunta la sonda al **juego de verdad** en vez de al arnés: es la única forma de
   // comprobar un gesto detrás del login, y donde se ve un fallo que el arnés no tiene.
+  // `?debug` enciende antes los botones de depuración, que de serie están escondidos.
+  if (params.has('debug')) localStorage.setItem('marsform_debug', '1')
   frame.src = params.get('go') ?? `/mapcheck.html?${params.get('on') ?? ''}`
   document.body.appendChild(frame)
 

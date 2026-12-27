@@ -57,7 +57,7 @@ import DebugToggle from './components/DebugToggle'
 import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
 import DebugClock from './components/DebugClock'
-import { setInstant } from './game/debug'
+import { setDebugShown, setInstant, useDebugShown } from './game/debug'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
@@ -114,7 +114,9 @@ if (skew) {
   window.requestAnimationFrame = (cb) => raf((t) => cb(t + skew))
 }
 
-// ?instant arranca con el interruptor de obra instantánea encendido, para poder mirarlo puesto.
+// ?debug enciende los botones de depuración, que en el juego salen apagados.
+// ?instant arranca además con la obra instantánea encendida, para poder mirarla puesta.
+if (params.has('debug') || params.has('instant')) setDebugShown(true)
 if (params.has('instant')) setInstant(true)
 
 const CONFIG = {
@@ -1171,6 +1173,7 @@ function Harness() {
   const [dockOpen, setDockOpen] = React.useState(params.get('dock') !== 'closed')
   const narrow = useNarrow()
   const apaisado = useApaisado()
+  const debugShown = useDebugShown()
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora(params.has('situacion'))
   // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
   // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
@@ -1431,12 +1434,14 @@ function Harness() {
           )}
         </div>
 
-        <div className="hud-debug-tray">
-          <DebugClock config={CONFIG} onSkip={() => {}} />
-          <DebugSkip config={CONFIG} onSkip={() => {}} />
-          <DebugReset config={CONFIG} onReset={() => {}} />
-          <DebugToggle config={CONFIG} />
-        </div>
+        {debugShown && (
+          <div className="hud-debug-tray">
+            <DebugClock config={CONFIG} onSkip={() => {}} />
+            <DebugSkip config={CONFIG} onSkip={() => {}} />
+            <DebugReset config={CONFIG} onReset={() => {}} />
+            <DebugToggle config={CONFIG} />
+          </div>
+        )}
         {/* La celda elegida, en su popup, igual que en el juego: es donde se mira que la ventana
             se aparte de la consola y que dentro esté todo lo que había en la pestaña. */}
         {popup && (

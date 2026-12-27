@@ -6,9 +6,10 @@
   la aplicación completa, detrás del login, que es la única forma de fotografiar lo que hay al otro
   lado de un botón: el sector entero, el inventario, el taller del autómata.
 
-  Uso:  click.html?go=<url con sesión>&sel=<selector>[&text=<texto que contiene>]
+  Uso:  click.html?go=<url con sesión>&sel=<selector>[&text=<texto que contiene>][&debug]
+  `debug` enciende antes los botones de depuración, que de serie están escondidos.
   Ejemplo:
-    click.html?go=/token.html?u=x%26p=y%26tuto=off%26go=/&sel=.hud-debug&text=edificios
+    click.html?go=/token.html?u=x%26p=y%26tuto=off%26go=/&sel=.hud-debug&text=edificios&debug
 
   `text` es lo que lo hace útil de verdad: los botones de este juego se distinguen por lo que dicen,
   no por su clase — cinco `.hud-debug` y varios `.map-btn` son la norma.
@@ -19,6 +20,7 @@
 <script>
   const params = new URLSearchParams(location.search)
   const out = document.getElementById('out')
+  if (params.has('debug')) localStorage.setItem('marsform_debug', '1')
   const frame = document.createElement('iframe')
   frame.width = 1300
   frame.height = 900
