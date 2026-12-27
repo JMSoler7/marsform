@@ -18,6 +18,7 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { operationAt, tradeName, workYield } from '../game/operations'
+import { slotsAt } from '../game/ladder'
 import { useTicker } from '../hooks/useTicker'
 
 export default function ParcelPanel({
@@ -405,9 +406,7 @@ function BuildingPanel({
         />
       )}
 
-      {isPost ? (
-        <SoldierStats soldier={soldier} next={next} config={config} />
-      ) : (
+      {!isPost && (
         <>
           {banks && (
             <>
@@ -475,6 +474,9 @@ function BuildingPanel({
           Cobrar todo {waiting >= 1 ? `(+${formatAmount(waiting)})` : ''}
         </button>
       )}
+
+      {/* En un taller, lo que se gana al subir va pegado al botón. */}
+      {isPost && <SoldierStats soldier={soldier} next={next} config={config} />}
 
       {/* Subir: la flecha, el nivel al que se llega y su precio, en rojo si no llega. */}
       {parcel.next_upgrade_cost && (
@@ -637,12 +639,6 @@ function ExpeditionSection({ player, balances, busy, onSend, open }) {
 }
 
 /**
- * El autómata que está en esta parcela.
- *
- * Dos cifras, que son las dos que un nivel compra... o mejor dicho, la que compra: el daño.
- * No hay condición ni forma que mirar, porque un autómata no tiene vida.
- */
-/**
  * Los talleres que tocan esta casilla: los dueños posibles de una cochera.
  *
  * Adyacencia de rey —diagonales incluidas— que es la misma que usa el servidor en
@@ -660,18 +656,31 @@ function workshopsTouching(garage, colony) {
   return out
 }
 
+/**
+ * Lo que gana la siguiente serie: cuánto menos tarda cada máquina en una obra y, si toca, la plaza
+ * nueva. En el nivel máximo no hay siguiente y no sale nada.
+ */
 function SoldierStats({ soldier, next, config }) {
   if (!soldier) {
     return (
       <p className="note">Taller sin autómata. No debería pasar: vuelve a cargar la página.</p>
     )
   }
-  const yields = (level) => workYield(level, config)
+  if (!next) return null
+  // El mismo trabajo a más ritmo: el tiempo va con el inverso de lo que rinde.
+  const saved = 1 - workYield(soldier.level, config) / workYield(next.level, config)
+  const ladder = soldier.type?.ladder
+  const slots = slotsAt(ladder, next.level) - slotsAt(ladder, soldier.level)
 
   return (
-    <Stat icon="build" label="Rinde por segundo" color="#FFB894">
-      {yields(soldier.level)}/s
-      {next && <span className="stat-next">→ {yields(next.level)}/s</span>}
+    <Stat icon="clock" label="Tiempo de obra" color="#FFB894">
+      −{saved.toLocaleString('es-ES', { style: 'percent' })}
+      {slots > 0 && (
+        <span className="stat-slot">
+          <Glyph name="maquinas" size={13} />
+          +{slots} {slots === 1 ? 'plaza' : 'plazas'}
+        </span>
+      )}
     </Stat>
   )
 }

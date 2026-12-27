@@ -1055,6 +1055,15 @@ button:disabled {
   color: var(--paper);
 }
 
+/* La plaza nueva de la siguiente serie, junto al tiempo que ahorra. */
+.stat-slot {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+
 /* Atenuado, no reetiquetado: el ojo lee el par como «ahora → después». */
 .stat-next {
   display: inline-flex;
