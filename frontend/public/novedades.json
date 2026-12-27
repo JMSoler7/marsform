@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-27",
+    "titulo": "El «Almacén» de los bancos pasa a llamarse «Silo de banco»",
+    "texto": "El edificio «Almacén» pasa a llamarse «Silo de banco», para no confundirlo con el almacén de reservas.",
+    "pr": 372,
+    "issue": 369
+  },
+  {
+    "fecha": "2026-12-27",
     "titulo": "Catálogo: dibujos que se vean, sin chapa repetida ni rótulos de pestaña",
     "texto": "En «Construir» los edificios se ven más grandes y sobre suelo claro, y las pestañas de arriba quedan solo con su icono.",
     "pr": 368,
