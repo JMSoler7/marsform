@@ -94,7 +94,7 @@ class MotorDeNocheTests(SimpleTestCase):
         extraer(sin, colonia(), AMANECE, hasta, ciclo=None)
 
         self.assertEqual(sin.hielo, 35)
-        self.assertAlmostEqual(con.hielo, 25, places=6)
+        self.assertAlmostEqual(con.hielo, 300, places=6)
 
     def test_da_lo_mismo_de_una_vez_que_a_trozos(self):
         desde, hasta = AMANECE + 7 * MINUTO, AMANECE + 200 * MINUTO

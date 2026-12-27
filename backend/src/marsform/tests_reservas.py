@@ -71,10 +71,10 @@ class MotorDeReservasTests(SimpleTestCase):
 
     def test_acumulan_segun_el_tiempo_cada_una_su_clase(self):
         mundo = estado()
-        avanzar(mundo, [perforadora('hielo'), perforadora('metales')], 2)
-        self.assertEqual((mundo.hielo, mundo.metales, mundo.minerales), (50, 50, 0))
-        avanzar(mundo, [perforadora('hielo')], 1, desde=AHORA + 2 * HORA)
-        self.assertEqual((mundo.hielo, mundo.metales), (75, 50))
+        avanzar(mundo, [perforadora('hielo'), perforadora('metales'), nave()], 2)
+        self.assertEqual((mundo.hielo, mundo.metales, mundo.minerales), (600, 600, 0))
+        avanzar(mundo, [perforadora('hielo'), nave()], 1, desde=AHORA + 2 * HORA)
+        self.assertEqual((mundo.hielo, mundo.metales), (900, 600))
 
     def test_en_ceniza_acumula_la_clase_que_hay_en_ceniza(self):
         # Una celda que en Ceniza tiene hielo y en Marte otra cosa o nada.
@@ -86,21 +86,21 @@ class MotorDeReservasTests(SimpleTestCase):
         reservas.avanzar(
             mundo, [parcela], AHORA, AHORA + HORA, semilla=SEMILLA, cuerpo='ceniza',
             origin_power=Decimal('1'), origin_parts=Decimal('1'))
-        self.assertEqual((mundo.hielo, mundo.metales, mundo.minerales), (25, 0, 0))
+        self.assertEqual((mundo.hielo, mundo.metales, mundo.minerales), (300, 0, 0))
         _, por_hora = reservas.situacion(
             [parcela], AHORA, semilla=SEMILLA, cuerpo='ceniza',
             origin_power=Decimal('1'), origin_parts=Decimal('1'))
-        self.assertEqual(por_hora['hielo'], 25)
+        self.assertEqual(por_hora['hielo'], 300)
 
     def test_no_pasan_del_techo(self):
         mundo = estado()
         avanzar(mundo, [perforadora()], 100)
-        self.assertEqual(mundo.hielo, 200)
+        self.assertEqual(mundo.hielo, 300)
 
     def test_la_nave_sube_el_techo(self):
         mundo = estado()
         avanzar(mundo, [perforadora(), nave()], 100)
-        self.assertEqual(mundo.hielo, 1000)
+        self.assertEqual(mundo.hielo, 2400)
 
     def test_lo_que_pasa_del_techo_no_se_recorta(self):
         mundo = estado(hielo=Decimal('900'))
@@ -114,19 +114,19 @@ class MotorDeReservasTests(SimpleTestCase):
 
         avanzar(mundo, [perforadora(), nave(level=0, pending_level=1,
                                             ready_at=AHORA + 1000 * HORA)], 100)
-        self.assertEqual(mundo.hielo, 200)
+        self.assertEqual(mundo.hielo, 300)
 
     def test_la_perforadora_cuenta_desde_que_termina(self):
         mundo = estado()
-        avanzar(mundo, [perforadora(level=0, pending_level=1, ready_at=AHORA + HORA)], 3)
-        self.assertEqual(mundo.hielo, 50)
+        avanzar(mundo, [perforadora(level=0, pending_level=1, ready_at=AHORA + HORA)], 1.5)
+        self.assertEqual(mundo.hielo, 150)
 
     def test_el_techo_de_la_nave_vale_desde_que_termina(self):
-        # Sin nave se llena a las 8 h y se para; la nave llega a las 10 h y sigue desde ahí.
+        # Sin nave se llena a la hora y se para; la nave llega a las 10 h y sigue desde ahí.
         mundo = estado()
         avanzar(mundo, [perforadora(), nave(level=0, pending_level=1,
                                             ready_at=AHORA + 10 * HORA)], 12)
-        self.assertEqual(mundo.hielo, 250)
+        self.assertEqual(mundo.hielo, 900)
 
     def test_sin_energia_no_se_extrae(self):
         mundo = estado()
@@ -182,7 +182,7 @@ class ReservasDeLaPartidaTests(TestCase):
         for reserva in datos.values():
             self.assertEqual(
                 (reserva['cantidad'], reserva['techo'], reserva['llena']),
-                ('0.0000', '200.00', False))
+                ('0.0000', '300.00', False))
 
     def test_la_perforadora_se_rechaza_sin_yacimiento(self):
         self.solar(self.secas[0])
@@ -203,22 +203,22 @@ class ReservasDeLaPartidaTests(TestCase):
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
         datos = self.reservas(respuesta.json()['player'])
         self.assertEqual((datos['hielo']['por_hora'], datos['metales']['por_hora']),
-                         ('0.00', '25.00'))
+                         ('0.00', '300.00'))
 
     def test_se_construye_y_extrae_mientras_no_estas_hasta_llenarse(self):
         self.solar(self.hielo)
         respuesta = self.construir(self.hielo, 'perforadora')
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
 
-        # Primero, que termine la obra; después, dos horas de trabajo.
-        antes = self.reservas(self.post('player/skip-clock/', seconds=3600).json()['player'])
-        despues = self.reservas(self.post('player/skip-clock/', seconds=7200).json()['player'])
+        # Primero, que termine la obra; después, media hora de trabajo.
+        antes = self.reservas(self.post('player/skip-clock/', seconds=180).json()['player'])
+        despues = self.reservas(self.post('player/skip-clock/', seconds=1800).json()['player'])
         self.assertAlmostEqual(
-            float(despues['hielo']['cantidad']) - float(antes['hielo']['cantidad']), 50, delta=0.1)
+            float(despues['hielo']['cantidad']) - float(antes['hielo']['cantidad']), 150, delta=1)
 
         lleno = self.reservas(self.post('player/skip-clock/', seconds=86400).json()['player'])
         self.assertEqual(
-            (lleno['hielo']['cantidad'], lleno['hielo']['llena']), ('200.0000', True))
+            (lleno['hielo']['cantidad'], lleno['hielo']['llena']), ('300.0000', True))
         self.assertFalse(lleno['metales']['llena'])
 
     def test_reiniciar_vacia_las_reservas(self):

@@ -40,7 +40,7 @@ function sections({ fronts, green, stipendCap, probes }) {
         'El banco guarda monedas: púlsalo para cobrar.',
         `El Núcleo da una subvención de hasta ${stipendCap} monedas: púlsalo también.`,
         'Cada taller gasta su componente y los de los talleres anteriores.',
-        'La perforadora, sobre un yacimiento, saca reservas. Cada nave de acopio guarda 800 t más.',
+        'La perforadora, sobre un yacimiento, saca reservas. Cada nave de acopio guarda 2.100 t más.',
         'Subir de nivel cuesta monedas; desde el nivel 6, también reservas.',
         'Cada cuadrilla lleva una obra. Las grúas, enterradas, dan más.',
         'Cancelar una construcción devuelve lo pagado.',
