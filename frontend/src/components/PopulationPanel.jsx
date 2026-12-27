@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatLeft } from '../game/clock'
+import { colonyIdle } from '../game/population'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 
@@ -8,6 +9,8 @@ import Glyph from './Glyph'
  * los sitios libres sobre los que hay (con algún módulo de vivienda) y la nave. Si no sale ninguna
  * nave, en su sitio va lo que falta: vivienda (la casa), comida (el brote) o las dos. Al tocar, el
  * detalle: una fila por cosa, con su icono y su cifra.
+ *
+ * Mientras no pueda llegar nadie y no haya a quién contar (`colonyIdle`), no sale.
  *
  * Todo llega del servidor (`serialize_population`) y se pone al día con la sincronización, como las
  * reservas: la cuenta atrás es la de la última.
@@ -19,7 +22,7 @@ import Glyph from './Glyph'
  */
 export default function PopulationPanel({ population, onShowSources, compact = false }) {
   const [open, setOpen] = useState(false)
-  if (!population) return null
+  if (!population || colonyIdle(population)) return null
   const { personas, plazas, faltas } = population
   const left = population.segundos_para_la_nave
   const missing = faltas.length > 0
