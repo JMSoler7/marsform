@@ -164,17 +164,18 @@ class DuracionesTests(SimpleTestCase):
             self.assertGreaterEqual(segundos, 60)
             self.assertLessEqual(segundos, 3 * 60)
 
-    def test_en_el_anillo_20_rondan_las_ocho_horas(self):
+    def test_en_el_anillo_20_son_media_hora(self):
+        # El tope (decisión #450): antes eran ocho horas.
         tiempos = self.anillo(20, 13)
-        self.assertEqual(max(tiempos), 8 * self.HORA)
-        self.assertGreaterEqual(min(tiempos), 7.5 * self.HORA)
+        self.assertEqual(max(tiempos), self.HORA / 2)
+        self.assertEqual(min(tiempos), self.HORA / 2)
 
-    def test_crece_con_la_distancia_hasta_las_8_horas(self):
+    def test_crece_con_la_distancia_hasta_la_media_hora(self):
         medias = []
         for anillo in range(1, 21):
             tiempos = self.anillo(anillo, 13)
             self.assertGreaterEqual(min(tiempos), 60)
-            self.assertLessEqual(max(tiempos), 8 * self.HORA)
+            self.assertLessEqual(max(tiempos), self.HORA / 2)
             medias.append(sum(tiempos) / len(tiempos))
         self.assertEqual(medias, sorted(medias))
         # Poco a poco: ningún anillo dura el doble que el anterior.
