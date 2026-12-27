@@ -15,6 +15,36 @@
   «nada útil que hacer»).
 - El precio: la partida **avanza mucho más deprisa** (ver «Lo que mueve de paso»).
 
+## Topes de 30 y 15 minutos (#458)
+
+Medido el 27/12/2026, semilla 1, radio 20 (decisión #450: solo topes). Conquistar y construir pasan
+de 8 h a **30 min** como mucho, y explorar, de 4 h a **15 min** (`catalogo/tiempos.json`). Las bases y
+los multiplicadores no cambian. Al levantar un plano que pide más (el Puerto), manda el plano.
+
+| cuándo | `ritmo`: antes → ahora | `simular`: antes → ahora |
+| --- | --- | --- |
+| Anillo 4 cerrado | 31 min → 31 min | 0,51 h → 0,51 h |
+| Anillo 6 | 1,9 h → 1,9 h | 2,05 h → 2,05 h |
+| Anillo 10 | 13,0 h → **10,7 h** | 14,1 h → **11,6 h** |
+| «Agua líquida» | 1,15 h → 1,15 h | 0,33 h → 0,33 h |
+| «Primera escarcha» | 5,0 h → 5,0 h | 4,21 h → 4,21 h |
+| «Aire denso» | — | 81,4 h → 81,1 h |
+| «Primeras plantas» | — | 117,8 h → 113,4 h |
+| «Aire respirable» | — | 394,8 h → 388,7 h |
+| Puerto | — | 122,2 h → 117,7 h |
+| El mapa entero (anillo 20) | — | 968 h → **89 h** |
+
+- `ritmo` es el jugador de `simular --ritmo`, cortado a las 24 h; `simular`, el de
+  `simular --semilla 1` (con `--dias 28` para los umbrales de después).
+- **La primera hora no cambia**, ni las primeras 5 horas (`simular --ritmo --semilla 1`).
+- **El final del mapa se acerca muchísimo:** de 40 días a menos de 4. Del anillo 13 en adelante casi
+  todo tarda lo mismo, como avisaba la decisión.
+- **Horas 5–24** (`ritmo`, «nada que pulsar»): la espera más larga pasa de 2 a 8 min, y la mediana, de
+  40 a 59 s. En «nada útil que hacer», de 9 a 8 min y de 2 a 1 min.
+- **Ojo:** hasta acabar el mapa (89 h), el conectado de `simular` pasa el 39 % del tiempo sin nada
+  que empezar, en ratos de 8 min como mucho. Antes era el 0,8 %, pero sobre las 968 h enteras, así
+  que las dos cifras no miden el mismo tramo.
+
 ## La batería en minutos (#455)
 
 Medido el 27/12/2026. La batería tardaba 4 h en ablandar su celda, y las celdas se toman en minutos.
@@ -217,7 +247,7 @@ ve ventanas: lo de silos, batería y avisos sale de las reglas y del código, no
 | # | qué | dónde | peso en una sesión de 30–60 min | propuesta |
 | --- | --- | --- | --- | --- |
 | 1 | **Reservas a ritmo de horas** (hecho en la #449, arriba). Una perforadora saca 25 t/h. Desde el nivel 6 las subidas piden reservas: taller del Trípode 13 y 18 t (31 y 43 min); banco, placa o fábrica 76 t (3 h), y 245 t en 7→8, por encima del techo de 200 t. Depuradora 80 + 80 t y batería 150 + 100 t | `catalogo/edificios.json`, `catalogo/reservas.json` | **Alto.** El Trípode llega a la serie 5–6 en la primera hora y ahí lo frena el metal: a los 60 min hay 2,5 t (mediana) | Acortar (issue A) |
-| 2 | **Curvas por anillo y por nivel.** Conquistar ×1,55 por anillo (anillo 10, 52 min; 14, 5 h; tope 8 h); obra ×1,25 por anillo y ×1,3 por nivel (nivel 9 en el anillo 5, 26 min); explorar ×1,4 (tope 4 h). Cifras con máquinas de nivel 1 | `catalogo/tiempos.json` | **Nada en la primera hora; alto desde la hora 4:** una celda pasa de 79 s a 5 min, y a 16 min a las 24 h | Decisión (issue D) |
+| 2 | **Curvas por anillo y por nivel** (topes puestos en la #458, arriba). Conquistar ×1,55 por anillo (anillo 10, 52 min; 14, 5 h; tope 8 h); obra ×1,25 por anillo y ×1,3 por nivel (nivel 9 en el anillo 5, 26 min); explorar ×1,4 (tope 4 h). Cifras con máquinas de nivel 1 | `catalogo/tiempos.json` | **Nada en la primera hora; alto desde la hora 4:** una celda pasa de 79 s a 5 min, y a 16 min a las 24 h | Decisión (issue D) |
 | 3 | **Silos que se llenan.** Cada banco se llena en 50 min a cualquier nivel, y la subvención en 33 min; llenos, dejan de producir. Hay que pulsar «Cobrar» hasta encontrar el Recolector | `motor/economia.py`, `support.py` (`STORE_FACTOR`), `GAME_STIPEND_CAP` | **Bajo en monedas:** en la primera hora, bancos y subvención dan 6.900 y el botín 87.000 (7 %), con 23 bancos. Es un toque de relleno y castiga no volver (§9, regla 3) | Decisión (issue E) |
 | 4 | **El suelo madura un paso cada 30 min** (hecho en la #452, arriba) en todo el planeta | `catalogo/etapas.json` | **Medio:** 2 pasos por hora con 120 celdas; a los 60 min, 1. No se ve moverse, que es lo que pide §9 | Acortar (issue B) |
 | 5 | **Colonos y naves.** La comida sale de celdas verdes, que piden «Primeras plantas» (unas 100 h). Después, 2 personas cada 12 h: 4 días por cada 15 colonos | `catalogo/poblacion.json`, `catalogo/planeta.json` | **Cero:** 0 colonos a la hora y a las 24 h | Decisión (issue F) |
