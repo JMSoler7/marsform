@@ -2718,16 +2718,6 @@ button.alarm:hover { filter: brightness(1.2); }
   margin-bottom: 6px;
 }
 
-/* El ancho fijo hace que la fila mida siempre lo mismo y los botones no se muevan bajo el cursor. */
-.brigade-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 3px;
-  flex: 0 0 auto;
-  width: 66px;
-}
-
 /* El botón de abrir una obra. El hueco deja sitio a su relieve. */
 .open-actions {
   padding-bottom: 3px;
@@ -2739,14 +2729,6 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 8px;
   margin-top: 8px;
   padding-bottom: 3px;
-}
-
-.brigade-controls .btn {
-  min-width: 25px;
-  padding-left: 5px;
-  padding-right: 5px;
-  justify-content: center;
-  font-weight: 700;
 }
 
 /* ═══════════════════════════ el tutorial ═══════════════════════════
@@ -3063,3 +3045,44 @@ button.alarm:hover { filter: brightness(1.2); }
   border-color: var(--amber);
   box-shadow: none;
 }
+
+/* ═══════════════════════════ la brigada ═══════════════════════════ */
+
+/* Las máquinas en puntos: lleno, trabajando; hueco, en casa. */
+.dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--paper); }
+.dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
+.dot.is-out { background: var(--amber); }
+.dot.is-away { background: rgba(230, 201, 164, 0.45); border-color: transparent; }
+
+.fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
+.fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.fleet-chip {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 8px;
+  background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 6px;
+  color: inherit; cursor: pointer;
+}
+.fleet-chip[aria-expanded='true'] { border-color: var(--amber); }
+.fleet-works {
+  max-height: 30vh; overflow-y: auto; padding: 2px 8px;
+  background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 6px;
+}
+.fleet-work { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; }
+.fleet-work + .fleet-work { border-top: 1px solid rgba(230, 201, 164, 0.08); }
+.fleet-cell {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 40px;
+  padding: 0; background: none; border: 0; font: inherit; font-size: 12px; color: var(--paper);
+  cursor: pointer;
+}
+
+/* Quitar y poner, con lo que quedará debajo. El ancho fijo evita que los botones se muevan. */
+.crew { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; width: 128px; gap: 3px; }
+.crew-buttons { display: flex; gap: 4px; width: 100%; }
+.crew-buttons .btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1;
+  min-width: 0; min-height: 40px; gap: 1px; padding: 2px; font-weight: 700;
+}
+.crew-buttons small { font-size: 10px; font-weight: 400; text-transform: none; white-space: nowrap; }
+.crew-donor { font-family: var(--mono); font-size: 10px; color: var(--paper-dim); white-space: nowrap; }
+
+.fleet-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--paper); }
+.open-actions .btn + .btn { margin-top: 8px; }

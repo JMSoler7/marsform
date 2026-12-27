@@ -192,12 +192,12 @@ export function workYield(level, config) {
 }
 
 export const TRADES = {
-  scout: { verb: 'prospectar', name: 'ojos', chassis: 'Zumbador' },
-  mortar: { verb: 'romper', name: 'artillería', chassis: 'Oruga' },
-  shooter: { verb: 'escoltar', name: 'escolta', chassis: 'Trípode' },
-  roller: { verb: 'allanar', name: 'peso', chassis: 'Rodillo' },
-  freezer: { verb: 'enfriar', name: 'frío', chassis: 'Nevera' },
-  mender: { verb: 'remachar', name: 'remaches', chassis: 'Remachadora' },
+  scout: { verb: 'prospectar', name: 'ojos', chassis: 'Zumbador', plural: 'Zumbadores' },
+  mortar: { verb: 'romper', name: 'artillería', chassis: 'Oruga', plural: 'Orugas' },
+  shooter: { verb: 'escoltar', name: 'escolta', chassis: 'Trípode', plural: 'Trípodes' },
+  roller: { verb: 'allanar', name: 'peso', chassis: 'Rodillo', plural: 'Rodillos' },
+  freezer: { verb: 'enfriar', name: 'frío', chassis: 'Nevera', plural: 'Neveras' },
+  mender: { verb: 'remachar', name: 'remaches', chassis: 'Remachadora', plural: 'Remachadoras' },
 }
 
 export function tradeName(role) {
@@ -206,4 +206,51 @@ export function tradeName(role) {
 
 export function tradeChassis(role) {
   return TRADES[role]?.chassis ?? role
+}
+
+/** «Trípode» o «Trípodes», según cuántos. */
+export function chassisCount(role, count) {
+  return count === 1 ? tradeChassis(role) : TRADES[role]?.plural ?? role
+}
+
+/**
+ * Lo que le quedaría a la obra con estas máquinas, en segundos, o `null` si se quedaría parada. Es
+ * lo que se enseña **antes** de mover una: la misma cuenta por fases que `phaseTimes`.
+ */
+export function leftWith(operation, config, machines) {
+  const times = phaseTimes({ ...operation, machines }, config)
+  if (times.some((entry) => entry.seconds == null)) return null
+  return times.reduce((sum, entry) => sum + entry.seconds, 0)
+}
+
+/** Las máquinas de la obra con una más de este taller. */
+export function withOne(operation, soldier) {
+  return [...(operation.machines ?? []),
+    { soldier: soldier.id, role: soldier.role, level: soldier.level }]
+}
+
+/** Las máquinas de la obra sin una de este taller: la última que llegó, como hace el servidor. */
+export function withoutOne(operation, soldierId) {
+  const machines = [...(operation.machines ?? [])]
+  const at = machines.map((machine) => machine.soldier).lastIndexOf(soldierId)
+  if (at >= 0) machines.splice(at, 1)
+  return machines
+}
+
+/** Los oficios que la obra todavía pide: los de sus fases sin cumplir. */
+export function rolesLeft(operation) {
+  const done = liveProgress(operation)
+  return new Set((operation.phases ?? [])
+    .filter((phase) => done < Number(phase.to ?? 0))
+    .flatMap((phase) => phase.needs ?? []))
+}
+
+/**
+ * De qué otra obra se traería una máquina de este taller: la que más tiene. `null` si no hay
+ * ninguna fuera de `target`.
+ */
+export function donorFor(operations, target, soldierId) {
+  return (operations ?? [])
+    .filter((one) => (one.x !== target.x || one.y !== target.y) && onSite(one, soldierId) > 0)
+    .sort((a, b) => onSite(b, soldierId) - onSite(a, soldierId))[0] ?? null
 }

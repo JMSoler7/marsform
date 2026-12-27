@@ -229,8 +229,8 @@ function takeStep(state, step, read, link) {
         at: there,
         title: first ? 'Sin máquinas no avanza' : 'Manda la brigada',
         text: first
-          ? 'Manda las dos plazas: la obra irá el doble de rápido.'
-          : 'Manda las dos plazas del Trípode.',
+          ? 'Manda los dos Trípodes: la obra irá el doble de rápido.'
+          : 'Manda los dos Trípodes.',
       }
     }
     return {
