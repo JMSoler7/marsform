@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Los avisos esperan a que acabe la muralla",
+    "texto": "Si un explorador vuelve o Marte cruza un umbral mientras juegas una conquista, el aviso te espera y sale al volver al mapa.",
+    "pr": 555,
+    "issue": 553
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Ayuda: Mapa, Construir y Marte en filas de etiqueta y dato, como Conquistar",
     "texto": "La ayuda de Mapa, Construir y Marte se lee ahora de un vistazo, con filas cortas en lugar de frases.",
     "pr": 551,
