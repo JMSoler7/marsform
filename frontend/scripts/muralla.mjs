@@ -5,7 +5,8 @@
  *
  * Arranca `manage.py testserver` (base de datos de pruebas, recién creada), compila el juego en una
  * carpeta temporal y, en escritorio y en móvil horizontal: abre una partida nueva, entra en una celda
- * desde el mapa, se retira (la celda queda a medias), vuelve y deja jugar a la IA
+ * desde el mapa, se retira (la celda queda a medias; en escritorio, además, «Otra vez» abre otra
+ * partida ahí mismo), vuelve y deja jugar a la IA
  * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
  * escritorio, además, que «Construir aquí» abre el catálogo en esa celda y que el tutorial sigue por
  * ahí. Guarda las
@@ -165,7 +166,9 @@ async function juega(base, tamano) {
   await foto('1-ficha')
 
   // Primera partida: se construye un rato y se retira.
+  const primera = page.waitForRequest((req) => req.url().includes('/conquista/empezar/'))
   await entra()
+  const jugada = (await primera).postDataJSON()
   // Los mandos se explican con ratón y teclado; con el dedo, no.
   const conAyuda = tamano.opciones.hasTouch ? 0 : 1
   assert.equal(await page.locator('.muralla-ayuda').count(), conAyuda, 'los mandos en la primera partida')
@@ -220,6 +223,7 @@ async function juega(base, tamano) {
   }
   await page.getByRole('button', { name: 'Retirarse' }).click()
   await page.getByRole('button', { name: '¿Seguro?' }).click()
+  if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada)
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
@@ -345,6 +349,40 @@ async function juega(base, tamano) {
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()
+}
+
+/**
+ * «Otra vez», tras retirarse: partida nueva en la misma celda, con el muro como quedó. La deja
+ * también retirada, en el panel final.
+ */
+async function otraVez(page, pide, foto, jugada) {
+  const boton = page.getByRole('button', { name: 'Otra vez' })
+  await boton.waitFor()
+  await foto('2-otra-vez')
+  // El muro tal como estaba al retirarse, para compararlo con el guardado.
+  const vieja = await page.evaluate(() => {
+    window.__vieja = window.__muralla
+    return window.__muralla.J.resultado().alturas
+  })
+  const empieza = page.waitForResponse((res) => res.url().includes('/conquista/empezar/'))
+  await boton.click()
+  const respuesta = await empieza
+  const celda = respuesta.request().postDataJSON()
+  const nueva = await respuesta.json()
+  assert.ok(respuesta.ok(), `«Otra vez» no empieza: ${JSON.stringify(nueva)}`)
+  assert.deepEqual(celda, jugada, '«Otra vez» cambia de celda')
+  const guardadas = (await pide(`parcels/briefing/?x=${celda.x}&y=${celda.y}`)).partida.alturas
+  assert.deepEqual(nueva.alturas, guardadas, 'no se parte de las alturas guardadas')
+  assert.equal(guardadas.length, vieja.length)
+  guardadas.forEach((h, i) => assert.ok(Math.abs(h - vieja[i]) < 0.02,
+    `el tramo ${i} no quedó como estaba: ${h} y ${vieja[i]}`))
+  await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
+  assert.equal((await pide('player/')).conquistas.length, 1, 'no hay partida nueva abierta')
+  // La escena nueva tarda en sus primeros fotogramas sin tarjeta gráfica, y el «¿Seguro?» caduca a
+  // los 3 s: los dos clics van sin las esperas de Playwright.
+  await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+  await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
+  await boton.waitFor()
 }
 
 /**

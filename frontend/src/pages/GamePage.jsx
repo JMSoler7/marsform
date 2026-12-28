@@ -124,6 +124,8 @@ export default function GamePage() {
   const [marks, setMarks] = useState([])
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
+  // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
+  const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
   const [world, setWorld] = useState(false)
   // El mapa de calor: apagado por defecto. Se enciende en la ventana del sector y se apaga en su
@@ -1260,12 +1262,14 @@ export default function GamePage() {
 
       {conquista && player && (
         <Muralla
+          key={intento}
           celda={conquista}
           player={player}
           onPlayer={syncPlayer}
           onParcel={applyParcel}
           onClose={closeConquest}
           onBuild={buildOnConquest}
+          onRetry={() => setIntento((n) => n + 1)}
         />
       )}
 

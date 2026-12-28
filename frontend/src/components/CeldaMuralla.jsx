@@ -1,4 +1,5 @@
 import { formatLeft, repairLeft } from '../game/clock'
+import { automatasLibres } from '../game/muralla/libres'
 
 /**
  * La parte de la ficha de una celda libre que contesta «¿podré con esa?» (`docs/diseno.md` §18):
@@ -9,8 +10,7 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
   if (!partida) return null
   // Una partida que se quedó abierta se cierra al entrar, y sus autómatas vuelven.
   const abiertas = (player?.conquistas ?? []).length > 0
-  const libres = (player?.soldiers ?? []).reduce(
-    (total, one) => total + Math.max(0, Number(one.slots ?? 0) - Number(one.out ?? 0)), 0)
+  const libres = automatasLibres(player)
   const averiados = (player?.soldiers ?? []).reduce(
     (total, one) => total + Number(one.averiados ?? 0), 0)
   // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
