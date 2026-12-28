@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Fuera la pestaña Parque: repite la columna izquierda y el mapa del sector",
+    "texto": "La consola se queda con Construir y Ayuda: tus autómatas están en la columna izquierda y las máquinas enterradas que ya hayas descubierto, en el mapa del sector.",
+    "pr": 514,
+    "issue": 511
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Ficha del taller: subir enseña lo que gana el autómata en la muralla, no tiempos de obra",
     "texto": "Al subir un taller ahora ves cuánta vida y daño gana su autómata en la muralla, y si te da uno más.",
     "pr": 513,
