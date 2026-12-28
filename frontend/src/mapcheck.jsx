@@ -623,7 +623,13 @@ const PLAYER = {
     const param = (key, name, unidad, valor, rate, la_suben) => ({
       key, name, unidad, inicial: start[key], valor: marte ? start[key] : valor,
       por_hora: marte ? still(key) : rate, la_suben,
+      obra: { name: OBRAS[key], precio: '5000', sube: '0.15' },
     })
+    // Las obras de planeta, como en `catalogo/obras_de_planeta.json`.
+    const OBRAS = {
+      temperatura: 'Espejo orbital', presion: 'Voladura polar',
+      oxigeno: 'Siembra de algas', agua: 'Cometa de hielo',
+    }
     // `?parado`: una colonia sin terraformadores.
     const rising = (rate) => (params.has('parado') ? '0.0000' : rate)
     return {
@@ -1072,7 +1078,7 @@ function Harness() {
           )}
         </div>
         {!narrow && !apaisado && (
-          <MarteCompacto player={shown} onShowSources={showSources} />
+          <MarteCompacto player={shown} onShowSources={showSources} onPlanetWork={() => {}} />
         )}
 
         {debugShown && (

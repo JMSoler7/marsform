@@ -12,11 +12,6 @@ function shorterWorks(goal) {
   return Math.round((1 - Number(goal.efecto?.duracion_obras ?? 1)) * 100)
 }
 
-/** El nombre de un edificio y, si aún no se puede levantar, el umbral que pide. */
-function sourceLabel({ name, pide }) {
-  return pide ? `${name} (pide ${pide.toLowerCase()})` : name
-}
-
 /** Si el planeta no se ha movido: ningún hito, y ningún parámetro que suba o tenga avance. */
 function isStill({ parametros, metas }) {
   return metas.length > 0 && !metas.some((goal) => goal.conseguido) && parametros.every(
@@ -41,6 +36,7 @@ function ParamRow({
   const missing = mark == null ? 0 : Math.max(0, mark - Number(param.valor))
   const wait = missing > 0 ? timeToGoal(missing, rate) : null
   const detailId = `planet-param-${param.key}`
+  const source = param.la_suben?.[0]
   const ofNext = next?.minimos[param.key] != null
   let markClass = ' is-later'
   if (!missing) markClass = ' is-reached'
@@ -74,8 +70,16 @@ function ParamRow({
       </button>
       {open && (
         <div id={detailId} className="hud-planet-detail">
-          <b>{param.name}</b>
-          <span>{value} · {rate < 0 ? '' : '+'}{formatPlanet(rate)}/h</span>
+          <span className="hud-planet-value">
+            <b>{param.name}</b>
+            <span>{value}</span>
+          </span>
+          {wait && (
+            <span className="hud-planet-wait">
+              <Glyph name="clock" size={12} title="Tiempo" />
+              {wait}
+            </span>
+          )}
           {param.resta && (
             <span>{param.resta.name} −{formatPlanet(param.resta.por_hora)}/h</span>
           )}
@@ -86,12 +90,6 @@ function ParamRow({
                 : 'Tormenta de polvo: sube a la mitad'}
             </span>
           )}
-          {missing > 0 && (
-            <span>
-              faltan {formatPlanet(missing)} {param.unidad}
-              {wait ? ` · ${wait}` : ''}
-            </span>
-          )}
           {param.obra && onPlanetWork && (
             <button
               type="button"
@@ -99,13 +97,19 @@ function ParamRow({
               disabled={busy || wallet.money < Number(param.obra.precio)}
               onClick={() => onPlanetWork(param.key)}
             >
-              <span>{param.obra.name} +{formatPlanet(param.obra.sube)} {param.unidad}</span>
+              <span>{param.obra.name}</span>
               <AmountTags amounts={{ money: param.obra.precio }} wallet={wallet} />
             </button>
           )}
-          {param.la_suben?.length > 0 && (
-            <button type="button" onClick={() => onShowSources(param.la_suben[0].key)}>
-              Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
+          {source && (
+            <button
+              type="button"
+              className="hud-planet-source"
+              title={source.pide ? `Pide ${source.pide.toLowerCase()}` : undefined}
+              onClick={() => onShowSources(source.key)}
+            >
+              <Glyph name={source.pide ? 'lock' : 'build'} size={13} />
+              {source.name}{'\u00a0'}›
             </button>
           )}
           {markClass === '' && about}

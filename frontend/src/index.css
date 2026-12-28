@@ -676,6 +676,8 @@ button:disabled {
 }
 
 .hud-planet-detail b { color: var(--paper); }
+.hud-planet-value { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.hud-planet-wait { display: flex; align-items: center; gap: 4px; }
 
 .hud-planet-detail button {
   width: 100%;
@@ -692,12 +694,20 @@ button:disabled {
 
 .hud-planet-detail button:hover { background: rgba(230, 201, 164, 0.22); }
 
+.hud-planet-detail button.hud-planet-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .hud-planet-detail button.hud-planet-work {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin: 2px 0;
+  white-space: nowrap;
 }
 
 .hud-planet-detail button.hud-planet-work:disabled {
@@ -2585,7 +2595,7 @@ button.alarm:hover { filter: brightness(1.2); }
   box-shadow: 0 0 0 1px rgba(159, 230, 255, 0.5), 0 0 14px rgba(159, 230, 255, 0.22);
 }
 
-/* La ficha a la que lleva «Lo sube: …», un par de segundos. En ámbar, que no es el verde de «cabe
+/* La ficha a la que lleva el botón del edificio en Marte, un par de segundos. En ámbar, que no es el verde de «cabe
    aquí» ni el cian de «en la mano», y fijo: no hay nada que apagar con `prefers-reduced-motion`. */
 .build-card.is-pointed {
   border-color: var(--amber);
