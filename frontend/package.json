@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "bichos": "vite --open /bichos-prototipo.html",
+    "tirador": "vite --open /muralla-prototipo.html",
     "build": "vite build",
     "preview": "vite preview",
     "capturas": "node scripts/capturas.mjs",

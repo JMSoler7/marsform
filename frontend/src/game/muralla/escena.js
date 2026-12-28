@@ -26,7 +26,7 @@ const rr = (a, b) => a + R() * (b - a)
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
  * pantalla a suelo) y `cierra()`.
  */
-export function crearEscena(lienzo, J, { semilla }) {
+export function crearEscena(lienzo, J, { semilla, prototipo }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -216,12 +216,12 @@ export function crearEscena(lienzo, J, { semilla }) {
     c.position.set(x, WH + 0.05, z)
     c.rotation.y = PI / 2
   }
-  for (const [z0, z1] of [[-40, -9], [9, 34]]) muralla(scene, z1 - z0, -12, (z0 + z1) / 2)
+  if (!prototipo) for (const [z0, z1] of [[-40, -9], [9, 34]]) muralla(scene, z1 - z0, -12, (z0 + z1) / 2)
   // El tramo de la muralla que se baja cuando la celda se cierra.
   const porton = new THREE.Group()
   porton.position.x = -12
   scene.add(porton)
-  muralla(porton, 17, 0, 0)
+  if (!prototipo) muralla(porton, 17, 0, 0)
 
   // ---------- el verde que brota al cerrar ----------
   const plantas = []
@@ -662,7 +662,11 @@ export function crearEscena(lienzo, J, { semilla }) {
   const suelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const punto = new THREE.Vector3()
 
+  // PROTOTIPO: la muralla y el tirador de `murallaPrototipo.js`.
+  const proto = prototipo?.({ scene, fx, porton, J, mat, suena: SONIDOS.rafaga })
+
   return {
+    proto, CP, CL, cam,
     /** El punto del suelo que hay bajo un punto de la pantalla. */
     apunta(clientX, clientY) {
       const r = lienzo.getBoundingClientRect()
@@ -678,6 +682,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       pintaHorda()
       pintaBarreras()
       pintaMuros(dt)
+      proto?.paso(dt)
       fx.avanza(dt)
       mira()
       temblor = max(temblor, J.S.temblor)
@@ -685,7 +690,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       temblor = max(0, temblor - real * 2.2)
       const k = calma ? 0 : temblor * temblor * 0.35
       cam.position.set(CP.x + rr(-k, k), CP.y + rr(-k, k), CP.z + rr(-k, k))
-      cam.lookAt(CL.x + rr(-k, k) * 0.5, 0, CL.z)
+      cam.lookAt(CL.x + rr(-k, k) * 0.5, CL.y, CL.z)
       calidad(real)
       comp.render()
     },
