@@ -31,7 +31,7 @@ from .motor import (apertura, construccion, expedicion, muralla, niebla, obra, o
     planeta, poblacion, reparto, reservas, talleres, toma, terraformacion)
 from . import brigade
 from .serializers import (
-    blueprint_levels, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
+    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
     serialize_operation,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
     serialize_story,
@@ -1530,15 +1530,7 @@ def start_game(request):
     if running is not None:
         return Response({'error': GAME_HERE, 'partida': running.pk}, status=400)
 
-    crew = []
-    for soldier in soldiers:
-        kind = soldier.soldier_type
-        if kind is None:
-            continue
-        stats = muralla.estadisticas(kind.key, soldier.level, kind.power_growth, reglas=MURALLA)
-        if stats is None:
-            continue
-        crew += [(soldier, stats)] * max(0, soldier.slots - soldier.busy_count)
+    crew = cuadrilla_libre(soldiers)
     if not crew:
         return Response({'error': NO_FREE_AUTOMATA}, status=400)
 
@@ -1549,7 +1541,7 @@ def start_game(request):
         semilla=terrain.cell_hash(x + seed, y + seed * 7),
         dificultad=muralla.dificultad(
             parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
-            alturas=heights, reglas=MURALLA))
+            alturas=heights, cuadrilla=[stats for _, stats in crew], reglas=MURALLA))
     automata = []
     for soldier, stats in crew:
         unit = ConquistaAutomata.objects.create(conquista=game, soldier=soldier)

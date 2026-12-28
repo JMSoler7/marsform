@@ -43,7 +43,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       i, id: a.id, chasis: a.chasis, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
       accion: a.habilidad?.nombre ?? 'Construye',
       max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cd: a.recarga, v: a.velocidad,
-      construir: a.construir,
+      // Con una brigada corta, cada uno levanta más deprisa (`motor/muralla.dificultad`).
+      construir: a.construir * (dificultad.obra ?? 1),
       x, z, y: 0, a: 0, tx: x, tz: z, c: 0, down: false, rev: 0, stun: 0, dash: 0, fire: 0,
       calm: 9, wk: 0, mv: 0, kick: 0, aim: null,
     }
@@ -56,9 +57,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
 
   const prog = () => segs.reduce((a, s) => a + s.h, 0) / segs.length
 
+  // Con una brigada corta el gigante aguanta y pega menos (`motor/muralla.dificultad`).
+  const gigante = dificultad.gigante ?? 1
+
   function bicho(k, x, z) {
     const d = CASTAS[k]
-    const hp = d.hp * dificultad.vida_bichos
+    const hp = d.hp * dificultad.vida_bichos * (k === 2 ? gigante : 1)
     const b = {
       uid: ++serie, k, d, x, z, px: x, pz: z, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
@@ -374,7 +378,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     for (const o of vivos) {
       const n = hypot(o.x - b.sx, o.z - b.sz) || 0.1
       if (n < 4) {
-        hiere(o, 42)
+        hiere(o, 42 * gigante)
         o.x += ((o.x - b.sx) / n) * 3
         o.z += ((o.z - b.sz) / n) * 3
         o.tx = o.x
@@ -383,7 +387,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     }
     for (const s of segs) {
       if (cerca(s, b.sx, b.sz)[2] < 3.2 && s.h > 0.05) {
-        s.h = max(0, s.h - 0.24)
+        s.h = max(0, s.h - 0.24 * gigante)
         s.lock = false
         emite('tramoroto', { seg: s.i })
       }

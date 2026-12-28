@@ -9,22 +9,23 @@
     "nido": {"ritmo": 1.2, "tope": 6, "vida_bichos": 1.15, "gigantes": 1},
     "guardia": {"ritmo": 1.1, "tope": 4, "vida_bichos": 1.1, "gigantes": 1}
   },
+  "brigada": {"fuerza": 4, "construir": 0.125, "exponente_vida": 0.3, "tope_minimo": 6},
   "duracion": {"minima_base": 20, "minima_por_anillo": 2, "maxima": 600, "margen": 5},
   "averia_segundos": 180,
-  "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05},
+  "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},
   "recarga_minima": 0.5,
   "automatas": [
-    {"key": "raso", "vida": 100, "dano": 42, "disparo": 7, "recarga": 5, "velocidad": 8, "construir": 0.03,
+    {"key": "raso", "fuerza": 1, "vida": 100, "dano": 42, "disparo": 7, "recarga": 5, "velocidad": 8, "construir": 0.03,
      "habilidad": {"key": "canonazo", "nombre": "Cañonazo"}},
-    {"key": "cryo", "vida": 100, "dano": 0, "disparo": 0, "recarga": 7, "velocidad": 7.5, "construir": 0.03,
+    {"key": "cryo", "fuerza": 0.4, "vida": 100, "dano": 0, "disparo": 0, "recarga": 7, "velocidad": 7.5, "construir": 0.03,
      "habilidad": {"key": "congelar", "nombre": "Congelar"}},
-    {"key": "rodillo", "vida": 100, "dano": 30, "disparo": 0, "recarga": 4.5, "velocidad": 10, "construir": 0.03,
+    {"key": "rodillo", "fuerza": 1, "vida": 100, "dano": 30, "disparo": 0, "recarga": 4.5, "velocidad": 10, "construir": 0.03,
      "habilidad": {"key": "embestir", "nombre": "Embestir"}},
-    {"key": "remachadora", "vida": 100, "dano": 12, "disparo": 0, "recarga": 8, "velocidad": 8, "construir": 0.085,
+    {"key": "remachadora", "fuerza": 0.5, "vida": 100, "dano": 12, "disparo": 0, "recarga": 8, "velocidad": 8, "construir": 0.085,
      "habilidad": {"key": "cerrar", "nombre": "Cerrar de golpe"}},
-    {"key": "mortero", "vida": 100, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 7, "construir": 0.03,
+    {"key": "mortero", "fuerza": 0.3, "vida": 100, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 7, "construir": 0.03,
      "habilidad": null},
-    {"key": "zumbador", "vida": 70, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 11, "construir": 0.02,
+    {"key": "zumbador", "fuerza": 0.2, "vida": 70, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 11, "construir": 0.02,
      "habilidad": null}
   ]
 }
