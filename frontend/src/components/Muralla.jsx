@@ -213,7 +213,7 @@ export default function Muralla({
     }
     J.rendirse()
     setSeguro(false)
-    // Con Esc en pausa: el final tiene que correr.
+    // Se puede pulsar en pausa: el final tiene que correr.
     seguir()
   }
   useEffect(() => {
@@ -221,10 +221,8 @@ export default function Muralla({
     const reloj = setTimeout(() => setSeguro(false), 3000)
     return () => clearTimeout(reloj)
   }, [seguro])
-  useEscape(() => {
-    if (error || fin) onClose()
-    else retirarse()
-  })
+  // En partida, Esc pausa (abajo, con la P): rendirse queda solo en su botón.
+  useEscape(() => { if (error || fin) onClose() })
 
   useEffect(() => {
     if (!J) return undefined
@@ -234,7 +232,7 @@ export default function Muralla({
       // El mapa de debajo también escucha la «p» (`MapCanvas`): aquí se queda.
       if (letra === 'p') e.stopPropagation()
       if (e.repeat) return
-      if (letra === 'p') {
+      if (letra === 'p' || letra === 'escape') {
         if (enPausa.current) seguir()
         else pausar()
         return
@@ -393,8 +391,9 @@ export default function Muralla({
                   <p>Quietos, construyen</p>
                   <ul aria-label="Mandos">
                     <li>Mover <kbd>Mantén clic</kbd></li>
-                    <li>Habilidad <kbd>Espacio</kbd></li>
+                    <li>Habilidad <kbd>Ratón</kbd> + <kbd>Espacio</kbd></li>
                     {hud.bots.length > 1 && <li>Cambiar <kbd>Clic</kbd> <kbd>1–9</kbd></li>}
+                    <li>Pausa <kbd>Esc</kbd></li>
                   </ul>
                 </div>
               )}
