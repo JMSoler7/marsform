@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  Fragment, useEffect, useRef, useState,
+} from 'react'
 import BuildingCard from './BuildingCard'
 import Glyph from './Glyph'
-import { buildState, byFamily, defaultFamily, hasBuildable } from '../game/catalogue'
+import ResourceIcon from './ResourceIcon'
+import {
+  buildState, byFamily, defaultFamily, flowFix, hasBuildable, missingFlows,
+} from '../game/catalogue'
 import { FAMILIES } from '../game/families'
+import { FLOW_ORDER } from '../game/resources'
 
 /**
  * El catálogo de construcción: una pestaña por familia y, en cada una, sólo sus fichas.
@@ -117,9 +123,53 @@ export default function BuildingsPanel({
 }
 
 /**
+ * Por qué está bloqueada una ficha, para juntarlas: un caudal (el del botón «Falta luz ›» del
+ * detalle), un candado, ya levantada o sin cuadrilla. Si solo falta dinero no hay causa que poner: ya
+ * lo dice el precio en rojo, y van delante. `rank` es el orden de los grupos.
+ */
+function causeOf(blueprint, colony, blueprints) {
+  const { sealed, taken, short, free } = buildState(blueprint, colony)
+  if (sealed) return { id: 'lock', rank: 100, glyph: 'lock', label: 'Con candado' }
+  if (taken) return { id: 'check', rank: 101, glyph: 'check', label: 'Ya levantado' }
+  if (short.length > 0) {
+    const fix = flowFix(short, blueprints)
+    const key = fix?.key ?? FLOW_ORDER.find((flow) => short.some(([missing]) => missing === flow))
+      ?? short[0][0]
+    const text = missingFlows([key])
+    return {
+      id: key, rank: FLOW_ORDER.indexOf(key), resource: key, source: fix?.source,
+      label: text[0].toUpperCase() + text.slice(1),
+    }
+  }
+  if (!free) return { id: 'pause', rank: 102, glyph: 'pause', label: 'Cuadrillas ocupadas' }
+  return { id: 'money', rank: -1 }
+}
+
+/** La chapa que encabeza un grupo de bloqueadas. Solo la de un caudal con productor se pulsa. */
+function CauseBadge({ cause, onShowSources }) {
+  const icon = cause.resource
+    ? <ResourceIcon resource={cause.resource} size={24} />
+    : <Glyph name={cause.glyph} size={24} />
+  if (!cause.source) {
+    return <span className="bandeja-causa" role="img" aria-label={cause.label}>{icon}</span>
+  }
+  return (
+    <button
+      type="button"
+      className="bandeja-causa"
+      aria-label={cause.label}
+      onClick={() => onShowSources?.(cause.source.key)}
+    >
+      {icon}
+      <b aria-hidden="true">›</b>
+    </button>
+  )
+}
+
+/**
  * **La bandeja del escritorio**: sin pestañas. En una fila, lo que se puede levantar ahora, ordenado
- * por familia; lo demás, tras un botón con candado y número, que lo despliega encima. La fila de las
- * bloqueadas se abre sola si se señala una o el tutorial la pide.
+ * por familia; lo demás, tras un botón con candado y número, que lo despliega encima, junto por
+ * causas y con una chapa por causa. La fila de las bloqueadas se abre sola si se señala una o el tutorial la pide.
  */
 export function BuildingsTray({
   blueprints, wallet, headroom, target, busy, crewsFree, armed, goals, pointed, onBuild, onArm,
@@ -135,6 +185,14 @@ export function BuildingsTray({
   const open = (card) => card.key === armed || buildState(card, colony).can
   const ready = cards.filter(open)
   const locked = cards.filter((card) => !open(card))
+
+  const causes = new Map()
+  locked.forEach((blueprint) => {
+    const cause = causeOf(blueprint, colony, blueprints)
+    if (!causes.has(cause.id)) causes.set(cause.id, { ...cause, cards: [] })
+    causes.get(cause.id).cards.push(blueprint)
+  })
+  const lockedGroups = [...causes.values()].sort((a, b) => a.rank - b.rank)
 
   const isLocked = (key) => locked.some((card) => card.key === key)
   const askedPoint = loaded && isLocked(pointed?.key) ? pointed.at : null
@@ -172,7 +230,22 @@ export function BuildingsTray({
       <div className="plate bandeja-caja" role="group" aria-label="Construir">
         {blueprints.length === 0 && <p className="note">Cargando…</p>}
         {unfolded && locked.length > 0 && (
-          <div className="bandeja-fila is-bloqueadas">{locked.map(card)}</div>
+          <div className="bandeja-fila is-bloqueadas">
+            {/* Las fichas van seguidas, para que salten de línea una a una; la chapa, atada a la
+                primera de su grupo, para que no se quede sola al final de una línea. */}
+            {lockedGroups.map((group) => (group.id === 'money' ? group.cards.map(card) : (
+              <Fragment key={group.id}>
+                <div className="bandeja-grupo">
+                  <CauseBadge
+                    cause={group}
+                    onShowSources={(key) => { setDetail(null); onShowSources?.(key) }}
+                  />
+                  {card(group.cards[0])}
+                </div>
+                {group.cards.slice(1).map(card)}
+              </Fragment>
+            )))}
+          </div>
         )}
         <div className="bandeja-fila">
           {ready.map(card)}

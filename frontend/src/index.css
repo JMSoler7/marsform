@@ -2871,6 +2871,27 @@ button.alarm:hover { filter: brightness(1.2); }
 .bandeja-caja { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; padding: 6px; }
 .bandeja-fila { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 6px; }
 .bandeja-fila.is-bloqueadas { padding-bottom: 6px; border-bottom: 1px solid rgba(176, 130, 86, 0.3); }
+/* La chapa de la causa, delante de su grupo, algo separada del anterior. */
+.bandeja-grupo { display: flex; gap: 6px; }
+.bandeja-grupo:not(:first-child) { margin-left: 8px; }
+.bandeja-causa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 36px;
+  padding: 0;
+  color: var(--amber);
+  font-size: 18px;
+}
+button.bandeja-causa {
+  background: rgba(26, 18, 15, 0.82);
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+button.bandeja-causa:hover { border-color: var(--amber); }
 .bandeja-candado {
   display: flex;
   flex-direction: column;
@@ -2888,7 +2909,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .bandeja-candado.is-on { border-color: var(--amber); }
 
 /* La ficha mínima: dibujo y precio, con el borde de su familia. */
-.build-card.is-mini { position: relative; width: 104px; min-height: 96px; padding: 4px; border-color: var(--familia); }
+.build-card.is-mini { position: relative; justify-content: center; width: 104px; min-height: 96px; padding: 4px; border-color: var(--familia); }
 .build-card.is-mini:hover { border-color: var(--familia); filter: brightness(1.15); }
 .build-card.is-mini.is-locked:hover { filter: none; }
 /* `filter` y `transform` en la ficha la harían capa propia, y el detalle quedaría bajo las vecinas. */
@@ -2899,7 +2920,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .build-card.is-mini.is-armed { border-color: #9FE6FF; box-shadow: 0 0 0 2px #9FE6FF, 0 0 14px rgba(159, 230, 255, 0.4); }
 .build-card.is-mini.is-pointed { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
 .build-card.is-mini .build-card-art { height: 62px; margin-bottom: 0; }
-.build-card.is-mini :is(.build-card-cost, .build-card-cause) { justify-content: center; padding-top: 3px; border-top: 0; }
+.build-card.is-mini .build-card-cost { justify-content: center; padding-top: 3px; border-top: 0; }
 .build-card.is-mini .build-card-cost .tags { justify-content: center; flex-wrap: wrap; }
 .build-card.is-mini .build-card-info { width: 20px; height: 20px; }
 .build-card-family {

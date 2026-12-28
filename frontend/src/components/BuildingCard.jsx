@@ -4,28 +4,11 @@ import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
 import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
-import {
-  FLOW_ORDER, formatAmount, perHour, resourceMeta,
-} from '../game/resources'
-import { buildState, producerOf } from '../game/catalogue'
+import { formatAmount, perHour, resourceMeta } from '../game/resources'
+import { buildState, flowFix, missingFlows } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
 import { cellRing } from '../game/terrain'
-
-/**
- * Qué caudal falta, dicho como lo dice la barra de arriba: «falta luz», «faltan piezas», «falta luz
- * y piezas». La luz va primero, y el verbo concuerda con lo primero que se nombra.
- */
-function missingFlows(keys) {
-  const names = [...keys]
-    .sort((a, b) => FLOW_ORDER.indexOf(a) - FLOW_ORDER.indexOf(b))
-    .map((key) => (key === 'energy' ? 'luz' : resourceMeta(key).label.toLowerCase()))
-  if (names.length === 0) return null
-  const list = names.length > 1
-    ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
-    : names[0]
-  return `${names[0].endsWith('s') ? 'faltan' : 'falta'} ${list}`
-}
 
 function capitalize(text) {
   return text ? text[0].toUpperCase() + text.slice(1) : text
@@ -41,7 +24,7 @@ function capitalize(text) {
  * abre también el «?».
  *
  * `mini` es la ficha de la bandeja del escritorio: dibujo y precio, con el borde y el icono de su
- * familia; el nombre sale al pasar el ratón y el detalle flota encima, abierto por quien la pinta
+ * familia, sin icono de causa (lo pone la bandeja, una vez por grupo); el nombre sale al pasar el ratón y el detalle flota encima, abierto por quien la pinta
  * (`detail`, `onDetail`).
  */
 export default function BuildingCard({
@@ -121,13 +104,8 @@ export default function BuildingCard({
   const ready = !!target && can && !busy
   // Lo que no se arregla con dinero. El precio que no llega ya sale en rojo.
   const locked = !!sealed || taken || !supported || !free
-  // A quién llevar si falta caudal: el productor del primero que se nombra y que se pueda levantar.
-  const lacks = !sealed && !taken && !supported
-  const fix = lacks
-    ? FLOW_ORDER.filter((key) => short.some(([missingKey]) => missingKey === key))
-      .map((key) => ({ key, source: producerOf(blueprints, key) }))
-      .find(({ source }) => source)
-    : null
+  // A quién llevar si falta caudal.
+  const fix = !sealed && !taken && !supported ? flowFix(short, blueprints) : null
 
   // Por qué no se puede, dicho en el detalle. Se dice lo que hay que arreglar primero.
   const reason = needs ? `${needs}.`
@@ -137,6 +115,21 @@ export default function BuildingCard({
     // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
     : affordable && !target ? 'Elige parcela'
     : null
+
+  // El detalle con el teclado, cuando no hay «?» que lo abra. No es un `<button>`: en Firefox no
+  // dejaría arrastrar desde él.
+  const opener = {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `${blueprint.name}: ${reason}`,
+    'aria-expanded': open,
+    title: reason,
+    onKeyDown: (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      event.currentTarget.click()
+    },
+  }
 
   return (
     <div
@@ -218,7 +211,8 @@ export default function BuildingCard({
         return ready ? onBuild(blueprint.key) : setOpen(!open)
       }}
     >
-      <div className="build-card-art">
+      {/* En la bandeja no hay fila de causa (la dice la chapa de su grupo): abre el dibujo. */}
+      <div className="build-card-art" {...(mini && locked ? opener : {})}>
         <BuildingArt kind={blueprint.key} size={mini ? 60 : 72} />
         {mini && family && (
           <span className="build-card-family" title={family.name}>
@@ -240,22 +234,9 @@ export default function BuildingCard({
 
       {!mini && <p className="build-card-name">{blueprint.name}</p>}
 
-      {locked ? (
-        // El clic y el arrastre son los de la ficha. No es un `<button>`: en Firefox no dejaría
-        // arrastrar desde él. Está para que el detalle se pueda abrir con el teclado.
-        <div
-          className="build-card-cause"
-          role="button"
-          tabIndex={0}
-          aria-label={`${blueprint.name}: ${reason}`}
-          aria-expanded={open}
-          title={reason}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return
-            event.preventDefault()
-            event.currentTarget.click()
-          }}
-        >
+      {locked ? !mini && (
+        // El clic y el arrastre son los de la ficha.
+        <div className="build-card-cause" {...opener}>
           {sealed ? <Glyph name="lock" size={18} />
             : taken ? <Glyph name="check" size={18} />
             : !supported ? short.map(([key]) => (
