@@ -1,5 +1,5 @@
 /**
- * **El mapa de calor: cuánto me costaría cada celda.**
+ * **Cuánto me costaría cada celda**: de aquí sale el color del marco de la celda apuntada.
  *
  * ### Qué contesta, y por qué hacía falta
  *
@@ -18,12 +18,12 @@
  * Todo sale de las coordenadas y del parque, como el resto del paisaje: la defensa de la celda, sus
  * fases con su peso (`config.conquest.phases`), el trabajo por punto de defensa
  * (`config.conquest.work`) y el rendimiento de una máquina (`yield_step`, `verb_factor`). Cero
- * peticiones, así que se puede pintar el mapa entero cada fotograma.
+ * peticiones, así que se puede calcular en cada fotograma.
  *
  * ### Lo que **no** cuenta, a propósito
  *
  * * **La prisa de la apertura.** Divide el trabajo por doce en las primeras celdas, y meterla aquí
- *   pintaría de verde medio mapa justo cuando el jugador está aprendiendo a leerlo. El calor dice
+ *   pintaría de verde medio mapa justo cuando el jugador está aprendiendo a leerlo. El color dice
  *   lo que cuesta una celda **en el juego**, no en el tutorial.
  * * **Los contratiempos.** Son trabajo de más que puede no ocurrir, y una estimación que incluya lo
  *   que quizá no pase no es una estimación. Es la misma regla que sigue `operations.eta`.
@@ -35,11 +35,11 @@ import { bugsResponded, cellPhases } from './locks'
 import { cellDefence } from './terrain'
 
 /** Los tramos del color, en segundos de obra con la brigada de ahora. */
-export const BANDS = [
-  { max: 120, key: 'rapida', color: '#3E9E5A', label: 'un par de minutos' },
-  { max: 600, key: 'media', color: '#A8A02E', label: 'unos minutos' },
-  { max: 3600, key: 'larga', color: '#C07A1E', label: 'menos de una hora' },
-  { max: Infinity, key: 'lenta', color: '#A83E28', label: 'horas' },
+const BANDS = [
+  { max: 120, color: '#3E9E5A' },
+  { max: 600, color: '#A8A02E' },
+  { max: 3600, color: '#C07A1E' },
+  { max: Infinity, color: '#A83E28' },
 ]
 
 /** Si la colonia ya ha pasado la apertura y la duración sale del anillo. */
@@ -72,16 +72,6 @@ function baseWork(x, y, { config, player, origin }) {
   const seconds = Math.min(max, min * Number(growth) ** Math.max(0, ring - 1))
   return seconds * Number(config.conquest.verb_factor ?? 2)
 }
-
-/**
- * El color de una celda que pide algo que no tienes. Ni verde ni rojo: **apagada**.
- *
- * Los cuatro tramos van más oscuros y saturados de lo que pedía el ojo en una muestra suelta, y es
- * por cómo se usa: son manchas grandes sobre arena clara y roca oscura, y los tonos pastel de la
- * primera versión **blanqueaban el mapa** — el planeta desaparecía debajo de un velo lechoso. Un
- * color oscuro al 20 % tiñe; uno claro al 20 % vela.
- */
-export const LOCKED_COLOUR = '#3B3743'
 
 /** Lo que rinde una máquina de este taller en su fase, por segundo. Ver `operations.machine_yield`. */
 export function machinePace(soldier, config) {

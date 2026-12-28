@@ -163,51 +163,6 @@ button:disabled {
   gap: 6px;
 }
 
-/* La leyenda del calor: las mismas muestras que pinta el mapa, en columna **encima de los mandos**,
-   donde no pisa los botones. Sin `z-index`: la ficha de la celda pasa por
-   delante. */
-.map-legend {
-  top: auto;
-  bottom: calc(100% + 8px);
-  left: auto;
-  right: 0;
-  transform: none;
-  z-index: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  /* Es un botón: pulsarla apaga el calor. El margen de la derecha es el sitio de la ✕. */
-  padding-right: 24px;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.map-legend > svg {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-}
-
-/* En ancho, con la ficha abierta, la leyenda se corre a su izquierda. */
-@media (min-width: 701px) {
-  .game-shell:has(.parcel-pop) .map-legend { margin-right: 348px; }
-}
-
-.map-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.map-legend i {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-  border: 1px solid rgba(20, 14, 11, 0.55);
-}
-
 .map-btn {
   width: 38px;
   height: 34px;
@@ -2162,12 +2117,6 @@ button.alarm:hover { filter: brightness(1.2); }
   cursor: crosshair;
 }
 
-.world-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
-
 /* El lienzo y las chapas de encima, que se colocan en porcentaje de lo que mida. */
 .world-sheet {
   position: relative;
@@ -2308,9 +2257,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .mark-queue {
   position: absolute;
   left: 50%;
-  /* Por encima de la leyenda del calor, que vive a 14 px del borde de abajo: las dos se pueden
-     encender a la vez —marcar celdas mirando el mapa de calor es exactamente lo que uno hace— y
-     apiladas se leen las dos. */
+  /* Por encima de los mandos del mapa, que viven a 14 px del borde de abajo. */
   bottom: 62px;
   transform: translateX(-50%);
   z-index: 40;
@@ -3059,8 +3006,7 @@ button.alarm:hover { filter: brightness(1.2); }
   .btn, .btn-sm, .franja-item, .fleet-chip, .fleet-cell, .crew-buttons .btn, .console-tab,
   .family-tab, .ladder-toggle, .work-bar, .res.is-tap, .hud-reserve, .news-fold summary,
   .hud-planet-story summary, .hud-planet-detail button, .hud-people-row button, button.tag,
-  .hud-planet-bar, .hud-planet-head, .hud-people-line, .help-tools .btn, button.alarm,
-  .map-legend { min-height: 44px; }
+  .hud-planet-bar, .hud-planet-head, .hud-people-line, .help-tools .btn, button.alarm { min-height: 44px; }
 
   .res.is-tap, .hud-reserve, .family-tab, .fleet-chip, button.tag, .map-btn { min-width: 44px; }
   .map-btn { width: 44px; height: 44px; }
@@ -3159,9 +3105,12 @@ button.alarm:hover { filter: brightness(1.2); }
 
   /* Los mandos, en la esquina del mapa, a la izquierda del carril si lo hay. */
   .map-controls { right: calc(var(--ocupa) + 8px); bottom: max(8px, var(--sa-b)); }
-  .game-shell:has(.parcel-pop) .map-legend { margin-right: 0; }
-  .map-hint:not(.map-legend) { left: calc((100% - var(--ocupa)) / 2); }
-  .map-hint { max-width: calc(100% - var(--ocupa) - 16px); width: max-content; white-space: normal; }
+  .map-hint {
+    left: calc((100% - var(--ocupa)) / 2);
+    max-width: calc(100% - var(--ocupa) - 16px);
+    width: max-content;
+    white-space: normal;
+  }
   /* Los avisos, abajo del mapa: arriba taparían los recursos. */
   .avisos { top: auto; bottom: max(8px, var(--sa-b)); left: calc((100% - var(--ocupa)) / 2); }
 

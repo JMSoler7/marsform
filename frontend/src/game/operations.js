@@ -61,7 +61,7 @@ export function liveLeft(operation) {
  *
  * Cada fase la trabaja **su oficio y nadie más** (`operations.machine_yield`), así que el ritmo de
  * una fase es la suma de lo que rinden las máquinas de ese oficio que están en esta obra. La fórmula
- * de lo que rinde una máquina es la misma que usa el mapa de calor —`(1 + (serie-1)·paso)·factor`,
+ * de lo que rinde una máquina es la misma que usa `game/heat.js` —`(1 + (serie-1)·paso)·factor`,
  * de `config.conquest`— y se calcula en el cliente por lo mismo: cambia con cada `+` y con cada
  * `mín`, y pedirla al servidor sería una petición por pulsación para mover un número.
  *

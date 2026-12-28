@@ -122,8 +122,8 @@ if (params.has('debug') || params.has('instant')) setDebugShown(true)
 if (params.has('instant')) setInstant(true)
 
 const CONFIG = {
-  // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45): de aquí sale el
-  // mapa de calor, así que un crecimiento viejo aquí pinta un mapa que el juego no tiene.
+  // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45): de aquí salen
+  // las esperas, así que un crecimiento viejo aquí pinta un mapa que el juego no tiene.
   defence: { base: '5', growth: '1.45', spread: '0.3', recovery_seconds: '300' },
   origin: { x: 0, y: 0, name: 'Núcleo de la Colonia' },
   boss: { block: '5', min_ring: '2', defence: '1', loot: '1' },
@@ -160,7 +160,7 @@ const CONFIG = {
     // sorteo de la celda es por índice, así que reordenarlas aquí marcaría el mapa con las llaves de
     // otras celdas. Si se mueven en `operations.PHASES` o las guarniciones de `catalogo/castas.json`, se mueven aquí.
     // Con su **peso**, como lo manda el servidor: es lo que reparte el trabajo de una celda entre
-    // sus fases, y de ahí sale el mapa de calor. Sin él, las capturas del calor mentirían.
+    // sus fases, y de ahí sale el color del marco de la celda apuntada.
     phases: [
       { key: 'prospeccion', name: 'Prospección', role: 'scout', ring: 10, weight: '1.5' },
       { key: 'enfriado', name: 'Enfriado', role: 'freezer', ring: 6, weight: '1.5' },
@@ -1164,10 +1164,9 @@ function Harness() {
   const apaisado = useApaisado()
   const debugShown = useDebugShown()
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora(params.has('situacion'))
-  // La ventana del sector (▦, o `?sector`) y el calor que se enciende desde ella (o `?calor`).
-  // La ventana pide `/marsform/overview/`, que aquí se contesta con la colonia del arnés.
+  // La ventana del sector (▦, o `?sector`). Pide `/marsform/overview/`, que aquí se contesta con la
+  // colonia del arnés.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
-  const [heat, setHeat] = React.useState(params.has('calor'))
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
   // zoom vive en un ref dentro de MapCanvas, así que la vía más corta es girarle la rueda.
@@ -1345,8 +1344,6 @@ function Harness() {
         }}
         origin={CONFIG.origin}
         onWorld={() => setSectorOpen(true)}
-        heat={heat}
-        onHeatOff={() => setHeat(false)}
         spotlight={spot}
         // `?marcas=2,1;3,1` deja celdas marcadas con Ctrl: es como se fotografía la cola.
         proposal={proposal?.cells ?? null}
@@ -1365,7 +1362,6 @@ function Harness() {
         soldierTypes={SOLDIER_TYPES}
         open={sectorOpen}
         onClose={() => setSectorOpen(false)}
-        onHeat={() => setHeat(true)}
       />
       <SweepDialog
         proposal={proposal}
