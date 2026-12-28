@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Mapa: los bichos se parecen a los de la batalla, no a las hormigas antiguas",
+    "texto": "Los bichos del mapa ya son los mismos guerreros que en la batalla, con su pico, sus garras y sus patas de guadaña, y sus nidos van a juego.",
+    "pr": 616,
+    "issue": 611
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Marte en escritorio: fuera la cuenta atrás de la tormenta y el candado suelto",
     "texto": "El recuadro de Marte queda más limpio: el próximo hito y la tormenta se consultan al pulsar las barras.",
     "pr": 615,
