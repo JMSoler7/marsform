@@ -131,6 +131,8 @@ export default function MapCanvas({
   origin, armed = null, focus = null, hint = null, onHintRect,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
+  // Con «Construir» abierto salen las chapas de familia de todos los edificios. Ver `drawTags`.
+  building = false,
   // ▦ y ☰, solo en el móvil (en escritorio van en `BarraAcciones`). En estrecho se quitan cuando
   // otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
   mandos = true,
@@ -479,6 +481,7 @@ export default function MapCanvas({
     parcels, username, player, config, selected, origin,
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     spotlight,
+    building,
     footprintOf,
     relocating,
     // Las dos preguntas del bloque, en el mismo sitio que las contesta el gesto: qué casillas ocupa
@@ -1000,7 +1003,15 @@ export default function MapCanvas({
        * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
        * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
        */
-      standing.forEach((b) => drawTags(ctx, { ...b, tile, clock }))
+      // La chapa de familia: en todos con «Construir» abierto; si no, solo en el edificio apuntado
+      // o elegido, desde cualquiera de sus casillas.
+      const pointed = new Set([s.hover, s.selected]
+        .filter(Boolean)
+        .flatMap((c) => s.footprintOf(c.x, c.y))
+        .map((c) => cellKey(c.x, c.y)))
+      standing.forEach((b) => drawTags(ctx, {
+        ...b, tile, clock, tagged: s.building || pointed.has(cellKey(b.x, b.y)),
+      }))
     }
 
     // El disparo y la muerte, encima de todo lo del mundo: el trazador sale de dentro de la

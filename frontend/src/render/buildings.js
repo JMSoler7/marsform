@@ -710,7 +710,7 @@ export function drawTags(ctx, options) {
   const {
     x, y, tile,
     works = false, done = 0, seconds = null,
-    kind, familia, span = 1,
+    kind, familia, span = 1, tagged = false,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
@@ -718,9 +718,9 @@ export function drawTags(ctx, options) {
             { share: Math.max(0, Math.min(1, done)), seconds })
     return
   }
-  // El icono de la familia, abajo a la izquierda. No se apila en un taller, que ya se reconoce
-  // por su oficio, ni en el Núcleo: ahí basta el filo.
-  if (kind !== 'core' && !WORKSHOP_ROLE[kind]) {
+  // El icono de la familia, abajo a la izquierda, solo cuando se pide (`tagged`): en reposo basta
+  // el filo. No se apila en un taller, que ya se reconoce por su oficio, ni en el Núcleo.
+  if (tagged && kind !== 'core' && !WORKSHOP_ROLE[kind]) {
     familyTag(ctx, x * tile + tile * 0.16, y * tile + tile * (span - 0.17), tile, familia)
   }
 }

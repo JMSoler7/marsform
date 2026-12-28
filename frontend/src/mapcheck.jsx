@@ -1002,6 +1002,7 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
+        building={tray}
         mandos={apaisado || (narrow && showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
