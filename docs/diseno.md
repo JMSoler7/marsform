@@ -372,7 +372,8 @@ en métricas que se pueden simular, y no en ajustar a mano cómo se siente algo.
 ### Las reglas del turno
 
 - **La cola son las issues de GitHub** con la etiqueta `ready-for-agent`, como en Soul Debt.
-- **Una issue, una rama, un PR pequeño.** Nunca se fusiona solo; nunca se toca `master`.
+- **Una issue, una rama, un PR pequeño.** Si las comprobaciones pasan, el torno lo fusiona en
+  `master` y lo despliega en zion, sin esperar al dueño (28/12/2026). `nit` ya no se usa.
 - **Los tests y el simulador tienen que pasar** antes de abrir el PR, y el PR dice qué
   métricas ha movido.
 - **Nada contra este documento.** Si una idea lo contradice, se abre una issue para hablarlo,

@@ -19,8 +19,8 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
 
 - **Una issue, una rama, un cambio pequeño.** No arregles de paso lo que la
   issue no pide; si ves algo, menciónalo en el resumen final.
-- **Ramas desde `nit`**, nunca desde `master`. `nit` es la versión que se juega
-  en zion; `master` es lo que el dueño ha aprobado.
+- **Ramas desde `master`**, y los PR contra `master`: es la única rama buena y la
+  que se juega en zion (decidido por el dueño el 28/12/2026). `nit` ya no se usa.
 - **Commits**: si trabajas en el torno de noche, **no hagas commits**; al
   acabar, el torno guarda tus cambios en un commit con tu resumen. En una
   sesión normal, mensajes en castellano explicando el porqué, como los del
