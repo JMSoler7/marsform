@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Ficha de celda libre: fuera la barra sin rótulo que parece medir la dificultad",
+    "texto": "La ficha de una celda ya no enseña una barra confusa; si dejaste el muro a medias, el botón dice «Seguir» y por cuánto vas.",
+    "pr": 550,
+    "issue": 548
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: medir la dificultad de las celdas de las primeras horas",
     "texto": "Ahora se mide cuánto cuesta ganar las celdas de las primeras horas, sin cambiar nada del juego.",
     "pr": 547,
