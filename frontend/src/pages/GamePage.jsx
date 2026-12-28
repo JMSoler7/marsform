@@ -508,15 +508,15 @@ export default function GamePage() {
     dockOpen,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
-  // Las monedas suben entre sincronizaciones: mientras el tour las espera, se repinta cada segundo
-  // para que la cifra baje y el paso avance al llegar.
-  const [, setCoinTick] = useState(0)
-  const waitingCoins = step?.key === 'money'
+  // Las monedas y las averías corren entre sincronizaciones: mientras el tour las espera, se repinta
+  // cada segundo para que la cifra baje y el paso avance al llegar.
+  const [, setWaitTick] = useState(0)
+  const waiting = step?.key === 'money' || step?.key === 'rest'
   useEffect(() => {
-    if (!waitingCoins) return undefined
-    const timer = setInterval(() => setCoinTick((tick) => tick + 1), 1000)
+    if (!waiting) return undefined
+    const timer = setInterval(() => setWaitTick((tick) => tick + 1), 1000)
     return () => clearInterval(timer)
-  }, [waitingCoins])
+  }, [waiting])
   const popup = !!selected && opensDetail(selectedAction)
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null

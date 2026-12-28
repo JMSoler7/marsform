@@ -38,7 +38,9 @@
  * empezaba la cadena. Ahora cada paso ilumina *lo que está contando*.
  */
 
+import { formatLeft } from './clock'
 import { liveMoney } from './economy'
+import { primerRegreso } from './muralla/libres'
 import { muroLevantado } from './muralla/muro'
 import { cacheKey, cellDefence } from './terrain'
 
@@ -184,7 +186,7 @@ export function tutorialStep(state) {
  * («Seguir», si quedó a medias).
  *
  * Sin autómatas libres —caídos en una partida perdida o abandonada— el botón está apagado: la
- * tarjeta sale sin foco hasta que vuelvan.
+ * tarjeta sale sin foco, con lo que falta para el primero, hasta que vuelvan.
  */
 function takeStep(state, step) {
   const { player, selected, parcel, briefing } = state
@@ -193,11 +195,12 @@ function takeStep(state, step) {
   // Una partida a medias deja el botón encendido: al entrar se cierra y sus autómatas vuelven.
   const free = (player?.soldiers ?? []).some((one) => Number(one.slots ?? 0) > Number(one.out ?? 0))
   if (!free && (player?.conquistas ?? []).length === 0) {
+    const back = primerRegreso(player)
     return {
       key: 'rest',
       target: null,
       title: 'Sin autómatas libres',
-      text: 'Espera a que vuelvan.',
+      text: back == null ? 'Espera a que vuelvan.' : `Vuelven en ${formatLeft(back)}.`,
     }
   }
 
