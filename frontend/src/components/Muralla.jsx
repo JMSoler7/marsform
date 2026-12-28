@@ -288,11 +288,10 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
             <div className="muralla-tarjetas">
               {ayuda && !acabada && (
                 <div className="muralla-ayuda">
-                  <p>Quietos junto a un tramo, lo levantan</p>
+                  <p>Quietos, construyen</p>
                   <ul aria-label="Mandos">
                     <li>Mover <kbd>Mantén clic</kbd></li>
-                    <li>Cambiar <kbd>1–9</kbd><kbd>Clic autómata</kbd></li>
-                    <li>Habilidad <kbd>Espacio</kbd><kbd>Q</kbd><kbd>Clic derecho</kbd></li>
+                    <li>Habilidad <kbd>Espacio</kbd></li>
                   </ul>
                 </div>
               )}
