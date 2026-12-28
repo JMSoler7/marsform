@@ -738,6 +738,11 @@ def get_config(request):
         'market': {
             'stipend_rate': str(settings.GAME_STIPEND_RATE),
         },
+        # Las curvas de `motor.muralla.dificultad`: con ellas el mapa colorea el marco de la celda
+        # apuntada sin preguntar. Ver `dificultadEnMapa` en frontend/src/game/dificultad.js.
+        'conquest': {
+            'dificultad': MURALLA['dificultad'],
+        },
     })
 
 

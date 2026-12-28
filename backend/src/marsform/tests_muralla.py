@@ -171,6 +171,12 @@ class ApiTests(TestCase):
     def celda(self, x=1, y=1):
         return Parcel.objects.get(planeta=Planeta.de(self.player), x=x, y=y)
 
+    def test_config_trae_las_curvas_de_dificultad_del_catalogo(self):
+        response = self.client.get(API + 'config/')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['conquest']['dificultad'], MURALLA['dificultad'])
+
     def test_empezar_da_semilla_dificultad_y_los_automatas_libres(self):
         partida = self.empezada()
 
