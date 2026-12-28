@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-// Volvió con el color del marco de objetivo: se fue el día que se quitaron los postes de
-// dificultad, y hace falta otra vez porque el color se mide contra el parque de ahora mismo.
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
+import { colorDeMarco } from '../game/dificultad'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import {
-  cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
+  cacheKey, cellDefence, cellRing, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
 } from '../game/terrain'
 import {
   WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
@@ -1178,11 +1177,17 @@ export default function MapCanvas({
     }
 
     // El marco de la celda apuntada: suelo libre pegado a la colonia, el que se puede conquistar.
+    // El color dice lo difícil que es su partida.
     if (s.hover && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
       && !s.isOrigin(s.hover.x, s.hover.y)
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
       && touchesColony(s.owned, s.hover.x, s.hover.y)) {
-      targetFrame(ctx, s.hover.x, s.hover.y, tile, P.amber)
+      const { x, y } = s.hover
+      const color = colorDeMarco(cellRing(x, y, s.origin), {
+        nido: isBossCell(x, y, s.config, s.origin),
+        guardia: cacheKey(x, y, s.config, s.player?.map_seed) != null,
+      }, s.config?.conquest?.dificultad)
+      targetFrame(ctx, x, y, tile, { verde: GLOW.ok, ambar: P.amber, rojo: GLOW.no }[color])
     }
 
     ctx.restore()
