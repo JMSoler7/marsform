@@ -6,6 +6,74 @@
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
+## La muralla en las primeras horas: cuánto se gana (#544)
+
+Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide`: 40 partidas por casilla (margen de
+unos ±15 puntos), siempre las mismas semillas y con el muro intacto. Cada casilla es el porcentaje de
+victorias y la duración media **de las ganadas**. En negrita, menos del 50 % o más de 3 minutos.
+Dificultad y estadísticas, como en `motor/muralla`. La Nevera va al mismo nivel que los Trípodes.
+
+**La IA de `muralla-ia.mjs` no es una persona.** No esquiva el golpe del gigante, no deja la obra para
+defender y usa la habilidad en cuanto puede. Las cifras valen para comparar casillas entre sí; no
+dicen cuánto gana un jugador.
+
+| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 Trípodes | 1 | normal | **45 % · 151 s** | **15 % · 156 s** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 1 | guardada | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 1 | con nido | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | normal | 100 % · 117 s | 95 % · 125 s | **8 % · 155 s** | **10 % · 165 s** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | guardada | **38 % · 153 s** | **10 % · 160 s** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | con nido | **18 % · 153 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 6 | normal | 100 % · 99 s | 100 % · 99 s | 100 % · 112 s | 100 % · 113 s | 95 % · 119 s | 78 % · 119 s |
+| 2 Trípodes | 6 | guardada | 100 % · 111 s | 100 % · 113 s | 83 % · 131 s | **43 % · 134 s** | **20 % · 139 s** | **15 % · 151 s** |
+| 2 Trípodes | 6 | con nido | 100 % · 112 s | 98 % · 116 s | **48 % · 135 s** | **30 % · 138 s** | **18 % · 150 s** | **5 % · 157 s** |
+| 3 Trípodes | 1 | normal | 100 % · 84 s | 100 % · 85 s | 73 % · 104 s | 53 % · 108 s | **15 % · 113 s** | **10 % · 114 s** |
+| 3 Trípodes | 1 | guardada | 90 % · 100 s | 70 % · 104 s | **8 % · 136 s** | **8 % · 143 s** | **5 % · 140 s** | **0 %** |
+| 3 Trípodes | 1 | con nido | 65 % · 102 s | 58 % · 107 s | **5 % · 135 s** | **3 % · 155 s** | **0 %** | **0 %** |
+| 3 Trípodes | 3 | normal | 100 % · 77 s | 100 % · 77 s | 100 % · 83 s | 100 % · 85 s | 100 % · 87 s | 90 % · 88 s |
+| 3 Trípodes | 3 | guardada | 100 % · 83 s | 100 % · 84 s | 95 % · 103 s | 93 % · 111 s | 88 % · 111 s | 63 % · 117 s |
+| 3 Trípodes | 3 | con nido | 100 % · 83 s | 100 % · 85 s | 85 % · 105 s | 63 % · 112 s | **40 % · 110 s** | **33 % · 122 s** |
+| 3 Trípodes | 6 | normal | 100 % · 66 s | 100 % · 67 s | 100 % · 71 s | 100 % · 70 s | 100 % · 71 s | 100 % · 71 s |
+| 3 Trípodes | 6 | guardada | 100 % · 70 s | 100 % · 70 s | 100 % · 78 s | 100 % · 77 s | 100 % · 78 s | 100 % · 79 s |
+| 3 Trípodes | 6 | con nido | 100 % · 71 s | 100 % · 70 s | 100 % · 77 s | 100 % · 79 s | 100 % · 79 s | 100 % · 80 s |
+| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 98 % · 72 s | 93 % · 71 s |
+| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 68 s | 100 % · 69 s | 83 % · 91 s | 85 % · 93 s | 83 % · 99 s | 65 % · 103 s |
+| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 69 s | 98 % · 70 s | 85 % · 93 s | 70 % · 96 s | 60 % · 100 s | 55 % · 107 s |
+| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 59 s | 100 % · 59 s | 100 % · 60 s | 100 % · 61 s | 100 % · 61 s | 100 % · 62 s |
+| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 60 s | 100 % · 61 s | 100 % · 71 s | 100 % · 70 s | 98 % · 75 s | 98 % · 75 s |
+| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 61 s | 100 % · 61 s | 100 % · 70 s | 100 % · 73 s | 95 % · 75 s | 93 % · 77 s |
+| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 51 s | 100 % · 51 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s |
+| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 52 s | 100 % · 52 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s |
+| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 53 s | 100 % · 53 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s |
+
+En el anillo 1 no hay celdas guardadas ni nidos (los dos empiezan en el 2): esas dos filas de su
+columna no se dan en el juego.
+
+### Lo que sale
+
+- **Ninguna casilla pasa de 3 minutos** de media en las ganadas. Todo lo señalado es por victorias.
+- **Partida nueva (2 Trípodes a nivel 1): 45 % en el anillo 1 normal**, 15 % en el 2 y 0 % desde el 3
+  y en toda celda guardada o con nido.
+- **Con 2 Trípodes**, el nivel 3 solo basta en celdas normales de los anillos 1 y 2. A nivel 6 se
+  queda por debajo del 50 % en las guardadas de los anillos 4 a 6 y en las de nido de los anillos 3 a
+  6.
+- **El tercer Trípode cambia mucho.** A nivel 1 ya pasa del 50 % en las normales de los anillos 1 a 4,
+  pero no en las guardadas ni con nido desde el 3 (8 % como mucho). A nivel 3 solo bajan del 50 % las
+  de nido de los anillos 5 y 6 (40 % y 33 %). A nivel 6 gana siempre.
+- **Con la Nevera no baja del 50 % ninguna**, ni a nivel 1.
+- **Primeras grúas (guardadas, anillos 2 a 6) y Nevera (guardada, 3 a 5):** antes de tener la Nevera,
+  las guardadas desde el anillo 3 piden 3 Trípodes a nivel 3 (63–95 %). Con 2, a nivel 3 no se ganan
+  (0 %), y a nivel 6 solo la del anillo 3 pasa del 50 % (83 %). Con un solo taller, la tercera plaza
+  llega al nivel 3 (`chasis.json`).
+
+No se ha medido la celda guardada que además es nido, ni el reintento con los tramos que se quedaron
+levantados, que es más fácil.
+
+Para esta medida se ha corregido la IA: cuando quedaba un solo tramo, con 3 o más autómatas iban todos
+al mismo punto, se empujaban y ninguno construía hasta que se hacía de noche. Ahora se reparten a lo
+largo del tramo.
+
 ## Las primeras 5 horas, después de los cambios del arranque (#475)
 
 Medido el 27/12/2026 con el jugador de `simular --ritmo`, 20 semillas, radio 20, ya con los bancos a

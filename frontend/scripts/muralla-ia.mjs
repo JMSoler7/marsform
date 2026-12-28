@@ -26,8 +26,11 @@ export function juegaPaso(J) {
     const s = b.encargo
     if (s) {
       const q = Math.hypot(s.mx, s.mz) || 1
-      b.tx = s.mx - (s.mx / q) * 1.3
-      b.tz = s.mz - (s.mz / q) * 1.3
+      // Si comparten tramo, se reparten a lo largo: en el mismo punto se empujan y nadie construye.
+      const turno = bots.filter((x) => !x.down && x.encargo === s).indexOf(b)
+      const lado = Math.max(-s.len / 2, Math.min(s.len / 2, [0, 2.2, -2.2, 4.4][turno] ?? 0))
+      b.tx = s.mx - (s.mx / q) * 1.3 + s.dx * lado
+      b.tz = s.mz - (s.mz / q) * 1.3 + s.dz * lado
     }
     if (b === ayudante) {
       b.tx = caido.x + 1
