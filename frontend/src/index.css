@@ -1470,7 +1470,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 /* En estrecho el catálogo es una hoja inferior, como `.parcel-pop`, para que la parcela elegida se
-   vea encima (`MapCanvas` aparta el mapa). El parque y la ayuda (`is-full`) ocupan la pantalla
+   vea encima (`MapCanvas` aparta el mapa). La ayuda (`is-full`) ocupa la pantalla
    entera. Las dos clases las pone `SidePanel`, solo en estrecho. */
 .dock:is(.is-sheet, .is-full) {
   left: 8px;
@@ -1527,59 +1527,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .game-shell { animation: map-settle 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* ── fichas de unidad del ejército ────────────────────────── */
-
-.unit-card {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-  background: rgba(26, 18, 15, 0.85);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
-}
-
-.unit-card:hover { border-color: var(--amber); }
-
-.unit-art {
-  flex: 0 0 auto;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  border-radius: 3px;
-  border: 2px solid var(--hud-edge);
-  background: rgba(0, 0, 0, 0.32);
-}
-
-/* Las plazas de un taller, en la ficha del parque. En monoespaciada porque es un
-   contador y los contadores no bailan de ancho al cambiar de cifra. */
-.unit-slots {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--paper-faint);
-}
-
-/* Chapa y nombre van juntos a la izquierda; el nivel se queda solo a la derecha. */
-.unit-title { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-
-.unit-name { font-size: 13px; font-weight: 700; color: var(--paper); line-height: 1.1; }
-
-.unit-level {
-  font-family: var(--mono);
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffb894;
-}
 
 /* La ficha de construcción cuando hay una parcela donde cabe: se puede pulsar. */
 .build-card.is-ready {
@@ -2673,27 +2620,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .brigade-row + .brigade-row { border-top: 1px solid rgba(230, 201, 164, 0.08); }
 
-/* En el parque la fila entera es el botón que centra el mapa: alta para el dedo. */
-.park-row {
-  width: 100%;
-  min-height: 44px;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-  background: none;
-  border: 0;
-}
-
-.park-row:hover { background: rgba(230, 201, 164, 0.08); }
-
-.park-distance {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  color: var(--paper-dim);
-}
-
 .brigade-body { flex: 1 1 auto; min-width: 0; }
 
 .brigade-name {
@@ -2702,26 +2628,6 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 6px;
   font-size: 12.5px;
   color: var(--paper);
-}
-
-/* La marca pequeña junto al nombre de un frente, en el parque. */
-.brigade-trade {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #d9a94a;
-  border: 1px solid rgba(217, 169, 74, 0.45);
-  border-radius: 3px;
-  padding: 1px 4px;
-}
-
-.brigade-sub {
-  white-space: nowrap;
-  display: block;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--paper-faint);
 }
 
 /* La cabecera de la brigada: «todo», a la derecha. */

@@ -89,7 +89,7 @@ export default function BuildingCard({
    *
    * Se ha ido con la lista: **el catálogo ya no trae lo que no se puede construir** (ver
    * `views.list_blueprints`). El juego que queda por jugar lo cuentan el mapa, que dibuja las
-   * máquinas enterradas, y el manifiesto del convoy del parque; el menú contesta «¿qué puedo
+   * máquinas enterradas, igual que el sector (▦); el menú contesta «¿qué puedo
    * levantar ahora?». Media lista con candado era media lista que hay que saltarse cada vez.
    */
   const upkeep = Object.entries(blueprint.upkeep_lvl1 ?? {})

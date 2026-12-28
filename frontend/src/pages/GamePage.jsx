@@ -1017,7 +1017,7 @@ export default function GamePage() {
 
   /**
    * Llevar el mapa y el panel a una celda: la de un autómata o la de una máquina enterrada, desde
-   * el parque o desde el «Falta …» de una obra.
+   * su ficha o desde el «Falta …» de una obra.
    *
    * El objeto de foco se recrea siempre, marca de tiempo incluida: pulsar «Ver» dos veces
    * sobre el mismo autómata tiene que volver a viajar, y con un objeto igual React no vería
@@ -1365,15 +1365,12 @@ export default function GamePage() {
           player={player}
           config={config}
           blueprints={blueprints}
-          soldierTypes={soldierTypes}
           busy={busy}
           buildTarget={buildTarget}
           armed={armed}
-          onShowSoldier={handleShowSoldier}
           onShowSources={handleShowSources}
           onBuild={handleBuild}
           onArm={setArmed}
-          colony={parcels}
           onLogout={logout}
           onReset={handleReset}
           onNews={news.reread}

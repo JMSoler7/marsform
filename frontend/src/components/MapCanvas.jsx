@@ -597,7 +597,7 @@ export default function MapCanvas({
         c.y += (c.anchor.sy - scene.current.size.h / 2) * shift
       }
 
-      // Viaje a una celda concreta: lo pide el botón «Ver» del panel del parque. Se
+      // Viaje a una celda concreta: lo piden las fichas y el sector. Se
       // interpola en vez de saltar, porque un salto de cámara desorienta - el jugador pierde
       // de vista dónde estaba y no entiende dónde ha acabado.
       if (c.goX != null && !drag.current.active) {
