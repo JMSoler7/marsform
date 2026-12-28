@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La niebla: al ganar una celda se despejan las vecinas, y fuera el explorador",
+    "texto": "El explorador se ha retirado: ahora, al ganar una celda, se despeja la niebla de las de alrededor, la torre de vigía ve más lejos y en el polvo cercano se intuyen brillos y vetas.",
+    "pr": 667,
+    "issue": 665
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Diseño: los autómatas «Militar», por nivel y averiados",
     "texto": "Los autómatas estrenan aspecto militar, enseñan el nivel de su taller en el cuerpo y se ven rotos cuando caen.",
     "pr": 666,
