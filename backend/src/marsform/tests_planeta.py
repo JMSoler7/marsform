@@ -670,8 +670,10 @@ class PlanetaDeLaPartidaTests(TestCase):
             ])
 
     def test_la_api_dice_si_hay_tormenta_y_cuanto_le_queda(self):
+        # Seis días: en ellos cabe siempre una ventana entera (72 h), sea cual sea la semilla, que
+        # es la clave de la partida y depende de los tests que hayan corrido antes.
         empieza, acaba = planeta.tormentas(
-            Planeta.de(self.player).semilla, AHORA, AHORA + timedelta(days=4))[0]
+            Planeta.de(self.player).semilla, AHORA, AHORA + timedelta(days=6))[0]
 
         def tormenta(cuando):
             with mock.patch('django.utils.timezone.now', return_value=cuando):

@@ -7,9 +7,8 @@ extends Node3D
 ##   --parametros=presion:12,agua:8   los parámetros de Marte a la fuerza, para las capturas
 ##   --automata=3             conectarse a esa máquina: se empieza en su celda, y manda sobre `vista`
 ##
-## Conectado a un autómata, al llegar al borde de una celda en la niebla se puede reconocer a pie
-## (reconocer.gd), y junto a la obra en la que está, ayudar (ayudar.gd). Después se vuelve a leer la
-## partida y se levanta el mundo otra vez.
+## Conectado a un autómata, junto a la obra en la que está se puede ayudar (ayudar.gd). Después se
+## vuelve a leer la partida y se levanta el mundo otra vez.
 ##
 ## En el navegador van en la dirección: `/planeta/?automata=3&parametros=presion:12,agua:8`.
 
@@ -18,7 +17,6 @@ const Mundo := preload("res://codigo/mundo.gd")
 const Automata := preload("res://codigo/automata.gd")
 const Formas := preload("res://codigo/formas.gd")
 const Clima := preload("res://codigo/clima.gd")
-const Reconocer := preload("res://codigo/reconocer.gd")
 const Ayudar := preload("res://codigo/ayudar.gd")
 
 var _aviso := Label.new()
@@ -29,7 +27,6 @@ var _datos := Datos.new()
 var _mundo: Mundo
 var _automata := Automata.new()
 ## Solo si se está conectado a una máquina.
-var _reconocer: Reconocer
 var _ayudar: Ayudar
 
 
@@ -50,8 +47,6 @@ func _ready() -> void:
 func _fallar(mensaje: String) -> void:
 	if _mundo == null:
 		_aviso.text = mensaje
-	elif _reconocer != null:
-		_reconocer.no_se_ha_leido(mensaje)
 
 
 func _levantar(partida: Dictionary) -> void:
@@ -76,8 +71,7 @@ func _levantar(partida: Dictionary) -> void:
 	var automata := _automata
 	automata.mundo = mundo
 	if not primera:
-		if _reconocer != null:
-			_reconocer.cargar(partida)
+		if _ayudar != null:
 			_ayudar.cargar(partida)
 		return
 	add_child(automata)
@@ -86,13 +80,6 @@ func _levantar(partida: Dictionary) -> void:
 	var vista: String = _argumentos.get("vista", "dentro")
 	if not maquina.is_empty():
 		_conectar(automata, mundo, maquina)
-		_reconocer = Reconocer.new()
-		_reconocer.automata = automata
-		_reconocer.maquina = int(maquina["automata"])
-		_reconocer.datos = _datos
-		add_child(_reconocer)
-		_reconocer.vencido.connect(_releer)
-		_reconocer.cargar(partida)
 		_ayudar = Ayudar.new()
 		_ayudar.automata = automata
 		_ayudar.maquina = int(maquina["automata"])

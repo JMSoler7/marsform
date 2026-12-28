@@ -17,12 +17,11 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import construccion, economia, niebla, planeta, talleres
+from . import construccion, economia, planeta, talleres
 
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
 CONQUISTAR = 'conquistar'
-RECONOCER = 'reconocer'
 ALMACEN = 'almacen'
 
 # Con un sobrante de este caudal de tantas veces lo que da un productor de nivel 1, no se recomienda
@@ -57,9 +56,6 @@ class Colonia:
     cuerpo: str = planeta.MARTE
     # Las celdas con una conquista a medio jugar.
     en_juego: set = field(default_factory=set)
-    # Las reconocidas (`None` si la partida no tiene niebla) y a las que va ya un explorador.
-    reconocidas: set = None
-    explorando: set = field(default_factory=set)
     # Los nombres de las reservas que están en el techo.
     llenas: list = field(default_factory=list)
     # Los módulos de vivienda de la partida, que encarecen el siguiente.
@@ -197,7 +193,7 @@ def subir(colonia):
 
 
 def conquistar(colonia, *, planos, sabe, en_niebla, dificultad_en, ajustes):
-    """Las celdas que hoy se pueden jugar: reconocidas, pegadas a la colonia y con algún autómata
+    """Las celdas que hoy se pueden jugar: fuera de la niebla, pegadas a la colonia y con algún autómata
     libre.
 
     Señala la más fácil de las que guardan un chasis que la colonia aún no tiene y, si no hay
@@ -224,34 +220,6 @@ def conquistar(colonia, *, planos, sabe, en_niebla, dificultad_en, ajustes):
         return None
     *_, x, y, partida = min(posibles, key=lambda una: una[:6])
     return Opcion(CONQUISTAR, x, y, cuantas=len(posibles), dificultad=partida)
-
-
-def reconocer(colonia, *, now, ajustes):
-    """Las celdas a las que se puede mandar un explorador. Señala la que antes vuelve."""
-    if colonia.reconocidas is None:
-        return None
-    origen = tuple(ajustes.GAME_ORIGIN)
-    # Lo que puede tocar una celda conocida: lo reconocido y lo que se ve desde el primer día.
-    alcance = ajustes.GAME_NIEBLA_VECINAS
-    vistas = set(colonia.reconocidas)
-    for mx, my in (origen, niebla.celda_de_aterrizaje(ajustes=ajustes)):
-        vistas.update(
-            (mx + dx, my + dy)
-            for dx in range(-alcance, alcance + 1) for dy in range(-alcance, alcance + 1))
-    tomadas = colonia.celdas()
-    posibles = []
-    for x, y in {(x + dx, y + dy) for x, y in vistas for dx, dy in VECINAS}:
-        if (x, y) == origen or not terrain.in_world(x, y, colonia.cuerpo):
-            continue
-        salida = niebla.reconocer(
-            x, y, reconocidas=colonia.reconocidas, en_camino=colonia.explorando,
-            plazas=support.scout_slots(colonia.activas), colonia=tomadas, now=now, ajustes=ajustes)
-        if isinstance(salida, niebla.Salida):
-            posibles.append((salida.vuelve_en, terrain.cell_ring(x, y), x, y))
-    if not posibles:
-        return None
-    *_, x, y = min(posibles)
-    return Opcion(RECONOCER, x, y, cuantas=len(posibles))
 
 
 def almacen(colonia, planos):
@@ -287,7 +255,7 @@ def _una_obra(colonia, planos, levantar, ascenso):
 def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, now, ajustes):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
 
-    El orden es el de la pantalla, que solo enseña las primeras: conquistar, reconocer, una
+    El orden es el de la pantalla, que solo enseña las primeras: conquistar, una
     obra (construir o subir, nunca las dos) y el almacén.
 
     `planos` es el catálogo; `sabe(plano)`, si la colonia sabe construirlo; y las tres funciones de
@@ -297,7 +265,6 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, 
         conquistar(
             colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, dificultad_en=dificultad_en,
             ajustes=ajustes),
-        reconocer(colonia, now=now, ajustes=ajustes),
         _una_obra(
             colonia, planos,
             construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),

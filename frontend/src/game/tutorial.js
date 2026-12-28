@@ -96,7 +96,7 @@ const REVIEW = [
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
-  ['Niebla', 'Reconoce una celda para ver qué hay.'],
+  ['Niebla', 'Ganar una celda despeja las de alrededor.'],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
   ['El mapa', 'Cada taller trae una máquina nueva.'],
 ]
@@ -327,7 +327,7 @@ const FOG = {
   closing: true,
   ack: READ_FOG,
   title: 'Niebla',
-  text: 'Reconoce una celda para ver qué hay.',
+  text: 'Ganar una celda despeja las de alrededor.',
 }
 
 const MARS = {

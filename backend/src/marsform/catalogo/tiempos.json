@@ -1,4 +1,3 @@
 {
-  "exploracion": {"base_segundos": 20, "por_anillo": "1.4", "max_segundos": 900, "plazas": 2},
   "obra": {"base_segundos": 60, "por_nivel": "1.3", "por_anillo": "1.25", "max_segundos": 1800}
 }

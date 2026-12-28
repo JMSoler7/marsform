@@ -11,9 +11,11 @@ import {
   WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
 } from '../render/buildings'
 
-import { drawFog, drawScouting, drawUnknown, drawVignette } from '../render/fog'
+import {
+  OPENING_SECONDS, drawFog, drawHint, drawOpening, drawUnknown, drawVignette,
+} from '../render/fog'
 import { paintBeyond } from '../render/sector'
-import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
+import { hintAt, inFog, knownCells } from '../game/niebla'
 import { colonyMask, drawHolding, wallSide } from '../render/holdings'
 import {
   GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetFrame,
@@ -178,6 +180,9 @@ export default function MapCanvas({
   // El pulsado en curso. En un ref porque el bucle de dibujo lo lee cada fotograma para
   // pintar el arco de progreso, y meterlo en estado repintaría React sesenta veces.
   const press = useRef({ timer: 0, cell: null, startedAt: 0 })
+
+  // Lo último que se ha pintado sin niebla y, si se acaba de despejar algo, qué se está abriendo.
+  const revealed = useRef({ known: null, seed: null, opening: null })
 
   // Lo que el bucle de dibujo necesita leer sin volver a suscribirse en cada cambio.
   const scene = useRef({})
@@ -637,6 +642,43 @@ export default function MapCanvas({
 
   /* ─────────────────────────── el dibujo ─────────────────────────── */
 
+  /**
+   * **La niebla que se abre.** Se compara con lo último que se pintó: con una partida delante no se
+   * pinta (`paused`), así que lo ganado se ve abrirse justo al volver al mapa.
+   */
+  function drawReveal(ctx, s, tile, clock) {
+    const memory = revealed.current
+    const seed = s.player?.map_seed
+    if (memory.known !== s.known || memory.seed !== seed) {
+      const before = memory.known
+      // Otra partida u otro planeta no es despejar: ahí cambia la semilla o desaparece algo.
+      if (before && memory.seed === seed && [...before].every((key) => s.known.has(key))) {
+        const cells = [...s.known].filter((key) => !before.has(key))
+          .map((key) => key.split(',').map(Number))
+        if (cells.length > 0) memory.opening = { cells, at: clock }
+      } else {
+        memory.opening = null
+      }
+      memory.known = s.known
+      memory.seed = seed
+    }
+    const { opening } = memory
+    if (!opening) return
+    const t = (clock - opening.at) / OPENING_SECONDS
+    if (t >= 1) {
+      memory.opening = null
+      return
+    }
+    // El polvo se aparta de la celda propia más cercana, que es la recién ganada.
+    const away = opening.cells.map(([x, y]) => {
+      const [from] = (s.mine?.cells ?? [s.origin]).slice().sort(
+        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+      const length = Math.hypot(x - from.x, y - from.y) || 1
+      return { x, y, dx: (x - from.x) / length, dy: (y - from.y) / length }
+    })
+    drawOpening(ctx, away, tile, Math.max(0, t))
+  }
+
   function draw(ctx, clock) {
     const canvas = canvasRef.current
     const s = scene.current
@@ -1076,6 +1118,8 @@ export default function MapCanvas({
       drawUnknown(ctx, { tile, startX, endX, startY, endY },
         (x, y) => inFog(s.known, x, y) && !s.isOrigin(x, y),
         (x, y) => s.enclosed.has(cellKey(x, y)), clock)
+      ;(s.player?.niebla?.pistas ?? []).forEach((hint) => drawHint(ctx, hint, tile, clock))
+      drawReveal(ctx, s, tile, clock)
       ctx.restore()
     } else {
       drawFog(ctx, view, SIGHT)
@@ -1098,15 +1142,6 @@ export default function MapCanvas({
     ctx.save()
     ctx.translate(offsetX, offsetY)
 
-    // Los exploradores que están fuera, y dónde se puede mandar otro.
-    ;(s.player?.niebla?.exploradores ?? []).forEach((trip) => {
-      const { left, total } = scoutAt(s.player, trip.x, trip.y)
-      drawScouting(ctx, trip.x, trip.y, tile, clock)
-      drawTags(ctx, {
-        x: trip.x, y: trip.y, tile, works: true, seconds: left,
-        done: total > 0 ? 1 - left / total : 0,
-      })
-    })
     /*
      * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
      * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
@@ -1117,8 +1152,7 @@ export default function MapCanvas({
       || inFog(s.known, s.selected.x, s.selected.y))) {
       selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
     }
-    if (s.hover && !s.relocating && canScout(s.known, s.hover.x, s.hover.y)
-      && !scoutAt(s.player, s.hover.x, s.hover.y)) {
+    if (s.hover && !s.relocating && hintAt(s.player, s.hover.x, s.hover.y)) {
       targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
     }
 
@@ -1483,9 +1517,8 @@ export default function MapCanvas({
       return
     }
     if (drag.current.moved) return
-    // De la niebla solo se pulsa lo que se puede reconocer o a donde ya va un explorador.
-    if (!isVisible(cell.x, cell.y) && !canScout(known, cell.x, cell.y)
-      && !scoutAt(player, cell.x, cell.y)) return
+    // De la niebla solo se pulsa aquello de lo que se intuye algo.
+    if (!isVisible(cell.x, cell.y) && !hintAt(player, cell.x, cell.y)) return
     // Fuera del sector no hay celda que seleccionar. El servidor también lo rechaza, pero abrir
     // un panel para que conteste «ahí no hay nada» sería enseñar un error que se podía evitar.
     if (!inWorld(cell.x, cell.y, config, origin)) return

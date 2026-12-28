@@ -13,7 +13,7 @@ const Formas := preload("res://codigo/formas.gd")
 ## A cuántos metros del borde de la celda de la obra se ofrece ayudar. Dentro, también.
 const ALCANCE := 3.0
 const MENSAJE_MS := 6000
-## Por encima de lo que ocupa abajo «Reconocer», que puede salir a la vez.
+## A cuánto del borde de abajo sale.
 const MARGEN := 190
 
 var automata: Node3D

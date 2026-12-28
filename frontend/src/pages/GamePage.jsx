@@ -43,7 +43,7 @@ import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
 import { liveLeft, repairLeft } from '../game/clock'
-import { inFog, knownCells } from '../game/scouting'
+import { inFog, knownCells } from '../game/niebla'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
@@ -52,7 +52,7 @@ import { countFinds, newFinds } from '../game/finds'
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
-// Lo que dura un aviso que se va solo: un explorador, un umbral cruzado o un edificio desenterrado.
+// Lo que dura un aviso que se va solo: un umbral cruzado o un edificio desenterrado.
 const TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
@@ -220,7 +220,6 @@ export default function GamePage() {
     parcels.forEach((parcel) => {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
-    ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
     if (player?.expedicion?.segundos != null) due.push(player.expedicion.segundos)
     ;(player?.soldiers ?? []).forEach((soldier) => {
       const left = repairLeft(soldier)
@@ -278,7 +277,7 @@ export default function GamePage() {
   const known = knownCells(player)
   const selectedInFog = !!selected && inFog(known, selected.x, selected.y)
 
-  // Si el explorador vuelve con su celda abierta, la ventana pasa a necesitar el informe.
+  // Si la niebla se levanta con su celda abierta, la ventana pasa a necesitar el informe.
   const wasInFog = useRef(null)
   useEffect(() => {
     if (wasInFog.current === selectedKey && !selectedInFog && selected) {
@@ -295,46 +294,15 @@ export default function GamePage() {
     if (briefing) loadBriefing(briefing.x, briefing.y)
   }, [crew, loadBriefing])
 
-  // Las vueltas de explorador ya contadas, para no repetirlas antes de que conteste el servidor.
-  const seenScouts = useRef(new Set())
-  const { scouts } = colonyReport
-  const markScouts = (list) => {
-    const ids = list.map((one) => one.id)
-    ids.forEach((id) => seenScouts.current.add(id))
-    api.post('/marsform/parcels/scout/seen/', { ids })
-      .then((res) => syncPlayer(res.data.player))
-      .catch(() => {})
-  }
-
-  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana. Con una
-  // conquista abierta, que lo taparía, ni se marca como visto: sale al volver al mapa.
-  const [scoutToast, setScoutToast] = useState(null)
-  const returned = player?.niebla?.vueltas
-  useEffect(() => {
-    if (colonyReport.pending || document.hidden || conquista) return
-    const live = (returned ?? []).filter((one) => (
-      !seenScouts.current.has(one.id) && !scouts.some((told) => told.id === one.id)))
-    if (live.length === 0) return
-    markScouts(live)
-    // Se suma al que esté en pantalla: el que llega al volver al mapa no pisa a los que esperaban.
-    setScoutToast((shown) => [...(shown ?? []), ...live])
-  }, [returned, scouts, colonyReport.pending, conquista])
-  useEffect(() => {
-    if (!scoutToast || conquista) return undefined
-    const timer = setTimeout(() => setScoutToast(null), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [scoutToast, conquista])
-
   /*
-   * **La ventana de vuelta.** Solo sale si hay parte de la colonia o exploradores de vuelta: las
+   * **La ventana de vuelta.** Solo sale si hay parte de la colonia: las
    * novedades van dentro, pero solas no la abren. Espera a tener el parte y las novedades, para salir
    * una sola vez y entera, y al anuncio de chasis: una ventana cada vez.
    */
   const returnReady = !discovery && colonyReport.loaded && news.checked
   const returnOpen = returnReady
-    && !!(colonyReport.report || scouts.length > 0)
+    && !!colonyReport.report
   const closeReturn = () => {
-    if (scouts.length > 0) markScouts(scouts)
     colonyReport.close()
     if (news.fresh.length > 0) news.markFresh()
   }
@@ -814,11 +782,6 @@ export default function GamePage() {
     }
   }
 
-  /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
-  const handleScout = (cell) => workAction(
-    () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
-  )
-
   /** Mandar la expedición desde el Puerto. Ver `views.send_expedition`. */
   const handleSendExpedition = () => workAction(
     () => api.post('/marsform/expedicion/mandar/'),
@@ -1077,7 +1040,6 @@ export default function GamePage() {
       {returnOpen && (
         <ColonyReport
           report={colonyReport.report}
-          scouts={scouts}
           news={news.fresh}
           more={news.more}
           onClose={closeReturn}
@@ -1095,12 +1057,6 @@ export default function GamePage() {
         {findToast && !findHidden && <FindNotice finds={findToast} />}
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {peopleToast && !findHidden && <CrewNotice {...peopleToast} />}
-        {scoutToast && !conquista && (
-          <div className="aviso-explorador riveted" role="status">
-            {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
-              ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
-          </div>
-        )}
       </div>
 
       {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
@@ -1222,7 +1178,6 @@ export default function GamePage() {
             busy={busy}
             briefing={briefing}
             onConquer={handleConquer}
-            onScout={handleScout}
             onSendExpedition={handleSendExpedition}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             colony={parcels}

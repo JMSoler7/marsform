@@ -6,8 +6,8 @@
  * Borrar cuando el mapa esté cerrado - no forma parte de `vite build`.
  *
  *   ?tab=…    la sección de la consola, en castellano: construir | ayuda
- *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
- *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
+ *   ?niebla   la niebla del servidor: lo que está a un paso de la colonia y, en la niebla, pistas
+ *             (brillo, veta y las dos). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
  *   ?mano=k   una ficha cogida: el modo de plantar a clics, con su marca en el catálogo
  *   ?avanzada el catálogo entero, con las fábricas y lo que piden los hitos
@@ -29,7 +29,7 @@
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  «Ahora» desplegada en el móvil, que sin esto sale plegada (con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
- *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida) y el del explorador
+ *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida)
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
  *   ?falta=perforadora|acopio  las subidas y la Depuradora piden una reserva que no entra, o más de
@@ -155,7 +155,6 @@ const CONFIG = {
   // obra instantánea en la esquina del mapa.
   debug: { tools: true },
   support: { watchtower_sight: 7 },
-  scout: { ring_growth: '1.4', min_seconds: 20, max_seconds: 14400 },
   // ?edge=N acerca el borde del mundo para poder mirarlo sin recorrer el sector. Con el sector
   // recalibrado a radio 20 el borde ya se ve jugando, así que el valor por omisión es el de verdad.
   world: (() => {
@@ -537,23 +536,28 @@ if (params.has('muralla')) {
     }))
 }
 
-/**
- * `?niebla`: se conoce todo lo que está a un paso de la muralla, más (-1,-2), que ya se reconoció.
- * Hacia (0,-2) va un explorador, a mitad de camino.
- */
+/** `?niebla`: se conoce todo lo que está a un paso de la colonia, y alrededor hay tres pistas. */
 const FOG = (() => {
-  const known = new Set(['-1,-2'])
+  const known = new Set()
   ;[...parcels.values(), { x: 0, y: 0, owner: ME }].forEach((p) => {
     if (p.owner !== ME) return
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) known.add(`${p.x + dx},${p.y + dy}`)
     }
   })
+  // La primera celda en la niebla de tres columnas, por arriba.
+  const above = (x) => {
+    let y = 0
+    while (known.has(`${x},${y}`)) y -= 1
+    return { x, y }
+  }
   return {
     conocidas: [...known].map((k) => k.split(',').map(Number)),
-    exploradores: [{ x: 0, y: -2, left: 2000, total: 3600 }],
-    plazas: 2,
-    vueltas: [],
+    pistas: [
+      { ...above(-1), brillo: true, veta: false },
+      { ...above(0), brillo: false, veta: true },
+      { ...above(1), brillo: true, veta: true },
+    ],
   }
 })()
 
@@ -570,7 +574,6 @@ const NOW = params.get('ahora') === 'nada'
   } : {
     opciones: [
       { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, dificultad: { ritmo: 1.3, horda: 352, gigantes: 1 } },
-      { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
       { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
     ],
@@ -1208,11 +1211,10 @@ function Harness() {
         onAck={() => {}}
         onDismiss={() => {}}
       />
-      {/* `?umbral`: el aviso de un umbral recién cruzado, con el del explorador debajo. */}
+      {/* `?umbral`: el aviso de un umbral recién cruzado, */}
       {params.has('umbral') && (
         <div className="avisos">
           <ThresholdNotice goals={shown.planeta.metas.slice(0, 1)} />
-          <div className="aviso-explorador riveted" role="status">Explorado (1, -2) · hielo</div>
         </div>
       )}
       {/* `?cuadrilla`: el aviso de una nave que trae una cuadrilla nueva. */}

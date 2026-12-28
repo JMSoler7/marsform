@@ -7,9 +7,9 @@ import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
-import ScoutPanel from './ScoutPanel'
+import NieblaPanel from './NieblaPanel'
 import CeldaMuralla from './CeldaMuralla'
-import { inFog, knownCells } from '../game/scouting'
+import { inFog, knownCells } from '../game/niebla'
 import { FAMILIES } from '../game/families'
 import { liveMoney } from '../game/economy'
 import {
@@ -33,7 +33,7 @@ export default function ParcelPanel({
   colony,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer,
-  onAttach, onScout, onSendExpedition,
+  onAttach, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
   // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
@@ -54,14 +54,8 @@ export default function ParcelPanel({
     )
   }
 
-  const known = knownCells(player)
-  if (inFog(known, selected.x, selected.y)) {
-    return (
-      <ScoutPanel
-        selected={selected} known={known} parcels={colony} player={player} config={config}
-        busy={busy} onScout={onScout}
-      />
-    )
+  if (inFog(knownCells(player), selected.x, selected.y)) {
+    return <NieblaPanel selected={selected} player={player} />
   }
 
   // Tuya o libre: no hay tercer caso. El mapa no devuelve celdas de otras colonias — este juego es

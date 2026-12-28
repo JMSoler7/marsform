@@ -33,12 +33,6 @@ func _pedir_a_la_api() -> void:
 		fallo.emit("No se ha podido leer la partida (error %d)." % codigo)
 
 
-## Pide al servidor que el autómata reconozca una celda a pie. Devuelve `{"segundos": …}`, lo que
-## va a tardar, o `{"error": …}` con el porqué de que no.
-func reconocer(celda: Vector2i, automata: int) -> Dictionary:
-	return await _ordenar("reconocer", celda, automata, "segundos", "reconocer la celda")
-
-
 ## Pide al servidor que el autómata ayude en la obra de una celda. Devuelve `{"quitado": …}`, el
 ## tanto por ciento del trabajo que quedaba que se ha quitado, o `{"error": …}`.
 func ayudar(celda: Vector2i, automata: int) -> Dictionary:

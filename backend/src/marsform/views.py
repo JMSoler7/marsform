@@ -21,13 +21,13 @@ from .bootstrap import bootstrap_colony, needs_bootstrap
 from .catalogo import MURALLA
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
-    Exploracion, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
+    Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita,
 )
 from .motor import (construccion, expedicion, muralla, niebla, obras_de_planeta, parte,
     planeta, poblacion, reservas, talleres, toma, terraformacion)
 from .serializers import (
-    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing, serialize_fog,
+    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing,
     serialize_game,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
     serialize_story,
@@ -78,20 +78,7 @@ NOT_ADJACENT = (
     'Esa celda no toca tu ciudad. La muralla encierra un solo recinto, así que solo puedes '
     'conquistar terreno pegado a lo que ya tienes (las diagonales cuentan).'
 )
-IN_FOG = 'Esa celda está en la niebla: hay que reconocerla antes de poder conquistarla.'
-SCOUT_REFUSED = {
-    niebla.YA_CONOCIDA: 'Esa celda ya está reconocida',
-    niebla.YA_EN_CAMINO: 'Ya va un explorador hacia esa celda',
-    niebla.LEJOS: 'El explorador solo llega a las celdas que tocan una ya reconocida',
-    niebla.SIN_PLAZA: 'No queda ninguna sonda libre: espera a que vuelva una',
-}
-# A pie va una máquina concreta, que tiene que ser de la colonia.
-SCOUT_FOOT_REFUSED = {
-    **SCOUT_REFUSED,
-    niebla.SIN_MAQUINAS: 'No tienes ese autómata',
-}
-
-
+IN_FOG = 'Esa celda está en la niebla: gana terreno hasta llegar a ella.'
 GAME_HERE = 'Ya hay una partida abierta en esa celda'
 NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están jugando o averiados'
 NO_GAME = 'Esa partida ya no está abierta'
@@ -180,7 +167,6 @@ def _tick(player):
     # **Antes de cambiar nada**: las celdas que ya eran verdes en el último tick. Lo que se vuelva
     # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
     verdes = player.verdes_por_cuerpo()
-    _finish_explorations(player, now)
     # Antes de poner al día los planetas, para que el recién alcanzado cuente desde que se llegó.
     _land_expeditions(player, now)
     # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
@@ -192,6 +178,7 @@ def _tick(player):
         with player.en(cuerpo):
             player.finish_works(now)
             _mature_soil(player, now)
+            _keep_watch(player)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
     touched = player.advance(now, parcels, verdes)
@@ -199,6 +186,30 @@ def _tick(player):
         parcel.save(update_fields=['stored'])
     player.save()
     return now, parcels, soldiers
+
+
+def _keep_watch(player):
+    """Apuntar lo que ven las torres de vigía: mudada o derribada la torre, se queda visto."""
+    if not player.con_niebla:
+        return
+    towers = support.watchtowers(player.active_parcels())
+    if not towers:
+        return
+    seen = {
+        (x, y) for x, y in niebla.a_la_vista_de_las_vigias(towers)
+        if terrain.in_world(x, y, player.cuerpo_actual)}
+    xs, ys = [x for x, _ in seen], [y for _, y in seen]
+    rows = {
+        (p.x, p.y): p
+        for p in player.celdas().filter(x__range=(min(xs), max(xs)), y__range=(min(ys), max(ys)))}
+    Parcel.objects.filter(
+        pk__in=[p.pk for cell, p in rows.items() if cell in seen and not p.reconocida],
+    ).update(reconocida=True)
+    missing = seen - set(rows)
+    if missing:
+        world = Planeta.de(player)
+        Parcel.objects.bulk_create(
+            [Parcel(planeta=world, x=x, y=y, reconocida=True) for x, y in sorted(missing)])
 
 
 def _expire_games(player, now):
@@ -215,15 +226,6 @@ def _advance_planets(player, now, verdes):
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             _advance_planet(player, now, verdes.get(cuerpo, frozenset()))
-
-
-def _finish_explorations(player, now):
-    """Dar por reconocidas las celdas cuyo explorador ya ha vuelto."""
-    for trip in player.exploraciones.filter(
-            returned_at__isnull=True, ready_at__lte=now).select_related('parcel'):
-        Parcel.objects.filter(pk=trip.parcel_id).update(reconocida=True)
-        trip.returned_at = trip.ready_at
-        trip.save(update_fields=['returned_at'])
 
 
 def _land_expeditions(player, now):
@@ -360,8 +362,7 @@ def get_report(request):
     """**El parte de la colonia**: qué ha cambiado desde la última visita, o nulo.
 
     La «última visita» es la última señal de que el jugador estaba delante: el cliente la renueva
-    mientras se juega (`close_report`). `vueltas` son los exploradores que se le cuentan al volver,
-    y solo van si ha pasado fuera al menos `GAME_PARTE_SEGUNDOS`.
+    mientras se juega (`close_report`).
 
     No renueva la foto: eso pasa al cerrarlo (`close_report`). Solo la toma si todavía no hay
     ninguna, así que una partida nueva no enseña un parte.
@@ -372,18 +373,15 @@ def get_report(request):
     if visit is None:
         if not needs_bootstrap(player):
             _guardar_foto(player, active, now)
-        return Response({'parte': None, 'vueltas': []})
+        return Response({'parte': None})
 
     seconds = int((now - visit.tomada_en).total_seconds())
-    vueltas = []
-    if seconds >= settings.GAME_PARTE_SEGUNDOS and player.con_niebla:
-        vueltas = serialize_fog(player, now)['vueltas']
     report = parte.parte(
         visit.foto, _foto(player, active), segundos=seconds,
         minimo_segundos=settings.GAME_PARTE_SEGUNDOS, cuerpo=Planeta.de(player).cuerpo,
         enterrados=terrain.buried_keys())
     if report is None:
-        return Response({'parte': None, 'vueltas': vueltas})
+        return Response({'parte': None})
 
     names = dict(BuildingBlueprint.objects.values_list('key', 'name'))
     for work in report['obras']:
@@ -406,7 +404,7 @@ def get_report(request):
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
     report['cuadrillas_libres'] = max(0, player.crews(active) - len(player.works()))
-    return Response({'parte': report, 'vueltas': vueltas})
+    return Response({'parte': report})
 
 
 @api_view(['POST'])
@@ -702,8 +700,8 @@ def get_config(request):
             'tools': settings.GAME_DEBUG_TOOLS,
         },
         # Lo que los edificios de apoyo cambian y el cliente necesita saber. Hoy solo el alcance
-        # de la vigía: la niebla se dibuja en el cliente, así que el radio tiene que estar en los
-        # dos lados y **el servidor es quien lo decide** — ver `support.WATCHTOWER_SIGHT`.
+        # de la vigía en las partidas sin niebla, que se dibuja en el cliente, y **el servidor es
+        # quien lo decide** — ver `support.WATCHTOWER_SIGHT`.
         'support': {
             'watchtower_sight': support.WATCHTOWER_SIGHT,
         },
@@ -729,12 +727,6 @@ def get_config(request):
         },
         'resources': [{'key': r.value, 'label': r.label} for r in Resource],
         'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
-        # Lo que tarda el explorador, para decirlo antes de mandarlo. Ver `motor.niebla`.
-        'scout': {
-            'ring_growth': str(settings.GAME_SCOUT_RING_GROWTH),
-            'min_seconds': settings.GAME_SCOUT_MIN_SECONDS,
-            'max_seconds': settings.GAME_SCOUT_MAX_SECONDS,
-        },
         'market': {
             'stipend_rate': str(settings.GAME_STIPEND_RATE),
         },
@@ -1038,96 +1030,6 @@ def get_briefing(request):
         return Response({'error': ALREADY_TAKEN}, status=400)
 
     return Response(serialize_briefing(parcel, player))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def scout_parcel(request):
-    """Mandar un explorador a reconocer una celda en la niebla. Ver `motor.niebla.reconocer`.
-
-    Se resuelve solo al volver: el primer `_tick` después de la hora la da por reconocida.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    if not player.con_niebla:
-        return Response({'error': SCOUT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
-
-    result = niebla.reconocer(
-        x, y,
-        reconocidas=player.reconocidas(),
-        en_camino=set(player.viajes().filter(returned_at__isnull=True)
-                      .values_list('parcel__x', 'parcel__y')),
-        plazas=support.scout_slots(active),
-        colonia=player.cells_held(),
-        now=now,
-        ajustes=settings,
-    )
-    if isinstance(result, niebla.Rechazo):
-        return Response({'error': SCOUT_REFUSED[result.motivo]}, status=400)
-
-    Exploracion.objects.create(
-        player=player, parcel=_cell(player, x, y),
-        started_at=now, ready_at=result.vuelve_en)
-    return Response({'player': serialize_player(player, active)}, status=201)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def scout_on_foot(request):
-    """Reconocer a pie con el autómata conectado desde el 3D. Ver `motor.niebla.reconocer_a_pie`.
-
-    Es una `Exploracion` como la de la consola, más corta, y se resuelve igual.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-    try:
-        automata = int(request.data.get('automata'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Falta el autómata'}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-    if not player.con_niebla:
-        return Response({'error': SCOUT_FOOT_REFUSED[niebla.YA_CONOCIDA]}, status=400)
-
-    result = niebla.reconocer_a_pie(
-        x, y,
-        reconocidas=player.reconocidas(),
-        en_camino=set(player.viajes().filter(returned_at__isnull=True)
-                      .values_list('parcel__x', 'parcel__y')),
-        plazas=support.scout_slots(active),
-        maquina=next((s for s in soldiers if s.pk == automata), None),
-        now=now,
-        ajustes=settings,
-    )
-    if isinstance(result, niebla.Rechazo):
-        return Response({'error': SCOUT_FOOT_REFUSED[result.motivo]}, status=400)
-
-    Exploracion.objects.create(
-        player=player, parcel=_cell(player, x, y),
-        started_at=now, ready_at=result.vuelve_en)
-    return Response({'segundos': settings.GAME_SCOUT_FOOT_SECONDS}, status=201)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def scouts_seen(request):
-    """Dar por vistas las vueltas de explorador que se le han contado al jugador."""
-    ids = request.data.get('ids')
-    if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
-        return Response({'error': 'Faltan las exploraciones'}, status=400)
-    player = _player_for_update(request.user)
-    _, active, _ = _tick(player)
-    player.exploraciones.filter(pk__in=ids, returned_at__isnull=False).update(seen=True)
-    return Response({'player': serialize_player(player, active)})
 
 
 @api_view(['POST'])
@@ -1797,11 +1699,6 @@ def skip_clock(request):
     for parcel in player.parcels.filter(ready_at__isnull=False):
         parcel.ready_at = parcel.ready_at - jump
         parcel.save(update_fields=['ready_at'])
-
-    # Los exploradores que están fuera.
-    for trip in player.exploraciones.filter(returned_at__isnull=True):
-        Exploracion.objects.filter(pk=trip.pk).update(
-            started_at=trip.started_at - jump, ready_at=trip.ready_at - jump)
 
     # La expedición en camino.
     for trip in player.expediciones.filter(llego_en__isnull=True):

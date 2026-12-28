@@ -230,16 +230,16 @@ class MotorTests(SimpleTestCase):
         una.parcelas.pop()
         self.assertIn('subir', opciones(una))
 
-    def test_conquistar_y_reconocer_van_delante_de_la_obra(self):
+    def test_conquistar_va_delante_de_la_obra(self):
         banco = CATALOGO['banco']
         lleno = Parcela(0, 1, banco, level=1, pk=1)
         una = colonia(
             parcelas=[lleno, Parcela(1, 1, pk=2)], activas=[lleno],
-            reconocidas={(0, 1), (1, 1)}, margen={'energy': Decimal('0.05')}, llenas=['Hielo'])
-        # Se puede construir y subir a la vez que conquistar y reconocer.
+            margen={'energy': Decimal('0.05')}, llenas=['Hielo'])
+        # Se puede construir y subir a la vez que conquistar.
         self.assertIsNotNone(ahora.subir(una))
         self.assertEqual(
-            list(opciones(una)), ['conquistar', 'reconocer', 'construir', 'almacen'])
+            list(opciones(una)), ['conquistar', 'construir', 'almacen'])
 
     def test_antes_un_plano_que_no_se_tiene_que_otro_mas_barato(self):
         calefactor = CATALOGO['calefactor']
@@ -291,17 +291,6 @@ class MotorTests(SimpleTestCase):
         una = colonia(margen={'energy': Decimal('0.05')})
         self.assertNotIn('construir', opciones(una, planos_=(CATALOGO[support.STORE],)))
 
-    def test_celda_por_reconocer(self):
-        que = opciones(colonia(reconocidas={(0, 1), (1, 1)}))
-        self.assertGreater(que['reconocer'].cuantas, 0)
-        # El explorador no ocupa máquinas: sale aunque estén todas fuera, pero no sin sonda libre.
-        ocupada = colonia(reconocidas={(0, 1), (1, 1)}, maquinas=[Maquina(Chasis(), busy_count=2)])
-        self.assertIn('reconocer', opciones(ocupada))
-        sin_sondas = colonia(reconocidas={(0, 1), (1, 1)}, explorando={(-2, 0), (-2, 1)})
-        self.assertNotIn('reconocer', opciones(sin_sondas))
-        # Y una partida sin niebla no tiene nada que reconocer.
-        self.assertNotIn('reconocer', opciones(colonia()))
-
     def test_nunca_se_ofrece_cobrar(self):
         banco = CATALOGO['banco']
         lleno = Parcela(0, 1, banco, level=1, stored=Decimal('100000'), pk=1)
@@ -319,7 +308,7 @@ class MotorTests(SimpleTestCase):
         que = opciones(colonia(
             parcelas=[Parcela(0, 1, pk=1)], activas=[], maquinas=[], monedas=Decimal('0')))
         self.assertEqual(que, {})
-        pendientes = [ahora.Pendiente(900, 'exploracion', 2, 2), ahora.Pendiente(60, 'obra', 0, 1)]
+        pendientes = [ahora.Pendiente(900, 'obra', 2, 2), ahora.Pendiente(60, 'obra', 0, 1)]
         self.assertEqual(ahora.proximo(pendientes).tipo, 'obra')
         self.assertIsNone(ahora.proximo([]))
 

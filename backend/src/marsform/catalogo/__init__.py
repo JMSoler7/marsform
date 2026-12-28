@@ -12,7 +12,7 @@ con su valor de ahí, que es el mismo en todas las bases.
 Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
 Ver `docs/diseno.md` §10.
 
-`tiempos.json` son los relojes de explorar, conquistar y construir, y las plazas de sonda: lo lee
+`tiempos.json` son los relojes de conquistar y construir: lo lee
 `settings/common.py`.
 
 Aquí está también `yacimientos.json`, las

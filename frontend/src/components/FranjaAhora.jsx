@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { resumen } from '../game/dificultad'
-import { probeWait } from '../game/scouting'
 import Glyph from './Glyph'
 
 /** Lo que dice cada opción: el verbo y el detalle. El detalle solo sale al posarse en el botón. */
@@ -13,7 +12,6 @@ export function textOf(option) {
     case 'conquistar': return [
       'Conquistar', [cells, resumen(option.dificultad)].filter(Boolean).join(': '),
     ]
-    case 'reconocer': return ['Reconocer', cells]
     case 'almacen': return [
       'Almacén lleno', option.reservas.map((name) => name.toLowerCase()).join(', '),
     ]
@@ -23,13 +21,13 @@ export function textOf(option) {
 
 /** El verbo corto del botón. */
 const SHORT_VERBS = {
-  construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar', reconocer: 'Reconocer',
+  construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar',
   almacen: 'Lleno',
 }
 
 /** El icono de cada botón en la columna. */
 const OPTION_GLYPHS = {
-  construir: 'build', subir: 'upgrade', conquistar: 'flag', reconocer: 'target',
+  construir: 'build', subir: 'upgrade', conquistar: 'flag',
   almacen: 'warn',
 }
 
@@ -37,11 +35,11 @@ const OPTION_GLYPHS = {
 const MAX_OPTIONS = 3
 
 /** Lo que puede estar en marcha. */
-const UPCOMING = { obra: 'obra', explorador: 'explorador' }
+const UPCOMING = { obra: 'obra' }
 
 /** El icono de lo que está en marcha. */
 export const RUNNING_GLYPHS = {
-  obra: 'build', explorador: 'target', expedicion: 'nave',
+  obra: 'build', expedicion: 'nave',
 }
 
 /** Lo que está en marcha, en pocas palabras. */
@@ -74,14 +72,7 @@ export function runningText(one) {
 export default function FranjaAhora({ player, onGo, column = false, folded = false, more }) {
   const now = player?.ahora
   const all = now?.opciones ?? []
-  const listed = column ? [...all] : all.filter((option) => option.tipo !== 'almacen')
-  // Sin sondas libres, «Reconocer» se queda en su sitio, apagado y con lo que falta.
-  const wait = now ? probeWait(player) : null
-  if (wait != null && !listed.some((option) => option.tipo === 'reconocer')) {
-    // Detrás de «Conquistar»; sin él, el primero.
-    const at = listed.findIndex((option) => option.tipo === 'conquistar') + 1
-    listed.splice(at, 0, { tipo: 'reconocer', wait })
-  }
+  const listed = column ? all : all.filter((option) => option.tipo !== 'almacen')
   const options = listed.slice(0, MAX_OPTIONS)
   const trip = player?.expedicion?.segundos != null
     ? { ...player.expedicion, tipo: 'expedicion' }
@@ -103,10 +94,7 @@ export default function FranjaAhora({ player, onGo, column = false, folded = fal
   const leftOf = (one) => formatLeft(one.segundos - since)
 
   const buttons = options.map((option) => {
-    const off = option.wait != null
-    const [verb, detail] = off
-      ? ['Reconocer', `sin sondas libres, la primera vuelve en ${formatLeft(option.wait)}`]
-      : textOf(option)
+    const [verb, detail] = textOf(option)
     const label = `${verb}: ${detail}`
     const hard = option.tipo === 'conquistar' ? resumen(option.dificultad) : ''
     return (
@@ -116,12 +104,10 @@ export default function FranjaAhora({ player, onGo, column = false, folded = fal
         className={`franja-item${option.tipo === 'almacen' ? ' is-full' : ''}`}
         title={label}
         aria-label={label}
-        disabled={off}
         onClick={() => onGo?.(option)}
       >
         <Glyph name={OPTION_GLYPHS[option.tipo]} size={18} />
         <b>{SHORT_VERBS[option.tipo] ?? verb}</b>
-        {off && <span>{formatLeft(option.wait)}</span>}
         {hard && <span>· {hard}</span>}
       </button>
     )
