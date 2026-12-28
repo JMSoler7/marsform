@@ -95,7 +95,7 @@ const REVIEW = [
   ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
-  ['El mapa', 'Cada taller que desentierras abre otro anillo.'],
+  ['El mapa', 'Cada taller trae una máquina nueva.'],
 ]
 
 /** La tarjeta `index` del repaso, o `null` si ya no quedan. `ack` es la siguiente. */
