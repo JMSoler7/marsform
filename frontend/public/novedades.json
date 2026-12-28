@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los mandos a la vista hasta ganar la primera partida",
+    "texto": "En tus primeras partidas en la muralla verás cómo mover, cambiar de autómata y usar su habilidad, hasta que ganes una.",
+    "pr": 500,
+    "issue": 496
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Averías a la vista: cuánto falta para que vuelvan los autómatas",
     "texto": "Cuando tus autómatas están averiados, la celda te dice cuánto falta para que vuelvan y el botón se enciende solo.",
     "pr": 499,
