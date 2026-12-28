@@ -11,7 +11,7 @@
   },
   "brigada": {"fuerza": 4, "construir": 0.125, "exponente_vida": 0.3, "tope_minimo": 6},
   "duracion": {"minima_base": 20, "minima_por_anillo": 2, "maxima": 600, "margen": 5},
-  "averia_segundos": 180,
+  "averia": {"base": 30, "por_anillo": 30, "max": 180},
   "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},
   "recarga_minima": 0.5,
   "automatas": [

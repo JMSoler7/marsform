@@ -87,6 +87,12 @@ class MotorTests(SimpleTestCase):
             self.assertGreater(cinco[clave], uno[clave], clave)
         self.assertLess(cinco['recarga'], uno['recarga'])
 
+    def test_la_averia_crece_con_el_anillo_y_tiene_tope(self):
+        segundos = [muralla.segundos_de_averia(anillo, reglas=MURALLA) for anillo in range(1, 21)]
+        self.assertEqual(segundos[0], 30)
+        self.assertEqual(segundos, sorted(segundos))
+        self.assertEqual(max(segundos), 180)
+
     def revisar(self, **cambios):
         datos = dict(
             ganada=True, alturas=[1] * 7, duracion=60, caidos=[], automatas=[1, 2],
@@ -275,14 +281,19 @@ class ApiTests(TestCase):
         self.assertEqual((soldado['out'], soldado['averiados']), (1, 1))
         hasta = Averia.objects.get().hasta
         self.assertEqual(soldado['vuelve']['hasta'], hasta.isoformat())
-        self.assertTrue(0 < soldado['vuelve']['segundos'] <= MURALLA['averia_segundos'])
+        # La celda es del anillo 1.
+        averia = response.json()['averia_segundos']
+        self.assertEqual(averia, 30)
+        self.assertEqual(
+            hasta - ConquistaJugada.objects.get().terminada_en, timedelta(seconds=averia))
+        self.assertTrue(0 < soldado['vuelve']['segundos'] <= averia)
 
         segunda = self.empezada()
         self.assertEqual(segunda['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
         self.assertEqual(len(segunda['automatas']), len(partida['automatas']) - 1)
         self.terminar(segunda, False, duracion=0)
 
-        self.adelantar(MURALLA['averia_segundos'])
+        self.adelantar(averia)
         self.assertIsNone(self.jugador()['soldiers'][0]['vuelve'])
         tercera = self.empezada()
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))

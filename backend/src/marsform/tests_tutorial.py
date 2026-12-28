@@ -10,6 +10,7 @@ from django.test import TestCase
 from . import operations, terrain
 from .catalogo import MURALLA
 from .models import Averia, ConquistaJugada, Cuenta, Parcel, Planeta, Player
+from .motor import muralla
 
 API = '/api/marsform/'
 
@@ -157,7 +158,7 @@ class AperturaTests(TestCase):
         self.assertEqual(taller['out'], taller['slots'])
         self.assertEqual(self.post('conquista/empezar/', {'x': x, 'y': y}).status_code, 400)
 
-        self.pasar(MURALLA['averia_segundos'])
+        self.pasar(muralla.segundos_de_averia(1, reglas=MURALLA))
 
         self.assertEqual(self.estado()['soldiers'][0]['out'], 0)
         self.jugar(x, y, ganada=True)
