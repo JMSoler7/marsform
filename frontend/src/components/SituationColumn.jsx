@@ -92,7 +92,7 @@ function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', chil
  * hito, y debajo lo que se acumula mientras no estás.
  *
  * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
- * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
+ * parte. Está siempre abierta, sin título y sin botones de acción: esos van en `BarraAcciones`.
  *
  * En el móvil se pliega (`open`): plegada es una franja de una línea sobre el mapa, con lo primero
  * que se puede hacer y cuántas cosas más hay. Desplegada es un cajón: en estrecho (`narrow`) una
@@ -220,7 +220,8 @@ export default function SituationColumn({
             </Handle>
           )}
           <div className="situation-body">
-            <FranjaAhora player={player} onGo={onGo} column />
+            {/* En escritorio las acciones van en la barra de abajo (`BarraAcciones`). */}
+            {apaisado && <FranjaAhora player={player} onGo={onGo} column />}
             {fleet}
             {body}
           </div>

@@ -3032,3 +3032,44 @@ button.alarm:hover { filter: brightness(1.2); }
   .hud-left { padding-left: 8px; padding-right: 8px; }
   .game-shell:has(.dock.is-sheet.is-collapsed) .hud-left { padding-right: 8px; }
 }
+
+/* ── la barra de abajo (escritorio) ───────────────────────────
+   Construir, Conquistar, Subir, ▦ y ☰, centrada; encima, los relojes de lo que está en marcha. Si la
+   consola abierta la fuera a tapar (ventana pequeña), se corre a la izquierda. Ver `BarraAcciones`. */
+.hud-layer > .barra {
+  position: absolute;
+  bottom: 14px;
+  left: min(50%, calc(100% - var(--dock-w) - 24px - 260px));
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  pointer-events: none;
+}
+.barra-botones { display: flex; gap: 6px; padding: 6px; pointer-events: auto; }
+.barra-botones .franja-item {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  min-width: 124px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.barra-botones .franja-item.barra-icono { min-width: 48px; font-size: 18px; font-weight: 700; }
+.barra-botones .franja-item.is-on { border-color: var(--amber); }
+.barra-relojes { display: flex; gap: 6px; }
+.barra-relojes .franja-item {
+  min-height: 30px;
+  padding: 3px 8px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+/* La ficha de la celda acaba por encima de la barra y sus relojes. */
+.game-shell:has(.barra) .parcel-pop { max-height: calc(100% - 178px); }
+/* En una ventana pequeña la barra llega hasta la columna: la columna acaba antes. */
+@media (max-width: 1180px) {
+  .game-shell:has(.barra) .hud-left { padding-bottom: 112px; }
+}

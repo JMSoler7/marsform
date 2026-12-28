@@ -59,6 +59,7 @@ import { NewsContext, NewsNotice } from './components/News'
 import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
+import BarraAcciones from './components/BarraAcciones'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
@@ -1170,6 +1171,8 @@ function Harness() {
     config: CONFIG,
     parcels: world,
     section,
+    narrow: narrow || apaisado,
+    dockOpen,
     selected: wanted === 0 ? null : selected,
     parcel: world.get(key),
     // El catálogo, que es de donde el paso de construir saca **en qué sección** vive la ficha.
@@ -1230,7 +1233,7 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
-        mandos={apaisado || showColumn}
+        mandos={apaisado || (narrow && showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         onDropBuild={() => {}}
@@ -1385,7 +1388,22 @@ function Harness() {
           onTutorial={() => {}}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
+          barra={!narrow && !apaisado}
         />
+        {!narrow && !apaisado && (
+          <BarraAcciones
+            player={shown}
+            onGo={goNow}
+            building={dockOpen && isBuildSection(section)}
+            consoleOpen={dockOpen}
+            onBuild={() => {
+              if (!dockOpen || !isBuildSection(section)) setSection(SECTIONS.BUILD)
+              setDockOpen(!(dockOpen && isBuildSection(section)))
+            }}
+            onWorld={() => setSectorOpen(true)}
+            onConsole={() => setDockOpen((open) => !open)}
+          />
+        )}
       </div>
       <Pista />
       <Coach

@@ -37,12 +37,12 @@ const MAX_OPTIONS = 3
 const UPCOMING = { obra: 'obra', conquista: 'conquista', explorador: 'explorador' }
 
 /** El icono de lo que está en marcha. */
-const RUNNING_GLYPHS = {
+export const RUNNING_GLYPHS = {
   obra: 'build', conquista: 'flag', explorador: 'target', expedicion: 'nave',
 }
 
 /** Lo que está en marcha, en pocas palabras. */
-function runningText(one) {
+export function runningText(one) {
   if (one.tipo === 'expedicion') return `expedición a ${one.nombre}`
   return `${UPCOMING[one.tipo]} en (${one.x}, ${one.y})`
 }
@@ -58,8 +58,9 @@ function runningText(one) {
  * Una conquista en marcha no tiene fila aparte: su tiempo va dentro de «Conquistar». Sin celda libre
  * que abrir (máquinas ocupadas), el mismo botón, en el mismo sitio, lleva a la obra en marcha.
  *
- * Tiene dos formas, las dos dentro de `SituationColumn`: primero lo que está en marcha y debajo hasta
- * tres botones. Con `column` (ancho) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
+ * Es solo del móvil (en escritorio está `BarraAcciones`). Tiene dos formas, las dos dentro de
+ * `SituationColumn`: primero lo que está en marcha y debajo hasta tres botones. Con `column` (el carril
+ * en horizontal) va en filas, una debajo de otra. Sin ella (estrecho) es lo que
  * enseña la hoja plegada: una fila con lo que está en marcha (solo si hay algo, o «Nada pendiente»)
  * y otra con los botones. El almacén lleno no es botón allí: lo marca el asa de la hoja.
  *
