@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Mapa: el marco de la celda apuntada dice lo difícil que es la partida",
+    "texto": "En el mapa, el marco de la celda que apuntas sale en verde, ámbar o rojo según lo difícil que sea conquistarla.",
+    "pr": 601,
+    "issue": 571
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "«Ahora»: «Conquistar» cuenta todas las celdas que se pueden jugar",
     "texto": "Se comprueba con pruebas que «Conquistar» cuenta también las celdas lejanas y deja fuera las que siguen en la niebla.",
     "pr": 599,
