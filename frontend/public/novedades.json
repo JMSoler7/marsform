@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: si se cierra a medias, los autómatas vuelven al recargar",
+    "texto": "Si recargas o cierras el juego a media conquista, al volver tus autómatas ya están libres y puedes conquistar enseguida, con el muro como estaba antes de entrar.",
+    "pr": 504,
+    "issue": 501
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla en escritorio: fuera el botón redondo y mandos más cortos",
     "texto": "En las conquistas con ratón desaparece el botón redondo, los mandos son más cortos y la recarga de la habilidad se ve mejor en la tarjeta de cada autómata.",
     "pr": 503,
