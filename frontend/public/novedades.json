@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: la chuleta de mandos, de seis líneas a dos",
+    "texto": "En la muralla, la ayuda de mandos ocupa menos: solo dice cómo disparar y cómo mover.",
+    "pr": 624,
+    "issue": 622
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "El repaso del tutorial explica la muralla como es ahora",
     "texto": "El repaso del tutorial explica ahora que se dispara con clic izquierdo, que cada baja levanta muro y que con clic derecho se mueve al autómata.",
     "pr": 620,
