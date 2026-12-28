@@ -8,7 +8,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { azar, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
+import { angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
   barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoTirador, ico, malla, materiales, muroGeo,
   pon, tapaLuz, textura, tinta,
@@ -39,9 +39,9 @@ export function crearEscena(lienzo, J, { semilla }) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#c9724c')
   scene.fog = new THREE.Fog('#c9724c', 46, 105)
-  const cam = new THREE.PerspectiveCamera(38, 1, 1, 200)
-  const CP = new THREE.Vector3(4, 31, 28)
-  const CL = new THREE.Vector3(4, 0, 1.2)
+  const cam = new THREE.PerspectiveCamera(CAMARA.fov, 1, 1, 200)
+  const CP = new THREE.Vector3(...CAMARA.desde)
+  const CL = new THREE.Vector3(...CAMARA.a)
   scene.add(new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
   const sol = new THREE.DirectionalLight('#ffd0a0', 3.6)
   sol.position.set(-24, 24, -16)
@@ -64,11 +64,10 @@ export function crearEscena(lienzo, J, { semilla }) {
     comp.setPixelRatio(ren.getPixelRatio())
     comp.setSize(w, h)
     cam.aspect = w / h
-    let fov = w / h < 1.5 ? (38 * 1.5) / (w / h) : 38
-    // Con poca altura (móvil en horizontal) las tarjetas tapan más: se mira desde un poco más lejos.
-    if (h < 520) fov *= 1.12
-    cam.fov = min(fov, 75)
+    cam.fov = angulo(w / h, h)
     cam.updateProjectionMatrix()
+    // La horda que espera se queda más allá de lo que se ve.
+    J.encuadra(w / h, cam.fov)
   }
   addEventListener('resize', mide)
   mide()

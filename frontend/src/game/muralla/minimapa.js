@@ -3,26 +3,27 @@
  * bichos y la horda que espera fuera, en un canvas 2D. Lee la partida y la pinta; no decide nada.
  */
 import { COLORES } from './colores'
-import { ESPERAN, P } from './geometria'
+import { P } from './geometria'
 
-// El terreno que recoge, en unidades de la celda: más que la cámara, hasta donde espera la horda.
-// Arriba es arriba en pantalla y a la izquierda queda la muralla de la colonia.
+// Arriba es arriba en pantalla y a la izquierda queda la muralla de la colonia. Recoge hasta donde
+// llega la masa que espera (`masa.limites`), que depende de lo ancha que sea la pantalla.
 const X0 = -15
-const X1 = 39
-const Z0 = -34
-const Z1 = 24
-// Cuánto se separan los puntos de un grupo que espera: cuantos más son, más grande la mancha.
-const APRETADOS = 0.5
-const AUREO = Math.PI * (3 - Math.sqrt(5))
+// Lo alto que es en pantalla y lo más ancho que se deja ser.
+const ALTO = 200
+const ANCHO = 280
 const BICHO = '#d4f04a'
+// Medio lado de cada punto, en píxeles (del menudo y del gordo), y el radio del gigante.
+const PUNTO = [1.3, 2, 7]
 
-const { min, max, sqrt, cos, sin, PI } = Math
+const { min, PI } = Math
 
 export function dibujaMinimapa(lienzo, J) {
   const dpr = min(window.devicePixelRatio || 1, 2)
-  const ancho = lienzo.clientWidth
-  const alto = lienzo.clientHeight
-  if (!ancho) return
+  const { x1: X1, z0: Z0, z1: Z1 } = J.masa.limites()
+  const ancho = Math.round(min(ANCHO, (ALTO * (X1 - X0)) / (Z1 - Z0)))
+  const alto = Math.round((ancho * (Z1 - Z0)) / (X1 - X0))
+  if (lienzo.style.width !== `${ancho}px`) lienzo.style.width = `${ancho}px`
+  if (lienzo.style.height !== `${alto}px`) lienzo.style.height = `${alto}px`
   if (lienzo.width !== Math.round(ancho * dpr)) lienzo.width = Math.round(ancho * dpr)
   if (lienzo.height !== Math.round(alto * dpr)) lienzo.height = Math.round(alto * dpr)
   const c = lienzo.getContext('2d')
@@ -47,13 +48,7 @@ export function dibujaMinimapa(lienzo, J) {
   c.fill()
 
   pintaTramos(c, J, px)
-  pintaHorda(c, J, px)
-
-  for (const b of J.bugs) {
-    if (b.dead) continue
-    if (b.k === 2) disco(c, b.x, b.z, 8 * px, BICHO, '#ff3018', 2.5 * px)
-    else disco(c, b.x, b.z, (b.k ? 2.8 : 2) * px, BICHO)
-  }
+  pintaBichos(c, J, px)
 
   for (const b of J.bots) {
     c.globalAlpha = b.down ? 0.45 : 1
@@ -86,30 +81,21 @@ function pintaTramos(c, J, px) {
 }
 
 /**
- * La horda que espera, delante de los tramos por los que vendrá: los que ya tienen la orden, en el
- * suyo; el resto, repartido entre los huecos.
+ * Un punto por bicho, donde está: los que esperan y los que pelean se pintan igual, para que el que
+ * sale de la masa sea el mismo punto. Los gigantes, también los que esperan, más grandes.
  */
-function pintaHorda(c, J, px) {
-  const { quedan, grupos, vienen } = J.horda
-  if (!quedan) return
-  const abiertos = J.segs.filter((s) => !s.lock).map((s) => s.i)
-  const sinOrden = quedan - vienen.reduce((a, n) => a + n, 0)
-  const cuantos = ESPERAN.map((_, i) => (abiertos.length
-    ? vienen[i] + (abiertos.includes(i) ? Math.round(sinOrden / abiertos.length) : 0)
-    : grupos[i].n))
-  c.fillStyle = `${BICHO}99`
-  const lado = 2.4 * px
-  cuantos.forEach((n, i) => {
-    if (!n) return
-    // Que la mancha no se salga del mapa.
-    const r = APRETADOS * sqrt(n) + lado
-    const x = max(-12 + r, min(X1 - r, ESPERAN[i][0]))
-    const z = max(Z0 + r, min(Z1 - r, ESPERAN[i][1]))
-    for (let j = 0; j < n; j++) {
-      const d = APRETADOS * sqrt(j)
-      c.fillRect(x + cos(j * AUREO) * d - lado / 2, z + sin(j * AUREO) * d - lado / 2, lado, lado)
-    }
-  })
+function pintaBichos(c, J, px) {
+  const grandes = J.masa.gigantes.slice()
+  // Los menudos y gordos, cuadrados: con cientos, pintar redondeles cuesta el triple.
+  c.fillStyle = BICHO
+  const punto = (o, r) => c.fillRect(o.x - r, o.z - r, 2 * r, 2 * r)
+  for (const o of J.masa.esperan) punto(o, PUNTO[0] * px)
+  for (const b of J.bugs) {
+    if (b.dead) continue
+    if (b.k === 2) grandes.push(b)
+    else punto(b, PUNTO[b.k] * px)
+  }
+  for (const o of grandes) disco(c, o.x, o.z, PUNTO[2] * px, BICHO, '#ff3018', 2.5 * px)
 }
 
 function disco(c, x, z, r, color, borde, grosor) {

@@ -217,13 +217,12 @@
   position: absolute;
   top: calc(var(--barra) + 10px);
   left: calc(10px + var(--sa-l));
-  width: 200px;
   pointer-events: none;
 }
+/* El tamaño se lo pone `minimapa.js`: depende de hasta dónde llega la horda. */
 .muralla-minimapa canvas {
   display: block;
-  width: 100%;
-  aspect-ratio: 54 / 58;
+  box-sizing: content-box;
   border: 2px solid var(--hud-edge);
   border-radius: 8px;
 }

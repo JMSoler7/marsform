@@ -68,6 +68,8 @@ const salido = []
 J.S.next = Infinity
 for (const s of J.segs.slice(0, -1)) {
   const antes = J.horda.quedan
+  // Sin nadie royéndolo en el mismo paso en que se cierra.
+  J.bugs.length = 0
   s.h = 1
   corre(8)
   salido.push(antes - J.horda.quedan)

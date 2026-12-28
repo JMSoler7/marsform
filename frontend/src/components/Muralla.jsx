@@ -604,8 +604,8 @@ function foto(J) {
   return {
     sel: J.mando.sel,
     combo: J.S.combo,
-    // Los que esperan fuera y los que ya están encima.
-    horda: J.horda.quedan + J.bugs.filter((b) => !b.dead).length,
+    // Los que esperan fuera y los que ya están encima, gigantes incluidos.
+    horda: J.restan,
     muro: Math.round(J.prog() * 100),
     bots: J.bots.map((b) => ({
       id: b.id, chasis: b.chasis, nombre: b.nombre, accion: b.accion, habilidad: b.habilidad,
