@@ -52,6 +52,7 @@ export default function Muralla({
   const botones = useRef(0)
   // La mira: sigue al ratón y dice el calor del arma.
   const mira = useRef(null)
+  const mapa = useRef(null)
   const pedida = useRef(false)
   // El servidor ya tiene el final: no queda nada que guardar.
   const terminada = useRef(false)
@@ -68,8 +69,9 @@ export default function Muralla({
     pedida.current = true
     const pide = async () => {
       // Primero el juego: sin él no se ocupa ningún autómata.
-      const [reglas, dibujo] = await Promise.all([
+      const [reglas, dibujo, minimapa] = await Promise.all([
         import('../game/muralla/simulacion'), import('../game/muralla/escena'),
+        import('../game/muralla/minimapa'),
       ])
       for (const vieja of player.conquistas ?? []) await cierraVieja(vieja)
       const res = await api.post('/marsform/conquista/empezar/', { x: celda.x, y: celda.y })
@@ -79,6 +81,7 @@ export default function Muralla({
         J: reglas.crearPartida(res.data),
         semilla: res.data.semilla,
         crearEscena: dibujo.crearEscena,
+        dibujaMinimapa: minimapa.dibujaMinimapa,
       })
     }
     pide().catch((e) => setError(e.response?.data?.error || 'No se ha podido entrar en la celda'))
@@ -125,6 +128,9 @@ export default function Muralla({
       if (!terminada.current) guardaAMedias(partida.id, J.resultado())
     }
 
+    const pintaMapa = () => {
+      if (mapa.current) partida.dibujaMinimapa(mapa.current, J)
+    }
     const avanza = (dt, real, pintando = true) => {
       J.S.lenta = Math.max(0, J.S.lenta - dt)
       // La cámara lenta de los grandes momentos.
@@ -161,16 +167,22 @@ export default function Muralla({
       if (ahora - ultimoHud > 80) {
         ultimoHud = ahora
         setHud(foto(J))
+        pintaMapa()
       }
     }
     avanza(0.016, 0.016)
     setHud(foto(J))
+    pintaMapa()
     setMensaje('¡Levantad el muro!')
     reloj = setTimeout(() => setMensaje(''), 2500)
     raf = requestAnimationFrame(fotograma)
     // Cambiar el tamaño borra el lienzo: en pausa hay que volver a pintarlo, sin mover nada. Los
     // diez segundos de reloj son para que no se quede temblando.
-    const repintaQuieto = () => { if (enPausa.current) dibujo.pinta(0, 10) }
+    const repintaQuieto = () => {
+      if (!enPausa.current) return
+      dibujo.pinta(0, 10)
+      pintaMapa()
+    }
     window.addEventListener('resize', repintaQuieto)
     const cadaTanto = setInterval(guarda, GUARDAR_MS)
     window.addEventListener('pagehide', guarda)
@@ -181,8 +193,14 @@ export default function Muralla({
         J,
         parar: () => cancelAnimationFrame(raf),
         // Sin `pinta`, solo las reglas: sin tarjeta gráfica cada fotograma cuesta medio segundo.
-        avanza: (dt, pinta) => avanza(dt, dt, pinta),
-        repinta: () => setHud(foto(J)),
+        avanza: (dt, pinta = true) => {
+          avanza(dt, dt, pinta)
+          if (pinta) pintaMapa()
+        },
+        repinta: () => {
+          setHud(foto(J))
+          pintaMapa()
+        },
         // Vuelve a echar a andar el reloj parado.
         seguir: () => {
           cancelAnimationFrame(raf)
@@ -392,6 +410,13 @@ export default function Muralla({
         onPointerLeave={() => { if (mira.current) mira.current.hidden = true }}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {/* Antes que la mira, que pasa por encima. Deja pasar el ratón al juego. */}
+      {partida && !fin && (
+        <div className="muralla-minimapa">
+          <canvas ref={mapa} role="img" aria-label={`Muro: ${hud?.muro ?? 0} %`} />
+          {hud && <p aria-label={`Bichos: ${hud.horda}`}>{hud.horda}</p>}
+        </div>
+      )}
       {/* Antes que la pausa y el resumen, que la tapan. */}
       {!fin && !acabada && <div ref={mira} className="muralla-mira" aria-hidden="true" hidden />}
 
@@ -407,13 +432,6 @@ export default function Muralla({
       {hud && !fin && (
         <>
           <div className="muralla-arriba">
-            <div className="muralla-tramos" aria-label={`Muro: ${hud.muro} %`}>
-              {hud.tramos.map((t, i) => (
-                // eslint-disable-next-line react/no-array-index-key
-                <i key={i} className={t.lock ? 'ok' : ''}><b style={{ width: `${t.h * 100}%` }} /></i>
-              ))}
-            </div>
-            {hud.horda > 0 && <p className="muralla-horda">Horda: {hud.horda}</p>}
             <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
@@ -542,7 +560,6 @@ function foto(J) {
     // Los que esperan fuera y los que ya están encima.
     horda: J.horda.quedan + J.bugs.filter((b) => !b.dead).length,
     muro: Math.round(J.prog() * 100),
-    tramos: J.segs.map((s) => ({ h: s.h, lock: s.lock })),
     bots: J.bots.map((b) => ({
       id: b.id, chasis: b.chasis, nombre: b.nombre, accion: b.accion, habilidad: b.habilidad,
       down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0,
