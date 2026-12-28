@@ -4,6 +4,7 @@ import { useEscape } from '../hooks/useEscape'
 import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
 import { cierraVieja } from '../game/muralla/cierraVieja'
+import { automatasLibres } from '../game/muralla/libres'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 import './Muralla.css'
@@ -21,7 +22,9 @@ const CLAVE_GANADA = 'marsform.muralla_ganada'
  * juega en el navegador y le manda el resultado. three y las reglas van en su propio trozo del
  * build, que solo se baja al entrar aquí.
  */
-export default function Muralla({ celda, player, onClose, onBuild, onPlayer, onParcel }) {
+export default function Muralla({
+  celda, player, onClose, onBuild, onRetry, onPlayer, onParcel,
+}) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
   const [hud, setHud] = useState(null)
@@ -305,6 +308,8 @@ export default function Muralla({ celda, player, onClose, onBuild, onPlayer, onP
   }
 
   const elegido = hud?.bots[hud.sel]
+  // Otra partida en la misma celda: perdida, ya guardada y con quien entrar.
+  const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
 
   return (
     <div className="muralla" role="dialog" aria-label="La muralla avanza">
@@ -422,8 +427,11 @@ export default function Muralla({ celda, player, onClose, onBuild, onPlayer, onP
           {envio?.solar && (
             <button type="button" className="btn btn-go" onClick={onBuild}>Construir aquí</button>
           )}
+          {otraVez && (
+            <button type="button" className="btn btn-go" onClick={onRetry}>Otra vez</button>
+          )}
           <button
-            type="button" className={envio?.solar ? 'btn' : 'btn btn-go'}
+            type="button" className={envio?.solar || otraVez ? 'btn' : 'btn btn-go'}
             disabled={!envio} onClick={onClose}
           >
             {envio ? 'Volver al mapa' : 'Guardando…'}
