@@ -2061,11 +2061,12 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 6px;
 }
 
-/* El lienzo se dibuja a cinco píxeles por celda y se escala a lo que quepa: el plano se lee igual
-   y el navegador no tiene que pintar 10.201 rectángulos por fotograma — se pinta una vez. */
+/* El plano, cuadrado y grande. `WorldMap` lo dibuja a los píxeles que mida aquí. */
 .world-canvas {
+  width: min(640px, 70vh);
   max-width: 100%;
   height: auto;
+  aspect-ratio: 1;
   image-rendering: pixelated;
   cursor: crosshair;
 }
