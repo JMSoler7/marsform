@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Fichas: fuera «Nivel 1» donde no se puede subir y los adornos del Núcleo",
+    "texto": "Las fichas son más limpias: los edificios que no se pueden mejorar ya no dicen «Nivel 1», y la del Núcleo muestra solo su nombre y las monedas que da.",
+    "pr": 574,
+    "issue": 559
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la primera celda es imposible al empezar (la dificultad no cuenta cuántos autómatas tienes)",
     "texto": "La primera conquista ya se puede ganar: si entras con pocas máquinas llegan menos bichos, los gigantes son más flojos y tus autómatas levantan el muro más deprisa.",
     "pr": 573,
