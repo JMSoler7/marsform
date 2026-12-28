@@ -36,9 +36,11 @@ function sections() {
       id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
       // En táctil no hay filas de teclado.
       rows: [
-        ['Mover', touch ? 'Arrastra' : 'Mantén clic'],
-        ['Cambiar', touch ? 'Toca otro' : 'Clic, 1–9'],
-        !touch && ['Habilidad', 'Q, espacio, clic derecho'],
+        !touch && ['Disparar', 'Clic izquierdo'],
+        !touch && ['Arma al rojo', 'Suelta'],
+        ['Mover', touch ? 'Arrastra' : 'Clic derecho'],
+        ['Cambiar', touch ? 'Toca otro' : '1–9, clic derecho'],
+        !touch && ['Habilidad', 'Espacio, Q'],
         !touch && ['Entrar y seguir', 'Intro'],
         !touch && ['Pausa', 'P'],
         !touch && ['Silencio', 'M'],

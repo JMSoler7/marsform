@@ -81,6 +81,15 @@ export const SONIDOS = {
   disparo: () => n(1900, 0.09, 0.35, 1, 500),
   // La ráfaga del Trípode: cada tiro, corto y bajo.
   rafaga: sinPisarse(0.09, () => n(1700 + Math.random() * 500, 0.055, 0.2, 1, 500)),
+  // La ametralladora del tirador: más grave y más gorda que la del Trípode.
+  ametralladora: sinPisarse(0.07, () => {
+    n(1100 + Math.random() * 300, 0.09, 0.55, 0.7, 180, 'lowpass')
+    o(150, 45, 0.09, 0.5, 'square')
+  }),
+  impacto: sinPisarse(0.08, () => n(2400, 0.05, 0.22, 4, 900)),
+  // Vapor al bloquearse y el cerrojo al volver.
+  recalentada: () => { n(6000, 1, 0.5, 0.8, 1500, 'highpass'); o(520, 180, 0.3, 0.3, 'square') },
+  armalista: () => { o(600, 600, 0.05, 0.25, 'square'); o(900, 900, 0.07, 0.25, 'square', 0.08) },
   // Los que caen uno tras otro.
   baja: sinPisarse(0.08, () => n(700, 0.12, 0.3, 2, 200)),
   oleada: () => { o(75, 48, 1, 0.55, 'sawtooth'); n(180, 0.9, 0.6, 1, 90) },

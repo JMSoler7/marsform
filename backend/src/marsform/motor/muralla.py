@@ -164,6 +164,16 @@ def estadisticas(chasis, nivel, crecimiento, *, reglas):
     }
 
 
+def tirador(*, reglas):
+    """La ametralladora del jugador en lo alto de la muralla: daño por impacto (`dano`), disparos
+    por segundo (`cadencia`), lo que se calienta con cada uno (`calor`, de 0 a 1), lo que se enfría
+    por segundo (`enfriado`), a qué calor vuelve tras bloquearse (`vuelve`), a cuánto de donde se
+    apunta da (`radio`) y qué parte del daño le entra al gigante (`gigante`). Todavía no la sube
+    nada: cuando haya mejoras, entran por aquí.
+    """
+    return dict(reglas['tirador'])
+
+
 def _numero(valor):
     return (isinstance(valor, (int, float)) and not isinstance(valor, bool)
             and math.isfinite(valor))

@@ -91,6 +91,8 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
    parte del juego que no se puede medir ni equilibrar con una simulación. Se van la arena, la
    Fragua y el robot. Lo que escondían las celdas de arena (artefactos, cofres) pasa a ser un
    hallazgo de la obra, como los chasis enterrados.
+   El tirador de la muralla (§18, 28/12/2026) no la trae de vuelta: no hay WASD ni pelea aparte,
+   dispara dentro de la misma partida y se mide con la simulación.
 4. **El ritmo es de sesión** (cambiado el 26/12/2026; antes era «de horas»). Se puede jugar un rato largo seguido; volver más tarde y ser un poco más rico sigue existiendo, pero no es lo único (sección 9).
 5. **No hay final.** Terraformar Marte entero no acaba el juego: hay otros planetas (sección 8).
 6. **El juego crece de noche.** Agentes en un servidor de casa proponen, construyen y miden
@@ -618,7 +620,7 @@ unos 93 s de juego).
 
 - La celda se ve desde arriba, pegada a la muralla de la colonia. Hay que **levantar un muro**
   alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya** y reverdece.
-- Los autómatas construyen el tramo que tienen al lado si están quietos. Se mueven arrastrando.
+- Los autómatas construyen el tramo que tienen al lado si están quietos.
 - **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Un
   autómata con la vida a cero queda averiado y otro lo repara acercándose.
 - Cada autómata tiene **una habilidad** con recarga: Trípode, cañonazo (y dispara solo); Nevera,
@@ -630,6 +632,32 @@ unos 93 s de juego).
   ráfaga. Si se acaba antes que el muro, no sale nadie más.
 - **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
   último hueco es el momento más intenso. Se sigue ganando al cerrar el muro.
+
+### El tirador
+
+Decidido el 28/12/2026 por el dueño (#587): **el jugador mata bichos con el ratón**, y es la base
+de cómo se juega. **Tú matas, los autómatas construyen.**
+
+- Es una persona **en lo alto de la muralla de la colonia**, con una ametralladora pesada, en un
+  puesto fijo. No camina por la celda: nada humano sale de la muralla hasta el gran hito.
+- Dispara en ráfaga adonde se apunta, a toda la celda y a lo que llega de fuera; el muro no le
+  tapa. **Se puede fallar.** Los menudos caen con uno o dos impactos y salen despedidos.
+- **El arma se calienta:** sin soltar, se bloquea un momento. Hay que elegir a qué se dispara.
+- No construye, y en esta versión los bichos no le atacan. El gigante aguanta bien sus balas: para
+  tumbarlo hacen falta las habilidades.
+- Sus cifras (daño, cadencia, calor, enfriado, radio de impacto) están en `catalogo/muralla.json` y
+  las manda el servidor al empezar, listas para que algún día las suban edificios. Cuáles, sin
+  decidir. Sin equilibrar todavía: primero se pule cómo se juega.
+
+| mando | qué hace |
+| --- | --- |
+| **Clic izquierdo** mantenido | dispara |
+| **Clic derecho** | el autómata elegido va ahí; mantenido, sigue al ratón. Sobre otro, lo elige |
+| **1–9** y las tarjetas | eligen autómata |
+| **Espacio** | su habilidad, hacia el ratón |
+| **P** o **Esc**, **M** | pausa y silencio |
+
+La mira es el cursor, y su aro enseña el calor del arma.
 
 ### Las reglas en la partida grande
 

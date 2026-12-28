@@ -195,6 +195,57 @@ export function cuerpoAutomata(chasis, mat) {
   return o
 }
 
+// ---------- el tirador ----------
+
+/**
+ * El bastión en la muralla y, encima, la persona con la ametralladora pesada. `gira` apunta a lo
+ * largo de X; dentro, `arma` es lo que retrocede y `boca`, donde sale el fogonazo. Las alturas van
+ * desde el suelo y `puesto` es la altura del arma.
+ */
+export function cuerpoTirador(puesto, mat) {
+  const g = new THREE.Group()
+  const suelo = puesto - 1.3
+  const base = [
+    tinta(pon(caja(2.2, suelo, 2.6, 0.12), -0.3, suelo / 2, 0), '#747986'),
+    tinta(pon(caja(2.7, 0.3, 3.1, 0.08), -0.3, suelo, 0), '#d9d5cb'),
+  ]
+  for (const z of [-1.4, 1.4]) {
+    for (const x of [-1.4, -0.3, 0.8]) base.push(tinta(pon(caja(0.5, 0.55, 0.3, 0.06), x, suelo + 0.4, z), '#5f6470'))
+  }
+  malla(g, mergeGeometries(base), mat.METAL)
+  const gira = new THREE.Group()
+  gira.position.y = puesto
+  g.add(gira)
+  // La persona, detrás del arma: traje claro, mochila y visera.
+  malla(gira, mergeGeometries([
+    tinta(pon(caja(0.3, 0.7, 0.3, 0.1), -0.9, -0.85, -0.25), D),
+    tinta(pon(caja(0.3, 0.7, 0.3, 0.1), -0.9, -0.85, 0.25), D),
+    tinta(pon(caja(0.7, 0.9, 0.85, 0.25), -0.9, -0.1, 0), '#f4ede0'),
+    tinta(pon(caja(0.35, 0.7, 0.65, 0.1), -1.35, 0, 0), '#e8702a'),
+    tinta(pon(ico(0.38, 2), -0.85, 0.65, 0), '#f4ede0'),
+    tinta(pon(caja(0.8, 0.22, 0.2, 0.08), -0.4, 0.05, -0.38), '#e8702a'),
+    tinta(pon(caja(0.8, 0.22, 0.2, 0.08), -0.4, 0.05, 0.38), '#e8702a'),
+  ]), mat.METAL)
+  malla(gira, pon(caja(0.14, 0.2, 0.46, 0.05), -0.5, 0.67, 0), brillo('#6fe8da', 1.6), false)
+  // El afuste, fijo, y el arma, que retrocede.
+  malla(gira, tinta(pon(cil(0.14, 0.3, 1.2, 8), 0.35, -0.7, 0), D), mat.METAL)
+  const arma = new THREE.Group()
+  gira.add(arma)
+  malla(arma, mergeGeometries([
+    tinta(pon(caja(1.3, 0.5, 0.5, 0.08), 0.2, 0, 0), D),
+    tinta(pon(cil(0.11, 0.11, 1.6, 8), 1.55, 0.1, 0, 1, 1, 1, 0, 0, PI / 2), '#565a66'),
+    tinta(pon(cil(0.17, 0.17, 0.9, 8), 1.25, 0.1, 0, 1, 1, 1, 0, 0, PI / 2), G),
+    tinta(pon(caja(0.5, 0.5, 0.35, 0.06), 0.25, -0.05, 0.45), '#c96a3c'),
+  ]), mat.METAL)
+  const boca = malla(arma, mergeGeometries([
+    pon(ico(0.34, 0), 2.6, 0.1, 0, 1.8, 0.8, 0.8),
+    pon(ico(0.2, 0), 2.45, 0.1, 0, 0.7, 2.4, 0.7),
+    pon(ico(0.2, 0), 2.45, 0.1, 0, 0.7, 0.7, 2.4),
+  ]), brillo('#ffd070', 5), false)
+  boca.visible = false
+  return { g, gira, arma, boca }
+}
+
 // ---------- bichos ----------
 
 function quitina(a, b, c) {

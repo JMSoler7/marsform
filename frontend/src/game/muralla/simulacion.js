@@ -3,11 +3,12 @@
  * sonido. Sale del prototipo `docs/prototipos/la-muralla-avanza.html`.
  *
  * Se avanza con `paso(dt)`. Lo que pasa y hay que enseñar se deja en `sucesos`, que quien dibuja
- * vacía en cada fotograma. Con lo que da el servidor al empezar (semilla, dificultad, alturas y
- * autómatas) la partida no necesita nada más; al terminar, `resultado()` es lo que se le manda.
+ * vacía en cada fotograma. Con lo que da el servidor al empezar (semilla, dificultad, alturas,
+ * autómatas y tirador) la partida no necesita nada más; al terminar, `resultado()` es lo que se le
+ * manda.
  */
 import { choca, crearCaminos } from './caminos'
-import { azar, cerca, clamp, dentro, lerp, P, tramos, WH } from './geometria'
+import { azar, cerca, clamp, dentro, lerp, P, PUESTO, tramos, WH } from './geometria'
 import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
@@ -35,11 +36,16 @@ const SALEN = 30
 // El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
 const REPARTO = [3, 2, 4, 1, 5, 0, 6]
 
+// Cuánto se desvía como mucho cada bala del tirador de donde se apunta, y con qué fuerza despide
+// al que mata (menudo, gordo).
+const DISPERSION = 0.45
+const DESPIDE = [14, 8]
+
 // Dónde aterriza cada autómata; a partir del quinto, en un corro dentro de la celda.
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
 
-export function crearPartida({ semilla, dificultad, alturas, automatas }) {
+export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
   const R = azar(semilla)
   const rr = (a, b) => a + R() * (b - a)
 
@@ -112,8 +118,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   // Los que ya han recibido la orden de salir: por qué tramo va cada uno.
   let saliendo = []
   let goteo = 0
-  // Lo que apunta el jugador, el autómata elegido y si lo está llevando.
-  const mando = { x: 4, z: 0, sel: 0, sujeta: false }
+  // Lo que apunta el jugador, el autómata elegido y si lo está llevando. `tiro` es adonde apunta
+  // el arma; `fuego`, el gatillo apretado; `pulso`, un clic tan corto que no llega a un paso.
+  const mando = {
+    x: 4, z: 0, sel: 0, sujeta: false, tiro: { x: 12, z: 0 }, fuego: false, pulso: false,
+  }
+  // El tirador (`docs/diseno.md` §18): no construye y los bichos no le alcanzan. Sus cifras, `arma`,
+  // las manda el servidor. Su azar va aparte: disparar no cambia cómo sale la horda.
+  const tirador = arma ? { ...PUESTO, a: 0, calor: 0, bloqueada: false, fire: 0 } : null
+  const desvio = azar(semilla ^ 0x7172)
 
   const prog = () => segs.reduce((a, s) => a + s.h, 0) / segs.length
 
@@ -304,6 +317,72 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     de.n--
     const k = R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0
     bicho(k, g.x + rr(-3, 3), g.z + rr(-3, 3))
+  }
+
+  /** Una bala: da al que esté más cerca de donde cae, si hay alguno a su alcance. */
+  function bala() {
+    const g = desvio() * PI * 2
+    const r = sqrt(desvio()) * DISPERSION
+    const x = mando.tiro.x + cos(g) * r
+    const z = mando.tiro.z + sin(g) * r
+    let o = null
+    let q = arma.radio
+    for (const b of bugs) {
+      if (b.dead) continue
+      const n = hypot(b.x - x, b.z - z) - b.d.s * 0.9
+      if (n < q) {
+        q = n
+        o = b
+      }
+    }
+    const a = o ? [o.x, o.y + o.d.s * 1.1, o.z] : [x, 0.1, z]
+    if (o) {
+      const l = hypot(o.x - tirador.x, o.z - tirador.z) || 1
+      const dx = (o.x - tirador.x) / l
+      const dz = (o.z - tirador.z) / l
+      golpea(o, arma.dano * (o.k === 2 ? arma.gigante : 1), 0, 0, 0, 0, true)
+      if (o.k < 2) {
+        // El que cae sale despedido (el helado se hace añicos); al que aguanta, lo empuja.
+        if (o.dead && o.dead < 1) {
+          o.fly = true
+          o.vx = dx * DESPIDE[o.k]
+          o.vz = dz * DESPIDE[o.k]
+          o.vy = 6
+        } else if (!o.dead && !o.fly && o.fz <= 0) {
+          o.x += dx * 0.35
+          o.z += dz * 0.35
+          choca(o, CUERPOS[o.k], muros, redondos)
+        }
+      }
+    }
+    emite('tiro', { a, dio: !!o })
+  }
+
+  /** El arma: dispara en ráfaga con el gatillo apretado, se calienta y, al tope, se bloquea. */
+  function dispara(dt) {
+    const T = tirador
+    const quiere = (mando.fuego || mando.pulso) && !S.end
+    mando.pulso = false
+    T.a = atan2(mando.tiro.z - T.z, mando.tiro.x - T.x)
+    // Sin arrastrar más de un paso de deuda, como los cañones.
+    T.fire = max(-dt, T.fire - dt)
+    if (T.bloqueada || !quiere) {
+      T.calor = max(0, T.calor - arma.enfriado * dt)
+      if (T.bloqueada && T.calor <= arma.vuelve) {
+        T.bloqueada = false
+        emite('armalista')
+      }
+      return
+    }
+    while (T.fire <= 0 && !T.bloqueada) {
+      T.fire += 1 / arma.cadencia
+      T.calor = min(1, T.calor + arma.calor)
+      bala()
+      if (T.calor >= 1) {
+        T.bloqueada = true
+        emite('recalentada')
+      }
+    }
   }
 
   function llegada(dt) {
@@ -793,6 +872,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     S.ganada = ganada
     S.duracion = S.t
     mando.sujeta = false
+    mando.fuego = false
+  }
+
+  /** El autómata elegido va adonde se apunta. */
+  function manda() {
+    const b = bots[mando.sel]
+    if (!b || b.down || S.end) return
+    b.tx = mando.x
+    b.tz = mando.z
   }
 
   function paso(dt) {
@@ -800,6 +888,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     const vivos = bots.filter((b) => !b.down)
     if (!S.end) llegada(dt)
     for (const b of bots) autómata(b, dt, vivos)
+    if (tirador) dispara(dt)
     disparos(dt)
     caducan(dt)
     bichos(dt, vivos)
@@ -859,7 +948,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   }
 
   return {
-    S, segs, bots, mando, sucesos, dificultad,
+    S, segs, bots, mando, sucesos, dificultad, tirador,
     castas: CASTAS,
     get bugs() { return bugs },
     get shells() { return shells },
@@ -870,6 +959,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     },
     paso,
     habilidad,
+    manda,
     prog,
     resultado,
     elige: (i) => { if (bots[i]) mando.sel = i },

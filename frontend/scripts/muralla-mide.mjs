@@ -59,6 +59,7 @@ for casilla in json.load(sys.stdin):
         casilla['anillo'], **celda, alturas=alturas,
         cuadrilla=None if '--sin-compensar' in sys.argv else automatas, reglas=reglas)
     casos.append({'dificultad': dificultad, 'alturas': alturas, 'automatas': automatas,
+                  'tirador': muralla.tirador(reglas=reglas),
                   'partidas': ${PARTIDAS}, 'torpe': casilla['torpe']})
 json.dump(casos, sys.stdout)
 `
