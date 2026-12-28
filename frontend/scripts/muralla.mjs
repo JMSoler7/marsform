@@ -195,6 +195,20 @@ async function juega(base, tamano) {
   await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
   await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
   await foto('2-partida')
+  // El botón redondo es solo del dedo; con ratón y teclado, Espacio y clic derecho.
+  assert.equal(await page.locator('.muralla-habilidad').isVisible(), !!tamano.opciones.hasTouch,
+    'el botón redondo')
+  if (!tamano.opciones.hasTouch) {
+    const usada = async (mando, lanza) => {
+      await page.evaluate(() => { window.__muralla.J.bots[1].c = 0 })
+      await lanza()
+      await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0, null, { timeout: 10000 })
+        .catch(() => assert.fail(`${mando} no lanza la habilidad`))
+    }
+    await usada('Espacio', () => page.keyboard.press('Space'))
+    await usada('el clic derecho',
+      () => page.mouse.click(width * 0.5, height * 0.4, { button: 'right' }))
+  }
   await page.getByRole('button', { name: 'Retirarse' }).click()
   await page.getByRole('button', { name: '¿Seguro?' }).click()
   await page.getByRole('button', { name: 'Volver al mapa' }).click()

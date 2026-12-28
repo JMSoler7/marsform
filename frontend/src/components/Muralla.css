@@ -125,7 +125,7 @@
 .muralla-tarjetas u {
   position: absolute;
   inset: 0;
-  background: #ffffff1f;
+  background: #ffffff52;
   transform-origin: left;
 }
 .muralla-tarjetas span,
@@ -176,6 +176,10 @@
   transform-origin: bottom;
 }
 .muralla-habilidad span { position: relative; display: block; line-height: 1.15; }
+/* El botón redondo es táctil: con ratón bastan Espacio, Q, clic derecho y la tarjeta. */
+@media (pointer: fine) {
+  .muralla-habilidad { display: none; }
+}
 
 .muralla-panel {
   position: absolute;
