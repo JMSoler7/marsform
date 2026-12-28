@@ -83,7 +83,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   const bots = automatas.map((a, i) => {
     const [x, z] = salida(i)
     return {
-      i, id: a.id, chasis: a.chasis, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
+      // El nivel del taller solo se ve: sus cifras ya vienen hechas.
+      i, id: a.id, chasis: a.chasis, nivel: a.nivel ?? 1, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
       accion: a.habilidad?.nombre ?? 'Construye',
       // El señuelo: hasta dónde atrae, cuánto dura y lo que le queda.
       radio: a.habilidad?.radio ?? 0, dura: a.habilidad?.duracion ?? 0, senuelo: 0,
@@ -691,7 +692,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.kick = 0.3
           golpea(o, b.disparo, 0, 0, 0, 0, true)
           emite('disparo', {
-            de: [b.x + cos(b.aim) * 2, b.y + 1.6, b.z + sin(b.aim) * 2], a: [o.x, o.d.s * 1.1, o.z],
+            de: [b.x + cos(b.aim) * 1.75, b.y + 2.17, b.z + sin(b.aim) * 1.75], a: [o.x, o.d.s * 1.1, o.z],
           })
         }
       } else b.aim = b.a
