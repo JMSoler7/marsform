@@ -13,7 +13,7 @@ export default function Dots({ role, state }) {
   return (
     <span className="dots" role="img" aria-label={label} title={label}>
       {Array.from({ length: slots }, (unused, i) => {
-        const kind = i < playing ? 'out' : i < playing + broken.length ? 'broken' : 'home'
+        const kind = i < playing ? 'out' : i < playing + broken ? 'broken' : 'home'
         return <span key={i} className={`dot is-${kind}`} />
       })}
     </span>

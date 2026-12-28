@@ -36,8 +36,8 @@
  *
  * En el tablero la casilla mide entre 26 y 72 px. Así que cada chasis tiene que distinguirse de
  * los otros cinco **por la silueta y en escala de grises**. Los remaches, las juntas y los
- * rótulos se funden con el contorno al bajar de tamaño y no pasa nada: se cobran en la ficha del
- * parque, que es donde el jugador mira de cerca.
+ * rótulos se funden con el contorno al bajar de tamaño y no pasa nada: se cobran en las
+ * fichas, que es donde el jugador mira de cerca.
  *
  * Un chasis por rol, uno a uno, porque el rol es lo único que el cliente recibe. La serie - el
  * nivel del taller - se lee en las marcas troqueladas del casco y en un pelín de tamaño: no es
@@ -566,7 +566,7 @@ const CHASSIS_ART = {
  * Un autómata en su casilla.
  *
  * Mismo contrato que tenía `drawSoldier`: `(ctx, x, y, tile, opciones)` con `x` e `y` en celdas
- * y el mismo punto de apoyo, para que el tablero y las fichas del parque no tengan que saber que
+ * y el mismo punto de apoyo, para que el tablero y las fichas no tengan que saber que
  * lo de dentro ha cambiado.
  *
  * Sin barra de vida, porque no la tiene. La única barra del tablero es la de los bichos y el

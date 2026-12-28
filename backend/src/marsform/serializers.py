@@ -97,6 +97,12 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         data['defence'] = str(parcel.max_defence())
         data['ring'] = parcel.ring
 
+        # Los tramos de una conquista perdida, para verlos en el mapa (§18). Una celda intacta no
+        # los lleva, aunque sus alturas de partida no sean cero.
+        heights = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+        if heights != catalogo.MURALLA['alturas_iniciales']:
+            data['muralla'] = heights
+
     # ── de qué edificio forma parte, y qué cuelga de él ──
     #
     # Las dos caras de `Parcel.attached_to`, y las dos hacen falta en la pantalla: la cochera dice de
@@ -219,9 +225,15 @@ def blueprint_levels(blueprint):
         # En un taller lo que el nivel compra es **el autómata**, no un caudal: la columna de la
         # derecha tiene que ser su daño o la tabla de un taller sale con tres ceros.
         if blueprint.soldier_type_id:
+            chassis = blueprint.soldier_type
             row['power'] = str(
-                (blueprint.soldier_type.power * blueprint.growth_at(level))
-                .quantize(CENTS, ROUND_DOWN))
+                (chassis.power * blueprint.growth_at(level)).quantize(CENTS, ROUND_DOWN))
+            # Lo que la ficha y la tabla enseñan: la vida y el daño del autómata en la muralla.
+            stats = muralla.estadisticas(
+                chassis.key, level, chassis.power_growth, reglas=catalogo.MURALLA)
+            if stats is not None:
+                row['vida'] = stats['vida']
+                row['dano'] = stats['dano']
         rows.append(row)
     return rows
 
@@ -323,7 +335,7 @@ def serialize_soldier(soldier):
     Una plaza averiada en una partida no se puede usar hasta que pasa su tiempo.
     """
     abilities = soldier.abilities
-    now = timezone.now()
+    repair = soldier.next_repair
     return {
         'id': soldier.pk,
         'x': soldier.parcel.x,
@@ -352,9 +364,12 @@ def serialize_soldier(soldier):
         # De las de fuera, cuántas están jugando y cuántas averiadas, con lo que falta a cada una.
         'jugando': soldier.playing_count,
         'averiados': soldier.broken_count,
-        'averias': [
-            math.ceil((one.hasta - now).total_seconds())
-            for one in soldier.averias.filter(hasta__gt=now)],
+        # Cuándo vuelve la primera, y los segundos que faltan: el cliente cuenta con estos para no
+        # depender del reloj del navegador.
+        'vuelve': None if repair is None else {
+            'hasta': repair.isoformat(),
+            'segundos': max(0, math.ceil((repair - timezone.now()).total_seconds())),
+        },
         'deployed': soldier.deployed,
     }
 
@@ -720,12 +735,14 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         llenas=[one['name'] for one in reserves if one['llena']],
     )
 
+    cuadrilla = [stats for _, stats in cuadrilla_libre(soldiers)]
+
     def difficulty(x, y):
         cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
         return muralla.dificultad(
             cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
-            reglas=catalogo.MURALLA)
+            cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
 
     hidden = (
         (lambda x, y: niebla.en_la_niebla(x, y, reconocidas=colony.reconocidas, ajustes=settings))
@@ -813,16 +830,32 @@ def _enterrado(parcel, player):
         return None
     return {
         'key': key,
-        # De un chasis, el nombre que le da el Parque.
+        # De un chasis, el nombre de la máquina.
         'name': blueprint.soldier_type.name if chasis else blueprint.name,
         'role': blueprint.soldier_type.role if chasis else None,
     }
+
+
+def cuadrilla_libre(soldiers):
+    """Los autómatas que entrarían ahora en una partida: `(soldado, estadísticas)`, uno por plaza."""
+    crew = []
+    for soldier in soldiers:
+        kind = soldier.soldier_type
+        if kind is None:
+            continue
+        stats = muralla.estadisticas(
+            kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA)
+        if stats is None:
+            continue
+        crew += [(soldier, stats)] * max(0, soldier.slots - soldier.busy_count)
+    return crew
 
 
 def serialize_briefing(parcel, player):
     """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga."""
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
     alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+    cuadrilla = [stats for _, stats in cuadrilla_libre(player.soldiers())]
 
     return {
         'x': parcel.x,
@@ -849,7 +882,7 @@ def serialize_briefing(parcel, player):
         'partida': {
             **muralla.dificultad(
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
-                reglas=catalogo.MURALLA),
+                cuadrilla=cuadrilla, reglas=catalogo.MURALLA),
             'alturas': alturas,
         },
     }

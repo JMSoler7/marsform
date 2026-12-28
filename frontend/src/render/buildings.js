@@ -794,7 +794,7 @@ export function drawBuilding(ctx, options) {
   // Aquí iba la chapa de función, flotando encima del taller. Se ha ido: con un solo taller de
   // cada chasis en toda la colonia, un icono permanente que recuerda cuál es cada uno no informa
   // de nada — no hay dos que confundir — y en cambio metía en el mundo un elemento de interfaz
-  // que flotaba sobre el suelo. La chapa sigue viva donde sí decide algo: en la ficha del parque
+  // que flotaba sobre el suelo. La chapa sigue viva donde sí decide algo: en las fichas
   // y en la leyenda de la ayuda. Ver `components/RoleBadge.jsx`.
 
   // La barra de obra **no se pinta aquí**: va en una pasada aparte, después de todos los

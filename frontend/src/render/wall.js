@@ -19,8 +19,12 @@
  * estandarte de la facción. Antes era un rectángulo redondeado con un triángulo encima.
  */
 
+import { tramos } from '../game/muralla/geometria'
 import { P } from './palette'
 import { bolt, contactShadow, ink, plate, poly, roundRect } from './shapes'
+
+/** A partir de esta altura un tramo está cerrado, como en `motor/muralla.py`. */
+const CERRADO = 0.99
 
 /** Los lados abiertos de una celda del recinto, y las esquinas donde se cruzan dos. */
 function geometry(x, y, tile, isInside) {
@@ -57,7 +61,7 @@ export function openSides(x, y, isInside) {
 /** Merlones: los dientes del canto exterior. Es lo que da a la muralla dentro y fuera. */
 function merlons(ctx, rect, side, tile) {
   const [rx, ry, rw, rh] = rect
-  const horizontal = rw > rh
+  const horizontal = side === 't' || side === 'b'
   const step = Math.max(9, tile * 0.16)
   const size = step * 0.55
   const depth = Math.max(3, tile * 0.055)
@@ -81,11 +85,11 @@ function merlons(ctx, rect, side, tile) {
   }
 }
 
-function paintSegment(ctx, rect, side, tile) {
+function paintSegment(ctx, rect, side, tile, almenas = true) {
   const [rx, ry, rw, rh] = rect
-  const horizontal = rw > rh
+  const horizontal = side === 't' || side === 'b'
 
-  merlons(ctx, rect, side, tile)
+  if (almenas) merlons(ctx, rect, side, tile)
 
   // Zócalo de sillares.
   plate(ctx, rx, ry, rw, rh, 1.5, '#6B5546', '#8E7461', Math.max(1.8, tile * 0.028))
@@ -261,6 +265,44 @@ export function drawWallCell(ctx, x, y, tile, isInside, colour, clock = 0) {
   segments.forEach(({ side, rect }) => paintSegment(ctx, rect, side, tile))
 
   towers.forEach(([tx, ty]) => paintTower(ctx, tx, ty, tile, colour, clock))
+}
+
+/**
+ * El muro a medias de una celda libre: lo que quedó en pie de una conquista perdida (§18).
+ *
+ * Son los siete tramos de la partida, con la misma piedra que la muralla y abiertos hacia la
+ * colonia. Cada tramo es tan largo como alto se quedó, y solo el cerrado lleva almenas.
+ */
+export function drawHalfWall(ctx, x, y, tile, alturas, isInside) {
+  // La partida tiene el lado abierto a la izquierda: se gira hacia donde está la colonia.
+  const giro = [[-1, 0, 0], [0, -1, Math.PI / 2], [1, 0, Math.PI], [0, 1, -Math.PI / 2]]
+    .find(([dx, dy]) => isInside(x + dx, y + dy))?.[2] ?? 0
+  const escala = (tile * 0.8) / 24
+  const t = Math.max(4, tile * 0.13)
+
+  ctx.save()
+  ctx.translate((x + 0.5) * tile, (y + 0.5) * tile)
+  ctx.rotate(giro)
+  tramos().forEach((tramo, i) => {
+    const altura = alturas[i] ?? 0
+    if (altura < 0.05) return
+    const cerrado = altura >= CERRADO
+    const largo = tramo.len * escala * (cerrado ? 1 : altura)
+    const rect = [-(largo + t) / 2, -t / 2, largo + t, t]
+
+    ctx.save()
+    ctx.translate(tramo.mx * escala, tramo.mz * escala)
+    ctx.fillStyle = 'rgba(28,20,16,.3)'
+    ctx.save()
+    ctx.translate(tile * 0.03, tile * 0.04)
+    ctx.rotate(-tramo.giro)
+    ctx.fillRect(...rect)
+    ctx.restore()
+    ctx.rotate(-tramo.giro)
+    paintSegment(ctx, rect, 't', tile, cerrado)
+    ctx.restore()
+  })
+  ctx.restore()
 }
 
 /*

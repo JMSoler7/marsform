@@ -12,7 +12,7 @@
  * Las máquinas se dibujan en el mapa desde siempre, niebla incluida (ver `MapCanvas`), pero eso
  * solo
  * sirve si el jugador mira ahí. Esto es lo que le dice **que mire**: la lista de lo que falta, a
- * cuántas celdas y en qué dirección, con un botón para llevar la cámara.
+ * cuántas celdas y en qué dirección, para saber adónde ir.
  *
  * ### Y encaja con la ficción
  *
@@ -28,20 +28,15 @@ import { cacheMap } from './terrain'
 
 /** Los ocho rumbos, para poder decir «al noreste» en vez de «en (4, -5)». */
 const COMPASS = [
-  { name: 'al norte', arrow: '↑\uFE0E', dx: 0, dy: -1 },
-  { name: 'al noreste', arrow: '↗\uFE0E', dx: 1, dy: -1 },
-  { name: 'al este', arrow: '→\uFE0E', dx: 1, dy: 0 },
-  { name: 'al sureste', arrow: '↘\uFE0E', dx: 1, dy: 1 },
-  { name: 'al sur', arrow: '↓\uFE0E', dx: 0, dy: 1 },
-  { name: 'al suroeste', arrow: '↙\uFE0E', dx: -1, dy: 1 },
-  { name: 'al oeste', arrow: '←\uFE0E', dx: -1, dy: 0 },
-  { name: 'al noroeste', arrow: '↖\uFE0E', dx: -1, dy: -1 },
+  { name: 'al norte', dx: 0, dy: -1 },
+  { name: 'al noreste', dx: 1, dy: -1 },
+  { name: 'al este', dx: 1, dy: 0 },
+  { name: 'al sureste', dx: 1, dy: 1 },
+  { name: 'al sur', dx: 0, dy: 1 },
+  { name: 'al suroeste', dx: -1, dy: 1 },
+  { name: 'al oeste', dx: -1, dy: 0 },
+  { name: 'al noroeste', dx: -1, dy: -1 },
 ]
-
-/** La flecha de un rumbo de `bearing`, para decirlo sin palabras. */
-export function bearingArrow(name) {
-  return COMPASS.find((point) => point.name === name)?.arrow ?? ''
-}
 
 /** El rumbo de una celda vista desde el Núcleo. */
 export function bearing(x, y, origin) {

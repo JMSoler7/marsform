@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { liveMoney } from '../game/economy'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
+import { closeDetail, useDetail } from '../hooks/useDetail'
+import { useEscape } from '../hooks/useEscape'
 import { useTicker } from '../hooks/useTicker'
 import Glyph from './Glyph'
 import { ReloadButton } from './News'
@@ -31,7 +33,7 @@ import ResourceIcon from './ResourceIcon'
  * colonos que hay de los que piden la siguiente, cuando ya hay algún módulo.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
- * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
+ * repetía lo que ya cuentan los talleres, y encima medía puntos de vida, que ya no
  * existen. El de estabilidad mostraba una cuenta atrás de reservas que solo tiene sentido
  * mirando la cadena de producción entera — y para eso está el panel, no una esquina.
  *
@@ -39,17 +41,24 @@ import ResourceIcon from './ResourceIcon'
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
 export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
-  // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`.
-  const [picked, setPicked] = useState(null)
-  const open = spotlight ?? picked
+  // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`. Las monedas
+  // encienden los bancos sin globo.
+  const { open: picked, toggle, other } = useDetail('bar')
+  const lamp = spotlight === 'money' ? null : spotlight
+  const open = lamp ?? picked
   const tapMap = (key) => {
-    setPicked(null)
+    closeDetail()
     onSpotlight?.(spotlight === key ? null : key)
   }
   const tapOwn = (key) => {
     onSpotlight?.(null)
-    setPicked(open === key ? null : key)
+    toggle(key)
   }
+  // Al abrirse el detalle de otro panel, se apaga lo encendido aquí.
+  useEffect(() => {
+    if (other) onSpotlight?.(null)
+  }, [other]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEscape(() => onSpotlight?.(null), lamp != null)
   // La cartera se drena y los depósitos se llenan entre sincronizaciones; hay que repintar.
   useTicker(500)
 
@@ -83,10 +92,10 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
   ))
   const details = {
     crews: `Cuadrillas libres ${crews - busyCrews}/${crews}${forNext ? ` · ${forNext}` : ''}`,
-    money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
   }
   // Lo que oye un lector de pantalla.
   const spoken = {
+    money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
     crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${forNext ? ` · ${forNext}` : ''}`,
   }
   flows.forEach((key) => {
@@ -161,7 +170,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
           className={`well res res-money is-tap${spotlight === 'money' ? ' is-lit' : ''}`}
           style={{ '--res': resourceMeta('money').color }}
           onClick={() => tapMap('money')}
-          aria-label={details.money}
+          aria-label={spoken.money}
           title="Monedas en la colonia · pulsa para ver los bancos en el mapa"
         >
           <ResourceIcon resource="money" size={17} framed />

@@ -1,7 +1,7 @@
 """Cómo acaba una partida de «La muralla avanza», según lo que ha medido la IA sin pintar nada.
 
-La tabla está en `catalogo/calibracion.json` y la saca `frontend/scripts/muralla-calibra.mjs` con la
-IA de las pruebas (`muralla-ia.mjs`), que es sencilla: una persona juega mejor. Solo la usa el
+La tabla está en `catalogo/calibracion.json` y la saca `manage.py calibra_muralla` con la IA de las
+pruebas (`muralla-ia.mjs`), que es sencilla: una persona juega mejor. Solo la usa el
 simulador; en el juego las partidas se juegan de verdad.
 """
 

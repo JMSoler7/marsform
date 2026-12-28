@@ -3,43 +3,57 @@ import AutomatonArt from './AutomatonArt'
 import Dots from './Dots'
 import { useTicker } from '../hooks/useTicker'
 import { tradeChassis } from '../game/chasis'
-import { formatLeft } from '../game/clock'
-import { plazas } from '../game/plazas'
+import { formatLeft, repairLeft } from '../game/clock'
 import { scoutAt } from '../game/scouting'
 
+/** Cómo están las plazas de un autómata: libres, jugando una conquista o averiadas. */
+function plazasDe(soldier) {
+  const slots = Number(soldier.slots ?? 0)
+  return {
+    slots,
+    playing: Number(soldier.jugando ?? 0),
+    broken: Number(soldier.averiados ?? 0),
+    free: Math.max(0, slots - Number(soldier.out ?? 0)),
+  }
+}
+
 /**
- * **La brigada de un vistazo**: cada chasis con sus plazas en puntos y cómo está: libre, jugando o
- * averiado, con lo que falta contando atrás. Al tocarlo se va a su taller.
+ * **Lo que la brigada tiene que contar**: los chasis con alguna máquina jugando o averiada, con
+ * cuántas están libres, jugando y averiadas, y lo que falta para que vuelva la primera. Al tocarlo
+ * se va a su taller.
  *
- * Con niebla, detrás van **las sondas** (explorando o libres). Al tocarlas, dónde va cada una; sin
- * ninguna fuera, lleva a la celda que se puede reconocer.
+ * Con niebla y alguna explorando, detrás van **las sondas**. Al tocarlas, dónde va cada una.
+ *
+ * Sin ninguna ficha que enseñar, no pinta nada.
  */
 export default function BrigadeStrip({ player, onShow }) {
   const [open, setOpen] = useState(false)
-  // Para que los relojes corran entre sincronizaciones.
+  // Para que los relojes de la tira corran entre sincronizaciones.
   useTicker(1000)
-  const soldiers = player?.soldiers ?? []
   const fog = player?.niebla
-  if (soldiers.length === 0 && !fog) return null
-
   const trips = (fog?.exploradores ?? []).map((one) => scoutAt(player, one.x, one.y))
+  const shown = (player?.soldiers ?? []).filter(
+    (soldier) => Number(soldier.out ?? 0) > 0)
+  if (shown.length === 0 && trips.length === 0) return null
+
   const slots = Number(fog?.plazas ?? 0)
   const away = Math.min(slots, trips.length)
   const probeLabel = `Sondas: ${away} de ${slots} explorando`
-  const target = player?.ahora?.opciones?.find((option) => option.tipo === 'reconocer')
 
   return (
     <div className="fleet">
       <div className="fleet-row">
-        {soldiers.map((soldier) => {
-          const state = plazas(soldier, player._syncedAt)
+        {shown.map((soldier) => {
+          const state = plazasDe(soldier)
+          const left = state.broken > 0 ? repairLeft(soldier) : null
           // Con una sola plaza, la palabra basta; con varias, cuántas en cada estado.
           const many = (count) => (state.slots > 1 ? `${count} ` : '')
           const words = [
             state.free > 0 && `${many(state.free)}${state.free > 1 ? 'libres' : 'libre'}`,
             state.playing > 0 && `${many(state.playing)}jugando`,
-            state.broken.length > 0 && `${many(state.broken.length)}${
-              state.broken.length > 1 ? 'averiados' : 'averiado'} ${formatLeft(state.broken[0])}`,
+            state.broken > 0 && `${many(state.broken)}${
+              state.broken > 1 ? 'averiados' : 'averiado'}${
+              left == null ? '' : ` ${formatLeft(left)}`}`,
           ].filter(Boolean)
           return (
             <button
@@ -56,17 +70,14 @@ export default function BrigadeStrip({ player, onShow }) {
             </button>
           )
         })}
-        {fog && (
+        {trips.length > 0 && (
           <button
             type="button"
             className="fleet-chip is-probe"
             aria-label={probeLabel}
             title={probeLabel}
-            aria-expanded={open && trips.length > 0}
-            onClick={() => {
-              if (trips.length > 0) setOpen((was) => !was)
-              else if (target) onShow?.(target.x, target.y)
-            }}
+            aria-expanded={open}
+            onClick={() => setOpen((was) => !was)}
           >
             <AutomatonArt size={28} role="scout" />
             <span className="dots" aria-hidden="true">

@@ -18,7 +18,10 @@ esperas: `simular --ritmo --semilla 1`.
 
 - Cada celda es una partida. La probabilidad de ganar y lo que dura salen de
   `catalogo/calibracion.json`: 12 partidas por caso, jugadas sin pantalla por la IA del prototipo
-  (`node frontend/scripts/muralla-calibra.mjs`), según anillo, nido o guardia, autómatas y nivel.
+  (`python backend/manage.py calibra_muralla`), según anillo, nido o guardia, autómatas y nivel,
+  con la dificultad que da el motor (la de #569, que cuenta los autómatas que entran).
+- **El rato jugando no es espera** (§9, §18): solo se espera cuando no hay partida que empezar ni
+  nada que construir, subir o explorar.
 - Al perder se averían los caídos (3 min) y queda parte del muro, que sube la probabilidad
   siguiente. Esa subida es una aproximación del simulador, no está medida con la IA.
 
@@ -26,25 +29,191 @@ esperas: `simular --ritmo --semilla 1`.
 
 | | a la hora | a las 5 h |
 | --- | --- | --- |
-| celdas propias | 10 (antes 121) | 19–22 (antes 254) |
-| partidas jugadas | 18–19 | 45–49 |
-| partidas ganadas | 9 | 18–21 |
-| minutos jugando | 34–41 | 277–284 |
+| celdas propias | 58 (antes 121) | 270–301 (antes 254) |
+| partidas jugadas | 57 | 273–301 |
+| partidas ganadas | 56 | 268–299 |
+| espera más larga sin nada que hacer | ninguna | 3 min |
+| mediana de las esperas | — | 10 s |
 
-- El primer cambio de Marte (agua líquida) llega a los 76 min en la semilla 1.
-- El anillo 1 dura 43 min; el 2, 5,3 h.
+- Se juega casi sin parar: cada partida dura alrededor de un minuto y entre una y otra se
+  construye, se sube y se explora.
+- El anillo 1 se cierra en 7 min; el 2, en 17 más; el 3, en 27.
+- Los objetivos de §9 se cumplen: ninguna espera en la primera hora, y en las primeras 5 ninguna
+  pasa de 10 min, con la mediana por debajo de 1 min.
 
-### Lo que no cumple
+### Lo que esta medida no dice
 
-- **§9, primera hora:** la espera más larga es de **3 min** (el límite son 2), y la mediana de las
-  esperas de las primeras 5 horas, también 3 min (el límite es 1). Todas son lo mismo: se pierde
-  con los dos autómatas, los dos quedan averiados y no hay nada más que hacer. Choca con §18
-  («averiados unos minutos», `averia_segundos` de `muralla.json`). Falla `RitmoTests`.
-- **Primeras plantas**, cada 8 h: 193,8 h de mediana (el máximo son 192). Falla
-  `PrimerasPlantasTests`.
-- **Duración:** §18 pide 1–2 min. La IA se atasca en muchas derrotas y llega a los 10 min del
-  tope; con 2 autómatas de nivel 1 gana solo el 17 % de las del anillo 1. Una persona
-  probablemente juegue mejor: estas cifras son un suelo, no una medida de jugadores.
+- La IA es sencilla: una persona probablemente gane antes. Con la dificultad de la #569 gana casi
+  todo hasta el anillo 6, así que de las primeras horas no sale ninguna señal de reto.
+- A partir del anillo 11 la IA ya pierde a menudo con pocos autómatas de nivel 1.
+
+## La muralla en las primeras horas: cuánto se gana (#544, #569)
+
+Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide`: 40 partidas por casilla (margen de
+unos ±15 puntos), siempre las mismas semillas y con el muro intacto. Cada casilla es el porcentaje de
+victorias y la duración media **de las ganadas**. En negrita, menos del 50 % o más de 3 minutos.
+Dificultad y estadísticas salen de `motor/muralla`. La Nevera va al mismo nivel que los Trípodes.
+
+**La IA de `muralla-ia.mjs` no es una persona.** No esquiva el golpe del gigante, no deja la obra para
+defender y usa la habilidad en cuanto puede. Las cifras valen para comparar casillas entre sí; no
+dicen cuánto gana un jugador.
+
+### Qué cambia (#569)
+
+La dificultad solo miraba el anillo, y sus cifras eran para cuatro autómatas. Ahora cuenta la brigada
+que entra (`brigada` y `fuerza` en `catalogo/muralla.json`):
+
+- Cada autómata tiene una **fuerza** (Trípode y Rodillo 1, Remachadora 0,5, Nevera 0,4, Oruga 0,3,
+  Zumbador 0,2), que sube ×1,05 por nivel. La brigada de referencia suma **4**.
+- Por debajo de la referencia, en proporción: llegan menos bichos (ritmo y tope), el gigante aguanta
+  y pega menos, y los bichos tienen algo menos de vida (proporción elevada a 0,3).
+- Si entre todos levantan menos de **0,125**, cada uno construye más deprisa hasta llegar ahí.
+- A una brigada que llega o pasa de la referencia no se le toca.
+- En el anillo 1 no hay nido ni guardia.
+
+Las alturas iniciales y el ritmo de construir del Trípode se quedan como estaban.
+
+### Después
+
+| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Trípode | 1 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 67 s | 100 % · 67 s | 100 % · 67 s | 100 % · 68 s |
+| 1 Trípode | 1 | guardada | 100 % · 65 s | 100 % · 67 s | 95 % · 78 s | 93 % · 81 s | 90 % · 82 s | 98 % · 83 s |
+| 1 Trípode | 1 | con nido | 100 % · 65 s | 100 % · 67 s | 85 % · 79 s | 83 % · 84 s | 85 % · 84 s | 63 % · 84 s |
+| 1 Trípode | 3 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s | 100 % · 66 s | 100 % · 67 s |
+| 1 Trípode | 3 | guardada | 100 % · 65 s | 100 % · 66 s | 98 % · 77 s | 98 % · 78 s | 100 % · 78 s | 88 % · 80 s |
+| 1 Trípode | 3 | con nido | 100 % · 65 s | 100 % · 66 s | 95 % · 77 s | 93 % · 79 s | 93 % · 80 s | 73 % · 82 s |
+| 1 Trípode | 6 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s |
+| 1 Trípode | 6 | guardada | 100 % · 65 s | 100 % · 65 s | 98 % · 76 s | 98 % · 78 s | 98 % · 78 s | 98 % · 79 s |
+| 1 Trípode | 6 | con nido | 100 % · 65 s | 100 % · 65 s | 100 % · 77 s | 95 % · 78 s | 95 % · 79 s | 93 % · 79 s |
+| 2 Trípodes | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 67 s | 100 % · 67 s | 93 % · 68 s |
+| 2 Trípodes | 1 | guardada | 100 % · 62 s | 100 % · 66 s | 100 % · 74 s | 100 % · 76 s | 98 % · 78 s | 98 % · 84 s |
+| 2 Trípodes | 1 | con nido | 100 % · 62 s | 100 % · 67 s | 100 % · 76 s | 95 % · 78 s | 88 % · 84 s | 73 % · 91 s |
+| 2 Trípodes | 3 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 66 s | 100 % · 66 s | 100 % · 67 s |
+| 2 Trípodes | 3 | guardada | 100 % · 62 s | 100 % · 66 s | 100 % · 70 s | 100 % · 73 s | 100 % · 73 s | 100 % · 75 s |
+| 2 Trípodes | 3 | con nido | 100 % · 62 s | 100 % · 66 s | 100 % · 73 s | 100 % · 74 s | 95 % · 76 s | 98 % · 79 s |
+| 2 Trípodes | 6 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 64 s | 100 % · 66 s | 100 % · 65 s | 100 % · 66 s |
+| 2 Trípodes | 6 | guardada | 100 % · 62 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 100 % · 70 s | 100 % · 72 s |
+| 2 Trípodes | 6 | con nido | 100 % · 62 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 100 % · 72 s | 100 % · 72 s |
+| 3 Trípodes | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 67 s | 100 % · 68 s | 95 % · 70 s |
+| 3 Trípodes | 1 | guardada | 100 % · 62 s | 100 % · 66 s | 88 % · 80 s | 85 % · 81 s | 65 % · 85 s | 63 % · 87 s |
+| 3 Trípodes | 1 | con nido | 100 % · 62 s | 100 % · 68 s | 83 % · 80 s | 88 % · 84 s | 63 % · 89 s | 58 % · 95 s |
+| 3 Trípodes | 3 | normal | 100 % · 61 s | 100 % · 62 s | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s |
+| 3 Trípodes | 3 | guardada | 100 % · 61 s | 100 % · 65 s | 100 % · 73 s | 100 % · 75 s | 100 % · 75 s | 98 % · 78 s |
+| 3 Trípodes | 3 | con nido | 100 % · 61 s | 100 % · 65 s | 100 % · 75 s | 100 % · 76 s | 100 % · 78 s | 93 % · 79 s |
+| 3 Trípodes | 6 | normal | 100 % · 61 s | 100 % · 61 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s |
+| 3 Trípodes | 6 | guardada | 100 % · 61 s | 100 % · 65 s | 100 % · 70 s | 100 % · 70 s | 100 % · 71 s | 100 % · 72 s |
+| 3 Trípodes | 6 | con nido | 100 % · 61 s | 100 % · 65 s | 100 % · 70 s | 100 % · 71 s | 100 % · 72 s | 100 % · 72 s |
+| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 64 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s |
+| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 62 s | 100 % · 65 s | 95 % · 76 s | 100 % · 79 s | 90 % · 86 s | 88 % · 86 s |
+| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 62 s | 100 % · 65 s | 98 % · 78 s | 95 % · 85 s | 85 % · 88 s | 83 % · 88 s |
+| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 59 s | 100 % · 59 s | 100 % · 61 s | 100 % · 61 s | 100 % · 61 s | 100 % · 61 s |
+| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 59 s | 100 % · 61 s | 100 % · 68 s | 100 % · 68 s | 100 % · 69 s | 100 % · 70 s |
+| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 59 s | 100 % · 61 s | 100 % · 69 s | 100 % · 70 s | 100 % · 72 s | 100 % · 75 s |
+| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 51 s | 100 % · 51 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s |
+| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 51 s | 100 % · 52 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s |
+| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 51 s | 100 % · 53 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s |
+
+- **Partida nueva:** con uno o dos Trípodes, los anillos 1 y 2 salen el 100 % de las veces en unos
+  60–70 s, también con guardia o nido.
+- **Las celdas normales** de los anillos 1 a 6 no bajan del 93 % con ninguno de estos parques.
+- **El reto** queda en las guardadas y los nidos del anillo 3 en adelante.
+- **Sin medir en la tabla:** quien entra sin nada que dispare ni embista (solo la Nevera, la Oruga, la
+  Remachadora o el Zumbador) sigue perdiendo casi siempre. Solo pasa si todos los demás están
+  ocupados o averiados.
+
+### Antes
+
+| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Trípode | 1 | normal | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 1 | guardada | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 1 | con nido | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 3 | normal | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 3 | guardada | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 3 | con nido | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 6 | normal | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 6 | guardada | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 1 Trípode | 6 | con nido | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 1 | normal | **45 % · 151 s** | **15 % · 156 s** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 1 | guardada | **45 % · 151 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 1 | con nido | **45 % · 151 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | normal | 100 % · 117 s | 95 % · 125 s | **8 % · 155 s** | **10 % · 165 s** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | guardada | 100 % · 117 s | **10 % · 160 s** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 3 | con nido | 100 % · 117 s | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
+| 2 Trípodes | 6 | normal | 100 % · 99 s | 100 % · 99 s | 100 % · 112 s | 100 % · 113 s | 95 % · 119 s | 78 % · 119 s |
+| 2 Trípodes | 6 | guardada | 100 % · 99 s | 100 % · 113 s | 83 % · 131 s | **43 % · 134 s** | **20 % · 139 s** | **15 % · 151 s** |
+| 2 Trípodes | 6 | con nido | 100 % · 99 s | 98 % · 116 s | **48 % · 135 s** | **30 % · 138 s** | **18 % · 150 s** | **5 % · 157 s** |
+| 3 Trípodes | 1 | normal | 100 % · 84 s | 100 % · 85 s | 73 % · 104 s | 53 % · 108 s | **15 % · 113 s** | **10 % · 114 s** |
+| 3 Trípodes | 1 | guardada | 100 % · 84 s | 70 % · 104 s | **8 % · 136 s** | **8 % · 143 s** | **5 % · 140 s** | **0 %** |
+| 3 Trípodes | 1 | con nido | 100 % · 84 s | 58 % · 107 s | **5 % · 135 s** | **3 % · 155 s** | **0 %** | **0 %** |
+| 3 Trípodes | 3 | normal | 100 % · 77 s | 100 % · 77 s | 100 % · 83 s | 100 % · 85 s | 100 % · 87 s | 90 % · 88 s |
+| 3 Trípodes | 3 | guardada | 100 % · 77 s | 100 % · 84 s | 95 % · 103 s | 93 % · 111 s | 88 % · 111 s | 63 % · 117 s |
+| 3 Trípodes | 3 | con nido | 100 % · 77 s | 100 % · 85 s | 85 % · 105 s | 63 % · 112 s | **40 % · 110 s** | **33 % · 122 s** |
+| 3 Trípodes | 6 | normal | 100 % · 66 s | 100 % · 67 s | 100 % · 71 s | 100 % · 70 s | 100 % · 71 s | 100 % · 71 s |
+| 3 Trípodes | 6 | guardada | 100 % · 66 s | 100 % · 70 s | 100 % · 78 s | 100 % · 77 s | 100 % · 78 s | 100 % · 79 s |
+| 3 Trípodes | 6 | con nido | 100 % · 66 s | 100 % · 70 s | 100 % · 77 s | 100 % · 79 s | 100 % · 79 s | 100 % · 80 s |
+| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 98 % · 72 s | 93 % · 71 s |
+| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 65 s | 100 % · 69 s | 83 % · 91 s | 85 % · 93 s | 83 % · 99 s | 65 % · 103 s |
+| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 65 s | 98 % · 70 s | 85 % · 93 s | 70 % · 96 s | 60 % · 100 s | 55 % · 107 s |
+| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 59 s | 100 % · 59 s | 100 % · 60 s | 100 % · 61 s | 100 % · 61 s | 100 % · 62 s |
+| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 59 s | 100 % · 61 s | 100 % · 71 s | 100 % · 70 s | 98 % · 75 s | 98 % · 75 s |
+| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 59 s | 100 % · 61 s | 100 % · 70 s | 100 % · 73 s | 95 % · 75 s | 93 % · 77 s |
+| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 51 s | 100 % · 51 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s |
+| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 51 s | 100 % · 52 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s |
+| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 51 s | 100 % · 53 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s |
+
+Partida nueva (2 Trípodes a nivel 1): 45 % en el anillo 1 y 15 % en el 2; con 1 Trípode, 0 %.
+
+## Las primeras 5 horas, después de los cambios del arranque (#475)
+
+Medido el 27/12/2026 con el jugador de `simular --ritmo`, 20 semillas, radio 20, ya con los bancos a
+la cartera (#457), los topes (#458), los colonos al momento y cada módulo más caro (#462, #463,
+#466), sin comida (#467) y con cuatro grúas (#474). La batería (#455) no entra: el jugador simulado
+no la usa. Cada celda es la mediana de las 20 partidas.
+
+| a las | 30 min | 1 h | 3 h | 5 h |
+| --- | --- | --- | --- | --- |
+| Celdas | 77 | 121 | 216 | 254 |
+| Cuadrillas | 4 | 5 | 7 | 8 |
+| Colonos llegados (módulos) | 30 (5) | 30 (5) | 48 (7) | 60 (9) |
+| Monedas en cartera | 2.700 | 1.300 | 12.500 | 33.000 |
+| Lo más caro: el siguiente módulo | 9.100 | 9.100 | 20.500 | 46.100 |
+| Lo más caro sin contar módulos | 4.000 | 4.600 | 11.400 | 20.800 |
+| Antes (#445): en cartera / lo más caro | 17.300 / 4.000 | 30.100 / 4.000 | 90.000 / 4.600 | 213.500 / 6.300 |
+| Espera más larga desde el aterrizaje, mediana (peor) | 44 s (53 s) | 54 s (80 s) | 93 s (2 min) | 3 min (5 min) |
+| Mediana de las esperas | 12 s | 12 s | 20 s | 23 s |
+
+Las esperas son las de «nada útil que hacer». Las monedas de «antes» son de las semillas 1 a 5 (con
+esas mismas, ahora: 4.200, 1.900, 12.300 y 17.200).
+
+| cuándo (mediana; de la primera semilla a la última) | ahora | antes |
+| --- | --- | --- |
+| Primera grúa | 9 min (1–49) | 9 min (#474) |
+| Segunda y tercera grúa | 29 y 58 min | 29 y 58 min (#474) |
+| Segundo chasis (Criobomba) | 18 min (7–50) | hora 14–19 (antes de #256) |
+| Primer colono | 11 min (8–15) | ninguno en 24 h (#430) |
+| «Agua líquida» | 68 min (67–69) | 68 min (67–70, #354) |
+| «Primera escarcha» | 5,0 h | 5,0 h (#420) |
+
+### Frente a §9 y lo que se ha disparado
+
+**§9 se cumple** en las esperas: ninguna de más de 2 min en la primera hora ni de 10 en las primeras
+5 horas, y la mediana, muy por debajo de 1 min. Lo que sí llama la atención:
+
+1. **Los módulos se paran entre la media hora y las 2 horas.** Los cinco primeros caen en los
+   minutos 11, 15, 20, 24 y 28; el sexto, a las 2,1 h (semillas 1 a 5). En ese hueco solo llegan los 6
+   de «Agua líquida». Causa: ×1,5 por módulo (#466), el sexto cuesta 9.100, y el jugador simulado no
+   ahorra para él.
+2. **El módulo pasa a ser, con diferencia, lo más caro:** 46.100 a las 5 h, unos 38 min de lo que dan
+   los bancos entonces, y el doble que la subida de taller más cara. Cada uno sube un 50 % más. Misma
+   causa.
+3. **Las monedas ya no sobran** (de 213.500 a 33.000 a las 5 h). No incumple nada: se van en módulos
+   (unas 90.000 en 5 h) y en más obras, porque hay 8 cuadrillas donde las grúas solas daban 4.
+4. **`simular` contaba el módulo a 1.200** al decidir cuánto le sobraba para obras de planeta, y
+   gastaba en ellas lo que costaba el siguiente. Corregido (`_precio_mas_caro`). En las primeras 6 h,
+   semillas 1 a 3: obras de 7–15 a 0–1, y «Primera escarcha» de las 3,7–4,2 h a las 5,0 h. `ritmo` no
+   las compra, así que las tablas de arriba no cambian. Las de `simular` de más abajo son anteriores.
 
 ## En corto
 

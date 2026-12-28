@@ -45,7 +45,6 @@ const PATHS = {
   // Navegación
   parcel: 'M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11Z M12 10.5v.01',
   build: 'M4 20h7 M8 20V9 M8 9 3.5 6.5 8 4l4.5 2.5L8 9 M13 20l7-7 M17 9l3 3',
-  army: 'M12 3a7 7 0 0 0-7 7v3h14v-3a7 7 0 0 0-7-7Z M5 13h14v3a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-3Z M9 10h6',
   help: 'M12 17v.01 M9 8.5a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4',
   chevron: 'M9 5l7 7-7 7',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
@@ -84,11 +83,17 @@ const PATHS = {
   flag: 'M6 21V4 M6 4h11l-2.5 4L17 12H6',
   reach: 'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4',
 
+  // El sonido de la partida, puesto y quitado.
+  sonido: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a8 8 0 0 1 0 11',
+  silencio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9.5l5 5 M21.5 9.5l-5 5',
+
   // Estado
   warn: 'M12 3 2.5 20h19L12 3Z M12 9v5 M12 17.5v.01',
   // El visto de «esto ya está». Solo trazo, como todo lo de aquí: a 9 píxeles, un visto relleno se
   // convierte en una mancha.
   check: 'M4.5 12.5 10 18 19.5 6.5',
+  // El cofre enterrado de una celda: la tapa redonda lo separa de las monedas sueltas.
+  chest: 'M4 11h16v9H4z M4 11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5 M12 11v4',
   lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   unlock: 'M6 11h12v9H6z M8.5 11V7a3.5 3.5 0 0 1 7 0',
   // La cruz de cerrar. No vale la puerta de `exit`: ésa dice «me voy del juego», y en la esquina de

@@ -1,7 +1,18 @@
 /** Los sonidos de la partida, sintetizados al vuelo (`docs/diseno.md` §15). */
+const VOLUMEN = 0.35
+// El silencio se recuerda entre partidas.
+const CLAVE_SILENCIO = 'marsform.muralla_silencio'
 let ac
 let salida
 let ruido
+
+export const silenciado = () => localStorage.getItem(CLAVE_SILENCIO) === '1'
+
+export function silencia(si) {
+  if (si) localStorage.setItem(CLAVE_SILENCIO, '1')
+  else localStorage.removeItem(CLAVE_SILENCIO)
+  if (salida) salida.gain.value = si ? 0 : VOLUMEN
+}
 
 /** Abre el audio. El navegador solo lo deja tras un gesto del jugador. */
 export function enciendeSonido() {
@@ -12,7 +23,7 @@ export function enciendeSonido() {
   try {
     ac = new AudioContext()
     salida = ac.createGain()
-    salida.gain.value = 0.35
+    salida.gain.value = silenciado() ? 0 : VOLUMEN
     salida.connect(ac.createDynamicsCompressor()).connect(ac.destination)
     ruido = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
     const d = ruido.getChannelData(0)

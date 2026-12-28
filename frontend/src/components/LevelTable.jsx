@@ -41,9 +41,8 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  *   no se pulsa. El botón está aparte, con su glifo, porque una tabla donde una fila hace algo y las
  *   demás no es una trampa.
  *
- * En un taller la tercera columna es **el daño del autómata** y no un caudal: lo que compra el nivel
- * de un taller es la máquina que vive dentro. Ver `blueprint_levels`, que manda `power` cuando el
- * plano tiene chasis.
+ * En un taller, en vez del caudal van **la vida y el daño del autómata** en la muralla: lo que
+ * compra el nivel de un taller es la máquina que vive dentro. Las manda `blueprint_levels`.
  *
  * No se dibuja para los edificios de un solo nivel —casi todos los de apoyo—: una tabla de una fila
  * con el precio que ya pagaste no es una tabla, es ruido con líneas.
@@ -52,19 +51,6 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  * tercera columna son **máquinas a la vez**: no produce ningún caudal, y una columna de ceros al lado de precios
  * de seis cifras diría que ampliarla no sirve de nada.
  */
-/**
- * El daño, con un decimal mientras la cifra es pequeña.
- *
- * Redondeado a entero, las primeras series de un taller salían «2, 2, 3, 4»: dos filas iguales y una
- * escalera que parece plana justo donde el jugador está. Y con un decimal arriba —«598,9»— el
- * decimal no dice nada y descuadra la columna. Así que depende del tamaño, que es lo que hace
- * legible una progresión geométrica.
- */
-function damage(value) {
-  const power = Number(value ?? 0)
-  return power.toLocaleString('es-ES', { maximumFractionDigits: power < 10 ? 1 : 0 })
-}
-
 export default function LevelTable({
   rows, level, wallet, isPost, resource, slots = false,
 }) {
@@ -75,8 +61,6 @@ export default function LevelTable({
   const meta = isPost ? null : resourceMeta(resource)
   const money = resourceMeta('money')
   const lacks = (key, amount) => Number(wallet?.[key] ?? 0) < Number(amount)
-  // En un taller no hay columna de producción: solo lo que cuesta cada serie.
-  const output = slots || !isPost
 
   return (
     <div className="ladder-block">
@@ -97,9 +81,15 @@ export default function LevelTable({
               <th className="ladder-cost">
                 <ResourceIcon resource="money" size={12} /> Cuesta
               </th>
-              {output && (
+              {isPost ? (
+                <>
+                  <th className="ladder-out">Vida</th>
+                  <th className="ladder-out">Daño</th>
+                </>
+              ) : (
                 <th className="ladder-out">
-                  {slots ? 'A la vez' : <><ResourceIcon resource={resource} size={12} /> Produce</>}
+                  {slots ? 'A la vez'
+                    : <><ResourceIcon resource={resource} size={12} /> Produce</>}
                 </th>
               )}
             </tr>
@@ -143,14 +133,21 @@ export default function LevelTable({
                       </span>
                     ))}
                   </td>
-                  {output && (
-                  <td
+                  {(isPost
+                    // Sin daño, una raya y no un cero.
+                    ? [row.vida, row.dano].map((value) => (
+                      Number(value) > 0 ? Number(value).toLocaleString('es-ES') : '—'
+                    ))
+                    : [slots ? row.level : `${formatAmount(perHour(row.rate))}/h`]
+                  ).map((value, i) => (
+                    <td
+                      key={i}
                       className="ladder-out"
                       style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
                     >
-                      {slots ? row.level : `${formatAmount(perHour(row.rate))}/h`}
+                      {value}
                     </td>
-                  )}
+                  ))}
                 </tr>
               )
             })}

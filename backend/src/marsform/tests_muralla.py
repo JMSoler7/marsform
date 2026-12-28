@@ -1,6 +1,11 @@
 """La conquista jugada, «La muralla avanza» (`docs/diseno.md` §18)."""
+import json
+import shutil
+import subprocess
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.db import connection
@@ -9,19 +14,58 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .catalogo import MURALLA
-from .models import Averia, ConquistaJugada, Parcel, Planeta, Player, Soldier, SoldierType
+from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
+from .models import (
+    Averia, BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player, Soldier, SoldierType,
+)
 from .motor import muralla
 
 API = '/api/marsform/'
+FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
+
+
+def automatas(*chasis, nivel=1):
+    crece = {
+        one['key']: Decimal(one['power_growth']) for one in leer_json(DIRECTORIO / CHASIS)}
+    return [
+        {'id': i, 'chasis': key, 'nombre': key,
+         **muralla.estadisticas(key, nivel, crece[key], reglas=MURALLA)}
+        for i, key in enumerate(chasis)]
 
 
 class MotorTests(SimpleTestCase):
 
-    def dificultad(self, anillo, nido=False, guardia=False, alturas=None):
+    def dificultad(self, anillo, nido=False, guardia=False, alturas=None, cuadrilla=None):
+        """Sin `cuadrilla`, la de una brigada de referencia: la celda tal cual."""
         return muralla.dificultad(
             anillo, nido=nido, guardia=guardia,
-            alturas=alturas or muralla.alturas_de([], reglas=MURALLA), reglas=MURALLA)
+            alturas=alturas or muralla.alturas_de([], reglas=MURALLA), cuadrilla=cuadrilla,
+            reglas=MURALLA)
+
+    def test_con_menos_brigada_hay_menos_bichos_y_se_construye_mas_deprisa(self):
+        entera = self.dificultad(4)
+        uno = self.dificultad(4, cuadrilla=automatas('raso'))
+        dos = self.dificultad(4, cuadrilla=automatas('raso', 'raso'))
+        for clave in ('ritmo', 'tope', 'vida_bichos', 'gigante'):
+            self.assertLess(uno[clave], dos[clave], clave)
+            self.assertLess(dos[clave], entera[clave], clave)
+        self.assertGreater(uno['obra'], dos['obra'])
+        self.assertGreater(dos['obra'], entera['obra'])
+        # El reto no cambia: los mismos gigantes, aunque aguanten menos.
+        self.assertEqual(uno['gigantes'], entera['gigantes'])
+
+    def test_a_una_brigada_fuerte_no_se_le_endurece(self):
+        sobrada = automatas(*['raso'] * 6, 'remachadora', nivel=8)
+        self.assertEqual(self.dificultad(4, cuadrilla=sobrada), self.dificultad(4))
+
+    def test_el_nivel_cuenta_menos_para_la_dificultad_que_para_el_combate(self):
+        uno, seis = automatas('raso')[0], automatas('raso', nivel=6)[0]
+        self.assertLess(seis['fuerza'] / uno['fuerza'], seis['disparo'] / uno['disparo'])
+
+    def test_en_el_anillo_1_no_hay_nido_ni_guardia(self):
+        con = self.dificultad(1, nido=True, guardia=True)
+        self.assertEqual(con, self.dificultad(1))
+        self.assertEqual(con['gigantes'], 0)
 
     def test_crece_con_el_anillo_y_tiene_tope(self):
         cerca, lejos = self.dificultad(1), self.dificultad(20)
@@ -203,6 +247,9 @@ class ApiTests(TestCase):
         self.assertEqual(self.celda().muralla, [1, 0.5, 0, 0, 0, 0.2, 0.4])
         soldado = response.json()['player']['soldiers'][0]
         self.assertEqual((soldado['out'], soldado['averiados']), (1, 1))
+        hasta = Averia.objects.get().hasta
+        self.assertEqual(soldado['vuelve']['hasta'], hasta.isoformat())
+        self.assertTrue(0 < soldado['vuelve']['segundos'] <= MURALLA['averia_segundos'])
 
         segunda = self.empezada()
         self.assertEqual(segunda['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
@@ -210,9 +257,48 @@ class ApiTests(TestCase):
         self.terminar(segunda, False, duracion=0)
 
         self.adelantar(MURALLA['averia_segundos'])
+        self.assertIsNone(self.jugador()['soldiers'][0]['vuelve'])
         tercera = self.empezada()
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))
         self.assertFalse(Averia.objects.exists())
+
+    def test_recargar_a_medias_guarda_los_tramos_y_las_averias(self):
+        # Lo que manda el cliente al cerrar una partida que se quedó abierta.
+        partida = self.empezada()
+        tramos = [0.8, 0.5, 0.1, 0, 0, 0.22, 0.42]
+
+        response = self.terminar(
+            partida, False, alturas=tramos, caidos=[partida['automatas'][0]['id']], duracion=0)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.celda().muralla, tramos)
+        self.assertEqual(Averia.objects.count(), 1)
+        self.assertEqual(response.json()['player']['soldiers'][0]['averiados'], 1)
+
+    def test_el_mapa_trae_las_alturas_solo_de_una_celda_a_medias(self):
+        def en_el_mapa():
+            response = self.client.get(API + 'map/')
+            self.assertEqual(response.status_code, 200, response.content)
+            return next(
+                (c for c in response.json() if (c['x'], c['y']) == (1, 1)), {})
+
+        partida = self.empezada()
+        self.assertNotIn('muralla', en_el_mapa())
+
+        # Retirarse sin haber levantado nada la deja intacta.
+        self.terminar(partida, False, alturas=MURALLA['alturas_iniciales'], duracion=0)
+        self.assertEqual(en_el_mapa()['owner'], None)
+        self.assertNotIn('muralla', en_el_mapa())
+
+        response = self.terminar(self.empezada(), False, duracion=0)
+        self.assertEqual(response.json()['parcel']['muralla'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+        self.assertEqual(en_el_mapa()['muralla'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+
+        partida = self.empezada()
+        self.adelantar(90)
+        self.terminar(partida, True)
+        self.assertEqual(en_el_mapa()['owner'], 'muralla')
+        self.assertNotIn('muralla', en_el_mapa())
 
     def test_un_final_que_no_cuadra_deja_la_partida_abierta(self):
         partida = self.empezada()
@@ -279,17 +365,17 @@ class ApiTests(TestCase):
             return self.jugador()['soldiers'][0]
 
         plazas = soldado()['slots']
-        self.assertEqual((soldado()['jugando'], soldado()['averias']), (0, []))
+        self.assertEqual((soldado()['jugando'], soldado()['vuelve']), (0, None))
 
         partida = self.empezada()
-        self.assertEqual((soldado()['jugando'], soldado()['averias']), (plazas, []))
+        self.assertEqual((soldado()['jugando'], soldado()['vuelve']), (plazas, None))
 
         self.adelantar(90)
         response = self.terminar(partida, False, caidos=[partida['automatas'][0]['id']])
         self.assertEqual(response.status_code, 200, response.content)
         despues = soldado()
         self.assertEqual((despues['jugando'], despues['averiados'], despues['out']), (0, 1, 1))
-        [quedan] = despues['averias']
+        quedan = despues['vuelve']['segundos']
         self.assertTrue(0 < quedan <= 180, quedan)
 
 
@@ -330,3 +416,60 @@ class MigracionTests(TransactionTestCase):
         response = self.client.get(API + 'player/')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['soldiers'][0]['out'], 0)
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class PrimerasCeldasTests(SimpleTestCase):
+    """La colonia de inicio gana las primeras celdas (#569): la IA de `muralla-ia.mjs` juega la
+    simulación de verdad con la dificultad del motor.
+    """
+
+    PARTIDAS = 40
+
+    def test_las_primeras_celdas_se_ganan(self):
+        alturas = muralla.alturas_de([], reglas=MURALLA)
+        celdas = (
+            (1, False, False, 0.95), (2, False, False, 0.85), (2, True, False, 0.85),
+            (2, False, True, 0.85))
+        casos, pedido = [], []
+        for brigada in (('raso',), ('raso', 'raso')):
+            entran = automatas(*brigada)
+            for anillo, nido, guardia, minimo in celdas:
+                casos.append({
+                    'dificultad': muralla.dificultad(
+                        anillo, nido=nido, guardia=guardia, alturas=alturas, cuadrilla=entran,
+                        reglas=MURALLA),
+                    'alturas': alturas, 'automatas': entran, 'partidas': self.PARTIDAS})
+                pedido.append((len(brigada), anillo, nido, guardia, minimo))
+
+        jugadas = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-juega.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+
+        for (tripodes, anillo, nido, guardia, minimo), medida in zip(
+                pedido, json.loads(jugadas.stdout), strict=True):
+            with self.subTest(tripodes=tripodes, anillo=anillo, nido=nido, guardia=guardia):
+                self.assertGreaterEqual(medida['victorias'], minimo * self.PARTIDAS, medida)
+                if anillo == 1:
+                    self.assertTrue(60 <= medida['media'] <= 90, medida)
+                    self.assertLessEqual(medida['peor'], 90, medida)
+
+
+class FichaDelTallerTests(TestCase):
+    """La vida y el daño que enseña la ficha del taller son los de la partida."""
+
+    def test_la_escalera_dice_lo_mismo_que_el_motor(self):
+        user = User.objects.create_user('ficha', password='x')
+        token = RefreshToken.for_user(user).access_token
+        ladders = self.client.get(
+            API + 'blueprints/ladders/', HTTP_AUTHORIZATION=f'Bearer {token}').json()
+
+        for chassis in SoldierType.objects.all():
+            key = BuildingBlueprint.objects.get(soldier_type=chassis).key
+            for row in ladders[key]:
+                stats = muralla.estadisticas(
+                    chassis.key, row['level'], chassis.power_growth, reglas=MURALLA)
+                self.assertEqual(
+                    (row['vida'], row['dano']), (stats['vida'], stats['dano']),
+                    (key, row['level']))
+        self.assertNotIn('vida', ladders['solar'][0])

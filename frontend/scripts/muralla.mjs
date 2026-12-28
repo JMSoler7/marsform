@@ -5,9 +5,13 @@
  *
  * Arranca `manage.py testserver` (base de datos de pruebas, recién creada), compila el juego en una
  * carpeta temporal y, en escritorio y en móvil horizontal: abre una partida nueva, entra en una celda
- * desde el mapa, se retira (la celda queda a medias), vuelve y deja jugar a la IA
- * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor y guarda las
- * capturas en `frontend/capturas/muralla-*.png`.
+ * desde el mapa, se retira (la celda queda a medias; en escritorio, además, «Otra vez» abre otra
+ * partida ahí mismo), vuelve y deja jugar a la IA
+ * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
+ * escritorio, además, que «Construir aquí» abre el catálogo en esa celda y que el tutorial sigue por
+ * ahí. Guarda las
+ * capturas en `frontend/capturas/muralla-*.png`. La primera entrada y la salida de cada partida de
+ * la IA van con Intro mantenida.
  *
  * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de
  * Playwright.
@@ -154,16 +158,35 @@ async function juega(base, tamano) {
     await page.locator('[data-conquistar]').click()
     await page.waitForFunction(() => window.__muralla)
   }
+  // Las partidas que se piden al servidor, para ver que una tecla mantenida no abre otra.
+  let pedidas = 0
+  page.on('request', (req) => { if (req.url().includes('/conquista/empezar/')) pedidas++ })
+  // Intro mantenida: la primera pulsación y varias repeticiones (`event.repeat`).
+  const mantenIntro = async () => {
+    for (let i = 0; i < 6; i++) await page.keyboard.down('Enter')
+  }
 
   await page.goto(base)
   await page.locator('.game-shell').waitFor()
   const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale/ })
   if (await cerrar.first().isVisible().catch(() => false)) await cerrar.first().click()
   await abreFicha()
+  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
   await foto('1-ficha')
 
   // Primera partida: se construye un rato y se retira.
-  await entra()
+  const primera = page.waitForRequest((req) => req.url().includes('/conquista/empezar/'))
+  await mantenIntro()
+  await page.waitForFunction(() => window.__muralla)
+  await page.keyboard.up('Enter')
+  const jugada = (await primera).postDataJSON()
+  assert.equal(pedidas, 1, 'Intro mantenida abre más de una partida')
+  // Los mandos se explican con ratón y teclado; con el dedo, no.
+  const conAyuda = tamano.opciones.hasTouch ? 0 : 1
+  assert.equal(await page.locator('.muralla-ayuda').count(), conAyuda, 'los mandos en la primera partida')
+  // Una partida nueva entra con dos autómatas: se dice cómo cambiar de uno a otro.
+  assert.equal(await page.locator('.muralla-ayuda li', { hasText: 'Cambiar' }).count(), conAyuda,
+    'cómo cambiar de autómata')
   await page.waitForTimeout(1500)
   const ritmo = await page.evaluate(() => new Promise((ok) => {
     const t = performance.now()
@@ -176,6 +199,13 @@ async function juega(base, tamano) {
     requestAnimationFrame(f)
   }))
   console.log(`  ${tamano.nombre}: ${ritmo.toFixed(1)} fotogramas por segundo (sin tarjeta gráfica)`)
+  // El silencio se pone con la tecla o con el botón; más abajo se mira que se recuerde.
+  const silencio = page.getByRole('button', { name: 'Silencio' })
+  assert.equal(await silencio.getAttribute('aria-pressed'), 'false')
+  if (tamano.opciones.hasTouch) await silencio.tap()
+  else await page.keyboard.press('m')
+  await page.locator('.muralla-sonido[aria-pressed="true"]').waitFor()
+  await compruebaPausa(page, tamano, foto)
   // Con la mano: arrastrar sobre el lienzo mueve al autómata elegido.
   const { width, height } = tamano.opciones.viewport
   const donde = () => page.evaluate(() => {
@@ -192,13 +222,69 @@ async function juega(base, tamano) {
   await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
   await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
   await foto('2-partida')
+  // El botón redondo es solo del dedo; con ratón y teclado, Espacio y clic derecho.
+  assert.equal(await page.locator('.muralla-habilidad').isVisible(), !!tamano.opciones.hasTouch,
+    'el botón redondo')
+  if (!tamano.opciones.hasTouch) {
+    const usada = async (mando, lanza) => {
+      await page.evaluate(() => { window.__muralla.J.bots[1].c = 0 })
+      await lanza()
+      await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0, null, { timeout: 10000 })
+        .catch(() => assert.fail(`${mando} no lanza la habilidad`))
+    }
+    await usada('Espacio', () => page.keyboard.press('Space'))
+    await usada('el clic derecho',
+      () => page.mouse.click(width * 0.5, height * 0.4, { button: 'right' }))
+  }
   await page.getByRole('button', { name: 'Retirarse' }).click()
   await page.getByRole('button', { name: '¿Seguro?' }).click()
+  if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada)
+  const derrota = await page.locator('.muralla-panel').innerText()
+  const [, muro] = derrota.match(/Muro: (\d+) %/)
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
+  await abreFicha()
+  await page.locator('[data-conquistar]', { hasText: `${muro} %` }).waitFor()
+  await foto('3-retirada')
+
+  // Recargar a media partida: se cierra sola, con el muro levantado y el caído averiado.
+  await pide('player/skip-clock/', { seconds: 300 })
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await abreFicha()
+  await entra()
+  const [abierta] = (await pide('player/')).conquistas
+  const muroDe = async () => (
+    await pide(`parcels/briefing/?x=${abierta.x}&y=${abierta.y}`)).partida.alturas
+  // Con el reloj parado: un tramo a medias y un autómata en el suelo.
+  const muroAntes = await page.evaluate(() => {
+    const M = window.__muralla
+    M.parar()
+    M.J.segs[3].h = 0.5
+    M.J.bots[1].down = true
+    return M.J.resultado().alturas
+  })
+  assert.notDeepEqual(muroAntes, await muroDe(), 'no hay nada nuevo que guardar')
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await page.getByRole('button', { name: /^Conquistar/ }).first().waitFor()
+  assert.equal((await pide('player/')).conquistas.length, 0, 'la partida recargada sigue abierta')
+  assert.deepEqual(await muroDe(), muroAntes, 'al recargar se pierde el muro levantado')
+  const averiados = (await pide('player/')).soldiers.reduce((n, s) => n + s.averiados, 0)
+  assert.equal(averiados, 1, 'el autómata caído no sale averiado')
+  await foto('7-recargada')
+  await abreFicha()
+  // Con muro levantado en la primera partida, el botón dice por dónde va.
+  const media = muroAntes.reduce((a, h) => a + h, 0) / muroAntes.length
+  assert.equal((await page.locator('[data-conquistar]').innerText()).toUpperCase(),
+    `SEGUIR · ${Math.round(media * 100)} %`)
+  assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
+  await foto('8-ficha-recargada')
 
   // Las siguientes, con la IA: si pierde, se sigue desde donde quedó el muro.
+  // En escritorio se gana con el tutorial en marcha y se sale por «Construir aquí».
+  const construye = !tamano.opciones.hasTouch
   let ganada = false
   for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
     // Que pasen las averías.
@@ -208,9 +294,22 @@ async function juega(base, tamano) {
     await abreFicha()
     if (intento === 1) await foto('3-a-medias')
     await entra()
+    assert.equal(await page.locator('.muralla-sonido').getAttribute('aria-pressed'), 'true',
+      'el silencio no se recuerda en otra partida')
+    // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
+    await page.keyboard.press('p')
+    await page.locator('.muralla-pausa').waitFor()
+    const parada = await page.evaluate(() => window.__muralla.J.S.t)
+    await pide('player/skip-clock/', { seconds: 90 })
+    await page.waitForTimeout(500)
+    assert.equal(await page.evaluate(() => window.__muralla.J.S.t), parada, 'en pausa corre el tiempo')
+    await page.keyboard.press('p')
+    await page.locator('.muralla-pausa').waitFor({ state: 'detached' })
     // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
     // servidor adelantando el suyo.
     await page.evaluate(() => window.__muralla.parar())
+    // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
+    if (construye) await pide('player/tutorial/', { activo: true })
     await pide('player/skip-clock/', { seconds: 240 })
     let estado = { end: 0, t: 0 }
     let fotografiada = false
@@ -243,7 +342,28 @@ async function juega(base, tamano) {
     assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
     const alturas = await page.evaluate(() => window.__muralla.J.resultado().alturas)
     console.log(`  muro: ${alturas.join(' ')}`)
-    await page.getByRole('button', { name: 'Volver al mapa' }).click()
+    const construir = page.getByRole('button', { name: 'Construir aquí' })
+    assert.equal(await construir.count(), ganada ? 1 : 0, '«Construir aquí» solo al ganar')
+    // Intro pulsa el botón principal, sea «Construir aquí», «Otra vez» o «Volver al mapa».
+    const principal = page.locator('.muralla-panel .btn-go')
+    await page.locator('.muralla-panel .btn-go:enabled').waitFor()
+    assert.equal(await principal.getAttribute('title'), 'Intro')
+    const nombre = await principal.innerText()
+    const antes = pedidas
+    await page.evaluate(() => { window.__vieja = window.__muralla })
+    // Mantenida: no encadena salir y volver a entrar.
+    await mantenIntro()
+    await page.keyboard.up('Enter')
+    if (/otra vez/i.test(nombre)) {
+      await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
+      assert.equal(pedidas, antes + 1, 'Intro en «Otra vez» no abre una partida')
+      await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+      await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
+      await page.getByRole('button', { name: 'Volver al mapa' }).click()
+    } else {
+      await page.locator('.muralla').waitFor({ state: 'detached' })
+    }
+    if (construye && !ganada) await pide('player/tutorial/', { activo: false })
   }
   assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
 
@@ -254,9 +374,123 @@ async function juega(base, tamano) {
   assert.ok(mapa.some((p) => p.owner === cuenta.username && !p.blueprint),
     'el servidor no da la celda por conquistada')
   await foto('6-mapa')
+  if (construye) {
+    // El catálogo está abierto y el tour ya pide colocar la ficha.
+    const ficha = page.locator('[data-coach="build-solar"]')
+    await ficha.waitFor()
+    await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
+    await foto('9-construir')
+    // Pulsar la ficha solo construye con una celda elegida: la placa tiene que caer en la ganada.
+    await ficha.click()
+    await page.waitForResponse((res) => res.url().includes('/parcels/build/') && res.ok())
+    const despues = await pide('map/?cx=0&cy=0&radius=3')
+    const celda = despues.find((p) => p.x === abierta.x && p.y === abierta.y)
+    assert.ok(celda?.blueprint, 'la celda ganada no queda elegida')
+    await pide('player/tutorial/', { activo: false })
+  }
+  // Ganada una partida, los mandos no vuelven a salir, tampoco al recargar.
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await abreFicha()
+  await entra()
+  assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos vuelven tras ganar')
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()
+}
+
+/**
+ * «Otra vez», tras retirarse: partida nueva en la misma celda, con el muro como quedó. La deja
+ * también retirada, en el panel final.
+ */
+async function otraVez(page, pide, foto, jugada) {
+  const boton = page.getByRole('button', { name: 'Otra vez' })
+  await boton.waitFor()
+  await foto('2-otra-vez')
+  // El muro tal como estaba al retirarse, para compararlo con el guardado.
+  const vieja = await page.evaluate(() => {
+    window.__vieja = window.__muralla
+    return window.__muralla.J.resultado().alturas
+  })
+  const empieza = page.waitForResponse((res) => res.url().includes('/conquista/empezar/'))
+  await boton.click()
+  const respuesta = await empieza
+  const celda = respuesta.request().postDataJSON()
+  const nueva = await respuesta.json()
+  assert.ok(respuesta.ok(), `«Otra vez» no empieza: ${JSON.stringify(nueva)}`)
+  assert.deepEqual(celda, jugada, '«Otra vez» cambia de celda')
+  const guardadas = (await pide(`parcels/briefing/?x=${celda.x}&y=${celda.y}`)).partida.alturas
+  assert.deepEqual(nueva.alturas, guardadas, 'no se parte de las alturas guardadas')
+  assert.equal(guardadas.length, vieja.length)
+  guardadas.forEach((h, i) => assert.ok(Math.abs(h - vieja[i]) < 0.02,
+    `el tramo ${i} no quedó como estaba: ${h} y ${vieja[i]}`))
+  await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
+  assert.equal((await pide('player/')).conquistas.length, 1, 'no hay partida nueva abierta')
+  // La escena nueva tarda en sus primeros fotogramas sin tarjeta gráfica, y el «¿Seguro?» caduca a
+  // los 3 s: los dos clics van sin las esperas de Playwright.
+  await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+  await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
+  await boton.waitFor()
+}
+
+/**
+ * En pausa no corre el tiempo ni entran órdenes; se entra con `P` o `Esc`, al perder el foco o al
+ * ocultar la pestaña, y el clic con el que se sigue no manda nada.
+ */
+async function compruebaPausa(page, tamano, foto) {
+  const velo = page.locator('.muralla-pausa')
+  const estado = () => page.evaluate(() => {
+    const { J } = window.__muralla
+    return {
+      t: J.S.t, sel: J.mando.sel, sujeta: J.mando.sujeta,
+      bots: J.bots.map((b) => [b.x, b.z, b.tx, b.tz, b.c]),
+    }
+  })
+  const sigue = async () => {
+    const { width, height } = tamano.opciones.viewport
+    const antes = await estado()
+    if (tamano.opciones.hasTouch) await page.touchscreen.tap(width * 0.7, height * 0.4)
+    else await page.mouse.click(width * 0.7, height * 0.4)
+    await velo.waitFor({ state: 'detached' })
+    await page.waitForFunction((t) => window.__muralla.J.S.t > t, antes.t)
+    const despues = await estado()
+    assert.equal(despues.sujeta, false, 'el clic de seguir mueve al autómata')
+    assert.deepEqual(despues.bots.map((b) => b.slice(2, 4)), antes.bots.map((b) => b.slice(2, 4)),
+      'el clic de seguir da una orden')
+  }
+
+  await page.keyboard.press('p')
+  await velo.waitFor()
+  assert.equal(await velo.innerText(), 'Pausa')
+  const antes = await estado()
+  await page.keyboard.press('2')
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(1000)
+  assert.deepEqual(await estado(), antes, 'en pausa avanza la partida o entra una orden')
+  await foto('2-pausa')
+  await sigue()
+
+  // Esc pausa y reanuda; repetido, no se rinde ni pide confirmarlo.
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('Escape')
+    await velo.waitFor()
+    await page.keyboard.press('Escape')
+    await velo.waitFor({ state: 'detached' })
+  }
+  assert.equal(await page.getByRole('button', { name: '¿Seguro?' }).count(), 0, 'Esc pide rendirse')
+  assert.equal(await page.evaluate(() => window.__muralla.J.S.end), 0, 'Esc acaba la partida')
+
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await velo.waitFor()
+  await sigue()
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.hidden
+  })
+  await velo.waitFor()
+  await sigue()
 }
 
 /** Arrastrar con el ratón o, en el móvil, con un dedo de verdad. */

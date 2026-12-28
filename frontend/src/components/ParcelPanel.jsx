@@ -4,7 +4,6 @@ import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import BuildingArt from './BuildingArt'
 import AutomatonArt from './AutomatonArt'
-import Dots from './Dots'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
@@ -21,8 +20,6 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { chassisCount } from '../game/chasis'
-import { plazas } from '../game/plazas'
-import { ROLE_HINT } from '../render/automata'
 import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
@@ -97,10 +94,12 @@ export default function ParcelPanel({
       <>
         {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
         <div className="free-head">{deposit}</div>
-        <CeldaMuralla
-          briefing={briefing} player={player} busy={busy}
-          onConquer={() => onConquer?.(selected)}
-        />
+        {onConquer && (
+          <CeldaMuralla
+            briefing={briefing} parcel={parcel} player={player} busy={busy}
+            onConquer={() => onConquer(selected)}
+          />
+        )}
       </>
     )
   }
@@ -254,11 +253,9 @@ function BuildingPanel({
    */
   const [open, setOpen] = useState(false)
   const host = parcel.blueprint === 'cochera' ? (parcel.attached_to ?? null) : null
-  // La máquina de este taller, o la del taller de esta cochera. La del jugador, que es la que sabe
-  // cuántas hay trabajando ahora.
-  const shopAt = isPost ? parcel : host
-  const machine = shopAt
-    ? (player?.soldiers ?? []).find((one) => one.x === shopAt.x && one.y === shopAt.y) ?? null
+  // La máquina del taller de esta cochera, para pintarla.
+  const machine = host
+    ? (player?.soldiers ?? []).find((one) => one.x === host.x && one.y === host.y) ?? null
     : null
   const elsewhere = parcel.blueprint === 'cochera'
     ? workshopsTouching(parcel, colony).filter((shop) => shop.x !== host?.x || shop.y !== host?.y)
@@ -267,7 +264,7 @@ function BuildingPanel({
   // Sin notas que abrir no hay «?»: en una placa o un banco sin celda verde no queda ninguna.
   const hasDetail = green
     || parcel.blueprint === 'cochera'
-    || (isPost && !!soldier)
+    || (isPost && Number(soldier?.garage ?? 0) > 0)
     || (parcel.blueprint === 'puerto' && !!player?.expedicion
       && !player.expedicion.alcanzado && player.expedicion.segundos == null)
 
@@ -295,18 +292,10 @@ function BuildingPanel({
 
       {/* Lo único que no puede esperar a que lo toquen: que no está haciendo su trabajo. */}
       {parcel.blueprint === 'cochera' && !host && <p className="alarm">Sin taller</p>}
-      {/* Cuántas máquinas da la cochera, y cuántas de las del taller están trabajando. */}
-      {!isPost && machine && parcel.level >= 1 && (
+      {/* Cuántas máquinas da la cochera. */}
+      {machine && parcel.level >= 1 && (
         <p className="fleet-line">
-          <AutomatonArt size={28} level={machine.level} role={machine.role} />
-          +{parcel.level} {chassisCount(machine.role, parcel.level)} a la vez
-        </p>
-      )}
-      {isPost && machine && (
-        <p className="fleet-line">
-          <Dots role={machine.role} state={plazas(machine, player._syncedAt)} />
-          {chassisCount(machine.role, 2)}: {plazas(machine, player._syncedAt).free} de{' '}
-          {machine.slots} libres
+          <Automata count={parcel.level} level={machine.level} role={machine.role} />
         </p>
       )}
 
@@ -391,7 +380,7 @@ function BuildingPanel({
       )}
 
       {/* En un taller, lo que se gana al subir va pegado al botón. */}
-      {isPost && <SoldierStats soldier={soldier} next={next} />}
+      {isPost && <SoldierStats soldier={soldier} next={next} ladder={ladder} />}
 
       {/* Subir: la flecha, el nivel al que se llega y su precio, en rojo si no llega. */}
       {parcel.next_upgrade_cost && (
@@ -442,12 +431,8 @@ function BuildingPanel({
                 : 'Múdala a una casilla pegada a un taller.'}
             </p>
           )}
-          {isPost && soldier && (
-            <p className="note">
-              {ROLE_HINT[soldier.role]}.
-              {Number(soldier.garage ?? 0) > 0
-                && ` De cochera: ${soldier.garage}.`}
-            </p>
+          {isPost && Number(soldier?.garage ?? 0) > 0 && (
+            <p className="note">De cochera: {soldier.garage}.</p>
           )}
         </>
       )}
@@ -599,24 +584,44 @@ function upgradeShortfall(now, then, headroom) {
   })
 }
 
-/** La máquina de más que trae la siguiente serie, si la trae. */
-function SoldierStats({ soldier, next }) {
+/** «+N» y la máquina: cuántos autómatas más. */
+function Automata({ count, level, role }) {
+  const label = `+${count} ${chassisCount(role, count)}`
+  return (
+    <span className="automata-gain" role="img" aria-label={label} title={label}>
+      +{count}
+      <AutomatonArt size={28} level={level} role={role} />
+    </span>
+  )
+}
+
+/**
+ * Lo que gana el autómata en la muralla con la siguiente serie: vida, daño y, si toca, una máquina
+ * más. Las cifras son las de la escalera del servidor. En el nivel máximo no sale nada.
+ */
+function SoldierStats({ soldier, next, ladder }) {
   if (!soldier) {
     return (
       <p className="note">Taller sin autómata. No debería pasar: vuelve a cargar la página.</p>
     )
   }
   if (!next) return null
-  const ladder = soldier.type?.ladder
-  const slots = slotsAt(ladder, next.level) - slotsAt(ladder, soldier.level)
-  if (slots <= 0) return null
+  const now = ladder?.find((row) => row.level === soldier.level)
+  const then = ladder?.find((row) => row.level === next.level)
+  const slots = slotsAt(soldier.type?.ladder, next.level)
+    - slotsAt(soldier.type?.ladder, soldier.level)
 
   return (
     <div className="stat-gain">
-      <span>
-        <Glyph name="maquinas" size={13} />
-        +{slots} a la vez
-      </span>
+      {[['Vida', 'vida'], ['Daño', 'dano']].map(([label, key]) => (
+        // Un chasis sin daño (la Nevera) no tiene nada que ganar ahí.
+        Number(now?.[key]) > 0 && then && (
+          <span key={key}>
+            {label} +{(then[key] / now[key] - 1).toLocaleString('es-ES', { style: 'percent' })}
+          </span>
+        )
+      ))}
+      {slots > 0 && <Automata count={slots} level={next.level} role={soldier.role} />}
     </div>
   )
 }

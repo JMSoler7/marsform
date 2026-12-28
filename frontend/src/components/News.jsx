@@ -17,6 +17,8 @@ const NewsBusyContext = createContext(false)
 const CHECK_EVERY_MS = 2 * 60 * 1000
 /** Cuántas novedades del juego enseña como mucho la ventana de vuelta. */
 const AUTO_MAX = 3
+/** Cuántas enseña la ventana de releerlas antes de «Anteriores». */
+const NOTICE_MAX = 5
 /** Las pantallas de entrada: en ellas no sale la ventana. */
 const DOOR_PATHS = ['/login', '/register']
 
@@ -169,20 +171,39 @@ export function useNewsBusy() {
 }
 
 /**
- * Una entrada del registro. Las internas (`interno`: no se notan jugando, pero el juego ha cambiado
- * por dentro) llevan la marca y van más apagadas.
+ * Una entrada del registro: solo el título, y el texto al pulsarlo. Las internas (`interno`: no se
+ * notan jugando, pero el juego ha cambiado por dentro) llevan la marca y van más apagadas.
  */
 function NewsEntry({ entry }) {
+  const title = (
+    <>
+      <strong className="news-name">{entry.titulo}</strong>
+      {entry.interno && <span className="news-tag stencil">Por dentro</span>}
+    </>
+  )
   return (
     <li className={entry.interno ? 'news-internal' : undefined}>
-      <span className="stencil">
-        {formatDate(entry.fecha)}
-        {entry.interno && <span className="news-tag">Por dentro</span>}
-      </span>
-      <strong className="news-name">{entry.titulo}</strong>
-      {entry.texto && <p className="note">{entry.texto}</p>}
+      {entry.texto ? (
+        <details className="news-fold">
+          <summary>{title}</summary>
+          <p className="note">{entry.texto}</p>
+        </details>
+      ) : (
+        <div className="news-plain">{title}</div>
+      )}
     </li>
   )
+}
+
+/** Las entradas seguidas del mismo día, juntas: `[[día, entradas], …]`. */
+function byDay(entries) {
+  const days = []
+  entries.forEach((entry) => {
+    const day = formatDate(entry.fecha)
+    if (days.at(-1)?.[0] !== day) days.push([day, []])
+    days.at(-1)[1].push(entry)
+  })
+  return days
 }
 
 /** La entrada en la ventana de vuelta: la fecha y la frase para el jugador, sin el título. */
@@ -195,9 +216,13 @@ export function BriefEntry({ entry }) {
   )
 }
 
-function NewsNotice({ entries, onClose }) {
+/** La ventana de releerlas: las últimas que se notan jugando y, tras «Anteriores», todas. */
+export function NewsNotice({ entries, onClose }) {
   const button = useRef(null)
+  const [older, setOlder] = useState(false)
   useEffect(() => { button.current.focus() }, [])
+  const latest = entries.filter((entry) => !entry.interno).slice(0, NOTICE_MAX)
+  const shown = older ? entries : latest
 
   return (
     <div className="notice-scrim news-scrim" role="presentation">
@@ -206,11 +231,23 @@ function NewsNotice({ entries, onClose }) {
         <h2 className="news-title">Novedades</h2>
 
         <ul className="well news-list">
-          {entries.map((entry) => (
-            <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+          {byDay(shown).map(([day, list]) => (
+            <li key={day}>
+              <span className="stencil">{day}</span>
+              <ul className="news-day">
+                {list.map((entry) => (
+                  <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+                ))}
+              </ul>
+            </li>
           ))}
         </ul>
 
+        {shown.length < entries.length && (
+          <button type="button" className="btn btn-block" onClick={() => setOlder(true)}>
+            Anteriores
+          </button>
+        )}
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>
           Entendido
         </button>

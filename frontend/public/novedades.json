@@ -1,5 +1,231 @@
 [
   {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: la primera celda es imposible al empezar (la dificultad no cuenta cuántos autómatas tienes)",
+    "texto": "La primera conquista ya se puede ganar: si entras con pocas máquinas llegan menos bichos, los gigantes son más flojos y tus autómatas levantan el muro más deprisa.",
+    "pr": 573,
+    "issue": 569
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Mapa del sector: grande en escritorio y sin «/1681»",
+    "texto": "El mapa del sector se abre ahora mucho más grande y arriba solo dice cuántas celdas son tuyas.",
+    "pr": 562,
+    "issue": 560
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Columna: la tira de máquinas solo aparece cuando hay algo averiado",
+    "texto": "La columna izquierda solo enseña tus máquinas cuando hay algo que contar, como una avería y cuánto falta para que vuelvan.",
+    "pr": 561,
+    "issue": 558
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla en escritorio: Esc pausa y los mandos dicen que se apunta con el ratón",
+    "texto": "En la muralla, Esc ahora pausa y reanuda en vez de rendirse, y los mandos explican que la habilidad se apunta con el ratón.",
+    "pr": 557,
+    "issue": 554
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: recargar a mitad de partida no borra el muro levantado",
+    "texto": "Si recargas o cierras la página en plena muralla, al volver la celda conserva lo que habías levantado y los autómatas caídos salen averiados.",
+    "pr": 556,
+    "issue": 552
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Los avisos esperan a que acabe la muralla",
+    "texto": "Si un explorador vuelve o Marte cruza un umbral mientras juegas una conquista, el aviso te espera y sale al volver al mapa.",
+    "pr": 555,
+    "issue": 553
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Ayuda: Mapa, Construir y Marte en filas de etiqueta y dato, como Conquistar",
+    "texto": "La ayuda de Mapa, Construir y Marte se lee ahora de un vistazo, con filas cortas en lugar de frases.",
+    "pr": 551,
+    "issue": 549
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Ficha de celda libre: fuera la barra sin rótulo que parece medir la dificultad",
+    "texto": "La ficha de una celda ya no enseña una barra confusa; si dejaste el muro a medias, el botón dice «Seguir» y por cuánto vas.",
+    "pr": 550,
+    "issue": 548
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: medir la dificultad de las celdas de las primeras horas",
+    "texto": "Ahora se mide cuánto cuesta ganar las celdas de las primeras horas, sin cambiar nada del juego.",
+    "pr": 547,
+    "issue": 544,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: la ayuda de la primera partida dice cómo cambiar de autómata",
+    "texto": "La ayuda de tu primera partida en la muralla ya dice cómo cambiar de autómata: con un clic o con las teclas del 1 al 9.",
+    "pr": 546,
+    "issue": 545
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Novedades: como mucho cinco a la vista",
+    "texto": "Novedades enseña ahora solo las cinco últimas; el resto está a un toque en «Anteriores».",
+    "pr": 542,
+    "issue": 539
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Columna y barra: un solo detalle abierto a la vez y nada repetido",
+    "texto": "Ahora solo se abre un detalle a la vez y `Esc` lo cierra; además, las monedas ya no repiten su cifra en un globo y la línea de la gente no enseña un «+0».",
+    "pr": 541,
+    "issue": 537
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Ficha de celda libre: la dificultad de un vistazo, sin filas «no»",
+    "texto": "Al mirar una celda para conquistarla, ves de un vistazo cómo de duros son sus bichos, si hay gigante y cuánto muro queda ya levantado.",
+    "pr": 540,
+    "issue": 538
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Máquina desenterrada: el aviso dice su habilidad en la muralla, no su oficio",
+    "texto": "Al desenterrar una máquina, el aviso te dice qué hace en la muralla, como congelar o embestir.",
+    "pr": 536,
+    "issue": 533
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La tira de máquinas distingue las averiadas y dice cuándo vuelven",
+    "texto": "Las máquinas averiadas se ven ahora en rojo en la tira de la izquierda, con el tiempo que falta para que vuelvan.",
+    "pr": 535,
+    "issue": 532
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Una sola forma de conquistar: fuera «Abrir», «Todo» y el barrido por espera",
+    "texto": "Cada celda libre tiene ahora un solo botón, «Conquistar», y la ficha enseña de un vistazo qué hay dentro y qué ganas; ya no se conquista esperando.",
+    "pr": 531,
+    "issue": 529
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Intro para conquistar y para seguir al acabar la muralla",
+    "texto": "Ya puedes pulsar Intro para conquistar la celda que estás mirando y para seguir cuando acaba la partida.",
+    "pr": 528,
+    "issue": 526
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Fuera «Tiempos»: el mapa de esperas ya no dice nada con la conquista jugada",
+    "texto": "Se quita el botón «Tiempos» y el mapa de esperas, y la Ayuda ya no dice que explorar lo lejano lleve horas.",
+    "pr": 525,
+    "issue": 521
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Novedades: a la vista solo el último día, lo demás tras «Anteriores»",
+    "texto": "Novedades enseña solo lo del último día; lo demás está a un toque en «Anteriores».",
+    "pr": 524,
+    "issue": 522
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: «Otra vez» al perder, sin pasar por el mapa",
+    "texto": "Si pierdes una muralla o te retiras, «Otra vez» te devuelve a la misma celda al momento, con el muro como lo dejaste, mientras te queden autómatas libres.",
+    "pr": 520,
+    "issue": 517
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: «Construir aquí» al ganar una celda",
+    "texto": "Al ganar una celda puedes pulsar «Construir aquí» y elegir edificio al momento, sin volver a buscarla en el mapa.",
+    "pr": 519,
+    "issue": 518
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Novedades y Ayuda de Conquistar sin muros de texto",
+    "texto": "Las novedades se leen de un vistazo, con los títulos agrupados por día, y la Ayuda de Conquistar es ahora una lista corta de mandos y reglas.",
+    "pr": 515,
+    "issue": 512
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Fuera la pestaña Parque: repite la columna izquierda y el mapa del sector",
+    "texto": "La consola se queda con Construir y Ayuda: tus autómatas están en la columna izquierda y las máquinas enterradas que ya hayas descubierto, en el mapa del sector.",
+    "pr": 514,
+    "issue": 511
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Ficha del taller: subir enseña lo que gana el autómata en la muralla, no tiempos de obra",
+    "texto": "Al subir un taller ahora ves cuánta vida y daño gana su autómata en la muralla, y si te da uno más.",
+    "pr": 513,
+    "issue": 510
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: pausa y silencio",
+    "texto": "En «La muralla avanza» puedes pausar con P (se pausa sola si cambias de ventana) y quitar el sonido con M o con el botón del altavoz.",
+    "pr": 509,
+    "issue": 507
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla a medias se ve en el mapa",
+    "texto": "Si pierdes una conquista, el muro que dejaste levantado ahora se ve en el mapa.",
+    "pr": 508,
+    "issue": 506
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: si se cierra a medias, los autómatas vuelven al recargar",
+    "texto": "Si recargas o cierras el juego a media conquista, al volver tus autómatas ya están libres y puedes conquistar enseguida, con el muro como estaba antes de entrar.",
+    "pr": 504,
+    "issue": 501
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla en escritorio: fuera el botón redondo y mandos más cortos",
+    "texto": "En las conquistas con ratón desaparece el botón redondo, los mandos son más cortos y la recarga de la habilidad se ve mejor en la tarjeta de cada autómata.",
+    "pr": 503,
+    "issue": 502
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: los mandos a la vista hasta ganar la primera partida",
+    "texto": "En tus primeras partidas en la muralla verás cómo mover, cambiar de autómata y usar su habilidad, hasta que ganes una.",
+    "pr": 500,
+    "issue": 496
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Averías a la vista: cuánto falta para que vuelvan los autómatas",
+    "texto": "Cuando tus autómatas están averiados, la celda te dice cuánto falta para que vuelvan y el botón se enciende solo.",
+    "pr": 499,
+    "issue": 497
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Tutorial y Ayuda: la primera conquista se juega",
+    "texto": "El tutorial ya te lleva a jugar tu primera conquista levantando el muro, y la Ayuda explica cómo se juega.",
+    "pr": 498,
+    "issue": 495
+  },
+  {
+    "fecha": "2026-12-27",
+    "titulo": "Ritmo: volver a medir las primeras 5 horas después de los cambios del arranque",
+    "texto": "Se ha vuelto a medir el ritmo de las primeras cinco horas, y el jugador de pruebas ya cuenta que cada módulo de vivienda cuesta más que el anterior.",
+    "pr": 493,
+    "issue": 475,
+    "interno": true
+  },
+  {
     "fecha": "2026-12-27",
     "titulo": "La muralla avanza (2): el minijuego en el juego, con controles táctiles",
     "texto": "Ahora puedes conquistar una celda jugando: levanta el muro con tus autómatas antes de que los bichos se te coman, con ratón o con el dedo.",

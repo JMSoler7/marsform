@@ -36,11 +36,29 @@
 .muralla-tramos b { display: block; height: 100%; background: #ffae42; }
 .muralla-tramos .ok b { background: #7ff0e0; }
 .muralla-mensaje { margin: 8px 0 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 12px #000a; }
-.muralla-salir {
+/* Retirarse y el silencio, por encima del velo de la pausa. */
+.muralla-esquina {
   position: absolute;
+  z-index: 2;
   top: calc(10px + var(--sa-t));
   left: calc(10px + var(--sa-l));
-  min-height: 44px;
+  display: flex;
+  gap: 8px;
+}
+.muralla-esquina .btn { min-height: 44px; }
+.muralla-esquina .muralla-sonido { min-width: 44px; justify-content: center; }
+.muralla-pausa {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: #1b0d14a0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  font-size: 48px;
+  cursor: pointer;
 }
 .muralla-combo {
   position: absolute;
@@ -67,6 +85,34 @@
   justify-content: center;
   gap: 12px;
   pointer-events: none;
+}
+/* Los mandos, pegados encima de las tarjetas. No reciben el ratón: el clic pasa al juego. */
+.muralla-ayuda {
+  flex: 1 0 100%;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 1px 6px #000c;
+}
+.muralla-ayuda p { margin: 0 0 4px; }
+.muralla-ayuda ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.muralla-ayuda kbd {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid #fff3e670;
+  border-radius: 5px;
+  background: #1b0d14d0;
+  font: inherit;
+  font-size: 12px;
+  color: #ffd9ae;
 }
 .muralla-tarjetas {
   display: flex;
@@ -97,7 +143,7 @@
 .muralla-tarjetas u {
   position: absolute;
   inset: 0;
-  background: #ffffff1f;
+  background: #ffffff52;
   transform-origin: left;
 }
 .muralla-tarjetas span,
@@ -148,6 +194,10 @@
   transform-origin: bottom;
 }
 .muralla-habilidad span { position: relative; display: block; line-height: 1.15; }
+/* El botón redondo es táctil: con ratón bastan Espacio, Q, clic derecho y la tarjeta. */
+@media (pointer: fine) {
+  .muralla-habilidad { display: none; }
+}
 
 .muralla-panel {
   position: absolute;

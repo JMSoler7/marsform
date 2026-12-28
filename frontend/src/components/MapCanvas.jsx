@@ -33,7 +33,7 @@ import { drawYacimiento } from '../render/yacimiento'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
-import { drawWallCell } from '../render/wall'
+import { drawHalfWall, drawWallCell } from '../render/wall'
 import Glyph from './Glyph'
 
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
@@ -556,7 +556,7 @@ export default function MapCanvas({
         c.y += (c.anchor.sy - scene.current.size.h / 2) * shift
       }
 
-      // Viaje a una celda concreta: lo pide el botón «Ver» del panel del parque. Se
+      // Viaje a una celda concreta: lo piden las fichas y el sector. Se
       // interpola en vez de saltar, porque un salto de cámara desorienta - el jugador pierde
       // de vista dónde estaba y no entiende dónde ha acabado.
       if (c.goX != null && !drag.current.active) {
@@ -905,6 +905,14 @@ export default function MapCanvas({
     drawRaiders(ctx, hunt.raiders, tile, swarm.detail, dpr)
 
     stopBugs()
+
+    // ── los muros a medias ──────────────────────────────────────────
+    s.parcels.forEach((parcel) => {
+      const { x, y, muralla, owner } = parcel
+      if (!muralla || owner) return
+      if (x < startX || x > endX || y < startY || y > endY || !s.isVisible(x, y)) return
+      drawHalfWall(ctx, x, y, tile, muralla, (i, j) => s.mine?.inside(i, j))
+    })
 
     // ── la muralla ──────────────────────────────────────────────────
     // Va después de todo el suelo y antes de los edificios: está *sobre* el borde entre dos

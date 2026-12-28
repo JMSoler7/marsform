@@ -11,7 +11,11 @@ export function AuthProvider({ children }) {
   // Every player payload is stamped on arrival: the HUD extrapolates upkeep and
   // production from that instant until the next sync.
   const syncPlayer = useCallback((data) => {
-    setPlayer((prev) => ({ ...prev, ...data, _syncedAt: Date.now() }))
+    const at = Date.now()
+    const stamped = { ...data }
+    // Las averías cuentan atrás desde aquí.
+    if (data?.soldiers) stamped.soldiers = data.soldiers.map((one) => ({ ...one, _syncedAt: at }))
+    setPlayer((prev) => ({ ...prev, ...stamped, _syncedAt: at }))
   }, [])
 
   const loadPlayer = useCallback(async () => {

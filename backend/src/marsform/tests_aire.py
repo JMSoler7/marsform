@@ -140,7 +140,10 @@ class SimuladorTests(SimpleTestCase):
 
     def test_llega_entre_el_dia_3_y_el_5_al_que_vuelve_cada_8_horas(self):
         # El objetivo de la issue #76, medido como el del agua líquida (ver `tests_planeta.py`).
-        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+        # Con `dias`: jugando, este mapa se toma entero en el primer día y la partida acabaría antes
+        # de que Marte llegue al umbral.
+        partidas = [
+            simulador.simular(semilla, radio=3, cada=8, dias=6) for semilla in range(1, 10)]
 
         cifras = simulador.resumir(partidas)['umbrales']['aire_denso']
 

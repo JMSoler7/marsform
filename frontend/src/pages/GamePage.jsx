@@ -33,10 +33,11 @@ import {
 } from '../game/selection'
 import Muralla from '../components/Muralla'
 import { enciendeSonido } from '../game/muralla/sonido'
+import { cierraVieja } from '../game/muralla/cierraVieja'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
-import { liveLeft } from '../game/clock'
+import { liveLeft, repairLeft } from '../game/clock'
 import { inFog, knownCells } from '../game/scouting'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
@@ -109,6 +110,8 @@ export default function GamePage() {
   const [spotlight, setSpotlight] = useState(null)
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
+  // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
+  const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
   const [world, setWorld] = useState(false)
   // El chasis recién desenterrado, esperando a que se vuelva al mapa para anunciarse. Ver más
@@ -167,6 +170,22 @@ export default function GamePage() {
     return () => clearInterval(interval)
   }, [refreshPlayer, loadMap])
 
+  // Una partida de la muralla que se quedó abierta (se recargó o se cerró el navegador) se cierra al
+  // cargar, para que vuelvan sus autómatas. Solo una vez: más tarde podría ser la que se está jugando.
+  const oldGamesChecked = useRef(false)
+  useEffect(() => {
+    if (!player || oldGamesChecked.current) return
+    oldGamesChecked.current = true
+    const open = player.conquistas ?? []
+    if (open.length === 0) return
+    const close = async () => {
+      for (const game of open) await cierraVieja(game)
+      // El mapa también: la celda puede haber ganado tramos.
+      await Promise.all([refreshPlayer(), loadMap()])
+    }
+    close().catch(() => {})
+  }, [player, refreshPlayer, loadMap])
+
   /*
    * **Y una sincronización justo cuando algo termina.**
    *
@@ -187,12 +206,15 @@ export default function GamePage() {
    */
   useEffect(() => {
     const due = []
-    ;(player?.soldiers ?? []).forEach((soldier) => due.push(...(soldier.averias ?? [])))
     parcels.forEach((parcel) => {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
     ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
     if (player?.expedicion?.segundos != null) due.push(player.expedicion.segundos)
+    ;(player?.soldiers ?? []).forEach((soldier) => {
+      const left = repairLeft(soldier)
+      if (left != null) due.push(left)
+    })
     if (due.length === 0) return undefined
     const next = Math.max(1, Math.min(...due) + 0.5)
     const timer = setTimeout(() => {
@@ -265,22 +287,24 @@ export default function GamePage() {
       .catch(() => {})
   }
 
-  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana.
+  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana. Con una
+  // conquista abierta, que lo taparía, ni se marca como visto: sale al volver al mapa.
   const [scoutToast, setScoutToast] = useState(null)
   const returned = player?.niebla?.vueltas
   useEffect(() => {
-    if (colonyReport.pending || document.hidden) return
+    if (colonyReport.pending || document.hidden || conquista) return
     const live = (returned ?? []).filter((one) => (
       !seenScouts.current.has(one.id) && !scouts.some((told) => told.id === one.id)))
     if (live.length === 0) return
     markScouts(live)
-    setScoutToast(live)
-  }, [returned, scouts, colonyReport.pending])
+    // Se suma al que esté en pantalla: el que llega al volver al mapa no pisa a los que esperaban.
+    setScoutToast((shown) => [...(shown ?? []), ...live])
+  }, [returned, scouts, colonyReport.pending, conquista])
   useEffect(() => {
-    if (!scoutToast) return undefined
+    if (!scoutToast || conquista) return undefined
     const timer = setTimeout(() => setScoutToast(null), TOAST_MS)
     return () => clearTimeout(timer)
-  }, [scoutToast])
+  }, [scoutToast, conquista])
 
   /*
    * **La ventana de vuelta.** Solo sale si hay parte de la colonia o exploradores de vuelta: las
@@ -311,15 +335,21 @@ export default function GamePage() {
     const fresh = crossedThresholds(seenPlanet.current, now)
       .filter((goal) => !goal.sale_de_la_muralla && !toldByReport.current.has(goal.key))
     seenPlanet.current = now
-    if (fresh.length > 0) setThresholdToast(fresh)
+    // Si hay otro esperando, se juntan: en una partida pueden cruzarse dos.
+    if (fresh.length > 0) {
+      setThresholdToast((shown) => [
+        ...(shown ?? []).filter((old) => !fresh.some((goal) => goal.key === old.key)), ...fresh,
+      ])
+    }
   }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
-  // Con la ventana de vuelta delante, el aviso espera: no se gasta sin verse.
+  // Con la ventana de vuelta o una conquista delante, el aviso espera: no se gasta sin verse.
+  const thresholdHidden = returnOpen || !!conquista
   useEffect(() => {
-    if (!thresholdToast || returnOpen) return undefined
+    if (!thresholdToast || thresholdHidden) return undefined
     const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
     return () => clearTimeout(timer)
-  }, [thresholdToast, returnOpen])
-  const crossed = returnOpen ? []
+  }, [thresholdToast, thresholdHidden])
+  const crossed = thresholdHidden ? []
     : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
 
   // Un edificio desenterrado (grúa, vigía), con la misma espera que el umbral: con la
@@ -399,7 +429,7 @@ export default function GamePage() {
    * misma pila y salen antes, sin declarar prioridades (ver `useEscape`).
    *
    * El orden de aquí es «primero los modos, luego lo que se ve», y cada escalón es una pulsación:
-   * un modo activo —apuntando una batería, con una ficha en la mano, con celdas marcadas— es lo
+   * un modo activo —apuntando una batería, con una ficha en la mano— es lo
    * último que el jugador ha pedido, así que es lo primero que Escape deshace. Cuando no queda
    * ninguno, la tecla hace las dos cosas de golpe: suelta la celda y cierra la consola. Es un solo
    * gesto —«déjame ver el mapa»— y partirlo en dos pulsaciones sería contarlo como dos.
@@ -510,8 +540,8 @@ export default function GamePage() {
   // queda fuera de la pantalla.
   useEffect(() => {
     if (oneSlot || !step) return
-    if (step.target === '.dock' || step.key.startsWith('build:')) setDockOpen(true)
-  }, [oneSlot, step?.key, step?.target, dockOpen])
+    if (step.key.startsWith('build:')) setDockOpen(true)
+  }, [oneSlot, step?.key, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -738,6 +768,17 @@ export default function GamePage() {
     loadMap().catch(() => {})
   }
 
+  /** «Construir aquí» al ganar: la celda queda elegida y el catálogo, abierto. */
+  const buildOnConquest = () => {
+    const cell = conquista
+    closeConquest()
+    point()
+    setArmed(null)
+    setSelected(cell)
+    setSection(SECTIONS.BUILD)
+    setDockOpen(true)
+  }
+
   /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
   const handleScout = (cell) => workAction(
     () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
@@ -848,6 +889,8 @@ export default function GamePage() {
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
     } else {
+      // El foco se suelta de la entrada pulsada, para que Intro sea de la ficha (`useIntro`).
+      document.activeElement?.blur?.()
       // La ficha de la celda se abre sola; con la consola abierta taparía la celda recién centrada.
       setDockOpen(false)
     }
@@ -955,7 +998,7 @@ export default function GamePage() {
         {findToast && !findHidden && <FindNotice finds={findToast} />}
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {peopleToast && !findHidden && <CrewNotice {...peopleToast} />}
-        {scoutToast && (
+        {scoutToast && !conquista && (
           <div className="aviso-explorador riveted" role="status">
             {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
               ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
@@ -967,7 +1010,7 @@ export default function GamePage() {
       <WallNotice
         planet={player?.planeta}
         seed={player?.map_seed}
-        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista}
       />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
@@ -1010,11 +1053,14 @@ export default function GamePage() {
 
       {conquista && player && (
         <Muralla
+          key={intento}
           celda={conquista}
           player={player}
           onPlayer={syncPlayer}
           onParcel={applyParcel}
           onClose={closeConquest}
+          onBuild={buildOnConquest}
+          onRetry={() => setIntento((n) => n + 1)}
         />
       )}
 
@@ -1096,15 +1142,12 @@ export default function GamePage() {
           player={player}
           config={config}
           blueprints={blueprints}
-          soldierTypes={soldierTypes}
           busy={busy}
           buildTarget={buildTarget}
           armed={armed}
-          onShowSoldier={handleShowSoldier}
           onShowSources={handleShowSources}
           onBuild={handleBuild}
           onArm={setArmed}
-          colony={parcels}
           onLogout={logout}
           onReset={handleReset}
           onNews={news.reread}

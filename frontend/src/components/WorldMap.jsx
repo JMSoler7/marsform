@@ -64,53 +64,64 @@ export default function WorldMap({
     load()
   }, [open, load])
 
-  // El dibujo. Un lienzo de un píxel por celda escalado por CSS sería más simple y se vería peor:
-  // con `imageSmoothingEnabled` en falso y celdas de cuatro píxeles, el sector se lee como un plano.
+  // El dibujo, a los píxeles que de verdad ocupa el lienzo: se ve a `min(640px, 70vh)` y uno
+  // dibujado más pequeño y estirado sale borroso. Se repinta si cambia ese lado (la ventana).
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !data) return
+    if (!canvas || !data) return undefined
     const radius = Number(data.radius ?? 50)
     const side = radius * 2 + 1
-    const cell = 5
-    const size = side * cell
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.round(size * dpr)
-    canvas.height = Math.round(size * dpr)
-    const ctx = canvas.getContext('2d')
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.imageSmoothingEnabled = false
 
-    const at = (x, y) => [(x + radius) * cell, (y + radius) * cell]
+    const draw = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const size = Math.round(canvas.clientWidth * dpr)
+      if (!size) return
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
 
-    // El fondo: lo que hay fuera del sector, y dentro el regolito.
-    ctx.fillStyle = BEYOND
-    ctx.fillRect(0, 0, size, size)
-    ctx.fillStyle = GROUND
-    ctx.fillRect(0, 0, size, size)
+      // El borde izquierdo (o de arriba) de la columna `i`, en píxeles enteros: sin costuras.
+      const edge = (i) => Math.round((i * size) / side)
+      const paint = (x, y, margin = 0) => {
+        const left = edge(x + radius)
+        const top = edge(y + radius)
+        ctx.fillRect(
+          left - margin, top - margin,
+          edge(x + radius + 1) - left + margin * 2, edge(y + radius + 1) - top + margin * 2,
+        )
+      }
 
-    // Lo tuyo.
-    ctx.fillStyle = YOURS
-    ;(data.cells ?? []).forEach(([x, y]) => {
-      const [px, py] = at(x, y)
-      ctx.fillRect(px, py, cell, cell)
-    })
+      // El fondo: lo que hay fuera del sector, y dentro el regolito.
+      ctx.fillStyle = BEYOND
+      ctx.fillRect(0, 0, size, size)
+      ctx.fillStyle = GROUND
+      ctx.fillRect(0, 0, size, size)
 
-    // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
-    ctx.strokeStyle = 'rgba(20,14,11,.35)'
-    ctx.lineWidth = 1
-    for (let ring = 10; ring <= radius; ring += 10) {
-      const [px, py] = at(-ring, -ring)
-      ctx.strokeRect(px + 0.5, py + 0.5, (ring * 2 + 1) * cell, (ring * 2 + 1) * cell)
+      // Lo tuyo.
+      ctx.fillStyle = YOURS
+      ;(data.cells ?? []).forEach(([x, y]) => paint(x, y))
+
+      // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
+      const line = Math.max(1, Math.round(dpr))
+      ctx.strokeStyle = 'rgba(20,14,11,.35)'
+      ctx.lineWidth = line
+      for (let ring = 10; ring <= radius; ring += 10) {
+        const from = edge(radius - ring)
+        const width = edge(radius + ring + 1) - from
+        ctx.strokeRect(from + line / 2, from + line / 2, width, width)
+      }
+      ctx.fillStyle = '#FFE7A8'
+      paint(config?.origin?.x ?? 0, config?.origin?.y ?? 0, line)
     }
-    const [ox, oy] = at(config?.origin?.x ?? 0, config?.origin?.y ?? 0)
-    ctx.fillStyle = '#FFE7A8'
-    ctx.fillRect(ox - 1, oy - 1, cell + 2, cell + 2)
-  }, [data, config])
+
+    const observer = new ResizeObserver(draw)
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [open, data, config])
 
   if (!open) return null
 
   const owned = Number(data?.owned ?? 0)
-  const total = Number(data?.total ?? 0)
 
   const radius = Number(data?.radius ?? 50)
   const side = radius * 2 + 1
@@ -157,7 +168,7 @@ export default function WorldMap({
       >
         <header className="world-head">
           <p className="note world-sub">
-            <strong>{owned}</strong>/{total.toLocaleString('es')}
+            <strong>{owned}</strong>
           </p>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">
             <Glyph name="close" size={12} />

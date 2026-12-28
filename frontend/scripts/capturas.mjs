@@ -44,6 +44,11 @@ const PAGINAS = [
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
+  // Una celda libre vecina, con cofre y algo enterrado, y otra que no toca la colonia.
+  { nombre: 'celda-libre', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&cofre', lista: marcada },
+  // La misma, dura y con gigante.
+  { nombre: 'celda-gigante', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&cofre&gigante', lista: marcada },
+  { nombre: 'celda-fuera', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&fuera', lista: marcada },
   // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta. En el móvil sale plegada
   // (desplegada: `principal`).
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
@@ -72,8 +77,9 @@ const PAGINAS = [
   { nombre: 'version-nueva', url: 'mapcheck.html?still&ahora&version&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
-  // El Parque: las máquinas enterradas y los talleres.
-  { nombre: 'parque', url: 'mapcheck.html?still&tab=parque&sel=no', lista: marcada },
+  // Ayuda → Novedades: las cinco últimas, y el historial entero tras «Anteriores».
+  { nombre: 'novedades', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1' },
+  { nombre: 'novedades-anteriores', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1', pulsa: 'text=Anteriores' },
   // El índice de la Ayuda.
   { nombre: 'ayuda', url: 'mapcheck.html?still&tab=ayuda', lista: marcada },
   // Los botones de depuración, apagados de serie: aquí se encienden desde su interruptor de la
@@ -98,7 +104,10 @@ const PAGINAS = [
   // La brigada: un autómata jugando y otro averiado, y la ficha de una celda dura.
   { nombre: 'brigada', url: 'mapcheck.html?still&jugando&ahora&dock=closed&sel=no&situacion', lista: marcada },
   { nombre: 'brigada-averiados', url: 'mapcheck.html?still&averiados&ahora&dock=closed&sel=no&situacion', lista: marcada },
-  { nombre: 'celda-dura', url: 'mapcheck.html?still&boveda&dock=closed&sel=2,3', lista: marcada },
+  { nombre: 'celda-dura', url: 'mapcheck.html?still&boveda&gigante&dock=closed&sel=2,3', lista: marcada },
+  // La ficha del taller y la de la cochera, con la tabla abierta.
+  { nombre: 'taller-series', url: 'mapcheck.html?still&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
+  { nombre: 'cochera-niveles', url: 'mapcheck.html?still&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
   // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
   { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
   { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe' },

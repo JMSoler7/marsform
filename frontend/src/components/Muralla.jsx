@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
-import { enciendeSonido } from '../game/muralla/sonido'
+import { useIntro } from '../hooks/useIntro'
+import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
+import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
+import { automatasLibres } from '../game/muralla/libres'
 import { formatAmount } from '../game/resources'
+import Glyph from './Glyph'
 import './Muralla.css'
 
 // Lo que tarda en salir el resumen, para ver cómo se cierra (o cómo caen).
@@ -11,13 +15,19 @@ const ESPERA_FIN = { ganada: 4.2, perdida: 2.2 }
 // Cuánto hay que arrastrar el dedo, o dejarlo quieto, para que el autómata lo siga.
 const ARRASTRE_PX = 10
 const ARRASTRE_MS = 250
+// Cada cuánto se apunta cómo va la partida, por si se recarga.
+const GUARDAR_MS = 2000
+// Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más.
+const CLAVE_GANADA = 'marsform.muralla_ganada'
 
 /**
  * «La muralla avanza» a pantalla completa (`docs/diseno.md` §18): pide la partida al servidor, la
  * juega en el navegador y le manda el resultado. three y las reglas van en su propio trozo del
  * build, que solo se baja al entrar aquí.
  */
-export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) {
+export default function Muralla({
+  celda, player, onClose, onBuild, onRetry, onPlayer, onParcel,
+}) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
   const [hud, setHud] = useState(null)
@@ -26,10 +36,25 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   // Lo que ha contestado el servidor al terminar: `null` mientras no conteste.
   const [envio, setEnvio] = useState(null)
   const [seguro, setSeguro] = useState(false)
+  const [pausa, setPausa] = useState(false)
+  // La misma pausa para el bucle, que no puede esperar a que React repinte.
+  const enPausa = useRef(false)
+  const [mudo, setMudo] = useState(silenciado)
+  // Los mandos a la vista: solo con ratón y teclado, y hasta la primera victoria.
+  const [ayuda] = useState(
+    () => !window.matchMedia('(pointer: coarse)').matches && !localStorage.getItem(CLAVE_GANADA))
   const lienzo = useRef(null)
   const escena = useRef(null)
   const dedo = useRef(null)
   const pedida = useRef(false)
+  // El servidor ya tiene el final: no queda nada que guardar.
+  const terminada = useRef(false)
+  // El botón principal del resumen: el que pulsa Intro.
+  const principal = useRef(null)
+  useIntro(principal)
+
+  // El foco puede haberse quedado en un botón de debajo («Conquistar»): Intro lo volvería a pulsar.
+  useEffect(() => { document.activeElement?.blur?.() }, [])
 
   // Pedir la partida, una sola vez: cada petición ocupa autómatas.
   useEffect(() => {
@@ -59,9 +84,12 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       const res = await api.post('/marsform/conquista/terminar/', {
         partida: partida.id, ...partida.J.resultado(),
       })
+      terminada.current = true
+      olvidaAMedias(partida.id)
       onPlayer(res.data.player)
       onParcel(res.data.parcel)
-      setEnvio({ botin: res.data.botin })
+      // Un taller desenterrado ya trae su edificio: ahí no queda nada que construir.
+      setEnvio({ botin: res.data.botin, solar: res.data.ganada && !res.data.parcel.blueprint })
     } catch (e) {
       setEnvio({
         error: e.response?.data?.error || 'No se ha podido guardar la partida',
@@ -83,6 +111,9 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
     let reloj = null
     let mandado = false
     let relojFin = null
+    const guarda = () => {
+      if (!terminada.current) guardaAMedias(partida.id, J.resultado())
+    }
 
     const avanza = (dt, real, pintando = true) => {
       J.S.lenta = Math.max(0, J.S.lenta - dt)
@@ -99,6 +130,8 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       J.sucesos.length = 0
       if (J.S.end && !mandado) {
         mandado = true
+        guarda()
+        if (J.S.ganada) localStorage.setItem(CLAVE_GANADA, '1')
         envia()
         // Por reloj y no por fotogramas: en un móvil lento el resumen tardaría una eternidad.
         relojFin = setTimeout(
@@ -109,6 +142,7 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       raf = requestAnimationFrame(fotograma)
       const real = Math.max(0, (ahora - antes) / 1000)
       antes = ahora
+      if (enPausa.current) return
       avanza(Math.min(real, 0.05), real)
       if (ahora - ultimoHud > 80) {
         ultimoHud = ahora
@@ -120,6 +154,12 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
     setMensaje('¡Levantad el muro!')
     reloj = setTimeout(() => setMensaje(''), 2500)
     raf = requestAnimationFrame(fotograma)
+    // Cambiar el tamaño borra el lienzo: en pausa hay que volver a pintarlo, sin mover nada. Los
+    // diez segundos de reloj son para que no se quede temblando.
+    const repintaQuieto = () => { if (enPausa.current) dibujo.pinta(0, 10) }
+    window.addEventListener('resize', repintaQuieto)
+    const cadaTanto = setInterval(guarda, GUARDAR_MS)
+    window.addEventListener('pagehide', guarda)
 
     // Las pruebas paran el reloj y avanzan la partida a mano. Ver `scripts/muralla.mjs`.
     if (localStorage.getItem('marsform_prueba')) {
@@ -136,6 +176,9 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       cancelAnimationFrame(raf)
       clearTimeout(reloj)
       clearTimeout(relojFin)
+      window.removeEventListener('resize', repintaQuieto)
+      clearInterval(cadaTanto)
+      window.removeEventListener('pagehide', guarda)
       delete window.__muralla
       escena.current = null
       dibujo.cierra()
@@ -145,6 +188,23 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   const J = partida?.J
   const acabada = !!J?.S.end
 
+  const pausar = () => {
+    if (!J || J.S.end) return
+    // Lo que se estuviera arrastrando se suelta.
+    dedo.current = null
+    J.mando.sujeta = false
+    enPausa.current = true
+    setPausa(true)
+  }
+  const seguir = () => {
+    enPausa.current = false
+    setPausa(false)
+  }
+  const alternaSilencio = () => {
+    silencia(!mudo)
+    setMudo(!mudo)
+  }
+
   const retirarse = () => {
     if (!J || acabada) return
     if (!seguro) {
@@ -153,21 +213,39 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
     }
     J.rendirse()
     setSeguro(false)
+    // Se puede pulsar en pausa: el final tiene que correr.
+    seguir()
   }
   useEffect(() => {
     if (!seguro) return undefined
     const reloj = setTimeout(() => setSeguro(false), 3000)
     return () => clearTimeout(reloj)
   }, [seguro])
-  useEscape(() => {
-    if (error || fin) onClose()
-    else retirarse()
-  })
+  // En partida, Esc pausa (abajo, con la P): rendirse queda solo en su botón.
+  useEscape(() => { if (error || fin) onClose() })
 
   useEffect(() => {
     if (!J) return undefined
     const onKey = (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const letra = e.key.toLowerCase()
+      // El mapa de debajo también escucha la «p» (`MapCanvas`): aquí se queda.
+      if (letra === 'p') e.stopPropagation()
+      if (e.repeat) return
+      if (letra === 'p' || letra === 'escape') {
+        if (enPausa.current) seguir()
+        else pausar()
+        return
+      }
+      if (letra === 'm') {
+        silencia(!silenciado())
+        setMudo(silenciado())
+        return
+      }
+      if (enPausa.current) {
+        if (e.code === 'Space') e.preventDefault()
+        return
+      }
       const n = '123456789'.indexOf(e.key)
       if (e.key.length === 1 && n >= 0) J.elige(n)
       if (e.code === 'KeyQ' || e.code === 'Space') {
@@ -179,12 +257,20 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       dedo.current = null
       J.mando.sujeta = false
     }
-    window.addEventListener('keydown', onKey)
+    const oculta = () => { if (document.hidden) pausar() }
+    // Puede que se haya cambiado de ventana mientras bajaba la partida.
+    if (document.hidden || !document.hasFocus()) pausar()
+    // En captura, para llegar antes que el mapa.
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', pausar)
+    document.addEventListener('visibilitychange', oculta)
     window.addEventListener('pointerup', suelta)
     window.addEventListener('pointercancel', suelta)
     window.addEventListener('blur', suelta)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', pausar)
+      document.removeEventListener('visibilitychange', oculta)
       window.removeEventListener('pointerup', suelta)
       window.removeEventListener('pointercancel', suelta)
       window.removeEventListener('blur', suelta)
@@ -241,6 +327,8 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   }
 
   const elegido = hud?.bots[hud.sel]
+  // Otra partida en la misma celda: perdida, ya guardada y con quien entrar.
+  const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
 
   return (
     <div className="muralla" role="dialog" aria-label="La muralla avanza">
@@ -267,19 +355,48 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
                 <i key={i} className={t.lock ? 'ok' : ''}><b style={{ width: `${t.h * 100}%` }} /></i>
               ))}
             </div>
-            <p className="muralla-mensaje" role="status">{mensaje}</p>
+            <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
-          {!acabada && (
-            <button type="button" className="btn muralla-salir" onClick={retirarse}>
-              {seguro ? '¿Seguro?' : 'Retirarse'}
+          {/* Tapa el juego y los mandos: el clic que sigue no llega a ninguno. */}
+          {pausa && !acabada && (
+            <button
+              type="button" className="muralla-pausa" onClick={seguir}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              Pausa
             </button>
           )}
+
+          <div className="muralla-esquina">
+            {!acabada && (
+              <button type="button" className="btn" onClick={retirarse}>
+                {seguro ? '¿Seguro?' : 'Retirarse'}
+              </button>
+            )}
+            <button
+              type="button" className="btn muralla-sonido" onClick={alternaSilencio}
+              aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
+            >
+              <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
+            </button>
+          </div>
 
           {hud.combo > 2 && <p className="muralla-combo">×{hud.combo}<small>de golpe</small></p>}
 
           <div className="muralla-mandos">
             <div className="muralla-tarjetas">
+              {ayuda && !acabada && (
+                <div className="muralla-ayuda">
+                  <p>Quietos, construyen</p>
+                  <ul aria-label="Mandos">
+                    <li>Mover <kbd>Mantén clic</kbd></li>
+                    <li>Habilidad <kbd>Ratón</kbd> + <kbd>Espacio</kbd></li>
+                    {hud.bots.length > 1 && <li>Cambiar <kbd>Clic</kbd> <kbd>1–9</kbd></li>}
+                    <li>Pausa <kbd>Esc</kbd></li>
+                  </ul>
+                </div>
+              )}
               {hud.bots.map((b, i) => (
                 <button
                   key={b.id} type="button"
@@ -328,28 +445,32 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
           {envio?.reintentar && (
             <button type="button" className="btn" onClick={envia}>Reintentar</button>
           )}
-          <button type="button" className="btn btn-go" disabled={!envio} onClick={onClose}>
+          {envio?.solar && (
+            <button
+              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onBuild}
+            >
+              Construir aquí
+            </button>
+          )}
+          {otraVez && (
+            <button
+              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onRetry}
+            >
+              Otra vez
+            </button>
+          )}
+          <button
+            ref={envio?.solar || otraVez ? undefined : principal}
+            type="button" className={envio?.solar || otraVez ? 'btn' : 'btn btn-go'}
+            title={envio?.solar || otraVez ? undefined : 'Intro'}
+            disabled={!envio} onClick={onClose}
+          >
             {envio ? 'Volver al mapa' : 'Guardando…'}
           </button>
         </div>
       )}
     </div>
   )
-}
-
-/**
- * Cerrar como perdida una partida que se quedó abierta (se recargó la página), para que sus
- * autómatas vuelvan. La celda conserva los tramos que tenía al empezarla.
- */
-async function cierraVieja({ partida, x, y }) {
-  try {
-    const informe = await api.get('/marsform/parcels/briefing/', { params: { x, y } })
-    await api.post('/marsform/conquista/terminar/', {
-      partida, ganada: false, alturas: informe.data.partida.alturas, duracion: 0, caidos: [],
-    })
-  } catch {
-    // Si ya no está abierta, el servidor lo dirá al empezar la nueva.
-  }
 }
 
 /** Lo que enseñan los mandos, copiado de la partida unas cuantas veces por segundo. */

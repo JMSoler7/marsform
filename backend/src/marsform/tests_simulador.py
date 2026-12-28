@@ -250,6 +250,23 @@ class PrimeraEscarchaTests(SimpleTestCase):
         self.assertLessEqual(median(llegadas), 6 * 3600)
 
 
+class ViviendaMasCaraTests(SimpleTestCase):
+
+    def test_lo_mas_caro_cuenta_el_precio_del_siguiente_modulo(self):
+        partida = simulador.Partida(semilla=1, radio=4)
+        celdas = [(x, y) for x in range(-2, 3) for y in range(-2, 3)
+                  if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)]
+        for celda in celdas[:8]:
+            modulo = partida._anexionar(*celda)
+            modulo.blueprint, modulo.level = partida.planos['vivienda'], 1
+        partida._cambio()
+
+        siguiente = simulador.poblacion.precio_de_modulo(
+            partida.planos['vivienda'].cost_at(0), 8)['money']
+
+        self.assertEqual(partida._precio_mas_caro(), siguiente)
+
+
 class MonedasTests(SimpleTestCase):
 
     def cartera(self, horas):
@@ -544,9 +561,10 @@ class RitmoTests(SimpleTestCase):
         self.assertEqual(una.decisiones, otra.decisiones)
 
     def test_las_esperas_van_seguidas_y_dentro_de_la_partida(self):
-        (partida,) = ritmo.jugar([1], radio=3)
-        for lectura, esperas in partida.esperas.items():
-            self.assertTrue(esperas, lectura)
+        # Un mapa que dé para horas: en los pequeños se juega de seguido y no se espera nunca.
+        (partida,) = ritmo.jugar([1], radio=8)
+        self.assertTrue(partida.esperas['util'])
+        for esperas in partida.esperas.values():
             fin = 0
             for espera in esperas:
                 self.assertGreater(espera.duracion, 0)
@@ -584,10 +602,11 @@ class RitmoTests(SimpleTestCase):
         margen = ritmo.LARGA_PRIMERA_HORA + ritmo.PASO
         (partida,) = ritmo.jugar([1], radio=20, horas=1 + margen / 3600)
         self.assertGreaterEqual(partida._segundos(), 3600 + margen)
+        # Jugando no se espera (§9, §18): puede no haber ninguna, pero la hora tiene que jugarse.
+        self.assertGreater(partida.resultado.segundos_jugando, 0)
         primera_hora = [e for e in partida.esperas['util'] if e.inicio < 3600]
-        self.assertTrue(primera_hora)
         self.assertLessEqual(
-            max(e.duracion for e in primera_hora), ritmo.LARGA_PRIMERA_HORA,
+            max((e.duracion for e in primera_hora), default=0), ritmo.LARGA_PRIMERA_HORA,
             '\n' + ritmo.detalle(partida, 'util', horas=1))
 
     def test_en_las_primeras_5_horas_no_se_espera_mas_de_diez_minutos(self):

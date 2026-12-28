@@ -14,19 +14,20 @@
  *
  * ### Objetivos y pasos
  *
- * Un objetivo —«conquista una celda»— son varios pasos: pulsa la celda y juega la partida. Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**, y
+ * Un objetivo —«conquista una celda»— son dos pasos: pulsa la celda y pulsa «Conquistar», que abre
+ * la partida. Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**, y
  * el foco no se suelta hasta que el tour acaba: mientras dura no se puede hacer la cosa equivocada,
  * así que no hay que explicar cuál es la correcta.
  *
- * Los pasos del primer objetivo explican; los siguientes son la misma secuencia en tres palabras,
- * porque repetir la explicación de algo que acabas de hacer es ruido.
+ * Los pasos del primer objetivo explican; los de los demás son la misma secuencia dicha en
+ * tres palabras, porque repetir la explicación de algo que acabas de hacer es ruido.
  *
  * ### No guarda estado
  *
  * El paso se **deduce de la partida**, como todo en este juego: cuántas celdas tienes, qué has
- * construido y qué autómatas tienes libres. No hay un contador que pueda quedarse a
+ * construido y si quedan autómatas libres. No hay un contador que pueda quedarse a
  * medias, así que cerrar el juego y volver mañana deja el tour donde estaba porque *la partida* está
- * donde estaba. En `localStorage` solo van los dos avisos que se leen. Si se enseña o no lo dice la
+ * donde estaba. En `localStorage` solo van los avisos que se leen. Si se enseña o no lo dice la
  * cuenta, en el servidor (`player.tutorial`): se pregunta una vez.
  *
  * ### Las tres lecciones de las versiones anteriores
@@ -38,7 +39,7 @@
  */
 
 import { liveMoney } from './economy'
-import { libres } from './plazas'
+import { muroLevantado } from './muralla/muro'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -69,7 +70,7 @@ export const TUTORIAL_FINISHED = FINISHED
  * los componentes se llevó esos dos y puso otro: la **fábrica de piezas**, que es lo que el taller
  * necesita para crecer desde que el módulo de aterrizaje no las regala. Y ése es el tour entero,
  * porque es la partida entera en pequeño: conquistar da sitio, la placa da luz, el banco da
- * monedas, la fábrica deja crecer al taller, y el taller hace más fuerte al autómata.
+ * monedas, la fábrica deja crecer al taller, y el taller da máquinas más fuertes.
  *
  * Lo que viene después ya no es una lista, es una elección —otro banco, otra fábrica, más serie— y
  * eso no se enseña con un foco.
@@ -89,7 +90,7 @@ export const CHAIN = [
  */
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
-  ['La partida', 'Arrastra los autómatas y cierra el muro.'],
+  ['Máquinas', 'Arrástralas al muro: quietas, construyen.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
@@ -174,34 +175,38 @@ export function tutorialStep(state) {
   const step = CHAIN.indexOf(link)
   const empty = mine.find((parcel) => parcel.level < 1 && !parcel.building)
   if (empty) return { ...buildStep(link, state, empty, step), goal: step * 2 + 1 }
-  return { ...takeStep(state, step, link), goal: step * 2 }
+  return { ...takeStep(state, step), goal: step * 2 }
 }
 
 /**
- * Los pasos de una conquista: pulsa la celda y juégala.
+ * Los pasos de una conquista, que se juega (`docs/diseno.md` §18): pulsar la celda y «Conquistar»
+ * («Seguir», si quedó a medias).
  *
- * Se deducen de la partida: si se pierde, la celda sigue libre y los mismos pasos vuelven. Sin
- * ningún autómata libre (averiados) no se señala un botón apagado: la tarjeta espera, sin foco.
+ * Sin autómatas libres —caídos en una partida perdida o abandonada— el botón está apagado: la
+ * tarjeta sale sin foco hasta que vuelvan.
  */
-function takeStep(state, step, link) {
+function takeStep(state, step) {
   const { player, selected, parcel, briefing } = state
   const first = step === 0
 
-  if (libres(player) === 0 && (player?.conquistas ?? []).length === 0) {
+  // Una partida a medias deja el botón encendido: al entrar se cierra y sus autómatas vuelven.
+  const free = (player?.soldiers ?? []).some((one) => Number(one.slots ?? 0) > Number(one.out ?? 0))
+  if (!free && (player?.conquistas ?? []).length === 0) {
     return {
-      key: 'repair', target: null,
-      title: 'Averiados', text: 'Vuelven en unos minutos.',
+      key: 'rest',
+      target: null,
+      title: 'Sin autómatas libres',
+      text: 'Espera a que vuelvan.',
     }
   }
-  // Con una celda libre de la frontera seleccionada, toca jugarla.
+
   if (selected && !parcel?.owner && briefing?.adjacent !== false) {
     return {
-      key: 'open',
+      key: 'conquer',
       target: '[data-coach="conquer"]',
-      title: 'Conquístala',
-      text: first
-        ? 'Pulsa «Conquistar» y levanta el muro.'
-        : `Sitio para ${link.article} ${link.name}.`,
+      title: first ? 'Levanta el muro' : 'A por ella',
+      // A medias, el botón de la ficha dice «Seguir».
+      text: muroLevantado(parcel) > 0 ? 'Pulsa «Seguir».' : 'Pulsa «Conquistar».',
     }
   }
   return {

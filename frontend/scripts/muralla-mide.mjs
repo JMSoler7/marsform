@@ -1,66 +1,84 @@
 /**
- * Cuántas partidas gana la IA sin pintar nada, por anillo y por parque de autómatas.
+ * Cuántas partidas gana la IA sin pintar nada, y cuánto tarda, en las celdas de las primeras horas:
+ * anillos 1 a 6, celda normal, guardada y con nido, con los parques del arranque. Imprime la tabla en
+ * Markdown que está en `docs/ritmo.md`.
+ *
+ * La IA de `muralla-ia.mjs` no es una persona: no esquiva el golpe del gigante ni deja la
+ * obra para defender. Las cifras sirven para comparar celdas entre sí, no para saber cuánto gana un
+ * jugador.
+ *
+ * La dificultad y las estadísticas las calcula `motor/muralla`, así que necesita el Python del
+ * backend. Con `--sin-compensar` mide como si toda brigada fuera la de referencia.
  *
  *   npm --prefix frontend run muralla:mide
  */
-import { readFile } from 'node:fs/promises'
-import { createServer } from 'vite'
-import { juegaPaso } from './muralla-ia.mjs'
-
-const vite = await createServer({
-  root: new URL('..', import.meta.url).pathname,
-  logLevel: 'error',
-  server: { middlewareMode: true, hmr: false },
-  appType: 'custom',
-})
-const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.js')
-const catalogo = JSON.parse(await readFile(
-  new URL('../../backend/src/marsform/catalogo/muralla.json', import.meta.url), 'utf8'))
-
-const curva = (c, anillo) => Math.min(c.max, c.base + c.por_anillo * (anillo - 1))
-function dificultad(anillo) {
-  const d = catalogo.dificultad
-  return {
-    ritmo: curva(d.ritmo, anillo),
-    tope: Math.floor(curva(d.tope, anillo)),
-    vida_bichos: curva(d.vida_bichos, anillo),
-    velocidad_bichos: curva(d.velocidad_bichos, anillo),
-    gigantes: anillo >= d.gigantes.desde_anillo
-      ? Math.min(d.gigantes.max, 1 + Math.floor((anillo - d.gigantes.desde_anillo) / d.gigantes.cada_anillos))
-      : 0,
-    duracion_maxima: catalogo.duracion.maxima,
-  }
-}
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const PARQUES = {
-  '2 trípodes (partida nueva)': ['raso', 'raso'],
-  'los cuatro del prototipo': ['raso', 'cryo', 'rodillo', 'remachadora'],
+  '1 Trípode': ['raso'],
+  '2 Trípodes': ['raso', 'raso'],
+  '3 Trípodes': ['raso', 'raso', 'raso'],
+  '3 Trípodes y 1 Nevera': ['raso', 'raso', 'raso', 'cryo'],
 }
+const NIVELES = [1, 3, 6]
+const CELDAS = { normal: {}, guardada: { guardia: true }, 'con nido': { nido: true } }
+const ANILLOS = [1, 2, 3, 4, 5, 6]
 const PARTIDAS = 40
 
-for (const [nombre, chasis] of Object.entries(PARQUES)) {
-  for (const anillo of [1, 2, 3, 6]) {
-    let ganadas = 0
-    let segundos = 0
-    for (let semilla = 1; semilla <= PARTIDAS; semilla++) {
-      const J = crearPartida({
-        semilla: semilla * 7919,
-        dificultad: dificultad(anillo),
-        alturas: catalogo.alturas_iniciales,
-        automatas: chasis.map((key, i) => ({ id: i, chasis: key, nombre: key, ...catalogo.automatas.find((a) => a.key === key) })),
+const casillas = Object.values(PARQUES).flatMap((parque) => NIVELES.flatMap(
+  (nivel) => Object.values(CELDAS).flatMap(
+    (celda) => ANILLOS.map((anillo) => ({ parque, nivel, celda, anillo })))))
+
+const MOTOR = `
+import json, sys
+from decimal import Decimal
+from marsform.motor import muralla
+
+def lee(nombre):
+    with open('backend/src/marsform/catalogo/' + nombre, encoding='utf-8') as fichero:
+        return json.load(fichero)
+
+reglas = lee('muralla.json')
+crece = {one['key']: Decimal(one['power_growth']) for one in lee('chasis.json')}
+alturas = muralla.alturas_de([], reglas=reglas)
+casos = []
+for casilla in json.load(sys.stdin):
+    automatas = [
+        {'id': i, 'chasis': key, 'nombre': key,
+         **muralla.estadisticas(key, casilla['nivel'], crece[key], reglas=reglas)}
+        for i, key in enumerate(casilla['parque'])]
+    celda = {'nido': False, 'guardia': False, **casilla['celda']}
+    dificultad = muralla.dificultad(
+        casilla['anillo'], **celda, alturas=alturas,
+        cuadrilla=None if '--sin-compensar' in sys.argv else automatas, reglas=reglas)
+    casos.append({'dificultad': dificultad, 'alturas': alturas, 'automatas': automatas,
+                  'partidas': ${PARTIDAS}})
+json.dump(casos, sys.stdout)
+`
+
+const REPO = fileURLToPath(new URL('../..', import.meta.url))
+const casos = execFileSync('python', ['-c', MOTOR, ...process.argv.slice(2)],
+  { cwd: REPO, input: JSON.stringify(casillas), maxBuffer: 1e8 })
+const medidas = JSON.parse(execFileSync(
+  'node', [fileURLToPath(new URL('muralla-juega.mjs', import.meta.url))],
+  { input: casos, maxBuffer: 1e8 }))
+
+console.log(`Victorias y duración media de las ganadas, ${PARTIDAS} partidas por casilla. `
+  + 'En negrita: menos del 50 % o más de 3 minutos.\n')
+console.log(`| parque | nivel | celda | ${ANILLOS.map((a) => `anillo ${a}`).join(' | ')} |`)
+console.log(`| --- | --- | --- | ${ANILLOS.map(() => '---').join(' | ')} |`)
+let i = 0
+for (const nombre of Object.keys(PARQUES)) {
+  for (const nivel of NIVELES) {
+    for (const tipo of Object.keys(CELDAS)) {
+      const fila = ANILLOS.map(() => {
+        const { victorias, media } = medidas[i++]
+        const porciento = Math.round((100 * victorias) / PARTIDAS)
+        const texto = `${porciento} %${media === null ? '' : ` · ${media} s`}`
+        return porciento < 50 || media > 180 ? `**${texto}**` : texto
       })
-      while (!J.S.end) {
-        juegaPaso(J)
-        J.paso(1 / 30)
-        J.sucesos.length = 0
-      }
-      if (J.S.ganada) {
-        ganadas++
-        segundos += J.S.t
-      }
+      console.log(`| ${nombre} | ${nivel} | ${tipo} | ${fila.join(' | ')} |`)
     }
-    console.log(`${nombre} · anillo ${anillo}: ${ganadas}/${PARTIDAS} ganadas`
-      + (ganadas ? `, ${Math.round(segundos / ganadas)} s de media` : ''))
   }
 }
-await vite.close()

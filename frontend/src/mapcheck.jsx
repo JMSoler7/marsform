@@ -5,7 +5,7 @@
  * monta MapCanvas con props a mano y el servidor de Vite lo sirve sin tocar configuración.
  * Borrar cuando el mapa esté cerrado - no forma parte de `vite build`.
  *
- *   ?tab=…    la sección de la consola, en castellano: construir | parque | ayuda
+ *   ?tab=…    la sección de la consola, en castellano: construir | ayuda
  *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
  *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
@@ -24,6 +24,8 @@
  *   ?marte=sube    Marte en sus valores de partida, con solo la temperatura subiendo
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
+ *   ?muralla  dos celdas libres con el muro a medias, (0,-1) casi cerrado y (-3,1) apenas
+ *             empezado, junto a (1,-1), intacta
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  «Ahora» desplegada en el móvil, que sin esto sale plegada (con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
@@ -35,7 +37,6 @@
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
- *   ?boveda   la celda elegida es dura: nido, gigante y un chasis enterrado
  *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás)
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
@@ -45,7 +46,7 @@
  * queda en pantalla.
  */
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import api from './api/client'
 import MapCanvas from './components/MapCanvas'
@@ -55,7 +56,8 @@ import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
 import DebugClock from './components/DebugClock'
 import { setDebugShown, setInstant, useDebugShown } from './game/debug'
-import { NewsContext } from './components/News'
+import { NewsContext, NewsNotice } from './components/News'
+import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
@@ -69,7 +71,7 @@ import Pista from './components/Pista'
 import { usePointedCard } from './hooks/usePointedCard'
 import SidePanel, { SECTIONS, isBuildSection } from './components/SidePanel'
 import ParcelPopup from './components/ParcelPopup'
-import { CELL, cellAction, opensCatalogue, opensDetail } from './game/selection'
+import { cellAction, opensCatalogue, opensDetail } from './game/selection'
 import Coach from './components/Coach'
 import { suggestedCell, tutorialStep } from './game/tutorial'
 import { spritesReady } from './game/sprites'
@@ -364,6 +366,8 @@ const FAMILY_OF = Object.fromEntries(Object.entries({
  * —no se compran— y son justo los que llegan al nivel 20.
  */
 const LADDERS = {}
+// El daño en la muralla de los chasis que hacen alguno.
+const DANO = { raso: 42, remachadora: 12, rodillo: 30 }
 const OUTPUT_GROWTH = {}
 /* clave, techo, levantarlo, base del upgrade, crecimiento del precio, caudal nivel 1, daño nivel 1 */
 ;[
@@ -393,7 +397,11 @@ const OUTPUT_GROWTH = {}
     cost: { money: String(Math.round(i === 0 ? build : base * price ** i)) },
     rate: (rate * output ** i).toFixed(4),
     upkeep: {},
-    ...(power === null ? {} : { power: (power * output ** i).toFixed(2) }),
+    ...(power === null ? {} : {
+      power: (power * output ** i).toFixed(2),
+      vida: Math.round(100 * 1.1 ** i),
+      dano: Number(((DANO[key] ?? 0) * 1.2 ** i).toFixed(1)),
+    }),
   }))
 })
 
@@ -512,6 +520,15 @@ parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', ring: 3, _syncedAt
 // Aquí había otra colonia al lado, para comprobar que su muralla salía de otro color. Se ha ido con
 // el multijugador: el mapa solo devuelve lo tuyo y lo libre, así que una colonia ajena en el arnés
 // sería una comprobación de algo que ya no puede pasar.
+
+// `?muralla`: dos conquistas perdidas. (1,-1) queda sin tocar, para comparar.
+if (params.has('muralla')) {
+  [[0, -1, [1, 1, 1, 0.6, 1, 0.3, 0.42]], [-3, 1, [0.6, 0.3, 0, 0, 0, 0.22, 0.42]]]
+    .forEach(([x, y, muralla]) => parcels.set(`${x},${y}`, {
+      x, y, owner: null, defence: '2.4', max_defence: '2.4', ring: Math.max(Math.abs(x), Math.abs(y)),
+      muralla, _syncedAt: now,
+    }))
+}
 
 /**
  * `?niebla`: se conoce todo lo que está a un paso de la muralla, más (-1,-2), que ya se reconoció.
@@ -676,9 +693,12 @@ const PLAYER = {
     id: x * 10 + y, x, y, level, role: ROLES[k],
     // Con `?plazas` los talleres traen tres plazas; `?jugando` y `?averiados` ocupan una.
     slots: params.has('plazas') ? 3 : (level >= 5 ? 2 : 1),
-    out: (params.has('jugando') ? 1 : 0) + (params.has('averiados') ? 1 : 0),
+    // `?ocupada` deja todas las plazas fuera: la ficha de una celda libre no tiene con qué entrar.
+    out: params.has('ocupada') ? (level >= 5 ? 2 : 1)
+      : (params.has('jugando') ? 1 : 0) + (params.has('averiados') ? 1 : 0),
     jugando: params.has('jugando') ? 1 : 0,
-    averias: params.has('averiados') ? [150] : [],
+    averiados: params.has('averiados') ? 1 : 0,
+    vuelve: params.has('averiados') ? { segundos: 150 } : null,
     // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
     // servidor manda en `serialize_soldier.garage`, y lo que el panel enseña como «de ésas, dos las
     // dan sus cocheras».
@@ -733,18 +753,28 @@ if (SHORT) {
   depot.build_cost = { ...depot.build_cost, ...SHORT }
 }
 
-/* El informe de una celda libre, como lo manda `parcels/briefing/`. Con `?boveda`, una dura. */
-const BRIEFING = {
-  x: 2, y: 3, ring: 3, loot: '492', boss: guarded, guarded, chest: null, boss_reward: null,
-  // `?fuera` la pone fuera de la muralla.
-  adjacent: !params.has('fuera'),
-  enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
-  partida: {
-    ritmo: guarded ? 1.3 : 0.86, tope: guarded ? 36 : 29, gigantes: guarded ? 1 : 0,
-    vida_bichos: guarded ? 1.3 : 1.12, velocidad_bichos: 1.06,
-    alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
-  },
-}
+/* El informe de una celda atacable, para su ficha. Con `?boveda`, el de una guardada. */
+const BRIEFING = (() => {
+  return {
+    x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '492',
+    guarnicion: { key: 'horda', name: 'Horda' },
+    // `?fuera` la pone fuera de la muralla.
+    adjacent: !params.has('fuera'),
+    // La partida que se jugaría, para la ficha de la celda (`CeldaMuralla`).
+    // `?gigante` la hace dura y con gigante; `?gigante=2`, con dos.
+    partida: {
+      ritmo: params.has('gigante') ? 1 : 0.7,
+      vida_bichos: params.has('gigante') ? 1.2 : 1,
+      tope: 23,
+      gigantes: params.has('gigante') ? Number(params.get('gigante') || 1) : 0,
+      alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
+    },
+    // `?cofre` entierra un cofre en la celda.
+    chest: params.has('cofre') ? '320' : '0',
+    guarded,
+    enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
+  }
+})()
 
 /** Los chasis, como los manda `/marsform/soldiers/`. */
 const SOLDIER_TYPES = Object.entries(ROLES).map(([key, role]) => ({
@@ -813,7 +843,7 @@ function Harness() {
   })
   const [spot, setSpot] = React.useState(params.get('foco') ?? null)
   // `?tab=` en castellano, que es como se escribe una query a mano.
-  const TABS_ES = { construir: SECTIONS.BUILD, parque: SECTIONS.ARMY, ayuda: SECTIONS.HELP }
+  const TABS_ES = { construir: SECTIONS.BUILD, ayuda: SECTIONS.HELP }
   const asked = params.get('tab')
   const [section, setSection] = React.useState(
     TABS_ES[asked] ?? SECTIONS.BUILD)
@@ -826,8 +856,8 @@ function Harness() {
   const apaisado = useApaisado()
   const debugShown = useDebugShown()
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora(params.has('situacion'))
-  // La ventana del sector (▦, o `?sector`). La ventana pide `/marsform/overview/`, que aquí se
-  // contesta con la colonia del arnés.
+  // La ventana del sector (▦, o `?sector`). Pide `/marsform/overview/`, que aquí se contesta con la
+  // colonia del arnés.
   const [sectorOpen, setSectorOpen] = React.useState(params.has('sector'))
 
   // ?out=N aleja el mapa N pasos, para poder mirar los niveles de detalle en una captura. El
@@ -847,7 +877,7 @@ function Harness() {
     }))
   }, [])
   // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
-  // sprites y las letras cargados, y dos fotogramas de margen.
+  // sprites y las letras cargados y dos fotogramas de margen.
   React.useEffect(() => {
     Promise.all([spritesReady, document.fonts.ready]).then(() => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -877,7 +907,19 @@ function Harness() {
   // `?tutorial=0`, sin celda elegida («pulsa la celda»); `?tutorial=1`, con una libre elegida
   // («Conquistar»).
   const wanted = params.has('tutorial') ? Number(params.get('tutorial') || 0) : null
-  const shown = tourWorld ? { ...PLAYER, ...tourWorld.player } : PLAYER
+  /*
+   * Los pasos de la primera conquista, cada uno con el estado que lo produce:
+   *
+   *   ?tutorial=0  sin celda seleccionada          → «pulsa la celda»
+   *   ?tutorial=1  celda libre seleccionada        → «pulsa Conquistar»
+   *   ?tutorial=2  sin autómatas libres            → tarjeta sin foco
+   */
+  const shown = tourWorld ? { ...PLAYER, ...tourWorld.player }
+    : wanted == null ? PLAYER : {
+      ...PLAYER,
+      parcels_owned: 1,
+      soldiers: PLAYER.soldiers.map((one) => ({ ...one, out: wanted === 2 ? one.slots : 0 })),
+    }
   const world = tourWorld ? tourWorld.parcels : parcels
   const lesson = (wanted == null && !tour) ? null : tutorialStep({
     player: shown,
@@ -891,7 +933,7 @@ function Harness() {
     briefing: BRIEFING,
     hint: suggestedCell(world, shown, CONFIG),
     // `?leido=N` salta los pasos que se cierran leyendo, para poder mirar los del final.
-    seen: Number(params.get('leido') ?? 0),
+    seen: params.has('leido') ? Number(params.get('leido')) : 0,
   })
   const hint = lesson?.at ?? (lesson?.target === 'map'
     ? suggestedCell(world, shown, CONFIG) : null)
@@ -992,7 +1034,6 @@ function Harness() {
         open={sectorOpen}
         onClose={() => setSectorOpen(false)}
       />
-
       <div className="hud-layer">
         {/* `?foco=parts` deja un recurso encendido: es como se fotografían los aros del mapa. */}
         <div className="hud-left">
@@ -1040,7 +1081,13 @@ function Harness() {
             colony={world}
             busy={false}
             briefing={free ? BRIEFING : null}
-            onConquer={(cell) => { window.__conquer = cell }}
+            onConquer={() => {}}
+            // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
+            // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
+            onAssign={(cell, soldier, options) => {
+              window.__assign = { cell, soldier, options }
+            }}
+            onCrew={(cell) => { window.__assign = { crew: cell } }}
             // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia y con
             // ella la plaza, para poder ver en una captura que el botón dice la verdad.
             onAttach={(garage, host) => {
@@ -1080,12 +1127,8 @@ function Harness() {
           blueprints={BLUEPRINTS}
           armed={armed}
           onArm={setArmed}
-          // Los chasis, para que el manifiesto del convoy tenga nombres que enseñar.
-          soldierTypes={SOLDIER_TYPES}
-          colony={world}
           busy={false}
           buildTarget={parcel?.owner === ME && parcel.level < 1 ? selected : null}
-          onShowSoldier={(x, y) => setSelected({ x, y })}
           onShowSources={showSources}
           onBuild={() => {}}
           onLogout={() => {}}
@@ -1130,8 +1173,16 @@ function Harness() {
         news={params.has('novedades') ? NEWS : []}
         onClose={() => {}}
       />
+      {params.has('releer') && <Reread />}
     </div>
   )
+}
+
+// `?releer`: la ventana de Ayuda → Novedades, con el registro publicado de verdad.
+function Reread() {
+  const [entries, setEntries] = useState(null)
+  useEffect(() => { loadNews().then(setEntries) }, [])
+  return entries && <NewsNotice entries={entries} onClose={() => {}} />
 }
 
 // `?novedades` añade novedades sin ver, plegadas, a la ventana de vuelta: con `?parte`, porque solas

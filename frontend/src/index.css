@@ -1031,6 +1031,9 @@ button:disabled {
   font-weight: 700;
 }
 
+.stat-gain { align-items: center; }
+.automata-gain { display: inline-flex; align-items: center; gap: 4px; }
+
 .stat-gain > span {
   display: inline-flex;
   align-items: center;
@@ -1409,7 +1412,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 /* En estrecho el catálogo es una hoja inferior, como `.parcel-pop`, para que la parcela elegida se
-   vea encima (`MapCanvas` aparta el mapa). El parque y la ayuda (`is-full`) ocupan la pantalla
+   vea encima (`MapCanvas` aparta el mapa). La ayuda (`is-full`) ocupa la pantalla
    entera. Las dos clases las pone `SidePanel`, solo en estrecho. */
 .dock:is(.is-sheet, .is-full) {
   left: 8px;
@@ -1466,59 +1469,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .game-shell { animation: map-settle 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* ── fichas de unidad del ejército ────────────────────────── */
-
-.unit-card {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-  background: rgba(26, 18, 15, 0.85);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
-}
-
-.unit-card:hover { border-color: var(--amber); }
-
-.unit-art {
-  flex: 0 0 auto;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  border-radius: 3px;
-  border: 2px solid var(--hud-edge);
-  background: rgba(0, 0, 0, 0.32);
-}
-
-/* Las plazas de un taller, en la ficha del parque. En monoespaciada porque es un
-   contador y los contadores no bailan de ancho al cambiar de cifra. */
-.unit-slots {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--paper-faint);
-}
-
-/* Chapa y nombre van juntos a la izquierda; el nivel se queda solo a la derecha. */
-.unit-title { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-
-.unit-name { font-size: 13px; font-weight: 700; color: var(--paper); line-height: 1.1; }
-
-.unit-level {
-  font-family: var(--mono);
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffb894;
-}
 
 /* La ficha de construcción cuando hay una parcela donde cabe: se puede pulsar. */
 .build-card.is-ready {
@@ -1601,8 +1551,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .notice-id {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1613,8 +1563,9 @@ button.alarm:hover { filter: brightness(1.2); }
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
-.notice-role {
-  flex: 0 0 auto;
+.notice-power {
+  font-size: 14px;
+  color: var(--paper-dim);
 }
 
 .notice-stats {
@@ -1671,6 +1622,12 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .news-list .note { margin-top: 3px; }
 
+/* Los títulos de un día, debajo de su fecha. */
+.news-day { margin: 4px 0 0; padding: 0; list-style: none; }
+.news-day .news-name { display: inline; }
+.news-day .news-plain { padding: 5px 0 5px 16px; }
+.news-day .note { margin: 0 0 6px 16px; }
+
 /* Los botones del parte, en fila. */
 .parte-celdas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* Con las dos clases: `.franja-item` viene más abajo. */
@@ -1700,7 +1657,7 @@ button.alarm:hover { filter: brightness(1.2); }
 /* El botón de la versión nueva: en el flujo de cada pantalla, nunca encima de nada. */
 .door-plate .news-reload { margin-top: 12px; }
 
-/* Las novedades, plegadas debajo del parte. */
+/* Las novedades, plegadas debajo del parte; y cada título de la ventana de releerlas. */
 .news-fold summary {
   min-height: 40px;
   display: flex;
@@ -1711,6 +1668,10 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 .news-fold summary::before { content: '›'; }
 .news-fold[open] summary::before { content: '⌄'; }
+.news-day summary::before { flex: 0 0 10px; }
+.news-day summary { min-height: 30px; padding: 3px 0; }
+.news-day summary .news-name { margin: 0; flex: 1; }
+.news-day .news-tag { flex: none; }
 
 /* La Ayuda: el índice y sus entradas. */
 .help-index { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
@@ -1885,13 +1846,7 @@ button.alarm:hover { filter: brightness(1.2); }
   font-weight: 700;
 }
 
-/* ═══════════════════════════ la obra de conquista ═══════════════════════════
-   El panel del modo `operations`: las cuatro fases, y la brigada repartida entre frentes. Ver
-   `OperationPanel.jsx` y `operations.py`. */
-
-/* ── el plan de la obra ──────────────────────────────────────────────────────
-   Cuatro filas, una por fase, y **la misma pieza antes y durante**: antes las barras están vacías
-   y luego se llenan. Aquí había tres tarjetas de prosa explicando lo mismo; ver `PhasePlan`. */
+/* ═══════════════════════════ la celda libre ═══════════════════════════ */
 
 /* La cabecera de la celda libre: lo que hay debajo, si hay algo. El margen deja sitio a la cruz de
    cerrar. */
@@ -1904,26 +1859,50 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .free-head:empty { min-height: 10px; }
 
-/* Una celda fuera de la muralla: un candado, en gris. */
-.report-far {
+/* La dificultad de la celda libre: los bichos en grande, el gigante si lo hay y el muro. */
+.celda-reto {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 9px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--paper-dim);
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
-/* El botín de la celda, sin rótulo. */
-.report-loot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.celda-bichos {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--paper);
+}
+
+.celda-gigante {
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
   color: #E0A33A;
 }
 
-.report-buried { display: flex; }
+.celda-premio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  margin: 4px 0 8px;
+}
+
+.celda-monedas {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #E0A33A;
+  font-variant-numeric: tabular-nums;
+}
+
+.celda-enterrado { display: flex; margin-left: auto; }
+
+.celda-fuera { display: flex; color: var(--paper-dim); }
 
 .yacimiento {
   display: flex;
@@ -1983,11 +1962,12 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 6px;
 }
 
-/* El lienzo se dibuja a cinco píxeles por celda y se escala a lo que quepa: el plano se lee igual
-   y el navegador no tiene que pintar 10.201 rectángulos por fotograma — se pinta una vez. */
+/* El plano, cuadrado y grande. `WorldMap` lo dibuja a los píxeles que mida aquí. */
 .world-canvas {
+  width: min(640px, 70vh);
   max-width: 100%;
   height: auto;
+  aspect-ratio: 1;
   image-rendering: pixelated;
   cursor: crosshair;
 }
@@ -2062,13 +2042,6 @@ button.alarm:hover { filter: brightness(1.2); }
   border-color: #4a4038;
 }
 
-/* ── el diálogo del barrido ───────────────────────────────────
-   Sobre el mapa y a la izquierda, no en el centro: **el área se está dibujando detrás** y una
-   tarjeta centrada taparía justo lo que hay que mirar para decidir. */
-
-/* ── la cola de celdas marcadas ───────────────────────────────
-   Una barra baja y centrada sobre el mapa, y **solo cuando hay algo marcado**: es un gesto
-   ocasional, así que una barra permanente para él sería ruido permanente. */
 
 /* ── los botones de «ahora» ───────────────────────────────────
    En la columna de situación, en la hoja que la sustituye en estrecho y en el parte. */
@@ -2286,27 +2259,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .brigade-row + .brigade-row { border-top: 1px solid rgba(230, 201, 164, 0.08); }
-
-/* En el parque la fila entera es el botón que centra el mapa: alta para el dedo. */
-.park-row {
-  width: 100%;
-  min-height: 44px;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-  background: none;
-  border: 0;
-}
-
-.park-row:hover { background: rgba(230, 201, 164, 0.08); }
-
-.park-distance {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  color: var(--paper-dim);
-}
 
 .brigade-body { flex: 1 1 auto; min-width: 0; }
 
@@ -2588,13 +2540,6 @@ button.alarm:hover { filter: brightness(1.2); }
     max-height: 50dvh;
     z-index: 5;
   }
-
-  /* El botón principal se queda a la vista aunque la ficha no quepa entera. */
-  .pop-body .pop-principal {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-  }
 }
 
 /* El pozo de dentro es el que hace scroll, igual que en la consola: min-height 0 es lo que se lo
@@ -2644,11 +2589,11 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* ═══════════════════════════ la brigada ═══════════════════════════ */
 
-/* Las máquinas en puntos: lleno, trabajando; hueco, en casa. */
+/* Las máquinas en puntos: lleno, trabajando; rojo y tachado, averiada; hueco, en casa. */
 .dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--paper); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
 .dot.is-out { background: var(--amber); }
-.dot.is-broken { background: #E0684C; border-color: #E0684C; }
+.dot.is-broken { border-color: #E5604D; background: linear-gradient(45deg, transparent 38%, #E5604D 38% 62%, transparent 62%); }
 .fleet-state { font-family: var(--mono); font-size: 11px; color: var(--paper); }
 
 .fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
@@ -2779,7 +2724,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
   .parcel-pop { animation: none; }
   .parcel-pop .pop-body { flex: 1; padding: 6px; }
-  .pop-body .pop-principal { position: sticky; bottom: 0; z-index: 1; }
   .pop-body .card { padding: 8px; margin-bottom: 6px; }
   .pop-body .brigade-row { gap: 4px; }
 
@@ -2808,7 +2752,12 @@ button.alarm:hover { filter: brightness(1.2); }
 
   /* Los mandos, en la esquina del mapa, a la izquierda del carril si lo hay. */
   .map-controls { right: calc(var(--ocupa) + 8px); bottom: max(8px, var(--sa-b)); }
-  .map-hint { max-width: calc(100% - var(--ocupa) - 16px); width: max-content; white-space: normal; }
+  .map-hint {
+    left: calc((100% - var(--ocupa)) / 2);
+    max-width: calc(100% - var(--ocupa) - 16px);
+    width: max-content;
+    white-space: normal;
+  }
   /* Los avisos, abajo del mapa: arriba taparían los recursos. */
   .avisos { top: auto; bottom: max(8px, var(--sa-b)); left: calc((100% - var(--ocupa)) / 2); }
 
