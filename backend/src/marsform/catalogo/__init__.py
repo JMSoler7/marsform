@@ -172,6 +172,11 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
         raise CatalogoError(
             f'{ruta.name}: «averia» lleva «base», «por_anillo» y «max», enteros en segundos, '
             'con 0 < base <= max y por_anillo desde 0')
+    construir = datos['brigada'].get('construir')
+    if (not isinstance(construir, list) or not construir or not all(v > 0 for v in construir)
+            or construir != sorted(construir, reverse=True)):
+        raise CatalogoError(
+            f'{ruta.name}: «brigada.construir» es una lista por anillos, de más a menos')
     comprobar_entradas(
         datos['automatas'],
         {'key', 'fuerza', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad'},
