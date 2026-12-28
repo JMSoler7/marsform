@@ -2,16 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import RoleBadge from './RoleBadge'
 import { setDebugShown, useDebugShown } from '../game/debug'
-
-/** Los seis chasis y lo que hace cada uno en la partida (`catalogo/muralla.json`). */
-const CHASSIS = [
-  ['shooter', 'Trípode', 'dispara solo; cañonazo'],
-  ['freezer', 'Nevera', 'congela'],
-  ['mortar', 'Oruga', 'sin habilidad'],
-  ['scout', 'Zumbador', 'rápido y frágil'],
-  ['roller', 'Rodillo', 'embiste'],
-  ['mender', 'Remachadora', 'cierra un tramo de golpe'],
-]
+import { CHASSIS } from '../game/muralla/chasis'
 
 /**
  * Las cuatro entradas del índice. Cada línea (o fila) es una regla del juego tal como la aplica el
@@ -100,10 +91,10 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
           {section.rows?.filter(Boolean).map(([label, value]) => (
             <li key={label}><strong>{label}</strong> · {value}</li>
           ))}
-          {section.chassis && CHASSIS.map(([role, name, what]) => (
+          {section.chassis && CHASSIS.map(({ role, name, ayuda }) => (
             <li key={role} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <RoleBadge role={role} size={26} />
-              <span><strong>{name}</strong>: {what}</span>
+              <span><strong>{name}</strong>: {ayuda}</span>
             </li>
           ))}
         </ul>
