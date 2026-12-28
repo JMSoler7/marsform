@@ -34,6 +34,7 @@ import {
 import MarkQueue from '../components/MarkQueue'
 import Muralla from '../components/Muralla'
 import { enciendeSonido } from '../game/muralla/sonido'
+import { cierraVieja } from '../game/muralla/cierraVieja'
 import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
@@ -191,6 +192,21 @@ export default function GamePage() {
     }, SYNC_INTERVAL)
     return () => clearInterval(interval)
   }, [refreshPlayer, loadMap])
+
+  // Una partida de la muralla que se quedó abierta (se recargó o se cerró el navegador) se cierra al
+  // cargar, para que vuelvan sus autómatas. Solo una vez: más tarde podría ser la que se está jugando.
+  const oldGamesChecked = useRef(false)
+  useEffect(() => {
+    if (!player || oldGamesChecked.current) return
+    oldGamesChecked.current = true
+    const open = player.conquistas ?? []
+    if (open.length === 0) return
+    const close = async () => {
+      for (const game of open) await cierraVieja(game)
+      await refreshPlayer()
+    }
+    close().catch(() => {})
+  }, [player, refreshPlayer])
 
   /*
    * **Y una sincronización justo cuando algo termina.**

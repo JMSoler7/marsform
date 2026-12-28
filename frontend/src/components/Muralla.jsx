@@ -3,6 +3,7 @@ import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
 import { enciendeSonido } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
+import { cierraVieja } from '../game/muralla/cierraVieja'
 import { formatAmount } from '../game/resources'
 import './Muralla.css'
 
@@ -350,21 +351,6 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       )}
     </div>
   )
-}
-
-/**
- * Cerrar como perdida una partida que se quedó abierta (se recargó la página), para que sus
- * autómatas vuelvan. La celda conserva los tramos que tenía al empezarla.
- */
-async function cierraVieja({ partida, x, y }) {
-  try {
-    const informe = await api.get('/marsform/parcels/briefing/', { params: { x, y } })
-    await api.post('/marsform/conquista/terminar/', {
-      partida, ganada: false, alturas: informe.data.partida.alturas, duracion: 0, caidos: [],
-    })
-  } catch {
-    // Si ya no está abierta, el servidor lo dirá al empezar la nueva.
-  }
 }
 
 /** Lo que enseñan los mandos, copiado de la partida unas cuantas veces por segundo. */

@@ -215,6 +215,27 @@ async function juega(base, tamano) {
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
 
+  // Recargar a media partida: al volver a cargar se cierra sola y el muro sigue como estaba.
+  await pide('player/skip-clock/', { seconds: 300 })
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await abreFicha()
+  await entra()
+  const [abierta] = (await pide('player/')).conquistas
+  const muroDe = async () => (
+    await pide(`parcels/briefing/?x=${abierta.x}&y=${abierta.y}`)).partida.alturas
+  const muroAntes = await muroDe()
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await page.getByRole('button', { name: /^Conquistar/ }).first().waitFor()
+  assert.equal((await pide('player/')).conquistas.length, 0, 'la partida recargada sigue abierta')
+  assert.deepEqual(await muroDe(), muroAntes, 'el muro ha cambiado al recargar')
+  await foto('7-recargada')
+  await abreFicha()
+  assert.match(await page.locator('[data-conquistar]').innerText(), /autómata/i)
+  assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
+  await foto('8-ficha-recargada')
+
   // Las siguientes, con la IA: si pierde, se sigue desde donde quedó el muro.
   let ganada = false
   for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
