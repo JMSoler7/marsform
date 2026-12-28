@@ -131,10 +131,6 @@ class Command(BaseCommand):
         primero = ('no llega nadie' if partida.primer_colono is None
                    else f'el primero a las {partida.primer_colono / 3600:.2f} h')
         self.stdout.write(f'  colonos: {partida.colonos} al final; {primero}')
-        self.stdout.write(
-            f'  explorador: {partida.exploraciones} salidas, '
-            f'{partida.segundos_reconociendo / 3600:.2f} h fuera; '
-            f'{partida.segundos_solo_explorando / 3600:.2f} h sin ninguna obra abierta')
         if partida.cada is not None:
             porcentaje = 100 * partida.sesiones_sin_decision / partida.sesiones
             self.stdout.write(
@@ -201,12 +197,6 @@ class Command(BaseCommand):
         self._cabecera('obras de planeta')
         for nombre, clave in (('compradas', 'compradas'), ('monedas gastadas', 'monedas')):
             self._fila(nombre, resumen['obras_de_planeta'][clave], resumen['partidas'])
-
-        self._cabecera('reconocer')
-        for nombre, clave in (
-                ('salidas', 'salidas'), ('horas de explorador', 'horas'),
-                ('horas sin obra abierta', 'horas_solo_explorando')):
-            self._fila(nombre, resumen['reconocer'][clave], resumen['partidas'])
 
         if 'sesiones' in resumen:
             self._cabecera(f'sesiones, una cada {resumen["cada_horas"]:g} h')

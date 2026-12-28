@@ -36,10 +36,9 @@ const PAGINAS = [
   { nombre: 'familias', url: 'mapcheck.html?still&dock=closed&sel=no', lista: marcada },
   { nombre: 'familias-lejos', url: 'mapcheck.html?still&dock=closed&sel=no&out=3', lista: marcada },
   { nombre: 'familias-ficha', url: 'mapcheck.html?still&dock=closed&sel=-1,3', lista: marcada },
-  // La niebla: una celda que se puede reconocer, una reconociéndose y una ya reconocida.
-  { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=1,-2', lista: marcada },
-  { nombre: 'niebla-explorando', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
-  { nombre: 'niebla-reconocida', url: 'mapcheck.html?still&niebla&dock=closed&sel=-1,-2', lista: marcada },
+  // La niebla y sus pistas, con la ficha de una celda de la que se intuye algo.
+  { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=no', lista: marcada },
+  { nombre: 'niebla-ficha', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
   // La ficha de la celda: libre encima de la muralla, libre debajo y el Núcleo.
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
@@ -70,7 +69,7 @@ const PAGINAS = [
   { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.marte [aria-label^="Presión"], .situation .hud-planet-head' },
   { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
-  // Un umbral recién cruzado y un explorador de vuelta a la vez: los dos avisos, sin pisarse.
+  // Un umbral recién cruzado.
   { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },
   // Una nave que trae una cuadrilla nueva.
   { nombre: 'cuadrilla-nueva', url: 'mapcheck.html?still&cuadrilla&dock=closed&sel=no', lista: marcada },
@@ -111,10 +110,6 @@ const PAGINAS = [
   // La ficha del taller y la de la cochera, con la tabla abierta.
   { nombre: 'taller-series', url: 'mapcheck.html?still&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
   { nombre: 'cochera-niveles', url: 'mapcheck.html?still&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
-  // La tira es solo del móvil (`soloMovil`).
-  // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
-  { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
-  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe', soloMovil: true },
   { nombre: 'llegada', url: 'mapcheck.html?still&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,

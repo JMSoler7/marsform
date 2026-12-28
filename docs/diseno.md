@@ -35,7 +35,7 @@
 - [10. Cómo crece el juego: el turno de noche](#10-cómo-crece-el-juego-el-turno-de-noche)
 - [11. El plan de obra](#11-el-plan-de-obra)
 - [12. Lo que queda abierto](#12-lo-que-queda-abierto)
-- [13. La niebla y el reconocimiento](#13-la-niebla-y-el-reconocimiento)
+- [13. La niebla](#13-la-niebla)
 - [14. El planeta a pie: la consola y el autómata en 3D](#14-el-planeta-a-pie-la-consola-y-el-autómata-en-3d)
 - [15. Todo con Claude: sin servicios de pago](#15-todo-con-claude-sin-servicios-de-pago)
 - [16. Lo que ha visto el dueño jugando](#16-lo-que-ha-visto-el-dueño-jugando)
@@ -100,8 +100,8 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
 
 Tomadas el 24/12/2026:
 
-7. **Hay niebla.** Más allá de lo reconocido no se sabe qué hay, y una celda se reconoce antes
-   de poder conquistarla (sección 13).
+7. **Hay niebla.** Más allá de lo conocido no se sabe qué hay. No se explora: ganar terreno
+   despeja (cambiado el 28/12/2026, sección 13).
 8. **El planeta también se pisa, en 3D.** El juego web es la consola de la colonia; el 3D es lo
    que ve un autómata ahí fuera. **Todo se puede jugar solo con la consola**: el 3D acelera y
    descubre, nunca es obligatorio (sección 14).
@@ -281,7 +281,7 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 > enfocamos de esta manera». Es un pilar: manda sobre cualquier otra sección.
 
 - **Lo principal es jugar.** MarsForm es un juego de gestión para sentarse 30–60 minutos
-  seguidos, con decisiones todo el rato: cómo repartir la brigada, qué explorar, qué construir
+  seguidos, con decisiones todo el rato: cómo repartir la brigada, qué conquistar, qué construir
   y qué subir. Las esperas son de segundos a pocos minutos.
 - **El progreso offline es un regalo, no el motor.** Si cierras, la colonia sigue produciendo y
   al volver eres un poco más rico. Pero **nada del juego te obliga a esperar ni a volver**: ni
@@ -299,7 +299,7 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 - **Una sesión puede durar media hora o una hora** y en toda ella hay cosas que hacer: casi
   siempre hay algo a punto de acabar y algo que decidir.
 - **Las esperas normales son de segundos a pocos minutos**: construir, subir de nivel,
-  conquistar una celda cercana, reconocer la niebla cercana.
+  conquistar una celda cercana.
 - **Lo largo es poco y es grande**: un hito del planeta, una celda lejana, una nave de colonos.
   Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
 - **La terraformación sigue siendo lenta**, pero se ve moverse mientras juegas.
@@ -404,8 +404,8 @@ noche.
 | **3. La población** | Colonos, viviendas, comida, el gran hito de salir de la muralla | La curva larga |
 | **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
 | **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
-| **6. La niebla** (puede ir ya, en paralelo a la fase 2) | El estado de reconocimiento de cada celda, el explorador desde la consola, la niebla en el mapa (sección 13) | Conquistar empieza por mirar |
-| **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata, ayudar en una obra y reconocer a pie (sección 14) | El planeta que transformas, visto desde dentro |
+| **6. La niebla** (puede ir ya, en paralelo a la fase 2) | La niebla en el mapa, que se despeja al ganar terreno (sección 13) | Cada conquista descubre algo |
+| **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata y ayudar en una obra (sección 14) | El planeta que transformas, visto desde dentro |
 
 ---
 
@@ -422,40 +422,38 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 5. **El dinero**: ¿sigue saliendo de los bancos y del botín de la obra, o cambia con las
    reservas?
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
-7. **La niebla**: cuántas celdas se ven al empezar, cuánto tarda el explorador y si una celda
-   reconocida puede volver a la niebla.
+7. ~~**La niebla**~~: resuelta el 28/12/2026 (sección 13).
 8. **El 3D** (aparcado, #196: estas preguntas no se tocan mientras siga así): cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
    batería lejos de la muralla, y qué se ve del 3D desde el móvil (nada, una foto, o el
    visor entero).
 
 ---
 
-## 13. La niebla y el reconocimiento
+## 13. La niebla
 
-> **La parte de conquistar es histórica (27/12/2026).** Ya no se mandan máquinas a una obra: cada
-> celda se conquista jugando (§18). Lo de la niebla y el explorador sigue vigente.
+> **Decidido el 28/12/2026** por el dueño: «la mecánica de reconocer la veo como muy tonta». Era
+> pulsar un botón y esperar, sin nada que decidir. **El explorador se retira: al ganar una celda se
+> despejan sus vecinas.**
 
-Hoy todo el mapa se conoce desde el principio. Pasa a haber **niebla**: de las celdas que no se
-han reconocido no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay debajo).
+De las celdas en la niebla no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay
+debajo).
 
 | estado de una celda | qué se sabe | qué se puede hacer |
 | --- | --- | --- |
-| **En la niebla** | que existe | nada, salvo reconocerla si es vecina de una reconocida |
-| **Reconocida** | el terreno, los bichos, si hay depósito | jugar su conquista (§18) |
+| **En la niebla** | que existe; si está pegada a lo conocido, una pista | nada |
+| **Conocida** | el terreno, los bichos, si hay depósito | jugar su conquista (§18) si toca la colonia |
 | **Conquistada** | todo | construir, como ahora |
 
-Una celda se reconoce de dos maneras, y las dos llevan al mismo sitio:
-
-- **Desde la consola**: mandas un **explorador**. Cerca de la muralla tarda minutos, y más
-  lejos, más (sección 9). **No ocupa ninguna máquina** (cambiado el 26/12/2026): explorar y
-  jugar van en paralelo. El explorador es una **sonda de la colonia**, con sus propias
-  plazas (1 o 2 exploraciones a la vez al empezar, ampliables más adelante), para que
-  reconocer siga siendo una decisión y no algo gratis e infinito.
-- **A pie** (sección 14): vas tú con el autómata y la reconoces en unos minutos, viendo lo que
-  hay.
-
-La niebla no castiga a quien juega solo desde el móvil: avanza igual, más despacio. Es la
-primera pieza del 3D que **funciona sin el 3D**, y por eso va antes.
+- **Se conoce** lo que está a un paso (diagonales incluidas) de una celda tuya o de la muralla
+  inicial. Lo conocido no vuelve a la niebla.
+- **Se ve al ganar:** al volver al mapa, la niebla de las vecinas se abre alrededor de la celda
+  conquistada, sin ventanas y sin alargar la vuelta.
+- **La torre de vigía ve más lejos:** despeja lo que haya a tres pasos. Si se pierde o se derriba,
+  lo que ya se vio se queda visto.
+- **En la niebla se intuyen cosas:** en las celdas pegadas a lo conocido se ve un brillo si hay
+  nido o gigante y una veta si hay depósito. Sin cifras ni tipo. Más allá, niebla sin más.
+  «Gigante» es el que guarda lo enterrado: desde el tercer anillo toda celda trae el suyo, y ése
+  no brilla.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 
@@ -487,7 +485,6 @@ colonia. El día que el aire sea respirable, en el 3D **las personas salen por p
 | --- | --- | --- |
 | **Conquistar** | mandas la brigada y esperas | igual, pero ayudando tarda menos |
 | **Bichos que bloquean** | hace falta la llave adecuada | también se despejan a mano |
-| **Reconocer** | un explorador, unas horas | tú, en unos minutos |
 | **Depósitos y chasis enterrados** | los encuentra la brigada, a veces | los buscas tú |
 
 La consola es para entrar dos minutos desde el móvil; el 3D, para las sesiones largas en el
@@ -519,7 +516,7 @@ motor** (el servidor valida, el 3D no decide nada por su cuenta).
 1. **El visor**: una página aparte que lee tu partida y te deja caminar por tus celdas, con el
    cielo y el hielo según los parámetros. Sin acción.
 2. **Conectarse a un autómata** desde la consola, y la batería.
-3. **Reconocer a pie** (sección 13) y **ayudar en una obra**.
+3. **Ayudar en una obra**. (Reconocer a pie se quitó con el explorador, sección 13.)
 4. **Despejar bichos** y **buscar lo enterrado**.
 
 ## 15. Todo con Claude: sin servicios de pago
@@ -606,7 +603,7 @@ cualquier propuesta de interfaz, también las del agente UX.
 > **Decidido el 27/12/2026** por el dueño, después de jugar el prototipo y ver una partida
 > grabada. Cambia el corazón del juego: **toda conquista de una celda es una partida** de este
 > minijuego. Sustituye a «mandar máquinas y esperar» (la brigada por oficios, §13 y
-> `la-brigada.md`, en la parte de conquistar). Explorar (la niebla) no cambia.
+> `la-brigada.md`, en la parte de conquistar). La niebla, en la §13.
 
 ### Por qué
 
@@ -704,7 +701,7 @@ La mira es el cursor, y su aro enseña el calor del arma.
 
 ### Lo que no cambia
 
-La economía, los edificios, la niebla y la exploración, los planetas. Las máquinas siguen
+La economía, los edificios, los planetas. Las máquinas siguen
 saliendo de talleres y cocheras; lo que cambia es para qué: ya no se «mandan» a una obra, se
 juega con ellas.
 

@@ -71,7 +71,7 @@ CREW_EACH = 1
 # admite, y con él la forma de la ciudad importa por primera vez.
 PURIFIER_RELIEF = Decimal('0.20')
 
-# La vigía da una sonda más (ver `scout_slots`). Además, en las partidas sin niebla:
+# La vigía despeja la niebla a `motor.niebla.ALCANCE_DE_VIGIA` pasos. En las partidas sin niebla,
 # ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
 # problema del mapa que hoy no tiene solución dentro del juego — hay **una** máquina por chasis y
 # encontrarla es mirar debajo de cada piedra, que es la gracia la primera vez y un peaje la
@@ -160,12 +160,6 @@ def crews(parcels, colonos):
             + poblacion.cuadrillas(colonos))
 
 
-def scout_slots(parcels):
-    """Cuántas sondas puede tener fuera la colonia a la vez: las de base y una por cada torre de
-    vigía terminada. `parcels` son las del planeta que se mira."""
-    return settings.GAME_SCOUT_SLOTS + len(_standing(parcels, WATCHTOWER))
-
-
 def adjacent(parcels, x, y, key):
     """Si hay un edificio de esta clase pegado a (x, y), diagonales incluidas.
 
@@ -221,5 +215,5 @@ def garage_bonus(parcel, parcels):
 
 
 def watchtowers(parcels):
-    """Las vigías en pie, como pares (x, y). El cliente las usa para abrir la niebla."""
+    """Las vigías en pie, como pares (x, y). Despejan la niebla (ver `motor.niebla`)."""
     return [(parcel.x, parcel.y) for parcel in _standing(parcels, WATCHTOWER)]

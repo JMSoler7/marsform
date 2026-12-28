@@ -9,23 +9,18 @@ import Glyph from './Glyph'
 import { BriefEntry } from './News'
 
 /**
- * Si el parte abre la ventana por sí solo. Las subidas de reservas y de Marte no bastan (salen si
- * la ventana se abre por otra cosa); los almacenes llenos y las cuadrillas paradas no cuentan.
+ * Si el parte abre la ventana. Las subidas de reservas y de Marte no bastan (salen si la ventana se
+ * abre por otra cosa); los almacenes llenos y las cuadrillas paradas no cuentan.
  */
 function hasSomethingToTell(report) {
   return ['obras', 'celdas', 'historia'].some((key) => report[key].length > 0)
-}
-
-/** Las subidas que acompañan a la ventana cuando ya se abre por otra cosa. */
-function hasRises(report) {
-  return report.reservas.length > 0 || report.planeta.length > 0
 }
 
 /** Cada cuánto se le dice al servidor que se sigue jugando. */
 const BEAT_MS = 60 * 1000
 
 /**
- * Lo que toca contar al volver: el parte (o `null`) y los exploradores que han vuelto fuera.
+ * Lo que toca contar al volver: el parte, o `null`.
  *
  * Se pide al abrir el mapa y al volver a la pestaña; si ha pasado bastante rato fuera lo decide el
  * servidor (`views.get_report`). Para que «fuera» sea de verdad fuera, mientras se juega y al
@@ -33,10 +28,9 @@ const BEAT_MS = 60 * 1000
  */
 export function useColonyReport() {
   const [report, setReport] = useState(null)
-  const [scouts, setScouts] = useState([])
   // Si el servidor ya ha contestado: hasta entonces la ventana de vuelta espera, para salir entera.
   const [loaded, setLoaded] = useState(false)
-  // Preguntando: aún no se sabe si un explorador de vuelta es de la ventana o de la partida en curso.
+  // Preguntando: aún no se sabe si hay algo que contar.
   const [pending, setPending] = useState(true)
   const asking = useRef(true)
   const holding = useRef(false)
@@ -53,13 +47,10 @@ export function useColonyReport() {
     setPending(true)
     api.get('/marsform/parte/')
       .then((res) => {
-        const { parte, vueltas } = res.data
-        const shown = parte && (hasSomethingToTell(parte) || (vueltas.length > 0 && hasRises(parte)))
-          ? parte
-          : null
+        const { parte } = res.data
+        const shown = parte && hasSomethingToTell(parte) ? parte : null
         setReport(shown)
-        setScouts(vueltas)
-        holding.current = !!shown || vueltas.length > 0
+        holding.current = !!shown
         if (!holding.current) renew()
       })
       .catch(() => {})
@@ -95,7 +86,6 @@ export function useColonyReport() {
   const drop = useCallback(() => {
     holding.current = false
     setReport(null)
-    setScouts([])
   }, [])
 
   const close = useCallback(() => {
@@ -103,24 +93,23 @@ export function useColonyReport() {
     renew()
   }, [drop, renew])
 
-  return { report, scouts, loaded, pending, close, drop }
+  return { report, loaded, pending, close, drop }
 }
 
 /**
  * **La ventana de vuelta, una sola**: el parte de la colonia arriba y, debajo y plegadas, las
  * novedades del juego. Las novedades solas no la abren. Recibe todo por props para que `mapcheck` la monte sin servidor.
  *
- * `scouts` son los exploradores que han vuelto mientras no estabas y `news`, las novedades sin ver (`useNews`).
+ * `news` son las novedades sin ver (`useNews`).
  *
- * Las obras van en una ficha por edificio y las celdas en una sola. Cada ficha y cada vuelta de
- * explorador es un botón: cierra la ventana, que queda leída, y lleva allí (`onGo`); una ficha de
+ * Las obras van en una ficha por edificio y las celdas en una sola. Cada ficha es un botón: cierra la ventana, que queda leída, y lleva allí (`onGo`); una ficha de
  * varias lleva a la primera.
  */
-export default function ColonyReport({ report, scouts = [], news = [], more = 0, onClose, onGo }) {
-  if (!report && scouts.length === 0) return null
+export default function ColonyReport({ report, news = [], more = 0, onClose, onGo }) {
+  if (!report) return null
   return (
     <ReturnCard
-      report={report} scouts={scouts} news={news} more={more}
+      report={report} news={news} more={more}
       onClose={onClose} onGo={onGo}
     />
   )
@@ -147,12 +136,12 @@ function byBuilding(works) {
   return [...groups.values()]
 }
 
-function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
+function ReturnCard({ report, news, more, onClose, onGo }) {
   const button = useRef(null)
   useEscape(onClose)
   useEffect(() => { button.current.focus() }, [])
 
-  const title = report ? 'Parte de la colonia' : 'Mientras no estabas'
+  const title = 'Parte de la colonia'
   const go = (target) => {
     onClose()
     onGo?.(target)
@@ -170,30 +159,18 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
       <span>{text} ›</span>
     </button>
   )
-  const works = report ? byBuilding(report.obras) : []
-  const cells = report?.celdas ?? []
+  const works = byBuilding(report.obras)
+  const cells = report.celdas
 
   return (
     <div className="notice-scrim" role="presentation">
       <div className="notice-card riveted news-card" role="dialog" aria-label={title}>
         <span className="notice-eyebrow">
-          {report ? `Desde hace ${formatLeft(report.segundos)}` : 'Registro de la colonia'}
+          {`Desde hace ${formatLeft(report.segundos)}`}
         </span>
         <h2 className="news-title">{title}</h2>
 
         <ul className="well news-list">
-          {scouts.map((one) => (
-            <li key={one.id}>
-              <span className="stencil">Explorador de vuelta</span>
-              <div className="parte-celdas">
-                <button type="button" className="franja-item parte-ir" onClick={() => go({ x: one.x, y: one.y })}>
-                  ({one.x}, {one.y}){one.yacimiento
-                    && ` · yacimiento de ${resourceMeta(one.yacimiento).label.toLowerCase()}`} ›
-                </button>
-              </div>
-            </li>
-          ))}
-          {report && <>
           {report.historia.map((story) => (
             <li key={story.key}>
               <span className="stencil">{story.name}: {story.titulo}</span>
@@ -232,7 +209,6 @@ function ReturnCard({ report, scouts, news, more, onClose, onGo }) {
             lines={report.planeta.map(
               (one) => `+${formatPlanet(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
           />
-          </>}
         </ul>
 
         {news.length > 0 && (

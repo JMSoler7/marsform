@@ -20,10 +20,9 @@ from collections import Counter
 from dataclasses import dataclass
 from statistics import median
 
-from django.conf import settings
 
 from . import catalogo, simulador, terrain
-from .motor import construccion, niebla
+from .motor import construccion
 
 #: El paso más largo del reloj, en segundos. Acota lo tarde que se ve una plaza que queda libre.
 PASO = 30
@@ -53,10 +52,8 @@ class Foto:
     obras: list       # (nombre, nivel, segundos que le quedan)
     cuadrilla_libre: bool
     averiadas: int
-    exploradores: list  # segundos que les quedan
     plazas_libres: int
     plazas: int
-    reconocidas_libres: int   # celdas de la frontera reconocidas
     monedas: int
 
 
@@ -90,9 +87,7 @@ class PartidaRitmo(simulador.Partida):
     def _actuar(self):
         """Todo lo que la política quiera hacer ahora. Devuelve cuántas decisiones han sido."""
         compras = self.comprar()
-        salidas = self.resultado.exploraciones
-        self.explorar()
-        return compras + self.empezar_partida() + self.resultado.exploraciones - salidas
+        return compras + self.empezar_partida()
 
     def _foto(self):
         return Foto(
@@ -101,12 +96,8 @@ class PartidaRitmo(simulador.Partida):
             cuadrilla_libre=not construccion.sin_cuadrilla(
                 self.activas(), self.obras(), self.colonos),
             averiadas=len(self.averias),
-            exploradores=[int((v - self.now).total_seconds()) for _, v in self.exploradores],
             plazas_libres=sum(m.slots - m.busy_count for m in self.maquinas),
             plazas=sum(m.slots for m in self.maquinas),
-            reconocidas_libres=sum(
-                1 for c in self.frontera
-                if not niebla.en_la_niebla(*c, reconocidas=self.reconocidas, ajustes=settings)),
             monedas=int(self.cartera.money),
         )
 
@@ -114,7 +105,6 @@ class PartidaRitmo(simulador.Partida):
         """Avanzar el reloj y devolver lo que ha pasado."""
         obras = {(p.x, p.y): (p.blueprint.key, p.pending_level) for p in self.obras()}
         juego = self.en_juego
-        explorando = len(self.exploradores)
         plazas = sum(m.slots - m.busy_count for m in self.maquinas)
         umbrales = len(self.resultado.umbrales)
         colonos = self.colonos
@@ -130,8 +120,6 @@ class PartidaRitmo(simulador.Partida):
             anillo = terrain.cell_ring(*juego.celda)
             pasado.append(('conquista', f'{"cae" if juego.ganada else "resiste"} una celda '
                                         f'del anillo {anillo}'))
-        if len(self.exploradores) < explorando:
-            pasado.append(('explorador', 'vuelve un explorador'))
         if not pasado and sum(m.slots - m.busy_count for m in self.maquinas) > plazas:
             pasado.append(('plaza', 'se repara una avería'))
         if len(self.resultado.umbrales) > umbrales:
@@ -249,9 +237,7 @@ def causas(partida, lectura):
         estorbos['total'] += espera.duracion
         for nombre, hay in (
                 ('cuadrilla', not foto.cuadrilla_libre),
-                ('plazas', foto.plazas_libres == 0),
-                ('explorando', bool(foto.exploradores)),
-                ('niebla', foto.reconocidas_libres == 0)):
+                ('plazas', foto.plazas_libres == 0)):
             if hay:
                 estorbos[nombre] += espera.duracion
     return finales, estorbos
@@ -340,10 +326,7 @@ def _en_marcha(foto):
         partes.append('cuadrilla libre')
     if foto.averiadas:
         partes.append(f'averiadas {foto.averiadas}')
-    if foto.exploradores:
-        partes.append('explorando ' + ', '.join(duracion(q) for q in foto.exploradores))
     partes.append(f'plazas {foto.plazas_libres}/{foto.plazas}')
-    partes.append(f'reconocidas libres {foto.reconocidas_libres}')
     partes.append(f'{foto.monedas} monedas')
     return '; '.join(partes)
 

@@ -15,9 +15,6 @@ urlpatterns = [
     path('blueprints/ladders/', views.list_ladders, name='ladders'),
     path('soldiers/', views.list_soldier_types, name='soldier-types'),
     path('parcels/briefing/', views.get_briefing, name='briefing'),
-    # El explorador, que reconoce una celda en la niebla, y el aviso de que ha vuelto.
-    path('parcels/scout/', views.scout_parcel, name='scout'),
-    path('parcels/scout/seen/', views.scouts_seen, name='scouts-seen'),
     # ── la conquista jugada ───────────────────────────────────────────────────
     path('conquista/empezar/', views.start_game, name='game-start'),
     path('conquista/terminar/', views.finish_game, name='game-finish'),
@@ -26,8 +23,6 @@ urlpatterns = [
     path('stock/', views.get_stock, name='stock'),
     # Lo que lee el visor 3D, de solo lectura. Ver `docs/planeta-api.md`.
     path('planeta/', views.get_planet, name='planet'),
-    # Lo único que el visor cambia, con el autómata conectado: reconocer a pie.
-    path('planeta/reconocer/', views.scout_on_foot, name='scout-on-foot'),
     # Las tres ranuras de partida: cuáles hay, en cuál entro, y borrar una. Ver `models.Player`.
     path('games/', views.list_games, name='games'),
     path('games/select/', views.select_game, name='game-select'),

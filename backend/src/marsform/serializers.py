@@ -690,7 +690,7 @@ def serialize_player(player, parcels=None, soldiers=None):
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('pk', 'parcel__x', 'parcel__y')
         ],
-        'niebla': serialize_fog(player, parcels=parcels),
+        'niebla': serialize_fog(player),
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works, world=world,
             reserves=reserves),
@@ -712,7 +712,6 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
     mine = list(player.terreno().select_related('blueprint__soldier_type'))
     free_ground = {
         (p.x, p.y): p for p in player.celdas().filter(owner__isnull=True)}
-    trips = list(player.viajes().filter(returned_at__isnull=True).select_related('parcel'))
     colony = ahora.Colonia(
         parcelas=mine,
         activas=parcels,
@@ -730,8 +729,6 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
             player.conquistas.filter(
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('parcel__x', 'parcel__y')),
-        reconocidas=player.reconocidas() if player.con_niebla else None,
-        explorando={(trip.parcel.x, trip.parcel.y) for trip in trips},
         llenas=[one['name'] for one in reserves if one['llena']],
     )
 
@@ -744,9 +741,7 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
             cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
 
-    hidden = (
-        (lambda x, y: niebla.en_la_niebla(x, y, reconocidas=colony.reconocidas, ajustes=settings))
-        if player.con_niebla else (lambda x, y: False))
+    hidden = player.niebla()
     blueprints = list(BuildingBlueprint.objects.all())
     names = {blueprint.key: blueprint.name for blueprint in blueprints}
     options = ahora.opciones(
@@ -765,8 +760,6 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         return max(0, math.ceil((until - now).total_seconds()))
 
     pending = [ahora.Pendiente(left(p.ready_at), 'obra', p.x, p.y) for p in works]
-    pending += [
-        ahora.Pendiente(left(t.ready_at), 'explorador', t.parcel.x, t.parcel.y) for t in trips]
     upcoming = ahora.proximo(pending)
 
     return {
@@ -776,43 +769,33 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
     }
 
 
-def serialize_fog(player, now=None, parcels=None):
+def serialize_fog(player):
     """La niebla de esta partida, o `None` si no tiene.
 
-    `conocidas` son todas las celdas que no están en la niebla; `exploradores`, los que siguen
-    fuera; `vueltas`, los que han vuelto y el jugador todavía no ha visto, y `plazas`, cuántos pueden
-    estar fuera a la vez.
+    `conocidas` son todas las celdas que no están en la niebla. `pistas`, lo que se intuye de las
+    celdas en la niebla pegadas a ellas: `brillo` si hay nido o gigante y `veta` si hay depósito.
+    Sin cifras ni tipo.
     """
     if not player.con_niebla:
         return None
-    now = now or timezone.now()
-    reconocidas = player.reconocidas()
-    radius = terrain.world_radius(player.cuerpo_actual)
-    known = [
-        [x, y]
-        for y in range(-radius, radius + 1)
-        for x in range(-radius, radius + 1)
-        if not niebla.en_la_niebla(x, y, reconocidas=reconocidas, ajustes=settings)
-    ]
-    out, back = [], []
-    for trip in player.viajes().filter(seen=False).select_related('parcel'):
-        x, y = trip.parcel.x, trip.parcel.y
-        if trip.returned_at is None:
-            out.append({
-                'x': x, 'y': y,
-                'left': max(0, int((trip.ready_at - now).total_seconds())),
-                # Lo que dura el viaje entero, para la barra del mapa.
-                'total': int((trip.ready_at - trip.started_at).total_seconds()),
-            })
-        else:
-            back.append({
-                'id': trip.pk, 'x': x, 'y': y, 'fecha': trip.returned_at.isoformat(),
-                'yacimiento': terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
-            })
+    conocidas = player.conocidas()
+    cuerpo = player.cuerpo_actual
+    seed = player.map_seed
+    hints = []
+    for x, y in sorted(niebla.junto_a_lo_conocido(conocidas)):
+        if not terrain.in_world(x, y, cuerpo):
+            continue
+        # En el primer anillo no hay ni nidos ni gigantes (ver `motor.muralla.dificultad`).
+        brillo = terrain.cell_ring(x, y) > 1 and (
+            terrain.is_boss(x, y) or terrain.is_guarded(x, y, seed))
+        veta = terrain.yacimiento(x, y, seed, cuerpo) is not None
+        if brillo or veta:
+            hints.append({'x': x, 'y': y, 'brillo': brillo, 'veta': veta})
     return {
-        'conocidas': known, 'exploradores': out, 'vueltas': back,
-        'plazas': support.scout_slots(
-            player.active_parcels() if parcels is None else parcels),
+        'conocidas': [
+            [x, y] for x, y in sorted(conocidas, key=lambda c: (c[1], c[0]))
+            if terrain.in_world(x, y, cuerpo)],
+        'pistas': hints,
     }
 
 

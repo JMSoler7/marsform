@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
 import { cacheMap, inWorld } from '../game/terrain'
-import { inFog, knownCells } from '../game/scouting'
+import { inFog, knownCells } from '../game/niebla'
 import { WORKSHOP_ROLE } from '../render/buildings'
 import Glyph from './Glyph'
 import RoleBadge from './RoleBadge'

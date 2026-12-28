@@ -196,10 +196,6 @@ class Player(models.Model):
         """Las celdas conquistadas en el planeta que se mira. `parcels` son las de todos."""
         return self.parcels.filter(planeta__cuerpo=self.cuerpo_actual)
 
-    def viajes(self):
-        """Las exploraciones del planeta que se mira."""
-        return self.exploraciones.filter(parcel__planeta__cuerpo=self.cuerpo_actual)
-
     @property
     def wallet(self):
         """El monedero, que ahora solo tiene una cosa dentro.
@@ -335,17 +331,22 @@ class Player(models.Model):
     def niebla(self):
         """Devuelve una función `(x, y) -> bool`: si esa celda está en la niebla.
 
-        Lee las celdas reconocidas una sola vez, así que sirve para preguntar por muchas.
+        Lee las celdas conocidas una sola vez, así que sirve para preguntar por muchas.
         """
         if not self.con_niebla:
             return lambda x, y: False
-        reconocidas = self.reconocidas()
-        return lambda x, y: niebla.en_la_niebla(
-            x, y, reconocidas=reconocidas, ajustes=settings)
+        conocidas = self.conocidas()
+        return lambda x, y: (x, y) not in conocidas
 
-    def reconocidas(self):
-        """Las celdas reconocidas o conquistadas, como `(x, y)`. Sin las visibles al empezar."""
-        return set(self.celdas().filter(Q(reconocida=True) | Q(owner=self)).values_list('x', 'y'))
+    def conocidas(self):
+        """Las celdas del planeta que se mira que no están en la niebla. Ver `motor.niebla`."""
+        propias = self.terreno()
+        return niebla.conocidas(
+            propias=propias.values_list('x', 'y'),
+            vistas=self.celdas().filter(reconocida=True).values_list('x', 'y'),
+            vigias=propias.filter(
+                blueprint__key=support.WATCHTOWER, level__gte=1).values_list('x', 'y'),
+            ajustes=settings)
 
     def knows(self, blueprint):
         """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
@@ -869,8 +870,8 @@ class Parcel(models.Model):
         help_text='El planeta al que pertenece esta celda')
     owner = models.ForeignKey(Player, null=True, blank=True, related_name='parcels', on_delete=models.SET_NULL)
     conquered_at = models.DateTimeField(null=True, blank=True)
-    # Si se ha reconocido. Lo conquistado y lo visible al empezar no necesitan la marca: ver
-    # `motor.niebla`.
+    # Si ya se ha visto y no se puede volver a calcular: lo que ha despejado una vigía o un
+    # explorador de cuando los había. Ver `motor.niebla`.
     reconocida = models.BooleanField(default=False)
     blueprint = models.ForeignKey(BuildingBlueprint, null=True, blank=True, on_delete=models.SET_NULL)
     level = models.IntegerField(default=0)
@@ -1289,7 +1290,7 @@ class Soldier(models.Model):
 
     @property
     def busy_count(self):
-        """Cuántas plazas suyas no se pueden usar: las que están en una partida y las averiadas. Explorar no cuenta: las sondas tienen sus propias plazas (ver `motor.niebla`).
+        """Cuántas plazas suyas no se pueden usar: las que están en una partida y las averiadas. 
         """
         return self.playing_count + self.broken_count
 
@@ -1377,27 +1378,6 @@ class Averia(models.Model):
 
     class Meta:
         ordering = ('hasta', 'id')
-
-
-class Exploracion(models.Model):
-    """Un explorador mandado a una celda en la niebla. Ver `motor.niebla`.
-
-    Mientras `returned_at` es nulo está fuera y gasta una plaza de sonda. La fila se queda
-    después para contarlo en «mientras no estabas», hasta que el jugador la da por vista.
-    """
-
-    player = models.ForeignKey(Player, related_name='exploraciones', on_delete=models.CASCADE)
-    parcel = models.ForeignKey('Parcel', related_name='exploraciones', on_delete=models.CASCADE)
-    started_at = models.DateTimeField()
-    ready_at = models.DateTimeField()
-    returned_at = models.DateTimeField(null=True, blank=True)
-    seen = models.BooleanField(default=False, help_text='Si el jugador ya sabe que ha vuelto')
-
-    class Meta:
-        ordering = ('ready_at', 'id')
-
-    def __str__(self):
-        return f'Explorador en ({self.parcel.x},{self.parcel.y}) de {self.player}'
 
 
 class Expedicion(models.Model):

@@ -17,8 +17,6 @@
  * con los trazados. El disco es siempre el mismo dibujo, así que se pinta una vez.
  */
 
-import { drawAutomaton } from './automata'
-
 const SCALE = 0.25
 
 let scratch = null
@@ -217,31 +215,87 @@ export function drawUnknown(ctx, { tile, startX, endX, startY, endY }, hidden, b
 }
 
 /**
- * El explorador que está fuera: los anillos con los que barre la celda y el Zumbador dando vueltas
- * encima de la niebla. La barra con lo que falta la pone quien llama.
+ * Lo que se intuye de una celda en la niebla pegada a lo conocido: un brillo (nido o gigante) y
+ * una veta (depósito). Sin tipo: la veta es siempre del mismo color.
  */
-export function drawScouting(ctx, x, y, tile, clock) {
-  const cx = (x + 0.5) * tile
-  const cy = (y + 0.55) * tile
+export function drawHint(ctx, { x, y, brillo, veta }, tile, clock) {
   ctx.save()
-  ctx.strokeStyle = '#7FD8F7'
-  ctx.lineWidth = Math.max(1, tile * 0.022)
-  for (let i = 0; i < 3; i++) {
-    const wave = (clock * 0.45 + i / 3) % 1
-    ctx.globalAlpha = (1 - wave) * 0.85
-    ctx.beginPath()
-    ctx.ellipse(cx, cy + tile * 0.1, tile * (0.1 + 0.34 * wave), tile * (0.05 + 0.18 * wave),
-      0, 0, Math.PI * 2)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  if (veta) {
+    // Una beta en diagonal, gruesa en el medio, con tres pepitas a lo largo.
+    const path = (points) => {
+      ctx.beginPath()
+      points.forEach(([u, v], i) => ctx[i ? 'lineTo' : 'moveTo']((x + u) * tile, (y + v) * tile))
+      ctx.closePath()
+    }
+    ctx.globalAlpha = 0.9
+    ctx.strokeStyle = '#3B261C'
+    ctx.lineWidth = Math.max(1, tile * 0.025)
+    ctx.fillStyle = '#5A3A2A'
+    path([[0.14, 0.82], [0.34, 0.68], [0.45, 0.55], [0.66, 0.47], [0.86, 0.24],
+      [0.72, 0.52], [0.55, 0.64], [0.4, 0.76]])
+    ctx.fill()
     ctx.stroke()
+    ctx.fillStyle = '#E2C79C'
+    ;[[0.3, 0.73, 0.075], [0.52, 0.58, 0.11], [0.73, 0.42, 0.065]].forEach(([u, v, r]) => {
+      path([[u - r, v], [u, v - r * 0.8], [u + r, v - r * 0.1], [u + r * 0.2, v + r * 0.75]])
+      ctx.fill()
+      ctx.stroke()
+    })
+  }
+  if (brillo) {
+    const beat = 0.5 + 0.5 * Math.sin(clock * 2.2 + noise(x, y, 7) * 6.3)
+    const cx = (x + 0.56) * tile
+    const cy = (y + 0.36) * tile
+    const r = tile * (0.11 + 0.07 * beat)
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.2)
+    glow.addColorStop(0, `rgba(255,214,120,${0.45 + 0.35 * beat})`)
+    glow.addColorStop(1, 'rgba(255,214,120,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(cx - r * 2.2, cy - r * 2.2, r * 4.4, r * 4.4)
+    // El destello: una estrella de cuatro puntas.
+    ctx.fillStyle = '#FFF3CF'
+    ctx.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const long = i % 2 ? r * 0.22 : r
+      const a = (i * Math.PI) / 4
+      ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * long, cy + Math.sin(a) * long)
+    }
+    ctx.closePath()
+    ctx.fill()
   }
   ctx.restore()
-  drawAutomaton(
-    ctx,
-    x + 0.5 + Math.cos(clock * 0.9) * 0.14,
-    y + 0.42 + Math.sin(clock * 1.8) * 0.05,
-    tile,
-    { role: 'scout', dug: false, facing: Math.sin(clock * 0.9) > 0 ? -1 : 1 },
-  )
+}
+
+/** Cuánto tarda en abrirse la niebla de las celdas recién despejadas, en segundos. */
+export const OPENING_SECONDS = 1.8
+
+/**
+ * La niebla de las celdas recién despejadas, abriéndose: el polvo se deshace y se aparta hacia
+ * fuera de la colonia. `cells` son `{ x, y, dx, dy }`, con hacia dónde se va; `t`, de 0 a 1.
+ */
+export function drawOpening(ctx, cells, tile, t) {
+  if (!puffs) return
+  const gone = 1 - (1 - t) ** 2
+  ctx.save()
+  ctx.globalAlpha = Math.max(0, 1 - t * 1.8)
+  ctx.fillStyle = DUST
+  ctx.beginPath()
+  cells.forEach(({ x, y }) => ctx.rect(x * tile - 0.5, y * tile - 0.5, tile + 1, tile + 1))
+  ctx.fill()
+  cells.forEach(({ x, y, dx, dy }) => {
+    for (let i = 0; i < 7; i++) {
+      const u = noise(x, y, i + 30)
+      const v = noise(x, y, i + 40)
+      const r = tile * (0.28 + 0.2 * noise(x, y, i + 50)) * (1 + gone * 0.5)
+      const cx = (x + u + (dx + (u - 0.5)) * gone * 0.8) * tile
+      const cy = (y + v + (dy + (v - 0.5)) * gone * 0.8) * tile
+      ctx.globalAlpha = 1 - t
+      ctx.drawImage(i % 2 ? puffs.edge : puffs.light, cx - r, cy - r, r * 2, r * 2)
+    }
+  })
+  ctx.restore()
 }
 
 /** Viñeta: el mundo no debe terminar en un corte recto contra el borde del lienzo. */

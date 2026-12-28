@@ -33,30 +33,11 @@ ese `automata`, mirando a ella, con un rótulo con su `nombre` y si está en el 
 el identificador se repite, elige la que está en obra. Sin el parámetro, o si no hay tal máquina,
 arranca como siempre. En `captura.sh` es `--automata=<id>`, y manda sobre `--vista`.
 
-## Reconocer a pie
+## Lo que cambia la partida
 
-Es lo único del visor que cambia la partida (`diseno.md` §13 y §14). «Ayudar en una obra» se quitó
-con la conquista por espera (#488): el visor todavía trae su código, pero ninguna celda lo ofrece.
-
-```
-POST /api/marsform/planeta/reconocer/
-Authorization: Bearer <token de acceso>
-Content-Type: application/json
-
-{"x": 0, "y": 3, "automata": 1}
-```
-
-`x`, `y` es la celda y `automata`, el de la máquina a la que se está conectado. Las condiciones son
-las del explorador de la consola: la celda está en la niebla, es vecina de una conocida y no va nadie
-hacia ella; y el autómata tiene una plaza libre. Si vale, contesta `201` con `{"segundos": 180}`, lo
-que va a tardar (`GAME_SCOUT_FOOT_SECONDS`, provisional). Es una exploración como las demás: ocupa esa
-plaza, la consola la enseña y la celda queda reconocida en la primera lectura después de la hora. Si
-no vale, `400` con `{"error": "..."}`, una frase para el jugador. El servidor no sabe dónde está el
-autómata dentro del 3D, así que la cercanía a la celda no se comprueba.
-
-El visor la ofrece, con la tecla R o su botón, a 3 m o menos del borde de una celda `reconocible`, y
-solo si está conectado a un autómata. Cuenta atrás con `segundos` y al acabar vuelve a leer la
-partida.
+Nada. «Reconocer a pie» se quitó con el explorador: ganar una celda despeja sus vecinas
+(`diseno.md` §13). «Ayudar en una obra» se quitó con la conquista por espera (#488): el visor todavía
+trae su código, pero ninguna celda lo ofrece.
 
 ## Forzar los parámetros
 
@@ -116,14 +97,12 @@ aplica **no viaja**: no llega como `null`.
 | `estado` | qué es |
 | --- | --- |
 | `niebla` | Solo se sabe que existe: no trae nada del terreno (ver «La niebla») |
-| `reconocida` | Se sabe qué hay, y no es tuya |
+| `reconocida` | Fuera de la niebla y no es tuya |
 | `conquistada` | Es de la colonia |
 | `nucleo` | El módulo de aterrizaje. No se conquista |
 
 | campo | cuándo viaja | qué es |
 | --- | --- | --- |
-| `reconocible` | en `niebla`, si se puede mandar a alguien | `true`. Vecina de una conocida y sin nadie en camino |
-| `explorando` | en `niebla`, si va alguien hacia ella | `automata` (puede faltar o ser `null` si ya no existe) y `segundos` que quedan |
 | `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
 | `yacimiento` | si lo hay y la celda no está en `niebla` | `hielo`, `metales` o `minerales` |
 | `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web, con el tope que pone el planeta: 1 sin agua líquida y 2 con ella |
@@ -153,7 +132,7 @@ la web es decorativo. El visor genera el relieve por su cuenta.
 ## La niebla
 
 De las celdas en la niebla de `diseno.md` §13 (`motor/niebla.py`) no se dice nada del terreno:
-`{"x": 7, "y": 7, "estado": "niebla"}`, más `reconocible` o `explorando` cuando toca. Las partidas empezadas sin niebla, o con `GAME_NIEBLA=0`,
+`{"x": 7, "y": 7, "estado": "niebla"}`. Las partidas empezadas sin niebla, o con `GAME_NIEBLA=0`,
 contestan todo el sector.
 
 ## Tamaño

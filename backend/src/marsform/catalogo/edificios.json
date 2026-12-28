@@ -486,7 +486,7 @@
     "key": "vigia",
     "name": "Torre de vigía",
     "icon": "🏗️",
-    "description": "Una sonda más",
+    "description": "Despeja a tres pasos",
     "kind": "support",
     "familia": "obra",
     "produces": null,

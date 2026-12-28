@@ -145,7 +145,7 @@ DATABASES = {
 
 # Game balance constants.
 #
-# Los relojes (explorar, conquistar y construir) salen del catálogo, `catalogo/tiempos.json`: crecen
+# Los relojes (conquistar y construir) salen del catálogo, `catalogo/tiempos.json`: crecen
 # poco a poco con la distancia y con el nivel, sin saltos (`docs/diseno.md` §9, `docs/ritmo.md`).
 _TIEMPOS = json.loads(
     open(os.path.join(BASE_DIR, 'catalogo', 'tiempos.json'), encoding='utf-8').read())
@@ -272,7 +272,7 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 #   el día que se pudieron encontrar — comprar cuadrillas con dinero era comprar el ritmo del juego.
 #   La de 4-6 está donde estaba el Recolector (#470), y **en el mismo sitio de la lista**: el orden
 #   decide quién se aparta cuando dos caen en la misma celda.
-# * **Vigía, tres.** Una sonda más cada una; no pelea, así que no mueve la frontera: lo que da es mapa. Y
+# * **Vigía, tres.** Despejan niebla; no pelea, así que no mueve la frontera: lo que da es mapa. Y
 #   el mapa solo vale mientras haya mapa por ver, de ahí que la última esté en el 16-19 y no más
 #   lejos. Que sean tres y colocadas por el sorteo hace además que **mudarlas** signifique algo.
 #
@@ -470,22 +470,8 @@ GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 # **La niebla** (`docs/diseno.md` §13). Solo vale para las partidas que se empiecen con ella
 # encendida (ver `Player.con_niebla`). `GAME_NIEBLA=0` la apaga.
 GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
-# Al empezar se ven la muralla y las celdas a esta distancia de ella (decisión #78).
+# Se ven las celdas a esta distancia de la muralla inicial (decisión #78) y de lo conquistado.
 GAME_NIEBLA_VECINAS = 1
-# Cuántas exploraciones puede haber a la vez: las sondas de la colonia, que no son máquinas.
-# Provisional.
-GAME_SCOUT_SLOTS = int(os.environ.get(
-    'GAME_SCOUT_SLOTS', str(_TIEMPOS['exploracion']['plazas'])))
-# Lo que tarda el explorador: crece con el anillo de la celda y se multiplica por los pasos hasta la
-# muralla. Pegado a ella, lo cercano son segundos; lo lejano, minutos, hasta 15.
-GAME_SCOUT_MIN_SECONDS = int(os.environ.get(
-    'GAME_SCOUT_MIN_SECONDS', str(_TIEMPOS['exploracion']['base_segundos'])))
-GAME_SCOUT_MAX_SECONDS = int(os.environ.get(
-    'GAME_SCOUT_MAX_SECONDS', str(_TIEMPOS['exploracion']['max_segundos'])))
-GAME_SCOUT_RING_GROWTH = Decimal(os.environ.get(
-    'GAME_SCOUT_RING_GROWTH', _TIEMPOS['exploracion']['por_anillo']))
-# A pie, con el autómata conectado desde el 3D: poco y siempre lo mismo. Provisional.
-GAME_SCOUT_FOOT_SECONDS = int(os.environ.get('GAME_SCOUT_FOOT_SECONDS', str(180)))
 
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
 GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(10 * 60)))
