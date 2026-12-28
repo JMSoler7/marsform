@@ -632,10 +632,12 @@ unos 93 s de juego).
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
   se fija al empezar y crece con el anillo y con la brigada que entra. Espera fuera de
   cámara, sin dibujarse, y entra corriendo por oleadas. Son muchos y débiles de uno en uno, y el Trípode dispara en
-  ráfaga. Siguen viniendo
-  aunque no se cierre ningún tramo; si se acaba antes que el muro, no sale nadie más.
+  ráfaga. Vienen muy seguidas (cada 2 segundos, más o menos), aunque no se cierre ningún tramo.
+- **Acabar con la horda también gana la celda** (el dueño, 28/12/2026): si no queda ningún bicho,
+  gigantes incluidos, los tramos que falten se cierran solos en un par de segundos. Una celda
+  nunca se queda a medias.
 - **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
-  último hueco es el momento más intenso. Se sigue ganando al cerrar el muro.
+  último hueco es el momento más intenso. Cerrar el muro gana la celda aunque quede horda.
 
 ### El tirador
 
