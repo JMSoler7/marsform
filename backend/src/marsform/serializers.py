@@ -966,6 +966,21 @@ def _enterrado(parcel, player):
     }
 
 
+def cuadrilla_libre(soldiers):
+    """Los autómatas que entrarían ahora en una partida: `(soldado, estadísticas)`, uno por plaza."""
+    crew = []
+    for soldier in soldiers:
+        kind = soldier.soldier_type
+        if kind is None:
+            continue
+        stats = muralla.estadisticas(
+            kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA)
+        if stats is None:
+            continue
+        crew += [(soldier, stats)] * max(0, soldier.slots - soldier.busy_count)
+    return crew
+
+
 def serialize_briefing(parcel, player, now=None, colony=None):
     """Lo que se ve antes de abrir una obra en una celda: cuánto cuesta, qué pide y qué paga."""
     moment = now or timezone.now()
@@ -995,6 +1010,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
     roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
     alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+    cuadrilla = [stats for _, stats in cuadrilla_libre(player.soldiers(colony))]
 
     return {
         'x': parcel.x,
@@ -1058,7 +1074,7 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         'partida': {
             **muralla.dificultad(
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
-                reglas=catalogo.MURALLA),
+                cuadrilla=cuadrilla, reglas=catalogo.MURALLA),
             'alturas': alturas,
         },
     }

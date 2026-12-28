@@ -7,70 +7,16 @@
  * obra para defender. Las cifras sirven para comparar celdas entre sí, no para saber cuánto gana un
  * jugador.
  *
+ * La dificultad y las estadísticas las calcula `motor/muralla`, así que necesita el Python del
+ * backend. Con `--sin-compensar` mide como si toda brigada fuera la de referencia.
+ *
  *   npm --prefix frontend run muralla:mide
  */
-import { readFile } from 'node:fs/promises'
-import { createServer } from 'vite'
-import { juegaPaso } from './muralla-ia.mjs'
-
-const vite = await createServer({
-  root: new URL('..', import.meta.url).pathname,
-  logLevel: 'error',
-  server: { middlewareMode: true, hmr: false },
-  appType: 'custom',
-})
-const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.js')
-const lee = async (nombre) => JSON.parse(await readFile(
-  new URL(`../../backend/src/marsform/catalogo/${nombre}`, import.meta.url), 'utf8'))
-const catalogo = await lee('muralla.json')
-const chasis = await lee('chasis.json')
-
-const redondea = (valor, cifras) => Number(valor.toFixed(cifras))
-const curva = (c, anillo) => Math.min(c.max, c.base + c.por_anillo * (anillo - 1))
-
-/** Como `motor/muralla.dificultad`, con la celda intacta. */
-function dificultad(anillo, { nido = false, guardia = false }) {
-  const d = catalogo.dificultad
-  const valores = Object.fromEntries(['ritmo', 'tope', 'vida_bichos', 'velocidad_bichos']
-    .map((clave) => [clave, curva(d[clave], anillo)]))
-  let gigantes = anillo >= d.gigantes.desde_anillo
-    ? Math.min(d.gigantes.max, 1 + Math.floor((anillo - d.gigantes.desde_anillo) / d.gigantes.cada_anillos))
-    : 0
-  for (const [hay, extra] of [[nido, d.nido], [guardia, d.guardia]]) {
-    if (!hay) continue
-    valores.ritmo *= extra.ritmo
-    valores.vida_bichos *= extra.vida_bichos
-    valores.tope += extra.tope
-    gigantes += extra.gigantes
-  }
-  return {
-    ritmo: redondea(valores.ritmo, 2),
-    tope: Math.floor(valores.tope),
-    gigantes,
-    vida_bichos: redondea(valores.vida_bichos, 2),
-    velocidad_bichos: redondea(valores.velocidad_bichos, 2),
-    duracion_maxima: catalogo.duracion.maxima,
-  }
-}
-
-/** Como `motor/muralla.estadisticas`. */
-function estadisticas(key, nivel) {
-  const base = catalogo.automatas.find((a) => a.key === key)
-  const pasos = Math.max(0, nivel - 1)
-  const suben = catalogo.por_nivel
-  const dano = Number(chasis.find((c) => c.key === key).power_growth) ** pasos
-  return {
-    vida: Math.round(base.vida * suben.vida ** pasos),
-    dano: redondea(base.dano * dano, 1),
-    disparo: redondea(base.disparo * dano, 1),
-    recarga: redondea(base.recarga * Math.max(catalogo.recarga_minima, suben.recarga ** pasos), 2),
-    velocidad: redondea(base.velocidad * suben.velocidad ** pasos, 2),
-    construir: redondea(base.construir * suben.construir ** pasos, 4),
-    habilidad: base.habilidad,
-  }
-}
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const PARQUES = {
+  '1 Trípode': ['raso'],
   '2 Trípodes': ['raso', 'raso'],
   '3 Trípodes': ['raso', 'raso', 'raso'],
   '3 Trípodes y 1 Nevera': ['raso', 'raso', 'raso', 'cryo'],
@@ -80,47 +26,59 @@ const CELDAS = { normal: {}, guardada: { guardia: true }, 'con nido': { nido: tr
 const ANILLOS = [1, 2, 3, 4, 5, 6]
 const PARTIDAS = 40
 
-/** Las mismas semillas para todas las combinaciones. La duración es la media de las ganadas. */
-function mide(parque, nivel, celda, anillo) {
-  let ganadas = 0
-  let segundos = 0
-  for (let semilla = 1; semilla <= PARTIDAS; semilla++) {
-    const J = crearPartida({
-      semilla: semilla * 7919,
-      dificultad: dificultad(anillo, celda),
-      alturas: catalogo.alturas_iniciales,
-      automatas: parque.map((key, i) => ({ id: i, chasis: key, nombre: key, ...estadisticas(key, nivel) })),
-    })
-    while (!J.S.end) {
-      juegaPaso(J)
-      J.paso(1 / 30)
-      J.sucesos.length = 0
-    }
-    if (J.S.ganada) {
-      ganadas++
-      segundos += J.S.t
-    }
-  }
-  return {
-    victorias: Math.round((100 * ganadas) / PARTIDAS),
-    media: ganadas ? Math.round(segundos / ganadas) : null,
-  }
-}
+const casillas = Object.values(PARQUES).flatMap((parque) => NIVELES.flatMap(
+  (nivel) => Object.values(CELDAS).flatMap(
+    (celda) => ANILLOS.map((anillo) => ({ parque, nivel, celda, anillo })))))
+
+const MOTOR = `
+import json, sys
+from decimal import Decimal
+from marsform.motor import muralla
+
+def lee(nombre):
+    with open('backend/src/marsform/catalogo/' + nombre, encoding='utf-8') as fichero:
+        return json.load(fichero)
+
+reglas = lee('muralla.json')
+crece = {one['key']: Decimal(one['power_growth']) for one in lee('chasis.json')}
+alturas = muralla.alturas_de([], reglas=reglas)
+casos = []
+for casilla in json.load(sys.stdin):
+    automatas = [
+        {'id': i, 'chasis': key, 'nombre': key,
+         **muralla.estadisticas(key, casilla['nivel'], crece[key], reglas=reglas)}
+        for i, key in enumerate(casilla['parque'])]
+    celda = {'nido': False, 'guardia': False, **casilla['celda']}
+    dificultad = muralla.dificultad(
+        casilla['anillo'], **celda, alturas=alturas,
+        cuadrilla=None if '--sin-compensar' in sys.argv else automatas, reglas=reglas)
+    casos.append({'dificultad': dificultad, 'alturas': alturas, 'automatas': automatas,
+                  'partidas': ${PARTIDAS}})
+json.dump(casos, sys.stdout)
+`
+
+const REPO = fileURLToPath(new URL('../..', import.meta.url))
+const casos = execFileSync('python', ['-c', MOTOR, ...process.argv.slice(2)],
+  { cwd: REPO, input: JSON.stringify(casillas), maxBuffer: 1e8 })
+const medidas = JSON.parse(execFileSync(
+  'node', [fileURLToPath(new URL('muralla-juega.mjs', import.meta.url))],
+  { input: casos, maxBuffer: 1e8 }))
 
 console.log(`Victorias y duración media de las ganadas, ${PARTIDAS} partidas por casilla. `
   + 'En negrita: menos del 50 % o más de 3 minutos.\n')
 console.log(`| parque | nivel | celda | ${ANILLOS.map((a) => `anillo ${a}`).join(' | ')} |`)
 console.log(`| --- | --- | --- | ${ANILLOS.map(() => '---').join(' | ')} |`)
-for (const [nombre, parque] of Object.entries(PARQUES)) {
+let i = 0
+for (const nombre of Object.keys(PARQUES)) {
   for (const nivel of NIVELES) {
-    for (const [tipo, celda] of Object.entries(CELDAS)) {
-      const casillas = ANILLOS.map((anillo) => {
-        const { victorias, media } = mide(parque, nivel, celda, anillo)
-        const texto = `${victorias} %${media === null ? '' : ` · ${media} s`}`
-        return victorias < 50 || media > 180 ? `**${texto}**` : texto
+    for (const tipo of Object.keys(CELDAS)) {
+      const fila = ANILLOS.map(() => {
+        const { victorias, media } = medidas[i++]
+        const porciento = Math.round((100 * victorias) / PARTIDAS)
+        const texto = `${porciento} %${media === null ? '' : ` · ${media} s`}`
+        return porciento < 50 || media > 180 ? `**${texto}**` : texto
       })
-      console.log(`| ${nombre} | ${nivel} | ${tipo} | ${casillas.join(' | ')} |`)
+      console.log(`| ${nombre} | ${nivel} | ${tipo} | ${fila.join(' | ')} |`)
     }
   }
 }
-await vite.close()

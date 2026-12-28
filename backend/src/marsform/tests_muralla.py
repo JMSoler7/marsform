@@ -1,25 +1,67 @@
 """La conquista jugada, «La muralla avanza» (`docs/diseno.md` §18)."""
+import json
+import shutil
+import subprocess
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .catalogo import MURALLA
+from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
 from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, SoldierType
 from .motor import muralla
 
 API = '/api/marsform/'
+FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
+
+
+def automatas(*chasis, nivel=1):
+    crece = {
+        one['key']: Decimal(one['power_growth']) for one in leer_json(DIRECTORIO / CHASIS)}
+    return [
+        {'id': i, 'chasis': key, 'nombre': key,
+         **muralla.estadisticas(key, nivel, crece[key], reglas=MURALLA)}
+        for i, key in enumerate(chasis)]
 
 
 class MotorTests(SimpleTestCase):
 
-    def dificultad(self, anillo, nido=False, guardia=False, alturas=None):
+    def dificultad(self, anillo, nido=False, guardia=False, alturas=None, cuadrilla=None):
+        """Sin `cuadrilla`, la de una brigada de referencia: la celda tal cual."""
         return muralla.dificultad(
             anillo, nido=nido, guardia=guardia,
-            alturas=alturas or muralla.alturas_de([], reglas=MURALLA), reglas=MURALLA)
+            alturas=alturas or muralla.alturas_de([], reglas=MURALLA), cuadrilla=cuadrilla,
+            reglas=MURALLA)
+
+    def test_con_menos_brigada_hay_menos_bichos_y_se_construye_mas_deprisa(self):
+        entera = self.dificultad(4)
+        uno = self.dificultad(4, cuadrilla=automatas('raso'))
+        dos = self.dificultad(4, cuadrilla=automatas('raso', 'raso'))
+        for clave in ('ritmo', 'tope', 'vida_bichos', 'gigante'):
+            self.assertLess(uno[clave], dos[clave], clave)
+            self.assertLess(dos[clave], entera[clave], clave)
+        self.assertGreater(uno['obra'], dos['obra'])
+        self.assertGreater(dos['obra'], entera['obra'])
+        # El reto no cambia: los mismos gigantes, aunque aguanten menos.
+        self.assertEqual(uno['gigantes'], entera['gigantes'])
+
+    def test_a_una_brigada_fuerte_no_se_le_endurece(self):
+        sobrada = automatas(*['raso'] * 6, 'remachadora', nivel=8)
+        self.assertEqual(self.dificultad(4, cuadrilla=sobrada), self.dificultad(4))
+
+    def test_el_nivel_cuenta_menos_para_la_dificultad_que_para_el_combate(self):
+        uno, seis = automatas('raso')[0], automatas('raso', nivel=6)[0]
+        self.assertLess(seis['fuerza'] / uno['fuerza'], seis['disparo'] / uno['disparo'])
+
+    def test_en_el_anillo_1_no_hay_nido_ni_guardia(self):
+        con = self.dificultad(1, nido=True, guardia=True)
+        self.assertEqual(con, self.dificultad(1))
+        self.assertEqual(con['gigantes'], 0)
 
     def test_crece_con_el_anillo_y_tiene_tope(self):
         cerca, lejos = self.dificultad(1), self.dificultad(20)
@@ -321,6 +363,44 @@ class ApiTests(TestCase):
         self.assertEqual(
             {one['key'] for one in MURALLA['automatas']},
             set(SoldierType.objects.values_list('key', flat=True)))
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class PrimerasCeldasTests(SimpleTestCase):
+    """La colonia de inicio gana las primeras celdas (#569): la IA de `muralla-ia.mjs` juega la
+    simulación de verdad con la dificultad del motor.
+    """
+
+    PARTIDAS = 40
+
+    def test_las_primeras_celdas_se_ganan(self):
+        alturas = muralla.alturas_de([], reglas=MURALLA)
+        celdas = (
+            (1, False, False, 0.95), (2, False, False, 0.85), (2, True, False, 0.85),
+            (2, False, True, 0.85))
+        casos, pedido = [], []
+        for brigada in (('raso',), ('raso', 'raso')):
+            entran = automatas(*brigada)
+            for anillo, nido, guardia, minimo in celdas:
+                casos.append({
+                    'dificultad': muralla.dificultad(
+                        anillo, nido=nido, guardia=guardia, alturas=alturas, cuadrilla=entran,
+                        reglas=MURALLA),
+                    'alturas': alturas, 'automatas': entran, 'partidas': self.PARTIDAS})
+                pedido.append((len(brigada), anillo, nido, guardia, minimo))
+
+        jugadas = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-juega.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+
+        for (tripodes, anillo, nido, guardia, minimo), medida in zip(
+                pedido, json.loads(jugadas.stdout), strict=True):
+            with self.subTest(tripodes=tripodes, anillo=anillo, nido=nido, guardia=guardia):
+                self.assertGreaterEqual(medida['victorias'], minimo * self.PARTIDAS, medida)
+                if anillo == 1:
+                    self.assertTrue(60 <= medida['media'] <= 90, medida)
+                    self.assertLessEqual(medida['peor'], 90, medida)
 
 
 class FichaDelTallerTests(TestCase):

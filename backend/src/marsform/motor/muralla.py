@@ -45,9 +45,27 @@ def _crece(curva, anillo):
     return min(curva['max'], curva['base'] + curva['por_anillo'] * (anillo - 1))
 
 
-def dificultad(anillo, *, nido, guardia, alturas, reglas):
+def _compensa(cuadrilla, *, reglas):
+    """Cuánto se ayuda a una brigada más floja que la de referencia: por cuánto se multiplica su
+    obra y qué parte de la fuerza de referencia tiene (de 0 a 1), que es lo que se rebaja a los
+    bichos. A la que llega o la supera no se le toca: subir talleres y poner cocheras se nota
+    (`docs/diseno.md` §18). Sin nadie libre no hay partida, y no se ayuda.
+    """
+    if not cuadrilla:
+        return 1, 1
+    referencia = reglas['brigada']
+    obra = max(1, referencia['construir'] / sum(one['construir'] for one in cuadrilla))
+    fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / referencia['fuerza'])
+    return obra, fuerza
+
+
+def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     """Los parámetros de la partida de una celda. Crecen con el anillo, y un nido de jefe o La
-    Guardia los suben por encima. Se congelan al empezar.
+    Guardia los suben por encima (en el anillo 1 no hay ni lo uno ni lo otro). Lo que ponen el
+    anillo y la celda es para la brigada de referencia: con menos, hay menos bichos y cada autómata
+    levanta más deprisa. Se congelan al empezar.
+
+    `cuadrilla` son las `estadisticas` de los autómatas que entran.
     """
     curvas = reglas['dificultad']
     valores = {
@@ -58,6 +76,7 @@ def dificultad(anillo, *, nido, guardia, alturas, reglas):
     if anillo >= escalon['desde_anillo']:
         gigantes = min(
             escalon['max'], 1 + (anillo - escalon['desde_anillo']) // escalon['cada_anillos'])
+    nido, guardia = nido and anillo > 1, guardia and anillo > 1
     for hay, clave in ((nido, 'nido'), (guardia, 'guardia')):
         if not hay:
             continue
@@ -66,6 +85,11 @@ def dificultad(anillo, *, nido, guardia, alturas, reglas):
         valores['vida_bichos'] *= extra['vida_bichos']
         valores['tope'] += extra['tope']
         gigantes += extra['gigantes']
+
+    obra, fuerza = _compensa(cuadrilla, reglas=reglas)
+    valores['ritmo'] *= fuerza
+    valores['tope'] = max(reglas['brigada']['tope_minimo'], valores['tope'] * fuerza)
+    valores['vida_bichos'] *= fuerza ** reglas['brigada']['exponente_vida']
 
     duracion = reglas['duracion']
     # Cuanto menos muro falte, antes se puede cerrar.
@@ -78,6 +102,8 @@ def dificultad(anillo, *, nido, guardia, alturas, reglas):
         'ritmo': round(valores['ritmo'], 2),
         'tope': int(valores['tope']),
         'gigantes': gigantes,
+        'gigante': round(fuerza, 2),
+        'obra': round(obra, 2),
         'vida_bichos': round(valores['vida_bichos'], 2),
         'velocidad_bichos': round(valores['velocidad_bichos'], 2),
         'duracion_minima': int(minima),
@@ -104,6 +130,9 @@ def estadisticas(chasis, nivel, crecimiento, *, reglas):
         'velocidad': round(base['velocidad'] * suben['velocidad'] ** pasos, 2),
         'construir': round(base['construir'] * suben['construir'] ** pasos, 4),
         'habilidad': base['habilidad'],
+        # Lo que cuenta para la dificultad. Sube mucho menos que el daño: subir un taller tiene
+        # que hacer las celdas más fáciles, no más difíciles.
+        'fuerza': round(base['fuerza'] * suben['fuerza'] ** pasos, 2),
     }
 
 
