@@ -169,20 +169,39 @@ export function useNewsBusy() {
 }
 
 /**
- * Una entrada del registro. Las internas (`interno`: no se notan jugando, pero el juego ha cambiado
- * por dentro) llevan la marca y van más apagadas.
+ * Una entrada del registro: solo el título, y el texto al pulsarlo. Las internas (`interno`: no se
+ * notan jugando, pero el juego ha cambiado por dentro) llevan la marca y van más apagadas.
  */
 function NewsEntry({ entry }) {
+  const title = (
+    <>
+      <strong className="news-name">{entry.titulo}</strong>
+      {entry.interno && <span className="news-tag stencil">Por dentro</span>}
+    </>
+  )
   return (
     <li className={entry.interno ? 'news-internal' : undefined}>
-      <span className="stencil">
-        {formatDate(entry.fecha)}
-        {entry.interno && <span className="news-tag">Por dentro</span>}
-      </span>
-      <strong className="news-name">{entry.titulo}</strong>
-      {entry.texto && <p className="note">{entry.texto}</p>}
+      {entry.texto ? (
+        <details className="news-fold">
+          <summary>{title}</summary>
+          <p className="note">{entry.texto}</p>
+        </details>
+      ) : (
+        <div className="news-plain">{title}</div>
+      )}
     </li>
   )
+}
+
+/** Las entradas seguidas del mismo día, juntas: `[[día, entradas], …]`. */
+function byDay(entries) {
+  const days = []
+  entries.forEach((entry) => {
+    const day = formatDate(entry.fecha)
+    if (days.at(-1)?.[0] !== day) days.push([day, []])
+    days.at(-1)[1].push(entry)
+  })
+  return days
 }
 
 /** La entrada en la ventana de vuelta: la fecha y la frase para el jugador, sin el título. */
@@ -206,8 +225,15 @@ function NewsNotice({ entries, onClose }) {
         <h2 className="news-title">Novedades</h2>
 
         <ul className="well news-list">
-          {entries.map((entry) => (
-            <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+          {byDay(entries).map(([day, list]) => (
+            <li key={day}>
+              <span className="stencil">{day}</span>
+              <ul className="news-day">
+                {list.map((entry) => (
+                  <NewsEntry key={`${entry.fecha} ${entry.titulo}`} entry={entry} />
+                ))}
+              </ul>
+            </li>
           ))}
         </ul>
 

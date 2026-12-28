@@ -14,8 +14,8 @@ const CHASSIS = [
 ]
 
 /**
- * Las cuatro entradas del índice. Cada línea es una regla del juego tal como la aplica el servidor:
- * si cambia la regla, cambia la línea.
+ * Las cuatro entradas del índice. Cada línea (o fila) es una regla del juego tal como la aplica el
+ * servidor: si cambia la regla, cambia la línea.
  */
 function sections({ green, probes }) {
   const touch = window.matchMedia('(pointer: coarse)').matches
@@ -46,20 +46,17 @@ function sections({ green, probes }) {
     },
     {
       id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
-      lines: [
-        'Cada celda es una partida. Cierra el muro y es tuya.',
-        'La ficha de la celda dice los bichos y si hay gigante.',
-        'Entran todos tus autómatas libres.',
-        touch ? 'Arrastra para mover al autómata. Toca otro para cambiar.'
-          : 'Mantén el clic para mover al autómata. Clic en otro, o 1–9, para cambiar.',
-        !touch && 'Habilidad: Q, espacio o clic derecho.',
-        !touch && 'P: pausa. M: silencio.',
-        'Quieto junto a un tramo, lo construye.',
-        'Los bichos roen los tramos abiertos y muerden. El gigante tumba hasta los cerrados.',
-        'Sin vida, un autómata se avería. Otro lo repara al acercarse.',
-        'Si pierdes o te retiras, el muro queda a medias y los averiados tardan unos minutos.',
-        'Subir un taller mejora su autómata. Una cochera pegada da uno más.',
-        'Los talleres están enterrados: conquista su celda.',
+      // Etiqueta y dato. En táctil no hay filas de teclado.
+      rows: [
+        ['Mover', touch ? 'Arrastra' : 'Mantén clic'],
+        ['Cambiar', touch ? 'Toca otro' : 'Clic, 1–9'],
+        !touch && ['Habilidad', 'Q, espacio, clic derecho'],
+        !touch && ['Pausa', 'P'],
+        !touch && ['Silencio', 'M'],
+        ['Construir', 'Quieto junto al muro'],
+        ['Avería', 'Otro lo repara'],
+        ['Derrota', 'El muro queda'],
+        ['Mejorar', 'Taller, cochera'],
       ],
       chassis: true,
     },
@@ -99,7 +96,10 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
         </div>
         <p className="section-title">{section.title}</p>
         <ul className="list">
-          {section.lines.filter(Boolean).map((line) => <li key={line}>{line}</li>)}
+          {section.lines?.filter(Boolean).map((line) => <li key={line}>{line}</li>)}
+          {section.rows?.filter(Boolean).map(([label, value]) => (
+            <li key={label}><strong>{label}</strong> · {value}</li>
+          ))}
           {section.chassis && CHASSIS.map(([role, name, what]) => (
             <li key={role} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <RoleBadge role={role} size={26} />
