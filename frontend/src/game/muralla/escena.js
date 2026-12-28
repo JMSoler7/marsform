@@ -26,7 +26,7 @@ const rr = (a, b) => a + R() * (b - a)
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
  * pantalla a suelo, y adonde va el arma) y `cierra()`.
  */
-export function crearEscena(lienzo, J, { semilla }) {
+export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -281,7 +281,7 @@ export function crearEscena(lienzo, J, { semilla }) {
   })
 
   // ---------- el tirador ----------
-  const tirador = J.tirador ? cuerpoTirador(PUESTO.y, mat) : null
+  const tirador = J.tirador ? (propuesta.tirador ?? cuerpoTirador)(PUESTO.y, mat) : null
   let retroceso = 0
   let fogonazo = 0
   let luzBoca = null
