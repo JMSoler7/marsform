@@ -1,8 +1,8 @@
 /**
  * Los tres bichos de «La muralla»: el menudo y el gordo son guerreros (cabeza en huso, mandíbula
  * dentada, brazos plegados por encima y patas de guadaña) y el gigante, un tanque de la misma
- * familia. Miran a +x. Con ochenta vivos y cientos esperando, cada uno va con las piezas justas:
- * los ojos van fundidos con el cuerpo y los que esperan son una silueta de una pieza.
+ * familia. Miran a +x. Con ochenta vivos a la vez, cada uno va con las piezas justas: los ojos van
+ * fundidos con el cuerpo.
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -145,23 +145,6 @@ function tanque(c) {
   }
 }
 
-/** El guerrero visto de lejos, entero y de una pieza, para la horda que espera. */
-const silueta = (c) => une(
-  tramo([0, 2.4, 0], [-1.85, 3.2, 0], 0.62, 0, c.negro, 4),
-  tramo([0, 2.4, 0], [2.6, 2, 0], 0.62, 0.05, c.negro, 4),
-  tramo([0.1, 2.15, 0], [2, 2.05, 0], 0.5, 0.05, c.raya, 3),
-  // El lomo rayado: desde arriba, lo que separa a uno del de al lado.
-  tramo([1.5, 2.75, 0], [-1.3, 3.35, 0], 0.26, 0.05, c.raya, 3),
-  tramo([0.1, 2.2, 0], [-0.3, 1, 0], 0.42, 0.3, c.negro, 4),
-  tramo([0.3, 1.7, 0], [1.9, 1.2, 0], 0.32, 0, c.raya, 3),
-  lados((s) => [
-    tramo([-0.2, 2.6, 0.4 * s], [2, 3.2, 0.5 * s], 0.15, 0, c.negro, 3),
-    [0.9, -1.2].map((x) => [
-      tramo([0, 1.1, 0.3 * s], [x, 1.7, 1.5 * s], 0.2, 0.22, c.negro, 3),
-      tramo([x, 1.75, 1.5 * s], [x * 1.3, 0, 2.3 * s], 0.22, 0, c.negro, 3),
-    ]),
-  ]))
-
 /** Las piezas y los materiales que comparten todos los bichos de la partida. */
 export function moldesDeBicho() {
   const menudo = { negro: '#33292a', raya: '#ff8420' }
@@ -171,7 +154,6 @@ export function moldesDeBicho() {
       guerrero({ negro: '#262029', raya: '#ff4a1c' }, { cresta: 1.25, puas: 3, brazo: 1.15 }),
       tanque({ negro: '#2b272e', raya: '#ff7a1c' }),
     ],
-    lejos: silueta(menudo),
     normal: M('#fff', { vertexColors: true, roughness: 0.3 }),
     hielo: new THREE.MeshStandardMaterial({
       color: '#a8e6ff', emissive: '#2d8fc4', emissiveIntensity: 0.5, roughness: 0.12, metalness: 0.1,
