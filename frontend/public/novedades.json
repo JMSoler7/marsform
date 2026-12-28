@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Ficha de celda libre: la dificultad de un vistazo, sin filas «no»",
+    "texto": "Al mirar una celda para conquistarla, ves de un vistazo cómo de duros son sus bichos, si hay gigante y cuánto muro queda ya levantado.",
+    "pr": 540,
+    "issue": 538
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Máquina desenterrada: el aviso dice su habilidad en la muralla, no su oficio",
     "texto": "Al desenterrar una máquina, el aviso te dice qué hace en la muralla, como congelar o embestir.",
     "pr": 536,
