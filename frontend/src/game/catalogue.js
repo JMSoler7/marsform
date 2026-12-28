@@ -1,4 +1,6 @@
-import { canAfford, perHour } from './resources'
+import {
+  FLOW_ORDER, canAfford, perHour, resourceMeta,
+} from './resources'
 
 /**
  * El orden de las familias en «Construir»: primero lo de la apertura (luz, monedas y piezas), que es
@@ -54,6 +56,31 @@ export function byReadiness(blueprints, colony) {
 /** El plano del catálogo que produce ese caudal; sin él, la colonia todavía no puede levantarlo. */
 export function producerOf(blueprints, resource) {
   return (blueprints ?? []).find((blueprint) => blueprint.produces === resource) ?? null
+}
+
+/**
+ * Qué caudal falta, dicho como lo dice la barra de arriba: «falta luz», «faltan piezas», «falta luz
+ * y piezas». La luz va primero, y el verbo concuerda con lo primero que se nombra.
+ */
+export function missingFlows(keys) {
+  const names = [...keys]
+    .sort((a, b) => FLOW_ORDER.indexOf(a) - FLOW_ORDER.indexOf(b))
+    .map((key) => (key === 'energy' ? 'luz' : resourceMeta(key).label.toLowerCase()))
+  if (names.length === 0) return null
+  const list = names.length > 1
+    ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+    : names[0]
+  return `${names[0].endsWith('s') ? 'faltan' : 'falta'} ${list}`
+}
+
+/**
+ * A quién llevar si falta caudal: el productor del primero que se nombra y que se pueda levantar.
+ * `short` es el de `buildState`. Devuelve `{ key, source }`, o nada.
+ */
+export function flowFix(short, blueprints) {
+  return FLOW_ORDER.filter((key) => short.some(([missing]) => missing === key))
+    .map((key) => ({ key, source: producerOf(blueprints, key) }))
+    .find(({ source }) => source) ?? null
 }
 
 /** Si en un grupo de `byFamily` hay algo que levantar ahora. */
