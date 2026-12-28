@@ -88,7 +88,7 @@ for (let semilla = 1; semilla <= semillas; semilla++) {
     const alturas = [1, 1, 1, 1, 1, 1, 1].map((h, i) => (i === hueco ? 0 : h))
     const J = crearPartida({
       semilla: semilla * 7919, alturas, automatas: automatas.slice(0, 1),
-      dificultad: { ...dificultad, tope: 0, gigantes: 0 },
+      dificultad: { ...dificultad, tope: 0, horda: 0, gigantes: 0 },
     })
     const rocas = piedras(semilla * 7919).filter((o) => o.r)
     // El autómata, lejos y averiado: que no haya a quién perseguir.

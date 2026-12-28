@@ -10,15 +10,16 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
 import {
-  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, ico, malla, materiales, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { animaBicho, cuerpoBicho, mataBicho, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
 
-const { sin, cos, min, max, abs, hypot, atan2, floor, PI, random: R } = Math
+const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
 
 /**
@@ -297,40 +298,27 @@ export function crearEscena(lienzo, J, { semilla }) {
       if (!v) {
         v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
         v.t.rotation.set(0, 0, 0)
-        v.t.position.y = 0
+        v.t.position.set(0, 0, 0)
+        v.golpe = 0
+        v.cargaba = false
         scene.add(v.g)
         vivos.set(b.uid, v)
       }
       v.g.position.set(b.x, b.y, b.z)
       if (b.dead) {
         v.g.scale.setScalar(b.d.s * clamp((1.7 - b.dead) * 2))
-        v.t.rotation.x = b.rx
-        if (b.volteo) v.t.position.y = 1.6
+        mataBicho(v, b)
         continue
       }
       const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
-      if (v.mat !== m) {
-        v.mat = m
-        v.cuerpo.material = m
-        v.patas.forEach((p) => { p.m.material = m })
-        v.ojo.visible = m !== molde.hielo
-      }
+      visteBicho(v, m, molde)
       v.g.scale.setScalar(b.d.s)
       if (b.fly) {
         v.t.rotation.set(b.rx, 0, b.rz)
         continue
       }
       v.g.rotation.y = -b.dir
-      v.t.rotation.x = 0
-      v.t.position.y = b.run ? abs(sin(J.S.t * 12 * b.sp + b.ph)) * 0.12 : 0
-      v.t.rotation.z = b.k === 2 && b.wind > 0 ? 0.55 * (1 - abs(b.wind - 0.25)) : 0
-      for (const p of v.patas) {
-        const f = b.ph + (p.f % 2 ^ (p.s > 0) ? PI : 0)
-        if (b.fz <= 0) {
-          p.l.rotation.y = (p.s < 0 ? PI : 0) + (1 - p.f) * 0.5 * p.s + sin(f) * 0.38 * (b.run ? 1 : 0.12)
-          p.l.rotation.x = max(0, cos(f)) * -0.35 * (b.run ? 1 : 0.1)
-        }
-      }
+      if (b.fz <= 0) animaBicho(v, b, J.S.t, dt)
       if (b.k === 2 && b.wind > 0 && aviso < avisos.length) {
         const t = avisos[aviso++]
         t.visible = true
@@ -367,6 +355,34 @@ export function crearEscena(lienzo, J, { semilla }) {
       m.geometry.dispose()
       balas.delete(uid)
     }
+  }
+
+  // La horda que espera en el horizonte: solo las siluetas, de una sola pasada.
+  const POR_GRUPO = 60
+  const espera = new THREE.InstancedMesh(molde.lejos, molde.normal, POR_GRUPO * J.horda.grupos.length)
+  espera.frustumCulled = false
+  scene.add(espera)
+  const puesto = new THREE.Object3D()
+  let esperando = -1
+  function pintaHorda() {
+    const { quedan, grupos } = J.horda
+    if (quedan === esperando) return
+    esperando = quedan
+    let n = 0
+    grupos.forEach((g, j) => {
+      for (let i = 0; i < min(g.n, POR_GRUPO); i++) {
+        // En espiral, apretados, mirando a la celda.
+        const r = 0.6 * sqrt(i + 0.5)
+        const a = i * 2.4 + j
+        puesto.position.set(g.x + cos(a) * r, 0, g.z + sin(a) * r)
+        puesto.rotation.y = -atan2(-g.z, -g.x) + sin(i * 7.3) * 0.4
+        puesto.scale.setScalar(J.castas[0].s)
+        puesto.updateMatrix()
+        espera.setMatrixAt(n++, puesto.matrix)
+      }
+    })
+    espera.count = n
+    espera.instanceMatrix.needsUpdate = true
   }
 
   function pintaBarreras() {
@@ -408,7 +424,7 @@ export function crearEscena(lienzo, J, { semilla }) {
     switch (e.tipo) {
       case 'disparo':
         fx.traza(e.de, e.a)
-        SONIDOS.disparo()
+        SONIDOS.rafaga()
         break
       case 'lanza':
         fx.burst(e.x, 1.6, e.z, 8, [bots[e.bot].color, '#fff'], 4, { glow: 1, life: 0.3 })
@@ -439,7 +455,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           SONIDOS.romper()
         } else {
           fx.burst(e.x, e.y, e.z, e.k === 2 ? 90 : 9, ['#b9d63a', '#7f9a1f', '#4a1c18'], 6, { s: e.s * 1.6 })
-          SONIDOS.aplasta()
+          SONIDOS.baja()
         }
         if (e.k === 2) {
           SONIDOS.estallido()
@@ -447,6 +463,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           fx.boomLight(e.x, e.z, '#ffb060', 900)
         }
         break
+      case 'oleada': SONIDOS.oleada(); break
       case 'embiste': SONIDOS.embestida(); break
       case 'choque': SONIDOS.romper(); break
       case 'aplasta': SONIDOS.aplasta(); break
@@ -658,6 +675,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       for (const e of J.sucesos) cuenta(e)
       pintaAutomatas(dt)
       pintaBichos(dt)
+      pintaHorda()
       pintaBarreras()
       pintaMuros(dt)
       fx.avanza(dt)

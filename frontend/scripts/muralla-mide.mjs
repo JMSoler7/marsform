@@ -78,7 +78,10 @@ let i = 0
 for (const parque of Object.keys(PARQUES)) {
   for (const nivel of NIVELES) {
     for (const celda of Object.keys(CELDAS)) {
-      const anillos = ANILLOS.map(() => ({ ia: texto(medidas[i++]), torpe: texto(medidas[i++]) }))
+      const anillos = ANILLOS.map(() => {
+        const { bichos, vivos } = medidas[i]
+        return { horda: `${bichos} · ${vivos}`, ia: texto(medidas[i++]), torpe: texto(medidas[i++]) }
+      })
       filas.push({ parque, nivel, celda, anillos })
     }
   }
@@ -97,6 +100,14 @@ ANILLOS.forEach((anillo, a) => {
     console.log(`| ${anillo} | ${celda} | ${parque} | ${anillos[a].ia} | ${anillos[a].torpe} |`)
   }
 })
+console.log('\nLa horda con la colonia de inicio y la IA, celda normal (de media por partida: bichos que '
+  + 'salen y máximo de vivos a la vez):\n')
+console.log('| parque | ' + ANILLOS.map((a) => `anillo ${a}`).join(' | ') + ' |')
+console.log(`| --- | ${ANILLOS.map(() => '---').join(' | ')} |`)
+for (const { parque, nivel, celda, anillos } of filas) {
+  if (celda !== 'normal' || (nivel !== 1 && nivel !== 6)) continue
+  console.log(`| ${parque}, nivel ${nivel} | ${anillos.map(({ horda }) => horda).join(' | ')} |`)
+}
 console.log('\nTodos los parques (en cada casilla, IA / torpe):\n')
 console.log(`| parque | nivel | celda | ${ANILLOS.map((a) => `anillo ${a}`).join(' | ')} |`)
 console.log(`| --- | --- | --- | ${ANILLOS.map(() => '---').join(' | ')} |`)

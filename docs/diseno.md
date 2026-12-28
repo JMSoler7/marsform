@@ -624,6 +624,12 @@ unos 93 s de juego).
 - Cada autómata tiene **una habilidad** con recarga: Trípode, cañonazo (y dispara solo); Nevera,
   congelar; Rodillo, embestir; Remachadora, cerrar un tramo de golpe. Combos al llevarse varios.
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
+- **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
+  se fija al empezar y crece con el anillo y con la brigada que entra. Espera fuera, en el
+  horizonte, y sale por oleadas. Son muchos y débiles de uno en uno, y el Trípode dispara en
+  ráfaga. Si se acaba antes que el muro, no sale nadie más.
+- **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
+  último hueco es el momento más intenso. Se sigue ganando al cerrar el muro.
 
 ### Las reglas en la partida grande
 

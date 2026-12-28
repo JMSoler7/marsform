@@ -2,7 +2,8 @@
  * Juega partidas de «La muralla avanza» sin pintar nada, con la IA de `muralla-ia.mjs` o,
  * con `torpe: true`, con el jugador de `muralla-torpe.mjs`. Por la
  * entrada llega una lista de casos `{ dificultad, alturas, automatas, partidas, torpe }`, tal como los da
- * `motor/muralla`; por la salida, de cada uno, `{ victorias, media, peor, mejor }`: las partidas ganadas y
+ * `motor/muralla`; por la salida, de cada uno, `{ bichos, vivos, victorias, media, peor, mejor }`: los
+ * bichos que salen y el máximo de vivos (de media por partida), las partidas ganadas y
  * los segundos, de media, la más larga y la
  * más corta, de las ganadas.
  *
@@ -27,17 +28,26 @@ const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.
 function juega({ dificultad, alturas, automatas, partidas, torpe }) {
   const jugador = torpe ? juegaTorpe : juegaPaso
   const tiempos = []
+  let salidos = 0
+  let pico = 0
   for (let semilla = 1; semilla <= partidas; semilla++) {
     const J = crearPartida({ semilla: semilla * 7919, dificultad, alturas, automatas })
+    let maximo = 0
     while (!J.S.end) {
       jugador(J)
       J.paso(1 / 30)
       J.sucesos.length = 0
+      maximo = Math.max(maximo, J.bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0))
     }
+    pico += maximo
+    salidos += J.horda.total - J.horda.quedan
     if (J.S.ganada) tiempos.push(J.S.t)
   }
   const ganadas = tiempos.length
   return {
+    // De media por partida: los bichos que han salido y los vivos en el momento de más.
+    bichos: partidas ? Math.round(salidos / partidas) : 0,
+    vivos: partidas ? Math.round(pico / partidas) : 0,
     victorias: ganadas,
     media: ganadas ? Math.round(tiempos.reduce((a, t) => a + t, 0) / ganadas) : null,
     peor: ganadas ? Math.round(Math.max(...tiempos)) : null,

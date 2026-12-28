@@ -42,7 +42,7 @@ class MotorTests(SimpleTestCase):
         entera = self.dificultad(4)
         uno = self.dificultad(4, cuadrilla=automatas('raso'))
         dos = self.dificultad(4, cuadrilla=automatas('raso', 'raso'))
-        for clave in ('ritmo', 'tope', 'vida_bichos', 'gigante'):
+        for clave in ('ritmo', 'tope', 'horda', 'vida_bichos', 'gigante'):
             self.assertLess(uno[clave], dos[clave], clave)
             self.assertLess(dos[clave], entera[clave], clave)
         self.assertGreater(uno['obra'], dos['obra'])
@@ -65,8 +65,9 @@ class MotorTests(SimpleTestCase):
 
     def test_crece_con_el_anillo_y_tiene_tope(self):
         cerca, lejos = self.dificultad(1), self.dificultad(20)
-        self.assertEqual((cerca['ritmo'], cerca['tope'], cerca['gigantes']), (0.43, 14, 0))
-        self.assertEqual((lejos['ritmo'], lejos['tope'], lejos['gigantes']), (1.45, 44, 2))
+        cifras = ('ritmo', 'tope', 'horda', 'gigantes')
+        self.assertEqual([cerca[clave] for clave in cifras], [0.43, 34, 220, 0])
+        self.assertEqual([lejos[clave] for clave in cifras], [1.45, 80, 600, 2])
         self.assertEqual(self.dificultad(3)['gigantes'], 1)
 
     def test_un_nido_y_la_guardia_la_endurecen(self):
@@ -74,6 +75,7 @@ class MotorTests(SimpleTestCase):
         for con in (self.dificultad(2, nido=True), self.dificultad(2, guardia=True)):
             self.assertGreater(con['ritmo'], base['ritmo'])
             self.assertGreater(con['tope'], base['tope'])
+            self.assertGreater(con['horda'], base['horda'])
             self.assertEqual(con['gigantes'], 1)
 
     def test_con_menos_muro_por_hacer_se_puede_ganar_antes(self):
@@ -451,6 +453,18 @@ class PrimerasCeldasTests(SimpleTestCase):
                 if not torpe:
                     self.assertTrue(35 <= medida['media'] <= 45, medida)
 
+    def test_hay_horda_a_la_vista(self):
+        """Muchos a la vez (#582): de 15 a 25 en el pico del anillo 1 y 40 o más lejos."""
+        medidas = jugar([
+            caso(brigada, anillo, partidas=20)
+            for brigada, anillo in (
+                (('raso',), 1), (('raso', 'raso'), 1), (('raso', 'raso'), 8))])
+
+        uno, dos, lejos = (medida['vivos'] for medida in medidas)
+        for vivos in (uno, dos):
+            self.assertTrue(15 <= vivos <= 25, medidas)
+        self.assertGreaterEqual(lejos, 40, medidas)
+
     def test_la_duracion_crece_poco_a_poco(self):
         medidas = jugar([caso(('raso',), anillo, partidas=20) for anillo in range(1, 11)])
 
@@ -501,6 +515,34 @@ class ChoquesTests(SimpleTestCase):
         self.assertEqual(medida['atascados'], 0, medida)
         # Con un solo hueco, entran por él.
         self.assertEqual(medida['entrado'], medida['sueltos'], medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class HordaTests(SimpleTestCase):
+    """La horda tiene un número y cada tramo cerrado suelta una oleada (#582), en la simulación
+    de verdad (`muralla-horda.mjs`).
+    """
+
+    def test_no_pasa_de_su_numero_y_cerrar_un_tramo_suelta_una_oleada(self):
+        casos = [caso(('raso', 'raso'), anillo, partidas=0) for anillo in (1, 4)]
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-horda.mjs')],
+            input=json.dumps({'casos': casos, 'semillas': 4}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        self.assertEqual(medida['partidas'], 8)
+        self.assertLessEqual(medida['demas'], 0, medida)
+        # Una oleada por cada tramo que deja huecos, cada vez mayor: la del último hueco, la que más.
+        oleadas = medida['oleadas']
+        self.assertEqual(len(oleadas), 6, medida)
+        self.assertEqual(oleadas, sorted(set(oleadas)), medida)
+        for oleada, salido in zip(oleadas, medida['salido']):
+            self.assertGreaterEqual(salido, oleada, medida)
+        # Cuando se acaba, no sale nadie más.
+        self.assertEqual((medida['total'], medida['quedan']), (medida['horda'], 0), medida)
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
