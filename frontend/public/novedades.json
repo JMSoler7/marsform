@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: la horda es una masa que rodea la celda, y el minimapa enseña cada bicho donde está",
+    "texto": "La muralla: la horda que espera rodea ahora la celda como una masa, y en el minimapa ves cada bicho donde está y cómo se desprenden las oleadas antes de llegar.",
+    "pr": 613,
+    "issue": 607
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: los mandos en una barra arriba, fuera del campo",
     "texto": "En la muralla, los mandos de tus autómatas están ahora en una barra arriba, así que ya no tapan a los bichos y puedes disparar a todo el campo.",
     "pr": 610,
