@@ -1949,18 +1949,6 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #E0A33A;
 }
 
-/* Cuánto muro hay ya levantado. El margen deja que el ratón acierte para leer la cifra. */
-.celda-muro {
-  height: 5px;
-  margin: 8px 0;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgba(255, 225, 190, 0.14);
-}
-
-.celda-muro > span { display: block; height: 100%; background: var(--paper-dim); }
-
-/* Lo que da la celda, en una fila: botín, cofre y lo enterrado; delante, el candado si no toca. */
 .celda-premio {
   display: flex;
   align-items: center;

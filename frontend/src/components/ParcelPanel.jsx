@@ -119,7 +119,7 @@ export default function ParcelPanel({
           />
         ) : onConquer && (
           <CeldaMuralla
-            briefing={briefing} player={player} busy={busy}
+            briefing={briefing} parcel={parcel} player={player} busy={busy}
             onConquer={() => onConquer(selected)}
           />
         )}
