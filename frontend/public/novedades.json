@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Una sola forma de conquistar: fuera «Abrir», «Todo» y el barrido por espera",
+    "texto": "Cada celda libre tiene ahora un solo botón, «Conquistar», y la ficha enseña de un vistazo qué hay dentro y qué ganas; ya no se conquista esperando.",
+    "pr": 531,
+    "issue": 529
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Intro para conquistar y para seguir al acabar la muralla",
     "texto": "Ya puedes pulsar Intro para conquistar la celda que estás mirando y para seguir cuando acaba la partida.",
     "pr": 528,
