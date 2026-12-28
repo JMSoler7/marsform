@@ -10,5 +10,5 @@ export const CHASSIS = [
   { role: 'mortar', name: 'Oruga', ayuda: 'planta una barrera', habilidad: 'Planta barreras' },
   { role: 'scout', name: 'Zumbador', ayuda: 'atrae bichos', habilidad: 'Atrae bichos' },
   { role: 'roller', name: 'Rodillo', ayuda: 'embiste', habilidad: 'Embiste' },
-  { role: 'mender', name: 'Remachadora', ayuda: 'cierra un tramo de golpe', habilidad: 'Cierra un tramo' },
+  { role: 'mender', name: 'Remachadora', ayuda: 'atrae el muro a su tramo', habilidad: 'Atrae el muro' },
 ]

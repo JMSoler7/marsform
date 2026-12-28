@@ -624,26 +624,33 @@ unos 93 s de juego).
 
 - La celda se ve desde arriba, pegada a la muralla de la colonia. Hay que **levantar un muro**
   alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya** y reverdece.
-- Los autómatas construyen el tramo que tienen al lado si están quietos.
-- **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Un
+- **Matar levanta el muro** (el dueño, 28/12/2026, #604): cada bicho muerto, lo mate quien lo
+  mate, sube un trozo. Entre toda la horda, gigantes incluidos, suman justo lo que faltaba al
+  empezar, y el gigante vale mucho más que un bicho menudo.
+- **Los autómatas pelean y eligen dónde sube:** el material va al tramo abierto que tenga un
+  autómata quieto al lado (con varios, según lo que construye cada uno) y, si no hay ninguno, al
+  más avanzado. Lo que sobra de un tramo pasa a otro. No construyen con el tiempo.
+- **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Lo que
+  roen, o lo que tumba un gigante, vuelve al muro al matarlos. Un
   autómata con la vida a cero queda averiado y otro lo repara acercándose.
 - Cada autómata tiene **una habilidad** con recarga: Trípode, cañonazo (y dispara solo); Nevera,
-  congelar; Rodillo, embestir; Remachadora, cerrar un tramo de golpe. Combos al llevarse varios.
+  congelar; Rodillo, embestir; Remachadora, atraer a su tramo durante unos segundos el material de
+  los que caen. Combos al llevarse varios.
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
   se fija al empezar y crece con el anillo y con la brigada que entra. Espera fuera de
   cámara, sin dibujarse, y entra corriendo por oleadas. Son muchos y débiles de uno en uno, y el Trípode dispara en
   ráfaga. Vienen muy seguidas (cada 2 segundos, más o menos), aunque no se cierre ningún tramo.
-- **Acabar con la horda también gana la celda** (el dueño, 28/12/2026): si no queda ningún bicho,
-  gigantes incluidos, los tramos que falten se cierran solos en un par de segundos. Una celda
-  nunca se queda a medias.
+- **La horda y el muro acaban a la vez** (el dueño, 28/12/2026, #604): el último bicho cierra el
+  último hueco. Para que el final no se arrastre, los últimos vienen directos y más deprisa, y los
+  gigantes salen según sale la horda, suba o no el muro. Se pierde si caen todos los autómatas.
 - **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
-  último hueco es el momento más intenso. Cerrar el muro gana la celda aunque quede horda.
+  último hueco es el momento más intenso.
 
 ### El tirador
 
 Decidido el 28/12/2026 por el dueño (#587): **el jugador mata bichos con el ratón**, y es la base
-de cómo se juega. **Tú matas, los autómatas construyen.**
+de cómo se juega. **Matar levanta el muro; los autómatas pelean y eligen dónde.**
 
 - Es una persona **en lo alto de la muralla de la colonia**, con una ametralladora pesada, en un
   puesto fijo. No camina por la celda: nada humano sale de la muralla hasta el gran hito.

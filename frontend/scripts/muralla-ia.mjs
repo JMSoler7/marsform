@@ -69,7 +69,7 @@ export function juegaPaso(J) {
       const q = Math.hypot(cerca.x, cerca.z) || 1
       usa(cerca.x - (cerca.x / q) * 1.5, cerca.z - (cerca.z / q) * 1.5)
     }
-    if (b.habilidad === 'cerrar' && abiertos.some((o) => Math.hypot(o.mx - b.x, o.mz - b.z) < 4)) {
+    if (b.habilidad === 'atraer' && abiertos.some((o) => Math.hypot(o.mx - b.x, o.mz - b.z) < 4)) {
       usa(b.x, b.z)
     }
   })

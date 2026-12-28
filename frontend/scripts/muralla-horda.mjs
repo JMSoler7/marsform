@@ -7,7 +7,7 @@
  * - cerrando los tramos de uno en uno, con los autómatas apartados: las `oleadas` (cuántos manda
  *   cada tramo), lo que ha `salido` de los que esperaban tras cada una, cuántos salen en `total`
  *   dejando pasar el tiempo, la `horda` y cuántos `quedan`;
- * - sin que nadie construya, el `paron` más largo sin que llegue nadie mientras quedan esperando, y
+ * - sin cerrar tramos a mano, el `paron` más largo sin que llegue nadie mientras quedan esperando, y
  *   cómo acaba: si está `ganada` y a los cuántos segundos (`acaba`).
  *
  * Lo usan las pruebas del servidor (`tests_muralla.py`).

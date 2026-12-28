@@ -506,6 +506,9 @@ export function crearEscena(lienzo, J, { semilla }) {
       case 'enpie':
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
         break
+      case 'material':
+        fx.material(e.de, e.a)
+        break
       case 'remache':
         SONIDOS.metal()
         for (let t = 0; t <= 1; t += 0.12) {
@@ -617,10 +620,6 @@ export function crearEscena(lienzo, J, { semilla }) {
       if (b.down && b.reparan && R() < 0.3) fx.burst(b.x, 1, b.z, 1, ['#fff', '#ffd27a'], 3, { glow: 1, life: 0.4 })
       if (b.mv > 0.5 && R() < dt * 14) fx.puff(b.x - cos(b.a), 0.25, b.z - sin(b.a), '#c98a62', 1.1, 0.6, 0.32)
       if (b.dash > 0) fx.puff(b.x - b.dx, 0.5, b.z - b.dz, '#c98a62', 2, 0.7, 0.5)
-      if (b.wk && b.obra && R() < dt * (b.chasis === 'remachadora' ? 26 : 9)) {
-        fx.burst(b.obra.x + rr(-0.6, 0.6), b.obra.y, b.obra.z + rr(-0.3, 0.3), 2, ['#ffd27a', '#fff2c8'], 3,
-          { glow: 1, life: 0.45 })
-      }
     })
   }
 
@@ -629,7 +628,10 @@ export function crearEscena(lienzo, J, { semilla }) {
       const m = muros[i]
       m.sube.position.y = lerp(m.sube.position.y, (s.h - 1) * (WH + 0.2), min(1, dt * 10))
       m.tapa.material.emissive.set(s.lock ? '#4fd8ca' : '#ff9020')
+      // El tramo que atrae una Remachadora late.
+      const atrae = !s.lock && J.bots.some((b) => b.imanQueda > 0 && b.iman === i)
       m.tapa.material.emissiveIntensity = (s.lock ? 0.9 : 1.2) + s.flash * 6
+        + (atrae ? 2.5 + sin(J.S.t * 14) * 2 : 0)
       m.linea.visible = s.h < 0.98
       m.linea.material.emissiveIntensity = 1.1 + sin(J.S.t * 6) * 0.6
     })

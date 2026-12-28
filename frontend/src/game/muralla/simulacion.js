@@ -13,11 +13,12 @@ import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
 
-// Las castas: la menuda, la gorda y el gigante. `s` es su tamaño.
+// Las castas: la menuda, la gorda y el gigante. `s` es su tamaño; `peso`, lo que vale su muerte
+// al repartir el muro que falta.
 export const CASTAS = [
-  { hp: 11, v: 6.2, s: 0.46, d: 1.5 },
-  { hp: 28, v: 4.4, s: 0.7, d: 3 },
-  { hp: 900, v: 2.5, s: 2.15, d: 0, gigante: true },
+  { hp: 11, v: 6.2, s: 0.46, d: 1.5, peso: 1 },
+  { hp: 28, v: 4.4, s: 0.7, d: 3, peso: 2 },
+  { hp: 900, v: 2.5, s: 2.15, d: 0, peso: 20, gigante: true },
 ]
 
 /** Desde que un tramo asoma del suelo, para: no se cruza andando. */
@@ -36,8 +37,13 @@ const SALEN = 30
 // anillo) y los segundos entre una y otra.
 const OLEADAS = [12, 2]
 const CADA = [1.8, 2.6]
-// Acabada la horda, lo que sube por segundo cada tramo que falte.
-const REMATE = 0.6
+// Cuando quedan tan pocos, vienen directos a por los autómatas y más deprisa.
+const ULTIMOS = 10
+const PRISA = 1.5
+// Qué parte de la horda ha salido ya cuando llega el primer gigante, y cuánta más para el último.
+const GIGANTE_SALE = [0.45, 0.35]
+// Muro que ya no se ve, en metros de tramo: errores de redondeo.
+const MIGA = 1e-6
 // El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
 const REPARTO = [3, 2, 4, 1, 5, 0, 6]
 
@@ -56,7 +62,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   const S = {
     t: 0, next: 0.6, gigantes: 0, combo: 0, ct: 0, mejor: 0, muertos: 0, end: 0, ganada: null,
-    lenta: 0, temblor: 0, limpia: false,
+    lenta: 0, temblor: 0,
   }
   const sucesos = []
   const emite = (tipo, datos) => sucesos.push({ tipo, ...datos })
@@ -77,8 +83,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       largo: a.habilidad?.largo ?? 0, ancho: a.habilidad?.ancho ?? 0, freno: a.habilidad?.freno ?? 1,
       max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cadencia: a.cadencia ?? 0,
       cd: a.recarga, v: a.velocidad,
-      // Con una brigada corta, cada uno levanta más deprisa (`motor/muralla.dificultad`).
-      construir: a.construir * (dificultad.obra ?? 1),
+      // Lo que tira del muro cuando hay varios repartiéndoselo.
+      construir: a.construir,
+      // El tramo junto al que está quieto, y el imán de la Remachadora: qué tramo y cuánto queda.
+      junto: null, iman: 0, imanQueda: 0,
       x, z, y: 0, a: 0, tx: x, tz: z, c: 0, down: false, rev: 0, stun: 0, dash: 0, fire: 0,
       calm: 9, wk: 0, mv: 0, kick: 0, aim: null,
     }
@@ -144,6 +152,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
       off: rr(-0.7, 0.7), dead: 0, hurt: 0, slam: 2.5, wind: 0, hitBy: null,
       sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
+      // El muro que ha roído o tumbado, en metros de tramo: vuelve al matarlo.
+      botin: 0,
     }
     bugs.push(b)
     return b
@@ -186,6 +196,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       S.mejor = max(S.mejor, S.combo)
     }
     emite('muerte', { x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo })
+    levanta(b)
     if (b.k === 2) {
       tiembla(1.6)
       S.lenta = 1
@@ -193,6 +204,75 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     } else if (!rafaga && (S.combo === 4 || S.combo === 8 || S.combo === 14)) {
       S.lenta = 0.45
       tiembla(0.6)
+    }
+  }
+
+  // El muro (`docs/diseno.md` §18): solo sube matando. Se mide en metros de tramo terminado.
+  const falta = (s) => (s.lock ? 0 : (1 - s.h) * s.len)
+
+  /** Los gigantes que aún no han salido. */
+  const porSalir = () => max(0, dificultad.gigantes - S.gigantes)
+
+  /**
+   * Lo que levanta la muerte de `b`: su parte, según su peso, del muro que nadie lleva encima, más
+   * lo que él había roído. El último se lleva todo lo que falta: muro y horda acaban a la vez.
+   */
+  function levanta(b) {
+    if (S.end) return
+    let otros = grupos.reduce((a, g) => a + g.n, 0) * CASTAS[0].peso + porSalir() * CASTAS[2].peso
+    let roido = 0
+    for (const o of bugs) {
+      if (o.dead) continue
+      otros += o.d.peso
+      roido += o.botin
+    }
+    const todo = segs.reduce((a, s) => a + falta(s), 0)
+    const libre = max(0, todo - roido - b.botin)
+    reparte(otros ? b.botin + (libre * b.d.peso) / (otros + b.d.peso) : todo, b)
+    b.botin = 0
+  }
+
+  /**
+   * Adónde va el material ahora, con lo que tira cada tramo: al que atraiga una Remachadora; si no,
+   * a los que tengan un autómata quieto al lado, según su `construir`; si no, al más avanzado.
+   */
+  function destinos() {
+    const abiertos = segs.filter((s) => falta(s) > 0)
+    const van = new Map()
+    const tira = (s, k, bot) => {
+      if (!abiertos.includes(s)) return
+      const d = van.get(s)
+      if (d) d.k += k
+      else van.set(s, { k, bot })
+    }
+    for (const o of bots) if (o.imanQueda > 0) tira(segs[o.iman], o.construir, o)
+    if (!van.size) for (const o of bots) if (!o.down && o.junto) tira(o.junto, o.construir, o)
+    if (!van.size && abiertos.length) {
+      tira(abiertos.reduce((a, s) => (s.h > a.h ? s : a)), 1, null)
+    }
+    return van
+  }
+
+  /** Reparte `obra` entre los destinos; lo que sobra de un tramo al llenarse pasa a otro. */
+  function reparte(obra, b) {
+    let resto = obra
+    for (let vuelta = 0; resto > MIGA && vuelta <= segs.length; vuelta++) {
+      const van = destinos()
+      let suma = 0
+      for (const d of van.values()) suma += d.k
+      if (!suma) break
+      let sobra = 0
+      for (const [s, { k, bot }] of van) {
+        const toca = (resto * k) / suma
+        const mete = min(toca, falta(s))
+        sobra += toca - mete
+        s.h += mete / s.len
+        if (falta(s) <= MIGA) s.h = 1
+        s.flash = max(s.flash, 0.12)
+        const [x, z] = bot ? cerca(s, bot.x, bot.z) : [s.mx, s.mz]
+        emite('material', { de: [b.x, b.y + b.d.s, b.z], a: [x, s.h * WH, z], seg: s.i })
+      }
+      resto = sobra
     }
   }
 
@@ -232,7 +312,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       b.hitS = new Set()
       emite('embiste')
       tiembla(0.25)
-    } else if (b.habilidad === 'cerrar') {
+    } else if (b.habilidad === 'atraer') {
       const s = segs.filter((o) => !o.lock).map((o) => [o, cerca(o, b.x, b.z)[2]])
         .sort((a, c) => a[1] - c[1])[0]
       if (!s || s[1] > 4.5) {
@@ -242,9 +322,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const g = s[0]
       const n = cerca(g, b.x, b.z)
       b.a = atan2(n[1] - b.z, n[0] - b.x)
-      g.h = min(1, g.h + 0.32)
+      // Antes del golpe: lo que caiga con él ya va a su tramo.
+      b.iman = g.i
+      b.imanQueda = b.dura
       g.flash = 1
-      b.stun = 1.5
+      b.stun = 1
       tiembla(0.45)
       emite('remache', { seg: g.i })
       for (const o of bugs) {
@@ -398,7 +480,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const n = min(sueltos || reserva, max(3, Math.round(tanda * rr(0.75, 1.25))))
       if (sueltos) sueltos -= n
       else reserva -= n
-      if (abiertos.length) ordena(n, [abiertos[floor(R() * abiertos.length)]])
+      ordena(n, [abiertos.length ? abiertos[floor(R() * abiertos.length)] : segs[floor(R() * segs.length)]])
       S.next = rr(...CADA)
     }
     // Salen a chorro, sin pasar del tope de vivos.
@@ -408,31 +490,31 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       goteo--
       sale(saliendo.shift())
     }
-    // Los gigantes salen repartidos según sube el muro; si la horda se acaba antes, de uno en uno.
+    // Los gigantes salen repartidos según sale la horda, suba o no el muro: con la última ya están
+    // todos.
     const cuantos = dificultad.gigantes
-    const umbral = 0.58 + (cuantos > 1 ? (S.gigantes * 0.28) / (cuantos - 1) : 0)
-    const solo = total > 0 && !grupos.some((g) => g.n) && !bugs.some((b) => !b.dead)
-    if (S.gigantes < cuantos && (prog() > umbral || solo)) {
+    const [primero, mas] = GIGANTE_SALE
+    const umbral = primero + (cuantos > 1 ? (S.gigantes * mas) / (cuantos - 1) : 0)
+    const salida = total ? (total - grupos.reduce((a, g) => a + g.n, 0)) / total : 1
+    if (S.gigantes < cuantos && salida >= umbral) {
       S.gigantes++
       const a = rr(-0.5, 0.5)
       bicho(2, 3 + cos(a) * 27, sin(a) * 20)
       tiembla(1)
       emite('gigante')
       di('¡Viene el gigante!', 2.4)
-    } else if (solo && !S.limpia) {
-      // No queda nadie: lo que falte del muro se cierra solo y la celda es tuya.
-      S.limpia = true
-      di('¡Horda acabada! Se cierra el muro', 2.5)
     }
   }
 
   function autómata(b, dt, vivos) {
     b.c = max(0, b.c - dt)
     b.senuelo = max(0, b.senuelo - dt)
+    b.imanQueda = max(0, b.imanQueda - dt)
     b.stun = max(0, b.stun - dt)
     b.calm += dt
     b.kick = max(0, b.kick - dt * 5)
     b.wk = 0
+    b.junto = null
     let mv = 0
     if (b.down) {
       const h = vivos.find((o) => o !== b && hypot(o.x - b.x, o.z - b.z) < 2.8)
@@ -524,23 +606,20 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     const w = segs.reduce(
       (m, s) => max(m, (1 - clamp((cerca(s, b.x, b.z)[2] - 0.5) / 1.3)) * (s.h >= ASOMA ? s.h : 0)), 0)
     b.y = lerp(b.y, w * (WH + 0.3) * (mv > 0.2 || w > 0.8 ? 1 : 0), min(1, dt * 14))
-    // Parado junto a un tramo, construye.
+    // Parado junto a un tramo, el material de los que caen va a él.
     if (b.stun <= 0 && b.dash <= 0 && mv < 0.5) {
-      let g = null
       let q = 3.1
       for (const s of segs) {
         if (s.lock) continue
         const n = cerca(s, b.x, b.z)[2]
         if (n < q) {
           q = n
-          g = s
+          b.junto = s
         }
       }
-      if (g) {
+      if (b.junto) {
         b.wk = 1
-        g.h = min(1, g.h + (dt * b.construir * 7) / g.len)
-        const n = cerca(g, b.x, b.z)
-        b.obra = { x: n[0], y: g.h * WH + 0.1, z: n[1] }
+        const n = cerca(b.junto, b.x, b.z)
         if (mv < 0.1) b.a += sin(atan2(n[1] - b.z, n[0] - b.x) - b.a) * dt * 6
       }
     }
@@ -630,7 +709,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     }
     for (const s of segs) {
       if (cerca(s, b.sx, b.sz)[2] < 3.2 && s.h > 0.05) {
+        const antes = s.h
         s.h = max(0, s.h - 0.24 * gigante)
+        b.botin += (antes - s.h) * s.len
         s.lock = false
         emite('tramoroto', { seg: s.i })
       }
@@ -663,6 +744,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     const vacios = segs.filter((s) => s.h < ASOMA)
     const sueltos = segs.filter((s) => !s.lock)
     const senuelos = vivos.filter((o) => o.senuelo > 0 && !o.down)
+    const ultimos = !grupos.some((g) => g.n) && !porSalir()
+      && bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) <= ULTIMOS
     for (const b of bugs) {
       const d = b.d
       const grande = b.k === 2
@@ -739,17 +822,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (pensado) {
           b.think = rr(0.4, 0.8)
           b.prey = null
-          let q = inn ? 30 : grande ? 5 : 7
+          let q = ultimos ? Infinity : inn ? 30 : grande ? 5 : 7
           for (const o of vivos) {
             const n = hypot(o.x - b.x, o.z - b.z)
-            if (n < q && (inn || !dentro(o.x, o.z) || grande || n < 4)) {
+            if (n < q && (ultimos || inn || !dentro(o.x, o.z) || grande || n < 4)) {
               q = n
               b.prey = o
             }
           }
-          // Al que está al otro lado del muro y pide un gran rodeo se le deja.
-          if (b.prey && q > alcance && caminos.distancia(cuerpo, b.x, b.z, b.prey.x, b.prey.z) > q * 2.5 + 6) {
-            b.prey = null
+          // Al que está al otro lado del muro y pide un gran rodeo se le deja; los últimos, solo si
+          // no hay por dónde llegar.
+          if (b.prey && q > alcance) {
+            const anda = caminos.distancia(cuerpo, b.x, b.z, b.prey.x, b.prey.z)
+            if (ultimos ? anda === Infinity : anda > q * 2.5 + 6) b.prey = null
           }
           // Con un hueco, al que antes se llega; sin ninguno, al tramo más bajo.
           let coste = Infinity
@@ -838,7 +923,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (b.run) {
           // El frío y la barrera no se suman: manda el que más frene.
           const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
-          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha
+          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : 1)
           b.x += dx * v * dt
           b.z += dz * v * dt
         }
@@ -869,7 +954,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           if (s.lock) continue
           const n = cerca(s, b.x, b.z)
           if (n[2] > CUERPOS[b.k].muro + 0.1) continue
+          const antes = s.h
           s.h = max(0.02, s.h - dt * ROE[b.k] * (s.h < 0.5 ? 2 : 1))
+          b.botin += (antes - s.h) * s.len
           if (R() < dt * 4) emite('roe', { x: n[0], z: n[1] })
           break
         }
@@ -906,8 +993,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     bichos(dt, vivos)
     // El muro.
     for (const s of segs) {
-      if (S.limpia && !S.end && !s.lock) s.h = min(1, s.h + dt * REMATE)
-      if (!s.lock && s.h >= 0.99 && !S.end) {
+      if (!s.lock && s.h >= 1 && !S.end) {
         s.lock = true
         s.h = 1
         s.flash = 1
@@ -926,14 +1012,6 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       tiembla(1)
       emite('ganada')
       di('¡Cerrado!', 3)
-      for (const b of bugs) {
-        if (!b.dead && dentro(b.x, b.z)) golpea(b, 999, 0, 0, 6)
-        else {
-          b.stun = 0
-          b.fz = 0
-          b.wind = 0
-        }
-      }
     }
     if (!S.end && bots.every((b) => b.down)) {
       acaba(false)
@@ -966,6 +1044,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     get bugs() { return bugs },
     get shells() { return shells },
     get barreras() { return barreras },
+    /** Los que quedan por matar: a la vista, esperando fuera y gigantes por salir. */
+    get restan() {
+      return bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) + grupos.reduce((a, g) => a + g.n, 0)
+        + porSalir()
+    },
     /** Cuántos son, cuántos quedan esperando fuera, dónde y cuántos van ya a cada tramo. */
     get horda() {
       const vienen = grupos.map(() => 0)

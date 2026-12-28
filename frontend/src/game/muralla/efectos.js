@@ -197,6 +197,21 @@ export function crearEfectos(scene) {
     b.dio = dio
     b.viva = true
   }
+  // El material de una baja: un cascote encendido que va en arco hasta el tramo que sube.
+  const geoCascote = new THREE.BoxGeometry(0.42, 0.42, 0.42)
+  const matCascote = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.5, 0.4), toneMapped: false })
+  const cascotes = Array.from({ length: 48 }, () => {
+    const m = new THREE.Mesh(geoCascote, matCascote)
+    m.visible = false
+    scene.add(m)
+    return { m, t: 1, dura: 0 }
+  })
+  let ci = 0
+  function material(de, [x, y, z]) {
+    const c = cascotes[ci = (ci + 1) % cascotes.length]
+    Object.assign(c, { de, a: [x + rr(-1, 1), y, z + rr(-1, 1)], t: 0, dura: rr(0.35, 0.5), viva: true })
+  }
+
   function impacto([x, y, z], dio) {
     if (dio) burst(x, y, z, 5, ['#ffe08a', '#b9d63a'], 5, { glow: 1, life: 0.25 })
     else {
@@ -220,6 +235,22 @@ export function crearEfectos(scene) {
       b.m.visible = true
       b.m.scale.x = largo
       b.m.position.copy(b.de).addScaledVector(b.dir, max(0, hasta - largo / 2))
+    }
+    for (const c of cascotes) {
+      if (!c.viva) continue
+      c.t += dt
+      const k = min(1, c.t / c.dura)
+      if (k >= 1) {
+        c.viva = c.m.visible = false
+        burst(...c.a, 3, ['#ffd27a', '#fff2c8'], 3, { glow: 1, life: 0.3 })
+        continue
+      }
+      c.m.visible = true
+      c.m.position.set(
+        c.de[0] + (c.a[0] - c.de[0]) * k,
+        c.de[1] + (c.a[1] - c.de[1]) * k + sin(k * PI) * 3,
+        c.de[2] + (c.a[2] - c.de[2]) * k)
+      c.m.rotation.set(c.t * 9, c.t * 7, 0)
     }
     for (const p of humo) {
       if (p.t <= 0) continue
@@ -248,5 +279,5 @@ export function crearEfectos(scene) {
     fogonazo.intensity *= exp(-dt * 9)
   }
 
-  return { burst, puff, wave, boomLight, traza, bala, discoPlano, aro, avanza }
+  return { burst, puff, wave, boomLight, traza, bala, material, discoPlano, aro, avanza }
 }

@@ -76,8 +76,8 @@ def _compensa(cuadrilla, anillo, *, reglas):
 def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     """Los parámetros de la partida de una celda. Crecen con el anillo, y un nido de jefe o La
     Guardia los suben por encima (en el anillo 1 no hay ni lo uno ni lo otro). Lo que ponen el
-    anillo y la celda es para la brigada de referencia: con menos, hay menos bichos y cada autómata
-    levanta más deprisa. Se congelan al empezar.
+    anillo y la celda es para la brigada de referencia: con menos, hay menos bichos. Se congelan al
+    empezar. `obra` ya no cambia nada en la partida: el muro solo sube matando (#604).
 
     `cuadrilla` son las `estadisticas` de los autómatas que entran.
     """
