@@ -17,6 +17,7 @@ import { newMachines, newPeople } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
+import BarraAcciones from '../components/BarraAcciones'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
@@ -82,7 +83,7 @@ export default function GamePage() {
   const apaisado = useApaisado()
   // En los dos móviles, la ficha de la celda y la consola ocupan el mismo sitio: se ve una.
   const oneSlot = narrow || apaisado
-  // La consola empieza plegada: se abre con el ☰, con «Construir» o al pulsar un solar propio.
+  // La consola empieza plegada: se abre con «Construir», con el ☰ o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
   // En el móvil la situación se pliega a una línea; se recuerda como la deja el jugador.
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora()
@@ -549,12 +550,6 @@ export default function GamePage() {
     if (narrow) setSituationOpen(false)
     setSelected(null)
   }, [oneSlot, step?.key, step?.target, selectedKey])
-  // En ancho, **un paso que señala la consola la abre**: plegada, la ficha que hay que arrastrar
-  // queda fuera de la pantalla.
-  useEffect(() => {
-    if (oneSlot || !step) return
-    if (step.key.startsWith('build:')) setDockOpen(true)
-  }, [oneSlot, step?.key, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -955,6 +950,17 @@ export default function GamePage() {
     }
   }
 
+  /** «Construir» de la barra: abre la consola en su catálogo y, estando ya en él, la cierra. */
+  const toggleBuild = () => {
+    if (dockOpen && isBuildSection(section)) {
+      setDockOpen(false)
+      return
+    }
+    point()
+    setSection(SECTIONS.BUILD)
+    setDockOpen(true)
+  }
+
   /** Al catálogo, a la ficha del edificio que piden Marte, la colonia o un precio en reservas. */
   const handleShowSources = (key) => {
     point(key)
@@ -990,7 +996,7 @@ export default function GamePage() {
    * sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
    */
   // En horizontal la columna es el carril de la derecha (o su franja), y la ficha y la consola la
-  // sustituyen.
+  // sustituyen. En escritorio, las acciones, ▦ y ☰ van en la barra de abajo (`BarraAcciones`).
   const showColumn = apaisado ? !popup && !dockOpen
     : !narrow || (!step && !reviewStep(review) && !popup && !dockOpen)
 
@@ -1029,7 +1035,7 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
-        mandos={apaisado || showColumn}
+        mandos={oneSlot && (apaisado || showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
@@ -1225,7 +1231,19 @@ export default function GamePage() {
           onTutorial={replayTutorial}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
+          barra={!oneSlot}
         />
+        {!oneSlot && (
+          <BarraAcciones
+            player={player}
+            onGo={handleGoNow}
+            building={dockOpen && isBuildSection(section)}
+            consoleOpen={dockOpen}
+            onBuild={toggleBuild}
+            onWorld={() => setWorld(true)}
+            onConsole={() => setDockOpen((open) => !open)}
+          />
+        )}
       </div>
     </div>
   )

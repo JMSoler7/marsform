@@ -380,6 +380,24 @@ async function juega(base, tamano) {
     await ficha.waitFor()
     await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
     await foto('9-construir')
+    // Con el catálogo cerrado, el tour ilumina «Construir» en la barra de abajo, y abre desde ahí.
+    await page.keyboard.press('Escape')
+    await page.getByText('Ya puedes construir. Abre «Construir».').waitFor()
+    await page.waitForFunction(() => {
+      const aro = document.querySelector('.coach-ring')?.getBoundingClientRect()
+      const boton = document.querySelector('.barra [data-coach="tab-build"]').getBoundingClientRect()
+      const tarjeta = document.querySelector('.coach-card').getBoundingClientRect()
+      return aro && Math.abs(aro.left + 8 - boton.left) < 1 && Math.abs(aro.top + 8 - boton.top) < 1
+        && tarjeta.bottom <= document.querySelector('.barra').getBoundingClientRect().top
+    })
+    await foto('9-barra')
+    await page.locator('.barra [data-coach="tab-build"]').click()
+    await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
+    // Escape ha soltado la celda: se vuelve a pulsar, en el segundo aro (el primero es la ficha).
+    await page.locator('.coach-ring').nth(1).waitFor()
+    await page.waitForTimeout(500)
+    const aro = await page.locator('.coach-ring').nth(1).boundingBox()
+    await page.mouse.click(aro.x + aro.width / 2, aro.y + aro.height / 2)
     // Pulsar la ficha solo construye con una celda elegida: la placa tiene que caer en la ganada.
     await ficha.click()
     await page.waitForResponse((res) => res.url().includes('/parcels/build/') && res.ok())

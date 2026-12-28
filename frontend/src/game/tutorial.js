@@ -244,7 +244,8 @@ function buildStep(link, state, empty, step) {
       text: 'Toca la celda marcada.',
     }
   }
-  if (section !== 'build') {
+  // En escritorio, con el catálogo cerrado se ilumina «Construir», en la barra de abajo.
+  if (section !== 'build' || (!narrow && !dockOpen)) {
     return {
       key: `build:${link.key}:tab`,
       target: '[data-coach="tab-build"]',

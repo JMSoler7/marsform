@@ -222,8 +222,12 @@ function onScreen(box) {
 function cardSpot(hole) {
   const width = 290
   const gap = 14
+  // La barra de abajo (escritorio) no se tapa: la pantalla acaba, para la tarjeta, donde empieza ella.
+  const bar = document.querySelector('.barra')?.getBoundingClientRect()
+  const floor = bar ? bar.top : window.innerHeight
   if (!hole) {
-    return { left: '50%', bottom: 90, transform: 'translateX(-50%)', width }
+    const bottom = bar ? window.innerHeight - floor + gap : 90
+    return { left: '50%', bottom, transform: 'translateX(-50%)', width }
   }
   const left = Math.max(12, Math.min(
     window.innerWidth - width - 12,
@@ -240,6 +244,6 @@ function cardSpot(hole) {
   }
   const below = hole.top + hole.height + gap
   // 170 es lo que mide la tarjeta más alta. Con menos sitio que eso, se pone arriba.
-  if (below + 170 < window.innerHeight) return { left, top: below, width }
+  if (below + 170 < floor) return { left, top: below, width }
   return { left, top: Math.max(12, hole.top - 170 - gap), width }
 }

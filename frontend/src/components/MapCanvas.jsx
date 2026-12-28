@@ -140,7 +140,8 @@ export default function MapCanvas({
   origin, armed = null, focus = null, hint = null, onHintRect,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
-  // ▦ y ☰. En estrecho se quitan cuando otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
+  // ▦ y ☰, solo en el móvil (en escritorio van en `BarraAcciones`). En estrecho se quitan cuando
+  // otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
   mandos = true,
   consoleOpen = false,
   onConsole,
@@ -1824,7 +1825,7 @@ export default function MapCanvas({
             >
               ▦
             </button>
-            {/* La única entrada a la consola, en la esquina. */}
+            {/* La entrada a la consola en el móvil, en la esquina. */}
             <button
               type="button"
               className="map-btn"
