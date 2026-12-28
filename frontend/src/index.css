@@ -810,6 +810,9 @@ button:disabled {
   width: 100%;
 }
 
+/* Un tiempo dentro de un botón: «37 s», no «37 S». */
+.btn-tiempo { text-transform: none; }
+
 /* Un botón que no quiere que lo pulses: el que cancela una confirmación. Sin chapa ni relieve,
    porque el relieve es lo que invita, y aquí lo que invita ya es el otro. */
 .btn-ghost {
@@ -2863,6 +2866,10 @@ button.alarm:hover { filter: brightness(1.2); }
   min-height: 44px;
   white-space: nowrap;
 }
+/* Las dos caras de un botón, una encima de otra: mide siempre como la más ancha. */
+.barra-botones .franja-item.barra-accion { display: grid; }
+.barra-cara { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.barra-cara.is-hidden { visibility: hidden; }
 .barra-botones .franja-item.barra-icono { min-width: 48px; font-size: 18px; font-weight: 700; }
 .barra-botones .franja-item.is-on { border-color: var(--amber); }
 .barra-relojes { display: flex; gap: 6px; }

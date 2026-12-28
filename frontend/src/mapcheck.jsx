@@ -37,7 +37,8 @@
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
- *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás)
+ *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás);
+ *             `?averiados` deja a todos fuera (con `&plazas`, alguno libre); `?vuelve=N`, los segundos
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
  * aquí no se copia a propósito: una segunda escalera de «qué deshace Escape» se desincronizaría con
@@ -63,6 +64,7 @@ import SituationColumn from './components/SituationColumn'
 import MarteCompacto from './components/MarteCompacto'
 import Reserves from './components/Reserves'
 import BarraAcciones from './components/BarraAcciones'
+import { automatasLibres } from './game/muralla/libres'
 import { BuildingsTray } from './components/BuildingsPanel'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
@@ -701,7 +703,7 @@ const PLAYER = {
   // Las partidas abiertas.
   conquistas: [],
   soldiers: CITY.filter(([, , k]) => WORKSHOP_KEYS.has(k)).map(([x, y, k, level]) => ({
-    id: x * 10 + y, x, y, level, role: ROLES[k],
+    id: x * 10 + y, x, y, level, role: ROLES[k], _syncedAt: now,
     // Con `?plazas` los talleres traen tres plazas; `?jugando` y `?averiados` ocupan una.
     slots: params.has('plazas') ? 3 : (level >= 5 ? 2 : 1),
     // `?ocupada` deja todas las plazas fuera: la ficha de una celda libre no tiene con qué entrar.
@@ -709,7 +711,7 @@ const PLAYER = {
       : (params.has('jugando') ? 1 : 0) + (params.has('averiados') ? 1 : 0),
     jugando: params.has('jugando') ? 1 : 0,
     averiados: params.has('averiados') ? 1 : 0,
-    vuelve: params.has('averiados') ? { segundos: 150 } : null,
+    vuelve: params.has('averiados') ? { segundos: Number(params.get('vuelve') ?? 150) } : null,
     // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
     // servidor manda en `serialize_soldier.garage`, y lo que el panel enseña como «de ésas, dos las
     // dan sus cocheras».
@@ -720,6 +722,11 @@ const PLAYER = {
     deployed: false, supplied: true,
   })),
   _syncedAt: now,
+}
+
+// `?averiados` sin nadie libre: el servidor tampoco manda «Conquistar».
+if (params.has('averiados') && automatasLibres(PLAYER) === 0) {
+  NOW.opciones = NOW.opciones.filter((option) => option.tipo !== 'conquistar')
 }
 
 // El catálogo tal y como lo manda el servidor, y eso es más corto de lo que parece: no salen los

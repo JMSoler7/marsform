@@ -3,8 +3,8 @@ import AutomatonArt from './AutomatonArt'
 import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
-import { formatLeft, repairLeft } from '../game/clock'
-import { automatasLibres } from '../game/muralla/libres'
+import { formatLeft } from '../game/clock'
+import { automatasLibres, primerRegreso } from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
 import { bichos } from '../game/dificultad'
@@ -26,22 +26,23 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   const abiertas = (player?.conquistas ?? []).length > 0
   const libres = automatasLibres(player)
   // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
-  const esperas = (player?.soldiers ?? []).map(repairLeft).filter((left) => left != null)
+  const regreso = primerRegreso(player)
   const sinLibres = libres === 0 && !abiertas
   const averiados = (player?.soldiers ?? []).reduce(
     (total, one) => total + Number(one.averiados ?? 0), 0)
   const levantado = muroLevantado(parcel)
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
+  // Todos averiados: el botón enseña solo el icono y el tiempo.
+  const reparando = sinLibres && regreso != null
   if (sinLibres) {
-    boton = esperas.length > 0
-      ? `Averiados · ${formatLeft(Math.min(...esperas))}`
-      : 'Sin autómatas libres'
+    boton = 'Sin autómatas libres'
   } else if (!abiertas && levantado === 0) {
     boton += ` · ${libres}`
   }
   const conCuantos = !sinLibres && !abiertas && levantado === 0
   let etiqueta
-  if (conCuantos) etiqueta = `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
+  if (reparando) etiqueta = `Averiados · ${formatLeft(regreso)}`
+  else if (conCuantos) etiqueta = `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
   else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
@@ -96,13 +97,18 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           data-conquistar
           data-coach="conquer"
         >
-          {boton}
+          {reparando ? (
+            <>
+              <Glyph name="maquinas" size={14} />
+              <span className="btn-tiempo">{formatLeft(regreso)}</span>
+            </>
+          ) : boton}
           {conCuantos && <Glyph name="maquinas" size={14} />}
         </button>
       )}
-      {!fuera && !sinLibres && esperas.length > 0 && averiados > 0 && (
+      {!fuera && !sinLibres && regreso != null && averiados > 0 && (
         <p className="note">
-          {averiados} {averiados === 1 ? 'averiado' : 'averiados'} · {formatLeft(Math.min(...esperas))}
+          {averiados} {averiados === 1 ? 'averiado' : 'averiados'} · {formatLeft(regreso)}
         </p>
       )}
     </div>
