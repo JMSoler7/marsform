@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "«Ahora»: «Conquistar» cuenta todas las celdas que se pueden jugar",
+    "texto": "Se comprueba con pruebas que «Conquistar» cuenta también las celdas lejanas y deja fuera las que siguen en la niebla.",
+    "pr": 599,
+    "issue": 572,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Mapa: fuera los candados de máquina, cualquier celda vecina se puede conquistar",
     "texto": "El repaso del tutorial ya no dice que los talleres abren más mapa: cada taller trae una máquina nueva.",
     "pr": 598,
