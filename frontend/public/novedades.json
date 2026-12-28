@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "«Chasis recuperado»: se cierra con Intro y con Escape",
+    "texto": "El aviso de «Chasis recuperado» ahora se cierra también con Intro o Escape.",
+    "pr": 629,
+    "issue": 626
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "☰: solo mandos, sin las cuatro entradas",
     "texto": "El botón ☰ enseña de un vistazo los mandos, sin submenús, y debajo el tutorial, las novedades, salir y empezar de nuevo.",
     "pr": 628,
