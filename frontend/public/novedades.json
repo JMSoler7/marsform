@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los mandos en una barra arriba, fuera del campo",
+    "texto": "En la muralla, los mandos de tus autómatas están ahora en una barra arriba, así que ya no tapan a los bichos y puedes disparar a todo el campo.",
+    "pr": 610,
+    "issue": 606
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: los bichos saltan los tramos a medias, y les cuesta más cuanto más altos",
     "texto": "Los bichos ahora saltan los muros a medio levantar: cuanto más alto el muro, más les cuesta, y uno terminado no lo pasa ninguno.",
     "pr": 609,
