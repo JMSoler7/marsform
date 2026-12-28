@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La tira de máquinas distingue las averiadas y dice cuándo vuelven",
+    "texto": "Las máquinas averiadas se ven ahora en rojo en la tira de la izquierda, con el tiempo que falta para que vuelvan.",
+    "pr": 535,
+    "issue": 532
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Una sola forma de conquistar: fuera «Abrir», «Todo» y el barrido por espera",
     "texto": "Cada celda libre tiene ahora un solo botón, «Conquistar», y la ficha enseña de un vistazo qué hay dentro y qué ganas; ya no se conquista esperando.",
     "pr": 531,
