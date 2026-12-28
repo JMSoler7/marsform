@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Escritorio: «Construir» abre una bandeja sobre la barra, sin pestañas, y ☰ deja de abrir lo mismo",
+    "texto": "«Construir» abre ahora una bandeja sobre la barra con lo que puedes levantar, sin pestañas, y el botón ☰ abre solo la ayuda.",
+    "pr": 605,
+    "issue": 602
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Mapa: el marco de la celda apuntada dice lo difícil que es la partida",
     "texto": "En el mapa, el marco de la celda que apuntas sale en verde, ámbar o rojo según lo difícil que sea conquistarla.",
     "pr": 601,
