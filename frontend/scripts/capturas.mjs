@@ -105,6 +105,8 @@ const PAGINAS = [
   // La brigada: un autómata jugando y otro averiado, y la ficha de una celda dura.
   { nombre: 'brigada', url: 'mapcheck.html?still&jugando&ahora&dock=closed&sel=no&situacion', lista: marcada },
   { nombre: 'brigada-averiados', url: 'mapcheck.html?still&averiados&ahora&dock=closed&sel=no&situacion', lista: marcada },
+  // Todos averiados: la barra y la ficha enseñan la cuenta atrás.
+  { nombre: 'todos-averiados', url: 'mapcheck.html?still&averiados&vuelve=108&ahora&dock=closed&sel=2,3', lista: marcada },
   { nombre: 'celda-dura', url: 'mapcheck.html?still&boveda&gigante&dock=closed&sel=2,3', lista: marcada },
   // La ficha del taller y la de la cochera, con la tabla abierta.
   { nombre: 'taller-series', url: 'mapcheck.html?still&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatLeft } from '../game/clock'
+import { automatasLibres, primerRegreso } from '../game/muralla/libres'
 import { RUNNING_GLYPHS, runningText, textOf } from './FranjaAhora'
 import Glyph from './Glyph'
 
@@ -8,7 +9,8 @@ import Glyph from './Glyph'
  * sitio. En el móvil no sale: allí mandan «Ahora» (`FranjaAhora`) y los mandos del mapa.
  *
  * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
- * opción se quedan apagados. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
+ * opción se quedan apagados; si «Conquistar» lo está porque todos los autómatas están averiados,
+ * enseña cuánto tarda en volver el primero. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
  * catálogo de «Construir», que va pegado a los botones.
  */
 export default function BarraAcciones({
@@ -22,32 +24,50 @@ export default function BarraAcciones({
   const going = [now?.proximo, trip].filter(Boolean).sort((a, b) => a.segundos - b.segundos)
   const running = going.length > 0
 
+  // Sin opción, sin nadie libre y con averías: lo que falta para que vuelva el primero.
+  const repair = !options.some((one) => one.tipo === 'conquistar') && automatasLibres(player) === 0
+    ? primerRegreso(player)
+    : null
+  const ticking = running || repair != null
+
   // La cuenta atrás corre sola entre sincronizaciones.
   const [, setTick] = useState(0)
   useEffect(() => {
-    if (!running) return undefined
+    if (!ticking) return undefined
     const timer = setInterval(() => setTick((tick) => tick + 1), 1000)
     return () => clearInterval(timer)
-  }, [running])
+  }, [ticking])
 
   const since = player?._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const leftOf = (one) => formatLeft(one.segundos - since)
 
-  /** Un botón de «Ahora»: su opción. */
-  const action = (tipo, verb, glyph) => {
+  /**
+   * Un botón de «Ahora»: su opción. Con `wait` (segundos), apagado y con la cuenta atrás. El verbo
+   * se queda debajo, sin verse, para que el botón no cambie de ancho.
+   */
+  const action = (tipo, verb, glyph, wait = null) => {
     const option = options.find((one) => one.tipo === tipo)
-    const label = option ? textOf(option).join(': ') : verb
+    let label = option ? textOf(option).join(': ') : verb
+    if (wait != null) label = `Averiados · ${formatLeft(wait)}`
     return (
       <button
         type="button"
-        className="franja-item"
+        className="franja-item barra-accion"
         title={label}
         aria-label={label}
         disabled={!option}
         onClick={() => onGo?.(option)}
       >
-        <Glyph name={glyph} size={18} />
-        <b>{verb}</b>
+        <span className={`barra-cara${wait != null ? ' is-hidden' : ''}`}>
+          <Glyph name={glyph} size={18} />
+          <b>{verb}</b>
+        </span>
+        {wait != null && (
+          <span className="barra-cara">
+            <Glyph name="maquinas" size={18} />
+            <b>{formatLeft(wait)}</b>
+          </span>
+        )}
       </button>
     )
   }
@@ -84,7 +104,7 @@ export default function BarraAcciones({
           <Glyph name="build" size={18} />
           <b>Construir</b>
         </button>
-        {action('conquistar', 'Conquistar', 'flag')}
+        {action('conquistar', 'Conquistar', 'flag', repair)}
         {action('subir', 'Subir', 'upgrade')}
         <button
           type="button"
