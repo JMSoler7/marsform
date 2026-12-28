@@ -152,6 +152,26 @@ class MotorTests(SimpleTestCase):
         for maquinas in ([], [Maquina(Chasis(), busy_count=2)]):
             self.assertNotIn('conquistar', opciones(colonia(maquinas=maquinas)))
 
+    def test_conquistar_cuenta_las_celdas_lejanas_sin_pedir_chasis(self):
+        # En el anillo 6 había candado de Nevera, y aquí solo está el Trípode.
+        una = colonia(parcelas=[Parcela(0, 6, PLACA, level=1, pk=1)])
+        que = ahora.conquistar(
+            una, planos=[PLACA, CATALOGO['cryo']], sabe=lambda plano: False,
+            en_niebla=lambda x, y: False,
+            dificultad_en=lambda x, y: partida(1 if (x, y) == (0, 7) else 5), ajustes=settings)
+        self.assertEqual((que.x, que.y), (0, 7))
+        self.assertEqual(que.cuantas, 8)
+
+    def test_las_celdas_en_niebla_no_salen(self):
+        def conquistar(en_niebla):
+            return ahora.conquistar(
+                colonia(), planos=[PLACA], sabe=lambda plano: True, en_niebla=en_niebla,
+                dificultad_en=lambda x, y: partida(), ajustes=settings)
+
+        que = conquistar(lambda x, y: (x, y) != (2, 2))
+        self.assertEqual((que.x, que.y, que.cuantas), (2, 2, 1))
+        self.assertIsNone(conquistar(lambda x, y: True))
+
     def test_con_luz_de_sobra_no_se_recomienda_la_placa(self):
         justo = ahora.SOBRA_DESDE * PLACA.rate_at(1)
         que = opciones(colonia(margen={'energy': justo}))
