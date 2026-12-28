@@ -11,8 +11,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
-  barreraGeo, brillo, caja, cil, cuerpoAutomata, ico, malla, materiales, pon, tapaLuz, textura, tinta,
+  barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { cuerpoAutomata } from './automatas'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
@@ -338,8 +339,11 @@ export function crearEscena(lienzo, J, { semilla }) {
   const bots = J.bots.map((b, i) => {
     const color = COLORES[b.chasis] ?? '#efe8dc'
     const g = new THREE.Group()
-    const o = cuerpoAutomata(b.chasis, mat)
-    g.add(o.b)
+    // Los dos cuerpos, hechos de entrada: caer o levantarse solo cambia cuál se ve.
+    const sano = cuerpoAutomata(b.chasis, mat, b.nivel)
+    const roto = cuerpoAutomata(b.chasis, mat, b.nivel, true)
+    roto.b.visible = false
+    g.add(sano.b, roto.b)
     const halo = fx.discoPlano(fx.aro, true)
     halo.visible = true
     halo.material.color.set(color)
@@ -369,7 +373,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       aro.material.color.set(color)
       return aro
     })
-    return { ...o, g, halo, chapa, color, alcance, tiron }
+    return { sano, roto, g, halo, chapa, color, alcance, tiron }
   })
 
   // ---------- el tirador ----------
@@ -675,21 +679,28 @@ export function crearEscena(lienzo, J, { semilla }) {
     miraL.scale.set(12.2, 1, 2.8)
   }
 
+  /** Lo que se mueve en un autómata en pie. */
+  function anima(o, b, i, dt) {
+    o.b.rotation.y = -b.a
+    o.b.position.y = b.mv ? abs(sin(J.S.t * 17 + i)) * 0.09 : sin(J.S.t * 2.4 + i) * 0.025
+    o.b.rotation.z = lerp(o.b.rotation.z, -b.mv * 0.07 + b.kick * 0.12, 0.3)
+    if (o.torreta) o.torreta.rotation.y = b.a - (b.aim ?? b.a)
+    if (o.rodillo) o.rodillo.rotation.z -= (b.mv * 14 + (b.dash > 0 ? 20 : 0)) * dt
+    if (o.brazo) {
+      o.brazo.rotation.z = b.wk ? -0.15 + sin(J.S.t * 19) * 0.16 : b.stun > 0 ? -0.5 : 0.1
+      o.punta.scale.setScalar(b.wk ? 1 + R() : 0.8)
+    }
+  }
+
   function pintaAutomatas(dt) {
     J.bots.forEach((b, i) => {
       const v = bots[i]
       const sel = i === J.mando.sel
       v.g.position.set(b.x, b.y, b.z)
-      v.b.rotation.y = -b.a
-      v.b.position.y = b.mv ? abs(sin(J.S.t * 17 + i)) * 0.09 : sin(J.S.t * 2.4 + i) * 0.025
-      v.b.rotation.z = b.down ? 0.45 : lerp(v.b.rotation.z, -b.mv * 0.07 + b.kick * 0.12, 0.3)
-      v.b.rotation.x = b.down ? 0.3 : 0
-      if (v.torreta) v.torreta.rotation.y = b.a - (b.aim ?? b.a)
-      if (v.rodillo) v.rodillo.rotation.z -= (b.mv * 14 + (b.dash > 0 ? 20 : 0)) * dt
-      if (v.brazo) {
-        v.brazo.rotation.z = b.wk ? -0.15 + sin(J.S.t * 19) * 0.16 : b.stun > 0 ? -0.5 : 0.1
-        v.punta.scale.setScalar(b.wk ? 1 + R() : 0.8)
-      }
+      v.sano.b.visible = !b.down
+      v.roto.b.visible = b.down
+      if (b.down) v.roto.b.rotation.y = -b.a
+      else anima(v.sano, b, i, dt)
       v.halo.material.opacity = sel ? 0.95 : 0.22
       v.halo.scale.setScalar(sel ? 1.85 + sin(J.S.t * 5) * 0.08 : 1.5)
       v.halo.rotation.y = J.S.t * 0.7
