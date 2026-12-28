@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Con todos los autómatas averiados, «Conquistar» enseña la cuenta atrás en vez de apagarse sin más",
+    "texto": "Cuando todos tus autómatas están averiados, el botón «Conquistar» te enseña cuánto falta para que vuelva el primero.",
+    "pr": 642,
+    "issue": 638
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Mapa: la chapa de familia, solo en el edificio apuntado o elegido y con «Construir» abierto",
     "texto": "El mapa se ve más despejado: el icono de cada edificio solo aparece al apuntarlo o elegirlo, o en todos a la vez mientras tienes «Construir» abierto.",
     "pr": 637,
