@@ -1679,6 +1679,12 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .news-list .note { margin-top: 3px; }
 
+/* Los títulos de un día, debajo de su fecha. */
+.news-day { margin: 4px 0 0; padding: 0; list-style: none; }
+.news-day .news-name { display: inline; }
+.news-day .news-plain { padding: 5px 0 5px 16px; }
+.news-day .note { margin: 0 0 6px 16px; }
+
 /* Los botones del parte, en fila. */
 .parte-celdas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* Con las dos clases: `.franja-item` viene más abajo. */
@@ -1708,7 +1714,7 @@ button.alarm:hover { filter: brightness(1.2); }
 /* El botón de la versión nueva: en el flujo de cada pantalla, nunca encima de nada. */
 .door-plate .news-reload { margin-top: 12px; }
 
-/* Las novedades, plegadas debajo del parte. */
+/* Las novedades, plegadas debajo del parte; y cada título de la ventana de releerlas. */
 .news-fold summary {
   min-height: 40px;
   display: flex;
@@ -1719,6 +1725,10 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 .news-fold summary::before { content: '›'; }
 .news-fold[open] summary::before { content: '⌄'; }
+.news-day summary::before { flex: 0 0 10px; }
+.news-day summary { min-height: 30px; padding: 3px 0; }
+.news-day summary .news-name { margin: 0; flex: 1; }
+.news-day .news-tag { flex: none; }
 
 /* La Ayuda: el índice y sus entradas. */
 .help-index { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
