@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Mapa del sector: grande en escritorio y sin «/1681»",
+    "texto": "El mapa del sector se abre ahora mucho más grande y arriba solo dice cuántas celdas son tuyas.",
+    "pr": 562,
+    "issue": 560
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Columna: la tira de máquinas solo aparece cuando hay algo averiado",
     "texto": "La columna izquierda solo enseña tus máquinas cuando hay algo que contar, como una avería y cuánto falta para que vuelvan.",
     "pr": 561,
