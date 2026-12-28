@@ -1,14 +1,14 @@
 /**
- * Los seis chasis y lo que hace cada uno en la partida (`catalogo/muralla.json`). Lo usan la Ayuda
- * y el aviso de chasis recuperado.
+ * Los seis chasis y lo que hace cada uno en la partida (`catalogo/muralla.json`). Lo usa el aviso
+ * de chasis recuperado.
  *
- * `ayuda` es la línea de la Ayuda. `habilidad`, de una a tres palabras, es la del aviso.
+ * `habilidad`, de una a tres palabras, es la línea del aviso.
  */
 export const CHASSIS = [
-  { role: 'shooter', name: 'Trípode', ayuda: 'dispara solo; cañonazo', habilidad: 'Lanza cañonazos' },
-  { role: 'freezer', name: 'Nevera', ayuda: 'congela', habilidad: 'Congela' },
-  { role: 'mortar', name: 'Oruga', ayuda: 'planta una barrera', habilidad: 'Planta barreras' },
-  { role: 'scout', name: 'Zumbador', ayuda: 'atrae bichos', habilidad: 'Atrae bichos' },
-  { role: 'roller', name: 'Rodillo', ayuda: 'embiste', habilidad: 'Embiste' },
-  { role: 'mender', name: 'Remachadora', ayuda: 'atrae el muro a su tramo', habilidad: 'Atrae el muro' },
+  { role: 'shooter', name: 'Trípode', habilidad: 'Lanza cañonazos' },
+  { role: 'freezer', name: 'Nevera', habilidad: 'Congela' },
+  { role: 'mortar', name: 'Oruga', habilidad: 'Planta barreras' },
+  { role: 'scout', name: 'Zumbador', habilidad: 'Atrae bichos' },
+  { role: 'roller', name: 'Rodillo', habilidad: 'Embiste' },
+  { role: 'mender', name: 'Remachadora', habilidad: 'Atrae el muro' },
 ]

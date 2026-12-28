@@ -81,7 +81,7 @@ const PAGINAS = [
   // Ayuda → Novedades: las cinco últimas, y el historial entero tras «Anteriores».
   { nombre: 'novedades', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1' },
   { nombre: 'novedades-anteriores', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1', pulsa: 'text=Anteriores' },
-  // El índice de la Ayuda.
+  // La Ayuda: los mandos y los botones de debajo.
   { nombre: 'ayuda', url: 'mapcheck.html?still&tab=ayuda', lista: marcada },
   // Los botones de depuración, apagados de serie: aquí se encienden desde su interruptor de la
   // Ayuda y, aparte, con `?debug` sobre el mapa.
