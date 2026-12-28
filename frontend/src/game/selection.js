@@ -8,7 +8,7 @@
  */
 
 export const CELL = {
-  /** Suelo libre: se conquista. El panel trae el terreno, el botín y el botón de abrir la obra. */
+  /** Suelo libre: se conquista. El panel trae el terreno, el botín y el botón de conquistar. */
   FREE: 'free',
   /** Parcela propia sin construir: el panel trae el catálogo para arrastrar. */
   BUILD: 'build',

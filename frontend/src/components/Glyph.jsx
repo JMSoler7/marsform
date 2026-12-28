@@ -92,6 +92,8 @@ const PATHS = {
   // El visto de «esto ya está». Solo trazo, como todo lo de aquí: a 9 píxeles, un visto relleno se
   // convierte en una mancha.
   check: 'M4.5 12.5 10 18 19.5 6.5',
+  // El cofre enterrado de una celda: la tapa redonda lo separa de las monedas sueltas.
+  chest: 'M4 11h16v9H4z M4 11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5 M12 11v4',
   lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   unlock: 'M6 11h12v9H6z M8.5 11V7a3.5 3.5 0 0 1 7 0',
   // La cruz de cerrar. No vale la puerta de `exit`: ésa dice «me voy del juego», y en la esquina de

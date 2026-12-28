@@ -11,8 +11,6 @@
  * petición por segundo por frente abierto para mover un píxel.
  */
 
-import { bugsResponded, cellPhases } from './locks'
-
 /** Cuánto trabajo lleva hecha una obra ahora mismo, contando lo que ha avanzado desde la sync. */
 export function liveProgress(operation) {
   if (!operation) return 0
@@ -95,54 +93,6 @@ export function phaseTimes(operation, config) {
       done: false,
     }
   })
-}
-
-/**
- * **Cuántas de las celdas marcadas se pueden abrir ahora**, y por qué no las demás.
- *
- * > «Si selecciono más de una celda con ctrl, el programa debe calcular, con las unidades
- * > disponibles, hasta cuántas celdas puedo iniciar la obra.»
- *
- * Ésta es esa cuenta, y se hace en el cliente porque tiene que contestar **mientras el jugador
- * marca**: cada Ctrl+clic cambia la respuesta, y una petición por clic para saber cuántas caben es
- * una petición por clic. La regla que simula es la del servidor, que es una sola frase: **abrir una
- * obra manda una máquina de cada oficio que la celda pide** (ver `views._open_operation`). Así que
- * se recorre la lista en el orden del jugador —su orden *es* su prioridad— restando plazas.
- *
- * Devuelve `{ ok, no }` con las celdas repartidas y, en las que no entran, el motivo: `crew` si la
- * brigada se ha agotado, `fronts` si se llega al tope de obras abiertas. Dos motivos y no uno porque
- * el remedio es distinto: traer máquinas de vuelta, o terminar una obra.
- *
- * El servidor vuelve a hacer esta cuenta al abrir y él es quien manda; esto es para que el botón
- * pueda decir «abre 4 de 7» antes de pulsarlo.
- */
-export function planFronts(marks, player, config, seed) {
-  const free = new Map()
-  ;(player?.soldiers ?? []).forEach((soldier) => {
-    free.set(soldier.role, (free.get(soldier.role) ?? 0) + slotsFree(soldier))
-  })
-  const cap = Number(player?.fronts ?? config?.conquest?.fronts ?? 3)
-  let room = Math.max(0, cap - (player?.operations ?? []).length)
-  const ok = []
-  const no = []
-  ;(marks ?? []).forEach((cell) => {
-    if (room <= 0) {
-      no.push({ ...cell, why: 'fronts' })
-      return
-    }
-    // Un oficio por fase, sin repetir: dos fases del mismo oficio las hace la misma máquina — que
-    // es lo que hace el servidor al reclutar.
-    const roles = [...new Set(cellPhases(cell.x, cell.y, config, seed, bugsResponded(player, config, cell.x, cell.y))
-      .map((p) => p.role))]
-    if (roles.length === 0 || roles.some((role) => (free.get(role) ?? 0) < 1)) {
-      no.push({ ...cell, why: 'crew' })
-      return
-    }
-    roles.forEach((role) => free.set(role, free.get(role) - 1))
-    room -= 1
-    ok.push(cell)
-  })
-  return { ok, no }
 }
 
 /** La obra abierta en esta celda, si la hay. */

@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import CrewButtons, { Dots, clockText } from './Fleet'
-import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
-import ResourceIcon from './ResourceIcon'
 import RoleBadge from './RoleBadge'
 import { formatLeft } from '../game/clock'
 import { convoy } from '../game/convoy'
@@ -11,34 +9,18 @@ import {
   leftWith, liveLeft, livePhase, liveProgress, onSite, phaseTimes, slotsFree, tradeChassis,
   tradeName, withOne,
 } from '../game/operations'
-import { formatAmount } from '../game/resources'
-import { colonyPace, machinePace } from '../game/heat'
 
 /**
- * La conquista sin tablero: **una obra en el sitio**.
+ * **Una obra por espera que ya estaba abierta.** La conquista se juega (`docs/diseno.md` §18) y ya
+ * no se abren obras nuevas; esto queda para que las partidas antiguas puedan terminar o abandonar
+ * las suyas.
  *
- * Este panel es el juego entero del modo `operations` (ver `operations.py`), y está montado sobre
- * una decisión: aquí no se coloca nada. Lo que se decide es **quién va y a qué frente**.
- *
- * ### Lo que se aprendió de la primera versión: las fases no se leen, se ven
- *
- * La primera versión contaba la obra en prosa. Tres tarjetas de texto: un párrafo explicando el
- * rendimiento, otro por cada requisito de la celda —«Prospección: sin ojos esta fase no avanza»— y
- * cuatro más para los contratiempos, con su frase entera cada uno. Era honesto y era **ilegible**:
- * catorce líneas de texto para decidir a qué celda mandas dos máquinas, y encima delante de un mapa
- * al que el jugador ya está mirando.
- *
- * Ahora antes de abrir es una fila de chapas, `PlanChips`, y en la obra el progreso, `PhasePlan`.
- * Las dos con las mismas marcas — un candado si la celda pide una máquina concreta y un aviso donde
- * cae un contratiempo. El color del candado dice lo único que hay que saber: si lo tienes, si está
- * en el sitio, o si te falta.
- *
- * Y una cosa que no hace: prometer un resultado. Igual que el informe del asedio, lo que se puede
- * decir antes de empezar es el terreno y lo que cuesta, no cómo va a salir.
+ * El progreso no se lee, se ve: `PhasePlan`, con un candado donde la celda pide una máquina concreta
+ * y un aviso donde cae un contratiempo.
  */
 export default function OperationPanel({
-  selected, briefing, operation, player, config, busy,
-  onOpen, onAssign, onCrew, onAbandon, secundaria = false,
+  selected, operation, player, config, busy,
+  onAssign, onCrew, onAbandon,
   // Para que «Falta …» lleve a donde está enterrada la máquina. Ver `buriedCell`.
   colony, soldierTypes, onShowSoldier,
 }) {
@@ -53,21 +35,6 @@ export default function OperationPanel({
       roles.filter((role) => !owned.has(role)), { config, player, colony, soldierTypes },
     )
     return cell && onShowSoldier ? () => onShowSoldier(cell.x, cell.y) : null
-  }
-
-  if (!operation) {
-    return (
-      <Report
-        key={`${selected?.x},${selected?.y}`}
-        work={briefing?.work} briefing={briefing} busy={busy} onOpen={onOpen} owned={owned}
-        fronts={(player?.operations ?? []).length}
-        cap={Number(player?.fronts ?? config?.conquest?.fronts ?? 3)}
-        short={crewShort(briefing?.work, machines)}
-        floor={workFloor(briefing?.work, player, config)}
-        single={workSingle(briefing?.work, player, config)}
-        goTo={goTo} secundaria={secundaria}
-      />
-    )
   }
 
   const done = liveProgress(operation)
@@ -276,214 +243,6 @@ function Progress({ operation, config, owned, here, done, total, now }) {
 }
 
 /**
- * Lo que cuesta la celda, antes de abrir nada.
- *
- * El botín, el plan y abrirla. Aquí no hay banda de dificultad —fácil, media, difícil— porque en una obra
- * la dificultad **es tiempo**, y el tiempo lo dice el trabajo total contra la brigada que vayas a
- * mandar. Dos escalas para la misma pregunta obligan a traducir entre ellas.
- */
-function Report({
-  work, briefing, busy, onOpen, owned, fronts, cap, short = [], floor = {}, single = {}, goTo,
-  secundaria,
-}) {
-  if (!work) return <p className="note">Cargando el terreno…</p>
-  const full = fronts >= cap
-  const softened = Number(briefing?.softened ?? 0) > 0
-  // Fuera de la muralla no es un error, es mirar lejos: ni fila «Tardarás» ni caja roja.
-  const far = !full && briefing?.adjacent === false
-  // Abrir manda lo mínimo. Si con todo lo libre se tardaría mucho menos, se ofrece al lado, para
-  // que la diferencia se vea al decidir.
-  const muchFaster = floor.crew > single.crew && floor.seconds != null && single.seconds != null
-    && single.seconds >= floor.seconds * 1.5 && single.seconds - floor.seconds >= 5
-
-  return (
-    <>
-      <div className="card">
-        {/*
-          Con la brigada repartida no hay botón que diga el tiempo, así que aquí va **lo que
-          tardarás con lo que tienes**, o qué te falta. Ver `workFloor`. En los demás casos solo
-          queda la marca de que una batería ha ablandado la celda, que es lo que acorta; lejos y
-          sin nada que falte, la marca va en la línea del candado.
-        */}
-        {full && (
-          <div className="stat">
-            <span className="stat-label">Tardarás</span>
-            <span
-              className="stat-value"
-              style={{ color: floor.seconds == null ? '#D9A94A' : '#6FBF7F' }}
-              title="Lo que tardaría mandando todas las máquinas libres que le sirven"
-            >
-              {floor.seconds == null
-                ? `falta ${listOf(floor.missing.map((role) => tradeChassis(role)))}`
-                : formatLeft(floor.seconds)}
-              {floor.seconds != null && floor.crew > 1 && (
-                <span className="stat-next">con {floor.crew} máquinas</span>
-              )}
-              {softened && <span className="stat-next">ablandada</span>}
-            </span>
-          </div>
-        )}
-        {!full && softened && !(far && floor.seconds != null) && (
-          <div className="stat">
-            <span className="stat-label">Defensa</span>
-            <span className="stat-value" style={{ color: '#6FBF7F' }}>ablandada</span>
-          </div>
-        )}
-        <PlanChips
-          work={work} owned={owned}
-          busy={new Set(short.filter((one) => one.owned).map((one) => one.role))}
-        >
-          <span className="report-loot">
-            <span className="stat-value" role="img"
-              aria-label={`Botín: ${formatAmount(briefing?.loot ?? 0)}`}>
-              <ResourceIcon resource="money" size={14} />
-              +{formatAmount(briefing?.loot ?? 0)}
-            </span>
-            <Buried found={briefing?.enterrado} />
-          </span>
-        </PlanChips>
-      </div>
-
-      {Number(briefing?.chest ?? 0) > 0 && (
-        <div className="stat">
-          <span className="stat-label">Cofre</span>
-          <span className="stat-value" style={{ color: '#E0A33A' }}>
-            <ResourceIcon resource="money" size={14} />
-            +{formatAmount(briefing.chest)}
-          </span>
-        </div>
-      )}
-
-      {full ? (
-        <p className="alarm">Brigada ocupada</p>
-      ) : far ? (
-        floor.seconds == null ? (
-          <Lacking roles={floor.missing} onGo={goTo(floor.missing)} soft />
-        ) : (
-          <p className="report-far">
-            <span role="img" aria-label="Fuera de la muralla">
-              <Glyph name="lock" size={12} />
-            </span>
-            {formatLeft(floor.seconds)}
-            {softened && <span>· ablandada</span>}
-          </p>
-        )
-      ) : short.length > 0 ? (
-        /*
-          **Abrir una obra es mandar la cuadrilla**, así que sin una máquina de cada oficio que la
-          celda pide no hay obra que abrir, y en el sitio del botón va cuál falta. El servidor
-          rechaza lo mismo (ver `views.start_operation`).
-        */
-        <Lacking
-          roles={short.map(({ role }) => role)} onGo={goTo(short.map(({ role }) => role))}
-        />
-      ) : (
-        /*
-          «Abrir» manda una máquina de cada oficio; el resto se queda en casa para otra obra. «Todo»
-          manda además las libres que le sirven, y solo sale si la diferencia es grande.
-
-          `data-coach` es el asidero del tutorial: es lo que su máscara deja pulsable en este paso.
-          Va en el marcado y no en una referencia porque el tutorial vive fuera de este componente
-          y solo necesita saber *dónde está*, no quién es. Ver `Coach.jsx`.
-        */
-        <div className="open-actions pop-principal">
-          <button
-            type="button"
-            className={`btn btn-block${secundaria ? '' : ' btn-go'}`}
-            disabled={busy}
-            onClick={() => onOpen?.()}
-            data-coach="open"
-          >
-            <Glyph name="build" size={13} />
-            Abrir · {formatLeft(single.seconds)}
-          </button>
-          {muchFaster && (
-            <button
-              type="button"
-              className="btn btn-block"
-              disabled={busy}
-              onClick={() => onOpen?.({ all: true })}
-              title={`Abrir y mandar las ${floor.crew} máquinas libres`}
-            >
-              <Glyph name="fast" size={11} />
-              Todo · {formatLeft(floor.seconds)}
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
-
-/** La miniatura de lo enterrado: la del autómata si es una máquina, la del catálogo si es un edificio. */
-function Buried({ found }) {
-  if (!found) return null
-  return (
-    <span className="report-buried" role="img" aria-label={found.name}>
-      {found.role
-        ? <AutomatonArt size={30} level={1} role={found.role} />
-        : <BuildingArt kind={found.key} size={30} />}
-    </span>
-  )
-}
-
-/**
- * **El plan antes de abrir**: una chapa de chasis por fase, en orden y en una fila.
- *
- * El candado va encima de la chapa y el contratiempo al lado, como un ⚠ que al tocarlo dice cuál
- * puede ser: en el móvil no hay `title`. `children` cierra la fila por la derecha: el botín.
- */
-function PlanChips({ work, owned, busy, children }) {
-  const [shown, setShown] = useState(null)
-  const phases = work.phases ?? []
-  const hint = (work.setbacks ?? []).find((setback) => setback.key === shown)
-
-  return (
-    <div className="plan-chips" data-coach="plan">
-      <div className="plan-row">
-        {phases.map((phase) => (
-          <span className="plan-step" key={phase.key}>
-            <span className="plan-badge">
-              <span role="img" aria-label={tradeChassis(phase.role)}>
-                <RoleBadge role={phase.role} size={26} />
-              </span>
-              <span className="plan-locks">
-                {[].concat(work.needs?.[phase.key] ?? []).map((role) => (
-                  <Lock
-                    key={role} role={role} owned={owned} here={new Set()}
-                    planning busy={busy.has(role)}
-                  />
-                ))}
-              </span>
-            </span>
-            {(work.setbacks ?? []).filter((setback) => setback.phase === phase.key)
-              .map((setback) => (
-                <button
-                  key={setback.key}
-                  type="button"
-                  className="plan-warn"
-                  aria-label={setbackHint(setback)}
-                  aria-expanded={shown === setback.key}
-                  title={setbackHint(setback)}
-                  onClick={() => setShown((was) => (was === setback.key ? null : setback.key))}
-                >
-                  <Glyph name="warn" size={12} />
-                </button>
-              ))}
-          </span>
-        ))}
-        {children}
-      </div>
-      {hint && <p className="plan-hint" role="status">{setbackHint(hint)}</p>}
-    </div>
-  )
-}
-
-function setbackHint(setback) {
-  return `Puede haber ${setback.name.toLowerCase()}`
-}
-
-/**
  * **El plan de una obra en marcha.**
  *
  * Una fila por fase, y cada fila dice cuatro cosas sin una frase:
@@ -506,7 +265,7 @@ function PhasePlan({ phases, setbacks, owned, here, done, total, now, times }) {
     Number(phase.to ?? 0) - Number(phase.from ?? 0) || Number(phase.share ?? 0) * total
   )), 1)
   return (
-    <div className="phase-plan" data-coach="plan">
+    <div className="phase-plan">
       {rows.map((phase, index) => {
         // **Los requisitos son una lista**: una fase forzada por un rasgo podría pedir dos cosas.
         const locks = [].concat(phase.needs ?? [])
@@ -604,63 +363,12 @@ function sweepSize(player, batch) {
 }
 
 /**
- * **El suelo del reloj de una celda**: lo que tardaría con todas las plazas libres que le sirven.
- *
- * El trabajo y las fases son los del informe del servidor (`briefing.work`), los mismos que se le
- * congelan a la obra al abrirla: ya llevan la prisa de la apertura y lo que acorte el planeta. No
- * sale de `cellHeat`, que ignora la prisa a propósito y aquí daría más tiempo del que va a tardar.
- * El ritmo sí es el mismo, `colonyPace`.
- *
- * Devuelve además **cuántas máquinas** entran en ese suelo, porque «tardarás 12 min» sin saber si
- * son con dos máquinas o con nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
- * `missing` dice cuáles.
- */
-function workFloor(work, player, config) {
-  const phases = work?.phases ?? []
-  if (phases.length === 0) return { seconds: null, missing: [], crew: 0 }
-  const rates = colonyPace(player, config)
-  const roles = new Set(phases.map((phase) => phase.role))
-  const crew = (player?.soldiers ?? []).reduce((total, soldier) => (
-    roles.has(soldier.role) ? total + slotsFree(soldier) : total
-  ), 0)
-  const missing = [...roles].filter((role) => !rates.get(role))
-  if (missing.length > 0) return { seconds: null, missing, crew }
-  return { seconds: phaseSum(work, rates), missing, crew }
-}
-
-/** Cada fase la hace su oficio y van una detrás de otra: se suman. `rates` es `{oficio: ritmo}`. */
-function phaseSum(work, rates) {
-  return Math.ceil(work.phases.reduce((sum, phase) => (
-    sum + (Number(work.total) * Number(phase.share)) / rates.get(phase.role)
-  ), 0))
-}
-
-/**
- * Lo que tardaría la **cuadrilla mínima**, la que manda el servidor al abrir: una máquina de cada
- * oficio, y de cada uno la primera de la lista con plaza libre (ver `motor.apertura.cuadrilla`).
- *
- * `seconds` es `null` si algún oficio no tiene plaza libre.
- */
-function workSingle(work, player, config) {
-  const phases = work?.phases ?? []
-  const roles = [...new Set(phases.map((phase) => phase.role))]
-  const rates = new Map()
-  roles.forEach((role) => {
-    const chosen = (player?.soldiers ?? [])
-      .find((soldier) => soldier.role === role && slotsFree(soldier) > 0)
-    if (chosen) rates.set(role, machinePace(chosen, config))
-  })
-  const complete = phases.length > 0 && rates.size === roles.length
-  return { seconds: complete ? phaseSum(work, rates) : null, crew: rates.size }
-}
-
-/**
  * El candado de una fase: qué pide, y en qué estado estás respecto a eso.
  *
  * Tres colores y ninguna frase, porque las tres respuestas llevan a tres acciones distintas:
  * buscar el chasis por el mapa, mandarlo a esta obra, o nada.
  */
-function Lock({ role, owned, here, settled = false, planning = false, busy = false }) {
+function Lock({ role, owned, here, settled = false }) {
   /*
    * **Una fase cumplida no pide nada.**
    *
@@ -674,25 +382,19 @@ function Lock({ role, owned, here, settled = false, planning = false, busy = fal
   const label = {
     settled: `${tradeChassis(role)}: su fase ya está hecha, y volvió a casa`,
     ok: `${tradeChassis(role)}: está en la obra`,
-    // Antes de abrir no hay nadie «aquí» y no es un problema: al abrir va sola una máquina.
-    away: !planning ? `${tradeChassis(role)}: lo tienes, pero no está aquí. Sin él esta fase no avanza`
-      : busy ? `${tradeChassis(role)}: todas trabajando`
-        : `${tradeChassis(role)}: en casa y disponible`,
+    away: `${tradeChassis(role)}: lo tienes, pero no está aquí. Sin él esta fase no avanza`,
     missing: `Pide un ${tradeChassis(role)} y no lo tienes: está enterrado por el mapa`,
   }[state]
   return (
-    <span
-      className={`phase-lock is-${state}`} title={label}
-      {...(planning && { role: 'img', 'aria-label': label })}
-    >
+    <span className={`phase-lock is-${state}`} title={label}>
       {/* `stop` y no `warn`: un requisito **para** la fase, no avisa de nada. El aviso es el
           contratiempo, y con el mismo icono los dos se confundían — sobre todo cuando piden el
           mismo oficio, que pasa. */}
       <Glyph
         name={state === 'settled' ? 'chevron' : state === 'ok' ? 'target' : 'stop'}
-        size={planning ? 11 : 9}
+        size={9}
       />
-      {!planning && tradeName(role)}
+      {tradeName(role)}
     </span>
   )
 }
@@ -701,25 +403,6 @@ function Lock({ role, owned, here, settled = false, planning = false, busy = fal
 function listOf(names) {
   if (names.length <= 1) return names.join('')
   return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
-}
-
-/**
- * Los oficios que esta celda pide y la colonia no puede poner **ahora mismo**.
- *
- * Abrir una obra manda una máquina de cada oficio que pide (ver `views.start_operation`), así que
- * esto es lo que decide si se puede abrir. Devuelve una entrada por oficio que falta, y dice si el
- * chasis existe en la colonia: sin él, la respuesta está enterrada en el mapa; con él y sin plaza,
- * está en otro frente. Son dos frases distintas porque son dos jugadas distintas.
- */
-function crewShort(work, machines) {
-  const wanted = [...new Set(Object.values(work?.needs ?? {}).flat())]
-  return wanted
-    .map((role) => {
-      const mine = machines.filter((soldier) => soldier.role === role)
-      const free = mine.reduce((sum, soldier) => sum + slotsFree(soldier), 0)
-      return { role, owned: mine.length > 0, free }
-    })
-    .filter((one) => one.free < 1)
 }
 
 /**

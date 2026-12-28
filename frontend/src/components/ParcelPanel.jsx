@@ -34,7 +34,7 @@ export default function ParcelPanel({
   onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
   aiming, onAimStart, onCease,
-  onOpenWork, onAssign, onCrew, onAbandonWork,
+  onAssign, onCrew, onAbandonWork,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer,
   onAttach, onScout, onSendExpedition,
@@ -95,38 +95,34 @@ export default function ParcelPanel({
 
   // El suelo libre se lleva el panel entero.
   if (isFree) {
+    const operation = operationAt(player, selected.x, selected.y)
     return (
       <>
         {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
         <div className="free-head">{deposit}</div>
-        {onConquer && !operationAt(player, selected.x, selected.y) && (
+        {/* Con una obra abierta de antes, esa obra. Sin ella, la celda se juega. */}
+        {operation ? (
+          <OperationPanel
+            selected={selected}
+            operation={operation}
+            player={player}
+            config={config}
+            busy={busy}
+            // **Las opciones viajan en un objeto**: un adaptador que reenvía argumentos a mano es
+            // donde se pierde una opción nueva.
+            onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
+            onCrew={() => onCrew?.(selected)}
+            onAbandon={onAbandonWork}
+            colony={colony}
+            soldierTypes={soldierTypes}
+            onShowSoldier={onShowSoldier}
+          />
+        ) : onConquer && (
           <CeldaMuralla
             briefing={briefing} player={player} busy={busy}
             onConquer={() => onConquer(selected)}
           />
         )}
-        <OperationPanel
-          // Jugar la celda es lo principal: la obra por espera queda detrás.
-          secundaria={!!(onConquer && briefing?.partida)}
-          selected={selected}
-          briefing={briefing}
-          operation={operationAt(player, selected.x, selected.y)}
-          player={player}
-          config={config}
-          busy={busy}
-          onOpen={(options) => onOpenWork?.(selected, options)}
-          // **Las opciones viajan en un objeto, y es por esto.** Este adaptador reenviaba dos
-          // argumentos posicionales, así que cuando el panel aprendió a mandar «todas las plazas»
-          // con un tercero, el tercero se quedaba aquí: el botón de mandarlas todas metía una sola máquina y
-          // parecía un `+` con otro nombre. Con un objeto no hay orden que respetar ni hueco donde
-          // perder una opción nueva — un adaptador que reenvía a mano es justo donde pasa.
-          onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
-          onCrew={() => onCrew?.(selected)}
-          onAbandon={onAbandonWork}
-          colony={colony}
-          soldierTypes={soldierTypes}
-          onShowSoldier={onShowSoldier}
-        />
       </>
     )
   }

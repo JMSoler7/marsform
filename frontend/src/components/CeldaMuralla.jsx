@@ -1,22 +1,28 @@
 import { useRef } from 'react'
+import AutomatonArt from './AutomatonArt'
+import BuildingArt from './BuildingArt'
+import Glyph from './Glyph'
+import ResourceIcon from './ResourceIcon'
 import { formatLeft, repairLeft } from '../game/clock'
 import { automatasLibres } from '../game/muralla/libres'
+import { formatAmount } from '../game/resources'
 import { useIntro } from '../hooks/useIntro'
 
 /**
- * La parte de la ficha de una celda libre que contesta «¿podré con esa?» (`docs/diseno.md` §18):
- * qué hay dentro, con qué se entra y el botón. Lo que da la celda lo enseña el informe de debajo.
+ * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con qué hay
+ * dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
 export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
   const entrar = useRef(null)
   useIntro(entrar)
   const partida = briefing?.partida
-  if (!partida) return null
+  if (!partida) return <p className="note">Cargando el terreno…</p>
+  const fuera = briefing.adjacent === false
+  const cofre = Number(briefing.chest ?? 0)
+  const enterrado = briefing.enterrado
   // Una partida que se quedó abierta se cierra al entrar, y sus autómatas vuelven.
   const abiertas = (player?.conquistas ?? []).length > 0
   const libres = automatasLibres(player)
-  const averiados = (player?.soldiers ?? []).reduce(
-    (total, one) => total + Number(one.averiados ?? 0), 0)
   // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
   const esperas = (player?.soldiers ?? []).map(repairLeft).filter((left) => left != null)
   const sinLibres = libres === 0 && !abiertas
@@ -26,9 +32,9 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
       ? `Averiados · ${formatLeft(Math.min(...esperas))}`
       : 'Sin autómatas libres'
   } else if (!abiertas) {
-    boton += ` · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
-    if (averiados > 0) boton += `, ${averiados} ${averiados === 1 ? 'averiado' : 'averiados'}`
+    boton += ` · ${libres}`
   }
+  const conCuantos = !sinLibres && !abiertas
   const levantado = Math.round(
     (partida.alturas.reduce((a, h) => a + h, 0) / partida.alturas.length) * 100)
 
@@ -39,7 +45,6 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
         <span className="stat-value">
           {cuantos(partida.ritmo)}
           {partida.vida_bichos >= 1.15 ? ' y duros' : ''}
-          <span className="stat-next">hasta {partida.tope} a la vez</span>
         </span>
       </div>
       <div className="stat">
@@ -49,21 +54,52 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
         </span>
       </div>
       <div className="stat">
-        <span className="stat-label">Muro en pie</span>
+        <span className="stat-label">Muro</span>
         <span className="stat-value">{levantado} %</span>
       </div>
-      {briefing.adjacent !== false && (
+      <div className="celda-premio">
+        {fuera && (
+          <span className="celda-fuera" role="img" aria-label="Fuera de la muralla"
+            title="Fuera de la muralla">
+            <Glyph name="lock" size={14} />
+          </span>
+        )}
+        <span className="celda-monedas" role="img"
+          aria-label={`Botín: ${formatAmount(briefing.loot ?? 0)}`} title="Botín">
+          <ResourceIcon resource="money" size={14} />
+          +{formatAmount(briefing.loot ?? 0)}
+        </span>
+        {cofre > 0 && (
+          <span className="celda-monedas" role="img"
+            aria-label={`Cofre: ${formatAmount(cofre)}`} title="Cofre">
+            <Glyph name="chest" size={14} />
+            +{formatAmount(cofre)}
+          </span>
+        )}
+        {enterrado && (
+          <span className="celda-enterrado" role="img" aria-label={enterrado.name}
+            title={enterrado.name}>
+            {enterrado.role
+              ? <AutomatonArt size={30} level={1} role={enterrado.role} />
+              : <BuildingArt kind={enterrado.key} size={30} />}
+          </span>
+        )}
+      </div>
+      {!fuera && (
         <button
           ref={entrar}
           type="button"
           className="btn btn-go btn-block"
           title="Intro"
+          aria-label={conCuantos
+            ? `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}` : undefined}
           disabled={busy || sinLibres}
           onClick={onConquer}
           data-conquistar
           data-coach="conquer"
         >
           {boton}
+          {conCuantos && <Glyph name="maquinas" size={14} />}
         </button>
       )}
     </div>
