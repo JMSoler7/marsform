@@ -27,10 +27,13 @@ function isStill({ parametros, metas }) {
 /**
  * Un parámetro: su icono y su barra hasta el siguiente umbral. Al tocar, el detalle. Lo que no sube
  * se distingue en la barra, sin texto. La marca va en ámbar si es del próximo hito (`next`), el que
- * se nombra encima de las barras. Con `storm`, el icono de tormenta y lo que le queda.
+ * se nombra encima de las barras. Con `storm`, el icono de tormenta y lo que le queda; en `compact`
+ * la tormenta solo se cuenta en el detalle. `about`, lo del próximo hito, cierra el detalle de las
+ * barras con la marca en ámbar.
  */
 function ParamRow({
   param, metas, next, storm, open, onToggle, onShowSources, wallet, busy, onPlanetWork,
+  compact, about,
 }) {
   const { fill, mark } = paramBar(param, metas)
   const rate = Number(param.por_hora)
@@ -62,7 +65,7 @@ function ParamRow({
           <span className="hud-planet-fill" style={{ width: `${fill * 100}%` }} />
           {mark != null && <span className={`hud-planet-mark${markClass}`} />}
         </span>
-        {storm && (
+        {storm && !compact && (
           <span className="hud-planet-storm">
             <Glyph name="tormenta" size={13} />
             {formatLeft(storm.segundos)}
@@ -76,7 +79,13 @@ function ParamRow({
           {param.resta && (
             <span>{param.resta.name} −{formatPlanet(param.resta.por_hora)}/h</span>
           )}
-          {storm && <span>Tormenta de polvo: sube a la mitad</span>}
+          {storm && (
+            <span>
+              {compact
+                ? `Tormenta: mitad · ${formatLeft(storm.segundos)}`
+                : 'Tormenta de polvo: sube a la mitad'}
+            </span>
+          )}
           {missing > 0 && (
             <span>
               faltan {formatPlanet(missing)} {param.unidad}
@@ -99,6 +108,7 @@ function ParamRow({
               Lo sube: {param.la_suben.map(sourceLabel).join(', ')}{'\u00a0'}›
             </button>
           )}
+          {markClass === '' && about}
         </div>
       )}
     </li>
@@ -127,8 +137,9 @@ function ParamRow({
  * Mientras nada sube ni ha avanzado y no hay ningún hito (`isStill`), las barras van plegadas: tocar
  * la cabecera las despliega, con el detalle del hito, y volver a tocarla las pliega.
  *
- * Con `compact` (escritorio, `MarteCompacto`) las barras van siempre a la vista y la cabecera es solo
- * el candado: el nombre del hito sale al tocarlo, con lo que abre.
+ * Con `compact` (escritorio, `MarteCompacto`) las barras van siempre a la vista y no hay cabecera
+ * mientras quede un hito: su nombre, lo que abre y la historia salen al final del detalle de las
+ * barras con la marca en ámbar. Sin hitos pendientes, la cabecera es el ✓.
  */
 export default function PlanetPanel({
   planet, player, busy, onShowSources, onPlanetWork, people, compact = false,
@@ -151,54 +162,61 @@ export default function PlanetPanel({
     && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterWorks(next) > 0)
   const hasAbout = (compact && next) || tellsGoal || done || planet.historia.length > 0
   const wallet = walletOf(player)
+  // En compacto, mientras quede un hito no hay cabecera: lo suyo va en el detalle de sus barras.
+  const inBars = Boolean(compact && next)
+  const about = hasAbout && (
+    <div className="hud-planet-about">
+      {inBars && (
+        <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
+      )}
+      {tellsGoal && (
+        <p className="hud-planet-goal">
+          {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
+          {next.desbloquea.length > 0 && (
+            <span className="hud-planet-unlocks">
+              <Glyph name="unlock" size={12} title="Desbloquea" />
+              {next.desbloquea.join(', ')}
+            </span>
+          )}
+          {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
+        </p>
+      )}
+      {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
+      {planet.historia.length > 0 && (
+        <div className="hud-planet-goal">
+          <b>La historia de Marte</b>
+          {planet.historia.map((story) => (
+            <details key={story.key} className="hud-planet-story">
+              <summary>{story.titulo}</summary>
+              <p>{story.texto}</p>
+            </details>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className="hud-planet-row">
       <section className="well hud-planet" aria-label="El planeta">
         <div className="hud-planet-top">
-          <button
-            type="button"
-            className="hud-planet-head"
-            aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
-            aria-expanded={still ? unfolded : openKey === 'head'}
-            onClick={toggleHead}
-          >
-            {next && (
-              <b className="hud-planet-next">
-                <Glyph name="lock" size={compact ? 14 : 12} />{!compact && next.name}
-              </b>
-            )}
-            {done && <b className="hud-planet-next is-done">✓</b>}
-          </button>
-          {openKey === 'head' && hasAbout && (
-            <div className="hud-planet-about">
-              {compact && next && <b className="hud-planet-next">{next.name}</b>}
-              {tellsGoal && (
-                <p className="hud-planet-goal">
-                  {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}
-                  {next.desbloquea.length > 0 && (
-                    <span className="hud-planet-unlocks">
-                      <Glyph name="unlock" size={12} title="Desbloquea" />
-                      {next.desbloquea.join(', ')}
-                    </span>
-                  )}
-                  {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
-                </p>
+          {!inBars && (
+            <button
+              type="button"
+              className="hud-planet-head"
+              aria-label={next ? `Próximo hito: ${next.name}` : 'Todos los hitos conseguidos'}
+              aria-expanded={still ? unfolded : openKey === 'head'}
+              onClick={toggleHead}
+            >
+              {next && (
+                <b className="hud-planet-next">
+                  <Glyph name="lock" size={12} />{next.name}
+                </b>
               )}
-              {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}
-              {planet.historia.length > 0 && (
-                <div className="hud-planet-goal">
-                  <b>La historia de Marte</b>
-                  {planet.historia.map((story) => (
-                    <details key={story.key} className="hud-planet-story">
-                      <summary>{story.titulo}</summary>
-                      <p>{story.texto}</p>
-                    </details>
-                  ))}
-                </div>
-              )}
-            </div>
+              {done && <b className="hud-planet-next is-done">✓</b>}
+            </button>
           )}
+          {openKey === 'head' && about}
           {people}
         </div>
         {(!still || unfolded) && (
@@ -216,6 +234,8 @@ export default function PlanetPanel({
                 wallet={wallet}
                 busy={busy}
                 onPlanetWork={onPlanetWork}
+                compact={compact}
+                about={inBars ? about : null}
               />
             ))}
           </ul>
