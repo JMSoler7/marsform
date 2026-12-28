@@ -39,7 +39,7 @@ import { drawSweepFence, drawWorkSite, sweepGround } from '../render/worksite'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
-import { BANDS, LOCKED_COLOUR, cellHeat, colonyPace, heatBand } from '../game/heat'
+import { cellHeat, heatBand } from '../game/heat'
 import { drawHalfWall, drawWallCell } from '../render/wall'
 import Glyph from './Glyph'
 
@@ -138,8 +138,6 @@ export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   aiming, onAim,
   origin, armed = null, focus = null, hint = null, onHintRect,
-  // El mapa de calor. Lo enciende la ventana del sector («Tiempos») y lo apaga su propia leyenda.
-  heat = false, onHeatOff,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
   // ▦ y ☰. En estrecho se quitan cuando otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
@@ -515,7 +513,6 @@ export default function MapCanvas({
   scene.current = {
     parcels, username, player, config, selected, origin,
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
-    heat,
     spotlight,
     marks,
     proposal,
@@ -1183,44 +1180,6 @@ export default function MapCanvas({
       })
     }
 
-    /*
-     * ── el mapa de calor ────────────────────────────────────────────
-     *
-     * Una mancha por celda libre con lo que costaría tomarla **con la brigada de ahora**: verde un
-     * minuto, ámbar un cuarto de hora, y apagada la que pide un chasis que no tienes. Ver
-     * `game/heat.js`, que es donde está la aritmética y el porqué.
-     *
-     * Va encima del suelo y debajo de todo lo que es un objeto —bichos, edificios, muralla— porque
-     * es una lectura **del terreno**: si tapara a los bichos, la capa dejaría de ser una capa y
-     * pasaría a ser una pantalla aparte, que es justo lo que este juego no hace.
-     */
-    if (s.heat && lod !== 'orbita') {
-      const pace = colonyPace(s.player, s.config)
-      const seed = s.player?.map_seed
-      for (let x = startX; x <= endX; x++) {
-        for (let y = startY; y <= endY; y++) {
-          if (!s.isVisible(x, y) || s.isOrigin(x, y)) continue
-          if (s.parcels.get(cellKey(x, y))?.owner) continue
-          if (!inWorld(x, y, s.config, s.origin)) continue
-          const read = cellHeat(x, y, {
-            config: s.config, player: s.player, seed, pace, origin: s.origin,
-          })
-          const colour = read.seconds == null ? LOCKED_COLOUR : heatBand(read.seconds).color
-          ctx.fillStyle = colour
-          ctx.globalAlpha = read.seconds == null ? 0.3 : 0.2
-          ctx.fillRect(x * tile, y * tile, tile, tile)
-          // Y el borde de la celda por dentro: **sin él, dos celdas del mismo tramo son una losa**
-          // y la capa parece un fallo de iluminación en vez de una medida por casilla.
-          ctx.globalAlpha = 0.4
-          ctx.strokeStyle = colour
-          ctx.lineWidth = Math.max(1, tile * 0.016)
-          ctx.strokeRect(
-            x * tile + tile * 0.02, y * tile + tile * 0.02, tile * 0.96, tile * 0.96)
-          ctx.globalAlpha = 1
-        }
-      }
-    }
-
     // El disparo y la muerte, encima de todo lo del mundo: el trazador sale de dentro de la
     // muralla y acaba fuera, así que nada de lo que se dibuja después puede cortarlo.
     drawKills(ctx, hunt.shots, tile)
@@ -1469,15 +1428,14 @@ export default function MapCanvas({
      * Es lo que devuelve al mapa la lectura que se fue con los postes de dificultad, sin devolver
      * las cifras: en vez de catorce placas permanentes con un número, una celda a la vez. Pasar el
      * ratón por la frontera la pinta, así que se puede **barrer** — que es la pregunta de verdad
-     * del mapa grande, «¿hacia dónde tiro?» — sin abrir el informe celda por celda. Y el mapa de
-     * calor es la misma lectura de golpe, para cuando la pregunta es «¿por dónde hay hueco?».
+     * del mapa grande, «¿hacia dónde tiro?» — sin abrir el informe celda por celda.
      */
     if (s.hover && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
       && !s.isOrigin(s.hover.x, s.hover.y)
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
       && touchesColony(s.owned, s.hover.x, s.hover.y)) {
       /*
-       * El color sale del **calor** y no de `difficultyBand`.
+       * El color sale de la **espera** (`game/heat.js`) y no de `difficultyBand`.
        *
        * `difficultyBand` medía terreno aguantaba tu
        * ejército en un tablero. Con la conquista convertida en obras eso no dice nada —
@@ -1916,34 +1874,6 @@ export default function MapCanvas({
         onDrop={handleDrop}
       />
       <div className="map-controls">
-        {/*
-          La leyenda del calor, en la misma placa que usa la mudanza, y es el botón que lo apaga. Una escala de color sin leyenda
-          es un acertijo, y ésta además dice **en qué unidad** está midiendo — que es la mitad de la
-          información: no es «difícil», es «un cuarto de hora con lo que tienes ahora».
-
-          Sale solo con la capa encendida, así que no le quita sitio al mapa el resto del tiempo.
-        */}
-        {heat && !relocating && (
-          <button
-            type="button"
-            className="map-hint map-legend"
-            onClick={onHeatOff}
-            title="Quitar los tiempos"
-            aria-label="Quitar los tiempos"
-          >
-            <Glyph name="close" size={9} />
-            {BANDS.map((band) => (
-              <span key={band.key}>
-                <i style={{ background: band.color }} />
-                {band.label}
-              </span>
-            ))}
-            <span>
-              <i style={{ background: LOCKED_COLOUR }} />
-              te falta una máquina
-            </span>
-          </button>
-        )}
         {lost && (
           <button
             type="button"

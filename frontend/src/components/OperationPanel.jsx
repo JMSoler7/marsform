@@ -608,8 +608,8 @@ function sweepSize(player, batch) {
  *
  * El trabajo y las fases son los del informe del servidor (`briefing.work`), los mismos que se le
  * congelan a la obra al abrirla: ya llevan la prisa de la apertura y lo que acorte el planeta. No
- * sale de `cellHeat`, que ignora la prisa a propósito para pintar el mapa de calor y aquí daría
- * más tiempo del que va a tardar. El ritmo sí es el mismo, `colonyPace`.
+ * sale de `cellHeat`, que ignora la prisa a propósito y aquí daría más tiempo del que va a tardar.
+ * El ritmo sí es el mismo, `colonyPace`.
  *
  * Devuelve además **cuántas máquinas** entran en ese suelo, porque «tardarás 12 min» sin saber si
  * son con dos máquinas o con nueve no dice nada. Con algún oficio sin plaza libre, `seconds` es `null` y
