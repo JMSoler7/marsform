@@ -295,22 +295,24 @@ export default function GamePage() {
       .catch(() => {})
   }
 
-  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana.
+  // Un explorador que vuelve mientras juegas es un aviso que se va solo, nunca la ventana. Con una
+  // conquista abierta, que lo taparía, ni se marca como visto: sale al volver al mapa.
   const [scoutToast, setScoutToast] = useState(null)
   const returned = player?.niebla?.vueltas
   useEffect(() => {
-    if (colonyReport.pending || document.hidden) return
+    if (colonyReport.pending || document.hidden || conquista) return
     const live = (returned ?? []).filter((one) => (
       !seenScouts.current.has(one.id) && !scouts.some((told) => told.id === one.id)))
     if (live.length === 0) return
     markScouts(live)
-    setScoutToast(live)
-  }, [returned, scouts, colonyReport.pending])
+    // Se suma al que esté en pantalla: el que llega al volver al mapa no pisa a los que esperaban.
+    setScoutToast((shown) => [...(shown ?? []), ...live])
+  }, [returned, scouts, colonyReport.pending, conquista])
   useEffect(() => {
-    if (!scoutToast) return undefined
+    if (!scoutToast || conquista) return undefined
     const timer = setTimeout(() => setScoutToast(null), TOAST_MS)
     return () => clearTimeout(timer)
-  }, [scoutToast])
+  }, [scoutToast, conquista])
 
   /*
    * **La ventana de vuelta.** Solo sale si hay parte de la colonia o exploradores de vuelta: las
@@ -341,15 +343,21 @@ export default function GamePage() {
     const fresh = crossedThresholds(seenPlanet.current, now)
       .filter((goal) => !goal.sale_de_la_muralla && !toldByReport.current.has(goal.key))
     seenPlanet.current = now
-    if (fresh.length > 0) setThresholdToast(fresh)
+    // Si hay otro esperando, se juntan: en una partida pueden cruzarse dos.
+    if (fresh.length > 0) {
+      setThresholdToast((shown) => [
+        ...(shown ?? []).filter((old) => !fresh.some((goal) => goal.key === old.key)), ...fresh,
+      ])
+    }
   }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
-  // Con la ventana de vuelta delante, el aviso espera: no se gasta sin verse.
+  // Con la ventana de vuelta o una conquista delante, el aviso espera: no se gasta sin verse.
+  const thresholdHidden = returnOpen || !!conquista
   useEffect(() => {
-    if (!thresholdToast || returnOpen) return undefined
+    if (!thresholdToast || thresholdHidden) return undefined
     const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
     return () => clearTimeout(timer)
-  }, [thresholdToast, returnOpen])
-  const crossed = returnOpen ? []
+  }, [thresholdToast, thresholdHidden])
+  const crossed = thresholdHidden ? []
     : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
 
   // Un edificio desenterrado (grúa, vigía), con la misma espera que el umbral: con la
@@ -1050,7 +1058,7 @@ export default function GamePage() {
         {findToast && !findHidden && <FindNotice finds={findToast} />}
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {peopleToast && !findHidden && <CrewNotice {...peopleToast} />}
-        {scoutToast && (
+        {scoutToast && !conquista && (
           <div className="aviso-explorador riveted" role="status">
             {scoutToast.map((one) => `Explorado (${one.x}, ${one.y})${one.yacimiento
               ? ` · ${resourceMeta(one.yacimiento).label.toLowerCase()}` : ''}`).join(' — ')}
