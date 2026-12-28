@@ -150,7 +150,8 @@ export function crearEfectos(scene) {
     fogonazo.intensity = k
   }
 
-  const trazas = Array.from({ length: 8 }, () => {
+  // Bastantes para varios cañones disparando en ráfaga.
+  const trazas = Array.from({ length: 32 }, () => {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(1, 0.09, 0.09),
       new THREE.MeshBasicMaterial({
@@ -162,13 +163,13 @@ export function crearEfectos(scene) {
   })
   let ti = 0
   function traza([x, y, z], [X, Y, Z]) {
-    const r = trazas[ti = (ti + 1) % 8]
+    const r = trazas[ti = (ti + 1) % trazas.length]
     r.t = 0.09
     r.m.visible = true
     r.m.position.set((x + X) / 2, (y + Y) / 2, (z + Z) / 2)
     r.m.scale.x = hypot(X - x, Y - y, Z - z)
     r.m.rotation.set(0, -atan2(Z - z, X - x), asin(max(-1, min(1, (Y - y) / r.m.scale.x))))
-    burst(X, Y, Z, 3, ['#ffe08a'], 3, { glow: 1, life: 0.25 })
+    burst(X, Y, Z, 2, ['#ffe08a'], 3, { glow: 1, life: 0.2 })
   }
 
   function avanza(dt) {

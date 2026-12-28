@@ -73,8 +73,10 @@ function manda(J, estado) {
       return
     }
   }
-  // Sin faena: su tramo está cerrado, o un golpe o su propia embestida lo han sacado de allí.
+  // Sin faena: su tramo está cerrado, o un golpe o su propia embestida lo han sacado de allí, o se
+  // ha quedado quieto sin llegar a construir.
   const parado = (o) => !o.encargo || o.encargo.lock
+    || (!o.wk && !o.stun && Math.hypot(o.tx - o.x, o.tz - o.z) < 0.3)
     || Math.hypot(o.tx - o.encargo.mx, o.tz - o.encargo.mz) > o.encargo.len / 2 + 2
   const b = vivos.find(parado)
   if (!b) return

@@ -18,7 +18,7 @@ import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
 
-const { sin, cos, min, max, abs, hypot, atan2, floor, PI, random: R } = Math
+const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
 
 /**
@@ -369,6 +369,34 @@ export function crearEscena(lienzo, J, { semilla }) {
     }
   }
 
+  // La horda que espera en el horizonte: solo los cuerpos, de una sola pasada.
+  const POR_GRUPO = 60
+  const espera = new THREE.InstancedMesh(molde.moldes[0].g, molde.normal, POR_GRUPO * J.horda.grupos.length)
+  espera.frustumCulled = false
+  scene.add(espera)
+  const puesto = new THREE.Object3D()
+  let esperando = -1
+  function pintaHorda() {
+    const { quedan, grupos } = J.horda
+    if (quedan === esperando) return
+    esperando = quedan
+    let n = 0
+    grupos.forEach((g, j) => {
+      for (let i = 0; i < min(g.n, POR_GRUPO); i++) {
+        // En espiral, apretados, mirando a la celda.
+        const r = 0.6 * sqrt(i + 0.5)
+        const a = i * 2.4 + j
+        puesto.position.set(g.x + cos(a) * r, 0, g.z + sin(a) * r)
+        puesto.rotation.y = -atan2(-g.z, -g.x) + sin(i * 7.3) * 0.4
+        puesto.scale.setScalar(J.castas[0].s)
+        puesto.updateMatrix()
+        espera.setMatrixAt(n++, puesto.matrix)
+      }
+    })
+    espera.count = n
+    espera.instanceMatrix.needsUpdate = true
+  }
+
   function pintaBarreras() {
     const hay = new Set()
     for (const o of J.barreras) {
@@ -408,7 +436,7 @@ export function crearEscena(lienzo, J, { semilla }) {
     switch (e.tipo) {
       case 'disparo':
         fx.traza(e.de, e.a)
-        SONIDOS.disparo()
+        SONIDOS.rafaga()
         break
       case 'lanza':
         fx.burst(e.x, 1.6, e.z, 8, [bots[e.bot].color, '#fff'], 4, { glow: 1, life: 0.3 })
@@ -439,7 +467,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           SONIDOS.romper()
         } else {
           fx.burst(e.x, e.y, e.z, e.k === 2 ? 90 : 9, ['#b9d63a', '#7f9a1f', '#4a1c18'], 6, { s: e.s * 1.6 })
-          SONIDOS.aplasta()
+          SONIDOS.baja()
         }
         if (e.k === 2) {
           SONIDOS.estallido()
@@ -447,6 +475,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           fx.boomLight(e.x, e.z, '#ffb060', 900)
         }
         break
+      case 'oleada': SONIDOS.oleada(); break
       case 'embiste': SONIDOS.embestida(); break
       case 'choque': SONIDOS.romper(); break
       case 'aplasta': SONIDOS.aplasta(); break
@@ -658,6 +687,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       for (const e of J.sucesos) cuenta(e)
       pintaAutomatas(dt)
       pintaBichos(dt)
+      pintaHorda()
       pintaBarreras()
       pintaMuros(dt)
       fx.avanza(dt)

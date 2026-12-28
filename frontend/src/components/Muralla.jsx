@@ -361,6 +361,7 @@ export default function Muralla({
                 <i key={i} className={t.lock ? 'ok' : ''}><b style={{ width: `${t.h * 100}%` }} /></i>
               ))}
             </div>
+            {hud.horda > 0 && <p className="muralla-horda">Horda: {hud.horda}</p>}
             <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
@@ -485,6 +486,8 @@ function foto(J) {
   return {
     sel: J.mando.sel,
     combo: J.S.combo,
+    // Los que esperan fuera y los que ya están encima.
+    horda: J.horda.quedan + J.bugs.filter((b) => !b.dead).length,
     muro: Math.round(J.prog() * 100),
     tramos: J.segs.map((s) => ({ h: s.h, lock: s.lock })),
     bots: J.bots.map((b) => ({
