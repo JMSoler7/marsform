@@ -10,9 +10,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
 import {
-  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, ico, malla, materiales, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { animaBicho, cuerpoBicho, mataBicho, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
@@ -297,40 +298,27 @@ export function crearEscena(lienzo, J, { semilla }) {
       if (!v) {
         v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
         v.t.rotation.set(0, 0, 0)
-        v.t.position.y = 0
+        v.t.position.set(0, 0, 0)
+        v.golpe = 0
+        v.cargaba = false
         scene.add(v.g)
         vivos.set(b.uid, v)
       }
       v.g.position.set(b.x, b.y, b.z)
       if (b.dead) {
         v.g.scale.setScalar(b.d.s * clamp((1.7 - b.dead) * 2))
-        v.t.rotation.x = b.rx
-        if (b.volteo) v.t.position.y = 1.6
+        mataBicho(v, b)
         continue
       }
       const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
-      if (v.mat !== m) {
-        v.mat = m
-        v.cuerpo.material = m
-        v.patas.forEach((p) => { p.m.material = m })
-        v.ojo.visible = m !== molde.hielo
-      }
+      visteBicho(v, m, molde)
       v.g.scale.setScalar(b.d.s)
       if (b.fly) {
         v.t.rotation.set(b.rx, 0, b.rz)
         continue
       }
       v.g.rotation.y = -b.dir
-      v.t.rotation.x = 0
-      v.t.position.y = b.run ? abs(sin(J.S.t * 12 * b.sp + b.ph)) * 0.12 : 0
-      v.t.rotation.z = b.k === 2 && b.wind > 0 ? 0.55 * (1 - abs(b.wind - 0.25)) : 0
-      for (const p of v.patas) {
-        const f = b.ph + (p.f % 2 ^ (p.s > 0) ? PI : 0)
-        if (b.fz <= 0) {
-          p.l.rotation.y = (p.s < 0 ? PI : 0) + (1 - p.f) * 0.5 * p.s + sin(f) * 0.38 * (b.run ? 1 : 0.12)
-          p.l.rotation.x = max(0, cos(f)) * -0.35 * (b.run ? 1 : 0.1)
-        }
-      }
+      if (b.fz <= 0) animaBicho(v, b, J.S.t, dt)
       if (b.k === 2 && b.wind > 0 && aviso < avisos.length) {
         const t = avisos[aviso++]
         t.visible = true
