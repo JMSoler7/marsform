@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Diseño: el tirador de línea y la muralla «Presa»",
+    "texto": "La muralla es ahora de hormigón claro con torres y luces azules, cada tramo enseña si está a medias, cerrado, roído o roto, y quien dispara desde arriba estrena armadura.",
+    "pr": 664,
+    "issue": 650
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: un píxel inválido deja un recuadro negro en pantalla",
     "texto": "Corregido el recuadro negro que a veces tapaba parte de la batalla en la muralla.",
     "pr": 663,
