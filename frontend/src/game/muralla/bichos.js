@@ -177,7 +177,7 @@ export function moldesDeBicho() {
       color: '#a8e6ff', emissive: '#2d8fc4', emissiveIntensity: 0.5, roughness: 0.12, metalness: 0.1,
       flatShading: true,
     }),
-    herido: M('#fff', { emissive: '#ff6a3a', emissiveIntensity: 1.6 }),
+    herido: M('#fff', { vertexColors: true, emissive: '#ff5a2a', emissiveIntensity: 0.7 }),
   }
 }
 
