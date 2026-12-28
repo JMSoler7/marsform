@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: pausa y silencio",
+    "texto": "En «La muralla avanza» puedes pausar con P (se pausa sola si cambias de ventana) y quitar el sonido con M o con el botón del altavoz.",
+    "pr": 509,
+    "issue": 507
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla a medias se ve en el mapa",
     "texto": "Si pierdes una conquista, el muro que dejaste levantado ahora se ve en el mapa.",
     "pr": 508,
