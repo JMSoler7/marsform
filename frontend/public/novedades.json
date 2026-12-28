@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla en escritorio: Esc pausa y los mandos dicen que se apunta con el ratón",
+    "texto": "En la muralla, Esc ahora pausa y reanuda en vez de rendirse, y los mandos explican que la habilidad se apunta con el ratón.",
+    "pr": 557,
+    "issue": 554
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: recargar a mitad de partida no borra el muro levantado",
     "texto": "Si recargas o cierras la página en plena muralla, al volver la celda conserva lo que habías levantado y los autómatas caídos salen averiados.",
     "pr": 556,
