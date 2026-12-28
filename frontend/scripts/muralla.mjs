@@ -248,7 +248,7 @@ async function juega(base, tamano) {
   await page.locator('[data-conquistar]', { hasText: `${muro} %` }).waitFor()
   await foto('3-retirada')
 
-  // Recargar a media partida: al volver a cargar se cierra sola y el muro sigue como estaba.
+  // Recargar a media partida: se cierra sola, con el muro levantado y el caído averiado.
   await pide('player/skip-clock/', { seconds: 300 })
   await page.reload()
   await page.locator('.game-shell').waitFor()
@@ -257,12 +257,22 @@ async function juega(base, tamano) {
   const [abierta] = (await pide('player/')).conquistas
   const muroDe = async () => (
     await pide(`parcels/briefing/?x=${abierta.x}&y=${abierta.y}`)).partida.alturas
-  const muroAntes = await muroDe()
+  // Con el reloj parado: un tramo a medias y un autómata en el suelo.
+  const muroAntes = await page.evaluate(() => {
+    const M = window.__muralla
+    M.parar()
+    M.J.segs[3].h = 0.5
+    M.J.bots[1].down = true
+    return M.J.resultado().alturas
+  })
+  assert.notDeepEqual(muroAntes, await muroDe(), 'no hay nada nuevo que guardar')
   await page.reload()
   await page.locator('.game-shell').waitFor()
   await page.getByRole('button', { name: /^Conquistar/ }).first().waitFor()
   assert.equal((await pide('player/')).conquistas.length, 0, 'la partida recargada sigue abierta')
-  assert.deepEqual(await muroDe(), muroAntes, 'el muro ha cambiado al recargar')
+  assert.deepEqual(await muroDe(), muroAntes, 'al recargar se pierde el muro levantado')
+  const averiados = (await pide('player/')).soldiers.reduce((n, s) => n + s.averiados, 0)
+  assert.equal(averiados, 1, 'el autómata caído no sale averiado')
   await foto('7-recargada')
   await abreFicha()
   // Con muro levantado en la primera partida, el botón dice por dónde va.

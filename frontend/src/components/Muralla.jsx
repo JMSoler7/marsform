@@ -4,7 +4,7 @@ import { useEscape } from '../hooks/useEscape'
 import { useIntro } from '../hooks/useIntro'
 import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
-import { cierraVieja } from '../game/muralla/cierraVieja'
+import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
 import { automatasLibres } from '../game/muralla/libres'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
@@ -15,6 +15,8 @@ const ESPERA_FIN = { ganada: 4.2, perdida: 2.2 }
 // Cuánto hay que arrastrar el dedo, o dejarlo quieto, para que el autómata lo siga.
 const ARRASTRE_PX = 10
 const ARRASTRE_MS = 250
+// Cada cuánto se apunta cómo va la partida, por si se recarga.
+const GUARDAR_MS = 2000
 // Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más.
 const CLAVE_GANADA = 'marsform.muralla_ganada'
 
@@ -45,6 +47,8 @@ export default function Muralla({
   const escena = useRef(null)
   const dedo = useRef(null)
   const pedida = useRef(false)
+  // El servidor ya tiene el final: no queda nada que guardar.
+  const terminada = useRef(false)
   // El botón principal del resumen: el que pulsa Intro.
   const principal = useRef(null)
   useIntro(principal)
@@ -80,6 +84,8 @@ export default function Muralla({
       const res = await api.post('/marsform/conquista/terminar/', {
         partida: partida.id, ...partida.J.resultado(),
       })
+      terminada.current = true
+      olvidaAMedias(partida.id)
       onPlayer(res.data.player)
       onParcel(res.data.parcel)
       // Un taller desenterrado ya trae su edificio: ahí no queda nada que construir.
@@ -105,6 +111,9 @@ export default function Muralla({
     let reloj = null
     let mandado = false
     let relojFin = null
+    const guarda = () => {
+      if (!terminada.current) guardaAMedias(partida.id, J.resultado())
+    }
 
     const avanza = (dt, real, pintando = true) => {
       J.S.lenta = Math.max(0, J.S.lenta - dt)
@@ -121,6 +130,7 @@ export default function Muralla({
       J.sucesos.length = 0
       if (J.S.end && !mandado) {
         mandado = true
+        guarda()
         if (J.S.ganada) localStorage.setItem(CLAVE_GANADA, '1')
         envia()
         // Por reloj y no por fotogramas: en un móvil lento el resumen tardaría una eternidad.
@@ -148,6 +158,8 @@ export default function Muralla({
     // diez segundos de reloj son para que no se quede temblando.
     const repintaQuieto = () => { if (enPausa.current) dibujo.pinta(0, 10) }
     window.addEventListener('resize', repintaQuieto)
+    const cadaTanto = setInterval(guarda, GUARDAR_MS)
+    window.addEventListener('pagehide', guarda)
 
     // Las pruebas paran el reloj y avanzan la partida a mano. Ver `scripts/muralla.mjs`.
     if (localStorage.getItem('marsform_prueba')) {
@@ -165,6 +177,8 @@ export default function Muralla({
       clearTimeout(reloj)
       clearTimeout(relojFin)
       window.removeEventListener('resize', repintaQuieto)
+      clearInterval(cadaTanto)
+      window.removeEventListener('pagehide', guarda)
       delete window.__muralla
       escena.current = null
       dibujo.cierra()

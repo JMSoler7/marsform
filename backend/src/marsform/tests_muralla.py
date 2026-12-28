@@ -232,6 +232,19 @@ class ApiTests(TestCase):
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))
         self.assertFalse(Averia.objects.exists())
 
+    def test_recargar_a_medias_guarda_los_tramos_y_las_averias(self):
+        # Lo que manda el cliente al cerrar una partida que se quedó abierta.
+        partida = self.empezada()
+        tramos = [0.8, 0.5, 0.1, 0, 0, 0.22, 0.42]
+
+        response = self.terminar(
+            partida, False, alturas=tramos, caidos=[partida['automatas'][0]['id']], duracion=0)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.celda().muralla, tramos)
+        self.assertEqual(Averia.objects.count(), 1)
+        self.assertEqual(response.json()['player']['soldiers'][0]['averiados'], 1)
+
     def test_el_mapa_trae_las_alturas_solo_de_una_celda_a_medias(self):
         def en_el_mapa():
             response = self.client.get(API + 'map/')
