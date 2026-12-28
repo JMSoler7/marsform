@@ -543,8 +543,8 @@ export default function GamePage() {
   // queda fuera de la pantalla.
   useEffect(() => {
     if (oneSlot || !step) return
-    if (step.target === '.dock' || step.key.startsWith('build:')) setDockOpen(true)
-  }, [oneSlot, step?.key, step?.target, dockOpen])
+    if (step.key.startsWith('build:')) setDockOpen(true)
+  }, [oneSlot, step?.key, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *

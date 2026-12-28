@@ -981,6 +981,11 @@ const BRIEFING = (() => {
     guarnicion: { key: 'horda', name: 'Horda' },
     // `?fuera` la pone fuera de la muralla.
     adjacent: !params.has('fuera'),
+    // La partida que se jugaría, para la ficha de la celda (`CeldaMuralla`).
+    partida: {
+      ritmo: 0.7, vida_bichos: 1, tope: 23, gigantes: 0,
+      alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
+    },
     // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
     work: {
       // Con la prisa de la apertura puesta, que es lo que enseña el informe: una celda cercana en
@@ -1204,21 +1209,18 @@ function Harness() {
   // enseñar la obra que el paso está señalando, o el foco apuntaría a un botón que no existe. Es la
   // diferencia entre probar la tarjeta y probar el tutorial.
   /*
-   * Los cinco pasos del primer objetivo, cada uno con el estado que lo produce:
+   * Los pasos de la primera conquista, cada uno con el estado que lo produce:
    *
    *   ?tutorial=0  sin celda seleccionada          → «pulsa la celda»
-   *   ?tutorial=1  celda libre seleccionada        → el plan de las cuatro fases
-   *   ?tutorial=2  lo mismo, con el plan ya leído  → «abre la obra»
-   *   ?tutorial=3  obra abierta y sin máquinas     → «manda la brigada»
-   *   ?tutorial=4  obra con máquinas               → «ya está trabajando»
+   *   ?tutorial=1  celda libre seleccionada        → «pulsa Conquistar»
+   *   ?tutorial=2  sin autómatas libres            → tarjeta sin foco
    */
   const shown = tourWorld ? { ...PLAYER, ...tourWorld.player }
     : wanted == null ? PLAYER : {
       ...PLAYER,
       parcels_owned: 1,
-      operations: wanted <= 2 ? []
-        : wanted === 3 ? [{ ...PLAYER.operations[0], machines: [] }]
-          : PLAYER.operations,
+      operations: [],
+      soldiers: PLAYER.soldiers.map((one) => ({ ...one, out: wanted === 2 ? one.slots : 0 })),
     }
   const world = tourWorld ? tourWorld.parcels : parcels
   const lesson = (wanted == null && !tour) ? null : tutorialStep({
@@ -1234,7 +1236,7 @@ function Harness() {
     hint: suggestedCell(world, shown, CONFIG,
       (x, y) => cellLocked(x, y, CONFIG, shown.map_seed, new Set(['shooter']))),
     // `?leido=N` salta los pasos que se cierran leyendo, para poder mirar los del final.
-    seen: params.has('leido') ? Number(params.get('leido')) : (wanted === 2 ? 1 : 0),
+    seen: params.has('leido') ? Number(params.get('leido')) : 0,
   })
   const hint = lesson?.at ?? (lesson?.target === 'map'
     ? suggestedCell(world, shown, CONFIG,
@@ -1411,6 +1413,8 @@ function Harness() {
             colony={world}
             busy={false}
             briefing={free ? BRIEFING : null}
+            // El botón «Conquistar», solo en el tutorial, que es quien lo señala.
+            onConquer={wanted == null ? undefined : () => {}}
             // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
             // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
             onAssign={(cell, soldier, options) => {

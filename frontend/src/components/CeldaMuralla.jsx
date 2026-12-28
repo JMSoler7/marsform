@@ -39,6 +39,7 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
           disabled={busy || (libres === 0 && !abiertas)}
           onClick={onConquer}
           data-conquistar
+          data-coach="conquer"
         >
           {libres === 0 && !abiertas
             ? 'Sin autómatas libres'

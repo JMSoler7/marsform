@@ -2,23 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import RoleBadge from './RoleBadge'
 import { setDebugShown, useDebugShown } from '../game/debug'
-import { ROLE_HINT } from '../render/automata'
 
-/** Los seis chasis. La frase de cada uno es la de su chapa (`ROLE_HINT`), para que no se separen. */
+/** Los seis chasis y lo que hace cada uno en la partida (`catalogo/muralla.json`). */
 const CHASSIS = [
-  ['shooter', 'Trípode'],
-  ['freezer', 'Nevera'],
-  ['mortar', 'Oruga'],
-  ['scout', 'Zumbador'],
-  ['roller', 'Rodillo'],
-  ['mender', 'Remachadora'],
+  ['shooter', 'Trípode', 'dispara solo; cañonazo'],
+  ['freezer', 'Nevera', 'congela'],
+  ['mortar', 'Oruga', 'sin habilidad'],
+  ['scout', 'Zumbador', 'rápido y frágil'],
+  ['roller', 'Rodillo', 'embiste'],
+  ['mender', 'Remachadora', 'cierra un tramo de golpe'],
 ]
 
 /**
  * Las cuatro entradas del índice. Cada línea es una regla del juego tal como la aplica el servidor:
  * si cambia la regla, cambia la línea.
  */
-function sections({ fronts, green, probes }) {
+function sections({ green, probes }) {
   const touch = window.matchMedia('(pointer: coarse)').matches
   return [
     {
@@ -48,13 +47,18 @@ function sections({ fronts, green, probes }) {
     {
       id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
       lines: [
-        'La obra avanza aunque cierres el juego.',
-        'Cada fase la trabaja solo su máquina. Cuantas más, más rápido.',
-        `Hasta ${fronts} obras abiertas a la vez.`,
+        'Cada celda es una partida. Cierra el muro y es tuya.',
+        'La ficha de la celda dice los bichos y si hay gigante.',
+        'Entran todos tus autómatas libres.',
+        touch ? 'Arrastra para mover al autómata. Toca otro para cambiar.'
+          : 'Mantén el clic para mover al autómata. Clic en otro, o 1–9, para cambiar.',
+        !touch && 'Habilidad: Q, espacio o clic derecho.',
+        'Quieto junto a un tramo, lo construye.',
+        'Los bichos roen los tramos abiertos y muerden. El gigante tumba hasta los cerrados.',
+        'Sin vida, un autómata se avería. Otro lo repara al acercarse.',
+        'Si pierdes o te retiras, el muro queda a medias y los averiados tardan unos minutos.',
+        'Subir un taller mejora su autómata. Una cochera pegada da uno más.',
         'Los talleres están enterrados: conquista su celda.',
-        'Una cochera pegada a un taller deja sacar una máquina más a la vez.',
-        'Algunos bichos obligan a llevar Zumbador, Oruga o Rodillo. La ficha de la celda lo dice.',
-        'Si abandonas una obra, lo hecho se pierde en minutos. Las máquinas vuelven enteras.',
       ],
       chassis: true,
     },
@@ -78,7 +82,6 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
   const debugShown = useDebugShown()
   const list = sections({
     probes: player?.niebla?.plazas ?? 2,
-    fronts: Number(config?.conquest?.fronts ?? 8),
     green: (Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
       .toLocaleString('es-ES', { style: 'percent' }),
   })
@@ -96,10 +99,10 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
         <p className="section-title">{section.title}</p>
         <ul className="list">
           {section.lines.filter(Boolean).map((line) => <li key={line}>{line}</li>)}
-          {section.chassis && CHASSIS.map(([role, name]) => (
+          {section.chassis && CHASSIS.map(([role, name, what]) => (
             <li key={role} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <RoleBadge role={role} size={26} />
-              <span><strong>{name}</strong> — {ROLE_HINT[role]}</span>
+              <span><strong>{name}</strong>: {what}</span>
             </li>
           ))}
         </ul>
