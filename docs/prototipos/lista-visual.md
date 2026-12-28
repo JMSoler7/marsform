@@ -10,7 +10,7 @@ Todo en este repositorio, en ramas:
 | qué | rama |
 |---|---|
 | Los prototipos: bichos (`/bichos-prototipo.html?variante=D`) y tirador con muralla (`/muralla-prototipo.html?variante=A`) | `bichos-siluetas` |
-| Los bichos nuevos, listos para el juego | `bichos-guerrero` |
+| Los bichos nuevos, ya en el juego (#593) | `nit` |
 
 Para verlos: `git switch bichos-siluetas` y `npm --prefix frontend run tirador` (o `run bichos`).
 
@@ -27,8 +27,7 @@ Para verlos: `git switch bichos-siluetas` y `npm --prefix frontend run tirador` 
 
 ## Lo siguiente
 
-1. Al fusionarse la #582 en `nit`: poner `bichos-guerrero` encima de `nit`, abrir el PR, fusionarlo y
-   desplegar. Falta medirlo en un navegador con tarjeta gráfica y en un móvil.
+1. Medir los bichos nuevos en un navegador con tarjeta gráfica.
 2. Rehacer el Infante con más detalle, con dos o tres propuestas dentro de esa línea.
 3. Pasar lo elegido a la #587, que es la que pone las reglas del tirador.
 
