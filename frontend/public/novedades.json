@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: minimapa con la horda que queda",
+    "texto": "La muralla tiene un minimapa arriba a la derecha que enseña el muro, tus autómatas, los bichos y la horda que espera fuera, con la cuenta de los que te quedan.",
+    "pr": 596,
+    "issue": 583
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: el jugador dispara con el ratón desde lo alto de la muralla",
     "texto": "Ahora disparas tú: una ametralladora en lo alto de la muralla apunta con el ratón y dispara con el clic izquierdo, pero se calienta. Los autómatas se mueven con el clic derecho y su habilidad sale con Espacio.",
     "pr": 594,
