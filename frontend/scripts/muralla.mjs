@@ -183,6 +183,9 @@ async function juega(base, tamano) {
   // Los mandos se explican con ratón y teclado; con el dedo, no.
   const conAyuda = tamano.opciones.hasTouch ? 0 : 1
   assert.equal(await page.locator('.muralla-ayuda').count(), conAyuda, 'los mandos en la primera partida')
+  // Una partida nueva entra con dos autómatas: se dice cómo cambiar de uno a otro.
+  assert.equal(await page.locator('.muralla-ayuda li', { hasText: 'Cambiar' }).count(), conAyuda,
+    'cómo cambiar de autómata')
   await page.waitForTimeout(1500)
   const ritmo = await page.evaluate(() => new Promise((ok) => {
     const t = performance.now()
