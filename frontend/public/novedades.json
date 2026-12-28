@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: las primeras celdas, en menos de 45 segundos y más fáciles",
+    "texto": "Las primeras conquistas duran unos 40 segundos y son más fáciles, también si llevas los autómatas de uno en uno.",
+    "pr": 585,
+    "issue": 580
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la Oruga tiene habilidad, «Barrera»",
     "texto": "La Oruga estrena «Barrera»: planta un obstáculo donde apuntas que frena a los bichos durante unos segundos.",
     "pr": 584,
