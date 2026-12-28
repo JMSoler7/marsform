@@ -6,7 +6,9 @@
  * vacía en cada fotograma. Con lo que da el servidor al empezar (semilla, dificultad, alturas y
  * autómatas) la partida no necesita nada más; al terminar, `resultado()` es lo que se le manda.
  */
-import { azar, cerca, clamp, dentro, lerp, tramos, WH } from './geometria'
+import { choca, crearCaminos } from './caminos'
+import { azar, cerca, clamp, dentro, lerp, P, tramos, WH } from './geometria'
+import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
 
@@ -16,6 +18,14 @@ export const CASTAS = [
   { hp: 46, v: 4.4, s: 0.7, d: 13 },
   { hp: 620, v: 2.5, s: 2.15, d: 0, gigante: true },
 ]
+
+/** Desde que un tramo asoma del suelo, para: no se cruza andando. */
+export const ASOMA = 0.12
+// A cuánto se queda cada casta de un muro y cuánto ocupa junto a una piedra o un poste.
+const CUERPOS = CASTAS.map((d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 }))
+const AUTOMATA = { muro: 0, bulto: 0.9 }
+// Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
+const ROE = [0.011, 0.022]
 
 // Dónde aterriza cada autómata; a partir del quinto, en un corro dentro de la celda.
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
@@ -58,6 +68,25 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   // Las barreras plantadas. No son tramos del muro: no cuentan para cerrar la celda.
   let barreras = []
   let serie = 0
+  const rocas = piedras(semilla).filter((o) => o.r)
+  const caminos = crearCaminos()
+  // Los tramos y los postes que paran ahora; se rehacen cuando alguno asoma o cae.
+  let muros = []
+  let redondos = []
+  let trazado = -1
+  function repasa() {
+    const clave = segs.reduce((a, s) => a | (s.h >= ASOMA ? 1 << s.i : 0), 0)
+    if (clave === trazado) return
+    trazado = clave
+    muros = segs.filter((s) => s.h >= ASOMA)
+    const postes = P.flatMap(([x, z], i) => {
+      const asoma = i === 0 || i === P.length - 1 || segs[i - 1].h >= ASOMA || segs[i].h >= ASOMA
+      return asoma ? [{ x, z, r: 0.7 }] : []
+    })
+    redondos = rocas.concat(postes)
+    caminos.pon(clave, muros, redondos)
+    for (const b of bugs) b.think = 0
+  }
   // Lo que apunta el jugador, el autómata elegido y si lo está llevando.
   const mando = { x: 4, z: 0, sel: 0, sujeta: false }
 
@@ -70,7 +99,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     const d = CASTAS[k]
     const hp = d.hp * dificultad.vida_bichos * (k === 2 ? gigante : 1)
     const b = {
-      uid: ++serie, k, d, x, z, px: x, pz: z, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
+      uid: ++serie, k, d, x, z, ox: x, oz: z, wp: null, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
       off: rr(-0.7, 0.7), dead: 0, hurt: 0, slam: 2.5, wind: 0, hitBy: null,
       sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
@@ -92,6 +121,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       if (f) {
         b.x += dx * f * 0.16
         b.z += dz * f * 0.16
+        // Aquí mismo: el golpe no lo mete en una piedra ni al otro lado del muro.
+        choca(b, CUERPOS[b.k], muros, redondos)
         if (hielo) b.fz = 0
       }
     } else if (f) {
@@ -286,6 +317,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         emite('choque')
       }
     } else if (b.stun <= 0) {
+      // Si le mandan encima de una piedra, se queda al borde.
+      for (const o of rocas) {
+        const lim = o.r + AUTOMATA.bulto
+        const l = hypot(b.tx - o.x, b.tz - o.z)
+        if (l < lim) {
+          b.tx = o.x + (l ? (b.tx - o.x) / l : 1) * lim
+          b.tz = o.z + (l ? (b.tz - o.z) / l : 0) * lim
+        }
+      }
       const dx = b.tx - b.x
       const dz = b.tz - b.z
       const q = hypot(dx, dz)
@@ -316,9 +356,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         b.z += ((b.z - o.z) / q) * dt * 4
       }
     }
+    // Las piedras paran: se resbala por el lado que lleva a donde va.
+    const antes = [b.x, b.z]
+    const roca = choca(b, AUTOMATA, [], rocas)
+    if (roca && b.dash <= 0 && hypot(b.tx - antes[0], b.tz - antes[1]) > 0.5) {
+      const [nx, nz] = roca
+      const lado = (b.tz - b.z) * nx - (b.tx - b.x) * nz < 0 ? -1 : 1
+      b.x -= nz * lado * b.v * dt * 0.7
+      b.z += nx * lado * b.v * dt * 0.7
+      choca(b, AUTOMATA, [], rocas)
+    }
     // Saltan el muro.
     const w = segs.reduce(
-      (m, s) => max(m, (1 - clamp((cerca(s, b.x, b.z)[2] - 0.5) / 1.3)) * (s.h > 0.12 ? s.h : 0)), 0)
+      (m, s) => max(m, (1 - clamp((cerca(s, b.x, b.z)[2] - 0.5) / 1.3)) * (s.h >= ASOMA ? s.h : 0)), 0)
     b.y = lerp(b.y, w * (WH + 0.3) * (mv > 0.2 || w > 0.8 ? 1 : 0), min(1, dt * 14))
     // Parado junto a un tramo, construye.
     if (b.stun <= 0 && b.dash <= 0 && mv < 0.5) {
@@ -432,8 +482,30 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     }
   }
 
+  /** Un punto de la celda al otro lado de un hueco. */
+  const porDentro = (s) => [s.mx * 0.65, s.mz * 0.65]
+
+  /** Delante de un tramo, por fuera; cada bicho, a su altura. */
+  const porFuera = (s, b) => {
+    const k = b.off * s.len * 0.4
+    const l = CUERPOS[b.k].muro + 0.6
+    return [s.mx + s.dx * k + s.dz * l, s.mz + s.dz * k - s.dx * l]
+  }
+
+  /** El que va por el aire no salva el muro ni las piedras: rebota. */
+  function rebota(b) {
+    const n = choca(b, CUERPOS[b.k], muros, redondos)
+    if (!n) return
+    const v = b.vx * n[0] + b.vz * n[1]
+    if (v < 0) {
+      b.vx -= n[0] * v * 1.5
+      b.vz -= n[1] * v * 1.5
+    }
+  }
+
   function bichos(dt, vivos) {
-    const abiertos = segs.filter((s) => s.h < 0.5)
+    repasa()
+    const vacios = segs.filter((s) => s.h < ASOMA)
     const sueltos = segs.filter((s) => !s.lock)
     const senuelos = vivos.filter((o) => o.senuelo > 0 && !o.down)
     for (const b of bugs) {
@@ -442,8 +514,6 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       b.hurt -= dt
       b.slow = max(0, b.slow - dt)
       b.run = 0
-      b.px = b.x
-      b.pz = b.z
       if (b.dead) {
         b.dead += dt
         if (b.fly) {
@@ -452,6 +522,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           b.y = max(0, b.y + b.vy * dt)
           b.z += b.vz * dt
           b.rx += dt * 9
+          rebota(b)
           if (b.y === 0 && b.vy < 0) b.fly = false
         } else {
           b.rx = lerp(b.rx, PI, min(1, dt * 7))
@@ -467,6 +538,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         b.z += b.vz * dt
         b.rx += dt * 11
         b.rz += dt * 6
+        rebota(b)
         for (const o of bugs) {
           if (!o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
             && hypot(o.x - b.x, o.z - b.z) < (o.d.s + d.s) * 1.25) {
@@ -506,11 +578,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       else if (b.fz <= 0) {
         b.think -= dt
         const inn = dentro(b.x, b.z)
-        if (b.think <= 0) {
+        const cuerpo = CUERPOS[b.k]
+        const alcance = d.s * 2.1 + 0.7
+        const pensado = b.think <= 0
+        if (pensado) {
           b.think = rr(0.4, 0.8)
-          const L = abiertos.length ? abiertos : sueltos
-          const coste = (s) => hypot(s.mx - b.x, s.mz - b.z) + s.h * 8
-          b.seg = L.slice().sort((p, q) => coste(p) - coste(q))[0] ?? null
           b.prey = null
           let q = inn ? 30 : grande ? 5 : 7
           for (const o of vivos) {
@@ -520,31 +592,60 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
               b.prey = o
             }
           }
+          // Al que está al otro lado del muro y pide un gran rodeo se le deja.
+          if (b.prey && q > alcance && caminos.distancia(cuerpo, b.x, b.z, b.prey.x, b.prey.z) > q * 2.5 + 6) {
+            b.prey = null
+          }
+          // Con un hueco, al que antes se llega; sin ninguno, al tramo más bajo.
+          let coste = Infinity
+          b.seg = null
+          for (const s of vacios.length ? vacios : sueltos) {
+            const [x, z] = vacios.length ? porDentro(s) : porFuera(s, b)
+            const n = caminos.distancia(cuerpo, b.x, b.z, x, z) + (vacios.length ? 0 : s.h * 60)
+            if (!b.seg || n < coste) {
+              coste = n
+              b.seg = s
+            }
+          }
         }
         let gx = 0
         let gz = 0
+        let rodea = false
         if (S.end > 0) {
           gx = b.x * 3
           gz = b.z * 3
         } else if (cebo || (b.prey && !b.prey.down)) {
           gx = (cebo ?? b.prey).x
           gz = (cebo ?? b.prey).z
-        } else if (b.seg) {
+          rodea = true
+        } else if (b.seg && !inn) {
           const s = b.seg
-          const k = b.off * s.len * 0.4
-          gx = s.mx + s.dx * k
-          gz = s.mz + s.dz * k
-          if (hypot(gx - b.x, gz - b.z) < 1.5 && s.h < 0.5) {
-            gx = 0
-            gz = 0
+          if (s.h < ASOMA) {
+            ;[gx, gz] = porDentro(s)
+            rodea = true
+          } else {
+            [gx, gz] = porFuera(s, b)
+            // Ya delante, se echa encima a roerlo.
+            if (hypot(gx - b.x, gz - b.z) < 2) {
+              gx = s.mx + s.dx * b.off * s.len * 0.4
+              gz = s.mz + s.dz * b.off * s.len * 0.4
+              b.wp = null
+            } else rodea = true
           }
         }
-        let dx = gx - b.x
-        let dz = gz - b.z
+        if (!rodea) b.wp = null
+        else if (pensado || (b.wp && hypot(b.wp[0] - b.x, b.wp[1] - b.z) < 0.5)) {
+          b.wp = caminos.libre(cuerpo, b.x, b.z, gx, gz) ? null
+            : caminos.siguiente(cuerpo, b.x, b.z, gx, gz)
+        }
+        const [hx, hz] = b.wp ?? [gx, gz]
+        let dx = hx - b.x
+        let dz = hz - b.z
         const q = hypot(dx, dz) || 0.1
+        // A quien persigue se mide en línea recta, no hasta el siguiente punto del camino.
+        const hasta = hypot(gx - b.x, gz - b.z)
         dx /= q
         dz /= q
-        const alcance = d.s * 2.1 + 0.7
         if (S.end) b.run = 1
         else if (grande) {
           b.slam -= dt
@@ -555,7 +656,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
             // Con un señuelo a la vista no hay otro blanco.
             const o = cebo ? [cebo.x, cebo.z, lejos]
               : vivos.map((v) => [v.x, v.z, hypot(v.x - b.x, v.z - b.z)])
-                .concat(segs.filter((s) => s.h > 0.3).map((s) => {
+                .concat(segs.filter((s) => s.h >= ASOMA).map((s) => {
                   const n = cerca(s, b.x, b.z)
                   return [n[0], n[1], n[2] + 0.5]
                 }))
@@ -570,7 +671,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           }
         } else {
           const p = cebo ?? b.prey
-          if (p && !p.down && q < alcance + 0.4) {
+          if (p && !p.down && hasta < alcance + 0.4) {
             b.bite -= dt
             if (b.bite <= 0) {
               b.bite = 0.8
@@ -605,26 +706,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           b.z += rz * f
         }
       }
-      // El muro los para, y roen los tramos sin cerrar.
-      for (const s of segs) {
-        if (s.h < 0.12) continue
-        const n = cerca(s, b.x, b.z)
-        const lim = 0.45 + d.s * 1.1
-        if (n[2] >= lim) continue
-        if (s.h >= 0.5) {
-          const l = n[2] || 0.1
-          b.x = n[0] + ((b.x - n[0]) / l) * lim
-          b.z = n[1] + ((b.z - n[1]) / l) * lim
-          if (!s.lock && b.k < 2 && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
-            s.h = max(0.02, s.h - dt * (b.k ? 0.022 : 0.011))
-            if (R() < dt * 4) emite('roe', { x: n[0], z: n[1] })
-          }
-        } else if (b.fz <= 0) {
-          b.x -= (b.x - b.px) * s.h
-          b.z -= (b.z - b.pz) * s.h
+      // El muro y las piedras los paran, y roen los tramos sin cerrar que tocan.
+      b.x = max(b.x, -10.9 + (grande ? 2 : 0))
+      choca(b, CUERPOS[b.k], muros, redondos)
+      if (b.k < 2 && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
+        for (const s of muros) {
+          if (s.lock) continue
+          const n = cerca(s, b.x, b.z)
+          if (n[2] > CUERPOS[b.k].muro + 0.1) continue
+          s.h = max(0.02, s.h - dt * ROE[b.k] * (s.h < 0.5 ? 2 : 1))
+          if (R() < dt * 4) emite('roe', { x: n[0], z: n[1] })
+          break
         }
       }
-      b.x = max(b.x, -10.9 + (grande ? 2 : 0))
       if (b.fz <= 0) b.ph += dt * (b.run ? (grande ? 7 : 17) : 1.5)
     }
     bugs = bugs.filter((b) => !(b.dead > 1.7 || (S.end && hypot(b.x, b.z) > 42)))
