@@ -65,9 +65,10 @@ const PAGINAS = [
   { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&sel=no&situacion&dock=closed', lista: marcada },
   // La columna en su caso más alto: tres botones, una obra y una expedición.
   { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&sel=no&dock=closed', lista: marcada },
-  // Marte sin moverse (plegado), ya tocado (las cuatro barras) y con un parámetro subiendo.
+  // Marte sin moverse, ya tocado (en escritorio, el detalle del próximo hito; en el móvil, las cuatro
+  // barras que estaban plegadas) y con un parámetro subiendo.
   { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
-  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.hud-planet-head' },
+  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.marte [aria-label^="Presión"], .situation .hud-planet-head' },
   { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
   // Un umbral recién cruzado y un explorador de vuelta a la vez: los dos avisos, sin pisarse.
   { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },

@@ -2948,7 +2948,11 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 4px;
 }
 .marte .hud-planet-head { min-width: 32px; justify-content: flex-start; }
-.marte .hud-planet-about > .hud-planet-next { margin-top: 2px; }
+/* Sin la cabecera, la gente empieza la fila. */
+.marte .hud-planet-top > .hud-people:first-child .hud-people-line { margin-left: 0; }
+/* El próximo hito, al final del detalle de sus barras. */
+.marte .hud-planet-detail .hud-planet-about { margin-top: 4px; }
+.marte .hud-planet-detail .hud-planet-next { color: var(--amber); }
 /* La fila de recursos acaba antes de Marte. */
 .game-shell:has(.marte) .hud-left { padding-right: calc(var(--dock-w) + 24px + 240px + 10px); }
 /* La ficha de la celda va entre Marte y la barra de abajo. */
