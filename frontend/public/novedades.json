@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: cada bicho muerto levanta el muro, y la horda y el muro acaban a la vez",
+    "texto": "En la muralla, cada bicho que cae levanta un trozo de muro y el último cierra el último hueco; tus autómatas eligen dónde sube, y la Remachadora ahora atrae el muro a su tramo.",
+    "pr": 608,
+    "issue": 604
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Escritorio: «Construir» abre una bandeja sobre la barra, sin pestañas, y ☰ deja de abrir lo mismo",
     "texto": "«Construir» abre ahora una bandeja sobre la barra con lo que puedes levantar, sin pestañas, y el botón ☰ abre solo la ayuda.",
     "pr": 605,
