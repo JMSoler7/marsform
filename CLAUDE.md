@@ -25,6 +25,11 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
   acabar, el torno guarda tus cambios en un commit con tu resumen. En una
   sesión normal, mensajes en castellano explicando el porqué, como los del
   historial.
+- **El equilibrio, más adelante** (el dueño, 28/12/2026): primero se pule el juego. Pon cifras
+  razonables a ojo; no midas la curva (`muralla:mide`, `simular`, `calibra_muralla`) ni ajustes
+  para cumplir porcentajes, duraciones o plazos, salvo que la issue lo pida. Sus tests llevan
+  `@equilibrio` (`equilibrio.py`) y se saltan. Si uno sin marcar falla solo por una cifra de
+  equilibrio, márcalo, sin borrarlo ni cambiar lo que comprueba, y dilo en el resumen.
 - **No añadas dependencias** (Pipfile, package.json) salvo que la issue lo pida.
 - **No toques `docs/diseno.md`** salvo que la issue lo pida explícitamente.
 - Las migraciones: si cambias modelos, crea la migración con
@@ -46,7 +51,7 @@ npm --prefix frontend run build                                # solo si has toc
 
 - **Tests:** solo los de lo que cambias, y los que escribas nuevos. La batería entera, nunca en
   el torno (la pasa él); fuera del torno, una vez al final, con `--parallel 4`.
-- **Simulador:** solo si la tarea cambia tiempos, costes o equilibrio, o la issue lo pide.
+- **Simulador:** solo si la issue lo pide.
 - **Build del frontend:** solo si has tocado `frontend/`, y una vez.
 
 Si tocas `planeta/` (el 3D en Godot), además:

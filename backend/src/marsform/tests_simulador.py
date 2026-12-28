@@ -11,6 +11,7 @@ from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
 from . import ritmo, simulador, terrain
+from .equilibrio import equilibrio
 from .motor import planeta
 
 
@@ -220,6 +221,7 @@ class ReservasTests(SimpleTestCase):
 
 class AguaLiquidaTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_los_minutos_45_y_90_al_jugador_conectado(self):
         # El objetivo del dueño (decisión #350): el primer cambio de Marte, en la primera sesión y
         # hacia la hora. La partida se corta a los 90 minutos.
@@ -239,6 +241,7 @@ class AguaLiquidaTests(SimpleTestCase):
 
 class PrimeraEscarchaTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_las_4_y_las_6_horas_al_jugador_conectado(self):
         # El hito intermedio (decisión #393): una segunda meta para la primera sesión larga. La
         # partida se corta a las 6 horas.
@@ -273,6 +276,7 @@ class MonedasTests(SimpleTestCase):
         """La mediana de las monedas en cartera a esa hora, semillas 1 a 3."""
         return median(p.cartera.money for p in ritmo.jugar(range(1, 4), 20, horas=horas))
 
+    @equilibrio
     def test_a_la_hora_1_y_a_la_5_no_se_acumulan_las_monedas(self):
         # Decisión #439: que sobren menos, para que gastar vuelva a ser elegir. Los techos son la
         # mitad de lo que había (unas 67.000 y 434.000; `docs/ritmo.md`).
@@ -282,6 +286,7 @@ class MonedasTests(SimpleTestCase):
 
 class PrimerasPlantasTests(SimpleTestCase):
 
+    @equilibrio
     def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):
         # El objetivo del dueño (issue #116), y después, los primeros colonos. Con radio 3 el mapa
         # se acaba antes, así que hay que pedir que la partida siga.
@@ -299,6 +304,7 @@ class PrimerasPlantasTests(SimpleTestCase):
 
 class AireRespirableTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_el_dia_15_y_el_28_al_que_vuelve_cada_8_horas(self):
         # El objetivo del dueño (issue #118): entre la tercera y la cuarta semana. Con radio 3 el
         # mapa se acaba hacia el día 10, así que hay que pedir que la partida siga.
@@ -596,6 +602,7 @@ class RitmoTests(SimpleTestCase):
         self.assertFalse(ritmo.Espera(3600, 600, None, []).larga)
         self.assertTrue(ritmo.Espera(3600, 601, None, []).larga)
 
+    @equilibrio
     def test_en_la_primera_hora_no_se_espera_mas_de_dos_minutos(self):
         # `docs/diseno.md` §9. Se juega un poco más de la hora: si se cortara justo ahí, una espera
         # que empieza al final saldría recortada y pasaría sin serlo.
@@ -609,6 +616,7 @@ class RitmoTests(SimpleTestCase):
             max((e.duracion for e in primera_hora), default=0), ritmo.LARGA_PRIMERA_HORA,
             '\n' + ritmo.detalle(partida, 'util', horas=1))
 
+    @equilibrio
     def test_en_las_primeras_5_horas_no_se_espera_mas_de_diez_minutos(self):
         # `docs/diseno.md` §9. Con el mismo margen que en la primera hora: se juega un poco más de
         # las 5 horas para que una espera que empieza al final no salga recortada.

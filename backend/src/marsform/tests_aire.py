@@ -11,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
 from .bootstrap import bootstrap_colony
+from .equilibrio import equilibrio
 from .models import BuildingBlueprint, Parcel, Planeta, Player
 from .motor import construccion, planeta, planos
 
@@ -138,6 +139,7 @@ class PartidaTests(TestCase):
 
 class SimuladorTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_el_dia_3_y_el_5_al_que_vuelve_cada_8_horas(self):
         # El objetivo de la issue #76, medido como el del agua líquida (ver `tests_planeta.py`).
         # Con `dias`: jugando, este mapa se toma entero en el primer día y la partida acabaría antes
