@@ -195,6 +195,18 @@ class ApiTests(TestCase):
         self.assertGreater(zumbador['habilidad']['radio'], 0)
         self.assertGreater(zumbador['recarga'], zumbador['habilidad']['duracion'])
 
+    def test_la_oruga_entra_con_la_barrera(self):
+        taller = Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=4, y=4,
+            blueprint=BuildingBlueprint.objects.get(key='mortero'), level=1)
+        Soldier.objects.get_or_create(parcel=taller)
+
+        entran = self.empezada()['automatas']
+
+        oruga = next(one for one in entran if one['chasis'] == 'mortero')
+        self.assertEqual(oruga['habilidad']['key'], 'barrera')
+        self.assertGreater(oruga['recarga'], oruga['habilidad']['duracion'])
+
     def test_el_informe_de_la_celda_dice_lo_que_hay(self):
         def informe():
             return self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
@@ -426,6 +438,32 @@ class PrimerasCeldasTests(SimpleTestCase):
                 if anillo == 1:
                     self.assertTrue(60 <= medida['media'] <= 90, medida)
                     self.assertLessEqual(medida['peor'], 90, medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class BarreraTests(SimpleTestCase):
+    """La barrera de la Oruga en la simulación de verdad (`muralla-barrera.mjs`)."""
+
+    def test_frena_a_quien_la_cruza_y_se_quita_sola(self):
+        oruga = automatas('mortero')
+        caso = {
+            'dificultad': muralla.dificultad(
+                1, nido=False, guardia=False, alturas=MURALLA['alturas_iniciales'],
+                cuadrilla=oruga, reglas=MURALLA),
+            'alturas': MURALLA['alturas_iniciales'], 'automatas': oruga}
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-barrera.mjs')], input=json.dumps(caso),
+            capture_output=True, text=True, check=True, timeout=120)
+        medida = json.loads(salida.stdout)
+
+        habilidad = oruga[0]['habilidad']
+        self.assertAlmostEqual(medida['dentro'] / medida['fuera'], habilidad['freno'], places=2)
+        self.assertEqual(medida['plantadas'], 1)
+        self.assertAlmostEqual(medida['duro'], habilidad['duracion'], delta=0.1)
+        self.assertAlmostEqual(medida['despues'], medida['fuera'])
+        self.assertEqual(medida['tramos'], 7)
 
 
 class FichaDelTallerTests(TestCase):

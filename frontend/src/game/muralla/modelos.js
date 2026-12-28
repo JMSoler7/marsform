@@ -76,6 +76,21 @@ export function muroGeo(len) {
   return mergeGeometries(g)
 }
 
+/** La barrera de la Oruga: postes bajos y dos travesaños, a lo largo de X. */
+export function barreraGeo(len) {
+  const n = max(2, round(len / 2))
+  const g = [0.55, 1.15].map((y) => tinta(pon(caja(len, 0.22, 0.2, 0.05), 0, y, 0), '#d9d5cb'))
+  for (let i = 0; i <= n; i++) {
+    const x = -len / 2 + (i * len) / n
+    g.push(
+      tinta(pon(caja(0.3, 1.4, 0.3, 0.06), x, 0.7, 0), '#4d515c'),
+      tinta(pon(caja(0.34, 0.22, 0.34, 0.05), x, 1.5, 0), COLORES.mortero ?? '#efe8dc'),
+      tinta(pon(new THREE.ConeGeometry(0.16, 0.7, 5), x, 0.45, 0.45, 1, 1, 1, 1.1), '#8b909b'),
+      tinta(pon(new THREE.ConeGeometry(0.16, 0.7, 5), x, 0.45, -0.45, 1, 1, 1, -1.1), '#8b909b'))
+  }
+  return mergeGeometries(g)
+}
+
 // ---------- autómatas ----------
 
 const W = '#efe8dc'

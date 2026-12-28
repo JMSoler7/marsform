@@ -44,6 +44,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       accion: a.habilidad?.nombre ?? 'Construye',
       // El señuelo: hasta dónde atrae, cuánto dura y lo que le queda.
       radio: a.habilidad?.radio ?? 0, dura: a.habilidad?.duracion ?? 0, senuelo: 0,
+      // La barrera: lo larga y ancha que es y a cuánto deja la marcha de quien la cruza.
+      largo: a.habilidad?.largo ?? 0, ancho: a.habilidad?.ancho ?? 0, freno: a.habilidad?.freno ?? 1,
       max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cd: a.recarga, v: a.velocidad,
       // Con una brigada corta, cada uno levanta más deprisa (`motor/muralla.dificultad`).
       construir: a.construir * (dificultad.obra ?? 1),
@@ -53,6 +55,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   })
   let bugs = []
   let shells = []
+  // Las barreras plantadas. No son tramos del muro: no cuentan para cerrar la celda.
+  let barreras = []
   let serie = 0
   // Lo que apunta el jugador, el autómata elegido y si lo está llevando.
   const mando = { x: 4, z: 0, sel: 0, sujeta: false }
@@ -175,6 +179,20 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           golpea(o, b.dano, (o.x - m[0]) / l, (o.z - m[1]) / l, 11, 8)
         }
       }
+    } else if (b.habilidad === 'barrera') {
+      // Atravesada a la línea de tiro, con el centro donde se apunta.
+      const L = min(q, 12)
+      const ux = cos(b.a)
+      const uz = sin(b.a)
+      const x = b.x + ux * L
+      const z = b.z + uz * L
+      const o = {
+        uid: ++serie, x, z, a: [x + uz * b.largo / 2, z - ux * b.largo / 2], dx: -uz, dz: ux,
+        len: b.largo, ancho: b.ancho, freno: b.freno, queda: b.dura,
+      }
+      barreras.push(o)
+      b.kick = 1
+      emite('barrera', { x, z, bot: b.i })
     } else if (b.habilidad === 'senuelo') {
       b.senuelo = b.dura
       emite('senuelo', { bot: b.i })
@@ -378,6 +396,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     })
   }
 
+  function caducan(dt) {
+    barreras = barreras.filter((o) => {
+      o.queda -= dt
+      if (o.queda > 0) return true
+      emite('barreracae', { x: o.x, z: o.z, barrera: o })
+      return false
+    })
+  }
+
+  /** A cuánto se queda la marcha de un bicho: 1 si no lo frena ninguna barrera. */
+  const freno = (b) => barreras.reduce(
+    (f, o) => (cerca(o, b.x, b.z)[2] < o.ancho / 2 + b.d.s * 0.5 ? min(f, o.freno) : f), 1)
+
   function pisoton(b, vivos) {
     b.slam = rr(2.4, 3.2)
     tiembla(1.2)
@@ -549,7 +580,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           } else b.run = 1
         }
         if (b.run) {
-          const v = d.v * dificultad.velocidad_bichos * b.sp * (b.slow > 0 ? 0.45 : 1)
+          // El frío y la barrera no se suman: manda el que más frene.
+          const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
+          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha
           b.x += dx * v * dt
           b.z += dz * v * dt
         }
@@ -610,6 +643,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     if (!S.end) llegada(dt)
     for (const b of bots) autómata(b, dt, vivos)
     disparos(dt)
+    caducan(dt)
     bichos(dt, vivos)
     // El muro.
     for (const s of segs) {
@@ -669,6 +703,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     S, segs, bots, mando, sucesos, dificultad,
     get bugs() { return bugs },
     get shells() { return shells },
+    get barreras() { return barreras },
     paso,
     habilidad,
     prog,
