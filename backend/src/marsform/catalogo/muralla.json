@@ -11,7 +11,7 @@
     "guardia": {"ritmo": 1.1, "tope": 4, "horda": 1.1, "vida_bichos": 1.1, "gigantes": 1},
     "primeras": {"hasta_anillo": 2, "ritmo": 0.7, "tope": 1, "horda": 1, "vida_bichos": 0.55}
   },
-  "brigada": {"fuerza": 4, "construir": [0.22, 0.22, 0.195, 0.175, 0.16, 0.148, 0.14, 0.14, 0.132, 0.125], "exponente_vida": 0.3, "exponente_horda": 0.4, "tope_minimo": 6},
+  "brigada": {"fuerza": 4, "construir": [0.36, 0.36, 0.32, 0.29, 0.26, 0.24, 0.23, 0.22, 0.21, 0.2], "exponente_vida": 0.3, "exponente_horda": 0.4, "tope_minimo": 6},
   "duracion": {"minima_base": 6, "minima_por_anillo": 0, "maxima": 600, "margen": 5},
   "averia": {"base": 30, "por_anillo": 30, "max": 180},
   "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},

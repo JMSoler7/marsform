@@ -8,7 +8,7 @@
  * manda.
  */
 import { choca, crearCaminos } from './caminos'
-import { azar, cerca, clamp, dentro, lerp, P, PUESTO, tramos, WH } from './geometria'
+import { azar, cerca, clamp, dentro, ESPERAN, lerp, P, PUESTO, tramos, WH } from './geometria'
 import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
@@ -33,6 +33,8 @@ const ROE = [0.0025, 0.005]
 const RESERVA = 0.65
 const OLEADA = 0.4
 const SALEN = 30
+// Cuando solo queda lo guardado, de qué tamaño son las que van por tiempo, frente a las normales.
+const GOTEO = 0.5
 // El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
 const REPARTO = [3, 2, 4, 1, 5, 0, 6]
 
@@ -102,12 +104,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     caminos.pon(clave, muros, redondos)
     for (const b of bugs) b.think = 0
   }
-  // La horda: tiene un número fijado al empezar y espera fuera, en el horizonte, delante de cada
-  // tramo. `grupos` dice dónde y cuántos (para el minimapa).
+  // La horda: tiene un número fijado al empezar y espera fuera de cámara, delante de cada tramo.
+  // `grupos` dice dónde y cuántos (para el minimapa).
   const total = dificultad.horda ?? 0
-  const grupos = segs.map((s) => ({
-    x: clamp(s.mx + s.dz * 15, -9, 30), z: clamp(s.mz - s.dx * 15, -23, 23), n: 0,
-  }))
+  const grupos = ESPERAN.map(([x, z]) => ({ x, z, n: 0 }))
   for (let i = 0; i < total; i++) grupos[REPARTO[i % REPARTO.length]].n++
   // Los tramos que faltan por cerrar al empezar: cada uno menos el último suelta una oleada.
   const porCerrar = segs.filter((s) => !s.lock).length
@@ -387,10 +387,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   function llegada(dt) {
     S.next -= dt
-    if (S.next <= 0 && sueltos > 0) {
+    if (S.next <= 0 && sueltos + reserva > 0) {
       const abiertos = segs.filter((s) => !s.lock)
-      const n = min(sueltos, max(3, Math.round(dificultad.tope * OLEADA * rr(0.75, 1.25))))
-      sueltos -= n
+      // Gastados los sueltos, tira de lo guardado, más despacio: mientras quede horda no dejan de
+      // venir, aunque no se cierre ningún tramo.
+      const quedan = sueltos || reserva
+      const parte = sueltos ? OLEADA : OLEADA * GOTEO
+      const n = min(quedan, max(3, Math.round(dificultad.tope * parte * rr(0.75, 1.25))))
+      if (sueltos) sueltos -= n
+      else reserva -= n
       if (abiertos.length) ordena(n, [abiertos[floor(R() * abiertos.length)]])
       S.next = rr(3, 4.2) / (0.7 + 0.3 * dificultad.ritmo)
     }

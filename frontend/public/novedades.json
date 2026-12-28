@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los bichos son guerreros, con silueta propia por casta",
+    "texto": "Los bichos de la muralla son ahora guerreros con garras, pico y patas de guadaña, y cada tipo se reconoce por su silueta: el gigante es un tanque acorazado que enciende la boca antes de atacar.",
+    "pr": 593
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: Trípodes que disparan en ráfaga y hordas de verdad",
     "texto": "Ahora llega una horda de verdad: muchos más bichos, Trípodes que disparan en ráfaga y una oleada cada vez más grande por cada tramo de muro que cierras.",
     "pr": 591,

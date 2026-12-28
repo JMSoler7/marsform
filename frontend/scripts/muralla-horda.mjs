@@ -6,7 +6,8 @@
  *   contar gigantes) y cuántas partidas se han mirado;
  * - cerrando los tramos de uno en uno, con los autómatas apartados: las `oleadas` (cuántos manda
  *   cada tramo), lo que ha `salido` de los que esperaban tras cada una, cuántos salen en `total`
- *   dejando pasar el tiempo, la `horda` y cuántos `quedan`.
+ *   dejando pasar el tiempo, la `horda` y cuántos `quedan`;
+ * - sin cerrar ninguno, el `paron` más largo sin que llegue nadie mientras quedan esperando.
  *
  * Lo usan las pruebas del servidor (`tests_muralla.py`).
  */
@@ -62,16 +63,36 @@ function corre(segundos) {
   }
 }
 const salido = []
+// Mientras se cierran, solo las oleadas de los cierres: las que van por tiempo esperan.
+J.S.next = Infinity
 for (const s of J.segs.slice(0, -1)) {
   const antes = J.horda.quedan
   s.h = 1
   corre(8)
   salido.push(antes - J.horda.quedan)
 }
+J.S.next = 0
 corre(200)
 Object.assign(salida, {
   oleadas, salido, total: vistos.size, horda: J.horda.total, quedan: J.horda.quedan,
 })
+
+// Sin cerrar ningún tramo no dejan de venir: los autómatas, apartados y sin que nadie los tumbe.
+const Q = crearPartida({ semilla: 1, ...casos[0] })
+let ultimo = 0
+salida.paron = 0
+const llegados = new Set()
+while (Q.horda.quedan && Q.S.t < 300) {
+  for (const b of Q.bots) Object.assign(b, { tx: -6, tz: b.i * 4 - 2, hp: b.max })
+  Q.paso(DT)
+  Q.sucesos.length = 0
+  for (const b of Q.bugs) {
+    if (llegados.has(b.uid)) continue
+    llegados.add(b.uid)
+    ultimo = Q.S.t
+  }
+  salida.paron = Math.max(salida.paron, Q.S.t - ultimo)
+}
 
 await vite.close()
 process.stdout.write(JSON.stringify(salida))

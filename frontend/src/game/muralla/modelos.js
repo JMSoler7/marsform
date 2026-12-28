@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { COLORES } from './colores'
 import { WH } from './geometria'
 
-const { PI, cos, sin, abs, floor, max, round } = Math
+const { PI, cos, sin, max, round } = Math
 
 export const M = (color, o = {}) => new THREE.MeshStandardMaterial({
   color, roughness: 0.6, metalness: 0.1, flatShading: true, ...o,
@@ -244,76 +244,4 @@ export function cuerpoTirador(puesto, mat) {
   ]), brillo('#ffd070', 5), false)
   boca.visible = false
   return { g, gira, arma, boca }
-}
-
-// ---------- bichos ----------
-
-function quitina(a, b, c) {
-  const q = [
-    tinta(pon(ico(1, 2), -1.55, 1.15, 0, 1.25, 0.85, 0.92, 0, 0, 0.12), a),
-    tinta(pon(ico(0.72, 1), 0, 1.05, 0, 1, 0.85, 0.95), b),
-    tinta(pon(ico(0.58, 1), 1, 1.05, 0, 1.05, 0.8, 1.05), a),
-  ]
-  for (const x of [-2.2, -1.6, -1]) {
-    q.push(tinta(pon(new THREE.TorusGeometry(0.86 - abs(x + 1.55) * 0.28, 0.1, 5, 12), x, 1.17, 0,
-      1, 0.95, 1.05, 0, PI / 2), b))
-  }
-  for (let i = 0; i < 6; i++) {
-    q.push(tinta(pon(new THREE.ConeGeometry(0.15, 0.62, 5), -2.4 + i * 0.5, 1.95 - abs(i - 2.5) * 0.13, 0,
-      1, 1, 1, 0, 0, 0.45), c))
-  }
-  for (const s of [-1, 1]) {
-    q.push(
-      tinta(pon(new THREE.ConeGeometry(0.17, 1.15, 6), 1.75, 0.92, s * 0.42, 1, 1, 1, 0, s * 0.32, -PI / 2), c),
-      tinta(pon(new THREE.ConeGeometry(0.12, 0.7, 6), 2.3, 0.9, s * 0.26, 1, 1, 1, 0, -s * 0.75, -PI / 2), c))
-  }
-  return mergeGeometries(q)
-}
-const pata = (b) => mergeGeometries([
-  tinta(pon(cil(0.11, 0.16, 1.15, 6), 0, 0.32, 0.5, 1, 1, 1, 1.05), b),
-  tinta(pon(cil(0.03, 0.1, 1.75, 6), 0, -0.12, 1.4, 1, 1, 1, 2.68), b),
-])
-
-/** Las piezas que comparten todos los bichos de la partida. */
-export function moldesDeBicho() {
-  const moldes = [
-    { g: quitina('#5e2a1c', '#331613', '#e8c79a'), l: pata('#2b1210') },
-    { g: quitina('#7a2a22', '#3a1220', '#ffd9a0'), l: pata('#321019') },
-    { g: quitina('#4b1c30', '#250d1e', '#ff9d5a'), l: pata('#200b1a') },
-  ]
-  return {
-    moldes,
-    normal: M('#fff', { vertexColors: true, roughness: 0.33, metalness: 0.15 }),
-    hielo: new THREE.MeshStandardMaterial({
-      color: '#a8e6ff', emissive: '#2d8fc4', emissiveIntensity: 0.5, roughness: 0.12, metalness: 0.1,
-      flatShading: true,
-    }),
-    herido: M('#fff', { emissive: '#ff6a3a', emissiveIntensity: 1.6 }),
-    ojo: brillo('#ff2a18', 4),
-    ojos: mergeGeometries([-1, 1].flatMap((s) => [
-      pon(ico(0.13, 1), 1.4, 1.28, s * 0.3), pon(ico(0.08, 0), 1.5, 1.1, s * 0.42),
-    ])),
-  }
-}
-
-export function cuerpoBicho(k, tamano, mat) {
-  const g = new THREE.Group()
-  const t = new THREE.Group()
-  g.add(t)
-  const molde = mat.moldes[k]
-  const cuerpo = malla(t, molde.g, mat.normal)
-  const ojo = malla(t, mat.ojos, mat.ojo, false)
-  const patas = []
-  for (let i = 0; i < 6; i++) {
-    const l = new THREE.Group()
-    const s = i % 2 ? 1 : -1
-    l.position.set(0.45 - floor(i / 2) * 0.5, 0.95, s * 0.45)
-    l.rotation.y = s < 0 ? PI : 0
-    // Las patas no dan sombra: con la horda encima son cientos.
-    const m = malla(l, molde.l, mat.normal, false)
-    t.add(l)
-    patas.push({ l, s, m, f: floor(i / 2) })
-  }
-  g.scale.setScalar(tamano)
-  return { g, t, cuerpo, ojo, patas, mat: mat.normal, k }
 }
