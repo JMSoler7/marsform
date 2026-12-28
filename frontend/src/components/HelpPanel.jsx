@@ -1,113 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
-import RoleBadge from './RoleBadge'
 import { setDebugShown, useDebugShown } from '../game/debug'
-import { CHASSIS } from '../game/muralla/chasis'
 
-/**
- * Las cuatro entradas del índice. Cada fila es una regla del juego tal como la aplica el servidor:
- * si cambia la regla, cambia la fila. Etiqueta y dato, sin frases.
- */
-function sections() {
-  const touch = window.matchMedia('(pointer: coarse)').matches
-  return [
-    {
-      id: 'mapa', glyph: 'target', title: 'Mapa',
-      rows: [
-        ['Mover', 'Arrastra'],
-        ['Acercar', touch ? 'Pellizca' : 'Rueda'],
-        ['Núcleo', 'Diana'],
-        ['Conquistar', 'Junto al muro'],
-        ['Niebla', '«Reconocer»'],
-      ],
-    },
-    {
-      id: 'construir', glyph: 'build', title: 'Construir',
-      rows: [
-        ['Luz y piezas', 'Deben sobrar'],
-        ['Reservas', 'Perforadora'],
-        ['Más almacén', 'Nave de acopio'],
-        ['Desde nivel 6', 'Pide reservas'],
-        ['Más obras', 'Grúas'],
-        ['Cancelar', 'Devuelve todo'],
-      ],
-    },
-    {
-      id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
-      // En táctil no hay filas de teclado.
-      rows: [
-        !touch && ['Disparar', 'Clic izquierdo'],
-        !touch && ['Arma al rojo', 'Suelta'],
-        ['Mover', touch ? 'Arrastra' : 'Clic derecho'],
-        ['Cambiar', touch ? 'Toca otro' : '1–9, clic derecho'],
-        !touch && ['Habilidad', 'Espacio, Q'],
-        !touch && ['Entrar y seguir', 'Intro'],
-        !touch && ['Pausa', 'P'],
-        !touch && ['Silencio', 'M'],
-        ['Construir', 'Matar bichos'],
-        ['Elegir tramo', 'Quieto junto a él'],
-        ['Avería', 'Otro lo repara'],
-        ['Derrota', 'El muro queda'],
-        ['Mejorar', 'Taller, cochera'],
-      ],
-      chassis: true,
-    },
-    {
-      id: 'marte', glyph: 'terraformacion', title: 'Marte',
-      rows: [
-        ['Temperatura', 'Calefactor'],
-        ['Presión', 'Extractor de gas'],
-        ['Agua', 'Condensador'],
-        ['Oxígeno', 'Invernadero de algas'],
-        ['Celda verde', 'Plantas, nivel 3, 5 vecinas'],
-        ['Colonos', 'Módulos de vivienda'],
-      ],
-    },
-  ]
-}
+/** Los mandos de la muralla, siempre a la vista: etiqueta y tecla, sin frases. */
+const CONTROLS = [
+  ['Disparar', 'Clic izquierdo'],
+  ['Mover', 'Clic derecho'],
+  ['Habilidad', 'Espacio, Q'],
+  ['Cambiar', '1–9, clic derecho'],
+  ['Pausa', 'P, Esc'],
+  ['Silencio', 'M'],
+]
 
 export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogout, busy }) {
-  const [open, setOpen] = useState(null)
-  const top = useRef(null)
   const debugShown = useDebugShown()
-  const list = sections()
-  const section = list.find((one) => one.id === open)
-
-  // La consola es la que hace scroll: cada sección empieza por arriba.
-  useEffect(() => { top.current?.parentElement?.scrollTo(0, 0) }, [open])
-
-  if (section) {
-    return (
-      <div ref={top}>
-        <div className="help-tools">
-          <button type="button" className="btn" onClick={() => setOpen(null)}>‹ Ayuda</button>
-        </div>
-        <p className="section-title">{section.title}</p>
-        <ul className="list">
-          {section.rows.filter(Boolean).map(([label, value]) => (
-            <li key={label}><strong>{label}</strong> · {value}</li>
-          ))}
-          {section.chassis && CHASSIS.map(({ role, name, ayuda }) => (
-            <li key={role} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <RoleBadge role={role} size={26} />
-              <span><strong>{name}</strong>: {ayuda}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
 
   return (
-    <div ref={top}>
-      <nav className="help-index" aria-label="Índice de la ayuda">
-        {list.map((one) => (
-          <button key={one.id} type="button" className="btn btn-block" onClick={() => setOpen(one.id)}>
-            <Glyph name={one.glyph} size={16} />
-            {one.title} ›
-          </button>
+    <div>
+      <ul className="list help-keys" aria-label="Mandos">
+        {CONTROLS.map(([label, value]) => (
+          <li key={label}><strong>{label}</strong> · {value}</li>
         ))}
-      </nav>
+      </ul>
 
       <div className="help-tools">
         {onTutorial && (

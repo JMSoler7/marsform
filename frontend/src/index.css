@@ -1673,9 +1673,8 @@ button.alarm:hover { filter: brightness(1.2); }
 .news-day summary .news-name { margin: 0; flex: 1; }
 .news-day .news-tag { flex: none; }
 
-/* La Ayuda: el índice y sus entradas. */
-.help-index { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
-.help-index .btn { min-height: 48px; justify-content: flex-start; }
+/* La Ayuda: los mandos y, debajo, los botones. */
+.help-keys { margin: 0 0 18px; }
 .help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 .help-tools .help-switch { justify-content: space-between; gap: 8px; }
