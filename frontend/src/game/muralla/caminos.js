@@ -91,6 +91,26 @@ export function choca(b, cuerpo, muros, redondos) {
   return golpe
 }
 
+// Dónde cae quien salta un tramo: a cuánto de más del muro y de sus postes.
+const CAIDA = 0.4
+const POSTE = 1.5
+
+/**
+ * Adónde llega quien salta el tramo `s` desde (x, z): `[tx, tz]`, al otro lado, o `null` si allí no
+ * se puede caer (una piedra, un poste u otro muro por medio).
+ */
+export function salto(x, z, cuerpo, s, muros, redondos) {
+  const lado = giro(s.a[0], s.a[1], s.b[0], s.b[1], x, z) < 0 ? -1 : 1
+  const u = max(POSTE, min(s.len - POSTE, (x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz))
+  const l = (cuerpo.muro + CAIDA) * lado
+  const tx = s.a[0] + s.dx * u + s.dz * l
+  const tz = s.a[1] + s.dz * u - s.dx * l
+  const vale = cruza(s, x, z, tx, tz)
+    && muros.every((m) => m === s || (!cruza(m, x, z, tx, tz) && cerca(m, tx, tz)[2] >= cuerpo.muro))
+    && redondos.every((o) => alPaso(o.x, o.z, x, z, tx, tz) >= o.r + cuerpo.bulto - 0.05)
+  return vale ? [tx, tz] : null
+}
+
 const columna = (x) => max(0, min(NX - 1, round((x - X0) / LADO)))
 const fila = (z) => max(0, min(NZ - 1, round((z - Z0) / LADO)))
 const punto = (c) => [X0 + (c % NX) * LADO, Z0 + Math.floor(c / NX) * LADO]

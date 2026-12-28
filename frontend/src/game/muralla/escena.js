@@ -353,6 +353,8 @@ export function crearEscena(lienzo, J, { semilla }) {
       }
       v.g.rotation.y = -b.dir
       if (b.fz <= 0) animaBicho(v, b, J.S.t, dt)
+      // Saltando: el morro arriba al subir y abajo al caer.
+      if (b.salta) v.t.rotation.z = cos(b.salta.t * PI) * 0.55
       if (b.k === 2 && b.wind > 0 && aviso < avisos.length) {
         const t = avisos[aviso++]
         t.visible = true
