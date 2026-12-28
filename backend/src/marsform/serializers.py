@@ -350,6 +350,7 @@ def serialize_soldier(soldier):
     Sin vida ni condición: una máquina sale a la obra y vuelve entera.
     """
     abilities = soldier.abilities
+    repair = soldier.next_repair
     return {
         'id': soldier.pk,
         'x': soldier.parcel.x,
@@ -377,6 +378,12 @@ def serialize_soldier(soldier):
         'out': soldier.busy_count,
         # De las de fuera, cuántas están averiadas.
         'averiados': soldier.broken_count,
+        # Cuándo vuelve la primera, y los segundos que faltan: el cliente cuenta con estos para no
+        # depender del reloj del navegador.
+        'vuelve': None if repair is None else {
+            'hasta': repair.isoformat(),
+            'segundos': max(0, math.ceil((repair - timezone.now()).total_seconds())),
+        },
         'deployed': soldier.deployed,
     }
 

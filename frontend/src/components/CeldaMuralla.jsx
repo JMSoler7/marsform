@@ -1,3 +1,5 @@
+import { formatLeft, repairLeft } from '../game/clock'
+
 /**
  * La parte de la ficha de una celda libre que contesta «¿podré con esa?» (`docs/diseno.md` §18):
  * qué hay dentro, con qué se entra y el botón. Lo que da la celda lo enseña el informe de debajo.
@@ -9,6 +11,20 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
   const abiertas = (player?.conquistas ?? []).length > 0
   const libres = (player?.soldiers ?? []).reduce(
     (total, one) => total + Math.max(0, Number(one.slots ?? 0) - Number(one.out ?? 0)), 0)
+  const averiados = (player?.soldiers ?? []).reduce(
+    (total, one) => total + Number(one.averiados ?? 0), 0)
+  // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
+  const esperas = (player?.soldiers ?? []).map(repairLeft).filter((left) => left != null)
+  const sinLibres = libres === 0 && !abiertas
+  let boton = 'Conquistar'
+  if (sinLibres) {
+    boton = esperas.length > 0
+      ? `Averiados · ${formatLeft(Math.min(...esperas))}`
+      : 'Sin autómatas libres'
+  } else if (!abiertas) {
+    boton += ` · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
+    if (averiados > 0) boton += `, ${averiados} ${averiados === 1 ? 'averiado' : 'averiados'}`
+  }
   const levantado = Math.round(
     (partida.alturas.reduce((a, h) => a + h, 0) / partida.alturas.length) * 100)
 
@@ -36,14 +52,12 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
         <button
           type="button"
           className="btn btn-go btn-block"
-          disabled={busy || (libres === 0 && !abiertas)}
+          disabled={busy || sinLibres}
           onClick={onConquer}
           data-conquistar
           data-coach="conquer"
         >
-          {libres === 0 && !abiertas
-            ? 'Sin autómatas libres'
-            : `Conquistar${abiertas ? '' : ` · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`}`}
+          {boton}
         </button>
       )}
     </div>

@@ -1361,6 +1361,11 @@ class Soldier(models.Model):
         return self.averias.filter(hasta__gt=timezone.now()).count()
 
     @property
+    def next_repair(self):
+        """A qué hora vuelve la primera copia averiada, o `None` si no hay ninguna."""
+        return self.averias.filter(hasta__gt=timezone.now()).aggregate(models.Min('hasta'))['hasta__min']
+
+    @property
     def busy_count(self):
         """Cuántas plazas suyas no se pueden usar: las que están en una obra o en una partida y las
         averiadas. Explorar no cuenta: las sondas tienen sus propias plazas (ver `motor.niebla`).
