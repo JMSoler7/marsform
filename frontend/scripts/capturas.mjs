@@ -111,10 +111,11 @@ const PAGINAS = [
   { nombre: 'taller-series', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
   { nombre: 'cochera-niveles', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
   { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
-  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
+  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip', soloMovil: true },
+  // La tira es solo del móvil (`soloMovil`).
   // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
   { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
-  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe' },
+  { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe', soloMovil: true },
   { nombre: 'frentes-llegada', url: 'mapcheck.html?still&frentes&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
@@ -283,6 +284,7 @@ try {
   const indice = []
   for (const pagina of paginas) {
     for (const tamano of tamanos) {
+      if (pagina.soloMovil && tamano.nombre === 'escritorio') continue
       const entrada = await capturar(navegador, base, pagina, tamano)
       indice.push(entrada)
       console.log(`${entrada.errores ? '✗' : '✓'} ${entrada.fichero}`)

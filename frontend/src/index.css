@@ -3067,9 +3067,39 @@ button.alarm:hover { filter: brightness(1.2); }
   font-weight: 700;
   pointer-events: auto;
 }
-/* La ficha de la celda acaba por encima de la barra y sus relojes. */
-.game-shell:has(.barra) .parcel-pop { max-height: calc(100% - 178px); }
-/* En una ventana pequeña la barra llega hasta la columna: la columna acaba antes. */
-@media (max-width: 1180px) {
-  .game-shell:has(.barra) .hud-left { padding-bottom: 112px; }
+
+/* ── Marte, arriba a la derecha (escritorio) ──────────────────
+   Se aparta de la consola como la ficha de la celda, y la ficha empieza debajo (`--marte-h`, ver
+   `MarteCompacto`). Con un detalle muy largo abierto, Marte queda por encima de la ficha. */
+.hud-layer > .marte {
+  position: absolute;
+  top: 14px;
+  right: calc(var(--dock-w) + 24px);
+  z-index: 3;
+  width: 240px;
+  max-height: calc(100% - 126px);
+  overflow-y: auto;
+  padding: 4px;
+}
+.marte .hud-planet-head { min-width: 32px; justify-content: flex-start; }
+.marte .hud-planet-about > .hud-planet-next { margin-top: 2px; }
+/* La fila de recursos acaba antes de Marte. */
+.game-shell:has(.marte) .hud-left { padding-right: calc(var(--dock-w) + 24px + 240px + 10px); }
+/* La ficha de la celda va entre Marte y la barra de abajo. */
+.game-shell:has(.marte) .parcel-pop {
+  --bajo-marte: min(calc(var(--marte-h, 0px) + 22px), 45%);
+  top: var(--bajo-marte);
+  max-height: calc(100% - var(--bajo-marte) - 112px);
+}
+/* Las reservas junto a los pozos; su detalle flota debajo, sin estirar la fila. */
+.hud-bar .hud-reserves { position: relative; display: flex; }
+.hud-bar .hud-reserve-row { gap: 4px; }
+.hud-bar .hud-reserve { flex: none; padding: 0 6px; }
+.hud-reserve-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 320px;
 }
