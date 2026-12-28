@@ -1,45 +1,41 @@
-// Hoja de contacto de las castas. No entra en el build: solo sirve para mirarlas juntas.
+// Hoja de contacto de los bichos del mapa. No entra en el build: solo sirve para mirarlos juntos.
 //
-// Una fila por cuerpo. De cada casta: de cerca, con frío —el otro estado que cambia el color— y
-// al tamaño al que sale en una obra, pegada desde el atlas como en el juego. Esa última es la
-// prueba de verdad: si dos se parecen ahí, el dibujo está mal elegido.
+// De cada uno: de cerca en los dos momentos del paso, al tamaño del mapa (pegado desde el atlas,
+// como en el juego), la mancha de lejos y los restos. Las tres últimas son la prueba de verdad.
 import { drawBug } from './render/atlas'
-import { drawAttacker } from './render/fighters'
+import { drawAttacker, drawBugSpeck, drawFallen } from './render/fighters'
+import { drawHolding } from './render/holdings'
 
-const ROWS = [
-  ['Marte', ['milicia', 'corredor', 'soldado', 'bruto', 'zapador', 'reina', 'velado', 'acorazado', 'nodriza']],
-  ['Ceniza', ['escarchado', 'patinador', 'picahielo', 'tempano', 'barrenero', 'matriarca', 'espejado']],
-]
-const CELL = 156
-const ROW = 340
+const CASTES = ['milicia', 'corredor', 'soldado']
+const CELL = 300
 const canvas = document.getElementById('c')
 const ctx = canvas.getContext('2d')
 
-// El suelo de Marte arriba y el gris de una luna helada abajo.
-const GROUND = ['#C98A5B', '#A7A9AD']
-
-ROWS.forEach(([body, castes], row) => {
-  const top = row * ROW
-  ctx.fillStyle = GROUND[row]
-  ctx.fillRect(0, top, canvas.width, ROW)
+ctx.fillStyle = '#C98A5B'
+ctx.fillRect(0, 0, canvas.width, canvas.height)
+ctx.textAlign = 'center'
+ctx.font = '600 16px system-ui'
+CASTES.forEach((kind, i) => {
+  const x = CELL / 2 + i * CELL
+  drawAttacker(ctx, x, 190, 200, { kind, facing: 1, phase: 0 })
+  drawAttacker(ctx, x, 420, 200, { kind, facing: -1, phase: 0.5 })
+  // 45 y 29 px: con la celda de 150 y la de 96.
+  drawBug(ctx, x - 50, 540, 45, { kind, facing: 1 })
+  drawBug(ctx, x + 50, 540, 29, { kind, facing: 1 })
+  // La mancha, a 15 y 9 px.
+  drawBugSpeck(ctx, x - 40, 605, 15, { kind })
+  drawBugSpeck(ctx, x + 10, 605, 9, { kind })
+  drawFallen(ctx, x + 70, 590, 90, i + 1)
   ctx.fillStyle = '#1C1410'
-  ctx.font = '600 18px system-ui'
-  ctx.textAlign = 'left'
-  ctx.fillText(body, 12, top + 24)
-  ctx.textAlign = 'center'
-  ctx.font = '600 14px system-ui'
-  castes.forEach((kind, i) => {
-    const x = CELL / 2 + i * CELL
-    for (let step = 0; step < 2; step++) {
-      drawAttacker(ctx, x, top + 116 + step * 120, 72, {
-        kind, facing: 1, phase: step * 0.5, chilled: step === 1, bar: false,
-      })
-    }
-    // 25 px: el bicho pequeño, con celda de 96.
-    drawBug(ctx, x, top + 290, 25, { kind, facing: 1 })
-    ctx.fillStyle = '#1C1410'
-    ctx.fillText(kind, x, top + 326)
-  })
+  ctx.fillText(kind, x, 665)
+})
+
+// Los nidos, del menor escalón que sale en el mapa al mayor, de la misma quitina.
+;[3, 4, 5].forEach((tier, i) => {
+  ctx.save()
+  ctx.translate(0, 730)
+  drawHolding(ctx, i, 0, CELL, tier, 1)
+  ctx.restore()
 })
 
 // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`).

@@ -20,19 +20,24 @@
  * que hay, y lo contrario en todo de la ciudad — que es geométrica, clara y azul.
  */
 
+import { BICHOS } from '../game/muralla/colores'
 import { bugNose } from './fighters'
 import { P } from './palette'
 import { blobPath, contactShadow, ink, poly } from './shapes'
 import { h01 } from './terrain'
 
-/** La paleta de la quitina. Oscura y cálida, con un solo acento encendido. */
+/**
+ * La paleta de la quitina: el negro y la franja naranja de los bichos (`game/muralla/colores.js`),
+ * sobre tierra removida.
+ */
 const CHITIN = {
-  shell: '#4A3226',
-  ridge: '#6B4A34',
-  deep: '#2A1C14',
+  shell: BICHOS.tanque.negro,
+  ridge: '#4C404C',
+  stripe: BICHOS.tanque.raya,
+  deep: '#1C171C',
   soil: '#8A5A3C',
   soilHi: '#A87450',
-  glow: '#FF7A3C',
+  glow: BICHOS.menudo.raya,
   bone: '#D9C9A8',
 }
 
@@ -103,16 +108,25 @@ export function spire(ctx, cx, base, h, seed) {
   ])
   ctx.fillStyle = CHITIN.ridge
   ctx.fill()
-  // Anillos de crecimiento.
-  ctx.strokeStyle = 'rgba(28,20,16,.4)'
-  ctx.lineWidth = Math.max(1, h * 0.028)
-  for (let i = 1; i <= 3; i++) {
-    const t = i / 4
+  // Dos franjas curvas, como las de los bichos, recortadas al cono.
+  ctx.save()
+  poly(ctx, [
+    [cx - w, base],
+    [cx - w * 0.34 + lean, base - h * 0.66],
+    [cx + lean * 1.4, base - h],
+    [cx + w * 0.42 + lean, base - h * 0.6],
+    [cx + w, base],
+  ])
+  ctx.clip()
+  ctx.strokeStyle = CHITIN.stripe
+  ctx.lineWidth = Math.max(1, h * 0.06)
+  ;[0.28, 0.56].forEach((t) => {
     ctx.beginPath()
-    ctx.moveTo(cx - w * (1 - t * 0.7), base - h * t)
-    ctx.lineTo(cx + w * (1 - t * 0.6) + lean * t, base - h * t * 0.95)
+    ctx.moveTo(cx - w, base - h * (t + 0.12))
+    ctx.quadraticCurveTo(cx + lean * t, base - h * (t - 0.08), cx + w, base - h * (t + 0.08))
     ctx.stroke()
-  }
+  })
+  ctx.restore()
 }
 
 /** Una puesta: tres o cuatro huevos translúcidos con brillo interior. */
@@ -150,8 +164,8 @@ export function arch(ctx, cx, base, h, seed) {
   ctx.moveTo(cx - w, base)
   ctx.quadraticCurveTo(cx + (h01(seed, 4, 11) - 0.5) * w, base - h * 1.5, cx + w, base)
   ctx.stroke()
-  ctx.strokeStyle = CHITIN.ridge
-  ctx.lineWidth = Math.max(1.2, h * 0.06)
+  ctx.strokeStyle = CHITIN.stripe
+  ctx.lineWidth = Math.max(1.2, h * 0.05)
   ctx.beginPath()
   ctx.moveTo(cx - w * 0.9, base - h * 0.1)
   ctx.quadraticCurveTo(cx + (h01(seed, 4, 11) - 0.5) * w, base - h * 1.4, cx + w * 0.2, base - h * 0.5)
@@ -433,7 +447,7 @@ export function drawProwlers(ctx, x, y, tile, clock, mask, toward, seed, drawBug
   // La densidad natural de la casilla. Sube contra la muralla, que es donde está la historia:
   // ahí se acumulan porque hay algo que intentar, y el frente tiene que verse como un frente.
   //
-  // Los números son mucho más altos que cuando cada bicho era un artrópodo vectorial de cuarenta
+  // Los números son mucho más altos que cuando cada bicho era un artrópodo vectorial de docenas de
   // trazados. Con el atlas de sprites un bicho cuesta un `drawImage`, así que lo que antes era
   // el techo del navegador ahora lo pone el reparto de `swarm.js`.
   // Y son **más** desde que son más pequeños: lo que da miedo de una plaga es cuántos hay, y a 0,42
