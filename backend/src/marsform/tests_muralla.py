@@ -232,6 +232,31 @@ class ApiTests(TestCase):
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))
         self.assertFalse(Averia.objects.exists())
 
+    def test_el_mapa_trae_las_alturas_solo_de_una_celda_a_medias(self):
+        def en_el_mapa():
+            response = self.client.get(API + 'map/')
+            self.assertEqual(response.status_code, 200, response.content)
+            return next(
+                (c for c in response.json() if (c['x'], c['y']) == (1, 1)), {})
+
+        partida = self.empezada()
+        self.assertNotIn('muralla', en_el_mapa())
+
+        # Retirarse sin haber levantado nada la deja intacta.
+        self.terminar(partida, False, alturas=MURALLA['alturas_iniciales'], duracion=0)
+        self.assertEqual(en_el_mapa()['owner'], None)
+        self.assertNotIn('muralla', en_el_mapa())
+
+        response = self.terminar(self.empezada(), False, duracion=0)
+        self.assertEqual(response.json()['parcel']['muralla'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+        self.assertEqual(en_el_mapa()['muralla'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+
+        partida = self.empezada()
+        self.adelantar(90)
+        self.terminar(partida, True)
+        self.assertEqual(en_el_mapa()['owner'], 'muralla')
+        self.assertNotIn('muralla', en_el_mapa())
+
     def test_un_final_que_no_cuadra_deja_la_partida_abierta(self):
         partida = self.empezada()
 

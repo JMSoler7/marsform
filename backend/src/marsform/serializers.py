@@ -124,6 +124,12 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         if softening > 0:
             data['softened'] = str(softening)
 
+        # Los tramos de una conquista perdida, para verlos en el mapa (§18). Una celda intacta no
+        # los lleva, aunque sus alturas de partida no sean cero.
+        heights = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+        if heights != catalogo.MURALLA['alturas_iniciales']:
+            data['muralla'] = heights
+
     # ── de qué edificio forma parte, y qué cuelga de él ──
     #
     # Las dos caras de `Parcel.attached_to`, y las dos hacen falta en la pantalla: la cochera dice de
