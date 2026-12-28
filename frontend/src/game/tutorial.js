@@ -40,6 +40,7 @@
  */
 
 import { liveMoney } from './economy'
+import { muroLevantado } from './muralla/muro'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -177,7 +178,8 @@ export function tutorialStep(state) {
 }
 
 /**
- * Los pasos de una conquista, que se juega (`docs/diseno.md` §18): pulsar la celda y «Conquistar».
+ * Los pasos de una conquista, que se juega (`docs/diseno.md` §18): pulsar la celda y «Conquistar»
+ * («Seguir», si quedó a medias).
  *
  * Sin autómatas libres —caídos en una partida perdida o abandonada— el botón está apagado: la
  * tarjeta sale sin foco hasta que vuelvan.
@@ -202,7 +204,8 @@ function takeStep(state, step) {
       key: 'conquer',
       target: '[data-coach="conquer"]',
       title: first ? 'Levanta el muro' : 'A por ella',
-      text: 'Pulsa «Conquistar».',
+      // A medias, el botón de la ficha dice «Seguir».
+      text: muroLevantado(parcel) > 0 ? 'Pulsa «Seguir».' : 'Pulsa «Conquistar».',
     }
   }
   return {

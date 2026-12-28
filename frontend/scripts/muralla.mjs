@@ -171,6 +171,7 @@ async function juega(base, tamano) {
   const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale/ })
   if (await cerrar.first().isVisible().catch(() => false)) await cerrar.first().click()
   await abreFicha()
+  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
   await foto('1-ficha')
 
   // Primera partida: se construye un rato y se retira.
@@ -238,9 +239,14 @@ async function juega(base, tamano) {
   await page.getByRole('button', { name: 'Retirarse' }).click()
   await page.getByRole('button', { name: '¿Seguro?' }).click()
   if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada)
+  const derrota = await page.locator('.muralla-panel').innerText()
+  const [, muro] = derrota.match(/Muro: (\d+) %/)
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
+  await abreFicha()
+  await page.locator('[data-conquistar]', { hasText: `${muro} %` }).waitFor()
+  await foto('3-retirada')
 
   // Recargar a media partida: al volver a cargar se cierra sola y el muro sigue como estaba.
   await pide('player/skip-clock/', { seconds: 300 })
@@ -259,7 +265,10 @@ async function juega(base, tamano) {
   assert.deepEqual(await muroDe(), muroAntes, 'el muro ha cambiado al recargar')
   await foto('7-recargada')
   await abreFicha()
-  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
+  // Con muro levantado en la primera partida, el botón dice por dónde va.
+  const media = muroAntes.reduce((a, h) => a + h, 0) / muroAntes.length
+  assert.equal((await page.locator('[data-conquistar]').innerText()).toUpperCase(),
+    `SEGUIR · ${Math.round(media * 100)} %`)
   assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
   await foto('8-ficha-recargada')
 

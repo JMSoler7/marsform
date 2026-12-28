@@ -5,6 +5,7 @@ import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import { formatLeft, repairLeft } from '../game/clock'
 import { automatasLibres } from '../game/muralla/libres'
+import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
 import { useIntro } from '../hooks/useIntro'
 
@@ -12,7 +13,7 @@ import { useIntro } from '../hooks/useIntro'
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con qué hay
  * dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
-export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
+export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer }) {
   const entrar = useRef(null)
   useIntro(entrar)
   const partida = briefing?.partida
@@ -26,17 +27,19 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
   // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
   const esperas = (player?.soldiers ?? []).map(repairLeft).filter((left) => left != null)
   const sinLibres = libres === 0 && !abiertas
-  let boton = 'Conquistar'
+  const levantado = muroLevantado(parcel)
+  let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   if (sinLibres) {
     boton = esperas.length > 0
       ? `Averiados · ${formatLeft(Math.min(...esperas))}`
       : 'Sin autómatas libres'
-  } else if (!abiertas) {
+  } else if (!abiertas && levantado === 0) {
     boton += ` · ${libres}`
   }
-  const conCuantos = !sinLibres && !abiertas
-  const levantado = Math.round(
-    (partida.alturas.reduce((a, h) => a + h, 0) / partida.alturas.length) * 100)
+  const conCuantos = !sinLibres && !abiertas && levantado === 0
+  let etiqueta
+  if (conCuantos) etiqueta = `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
+  else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
     <div className="card">
@@ -50,10 +53,6 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
             {partida.gigantes === 1 ? 'Gigante' : `${partida.gigantes} gigantes`}
           </span>
         )}
-      </div>
-      <div className="celda-muro" role="img" aria-label={`Muro: ${levantado} %`}
-        title={`Muro: ${levantado} %`}>
-        <span style={{ width: `${levantado}%` }} />
       </div>
       <div className="celda-premio">
         {fuera && (
@@ -89,8 +88,7 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
           type="button"
           className="btn btn-go btn-block"
           title="Intro"
-          aria-label={conCuantos
-            ? `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}` : undefined}
+          aria-label={etiqueta}
           disabled={busy || sinLibres}
           onClick={onConquer}
           data-conquistar
