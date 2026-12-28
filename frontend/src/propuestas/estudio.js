@@ -12,6 +12,9 @@ import { crearEscena } from '../game/muralla/escena'
 import { crearPartida } from '../game/muralla/simulacion'
 import { juegaPaso } from '../../scripts/muralla-ia.mjs'
 import { cuerpoTirador } from './tirador'
+import { MURALLAS, murallaEntera, pieza, tramo } from './muralla'
+import { une } from './piezas'
+import { cuerpoAutomata } from './automatas'
 
 const q = new URLSearchParams(location.search)
 const v = q.get('v') ?? 'A'
@@ -29,6 +32,55 @@ const TEMAS = {
     vistas: { frente: [5.2, 4.5, 5.2, 0.3, 2.2, 0], espalda: [-5, 4.8, 4.2, 0, 2.2, 0], cara: [2.1, 3.7, 2.5, -0.6, 2.8, 0] },
     propuesta: () => ({ tirador: cuerpoTirador(v) }),
   },
+  muralla: {
+    monta(g, mat) {
+      const a = (o, x, z = 0) => { o.position.set(x, 0, z); g.add(o) }
+      a(murallaEntera(v, 7, mat), -4.2)
+      a(murallaEntera(v, 7, mat), 4.8)
+      a(pieza(v, 'torre', mat), 0.3)
+      a(pieza(v, 'poste', mat), 8.6)
+    },
+    vistas: { frente: [5, 5.6, 14, 1, 2.1, 0], cerca: [6.4, 3.6, 5.6, 2.8, 1.7, 0] },
+    propuesta: () => ({
+      muro: (len) => une(MURALLAS[v].muro(len)), poste: () => une(MURALLAS[v].poste()),
+      torre: (mat) => pieza(v, 'torre', mat), tirador: cuerpoTirador('B'),
+    }),
+  },
+  tramos: {
+    monta(g, mat) {
+      ['medias', 'cerrado', 'roido', 'roto'].forEach((e, i) => {
+        const o = tramo(v, e, 4.6, mat)
+        o.position.set(i % 2 ? 3 : -3, 0, i < 2 ? -3.2 : 2.6)
+        g.add(o)
+      })
+    },
+    vistas: { frente: [0, 9.5, 14.5, 0, 0.7, 0.2] },
+  },
+}
+const SEIS = ['raso', 'cryo', 'mortero', 'zumbador', 'rodillo', 'remachadora']
+TEMAS.automatas = {
+  monta(g, mat) {
+    SEIS.forEach((c, i) => {
+      const { b } = cuerpoAutomata(v)(c, mat)
+      b.position.set(((i % 3) - 1) * 3.9, 0, i < 3 ? -2.2 : 2)
+      b.rotation.y = -0.6
+      g.add(b)
+    })
+  },
+  vistas: { frente: [1, 9.4, 16.4, 0.3, 0.9, 0.1] },
+  propuesta: () => ({ automata: cuerpoAutomata(v), tirador: cuerpoTirador('B') }),
+}
+// Por filas: Trípode, Nevera y Remachadora; por columnas, niveles 1, 2 y 3 y averiado.
+TEMAS.niveles = {
+  monta(g, mat) {
+    ;['raso', 'cryo', 'remachadora'].forEach((c, j) => [1, 2, 3, 0].forEach((n, i) => {
+      const { b } = cuerpoAutomata(v, n || 1, !n)(c, mat)
+      b.position.set((i - 1.5) * 3.7, 0, (j - 1) * 3.9)
+      b.rotation.y = -0.6
+      g.add(b)
+    }))
+  },
+  vistas: { frente: [0.5, 14.5, 19.5, 0.3, 0.6, 0.4] },
 }
 const tema = TEMAS[q.get('tema') ?? 'tirador']
 

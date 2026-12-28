@@ -190,16 +190,16 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     const sube = new THREE.Group()
     sube.position.y = (s.h - 1) * (WH + 0.2)
     g.add(sube)
-    malla(sube, muroGeo(s.len - 0.5), mat.METAL)
+    const cuerpo = malla(sube, (propuesta.muro ?? muroGeo)(s.len - 0.5), mat.METAL)
     const tapa = malla(sube, caja(s.len - 0.5, 0.13, 0.5, 0.04), tapaLuz('#ffa030'))
     tapa.position.y = WH + 0.05
     const linea = malla(g, mergeGeometries(Array.from({ length: floor(s.len / 0.9) },
       (_, k) => pon(caja(0.5, 0.05, 0.22, 0.02), -s.len / 2 + 0.6 + k * 0.9, 0.1, 0))),
     brillo('#ffb347', 1.6), false)
-    return { sube, tapa, linea }
+    return { sube, tapa, linea, cuerpo }
   })
   const postes = P.map(([x, z]) => {
-    const o = malla(scene, mergeGeometries([
+    const o = malla(scene, propuesta.poste?.() ?? mergeGeometries([
       tinta(pon(caja(1.15, WH + 0.5, 1.15, 0.1), 0, (WH + 0.5) / 2, 0), '#747986'),
       tinta(pon(caja(1.35, 0.35, 1.35, 0.08), 0, WH + 0.45, 0), '#d9d5cb'),
       tinta(pon(caja(1.4, 0.4, 1.4, 0.08), 0, 0.2, 0), '#4d515c'),
@@ -208,7 +208,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     return o
   })
   const muralla = (padre, largo, x, z) => {
-    const o = malla(padre, muroGeo(largo), mat.METAL)
+    const o = malla(padre, (propuesta.muro ?? muroGeo)(largo), mat.METAL)
     o.position.set(x, 0, z)
     o.rotation.y = PI / 2
     const c = malla(padre, caja(largo, 0.13, 0.5, 0.04), tapaLuz('#6fe8da'))
@@ -221,6 +221,14 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   porton.position.x = -12
   scene.add(porton)
   muralla(porton, 17, 0, 0)
+  if (propuesta.torre) {
+    for (const z of [-9, 9, -20, 21]) {
+      const t = propuesta.torre(mat)
+      t.position.set(-12, 0, z)
+      t.rotation.y = PI / 2
+      scene.add(t)
+    }
+  }
 
   // ---------- el verde que brota al cerrar ----------
   const plantas = []
@@ -246,7 +254,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   const bots = J.bots.map((b, i) => {
     const color = COLORES[b.chasis] ?? '#efe8dc'
     const g = new THREE.Group()
-    const o = cuerpoAutomata(b.chasis, mat)
+    const o = (propuesta.automata ?? cuerpoAutomata)(b.chasis, mat)
     g.add(o.b)
     const halo = fx.discoPlano(fx.aro, true)
     halo.visible = true
@@ -628,6 +636,8 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     J.segs.forEach((s, i) => {
       const m = muros[i]
       m.sube.position.y = lerp(m.sube.position.y, (s.h - 1) * (WH + 0.2), min(1, dt * 10))
+      // Sin empezar no asoma nada, tampoco las almenas.
+      if (propuesta.muro) m.cuerpo.visible = s.h > 0.03
       m.tapa.material.emissive.set(s.lock ? '#4fd8ca' : '#ff9020')
       // El tramo que atrae una Remachadora late.
       const atrae = !s.lock && J.bots.some((b) => b.imanQueda > 0 && b.iman === i)
