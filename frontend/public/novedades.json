@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Novedades: como mucho cinco a la vista",
+    "texto": "Novedades enseña ahora solo las cinco últimas; el resto está a un toque en «Anteriores».",
+    "pr": 542,
+    "issue": 539
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Columna y barra: un solo detalle abierto a la vez y nada repetido",
     "texto": "Ahora solo se abre un detalle a la vez y `Esc` lo cierra; además, las monedas ya no repiten su cifra en un globo y la línea de la gente no enseña un «+0».",
     "pr": 541,
