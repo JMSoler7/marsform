@@ -6,123 +6,129 @@
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
-## La muralla en las primeras horas: cuánto se gana (#544, #569)
+## La muralla en las primeras horas: cuánto se gana y cuánto dura (#544, #569, #580)
 
 Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide`: 40 partidas por casilla (margen de
 unos ±15 puntos), siempre las mismas semillas y con el muro intacto. Cada casilla es el porcentaje de
 victorias y la duración media **de las ganadas**. En negrita, menos del 50 % o más de 3 minutos.
 Dificultad y estadísticas salen de `motor/muralla`. La Nevera va al mismo nivel que los Trípodes.
 
-**La IA de `muralla-ia.mjs` no es una persona.** No esquiva el golpe del gigante, no deja la obra para
-defender y usa la habilidad en cuanto puede. Las cifras valen para comparar casillas entre sí; no
-dicen cuánto gana un jugador.
+Juegan dos, y **ninguno es una persona** (no esquivan el golpe del gigante ni dejan la obra para
+defender):
 
-### Qué cambia (#569)
+- **La IA** (`muralla-ia.mjs`) mueve todos los autómatas a la vez y usa la habilidad en cuanto puede.
+- **El torpe** (`muralla-torpe.mjs`) manda un solo autómata cada vez (los demás siguen donde
+  estaban), tarda alrededor de 1 s en decidir y deja pasar la mitad de las habilidades.
 
-La dificultad solo miraba el anillo, y sus cifras eran para cuatro autómatas. Ahora cuenta la brigada
-que entra (`brigada` y `fuerza` en `catalogo/muralla.json`):
+### Qué cambia (#580)
 
-- Cada autómata tiene una **fuerza** (Trípode y Rodillo 1, Remachadora 0,5, Nevera 0,4, Oruga 0,3,
-  Zumbador 0,2), que sube ×1,05 por nivel. La brigada de referencia suma **4**.
-- Por debajo de la referencia, en proporción: llegan menos bichos (ritmo y tope), el gigante aguanta
-  y pega menos, y los bichos tienen algo menos de vida (proporción elevada a 0,3).
-- Si entre todos levantan menos de **0,125**, cada uno construye más deprisa hasta llegar ahí.
-- A una brigada que llega o pasa de la referencia no se le toca.
-- En el anillo 1 no hay nido ni guardia.
+Las conquistas duraban demasiado, sobre todo al principio. En `catalogo/muralla.json`:
 
-Las alturas iniciales y el ritmo de construir del Trípode se quedan como estaban.
+- **La referencia de construir depende del anillo** (`brigada.construir`): 0,22 en los anillos 1 y 2,
+  y baja poco a poco (0,195 · 0,175 · 0,16 · 0,148 · 0,14 · 0,14 · 0,132) hasta el 0,125 de antes,
+  del anillo 10 en adelante.
+- **Anillos 1 y 2, bichos más flojos** (`dificultad.primeras`): ritmo y tope ×0,7 y vida ×0,55,
+  también la del gigante de un nido o de la guardia. Sin esto, el torpe con un Trípode se quedaba en
+  el 76-78 % en el nido y la guardia del anillo 2.
+- **Duración mínima que admite el servidor** (`duracion`): de 20 s más 2 por anillo a 6 s, igual en
+  todos (menos cuanto menos muro falte). Una brigada grande llega a cerrar en 9 s y el mínimo anterior
+  le habría rechazado la victoria.
 
-### Después
+### Antes y después, con la colonia de inicio
 
-| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 Trípode | 1 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 67 s | 100 % · 67 s | 100 % · 67 s | 100 % · 68 s |
-| 1 Trípode | 1 | guardada | 100 % · 65 s | 100 % · 67 s | 95 % · 78 s | 93 % · 81 s | 90 % · 82 s | 98 % · 83 s |
-| 1 Trípode | 1 | con nido | 100 % · 65 s | 100 % · 67 s | 85 % · 79 s | 83 % · 84 s | 85 % · 84 s | 63 % · 84 s |
-| 1 Trípode | 3 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s | 100 % · 66 s | 100 % · 67 s |
-| 1 Trípode | 3 | guardada | 100 % · 65 s | 100 % · 66 s | 98 % · 77 s | 98 % · 78 s | 100 % · 78 s | 88 % · 80 s |
-| 1 Trípode | 3 | con nido | 100 % · 65 s | 100 % · 66 s | 95 % · 77 s | 93 % · 79 s | 93 % · 80 s | 73 % · 82 s |
-| 1 Trípode | 6 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s |
-| 1 Trípode | 6 | guardada | 100 % · 65 s | 100 % · 65 s | 98 % · 76 s | 98 % · 78 s | 98 % · 78 s | 98 % · 79 s |
-| 1 Trípode | 6 | con nido | 100 % · 65 s | 100 % · 65 s | 100 % · 77 s | 95 % · 78 s | 95 % · 79 s | 93 % · 79 s |
-| 2 Trípodes | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 67 s | 100 % · 67 s | 93 % · 68 s |
-| 2 Trípodes | 1 | guardada | 100 % · 62 s | 100 % · 66 s | 100 % · 74 s | 100 % · 76 s | 98 % · 78 s | 98 % · 84 s |
-| 2 Trípodes | 1 | con nido | 100 % · 62 s | 100 % · 67 s | 100 % · 76 s | 95 % · 78 s | 88 % · 84 s | 73 % · 91 s |
-| 2 Trípodes | 3 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 66 s | 100 % · 66 s | 100 % · 67 s |
-| 2 Trípodes | 3 | guardada | 100 % · 62 s | 100 % · 66 s | 100 % · 70 s | 100 % · 73 s | 100 % · 73 s | 100 % · 75 s |
-| 2 Trípodes | 3 | con nido | 100 % · 62 s | 100 % · 66 s | 100 % · 73 s | 100 % · 74 s | 95 % · 76 s | 98 % · 79 s |
-| 2 Trípodes | 6 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 64 s | 100 % · 66 s | 100 % · 65 s | 100 % · 66 s |
-| 2 Trípodes | 6 | guardada | 100 % · 62 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 100 % · 70 s | 100 % · 72 s |
-| 2 Trípodes | 6 | con nido | 100 % · 62 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 100 % · 72 s | 100 % · 72 s |
-| 3 Trípodes | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 66 s | 100 % · 67 s | 100 % · 68 s | 95 % · 70 s |
-| 3 Trípodes | 1 | guardada | 100 % · 62 s | 100 % · 66 s | 88 % · 80 s | 85 % · 81 s | 65 % · 85 s | 63 % · 87 s |
-| 3 Trípodes | 1 | con nido | 100 % · 62 s | 100 % · 68 s | 83 % · 80 s | 88 % · 84 s | 63 % · 89 s | 58 % · 95 s |
-| 3 Trípodes | 3 | normal | 100 % · 61 s | 100 % · 62 s | 100 % · 65 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s |
-| 3 Trípodes | 3 | guardada | 100 % · 61 s | 100 % · 65 s | 100 % · 73 s | 100 % · 75 s | 100 % · 75 s | 98 % · 78 s |
-| 3 Trípodes | 3 | con nido | 100 % · 61 s | 100 % · 65 s | 100 % · 75 s | 100 % · 76 s | 100 % · 78 s | 93 % · 79 s |
-| 3 Trípodes | 6 | normal | 100 % · 61 s | 100 % · 61 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s | 100 % · 65 s |
-| 3 Trípodes | 6 | guardada | 100 % · 61 s | 100 % · 65 s | 100 % · 70 s | 100 % · 70 s | 100 % · 71 s | 100 % · 72 s |
-| 3 Trípodes | 6 | con nido | 100 % · 61 s | 100 % · 65 s | 100 % · 70 s | 100 % · 71 s | 100 % · 72 s | 100 % · 72 s |
-| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 62 s | 100 % · 62 s | 100 % · 64 s | 100 % · 65 s | 100 % · 66 s | 100 % · 66 s |
-| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 62 s | 100 % · 65 s | 95 % · 76 s | 100 % · 79 s | 90 % · 86 s | 88 % · 86 s |
-| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 62 s | 100 % · 65 s | 98 % · 78 s | 95 % · 85 s | 85 % · 88 s | 83 % · 88 s |
-| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 59 s | 100 % · 59 s | 100 % · 61 s | 100 % · 61 s | 100 % · 61 s | 100 % · 61 s |
-| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 59 s | 100 % · 61 s | 100 % · 68 s | 100 % · 68 s | 100 % · 69 s | 100 % · 70 s |
-| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 59 s | 100 % · 61 s | 100 % · 69 s | 100 % · 70 s | 100 % · 72 s | 100 % · 75 s |
-| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 51 s | 100 % · 51 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s |
-| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 51 s | 100 % · 52 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s |
-| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 51 s | 100 % · 53 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s |
+| anillo | celda | parque | IA antes | IA ahora | torpe antes | torpe ahora |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | normal | 1 Trípode | 100 % · 65 s | 100 % · 40 s | 100 % · 69 s | 100 % · 45 s |
+| 1 | normal | 2 Trípodes | 100 % · 62 s | 100 % · 37 s | 100 % · 66 s | 100 % · 40 s |
+| 2 | normal | 1 Trípode | 100 % · 65 s | 100 % · 40 s | 100 % · 69 s | 100 % · 45 s |
+| 2 | normal | 2 Trípodes | 100 % · 62 s | 100 % · 37 s | 98 % · 66 s | 100 % · 40 s |
+| 2 | guardada | 1 Trípode | 100 % · 67 s | 100 % · 42 s | 75 % · 74 s | 98 % · 47 s |
+| 2 | guardada | 2 Trípodes | 100 % · 66 s | 100 % · 38 s | **48 % · 81 s** | 100 % · 42 s |
+| 2 | con nido | 1 Trípode | 100 % · 67 s | 100 % · 42 s | 60 % · 74 s | 98 % · 47 s |
+| 2 | con nido | 2 Trípodes | 100 % · 67 s | 100 % · 38 s | **45 % · 79 s** | 100 % · 42 s |
+| 3 | normal | 1 Trípode | 100 % · 67 s | 100 % · 47 s | 65 % · 73 s | 75 % · 52 s |
+| 3 | normal | 2 Trípodes | 100 % · 66 s | 100 % · 44 s | 75 % · 81 s | 95 % · 49 s |
+| 3 | guardada | 1 Trípode | 95 % · 78 s | 100 % · 53 s | **5 % · 87 s** | **33 % · 59 s** |
+| 3 | guardada | 2 Trípodes | 100 % · 74 s | 100 % · 47 s | **35 % · 107 s** | **48 % · 60 s** |
+| 3 | con nido | 1 Trípode | 85 % · 79 s | 100 % · 53 s | **8 % · 103 s** | **35 % · 61 s** |
+| 3 | con nido | 2 Trípodes | 100 % · 76 s | 100 % · 48 s | **18 % · 107 s** | 63 % · 63 s |
+| 4 | normal | 1 Trípode | 100 % · 67 s | 100 % · 51 s | 70 % · 74 s | 68 % · 58 s |
+| 4 | normal | 2 Trípodes | 100 % · 67 s | 100 % · 48 s | 72 % · 81 s | 88 % · 58 s |
+| 4 | guardada | 1 Trípode | 92 % · 81 s | 100 % · 58 s | **10 % · 91 s** | **20 % · 70 s** |
+| 4 | guardada | 2 Trípodes | 100 % · 76 s | 100 % · 53 s | **15 % · 118 s** | **35 % · 72 s** |
+| 4 | con nido | 1 Trípode | 82 % · 84 s | 100 % · 58 s | **5 % · 93 s** | **13 % · 71 s** |
+| 4 | con nido | 2 Trípodes | 95 % · 78 s | 100 % · 54 s | **5 % · 102 s** | **33 % · 77 s** |
+| 5 | normal | 1 Trípode | 100 % · 67 s | 98 % · 55 s | 60 % · 74 s | 65 % · 61 s |
+| 5 | normal | 2 Trípodes | 100 % · 67 s | 100 % · 53 s | **38 % · 78 s** | 63 % · 62 s |
+| 5 | guardada | 1 Trípode | 90 % · 82 s | 100 % · 64 s | **5 % · 104 s** | **10 % · 76 s** |
+| 5 | guardada | 2 Trípodes | 98 % · 78 s | 98 % · 59 s | **2 % · 143 s** | **15 % · 79 s** |
+| 5 | con nido | 1 Trípode | 85 % · 84 s | 100 % · 64 s | **5 % · 96 s** | **8 % · 74 s** |
+| 5 | con nido | 2 Trípodes | 88 % · 84 s | 95 % · 60 s | **0 %** | **0 %** |
+| 6 | normal | 1 Trípode | 100 % · 68 s | 100 % · 58 s | 52 % · 74 s | 55 % · 65 s |
+| 6 | normal | 2 Trípodes | 92 % · 68 s | 100 % · 58 s | **22 % · 81 s** | **40 % · 67 s** |
+| 6 | guardada | 1 Trípode | 98 % · 83 s | 98 % · 69 s | **8 % · 96 s** | **5 % · 85 s** |
+| 6 | guardada | 2 Trípodes | 98 % · 84 s | 93 % · 69 s | **0 %** | **0 %** |
+| 6 | con nido | 1 Trípode | 62 % · 84 s | 90 % · 71 s | **2 % · 89 s** | **8 % · 85 s** |
+| 6 | con nido | 2 Trípodes | 72 % · 91 s | 73 % · 70 s | **0 %** | **0 %** |
+| 7 | normal | 1 Trípode | 100 % · 68 s | 98 % · 62 s | **45 % · 74 s** | 65 % · 69 s |
+| 7 | normal | 2 Trípodes | 98 % · 69 s | 100 % · 61 s | **12 % · 92 s** | **20 % · 69 s** |
+| 7 | guardada | 1 Trípode | 62 % · 83 s | 90 % · 74 s | **2 % · 87 s** | **10 % · 92 s** |
+| 7 | guardada | 2 Trípodes | 75 % · 90 s | 83 % · 78 s | **0 %** | **0 %** |
+| 7 | con nido | 1 Trípode | 58 % · 87 s | 73 % · 77 s | **0 %** | **3 % · 90 s** |
+| 7 | con nido | 2 Trípodes | 60 % · 95 s | 65 % · 82 s | **0 %** | **0 %** |
+| 8 | normal | 1 Trípode | 85 % · 84 s | 85 % · 74 s | **5 % · 101 s** | **3 % · 88 s** |
+| 8 | normal | 2 Trípodes | 90 % · 81 s | 100 % · 72 s | **0 %** | **3 % · 115 s** |
+| 8 | guardada | 1 Trípode | 60 % · 95 s | 65 % · 84 s | **0 %** | **3 % · 99 s** |
+| 8 | guardada | 2 Trípodes | **25 % · 99 s** | **23 % · 91 s** | **0 %** | **0 %** |
+| 8 | con nido | 1 Trípode | 50 % · 95 s | **43 % · 88 s** | **0 %** | **3 % · 103 s** |
+| 8 | con nido | 2 Trípodes | **8 % · 117 s** | **15 % · 93 s** | **0 %** | **0 %** |
 
-- **Partida nueva:** con uno o dos Trípodes, los anillos 1 y 2 salen el 100 % de las veces en unos
-  60–70 s, también con guardia o nido.
-- **Las celdas normales** de los anillos 1 a 6 no bajan del 93 % con ninguno de estos parques.
-- **El reto** queda en las guardadas y los nidos del anillo 3 en adelante.
-- **Sin medir en la tabla:** quien entra sin nada que dispare ni embista (solo la Nevera, la Oruga, la
-  Remachadora o el Zumbador) sigue perdiendo casi siempre. Solo pasa si todos los demás están
-  ocupados o averiados.
+- **Anillos 1 y 2:** la IA gana siempre, en 37-42 s; el torpe, el 98 % o más, en 40-47 s.
+- **Desde el anillo 3** la duración de la IA crece de 3 a 7 s por anillo, con un salto de unos 12 s en
+  el 8, donde entra el segundo gigante.
+- **El torpe con la colonia de inicio sufre del anillo 3 en adelante**, sobre todo en guardadas y
+  nidos. Ya pasaba antes y no se ha tocado: la issue pedía los anillos 1 y 2.
 
-### Antes
+### Todos los parques, después (en cada casilla, IA / torpe)
 
-| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 Trípode | 1 | normal | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 1 | guardada | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 1 | con nido | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 3 | normal | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 3 | guardada | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 3 | con nido | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 6 | normal | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 6 | guardada | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 1 Trípode | 6 | con nido | **3 % · 213 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 1 | normal | **45 % · 151 s** | **15 % · 156 s** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 1 | guardada | **45 % · 151 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 1 | con nido | **45 % · 151 s** | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 3 | normal | 100 % · 117 s | 95 % · 125 s | **8 % · 155 s** | **10 % · 165 s** | **0 %** | **0 %** |
-| 2 Trípodes | 3 | guardada | 100 % · 117 s | **10 % · 160 s** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 3 | con nido | 100 % · 117 s | **0 %** | **0 %** | **0 %** | **0 %** | **0 %** |
-| 2 Trípodes | 6 | normal | 100 % · 99 s | 100 % · 99 s | 100 % · 112 s | 100 % · 113 s | 95 % · 119 s | 78 % · 119 s |
-| 2 Trípodes | 6 | guardada | 100 % · 99 s | 100 % · 113 s | 83 % · 131 s | **43 % · 134 s** | **20 % · 139 s** | **15 % · 151 s** |
-| 2 Trípodes | 6 | con nido | 100 % · 99 s | 98 % · 116 s | **48 % · 135 s** | **30 % · 138 s** | **18 % · 150 s** | **5 % · 157 s** |
-| 3 Trípodes | 1 | normal | 100 % · 84 s | 100 % · 85 s | 73 % · 104 s | 53 % · 108 s | **15 % · 113 s** | **10 % · 114 s** |
-| 3 Trípodes | 1 | guardada | 100 % · 84 s | 70 % · 104 s | **8 % · 136 s** | **8 % · 143 s** | **5 % · 140 s** | **0 %** |
-| 3 Trípodes | 1 | con nido | 100 % · 84 s | 58 % · 107 s | **5 % · 135 s** | **3 % · 155 s** | **0 %** | **0 %** |
-| 3 Trípodes | 3 | normal | 100 % · 77 s | 100 % · 77 s | 100 % · 83 s | 100 % · 85 s | 100 % · 87 s | 90 % · 88 s |
-| 3 Trípodes | 3 | guardada | 100 % · 77 s | 100 % · 84 s | 95 % · 103 s | 93 % · 111 s | 88 % · 111 s | 63 % · 117 s |
-| 3 Trípodes | 3 | con nido | 100 % · 77 s | 100 % · 85 s | 85 % · 105 s | 63 % · 112 s | **40 % · 110 s** | **33 % · 122 s** |
-| 3 Trípodes | 6 | normal | 100 % · 66 s | 100 % · 67 s | 100 % · 71 s | 100 % · 70 s | 100 % · 71 s | 100 % · 71 s |
-| 3 Trípodes | 6 | guardada | 100 % · 66 s | 100 % · 70 s | 100 % · 78 s | 100 % · 77 s | 100 % · 78 s | 100 % · 79 s |
-| 3 Trípodes | 6 | con nido | 100 % · 66 s | 100 % · 70 s | 100 % · 77 s | 100 % · 79 s | 100 % · 79 s | 100 % · 80 s |
-| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 65 s | 100 % · 65 s | 100 % · 69 s | 100 % · 70 s | 98 % · 72 s | 93 % · 71 s |
-| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 65 s | 100 % · 69 s | 83 % · 91 s | 85 % · 93 s | 83 % · 99 s | 65 % · 103 s |
-| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 65 s | 98 % · 70 s | 85 % · 93 s | 70 % · 96 s | 60 % · 100 s | 55 % · 107 s |
-| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 59 s | 100 % · 59 s | 100 % · 60 s | 100 % · 61 s | 100 % · 61 s | 100 % · 62 s |
-| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 59 s | 100 % · 61 s | 100 % · 71 s | 100 % · 70 s | 98 % · 75 s | 98 % · 75 s |
-| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 59 s | 100 % · 61 s | 100 % · 70 s | 100 % · 73 s | 95 % · 75 s | 93 % · 77 s |
-| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 51 s | 100 % · 51 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s | 100 % · 52 s |
-| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 51 s | 100 % · 52 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s | 100 % · 56 s |
-| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 51 s | 100 % · 53 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s | 100 % · 57 s |
-
-Partida nueva (2 Trípodes a nivel 1): 45 % en el anillo 1 y 15 % en el 2; con 1 Trípode, 0 %.
+| parque | nivel | celda | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 | anillo 7 | anillo 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Trípode | 1 | normal | 100 % · 40 s / 100 % · 45 s | 100 % · 40 s / 100 % · 45 s | 100 % · 47 s / 75 % · 52 s | 100 % · 51 s / 68 % · 58 s | 98 % · 55 s / 65 % · 61 s | 100 % · 58 s / 55 % · 65 s | 98 % · 62 s / 65 % · 69 s | 85 % · 74 s / **3 % · 88 s** |
+| 1 Trípode | 1 | guardada | 100 % · 40 s / 100 % · 45 s | 100 % · 42 s / 98 % · 47 s | 100 % · 53 s / **33 % · 59 s** | 100 % · 58 s / **20 % · 70 s** | 100 % · 64 s / **10 % · 76 s** | 98 % · 69 s / **5 % · 85 s** | 90 % · 74 s / **10 % · 92 s** | 65 % · 84 s / **3 % · 99 s** |
+| 1 Trípode | 1 | con nido | 100 % · 40 s / 100 % · 45 s | 100 % · 42 s / 98 % · 47 s | 100 % · 53 s / **35 % · 61 s** | 100 % · 58 s / **13 % · 71 s** | 100 % · 64 s / **8 % · 74 s** | 90 % · 71 s / **8 % · 85 s** | 73 % · 77 s / **3 % · 90 s** | **43 % · 88 s** / **3 % · 103 s** |
+| 1 Trípode | 3 | normal | 100 % · 40 s / 100 % · 45 s | 100 % · 40 s / 100 % · 45 s | 100 % · 47 s / 85 % · 52 s | 100 % · 51 s / 85 % · 57 s | 100 % · 54 s / 68 % · 59 s | 100 % · 57 s / 75 % · 64 s | 100 % · 60 s / 75 % · 66 s | 98 % · 72 s / **13 % · 86 s** |
+| 1 Trípode | 3 | guardada | 100 % · 40 s / 100 % · 45 s | 100 % · 41 s / 100 % · 46 s | 100 % · 52 s / **28 % · 60 s** | 100 % · 57 s / **25 % · 68 s** | 100 % · 62 s / **15 % · 72 s** | 98 % · 68 s / **15 % · 82 s** | 95 % · 72 s / **5 % · 91 s** | 95 % · 80 s / **8 % · 86 s** |
+| 1 Trípode | 3 | con nido | 100 % · 40 s / 100 % · 45 s | 100 % · 41 s / 95 % · 47 s | 100 % · 53 s / **38 % · 61 s** | 100 % · 57 s / **35 % · 68 s** | 98 % · 62 s / **15 % · 74 s** | 100 % · 69 s / **3 % · 85 s** | 90 % · 75 s / **10 % · 85 s** | 73 % · 83 s / **3 % · 98 s** |
+| 1 Trípode | 6 | normal | 100 % · 40 s / 100 % · 45 s | 100 % · 40 s / 100 % · 45 s | 100 % · 45 s / 95 % · 50 s | 100 % · 49 s / 93 % · 54 s | 100 % · 53 s / 78 % · 58 s | 100 % · 57 s / 80 % · 62 s | 100 % · 59 s / 73 % · 65 s | 100 % · 71 s / **23 % · 82 s** |
+| 1 Trípode | 6 | guardada | 100 % · 40 s / 100 % · 45 s | 100 % · 40 s / 100 % · 46 s | 100 % · 51 s / 53 % · 58 s | 100 % · 56 s / **33 % · 65 s** | 100 % · 61 s / **30 % · 69 s** | 100 % · 67 s / **20 % · 78 s** | 98 % · 71 s / **13 % · 80 s** | 100 % · 74 s / **15 % · 86 s** |
+| 1 Trípode | 6 | con nido | 100 % · 40 s / 100 % · 45 s | 100 % · 40 s / 98 % · 46 s | 100 % · 52 s / **38 % · 60 s** | 100 % · 57 s / **38 % · 67 s** | 100 % · 62 s / **28 % · 67 s** | 100 % · 67 s / **10 % · 76 s** | 98 % · 72 s / **15 % · 87 s** | 98 % · 77 s / **8 % · 87 s** |
+| 2 Trípodes | 1 | normal | 100 % · 37 s / 100 % · 40 s | 100 % · 37 s / 100 % · 40 s | 100 % · 44 s / 95 % · 49 s | 100 % · 48 s / 88 % · 58 s | 100 % · 53 s / 63 % · 62 s | 100 % · 58 s / **40 % · 67 s** | 100 % · 61 s / **20 % · 69 s** | 100 % · 72 s / **3 % · 115 s** |
+| 2 Trípodes | 1 | guardada | 100 % · 37 s / 100 % · 40 s | 100 % · 38 s / 100 % · 42 s | 100 % · 47 s / **48 % · 60 s** | 100 % · 53 s / **35 % · 72 s** | 98 % · 59 s / **15 % · 79 s** | 93 % · 69 s / **0 %** | 83 % · 78 s / **0 %** | **23 % · 91 s** / **0 %** |
+| 2 Trípodes | 1 | con nido | 100 % · 37 s / 100 % · 40 s | 100 % · 38 s / 100 % · 42 s | 100 % · 48 s / 63 % · 63 s | 100 % · 54 s / **33 % · 77 s** | 95 % · 60 s / **0 %** | 73 % · 70 s / **0 %** | 65 % · 82 s / **0 %** | **15 % · 93 s** / **0 %** |
+| 2 Trípodes | 3 | normal | 100 % · 37 s / 100 % · 40 s | 100 % · 37 s / 100 % · 40 s | 100 % · 44 s / 100 % · 50 s | 100 % · 48 s / 100 % · 55 s | 100 % · 52 s / 98 % · 59 s | 100 % · 57 s / 90 % · 66 s | 100 % · 60 s / 60 % · 70 s | 100 % · 67 s / **20 % · 89 s** |
+| 2 Trípodes | 3 | guardada | 100 % · 37 s / 100 % · 40 s | 100 % · 39 s / 100 % · 42 s | 100 % · 46 s / 95 % · 67 s | 100 % · 52 s / 88 % · 77 s | 100 % · 57 s / 60 % · 99 s | 100 % · 63 s / **25 % · 92 s** | 100 % · 69 s / **20 % · 98 s** | 85 % · 77 s / **0 %** |
+| 2 Trípodes | 3 | con nido | 100 % · 37 s / 100 % · 40 s | 100 % · 38 s / 100 % · 42 s | 100 % · 47 s / 83 % · 83 s | 100 % · 52 s / 73 % · 89 s | 100 % · 58 s / **35 % · 82 s** | 98 % · 65 s / **15 % · 93 s** | 100 % · 72 s / **8 % · 102 s** | 78 % · 81 s / **0 %** |
+| 2 Trípodes | 6 | normal | 100 % · 37 s / 100 % · 40 s | 100 % · 37 s / 100 % · 40 s | 100 % · 43 s / 100 % · 49 s | 100 % · 47 s / 100 % · 52 s | 100 % · 51 s / 100 % · 61 s | 100 % · 56 s / 98 % · 66 s | 100 % · 59 s / 95 % · 67 s | 100 % · 64 s / 90 % · 94 s |
+| 2 Trípodes | 6 | guardada | 100 % · 37 s / 100 % · 40 s | 100 % · 38 s / 100 % · 41 s | 100 % · 45 s / 90 % · 52 s | 100 % · 50 s / 95 % · 72 s | 100 % · 55 s / 88 % · 81 s | 100 % · 61 s / 93 % · 96 s | 100 % · 64 s / 75 % · 90 s | 100 % · 69 s / **23 % · 95 s** |
+| 2 Trípodes | 6 | con nido | 100 % · 37 s / 100 % · 40 s | 100 % · 39 s / 100 % · 41 s | 100 % · 45 s / 100 % · 64 s | 100 % · 50 s / 95 % · 75 s | 100 % · 55 s / 85 % · 81 s | 100 % · 60 s / 63 % · 96 s | 100 % · 65 s / **45 % · 94 s** | 98 % · 71 s / **10 % · 125 s** |
+| 3 Trípodes | 1 | normal | 100 % · 37 s / 100 % · 42 s | 100 % · 37 s / 100 % · 42 s | 100 % · 44 s / 98 % · 52 s | 100 % · 49 s / 83 % · 57 s | 100 % · 53 s / **33 % · 65 s** | 100 % · 59 s / **8 % · 71 s** | 95 % · 64 s / **8 % · 71 s** | 73 % · 80 s / **0 %** |
+| 3 Trípodes | 1 | guardada | 100 % · 37 s / 100 % · 42 s | 100 % · 39 s / 100 % · 44 s | 100 % · 52 s / **35 % · 84 s** | 95 % · 60 s / **8 % · 107 s** | 98 % · 69 s / **3 % · 83 s** | 75 % · 77 s / **0 %** | 70 % · 86 s / **0 %** | **33 % · 96 s** / **0 %** |
+| 3 Trípodes | 1 | con nido | 100 % · 37 s / 100 % · 42 s | 100 % · 39 s / 100 % · 44 s | 100 % · 52 s / **10 % · 75 s** | 98 % · 61 s / **3 % · 89 s** | 85 % · 73 s / **0 %** | 75 % · 81 s / **0 %** | **45 % · 90 s** / **0 %** | **13 % · 104 s** / **0 %** |
+| 3 Trípodes | 3 | normal | 100 % · 37 s / 100 % · 42 s | 100 % · 37 s / 100 % · 42 s | 100 % · 44 s / 98 % · 50 s | 100 % · 48 s / 100 % · 55 s | 100 % · 53 s / 95 % · 61 s | 100 % · 57 s / 58 % · 65 s | 100 % · 60 s / 60 % · 69 s | 100 % · 69 s / **10 % · 110 s** |
+| 3 Trípodes | 3 | guardada | 100 % · 37 s / 100 % · 42 s | 100 % · 38 s / 100 % · 43 s | 100 % · 50 s / 88 % · 86 s | 100 % · 55 s / 85 % · 77 s | 100 % · 61 s / **45 % · 94 s** | 100 % · 66 s / **15 % · 86 s** | 95 % · 72 s / **8 % · 100 s** | 70 % · 84 s / **0 %** |
+| 3 Trípodes | 3 | con nido | 100 % · 37 s / 100 % · 42 s | 100 % · 39 s / 100 % · 43 s | 100 % · 50 s / 78 % · 97 s | 100 % · 56 s / 60 % · 79 s | 100 % · 63 s / **20 % · 87 s** | 98 % · 69 s / **13 % · 96 s** | 95 % · 77 s / **0 %** | 63 % · 89 s / **0 %** |
+| 3 Trípodes | 6 | normal | 100 % · 37 s / 100 % · 42 s | 100 % · 37 s / 100 % · 42 s | 100 % · 43 s / 100 % · 48 s | 100 % · 48 s / 100 % · 53 s | 100 % · 52 s / 100 % · 57 s | 100 % · 56 s / 100 % · 61 s | 100 % · 59 s / 100 % · 65 s | 100 % · 65 s / 98 % · 82 s |
+| 3 Trípodes | 6 | guardada | 100 % · 37 s / 100 % · 42 s | 100 % · 38 s / 100 % · 43 s | 100 % · 46 s / 95 % · 59 s | 100 % · 52 s / 98 % · 67 s | 100 % · 56 s / 93 % · 73 s | 100 % · 61 s / 98 % · 80 s | 100 % · 65 s / 93 % · 87 s | 100 % · 70 s / **43 % · 93 s** |
+| 3 Trípodes | 6 | con nido | 100 % · 37 s / 100 % · 42 s | 100 % · 38 s / 100 % · 43 s | 100 % · 47 s / 93 % · 61 s | 100 % · 52 s / 98 % · 68 s | 100 % · 58 s / 98 % · 77 s | 100 % · 62 s / 88 % · 80 s | 100 % · 66 s / 80 % · 87 s | 100 % · 71 s / **15 % · 131 s** |
+| 3 Trípodes y 1 Nevera | 1 | normal | 100 % · 37 s / 100 % · 41 s | 100 % · 37 s / 100 % · 41 s | 100 % · 44 s / 98 % · 53 s | 100 % · 49 s / 63 % · 73 s | 100 % · 52 s / **30 % · 74 s** | 100 % · 57 s / **18 % · 94 s** | 100 % · 60 s / **5 % · 112 s** | 93 % · 78 s / **0 %** |
+| 3 Trípodes y 1 Nevera | 1 | guardada | 100 % · 37 s / 100 % · 41 s | 100 % · 39 s / 100 % · 45 s | 100 % · 49 s / **40 % · 81 s** | 98 % · 57 s / **5 % · 92 s** | 98 % · 66 s / **3 % · 129 s** | 95 % · 75 s / **0 %** | 90 % · 80 s / **0 %** | 70 % · 89 s / **0 %** |
+| 3 Trípodes y 1 Nevera | 1 | con nido | 100 % · 37 s / 100 % · 41 s | 100 % · 39 s / 100 % · 45 s | 100 % · 51 s / **20 % · 83 s** | 100 % · 63 s / **0 %** | 95 % · 70 s / **0 %** | 88 % · 79 s / **0 %** | 85 % · 83 s / **0 %** | 53 % · 96 s / **0 %** |
+| 3 Trípodes y 1 Nevera | 3 | normal | 100 % · 37 s / 100 % · 41 s | 100 % · 37 s / 100 % · 41 s | 100 % · 43 s / 100 % · 51 s | 100 % · 48 s / 93 % · 58 s | 100 % · 51 s / 88 % · 66 s | 100 % · 55 s / 60 % · 68 s | 100 % · 58 s / **43 % · 78 s** | 100 % · 66 s / **13 % · 109 s** |
+| 3 Trípodes y 1 Nevera | 3 | guardada | 100 % · 37 s / 100 % · 41 s | 100 % · 38 s / 100 % · 45 s | 100 % · 48 s / 95 % · 77 s | 100 % · 53 s / 68 % · 82 s | 100 % · 57 s / 50 % · 94 s | 100 % · 64 s / **18 % · 91 s** | 98 % · 71 s / **3 % · 86 s** | 100 % · 78 s / **0 %** |
+| 3 Trípodes y 1 Nevera | 3 | con nido | 100 % · 37 s / 100 % · 41 s | 100 % · 38 s / 100 % · 45 s | 100 % · 48 s / 85 % · 72 s | 100 % · 55 s / **48 % · 85 s** | 100 % · 61 s / **33 % · 100 s** | 100 % · 67 s / **0 %** | 98 % · 73 s / **0 %** | 88 % · 81 s / **0 %** |
+| 3 Trípodes y 1 Nevera | 6 | normal | 100 % · 37 s / 100 % · 41 s | 100 % · 37 s / 100 % · 41 s | 100 % · 43 s / 100 % · 49 s | 100 % · 47 s / 100 % · 54 s | 100 % · 50 s / 100 % · 59 s | 100 % · 52 s / 100 % · 64 s | 100 % · 52 s / 100 % · 65 s | 100 % · 56 s / 93 % · 81 s |
+| 3 Trípodes y 1 Nevera | 6 | guardada | 100 % · 37 s / 100 % · 41 s | 100 % · 37 s / 100 % · 44 s | 100 % · 45 s / 98 % · 60 s | 100 % · 49 s / 100 % · 73 s | 100 % · 54 s / 95 % · 74 s | 100 % · 56 s / 100 % · 82 s | 100 % · 58 s / 95 % · 83 s | 100 % · 61 s / **45 % · 98 s** |
+| 3 Trípodes y 1 Nevera | 6 | con nido | 100 % · 37 s / 100 % · 41 s | 100 % · 38 s / 100 % · 44 s | 100 % · 44 s / 98 % · 60 s | 100 % · 49 s / 98 % · 67 s | 100 % · 55 s / 90 % · 76 s | 100 % · 57 s / 95 % · 81 s | 100 % · 58 s / 80 % · 81 s | 100 % · 61 s / **38 % · 103 s** |
 
 ## Las primeras 5 horas, después de los cambios del arranque (#475)
 
