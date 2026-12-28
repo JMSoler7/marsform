@@ -126,14 +126,17 @@ function ParamRow({
  *
  * Mientras nada sube ni ha avanzado y no hay ningún hito (`isStill`), las barras van plegadas: tocar
  * la cabecera las despliega, con el detalle del hito, y volver a tocarla las pliega.
+ *
+ * Con `compact` (escritorio, `MarteCompacto`) las barras van siempre a la vista y la cabecera es solo
+ * el candado: el nombre del hito sale al tocarlo, con lo que abre.
  */
 export default function PlanetPanel({
-  planet, player, busy, onShowSources, onPlanetWork, people,
+  planet, player, busy, onShowSources, onPlanetWork, people, compact = false,
 }) {
   const { open: openKey, toggle } = useDetail('planet')
   const [unfolded, setUnfolded] = useState(false)
   if (!planet) return null
-  const still = isStill(planet)
+  const still = !compact && isStill(planet)
   const next = planet.metas.find((goal) => !goal.conseguido)
   // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
   const toggleHead = () => {
@@ -146,7 +149,7 @@ export default function PlanetPanel({
   // Lo que el detalle del hito tiene que contar. Sin nada de esto ni historia, no hay caja.
   const tellsGoal = next
     && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterWorks(next) > 0)
-  const hasAbout = tellsGoal || done || planet.historia.length > 0
+  const hasAbout = (compact && next) || tellsGoal || done || planet.historia.length > 0
   const wallet = walletOf(player)
 
   return (
@@ -161,12 +164,15 @@ export default function PlanetPanel({
             onClick={toggleHead}
           >
             {next && (
-              <b className="hud-planet-next"><Glyph name="lock" size={12} />{next.name}</b>
+              <b className="hud-planet-next">
+                <Glyph name="lock" size={compact ? 14 : 12} />{!compact && next.name}
+              </b>
             )}
             {done && <b className="hud-planet-next is-done">✓</b>}
           </button>
           {openKey === 'head' && hasAbout && (
             <div className="hud-planet-about">
+              {compact && next && <b className="hud-planet-next">{next.name}</b>}
               {tellsGoal && (
                 <p className="hud-planet-goal">
                   {next.sale_de_la_muralla && <span>Las personas podrán salir de la muralla</span>}

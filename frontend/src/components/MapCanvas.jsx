@@ -118,7 +118,7 @@ function originHidden(canvas, camera, origin) {
   const top = Math.max(y, box.top)
   const bottom = Math.min(y + tile, box.bottom)
   if (left >= right || top >= bottom) return true
-  const panels = document.querySelectorAll('.situation, .parcel-pop, .dock:not(.is-collapsed)')
+  const panels = document.querySelectorAll('.situation, .marte, .parcel-pop, .dock:not(.is-collapsed)')
   return [...panels].some((panel) => {
     const r = panel.getBoundingClientRect()
     const coversMiddle = r.left <= midX && r.right >= midX && r.top <= midY && r.bottom >= midY
@@ -132,7 +132,8 @@ export default function MapCanvas({
   origin, armed = null, focus = null, hint = null, onHintRect,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
-  // ▦ y ☰. En estrecho se quitan cuando otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
+  // ▦ y ☰, solo en el móvil (en escritorio van en `BarraAcciones`). En estrecho se quitan cuando
+  // otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
   mandos = true,
   consoleOpen = false,
   onConsole,
@@ -1459,6 +1460,7 @@ export default function MapCanvas({
 
   const handleClick = (e) => {
     // Un arrastre o un pellizco no es un toque.
+    if (drag.current.touch && drag.current.moved) return
     const cell = tileAt(e)
     if (relocating) {
       resolveRelocation(cell)
@@ -1589,7 +1591,7 @@ export default function MapCanvas({
             >
               ▦
             </button>
-            {/* La única entrada a la consola, en la esquina. */}
+            {/* La entrada a la consola en el móvil, en la esquina. */}
             <button
               type="button"
               className="map-btn"

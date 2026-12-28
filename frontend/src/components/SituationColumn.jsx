@@ -1,52 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { formatAmount } from '../game/resources'
+import { useLayoutEffect, useRef } from 'react'
 import BrigadeStrip from './BrigadeStrip'
 import FranjaAhora, { textOf } from './FranjaAhora'
 import Glyph from './Glyph'
 import PlanetPanel from './PlanetPanel'
 import PopulationPanel from './PopulationPanel'
-import ResourceIcon from './ResourceIcon'
-
-/**
- * Las reservas en una fila: el icono y lo que hay. Solo salen las que tienen algo o les entra algo, y
- * sin ninguna no hay fila. Al tocar una, su nombre, su techo y lo que entra. Una llena se marca en ámbar: ya no entra más. Las cifras son las de la última
- * sincronización.
- */
-function Reserves({ reserves }) {
-  const [openKey, setOpenKey] = useState(null)
-  const present = reserves.filter(
-    (reserve) => Number(reserve.cantidad) > 0 || Number(reserve.por_hora) > 0,
-  )
-  if (present.length === 0) return null
-  const open = present.find((reserve) => reserve.key === openKey)
-  const textOf = (reserve) => `${reserve.name}: ${formatAmount(reserve.cantidad)} de `
-    + `${formatAmount(reserve.techo)} ${reserve.unidad}`
-    + (reserve.llena
-      ? ' · almacén lleno: una nave de acopio sube el techo'
-      : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)
-
-  return (
-    <div className="well hud-reserves">
-      <div className="hud-reserve-row">
-        {present.map((reserve) => (
-          <button
-            type="button"
-            key={reserve.key}
-            className={`hud-reserve${reserve.llena ? ' is-full' : ''}`}
-            title={textOf(reserve)}
-            aria-label={textOf(reserve)}
-            aria-expanded={openKey === reserve.key}
-            onClick={() => setOpenKey(openKey === reserve.key ? null : reserve.key)}
-          >
-            <ResourceIcon resource={reserve.key} size={14} />
-            <b className="res-fig">{formatAmount(reserve.cantidad)}</b>
-          </button>
-        ))}
-      </div>
-      {open && <p className="hud-reserve-detail">{textOf(open)}</p>}
-    </div>
-  )
-}
+import Reserves from './Reserves'
 
 /** Cuánto hay que arrastrar el asa, en píxeles, para que cuente como arrastre y no como toque. */
 const DRAG = 12
@@ -88,13 +46,13 @@ function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', chil
 }
 
 /**
- * La columna de situación: cómo va el planeta, con la gente de la colonia en la fila del próximo
+ * La columna de situación del móvil: cómo va el planeta, con la gente de la colonia en la fila del próximo
  * hito, y debajo lo que se acumula mientras no estás.
  *
- * En ancho va dentro de `.hud-left`, debajo de `ResourceBar`, así que baja sola cuando la fila se
- * parte. Lleva delante `now` (lo que está en marcha y qué hacer), está siempre abierta y sin título.
+ * En escritorio no sale: allí están `MarteCompacto`, las reservas junto a los pozos y
+ * `BarraAcciones`.
  *
- * En el móvil se pliega (`open`): plegada es una franja de una línea sobre el mapa, con lo primero
+ * Se pliega (`open`): plegada es una franja de una línea sobre el mapa, con lo primero
  * que se puede hacer y cuántas cosas más hay. Desplegada es un cajón: en estrecho (`narrow`) una
  * **hoja baja** pegada abajo y en horizontal (`apaisado`) el carril de la derecha. Las dos se cierran
  * con su asa, tocando o deslizando. En estrecho publica su alto en `--hoja-h`, que es lo que sube

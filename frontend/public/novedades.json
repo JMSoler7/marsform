@@ -1,6 +1,69 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los muros y las piedras paran a los bichos",
+    "texto": "Los muros y las piedras ya paran a los bichos: tienen que rodearlos, buscar un hueco o roer el muro, así que cada tramo que levantas cuenta.",
+    "pr": 588,
+    "issue": 581
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: las primeras celdas, en menos de 45 segundos y más fáciles",
+    "texto": "Las primeras conquistas duran unos 40 segundos y son más fáciles, también si llevas los autómatas de uno en uno.",
+    "pr": 585,
+    "issue": 580
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: la Oruga tiene habilidad, «Barrera»",
+    "texto": "La Oruga estrena «Barrera»: planta un obstáculo donde apuntas que frena a los bichos durante unos segundos.",
+    "pr": 584,
+    "issue": 568
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: la avería dura según el anillo, de 30 s a 3 min",
+    "texto": "Si pierdes una partida cerca de la muralla, tus autómatas averiados vuelven en 30 segundos; cuanto más lejos la celda, más tardan, hasta 3 minutos.",
+    "pr": 579,
+    "issue": 566
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Retirar la Batería de sitio",
+    "texto": "La Batería de sitio se retira: ya no se puede construir y las que tengas en pie dejan de abaratar celdas y de gastar monedas en munición.",
+    "pr": 578,
+    "issue": 567
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "La muralla: el Zumbador tiene habilidad, «Señuelo»",
+    "texto": "El Zumbador estrena «Señuelo»: durante unos segundos los bichos cercanos le persiguen a él y dejan en paz el muro y a los demás.",
+    "pr": 577,
+    "issue": 565
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Pantalla principal en escritorio: Marte compacto arriba a la derecha y fuera la columna izquierda",
+    "texto": "En el ordenador, Marte y la gente se ven ahora arriba a la derecha, las reservas junto a los recursos y el mapa queda libre por la izquierda.",
+    "pr": 576,
+    "issue": 564
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Pantalla principal en escritorio: barra abajo con Construir, Conquistar, Subir, ▦ y ☰",
+    "texto": "En el ordenador, Construir, Conquistar, Subir, el mapa del sector y el menú están ahora juntos en una barra abajo.",
+    "pr": 575,
+    "issue": 563
+  },
+  {
+    "fecha": "2026-12-28",
+    "titulo": "Fichas: fuera «Nivel 1» donde no se puede subir y los adornos del Núcleo",
+    "texto": "Las fichas son más limpias: los edificios que no se pueden mejorar ya no dicen «Nivel 1», y la del Núcleo muestra solo su nombre y las monedas que da.",
+    "pr": 574,
+    "issue": 559
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la primera celda es imposible al empezar (la dificultad no cuenta cuántos autómatas tienes)",
     "texto": "La primera conquista ya se puede ganar: si entras con pocas máquinas llegan menos bichos, los gigantes son más flojos y tus autómatas levantan el muro más deprisa.",
     "pr": 573,

@@ -55,6 +55,11 @@ export function juegaPaso(J) {
     if (b.habilidad === 'canonazo' && cerca && d < 15) usa(cerca.x, cerca.z)
     if (b.habilidad === 'congelar' && cerca && d < 11) usa(cerca.x, cerca.z)
     if (b.habilidad === 'embestir' && cerca && d < 7 && !caido) usa(cerca.x, cerca.z)
+    // La barrera, por delante del bicho más cercano, en su camino hacia la colonia.
+    if (b.habilidad === 'barrera' && cerca && d < 13) {
+      const q = Math.hypot(cerca.x, cerca.z) || 1
+      usa(cerca.x - (cerca.x / q) * 1.5, cerca.z - (cerca.z / q) * 1.5)
+    }
     if (b.habilidad === 'cerrar' && abiertos.some((o) => Math.hypot(o.mx - b.x, o.mz - b.z) < 4)) {
       usa(b.x, b.z)
     }

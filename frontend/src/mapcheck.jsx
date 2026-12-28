@@ -60,6 +60,9 @@ import { NewsContext, NewsNotice } from './components/News'
 import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
+import MarteCompacto from './components/MarteCompacto'
+import Reserves from './components/Reserves'
+import BarraAcciones from './components/BarraAcciones'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
@@ -926,6 +929,8 @@ function Harness() {
     config: CONFIG,
     parcels: world,
     section,
+    narrow: narrow || apaisado,
+    dockOpen,
     selected: wanted === 0 ? null : selected,
     parcel: world.get(key),
     // El catálogo, que es de donde el paso de construir saca **en qué sección** vive la ficha.
@@ -946,7 +951,7 @@ function Harness() {
 
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (!lesson && !popup && !dockOpen)
+    : narrow && !lesson && !popup && !dockOpen
 
   const showSources = (key) => {
     point(key)
@@ -984,7 +989,7 @@ function Harness() {
         }}
         armed={armed}
         sheet={sheet && dockOpen}
-        mandos={apaisado || showColumn}
+        mandos={apaisado || (narrow && showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         onDropBuild={() => {}}
@@ -1043,7 +1048,9 @@ function Harness() {
               player={shown}
               spotlight={spot}
               onSpotlight={setSpot}
-            />
+            >
+              {!narrow && !apaisado && <Reserves reserves={shown.reservas ?? []} bar />}
+            </ResourceBar>
           </NewsContext.Provider>
           {showColumn && (
             <SituationColumn
@@ -1057,6 +1064,9 @@ function Harness() {
             />
           )}
         </div>
+        {!narrow && !apaisado && (
+          <MarteCompacto player={shown} onShowSources={showSources} />
+        )}
 
         {debugShown && (
           <div className="hud-debug-tray">
@@ -1082,12 +1092,6 @@ function Harness() {
             busy={false}
             briefing={free ? BRIEFING : null}
             onConquer={() => {}}
-            // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
-            // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
-            onAssign={(cell, soldier, options) => {
-              window.__assign = { cell, soldier, options }
-            }}
-            onCrew={(cell) => { window.__assign = { crew: cell } }}
             // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia y con
             // ella la plaza, para poder ver en una captura que el botón dice la verdad.
             onAttach={(garage, host) => {
@@ -1137,7 +1141,22 @@ function Harness() {
           onTutorial={() => {}}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
+          barra={!narrow && !apaisado}
         />
+        {!narrow && !apaisado && (
+          <BarraAcciones
+            player={shown}
+            onGo={goNow}
+            building={dockOpen && isBuildSection(section)}
+            consoleOpen={dockOpen}
+            onBuild={() => {
+              if (!dockOpen || !isBuildSection(section)) setSection(SECTIONS.BUILD)
+              setDockOpen(!(dockOpen && isBuildSection(section)))
+            }}
+            onWorld={() => setSectorOpen(true)}
+            onConsole={() => setDockOpen((open) => !open)}
+          />
+        )}
       </div>
       <Pista />
       <Coach

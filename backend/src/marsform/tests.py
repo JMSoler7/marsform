@@ -2053,6 +2053,18 @@ class SupportTests(ColonyTests):
 
     # ── los cinco de conquista ───────────────────────────────────────────
 
+    def test_la_bateria_no_se_ofrece_ni_se_puede_construir(self):
+        """Retirada (#530)."""
+        self.assertNotIn(support.BATTERY, {b['key'] for b in self.get('blueprints/')})
+        self.player.money = Decimal('20000')
+        self.player.save()
+        cell = self.grant_parcel()
+        with self.grant_power():
+            answer = self.post('parcels/build/', x=cell.x, y=cell.y, blueprint=support.BATTERY)
+        self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
+        cell.refresh_from_db()
+        self.assertIsNone(cell.blueprint_id)
+
     # ── la cochera ───────────────────────────────────────────────────────
 
     def test_a_garage_gives_the_workshop_it_touches_one_more_slot(self):

@@ -1,4 +1,4 @@
-"""La economía de la colonia: caudal, margen, estipendio, munición, cargas y monedas.
+"""La economía de la colonia: caudal, margen, estipendio, cargas y monedas.
 
 **Dos clases de recurso, y solo una se guarda** (ver `models.Resource`). El dinero son existencias:
 lo que producen los bancos y la subvención del Núcleo pasa solo a la cartera, sin tope. Los demás son
@@ -231,5 +231,4 @@ def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado
         if parcel.stored:
             parcel.stored = ZERO
             touched.append(parcel)
-
     return touched

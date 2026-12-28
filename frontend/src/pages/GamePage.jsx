@@ -17,6 +17,9 @@ import { newMachines, newPeople } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
+import MarteCompacto from '../components/MarteCompacto'
+import Reserves from '../components/Reserves'
+import BarraAcciones from '../components/BarraAcciones'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
@@ -80,7 +83,7 @@ export default function GamePage() {
   const apaisado = useApaisado()
   // En los dos móviles, la ficha de la celda y la consola ocupan el mismo sitio: se ve una.
   const oneSlot = narrow || apaisado
-  // La consola empieza plegada: se abre con el ☰, con «Construir» o al pulsar un solar propio.
+  // La consola empieza plegada: se abre con «Construir», con el ☰ o al pulsar un solar propio.
   const [dockOpen, setDockOpen] = useState(false)
   // En el móvil la situación se pliega a una línea; se recuerda como la deja el jugador.
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora()
@@ -429,7 +432,7 @@ export default function GamePage() {
    * misma pila y salen antes, sin declarar prioridades (ver `useEscape`).
    *
    * El orden de aquí es «primero los modos, luego lo que se ve», y cada escalón es una pulsación:
-   * un modo activo —apuntando una batería, con una ficha en la mano— es lo
+   * un modo activo —con una ficha en la mano— es lo
    * último que el jugador ha pedido, así que es lo primero que Escape deshace. Cuando no queda
    * ninguno, la tecla hace las dos cosas de golpe: suelta la celda y cierra la consola. Es un solo
    * gesto —«déjame ver el mapa»— y partirlo en dos pulsaciones sería contarlo como dos.
@@ -536,12 +539,6 @@ export default function GamePage() {
     if (narrow) setSituationOpen(false)
     setSelected(null)
   }, [oneSlot, step?.key, step?.target, selectedKey])
-  // En ancho, **un paso que señala la consola la abre**: plegada, la ficha que hay que arrastrar
-  // queda fuera de la pantalla.
-  useEffect(() => {
-    if (oneSlot || !step) return
-    if (step.key.startsWith('build:')) setDockOpen(true)
-  }, [oneSlot, step?.key, dockOpen])
   /*
    * Dónde cae en la pantalla la celda que el tutorial señala.
    *
@@ -896,6 +893,17 @@ export default function GamePage() {
     }
   }
 
+  /** «Construir» de la barra: abre la consola en su catálogo y, estando ya en él, la cierra. */
+  const toggleBuild = () => {
+    if (dockOpen && isBuildSection(section)) {
+      setDockOpen(false)
+      return
+    }
+    point()
+    setSection(SECTIONS.BUILD)
+    setDockOpen(true)
+  }
+
   /** Al catálogo, a la ficha del edificio que piden Marte, la colonia o un precio en reservas. */
   const handleShowSources = (key) => {
     point(key)
@@ -927,13 +935,16 @@ export default function GamePage() {
   const sheet = narrow && isBuildSection(section)
 
   /*
-   * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
-   * sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
+   * La columna de situación es solo del móvil. En estrecho es una hoja baja, que se quita cuando otra
+   * cosa necesita ese sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
    */
-  // En horizontal la columna es el carril de la derecha (o su franja), y la ficha y la consola la
-  // sustituyen.
+  // En horizontal es el carril de la derecha (o su franja), y la ficha y la consola la sustituyen. En
+  // escritorio no hay columna: `MarteCompacto`, las reservas junto a los pozos y `BarraAcciones`.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (!step && !reviewStep(review) && !popup && !dockOpen)
+    : narrow && !step && !reviewStep(review) && !popup && !dockOpen
+
+  const planetWork = (parametro) => runAction(
+    () => api.post('/marsform/planeta/obra/', { parametro }))
 
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
@@ -968,7 +979,7 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
-        mandos={apaisado || showColumn}
+        mandos={oneSlot && (apaisado || showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
         // La celda que el tutorial está señalando, para que el mapa la marque. Va al mapa y no a
@@ -1076,14 +1087,16 @@ export default function GamePage() {
 
       <div className="hud-layer">
         {/* La fila de recursos, **con los pozos encendibles** (pulsar uno señala en el mapa quién lo
-            produce, ver `MapCanvas` y `overlay.spotlightRing`), y debajo la columna de situación. Van
-            antes que la ventana y la consola para quedar por debajo de ellas. */}
+            produce, ver `MapCanvas` y `overlay.spotlightRing`), y debajo, en el móvil, la columna de
+            situación. Van antes que la ventana y la consola para quedar por debajo de ellas. */}
         <div className="hud-left">
           <ResourceBar
             player={player}
             spotlight={spotlight}
             onSpotlight={setSpotlight}
-          />
+          >
+            {!oneSlot && <Reserves reserves={player?.reservas ?? []} bar />}
+          </ResourceBar>
           {showColumn && (
             <SituationColumn
               player={player}
@@ -1093,13 +1106,20 @@ export default function GamePage() {
               onToggle={chooseSituation}
               onShowSources={handleShowSources}
               busy={busy}
-              onPlanetWork={(parametro) => runAction(
-                () => api.post('/marsform/planeta/obra/', { parametro }))}
+              onPlanetWork={planetWork}
               onGo={handleGoNow}
               onShowCell={handleShowSoldier}
             />
           )}
         </div>
+        {!oneSlot && (
+          <MarteCompacto
+            player={player}
+            busy={busy}
+            onShowSources={handleShowSources}
+            onPlanetWork={planetWork}
+          />
+        )}
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
             la capa del HUD, con la consola, porque las dos comparten la columna de la derecha y una
             se aparta de la otra con `--dock-w`. Ver `ParcelPopup`. */}
@@ -1154,7 +1174,19 @@ export default function GamePage() {
           onTutorial={replayTutorial}
           collapsed={!dockOpen}
           onToggle={() => setDockOpen((open) => !open)}
+          barra={!oneSlot}
         />
+        {!oneSlot && (
+          <BarraAcciones
+            player={player}
+            onGo={handleGoNow}
+            building={dockOpen && isBuildSection(section)}
+            consoleOpen={dockOpen}
+            onBuild={toggleBuild}
+            onWorld={() => setWorld(true)}
+            onConsole={() => setDockOpen((open) => !open)}
+          />
+        )}
       </div>
     </div>
   )

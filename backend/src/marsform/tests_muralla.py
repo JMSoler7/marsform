@@ -69,7 +69,7 @@ class MotorTests(SimpleTestCase):
 
     def test_crece_con_el_anillo_y_tiene_tope(self):
         cerca, lejos = self.dificultad(1), self.dificultad(20)
-        self.assertEqual((cerca['ritmo'], cerca['tope'], cerca['gigantes']), (0.62, 20, 0))
+        self.assertEqual((cerca['ritmo'], cerca['tope'], cerca['gigantes']), (0.43, 14, 0))
         self.assertEqual((lejos['ritmo'], lejos['tope'], lejos['gigantes']), (1.45, 44, 2))
         self.assertEqual(self.dificultad(3)['gigantes'], 1)
 
@@ -90,6 +90,12 @@ class MotorTests(SimpleTestCase):
         for clave in ('vida', 'dano', 'disparo', 'velocidad', 'construir'):
             self.assertGreater(cinco[clave], uno[clave], clave)
         self.assertLess(cinco['recarga'], uno['recarga'])
+
+    def test_la_averia_crece_con_el_anillo_y_tiene_tope(self):
+        segundos = [muralla.segundos_de_averia(anillo, reglas=MURALLA) for anillo in range(1, 21)]
+        self.assertEqual(segundos[0], 30)
+        self.assertEqual(segundos, sorted(segundos))
+        self.assertEqual(max(segundos), 180)
 
     def revisar(self, **cambios):
         datos = dict(
@@ -179,6 +185,32 @@ class ApiTests(TestCase):
         self.assertEqual(estado['soldiers'][0]['out'], plazas)
         self.assertEqual(estado['conquistas'], [{'partida': partida['partida'], 'x': 1, 'y': 1}])
 
+    def test_el_zumbador_entra_con_el_senuelo(self):
+        taller = Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=4, y=4,
+            blueprint=BuildingBlueprint.objects.get(key='zumbador'), level=1)
+        Soldier.objects.get_or_create(parcel=taller)
+
+        entran = self.empezada()['automatas']
+
+        zumbador = next(one for one in entran if one['chasis'] == 'zumbador')
+        self.assertEqual(zumbador['habilidad']['key'], 'senuelo')
+        self.assertGreater(zumbador['habilidad']['duracion'], 0)
+        self.assertGreater(zumbador['habilidad']['radio'], 0)
+        self.assertGreater(zumbador['recarga'], zumbador['habilidad']['duracion'])
+
+    def test_la_oruga_entra_con_la_barrera(self):
+        taller = Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=4, y=4,
+            blueprint=BuildingBlueprint.objects.get(key='mortero'), level=1)
+        Soldier.objects.get_or_create(parcel=taller)
+
+        entran = self.empezada()['automatas']
+
+        oruga = next(one for one in entran if one['chasis'] == 'mortero')
+        self.assertEqual(oruga['habilidad']['key'], 'barrera')
+        self.assertGreater(oruga['recarga'], oruga['habilidad']['duracion'])
+
     def test_el_informe_de_la_celda_dice_lo_que_hay(self):
         def informe():
             return self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
@@ -249,14 +281,19 @@ class ApiTests(TestCase):
         self.assertEqual((soldado['out'], soldado['averiados']), (1, 1))
         hasta = Averia.objects.get().hasta
         self.assertEqual(soldado['vuelve']['hasta'], hasta.isoformat())
-        self.assertTrue(0 < soldado['vuelve']['segundos'] <= MURALLA['averia_segundos'])
+        # La celda es del anillo 1.
+        averia = response.json()['averia_segundos']
+        self.assertEqual(averia, 30)
+        self.assertEqual(
+            hasta - ConquistaJugada.objects.get().terminada_en, timedelta(seconds=averia))
+        self.assertTrue(0 < soldado['vuelve']['segundos'] <= averia)
 
         segunda = self.empezada()
         self.assertEqual(segunda['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
         self.assertEqual(len(segunda['automatas']), len(partida['automatas']) - 1)
         self.terminar(segunda, False, duracion=0)
 
-        self.adelantar(MURALLA['averia_segundos'])
+        self.adelantar(averia)
         self.assertIsNone(self.jugador()['soldiers'][0]['vuelve'])
         tercera = self.empezada()
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))
@@ -417,42 +454,131 @@ class MigracionTests(TransactionTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['soldiers'][0]['out'], 0)
 
+def jugar(casos):
+    """Las medidas de `muralla-juega.mjs`, la simulación de verdad, para estos casos."""
+    jugadas = subprocess.run(
+        ['node', str(FRONTEND / 'scripts' / 'muralla-juega.mjs')], input=json.dumps(casos),
+        capture_output=True, text=True, check=True, timeout=300)
+    return json.loads(jugadas.stdout)
+
+
+def caso(brigada, anillo, *, nivel=1, nido=False, guardia=False, torpe=False, partidas):
+    alturas = muralla.alturas_de([], reglas=MURALLA)
+    entran = automatas(*brigada, nivel=nivel)
+    return {
+        'dificultad': muralla.dificultad(
+            anillo, nido=nido, guardia=guardia, alturas=alturas, cuadrilla=entran,
+            reglas=MURALLA),
+        'alturas': alturas, 'automatas': entran, 'partidas': partidas, 'torpe': torpe}
+
+
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class PrimerasCeldasTests(SimpleTestCase):
-    """La colonia de inicio gana las primeras celdas (#569): la IA de `muralla-ia.mjs` juega la
-    simulación de verdad con la dificultad del motor.
+    """La colonia de inicio gana las primeras celdas, y pronto (#569, #580): la IA de
+    `muralla-ia.mjs` y el torpe de `muralla-torpe.mjs` juegan con la dificultad del motor.
     """
 
-    PARTIDAS = 40
+    PARTIDAS = 100
+    CELDAS = ((1, False, False), (2, False, False), (2, True, False), (2, False, True))
 
     def test_las_primeras_celdas_se_ganan(self):
-        alturas = muralla.alturas_de([], reglas=MURALLA)
-        celdas = (
-            (1, False, False, 0.95), (2, False, False, 0.85), (2, True, False, 0.85),
-            (2, False, True, 0.85))
-        casos, pedido = [], []
-        for brigada in (('raso',), ('raso', 'raso')):
-            entran = automatas(*brigada)
-            for anillo, nido, guardia, minimo in celdas:
-                casos.append({
-                    'dificultad': muralla.dificultad(
-                        anillo, nido=nido, guardia=guardia, alturas=alturas, cuadrilla=entran,
-                        reglas=MURALLA),
-                    'alturas': alturas, 'automatas': entran, 'partidas': self.PARTIDAS})
-                pedido.append((len(brigada), anillo, nido, guardia, minimo))
+        pedido = [
+            (brigada, anillo, nido, guardia, torpe)
+            for brigada in (('raso',), ('raso', 'raso'))
+            for anillo, nido, guardia in self.CELDAS
+            for torpe in (False, True)]
 
-        jugadas = subprocess.run(
-            ['node', str(FRONTEND / 'scripts' / 'muralla-juega.mjs')], input=json.dumps(casos),
-            capture_output=True, text=True, check=True, timeout=300)
+        medidas = jugar([
+            caso(brigada, anillo, nido=nido, guardia=guardia, torpe=torpe,
+                 partidas=self.PARTIDAS)
+            for brigada, anillo, nido, guardia, torpe in pedido])
 
-        for (tripodes, anillo, nido, guardia, minimo), medida in zip(
-                pedido, json.loads(jugadas.stdout), strict=True):
-            with self.subTest(tripodes=tripodes, anillo=anillo, nido=nido, guardia=guardia):
+        for (brigada, anillo, nido, guardia, torpe), medida in zip(pedido, medidas, strict=True):
+            with self.subTest(
+                    tripodes=len(brigada), anillo=anillo, nido=nido, guardia=guardia,
+                    torpe=torpe):
+                minimo = 0.9 if torpe else 0.95
                 self.assertGreaterEqual(medida['victorias'], minimo * self.PARTIDAS, medida)
-                if anillo == 1:
-                    self.assertTrue(60 <= medida['media'] <= 90, medida)
-                    self.assertLessEqual(medida['peor'], 90, medida)
+                if not torpe:
+                    self.assertTrue(35 <= medida['media'] <= 45, medida)
+
+    def test_la_duracion_crece_poco_a_poco(self):
+        medidas = jugar([caso(('raso',), anillo, partidas=20) for anillo in range(1, 11)])
+
+        medias = [medida['media'] for medida in medidas]
+        for antes, despues in zip(medias, medias[1:]):
+            self.assertTrue(0 <= despues - antes <= 15, medias)
+        self.assertTrue(60 <= medias[-1] <= 120, medias)
+
+    def test_el_servidor_admite_lo_que_tarda_una_brigada_completa(self):
+        brigadas = (
+            ('raso',) * 3 + ('cryo', 'rodillo', 'remachadora'),
+            ('raso',) * 6 + ('cryo', 'rodillo', 'remachadora') * 2 + ('mortero', 'zumbador'),
+            ('raso',) * 4 + ('remachadora',) * 4)
+        casos = [
+            caso(brigada, anillo, nivel=nivel, partidas=10)
+            for brigada in brigadas for nivel in (1, 6, 15) for anillo in (1, 5)]
+
+        for pedido, medida in zip(casos, jugar(casos), strict=True):
+            minima = pedido['dificultad']['duracion_minima']
+            with self.subTest(automatas=len(pedido['automatas']), minima=minima):
+                self.assertGreater(medida['victorias'], 0, medida)
+                # Con holgura: una persona puede hacerlo mejor que la IA.
+                self.assertGreaterEqual(medida['mejor'], 1.5 * minima, medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class ChoquesTests(SimpleTestCase):
+    """Los muros y las piedras paran a los bichos (#581), en la simulación de verdad
+    (`muralla-choques.mjs`).
+    """
+
+    def test_nadie_atraviesa_ni_se_atasca(self):
+        casos = [
+            caso(brigada, anillo, partidas=0)
+            for brigada, anillo in (
+                (('raso', 'raso'), 1), (('raso', 'cryo', 'rodillo'), 4), (('raso',) * 4, 8))]
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-choques.mjs')],
+            input=json.dumps({'casos': casos, 'semillas': 4}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        self.assertGreater(medida['bichos'], 500, medida)
+        self.assertEqual(medida['cruces'], 0, medida)
+        self.assertEqual(medida['enPiedra'], 0, medida)
+        self.assertEqual(medida['atascados'], 0, medida)
+        # Con un solo hueco, entran por él.
+        self.assertEqual(medida['entrado'], medida['sueltos'], medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class BarreraTests(SimpleTestCase):
+    """La barrera de la Oruga en la simulación de verdad (`muralla-barrera.mjs`)."""
+
+    def test_frena_a_quien_la_cruza_y_se_quita_sola(self):
+        oruga = automatas('mortero')
+        caso = {
+            'dificultad': muralla.dificultad(
+                1, nido=False, guardia=False, alturas=MURALLA['alturas_iniciales'],
+                cuadrilla=oruga, reglas=MURALLA),
+            'alturas': MURALLA['alturas_iniciales'], 'automatas': oruga}
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-barrera.mjs')], input=json.dumps(caso),
+            capture_output=True, text=True, check=True, timeout=120)
+        medida = json.loads(salida.stdout)
+
+        habilidad = oruga[0]['habilidad']
+        self.assertAlmostEqual(medida['dentro'] / medida['fuera'], habilidad['freno'], places=2)
+        self.assertEqual(medida['plantadas'], 1)
+        self.assertAlmostEqual(medida['duro'], habilidad['duracion'], delta=0.1)
+        self.assertAlmostEqual(medida['despues'], medida['fuera'])
+        self.assertEqual(medida['tramos'], 7)
 
 
 class FichaDelTallerTests(TestCase):

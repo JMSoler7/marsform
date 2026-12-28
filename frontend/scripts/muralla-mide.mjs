@@ -1,11 +1,12 @@
 /**
- * Cuántas partidas gana la IA sin pintar nada, y cuánto tarda, en las celdas de las primeras horas:
- * anillos 1 a 6, celda normal, guardada y con nido, con los parques del arranque. Imprime la tabla en
- * Markdown que está en `docs/ritmo.md`.
+ * Cuántas partidas se ganan sin pintar nada, y cuánto se tarda, en las celdas de las primeras horas:
+ * anillos 1 a 8, celda normal, guardada y con nido, con los parques del arranque. Juegan dos: la IA
+ * de `muralla-ia.mjs` y el torpe de `muralla-torpe.mjs`. Imprime las tablas en Markdown que están en
+ * `docs/ritmo.md`.
  *
- * La IA de `muralla-ia.mjs` no es una persona: no esquiva el golpe del gigante ni deja la
- * obra para defender. Las cifras sirven para comparar celdas entre sí, no para saber cuánto gana un
- * jugador.
+ * Ni la IA ni el torpe son una persona: no esquivan el golpe del gigante ni dejan la obra para
+ * defender. La IA mueve todos los autómatas a la vez y no duda; el torpe lleva uno cada vez. Las
+ * cifras sirven para comparar celdas entre sí, no para saber cuánto gana un jugador.
  *
  * La dificultad y las estadísticas las calcula `motor/muralla`, así que necesita el Python del
  * backend. Con `--sin-compensar` mide como si toda brigada fuera la de referencia.
@@ -23,12 +24,14 @@ const PARQUES = {
 }
 const NIVELES = [1, 3, 6]
 const CELDAS = { normal: {}, guardada: { guardia: true }, 'con nido': { nido: true } }
-const ANILLOS = [1, 2, 3, 4, 5, 6]
+const ANILLOS = [1, 2, 3, 4, 5, 6, 7, 8]
+const JUGADORES = [false, true]
 const PARTIDAS = 40
 
 const casillas = Object.values(PARQUES).flatMap((parque) => NIVELES.flatMap(
   (nivel) => Object.values(CELDAS).flatMap(
-    (celda) => ANILLOS.map((anillo) => ({ parque, nivel, celda, anillo })))))
+    (celda) => ANILLOS.flatMap((anillo) => JUGADORES.map(
+      (torpe) => ({ parque, nivel, celda, anillo, torpe }))))))
 
 const MOTOR = `
 import json, sys
@@ -53,7 +56,7 @@ for casilla in json.load(sys.stdin):
         casilla['anillo'], **celda, alturas=alturas,
         cuadrilla=None if '--sin-compensar' in sys.argv else automatas, reglas=reglas)
     casos.append({'dificultad': dificultad, 'alturas': alturas, 'automatas': automatas,
-                  'partidas': ${PARTIDAS}})
+                  'partidas': ${PARTIDAS}, 'torpe': casilla['torpe']})
 json.dump(casos, sys.stdout)
 `
 
@@ -64,21 +67,40 @@ const medidas = JSON.parse(execFileSync(
   'node', [fileURLToPath(new URL('muralla-juega.mjs', import.meta.url))],
   { input: casos, maxBuffer: 1e8 }))
 
-console.log(`Victorias y duración media de las ganadas, ${PARTIDAS} partidas por casilla. `
-  + 'En negrita: menos del 50 % o más de 3 minutos.\n')
-console.log(`| parque | nivel | celda | ${ANILLOS.map((a) => `anillo ${a}`).join(' | ')} |`)
-console.log(`| --- | --- | --- | ${ANILLOS.map(() => '---').join(' | ')} |`)
+function texto({ victorias, media }) {
+  const porciento = Math.round((100 * victorias) / PARTIDAS)
+  const cifra = `${porciento} %${media === null ? '' : ` · ${media} s`}`
+  return porciento < 50 || media > 180 ? `**${cifra}**` : cifra
+}
+
+const filas = []
 let i = 0
-for (const nombre of Object.keys(PARQUES)) {
+for (const parque of Object.keys(PARQUES)) {
   for (const nivel of NIVELES) {
-    for (const tipo of Object.keys(CELDAS)) {
-      const fila = ANILLOS.map(() => {
-        const { victorias, media } = medidas[i++]
-        const porciento = Math.round((100 * victorias) / PARTIDAS)
-        const texto = `${porciento} %${media === null ? '' : ` · ${media} s`}`
-        return porciento < 50 || media > 180 ? `**${texto}**` : texto
-      })
-      console.log(`| ${nombre} | ${nivel} | ${tipo} | ${fila.join(' | ')} |`)
+    for (const celda of Object.keys(CELDAS)) {
+      const anillos = ANILLOS.map(() => ({ ia: texto(medidas[i++]), torpe: texto(medidas[i++]) }))
+      filas.push({ parque, nivel, celda, anillos })
     }
   }
+}
+
+console.log(`Victorias y duración media de las ganadas, ${PARTIDAS} partidas por casilla. `
+  + 'En negrita: menos del 50 % o más de 3 minutos.\n')
+console.log('Colonia de inicio (Trípodes a nivel 1):\n')
+console.log('| anillo | celda | parque | IA | torpe |')
+console.log('| --- | --- | --- | --- | --- |')
+ANILLOS.forEach((anillo, a) => {
+  for (const { parque, nivel, celda, anillos } of filas) {
+    if (nivel !== 1 || !['1 Trípode', '2 Trípodes'].includes(parque)) continue
+    // En el anillo 1 no hay nido ni guardia.
+    if (anillo === 1 && celda !== 'normal') continue
+    console.log(`| ${anillo} | ${celda} | ${parque} | ${anillos[a].ia} | ${anillos[a].torpe} |`)
+  }
+})
+console.log('\nTodos los parques (en cada casilla, IA / torpe):\n')
+console.log(`| parque | nivel | celda | ${ANILLOS.map((a) => `anillo ${a}`).join(' | ')} |`)
+console.log(`| --- | --- | --- | ${ANILLOS.map(() => '---').join(' | ')} |`)
+for (const { parque, nivel, celda, anillos } of filas) {
+  const casillas = anillos.map(({ ia, torpe }) => `${ia} / ${torpe}`)
+  console.log(`| ${parque} | ${nivel} | ${celda} | ${casillas.join(' | ')} |`)
 }

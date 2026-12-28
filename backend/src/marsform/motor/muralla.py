@@ -45,7 +45,20 @@ def _crece(curva, anillo):
     return min(curva['max'], curva['base'] + curva['por_anillo'] * (anillo - 1))
 
 
-def _compensa(cuadrilla, *, reglas):
+def segundos_de_averia(anillo, *, reglas):
+    """Cuánto dura la avería de un autómata caído en una celda de este anillo."""
+    return _crece(reglas['averia'], anillo)
+
+
+def construir_de_referencia(anillo, *, reglas):
+    """Lo que levanta entre todos la brigada de referencia en una celda de este anillo: cuanto más,
+    antes se cierra. La lista del catálogo va por anillos y el último vale para los siguientes.
+    """
+    curva = reglas['brigada']['construir']
+    return curva[min(anillo, len(curva)) - 1]
+
+
+def _compensa(cuadrilla, anillo, *, reglas):
     """Cuánto se ayuda a una brigada más floja que la de referencia: por cuánto se multiplica su
     obra y qué parte de la fuerza de referencia tiene (de 0 a 1), que es lo que se rebaja a los
     bichos. A la que llega o la supera no se le toca: subir talleres y poner cocheras se nota
@@ -54,7 +67,8 @@ def _compensa(cuadrilla, *, reglas):
     if not cuadrilla:
         return 1, 1
     referencia = reglas['brigada']
-    obra = max(1, referencia['construir'] / sum(one['construir'] for one in cuadrilla))
+    obra = max(1, construir_de_referencia(anillo, reglas=reglas)
+               / sum(one['construir'] for one in cuadrilla))
     fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / referencia['fuerza'])
     return obra, fuerza
 
@@ -86,7 +100,13 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
         valores['tope'] += extra['tope']
         gigantes += extra['gigantes']
 
-    obra, fuerza = _compensa(cuadrilla, reglas=reglas)
+    # Los primeros anillos se ganan también llevando los autómatas de uno en uno (#580).
+    primeras = curvas['primeras']
+    if anillo <= primeras['hasta_anillo']:
+        for clave in ('ritmo', 'tope', 'vida_bichos'):
+            valores[clave] *= primeras[clave]
+
+    obra, fuerza = _compensa(cuadrilla, anillo, reglas=reglas)
     valores['ritmo'] *= fuerza
     valores['tope'] = max(reglas['brigada']['tope_minimo'], valores['tope'] * fuerza)
     valores['vida_bichos'] *= fuerza ** reglas['brigada']['exponente_vida']

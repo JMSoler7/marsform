@@ -157,13 +157,25 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     """Las cifras de la conquista jugada. Ver `motor.muralla`."""
     datos = leer_json(ruta)
     secciones = {
-        'alturas_iniciales', 'dificultad', 'duracion', 'averia_segundos', 'por_nivel',
+        'alturas_iniciales', 'dificultad', 'duracion', 'averia', 'por_nivel',
         'recarga_minima', 'brigada', 'automatas'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     alturas = datos['alturas_iniciales']
     if not alturas or not all(0 <= altura < 1 for altura in alturas):
         raise CatalogoError(f'{ruta.name}: «alturas_iniciales» van de 0 a menos de 1')
+    averia = datos['averia']
+    if (not isinstance(averia, dict) or set(averia) != {'base', 'por_anillo', 'max'}
+            or not all(type(valor) is int for valor in averia.values())
+            or not (0 < averia['base'] <= averia['max'] and averia['por_anillo'] >= 0)):
+        raise CatalogoError(
+            f'{ruta.name}: «averia» lleva «base», «por_anillo» y «max», enteros en segundos, '
+            'con 0 < base <= max y por_anillo desde 0')
+    construir = datos['brigada'].get('construir')
+    if (not isinstance(construir, list) or not construir or not all(v > 0 for v in construir)
+            or construir != sorted(construir, reverse=True)):
+        raise CatalogoError(
+            f'{ruta.name}: «brigada.construir» es una lista por anillos, de más a menos')
     comprobar_entradas(
         datos['automatas'],
         {'key', 'fuerza', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad'},

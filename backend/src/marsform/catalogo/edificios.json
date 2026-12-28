@@ -532,7 +532,7 @@
     "key": "bateria",
     "name": "Batería de sitio",
     "icon": "🏗️",
-    "description": "Retirada",
+    "description": "Sin función",
     "kind": "support",
     "familia": "obra",
     "produces": null,

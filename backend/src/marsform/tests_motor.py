@@ -45,9 +45,6 @@ class Parcela:
     blueprint: Plano
     level: int = 1
     stored: Decimal = Decimal('0')
-    target_x: int = None
-    target_y: int = None
-    aimed_at: datetime = None
 
     @property
     def blueprint_id(self):
@@ -83,6 +80,8 @@ PLACA = Plano('solar', produces='energy', rate=Decimal('2'))
 TALLER = Plano('taller', upkeep={'energy': Decimal('1')})
 DEPURADORA = Plano(support.PURIFIER, upkeep={'energy': Decimal('0.5')})
 BANCO = Plano('banco', produces='money', rate=Decimal('0.2'))
+
+
 def avanzar(colonia, parcelas, ahora=UNA_HORA, stipend_rate=Decimal('0')):
     return economia.advance(colonia, parcelas, ahora, stipend_rate=stipend_rate)
 

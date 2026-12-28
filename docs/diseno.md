@@ -640,8 +640,8 @@ unos 93 s de juego).
 - **Si pierdes, se queda a medias:** la celda guarda los tramos que levantaste, y la siguiente
   partida empieza desde ahí. Los autómatas que cayeron vuelven **averiados unos minutos** y no
   se pueden usar. Perder cuesta, pero no se pierde todo.
-- **Duración:** 1–2 minutos las normales; las duras, algo más. Nada de esperas entre partidas
-  salvo las averías.
+- **Duración:** 1–2 minutos las normales; las duras, algo más. Las primeras celdas, menos de un
+  minuto (el dueño, 28/12/2026, #580). Nada de esperas entre partidas salvo las averías.
 - **Móvil en horizontal primero** (§9, issues del móvil): se juega con un dedo. Escritorio con
   ratón y teclado como en el prototipo.
 - **Calidad gráfica adaptable**: el prototipo ya baja resolución, bloom y sombras si va lento;

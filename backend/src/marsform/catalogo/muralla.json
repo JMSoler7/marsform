@@ -7,11 +7,12 @@
     "velocidad_bichos": {"base": 1, "por_anillo": 0.02, "max": 1.25},
     "gigantes": {"desde_anillo": 3, "cada_anillos": 5, "max": 2},
     "nido": {"ritmo": 1.2, "tope": 6, "vida_bichos": 1.15, "gigantes": 1},
-    "guardia": {"ritmo": 1.1, "tope": 4, "vida_bichos": 1.1, "gigantes": 1}
+    "guardia": {"ritmo": 1.1, "tope": 4, "vida_bichos": 1.1, "gigantes": 1},
+    "primeras": {"hasta_anillo": 2, "ritmo": 0.7, "tope": 0.7, "vida_bichos": 0.55}
   },
-  "brigada": {"fuerza": 4, "construir": 0.125, "exponente_vida": 0.3, "tope_minimo": 6},
-  "duracion": {"minima_base": 20, "minima_por_anillo": 2, "maxima": 600, "margen": 5},
-  "averia_segundos": 180,
+  "brigada": {"fuerza": 4, "construir": [0.22, 0.22, 0.195, 0.175, 0.16, 0.148, 0.14, 0.14, 0.132, 0.125], "exponente_vida": 0.3, "tope_minimo": 6},
+  "duracion": {"minima_base": 6, "minima_por_anillo": 0, "maxima": 600, "margen": 5},
+  "averia": {"base": 30, "por_anillo": 30, "max": 180},
   "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},
   "recarga_minima": 0.5,
   "automatas": [
@@ -23,9 +24,9 @@
      "habilidad": {"key": "embestir", "nombre": "Embestir"}},
     {"key": "remachadora", "fuerza": 0.5, "vida": 100, "dano": 12, "disparo": 0, "recarga": 8, "velocidad": 8, "construir": 0.085,
      "habilidad": {"key": "cerrar", "nombre": "Cerrar de golpe"}},
-    {"key": "mortero", "fuerza": 0.3, "vida": 100, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 7, "construir": 0.03,
-     "habilidad": null},
-    {"key": "zumbador", "fuerza": 0.2, "vida": 70, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 11, "construir": 0.02,
-     "habilidad": null}
+    {"key": "mortero", "fuerza": 0.3, "vida": 100, "dano": 0, "disparo": 0, "recarga": 9, "velocidad": 7, "construir": 0.03,
+     "habilidad": {"key": "barrera", "nombre": "Barrera", "duracion": 5, "largo": 8, "ancho": 2.4, "freno": 0.3}},
+    {"key": "zumbador", "fuerza": 0.2, "vida": 70, "dano": 0, "disparo": 0, "recarga": 8, "velocidad": 11, "construir": 0.02,
+     "habilidad": {"key": "senuelo", "nombre": "Señuelo", "duracion": 4, "radio": 6}}
   ]
 }

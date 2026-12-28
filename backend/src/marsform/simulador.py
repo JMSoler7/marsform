@@ -854,7 +854,8 @@ class Partida:
             self._tomar(*juego.celda)
             return
         self.avances[juego.celda] = juego.avance
-        hasta = self.now + timedelta(seconds=catalogo.MURALLA['averia_segundos'])
+        hasta = self.now + timedelta(seconds=muralla.segundos_de_averia(
+            terrain.cell_ring(*juego.celda), reglas=catalogo.MURALLA))
         for maquina in juego.caidos:
             maquina.busy_count += 1
             self.averias.append((maquina, hasta))

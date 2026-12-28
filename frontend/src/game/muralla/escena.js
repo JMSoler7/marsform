@@ -10,9 +10,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
 import {
-  brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { piedras } from './piedras'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
@@ -124,14 +125,10 @@ export function crearEscena(lienzo, J, { semilla }) {
   // ---------- rocas y mesas ----------
   {
     const g = []
-    for (let i = 0; i < 95; i++) {
-      const x = sr(-10, 50)
-      const z = sr(-34, 20)
-      if (hypot((x - 1) / 17, z / 14) < 1) continue
-      const s = sr(0.25, 1.5) * (S0() < 0.12 ? 2 : 1)
+    // Las rocas salen de `piedras.js`, que es con lo que se choca.
+    for (const { i, x, z, s, o, sy, sz, giro } of piedras(semilla)) {
       const q = ico(1, 1)
       const v = q.attributes.position
-      const o = S0() * 99
       for (let j = 0; j < v.count; j++) {
         const X = v.getX(j)
         const Y = v.getY(j)
@@ -139,7 +136,7 @@ export function crearEscena(lienzo, J, { semilla }) {
         const k = 0.62 + 0.6 * ruido(X * 1.7 + o, Z * 1.7 + Y * 2.3 + o)
         v.setXYZ(j, X * k, Y * k, Z * k)
       }
-      g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sr(0.6, 1), s * sr(0.8, 1.4), S0(), S0() * 6, S0()),
+      g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sy, s * sz, ...giro),
         ['#7a3a28', '#94492f', '#5f2d2c'][i % 3]))
     }
     for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
@@ -274,7 +271,13 @@ export function crearEscena(lienzo, J, { semilla }) {
     chapa.renderOrder = 5
     g.add(chapa)
     scene.add(g)
-    return { ...o, g, halo, color }
+    // El señuelo: el aro dice hasta dónde atrae; el de dentro se cierra sobre quien atrae.
+    const [alcance, tiron] = [0, 1].map(() => {
+      const aro = fx.discoPlano(fx.aro, true)
+      aro.material.color.set(color)
+      return aro
+    })
+    return { ...o, g, halo, chapa, color, alcance, tiron }
   })
 
   // ---------- bichos y proyectiles ----------
@@ -282,6 +285,7 @@ export function crearEscena(lienzo, J, { semilla }) {
   const vivos = new Map()
   const libres = [[], [], []]
   const balas = new Map()
+  const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
 
   function pintaBichos(dt) {
@@ -365,6 +369,37 @@ export function crearEscena(lienzo, J, { semilla }) {
     }
   }
 
+  function pintaBarreras() {
+    const hay = new Set()
+    for (const o of J.barreras) {
+      hay.add(o.uid)
+      let v = barreras.get(o.uid)
+      if (!v) {
+        v = { m: malla(scene, barreraGeo(o.len), mat.METAL), nace: J.S.t }
+        v.m.position.set(o.x, 0, o.z)
+        v.m.rotation.y = -atan2(o.dz, o.dx)
+        barreras.set(o.uid, v)
+      }
+      // Brota al plantarla y tiembla cuando le queda poco.
+      v.m.scale.y = clamp((J.S.t - v.nace) / 0.15, 0.05, 1)
+      v.m.position.y = o.queda < 1.2 ? abs(sin(J.S.t * 22)) * 0.14 : 0
+    }
+    for (const [uid, v] of barreras) {
+      if (hay.has(uid)) continue
+      scene.remove(v.m)
+      v.m.geometry.dispose()
+      barreras.delete(uid)
+    }
+  }
+
+  /** Polvo a todo lo largo de una barrera. */
+  function polvareda(x, z, dx, dz, len) {
+    for (let t = -0.5; t <= 0.5; t += 0.2) {
+      fx.puff(x + dx * len * t, 0.5, z + dz * len * t, '#c98a62', 2, 0.7, 0.55)
+      fx.burst(x + dx * len * t, 0.4, z + dz * len * t, 4, ['#8b8f98', '#a8512f'], 6)
+    }
+  }
+
   let temblor = 0
 
   /** Lo que ha pasado desde el último fotograma, en luz y sonido. */
@@ -421,6 +456,21 @@ export function crearEscena(lienzo, J, { semilla }) {
       case 'herido':
         fx.burst(e.x, 1.4, e.z, 5, ['#ffd27a', '#fff'], 5, { glow: 1, life: 0.35 })
         break
+      case 'barrera': {
+        const o = J.barreras[J.barreras.length - 1]
+        SONIDOS.barrera()
+        if (o) polvareda(o.x, o.z, o.dx, o.dz, o.len)
+        fx.wave(e.x, e.z, 5, bots[e.bot].color)
+        break
+      }
+      case 'barreracae':
+        SONIDOS.barreracae()
+        polvareda(e.x, e.z, e.barrera.dx, e.barrera.dz, e.barrera.len)
+        break
+      case 'senuelo':
+        SONIDOS.senuelo()
+        fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, J.bots[e.bot].radio, bots[e.bot].color, 0.6)
+        break
       case 'enpie':
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
         break
@@ -470,7 +520,7 @@ export function crearEscena(lienzo, J, { semilla }) {
     const ok = b && b.habilidad && !J.S.end && !b.down && b.c <= 0
     const bola = ok && (b.habilidad === 'canonazo' || b.habilidad === 'congelar')
     miraR.visible = !!bola
-    miraL.visible = !!ok && b.habilidad === 'embestir'
+    miraL.visible = !!ok && (b.habilidad === 'embestir' || b.habilidad === 'barrera')
     if (!ok) return
     const dx = J.mando.x - b.x
     const dz = J.mando.z - b.z
@@ -481,6 +531,16 @@ export function crearEscena(lienzo, J, { semilla }) {
     miraR.scale.setScalar(hielo ? 4 : 3.3)
     miraR.material.color.set(bots[b.i].color)
     miraR.material.opacity = 0.6
+    if (b.habilidad === 'barrera') {
+      // Dónde quedará, atravesada.
+      const a = atan2(dz, dx)
+      const lejos = min(hypot(dx, dz), 12)
+      miraL.position.set(
+        b.x + cos(a) * lejos + sin(a) * b.largo / 2, 0.3, b.z + sin(a) * lejos - cos(a) * b.largo / 2)
+      miraL.rotation.y = -a - PI / 2
+      miraL.scale.set(b.largo, 1, b.ancho)
+      return
+    }
     miraL.position.set(b.x, 0.3, b.z)
     miraL.rotation.y = -atan2(dz, dx)
     miraL.scale.set(12.2, 1, 2.8)
@@ -505,6 +565,20 @@ export function crearEscena(lienzo, J, { semilla }) {
       v.halo.scale.setScalar(sel ? 1.85 + sin(J.S.t * 5) * 0.08 : 1.5)
       v.halo.rotation.y = J.S.t * 0.7
       v.halo.position.y = 0.22 - b.y
+      const atrae = b.senuelo > 0 && !J.S.end
+      v.alcance.visible = v.tiron.visible = atrae
+      v.chapa.scale.setScalar(atrae ? 1.45 + sin(J.S.t * 12) * 0.2 : 0.95)
+      if (atrae) {
+        // La textura del aro no llega al borde del disco.
+        const r = b.radio / 0.89
+        v.alcance.position.set(b.x, 0.25, b.z)
+        v.alcance.scale.setScalar(r)
+        v.alcance.rotation.y = J.S.t * 0.5
+        const k = (J.S.t * 1.4) % 1
+        v.tiron.position.set(b.x, 0.3, b.z)
+        v.tiron.scale.setScalar(r * (1 - k * 0.8))
+        v.tiron.material.opacity = 0.2 + k * 0.5
+      }
       // Lo continuo: polvo, humo, chispas de obra y de reparación.
       if (dt <= 0) return
       if (b.down && R() < dt * 8) fx.puff(b.x, 1.3, b.z, '#2a2028', 1.4, 1, 0.6)
@@ -584,6 +658,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       for (const e of J.sucesos) cuenta(e)
       pintaAutomatas(dt)
       pintaBichos(dt)
+      pintaBarreras()
       pintaMuros(dt)
       fx.avanza(dt)
       mira()

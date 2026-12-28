@@ -28,8 +28,6 @@ from django.conf import settings
 
 from .motor import poblacion
 
-ZERO = Decimal('0')
-
 # ── quién es quién ───────────────────────────────────────────────────────────
 
 # Los tres de apoyo. No ayudan a conquistar: hacen que el reloj de la obra se lleve bien.
@@ -56,8 +54,8 @@ CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 # (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
 # pasaron a ir solas a la cartera (#451): los que estén en pie se quedan. El huerto al aire libre
 # (`ORCHARD`) solo daba comida, que ya no frena a los colonos (#465): los que estén en pie se quedan.
-# La batería (`BATTERY`) solo abarataba las obras de conquista, que se han ido con la conquista
-# jugada (#488): las que estén en pie se quedan.
+# La batería de sitio (`BATTERY`) solo abarataba las obras de conquista, que se han ido con la
+# conquista jugada (#488, #530): las que estén en pie se quedan sin efecto.
 RETIRED = (BATTERY, BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
