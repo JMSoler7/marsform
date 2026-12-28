@@ -21,7 +21,7 @@ import { paintBeyond } from '../render/sector'
 import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
 import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
 import {
-  GLOW, aimLine, aimRange, areaOutline, cellGlow, dropIndicator, queueMark,
+  GLOW, aimLine, aimRange, cellGlow, dropIndicator,
   selectionRing, spotlightRing, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
@@ -146,20 +146,13 @@ export default function MapCanvas({
   onConsole,
   // El recurso que el HUD tiene encendido, si hay alguno: sus productores se señalan en el mapa.
   spotlight = null,
-  // Las celdas marcadas con Ctrl y el gesto que las marca. Ver `pages/GamePage` y `planFronts`.
-  marks = [], onMark,
   // Cuántas casillas de lado ocupa cada plano, por clave: `{ clave: 2 }`. Del catálogo, para que
   // arrastrar un edificio grande marque su cuadrado. Ver `dropCells`.
   footprints = null,
   // Abrir el sector entero en pequeño. Ver `WorldMap`.
   onWorld,
-  // El barrido de Mayús+clic —el área propuesta— y el reparto de Alt+clic. Ver
-  // `views.sweep_operations` y `views.crew_sweep`.
-  onSweep, onCrewSweep,
   // Con otra pantalla encima (la conquista jugada), no se pinta.
   paused = false,
-  // El área que el diálogo está proponiendo, para dibujarla antes de abrirla.
-  proposal = null,
 }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
@@ -514,8 +507,6 @@ export default function MapCanvas({
     parcels, username, player, config, selected, origin,
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     spotlight,
-    marks,
-    proposal,
     footprintOf,
     aiming,
     relocating,
@@ -1349,39 +1340,6 @@ export default function MapCanvas({
       dropIndicator(ctx, s.dropTile.cells ?? [s.dropTile], tile, s.dropTile.valid)
     }
 
-    /*
-     * ── el área propuesta ───────────────────────────────────────────
-     *
-     * Lo que Mayús+clic ha pedido y el diálogo está preguntando. Se dibuja **antes de existir**: la
-     * iluminación de cada celda y el perímetro del área en cian, que es lo que dice
-     * «esto es lo que vas a barrer» sin abrir ni una obra.
-     *
-     * **Se lee de `s` y no de la variable del cierre**, y aquí estuvo el fallo: el bucle de dibujo se
-     * monta una vez y lee la escena de un `ref` (ver `scene.current`) justo porque las props que
-     * llegan después no están en su cierre. Con `proposal` a pelo, el mapa dibujaba el valor que
-     * había al montarse —`null`— así que el diálogo salía y el área no. En el arnés no se veía porque
-     * allí la propuesta existe desde el primer fotograma; en el juego llega cuando contesta el
-     * servidor, que es siempre después.
-     */
-    if (s.proposal && s.proposal.length > 0) {
-      cellGlow(ctx, s.proposal, tile, GLOW.pick, { fill: 0.14 })
-      areaOutline(ctx, s.proposal, tile, '#7FD8F7')
-    }
-
-    /*
-     * ── las celdas marcadas ─────────────────────────────────────────
-     *
-     * Un marco cian con su número: el número **es el orden**, porque cuando la brigada no llega para
-     * todas se abren las primeras. Sin él, «abre 4 de 7» no dice cuáles cuatro.
-     */
-    if (s.marks.length > 0) {
-      s.marks.forEach((mark, index) => {
-        if (mark.x < startX - 1 || mark.x > endX + 1) return
-        if (mark.y < startY - 1 || mark.y > endY + 1) return
-        queueMark(ctx, mark.x, mark.y, tile, index + 1, mark.ready)
-      })
-    }
-
     // El edificio levantado: se marca de dónde sale y se enseña un fantasma en el destino.
     if (s.relocating) {
       // El bloque de origen entero, no solo la casilla del edificio: lo que se levanta es el taller
@@ -1730,37 +1688,6 @@ export default function MapCanvas({
     // Un arrastre o un pellizco no es un toque, tampoco para apuntar una batería.
     if (drag.current.touch && drag.current.moved) return
     const cell = tileAt(e)
-    /*
-     * **Ctrl+clic marca la celda en vez de seleccionarla.**
-     *
-     * Es el gesto de «déjame apuntar varias y ábrelas todas»: el jugador marca cuatro celdas antes
-     * de irse y la colonia conquista mientras no está. Va con Ctrl (o Cmd) porque es el modificador
-     * que en cualquier programa significa «añade esto a lo que ya tenía seleccionado», y **no abre
-     * el panel**: marcar es apuntar, no mirar.
-     */
-    if ((e.ctrlKey || e.metaKey) && onMark) {
-      onMark(cell.x, cell.y)
-      return
-    }
-    /*
-     * **Mayús+clic propone un barrido. Alt+clic reparte la brigada por el área.**
-     *
-     * Tres modificadores y tres intenciones, y ninguna se pisa:
-     *
-     * * **Ctrl** marca celdas una a una: «éstas cuatro» (ver `planFronts`).
-     * * **Mayús** no marca ni abre nada: pide el área que saldría de esa celda y la enseña con su
-     *   diálogo — qué se va a barrer y cuánto va a durar. Abrirla es el botón del diálogo.
-     * * **Alt** sobre un área ya en obras: manda **todas** las plazas libres allí, repartidas de
-     *   dentro hacia fuera. Es «ir con todo» aplicado a un barrido.
-     */
-    if (e.shiftKey && onSweep) {
-      onSweep(cell.x, cell.y)
-      return
-    }
-    if (e.altKey && onCrewSweep) {
-      onCrewSweep(cell.x, cell.y)
-      return
-    }
     if (relocating) {
       resolveRelocation(cell)
       return

@@ -1923,98 +1923,26 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .free-head:empty { min-height: 10px; }
 
-/* Una celda fuera de la muralla a la que no le falta nada: candado y tiempo, en gris. */
-.report-far {
+/* Lo que da la celda, en una fila: botín, cofre y lo enterrado; delante, el candado si no toca. */
+.celda-premio {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 9px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--paper-dim);
+  gap: 12px;
+  min-height: 30px;
+  margin: 4px 0 8px;
 }
 
-/* El botín, al final de la fila de oficios y sin rótulo. */
-.report-loot {
+.celda-monedas {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding-left: 8px;
+  gap: 5px;
   color: #E0A33A;
+  font-variant-numeric: tabular-nums;
 }
 
-.report-buried { display: flex; }
+.celda-enterrado { display: flex; margin-left: auto; }
 
-/* El plan antes de abrir: las chapas en una sola fila. Las medidas están para que quepan las seis
-   fases con su aviso en la ficha de escritorio. */
-.plan-chips { margin: 8px 0 0; }
-
-/* Con seis fases el botín no cabe al lado y baja de línea, a la derecha. */
-.plan-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-}
-
-.plan-step {
-  display: flex;
-  align-items: center;
-}
-
-.plan-badge { position: relative; }
-
-/* Los candados, encima de la esquina de su chapa: macizos, para que el color se vea sobre ella. */
-.plan-locks {
-  position: absolute;
-  top: -5px;
-  right: -4px;
-  display: flex;
-}
-
-.plan-locks .phase-lock {
-  padding: 1px;
-  border-radius: 50%;
-}
-
-/* Con la clase de estado, para ganar a los colores del candado de la obra, que van más abajo. */
-.plan-locks .phase-lock[class*='is-'] {
-  color: #1a120f;
-  border-color: #1a120f;
-}
-
-.plan-locks .phase-lock.is-missing { background: #ff5a3c; }
-.plan-locks .phase-lock.is-away { background: #e8c15a; }
-.plan-locks .phase-lock.is-ok { background: #7fc96b; }
-
-/* Estrecho a la vista y ancho para el dedo: el `::after` agranda la zona que se toca. */
-.plan-warn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 28px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: #d9a94a;
-  cursor: pointer;
-}
-
-.plan-warn::after {
-  content: '';
-  position: absolute;
-  inset: -8px -4px;
-}
-
-.plan-warn[aria-expanded='true'] { color: var(--paper); }
-
-.plan-hint {
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  color: var(--paper);
-}
+.celda-fuera { display: flex; color: var(--paper-dim); }
 
 .yacimiento {
   display: flex;
@@ -2199,89 +2127,6 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #f0c98e;
   background: rgba(217, 169, 74, 0.14);
   border: 1px solid rgba(217, 169, 74, 0.42);
-}
-
-/* ── el diálogo del barrido ───────────────────────────────────
-   Sobre el mapa y a la izquierda, no en el centro: **el área se está dibujando detrás** y una
-   tarjeta centrada taparía justo lo que hay que mirar para decidir. */
-.sweep-dialog {
-  position: absolute;
-  left: 16px;
-  top: 92px;
-  z-index: 45;
-  width: 288px;
-  padding: 12px 14px 14px;
-}
-
-.sweep-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #f0c98e;
-}
-
-.sweep-title {
-  margin: 0;
-  font-size: 14.5px;
-  letter-spacing: 0.03em;
-  color: var(--paper);
-}
-
-.sweep-figures {
-  margin: 8px 0 2px;
-}
-
-.sweep-needs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.sweep-blocked {
-  font-size: 11.5px;
-  color: var(--amber);
-}
-
-.sweep-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-top: 12px;
-}
-
-/* ── la cola de celdas marcadas ───────────────────────────────
-   Una barra baja y centrada sobre el mapa, y **solo cuando hay algo marcado**: es un gesto
-   ocasional, así que una barra permanente para él sería ruido permanente. */
-.mark-queue {
-  position: absolute;
-  left: 50%;
-  /* Por encima de los mandos del mapa, que viven a 14 px del borde de abajo. */
-  bottom: 62px;
-  transform: translateX(-50%);
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 12px;
-  white-space: nowrap;
-}
-
-.mark-queue-count {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: var(--paper-dim);
-}
-
-.mark-queue-count strong {
-  font-size: 15px;
-  color: #7FD8F7;
-}
-
-.mark-queue-why {
-  font-size: 11.5px;
-  color: var(--paper-dim);
 }
 
 /* ── los botones de «ahora» ───────────────────────────────────
@@ -2596,11 +2441,6 @@ button.alarm:hover { filter: brightness(1.2); }
   margin-bottom: 6px;
 }
 
-/* El botón de abrir una obra. El hueco deja sitio a su relieve. */
-.open-actions {
-  padding-bottom: 3px;
-}
-
 /* Apurar y cancelar, en una fila: la ficha de una obra tiene que ser baja en el móvil. */
 .work-actions {
   display: flex;
@@ -2871,13 +2711,6 @@ button.alarm:hover { filter: brightness(1.2); }
     max-height: 50dvh;
     z-index: 5;
   }
-
-  /* El botón principal se queda a la vista aunque la ficha no quepa entera. */
-  .pop-body .pop-principal {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-  }
 }
 
 /* El pozo de dentro es el que hace scroll, igual que en la consola: min-height 0 es lo que se lo
@@ -2969,7 +2802,6 @@ button.alarm:hover { filter: brightness(1.2); }
 .crew-donor { font-family: var(--mono); font-size: 10px; color: var(--paper-dim); white-space: nowrap; }
 
 .fleet-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--paper); }
-.open-actions .btn + .btn { margin-top: 8px; }
 
 /* ── toque largo: lo que con ratón dice el `title` (ver `Pista`) ─────────── */
 
@@ -3025,8 +2857,6 @@ button.alarm:hover { filter: brightness(1.2); }
     inset: -11px;
   }
   .detail-toggle { position: relative; margin: 10px 52px 10px 0; }
-  .plan-warn { height: 44px; }
-  .plan-warn::after { inset: 0 -15px; }
 }
 
 /* ── el móvil en horizontal ──────────────────────────────────────────────────
@@ -3074,7 +2904,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
   .parcel-pop { animation: none; }
   .parcel-pop .pop-body { flex: 1; padding: 6px; }
-  .pop-body .pop-principal { position: sticky; bottom: 0; z-index: 1; }
   .pop-body .card { padding: 8px; margin-bottom: 6px; }
   /* La brigada, más estrecha: que quepa el nombre de la máquina. */
   .pop-body .crew { width: 100px; }

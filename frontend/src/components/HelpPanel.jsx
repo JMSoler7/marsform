@@ -29,7 +29,6 @@ function sections({ green, probes }) {
         'Solo se conquista lo que toca tu muralla, también en diagonal.',
         'Niebla: pulsa una celda junto a lo conocido y «Reconocer».',
         `Reconoce una sonda, no tus máquinas. Hasta ${probes} a la vez.`,
-        !touch && 'Ctrl+clic marca varias celdas para abrir sus obras a la vez.',
       ],
     },
     {

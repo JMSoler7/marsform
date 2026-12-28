@@ -256,7 +256,7 @@ async function juega(base, tamano) {
   assert.deepEqual(await muroDe(), muroAntes, 'el muro ha cambiado al recargar')
   await foto('7-recargada')
   await abreFicha()
-  assert.match(await page.locator('[data-conquistar]').innerText(), /autómata/i)
+  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
   assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
   await foto('8-ficha-recargada')
 

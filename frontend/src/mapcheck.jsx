@@ -36,7 +36,7 @@
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
- *   ?fuera    la celda elegida queda fuera de la muralla (con `&lejos`, además le faltan máquinas)
+ *   ?fuera    la celda elegida queda fuera de la muralla
  *
  * **Lo que este arnés no tiene: Escape.** La pila de Escape vive en `GamePage` (ver `useEscape`) y
  * aquí no se copia a propósito: una segunda escalera de «qué deshace Escape» se desincronizaría con
@@ -48,9 +48,6 @@
 import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import api from './api/client'
-import MarkQueue from './components/MarkQueue'
-import SweepDialog from './components/SweepDialog'
-import { planFronts } from './game/operations'
 import MapCanvas from './components/MapCanvas'
 import WorldMap from './components/WorldMap'
 import DebugToggle from './components/DebugToggle'
@@ -922,9 +919,7 @@ const PLAYER = {
     // Con `?plazas` los talleres traen tres plazas y ninguna fuera: es el estado en el que el
     // «máx» de la brigada está encendido, que si no no hay forma de mirarlo ni de probarlo.
     slots: params.has('plazas') ? 3 : (level >= 5 ? 2 : 1),
-    // `?ocupada` deja todas las plazas fuera: con `&sel=2,3`, la celda pide un Trípode que se tiene
-    // y está ocupado, y «Falta Trípode» es texto. Con `?lejos&sel=2,3` pide chasis que no se
-    // tienen, y el aviso es un botón.
+    // `?ocupada` deja todas las plazas fuera: la ficha de una celda libre no tiene con qué entrar.
     out: params.has('ocupada') ? (level >= 5 ? 2 : 1)
       : params.has('plazas') ? 0 : (level >= 5 ? 1 : 0),
     // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
@@ -992,7 +987,7 @@ if (SHORT) {
   depot.build_cost = { ...depot.build_cost, ...SHORT }
 }
 
-/* El informe de una celda atacable, para el panel de la obra. Con `?boveda`, el de una guardada. */
+/* El informe de una celda atacable, para su ficha. Con `?boveda`, el de una guardada. */
 const BRIEFING = (() => {
   return {
     x: 2, y: 3, ring: 3, defence: '2.4', max_defence: '9.1', loot: '492',
@@ -1004,42 +999,8 @@ const BRIEFING = (() => {
       ritmo: 0.7, vida_bichos: 1, tope: 23, gigantes: 0,
       alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
     },
-    // Lo que cuesta como obra, que es lo que enseña el panel del modo `operations`.
-    work: {
-      // Con la prisa de la apertura puesta, que es lo que enseña el informe: una celda cercana en
-      // una colonia recién aterrizada. Ver `GAME_OPERATION_HASTE`.
-      total: '108',
-      needs: params.has('lejos')
-        ? { prospeccion: ['scout'], enfriado: ['freezer'], brecha: ['mortar'],
-          limpieza: ['shooter'] }
-        : { limpieza: ['shooter'] },
-      // Una celda del anillo 3: **una sola fase**, la del Trípode. Con `?lejos` sale una del anillo
-      // 12, con cuatro, que es la otra pantalla que hay que poder mirar.
-      phases: params.has('lejos') ? [
-        { key: 'prospeccion', name: 'Prospección', role: 'scout', share: '0.15',
-          note: 'Leer el terreno: qué hay debajo y por dónde se entra.' },
-        { key: 'enfriado', name: 'Enfriado', role: 'freezer', share: '0.15',
-          note: 'Los túneles hondos echan gas caliente. Sin enfriarlos no se puede bajar.' },
-        { key: 'brecha', name: 'Brecha', role: 'mortar', share: '0.30',
-          note: 'Abrir el suelo y derribar la quitina que tapa la boca del nido.' },
-        { key: 'limpieza', name: 'Limpieza', role: 'shooter', share: '0.40',
-          note: 'Vaciar el nido. Es la fase en la que se pelea.' },
-      ] : [
-        { key: 'limpieza', name: 'Limpieza', role: 'shooter', share: '1',
-          note: 'Vaciar el nido. Es la fase en la que se pelea, y la única que tiene toda celda.' },
-      ],
-      setbacks: params.has('lejos') ? [
-        { phase: 'prospeccion', key: 'polvareda', name: 'Polvareda', needs: 'scout',
-          note: 'El polvo lo tapa todo. Sin ojos, la brigada trabaja a ciegas.' },
-        { phase: 'brecha', key: 'basalto', name: 'Roca madre', needs: 'mortar',
-          note: 'Basalto macizo. Sin nada que lo rompa, se pica a mano.' },
-        { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.' },
-      ] : [
-        { phase: 'limpieza', key: 'eclosion', name: 'Eclosión', needs: 'shooter',
-          note: 'Ha eclosionado una puesta dentro de la obra. Sin escolta, se rehace el tramo.' },
-      ],
-    },
+    // `?cofre` entierra un cofre en la celda.
+    chest: params.has('cofre') ? '320' : '0',
     guarded,
     enterrado: guarded ? { key: 'cryo', name: 'Nevera', role: 'freezer' } : null,
   }
@@ -1111,45 +1072,6 @@ function Harness() {
     return { x, y }
   })
   const [spot, setSpot] = React.useState(params.get('foco') ?? null)
-  /*
-   * `?propuesta` monta un barrido **propuesto**: el área con su diálogo, sin nada abierto. Es la
-   * vista donde se juzga lo único que este paso tiene que cumplir — que se vea la forma y las cifras
-   * a la vez, sin que la tarjeta tape el área.
-   */
-  /*
-   * **Y llega tarde a propósito.** La propuesta se monta a los 300 ms de arrancar, no en el primer
-   * render, porque así es como llega en el juego: la pide el servidor y contesta después. Con el
-   * arnés dándola desde el primer fotograma, un mapa que leyera la prop del cierre en vez del `ref`
-   * de la escena parecía funcionar — y era justo el fallo que tenía («me abre el diálogo pero NO me
-   * marca el área»). Un arnés que no reproduce el momento no reproduce el fallo.
-   */
-  const [late, setLate] = React.useState(false)
-  React.useEffect(() => {
-    if (!params.has('propuesta')) return undefined
-    const timer = setTimeout(() => setLate(true), 300)
-    return () => clearTimeout(timer)
-  }, [])
-  const proposal = params.has('propuesta') && late ? (() => {
-    const area = [[2, 0], [2, 1], [3, 0], [3, 1], [4, 0], [2, -1], [3, -1]]
-    return {
-      from: { x: 2, y: 0 },
-      cells: area.map(([x, y]) => ({ x, y })),
-      plan: {
-        work: '4200',
-        eta: 640,
-        machines: 9,
-        cells: area.map(([x, y], i) => ({
-          x, y, work: '600', needs: i % 3 === 0 ? ['shooter', 'mortar'] : ['shooter'],
-          crew: i < 5 ? 2 : 1, eta: i === 6 ? null : 300 + i * 40,
-        })),
-      },
-    }
-  })() : null
-  const [marked, setMarked] = React.useState(() => (params.get('marcas') ?? '')
-    .split(';').filter(Boolean).map((raw) => {
-      const [x, y] = raw.split(',').map(Number)
-      return { x, y }
-    }))
   // `?tab=` en castellano, que es como se escribe una query a mano.
   const TABS_ES = { construir: SECTIONS.BUILD, ayuda: SECTIONS.HELP }
   const asked = params.get('tab')
@@ -1185,15 +1107,14 @@ function Harness() {
     }))
   }, [])
   // La marca de «ya he pintado», que es lo que esperan las capturas (`scripts/capturas.mjs`): los
-  // sprites y las letras cargados, la propuesta montada si se pide, y dos fotogramas de margen.
+  // sprites y las letras cargados y dos fotogramas de margen.
   React.useEffect(() => {
-    if (params.has('propuesta') && !late) return
     Promise.all([spritesReady, document.fonts.ready]).then(() => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         document.documentElement.dataset.listo = '1'
       }))
     })
-  }, [late])
+  }, [])
 
   const key = selected ? `${selected.x},${selected.y}` : null
   const parcel = key ? parcels.get(key) : null
@@ -1267,7 +1188,7 @@ function Harness() {
 
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (marked.length === 0 && !proposal && !lesson && !popup && !dockOpen)
+    : !narrow || (!lesson && !popup && !dockOpen)
 
   const showSources = (key) => {
     point(key)
@@ -1345,14 +1266,6 @@ function Harness() {
         origin={CONFIG.origin}
         onWorld={() => setSectorOpen(true)}
         spotlight={spot}
-        // `?marcas=2,1;3,1` deja celdas marcadas con Ctrl: es como se fotografía la cola.
-        proposal={proposal?.cells ?? null}
-        onSweep={(x, y) => { window.__sweep = { from: [x, y] } }}
-        onCrewSweep={(x, y) => { window.__sweep = { crew: [x, y] } }}
-        marks={marked}
-        onMark={(x, y) => setMarked((prev) => (prev.some((c) => c.x === x && c.y === y)
-          ? prev.filter((c) => c.x !== x || c.y !== y)
-          : [...prev, { x, y }]))}
         hint={hint}
         onHintRect={(box) => { hintBox.current = box }}
       />
@@ -1363,21 +1276,6 @@ function Harness() {
         open={sectorOpen}
         onClose={() => setSectorOpen(false)}
       />
-      <SweepDialog
-        proposal={proposal}
-        busy={false}
-        onConfirm={() => { window.__sweep = { go: true } }}
-        onCancel={() => { window.__sweep = { cancel: true } }}
-      />
-
-      <MarkQueue
-        marks={marked}
-        plan={planFronts(marked, shown, CONFIG, shown.map_seed)}
-        busy={false}
-        onStart={() => { window.__marks = { start: marked } }}
-        onClear={() => setMarked([])}
-      />
-
       <div className="hud-layer">
         {/* `?foco=parts` deja un recurso encendido: es como se fotografían los aros del mapa. */}
         <div className="hud-left">
@@ -1427,8 +1325,7 @@ function Harness() {
             colony={world}
             busy={false}
             briefing={free ? BRIEFING : null}
-            // El botón «Conquistar», solo en el tutorial, que es quien lo señala.
-            onConquer={wanted == null ? undefined : () => {}}
+            onConquer={() => {}}
             // La sonda de `probe.html`: apunta lo último que el panel ha pedido asignar, para poder
             // comprobar de verdad —con un clic— que las opciones llegan enteras hasta aquí.
             onAssign={(cell, soldier, options) => {

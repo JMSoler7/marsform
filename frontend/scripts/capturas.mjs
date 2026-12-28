@@ -44,6 +44,9 @@ const PAGINAS = [
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
+  // Una celda libre vecina, con cofre y algo enterrado, y otra que no toca la colonia.
+  { nombre: 'celda-libre', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&cofre', lista: marcada },
+  { nombre: 'celda-fuera', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&fuera', lista: marcada },
   // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta. En el móvil sale plegada
   // (desplegada: `principal`).
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
@@ -96,7 +99,7 @@ const PAGINAS = [
   // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
   { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
   { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },
-  // La brigada entre dos obras: la pantalla principal, una obra, la ficha antes de abrir, el
+  // La brigada entre dos obras: la pantalla principal, una obra, una celda sin ella, el
   // taller y su cochera.
   { nombre: 'frentes', url: 'mapcheck.html?still&frentes&ahora&dock=closed&sel=no', lista: marcada },
   { nombre: 'frentes-obra', url: 'mapcheck.html?still&frentes=llenas&dock=closed&sel=2,1', lista: marcada },
