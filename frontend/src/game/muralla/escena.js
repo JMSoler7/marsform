@@ -695,6 +695,12 @@ export function crearEscena(lienzo, J, { semilla }) {
       }
       return { x: punto.x, z: punto.z, tiro: { x: enCuerpos.x, z: enCuerpos.z } }
     },
+    /** El camino contrario: en qué punto de la pantalla se ve un punto de la escena. */
+    enPantalla(x, y, z) {
+      const r = lienzo.getBoundingClientRect()
+      const q = new THREE.Vector3(x, y, z).project(cam)
+      return { x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height }
+    },
     /** Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. */
     pinta(dt, real) {
       for (const e of J.sucesos) cuenta(e)

@@ -222,7 +222,10 @@ async function juega(base, tamano) {
     assert.equal(await page.evaluate(() => window.__muralla.J.mando.sel), 1)
     await segunda.tap()
     await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
-  } else await compruebaRaton(page, tamano, segunda, donde, foto)
+  } else {
+    await compruebaRaton(page, tamano, segunda, donde, foto)
+    await compruebaPunteria(page, tamano)
+  }
   await foto('2-partida')
   // El botón redondo es solo del dedo; con ratón y teclado, Espacio.
   assert.equal(await page.locator('.muralla-habilidad').isVisible(), !!tamano.opciones.hasTouch,
@@ -627,6 +630,50 @@ async function compruebaRaton(page, tamano, segunda, donde, foto) {
   assert.equal((await mando()).sel, 0, 'el clic derecho sobre un autómata no lo elige')
   await segunda.click()
   assert.deepEqual(await donde(), destino, 'elegir con el derecho mueve al otro')
+  await page.evaluate(() => window.__muralla.seguir())
+}
+
+/**
+ * El lienzo empieza debajo de la barra: justo bajo ella y en el borde de abajo, el arma apunta al
+ * punto que se ve bajo la mira y la bala va allí.
+ */
+async function compruebaPunteria(page, tamano) {
+  const { width, height } = tamano.opciones.viewport
+  const caja = await page.locator('.muralla > canvas').boundingBox()
+  const barra = await page.locator('.muralla-barra').boundingBox()
+  assert.equal(caja.y, barra.y + barra.height, 'el lienzo no empieza debajo de la barra')
+  assert.equal(caja.y + caja.height, height, 'el lienzo no llega al borde de abajo')
+  await page.evaluate(() => window.__muralla.parar())
+  for (const [x, y] of [
+    [width * 0.55, caja.y + 3], [width * 0.55, height - 3], [width * 0.8, caja.y + caja.height / 2],
+  ]) {
+    await page.mouse.move(x, y)
+    const r = await page.evaluate(() => {
+      const M = window.__muralla
+      const { J } = M
+      const { x: tx, z: tz } = J.mando.tiro
+      const mira = document.querySelector('.muralla-mira').getBoundingClientRect()
+      // Un bicho justo ahí, y unos tiros.
+      J.bicho(0, tx, tz)
+      const bicho = J.bugs.at(-1)
+      const vida = bicho.hp
+      J.tirador.calor = 0
+      J.tirador.bloqueada = false
+      J.mando.fuego = true
+      for (let i = 0; i < 9; i++) M.avanza(1 / 30, false)
+      J.mando.fuego = false
+      return {
+        tiro: M.enPantalla(tx, 0.7, tz),
+        mira: { x: mira.left + mira.width / 2, y: mira.top + mira.height / 2 },
+        tocado: bicho.dead > 0 || bicho.hp < vida,
+      }
+    })
+    const donde = `en ${Math.round(x)},${Math.round(y)}`
+    for (const p of [r.tiro, r.mira]) {
+      assert.ok(Math.hypot(p.x - x, p.y - y) < 2, `${donde} se apunta a ${p.x},${p.y}`)
+    }
+    assert.ok(r.tocado, `${donde} la bala no llega a la mira`)
+  }
   await page.evaluate(() => window.__muralla.seguir())
 }
 

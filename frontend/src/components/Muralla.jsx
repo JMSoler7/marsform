@@ -197,6 +197,8 @@ export default function Muralla({
           avanza(dt, dt, pinta)
           if (pinta) pintaMapa()
         },
+        // Dónde cae en la pantalla un punto de la celda: para comprobar la puntería.
+        enPantalla: (x, y, z) => dibujo.enPantalla(x, y, z),
         repinta: () => {
           setHud(foto(J))
           pintaMapa()
@@ -414,7 +416,6 @@ export default function Muralla({
       {partida && !fin && (
         <div className="muralla-minimapa">
           <canvas ref={mapa} role="img" aria-label={`Muro: ${hud?.muro ?? 0} %`} />
-          {hud && <p aria-label={`Bichos: ${hud.horda}`}>{hud.horda}</p>}
         </div>
       )}
       {/* Antes que la pausa y el resumen, que la tapan. */}
@@ -429,13 +430,51 @@ export default function Muralla({
         </div>
       )}
 
+      {/* La barra de arriba: el lienzo empieza debajo. Sin z-index propio, para que los tres botones
+          queden sobre el velo de la pausa y lo demás debajo. */}
+      <div className="muralla-barra">
+        {hud && !fin && (
+          <>
+            <div className="muralla-botones">
+              <button type="button" className="btn muralla-retirarse" disabled={acabada} onClick={retirarse}>
+                {seguro ? '¿Seguro?' : 'Retirarse'}
+              </button>
+              <button
+                type="button" className="btn muralla-icono" disabled={acabada}
+                onClick={pausa ? seguir : pausar}
+                aria-label="Pausa" aria-pressed={pausa} title="Pausa (Esc)"
+              >
+                <Glyph name={pausa ? 'play' : 'pause'} size={18} />
+              </button>
+              <button
+                type="button" className="btn muralla-icono muralla-sonido" onClick={alternaSilencio}
+                aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
+              >
+                <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
+              </button>
+            </div>
+            <div className="muralla-tarjetas">
+              {hud.bots.map((b, i) => (
+                <Tarjeta
+                  key={b.id} b={b} n={i + 1} elegida={i === hud.sel}
+                  onPointerDown={(e) => tarjeta(i, e)}
+                />
+              ))}
+            </div>
+            <span className="muralla-quedan" role="img" aria-label={`Quedan ${hud.horda} bichos`}>
+              {hud.horda}
+            </span>
+          </>
+        )}
+      </div>
+
       {hud && !fin && (
         <>
           <div className="muralla-arriba">
             <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
-          {/* Tapa el juego y los mandos: el clic que sigue no llega a ninguno. */}
+          {/* Tapa el juego y las tarjetas: el clic que sigue no llega a ninguno. */}
           {pausa && !acabada && (
             <button
               type="button" className="muralla-pausa" onClick={seguir}
@@ -445,50 +484,22 @@ export default function Muralla({
             </button>
           )}
 
-          <div className="muralla-esquina">
-            {!acabada && (
-              <button type="button" className="btn" onClick={retirarse}>
-                {seguro ? '¿Seguro?' : 'Retirarse'}
-              </button>
-            )}
-            <button
-              type="button" className="btn muralla-sonido" onClick={alternaSilencio}
-              aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
-            >
-              <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
-            </button>
-          </div>
-
           {hud.combo > 2 && <p className="muralla-combo">×{hud.combo}<small>de golpe</small></p>}
 
-          <div className="muralla-mandos">
-            <div className="muralla-tarjetas">
-              {ayuda && !acabada && (
-                <div className="muralla-ayuda">
-                  <p>Cada baja levanta muro. Quietos, eligen dónde</p>
-                  <ul aria-label="Mandos">
-                    <li>Disparar <kbd>Clic izquierdo</kbd></li>
-                    <li>Mover <kbd>Clic derecho</kbd></li>
-                    <li>Habilidad <kbd>Espacio</kbd></li>
-                    {hud.bots.length > 1 && <li>Cambiar <kbd>1–9</kbd></li>}
-                    <li>Pausa <kbd>Esc</kbd></li>
-                  </ul>
-                </div>
-              )}
-              {hud.bots.map((b, i) => (
-                <button
-                  key={b.id} type="button"
-                  className={`${i === hud.sel ? 'sel' : ''}${b.down ? ' down' : ''}`}
-                  aria-pressed={i === hud.sel}
-                  onPointerDown={(e) => tarjeta(i, e)}
-                >
-                  <u style={{ transform: `scaleX(${b.down ? b.rev : b.espera})` }} />
-                  <span><i style={{ background: COLORES[b.chasis] }}>{i + 1}</i>{b.nombre}</span>
-                  <em>{b.down ? 'Averiado' : b.parado ? 'Parada' : b.accion}</em>
-                  <s className={b.vida < 0.35 ? 'poca' : ''} style={{ width: `${b.vida * 100}%` }} />
-                </button>
-              ))}
+          {ayuda && !acabada && (
+            <div className="muralla-ayuda">
+              <p>Cada baja levanta muro. Quietos, eligen dónde</p>
+              <ul aria-label="Mandos">
+                <li>Disparar <kbd>Clic izquierdo</kbd></li>
+                <li>Mover <kbd>Clic derecho</kbd></li>
+                <li>Habilidad <kbd>Espacio</kbd></li>
+                {hud.bots.length > 1 && <li>Cambiar <kbd>1–9</kbd></li>}
+                <li>Pausa <kbd>Esc</kbd></li>
+              </ul>
             </div>
+          )}
+
+          <div className="muralla-mandos">
             {elegido?.habilidad && (
               <button
                 type="button" className="muralla-habilidad"
@@ -552,6 +563,42 @@ export default function Muralla({
   )
 }
 
+/**
+ * La tarjeta de un autómata en la barra: su número sobre su color, la habilidad (lista, recargando,
+ * averiado o parado) y la vida. El nombre va en el `title` y en la etiqueta accesible.
+ */
+function Tarjeta({ b, n, elegida, onPointerDown }) {
+  const caido = b.down || b.parado
+  const lista = !caido && b.falta <= 0
+  const estado = b.down ? 'Averiado' : b.parado ? 'Parada' : b.accion
+  const vida = Math.round(b.vida * 100)
+  const dice = caido ? estado
+    : lista ? `${b.accion}, lista` : `${b.accion}, faltan ${Math.ceil(b.falta)} s`
+  return (
+    <button
+      type="button"
+      className={`${elegida ? 'sel' : ''}${b.down ? ' down' : ''}`}
+      aria-pressed={elegida}
+      aria-label={`${n}. ${b.nombre}: ${dice}. Vida: ${vida} %`}
+      title={b.nombre}
+      onPointerDown={onPointerDown}
+    >
+      <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+      <span className="muralla-datos">
+        <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
+          {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
+          <b>{estado}</b>
+          {lista && elegida && <kbd>Espacio</kbd>}
+          {!lista && !caido && <em>{Math.ceil(b.falta)} s</em>}
+        </span>
+        <span className="muralla-vida">
+          <s className={b.vida < 0.35 ? 'poca' : ''} style={{ width: `${b.vida * 100}%` }} />
+        </span>
+      </span>
+    </button>
+  )
+}
+
 /** Lo que enseñan los mandos, copiado de la partida unas cuantas veces por segundo. */
 function foto(J) {
   return {
@@ -562,7 +609,7 @@ function foto(J) {
     muro: Math.round(J.prog() * 100),
     bots: J.bots.map((b) => ({
       id: b.id, chasis: b.chasis, nombre: b.nombre, accion: b.accion, habilidad: b.habilidad,
-      down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0,
+      down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0, falta: b.c,
       vida: b.hp / b.max,
     })),
   }
