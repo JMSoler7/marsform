@@ -3,6 +3,7 @@ import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
 import { walletOf } from '../game/resources'
 import { formatPlanet, paramBar, timeToGoal } from '../game/terraform'
+import { closeDetail, useDetail } from '../hooks/useDetail'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 
@@ -113,7 +114,7 @@ function ParamRow({
  * extrapolarlas entre medias.
  *
  * El detalle de cada parámetro dice qué edificio lo sube, y pulsarlo llama a `onShowSources` con
- * la clave del primero. Solo hay un detalle abierto a la vez.
+ * la clave del primero. Solo hay un detalle abierto a la vez en todo el HUD (ver `useDetail`).
  *
  * Con `obra` (solo en Marte), el detalle tiene además el botón de la obra de planeta, que llama a
  * `onPlanetWork` con la clave del parámetro. `player` da las monedas con las que se paga.
@@ -129,17 +130,17 @@ function ParamRow({
 export default function PlanetPanel({
   planet, player, busy, onShowSources, onPlanetWork, people,
 }) {
-  const [openKey, setOpenKey] = useState(null)
+  const { open: openKey, toggle } = useDetail('planet')
   const [unfolded, setUnfolded] = useState(false)
   if (!planet) return null
   const still = isStill(planet)
   const next = planet.metas.find((goal) => !goal.conseguido)
-  const toggle = (key) => setOpenKey(openKey === key ? null : key)
   // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
   const toggleHead = () => {
     if (!still) return toggle('head')
     setUnfolded(!unfolded)
-    setOpenKey(unfolded ? null : 'head')
+    if (unfolded) closeDetail()
+    else if (openKey !== 'head') toggle('head')
   }
   const done = !next && planet.metas.length > 0
   // Lo que el detalle del hito tiene que contar. Sin nada de esto ni historia, no hay caja.
