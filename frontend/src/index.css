@@ -1564,8 +1564,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .notice-id {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1576,8 +1576,9 @@ button.alarm:hover { filter: brightness(1.2); }
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
-.notice-role {
-  flex: 0 0 auto;
+.notice-power {
+  font-size: 14px;
+  color: var(--paper-dim);
 }
 
 .notice-stats {
