@@ -160,7 +160,7 @@ export function colonia(v) {
 }
 
 /** Tema 9. Seis luces: día, noche y tormenta de polvo, en dos tratamientos cada una. */
-export function luz(v) {
+export function luz(v, sinHaz = false) {
   const L = {
     A1: { fondo: '#d98a5a', niebla: [50, 115], hemi: ['#ffe2c8', '#8a4a50', 1.5], sol: ['#fff0d0', 3.1, [-18, 34, -10]], expo: 1 },
     A2: { fondo: '#1a2138', niebla: [40, 95], hemi: ['#6f8cd0', '#2a1c34', 1.15], sol: ['#a8c4ff', 1.7, [-20, 28, -18]], expo: 1.08, focos: '#ffc070' },
@@ -182,6 +182,7 @@ export function luz(v) {
       if (L.focos) for (const [x, z, a, b] of [[-11, -9, 5, -7], [-11, 9, 5, 6], [-10, 0, 12, -1]]) {
         const s = new THREE.SpotLight(L.focos, 900, 46, 0.42, 0.6, 1.6); s.position.set(x, 6.5, z); s.target.position.set(a, 0, b); scene.add(s, s.target)
         const d = new THREE.Vector3(a - x, -6.5, b - z); const l = d.length() * 0.8
+        if (sinHaz) continue
         const o = malla(scene, new THREE.CylinderGeometry(0.2, 3.6, l, 20, 1, true).translate(0, -l / 2, 0), claro(L.focos, 0.055, true), false); o.position.set(x, 6.5, z); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize())
       }
       if (L.polvo) {

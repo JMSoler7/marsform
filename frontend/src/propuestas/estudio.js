@@ -112,10 +112,10 @@ TEMAS.colonos = {
 // Tema 16: los fondos de la entrada, con cámara de cine.
 const CINE = {
   A: { desde: [-17.5, 8.2, 6.5], a: [2, 1.6, -4], fov: 44, l: 'B1' },
-  B: { desde: [12.5, 1.5, 6.5], a: [-6, 3.4, -1.5], fov: 46, l: 'A2' },
-  C: { desde: [-6.2, 4.2, 4.2], a: [-11.2, 5.1, 0], fov: 50, l: 'B3' },
+  B: { desde: [15.5, 2.6, -9.5], a: [-8, 2.6, 0.5], fov: 40, l: 'A2' },
+  C: { desde: [-6.4, 4, 4], a: [-10.4, 5.3, -0.8], fov: 46, l: 'B3' },
 }
-TEMAS.portada = { propuesta: () => ({ ...base(), ...luz(CINE[v].l), camara: CINE[v] }) }
+TEMAS.portada = { propuesta: () => ({ ...base(), ...luz(CINE[v].l, true), camara: CINE[v] }) }
 const deMapa = MAPAS[q.get('tema')]
 const tema = TEMAS[q.get('tema') ?? 'tirador']
 
