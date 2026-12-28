@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: medir la dificultad de las celdas de las primeras horas",
+    "texto": "Ahora se mide cuánto cuesta ganar las celdas de las primeras horas, sin cambiar nada del juego.",
+    "pr": 547,
+    "issue": 544,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la ayuda de la primera partida dice cómo cambiar de autómata",
     "texto": "La ayuda de tu primera partida en la muralla ya dice cómo cambiar de autómata: con un clic o con las teclas del 1 al 9.",
     "pr": 546,
