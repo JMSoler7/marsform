@@ -5,38 +5,36 @@ import { setDebugShown, useDebugShown } from '../game/debug'
 import { CHASSIS } from '../game/muralla/chasis'
 
 /**
- * Las cuatro entradas del índice. Cada línea (o fila) es una regla del juego tal como la aplica el
- * servidor: si cambia la regla, cambia la línea.
+ * Las cuatro entradas del índice. Cada fila es una regla del juego tal como la aplica el servidor:
+ * si cambia la regla, cambia la fila. Etiqueta y dato, sin frases.
  */
-function sections({ green, probes }) {
+function sections() {
   const touch = window.matchMedia('(pointer: coarse)').matches
   return [
     {
       id: 'mapa', glyph: 'target', title: 'Mapa',
-      lines: [
-        touch ? 'Arrastra para moverte y pellizca para acercar.'
-          : 'Arrastra para moverte y usa la rueda para acercar.',
-        'El botón de diana vuelve al Núcleo.',
-        'Solo se conquista lo que toca tu muralla, también en diagonal.',
-        'Niebla: pulsa una celda junto a lo conocido y «Reconocer».',
-        `Reconoce una sonda, no tus máquinas. Hasta ${probes} a la vez.`,
+      rows: [
+        ['Mover', 'Arrastra'],
+        ['Acercar', touch ? 'Pellizca' : 'Rueda'],
+        ['Núcleo', 'Diana'],
+        ['Conquistar', 'Junto al muro'],
+        ['Niebla', '«Reconocer»'],
       ],
     },
     {
       id: 'construir', glyph: 'build', title: 'Construir',
-      lines: [
-        'La luz y los componentes no se guardan. Si no sobran, no se construye.',
-        'Las monedas de los bancos y del Núcleo entran solas.',
-        'Cada taller gasta su componente y los de los talleres anteriores.',
-        'La perforadora, sobre un yacimiento, saca reservas. Cada nave de acopio guarda 2.100 t más.',
-        'Subir de nivel cuesta monedas; desde el nivel 6, también reservas.',
-        'Cada cuadrilla lleva una obra. Las grúas, enterradas, dan más.',
-        'Cancelar una construcción devuelve lo pagado.',
+      rows: [
+        ['Luz y piezas', 'Deben sobrar'],
+        ['Reservas', 'Perforadora'],
+        ['Más almacén', 'Nave de acopio'],
+        ['Desde nivel 6', 'Pide reservas'],
+        ['Más obras', 'Grúas'],
+        ['Cancelar', 'Devuelve todo'],
       ],
     },
     {
       id: 'conquistar', glyph: 'maquinas', title: 'Conquistar',
-      // Etiqueta y dato. En táctil no hay filas de teclado.
+      // En táctil no hay filas de teclado.
       rows: [
         ['Mover', touch ? 'Arrastra' : 'Mantén clic'],
         ['Cambiar', touch ? 'Toca otro' : 'Clic, 1–9'],
@@ -53,27 +51,23 @@ function sections({ green, probes }) {
     },
     {
       id: 'marte', glyph: 'terraformacion', title: 'Marte',
-      lines: [
-        'Calefactor: temperatura. Extractor de gas: presión. Condensador: agua.',
-        'Invernadero de algas: oxígeno. Pide agua líquida.',
-        'Cada umbral cambia las reglas. Toca una barra para ver cuánto falta.',
-        'La fuga resta presión y, con frío, la evaporación resta agua. Un hito logrado no se pierde.',
-        `Celda verde: primeras plantas, edificio de nivel 3 y cinco vecinas tuyas. Rinde un ${green} más.`,
-        'Cada módulo de vivienda trae colonos y cuesta más que el anterior. Cada 15, una cuadrilla más.',
+      rows: [
+        ['Temperatura', 'Calefactor'],
+        ['Presión', 'Extractor de gas'],
+        ['Agua', 'Condensador'],
+        ['Oxígeno', 'Invernadero de algas'],
+        ['Celda verde', 'Plantas, nivel 3, 5 vecinas'],
+        ['Colonos', 'Módulos de vivienda'],
       ],
     },
   ]
 }
 
-export default function HelpPanel({ config, player, onReset, onNews, onTutorial, onLogout, busy }) {
+export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogout, busy }) {
   const [open, setOpen] = useState(null)
   const top = useRef(null)
   const debugShown = useDebugShown()
-  const list = sections({
-    probes: player?.niebla?.plazas ?? 2,
-    green: (Number(player?.planeta?.rendimiento_en_verde ?? 1.25) - 1)
-      .toLocaleString('es-ES', { style: 'percent' }),
-  })
+  const list = sections()
   const section = list.find((one) => one.id === open)
 
   // La consola es la que hace scroll: cada sección empieza por arriba.
@@ -87,8 +81,7 @@ export default function HelpPanel({ config, player, onReset, onNews, onTutorial,
         </div>
         <p className="section-title">{section.title}</p>
         <ul className="list">
-          {section.lines?.filter(Boolean).map((line) => <li key={line}>{line}</li>)}
-          {section.rows?.filter(Boolean).map(([label, value]) => (
+          {section.rows.filter(Boolean).map(([label, value]) => (
             <li key={label}><strong>{label}</strong> · {value}</li>
           ))}
           {section.chassis && CHASSIS.map(({ role, name, ayuda }) => (
