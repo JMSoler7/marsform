@@ -45,9 +45,6 @@ class Parcela:
     blueprint: Plano
     level: int = 1
     stored: Decimal = Decimal('0')
-    target_x: int = None
-    target_y: int = None
-    aimed_at: datetime = None
 
     @property
     def blueprint_id(self):
@@ -83,7 +80,6 @@ PLACA = Plano('solar', produces='energy', rate=Decimal('2'))
 TALLER = Plano('taller', upkeep={'energy': Decimal('1')})
 DEPURADORA = Plano(support.PURIFIER, upkeep={'energy': Decimal('0.5')})
 BANCO = Plano('banco', produces='money', rate=Decimal('0.2'))
-BATERIA = Plano(support.BATTERY)
 
 
 def avanzar(colonia, parcelas, ahora=UNA_HORA, stipend_rate=Decimal('0')):
@@ -137,39 +133,11 @@ class RelojTests(SimpleTestCase):
     def test_el_banco_y_la_subvencion_van_a_la_cartera_sin_tope(self):
         banco = Parcela(0, 0, BANCO, stored=Decimal('30'))
         colonia = Colonia(stipend=Decimal('5'))
-        self.assertEqual(avanzar(colonia, [banco], stipend_rate=Decimal('0.1')), ([banco], []))
+        self.assertEqual(avanzar(colonia, [banco], stipend_rate=Decimal('0.1')), [banco])
         # Lo guardado (30 y 5) y una hora de cada uno (720 y 360).
         self.assertEqual(colonia.money, Decimal('1115'))
         self.assertEqual((banco.stored, colonia.stipend), (Decimal('0'), Decimal('0')))
         self.assertEqual(colonia.last_tick_at, UNA_HORA)
-
-    def test_la_bateria_cobra_su_municion(self):
-        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
-        colonia = Colonia(money=Decimal('1000'))
-        self.assertEqual(avanzar(colonia, [bateria]), ([], []))
-        # Una hora de reloj, pero solo gasta los cinco minutos que tarda en llegar al tope.
-        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO)
-        self.assertTrue(economia.firing(bateria))
-
-    def test_la_bateria_al_tope_no_gasta_ni_calla(self):
-        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
-        colonia = Colonia(money=Decimal('1000'))
-        # De un minuto en un minuto, el bombardeo entero cuesta lo mismo que de una vez.
-        for minuto in range(1, 8):
-            avanzar(colonia, [bateria], AHORA + timedelta(minutes=minuto))
-        self.assertEqual(colonia.money, Decimal('1000') - support.BATTERY_AMMO)
-
-        colonia.money = Decimal('0')
-        self.assertEqual(avanzar(colonia, [bateria]), ([], []))
-        self.assertTrue(economia.firing(bateria))
-
-    def test_sin_dinero_la_bateria_calla(self):
-        bateria = Parcela(0, 0, BATERIA, target_x=1, target_y=1, aimed_at=AHORA)
-        colonia = Colonia(money=Decimal('10'))
-        self.assertEqual(avanzar(colonia, [bateria]), ([], [bateria]))
-        self.assertEqual(colonia.money, Decimal('0'))
-        self.assertEqual(
-            (bateria.target_x, bateria.target_y, bateria.aimed_at), (None, None, None))
 
     def test_el_silo_de_cargas_fabrica_hasta_su_tope(self):
         silo = Parcela(0, 0, Plano(support.MAGAZINE))
@@ -182,7 +150,7 @@ class RelojTests(SimpleTestCase):
         banco = Parcela(0, 0, BANCO)
         colonia = Colonia()
         self.assertEqual(
-            avanzar(colonia, [banco], AHORA + timedelta(milliseconds=100)), ([], []))
+            avanzar(colonia, [banco], AHORA + timedelta(milliseconds=100)), [])
         self.assertEqual(colonia.last_tick_at, AHORA)
         self.assertEqual(banco.stored, Decimal('0'))
 

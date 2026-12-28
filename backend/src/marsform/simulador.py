@@ -175,9 +175,6 @@ class Parcela:
     attached_to_id: int = None
     stored: Decimal = ZERO
     madurado: int = 0
-    target_x: int = None
-    target_y: int = None
-    aimed_at: datetime = None
 
     @property
     def blueprint_id(self):

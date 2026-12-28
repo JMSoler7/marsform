@@ -205,15 +205,10 @@ class AperturaTests(SimpleTestCase):
 
     def test_lo_que_se_congela_al_abrir(self):
         maquinas = una_de_cada()
-        # Una batería a medio bombardeo sobre la celda.
-        bateria = SimpleNamespace(
-            blueprint_id=1, blueprint=SimpleNamespace(key='bateria'), level=1,
-            target_x=8, target_y=0, suppression=lambda now: Decimal('0.2'))
-
-        abierta = abrir(maquinas=maquinas, parcelas=[bateria])
+        abierta = abrir(maquinas=maquinas)
 
         self.assertEqual(abierta.cuadrilla, maquinas)
-        self.assertEqual(abierta.obra.defence, Decimal('80'))
+        self.assertEqual(abierta.obra.defence, Decimal('100'))
         # Sin la cadena en pie, la colonia está en la apertura.
         self.assertEqual(abierta.obra.haste, Decimal('12'))
         self.assertEqual(

@@ -34,8 +34,6 @@ from django.conf import settings
 
 from .motor import poblacion
 
-ZERO = Decimal('0')
-
 # ── quién es quién ───────────────────────────────────────────────────────────
 
 # Los tres de apoyo. No ayudan a conquistar: hacen que el reloj de la obra se lleve bien.
@@ -62,7 +60,9 @@ CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 # (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
 # pasaron a ir solas a la cartera (#451): los que estén en pie se quedan. El huerto al aire libre
 # (`ORCHARD`) solo daba comida, que ya no frena a los colonos (#465): los que estén en pie se quedan.
-RETIRED = (BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
+# La batería de sitio (`BATTERY`) solo ablandaba la conquista por espera, y la conquista ahora se
+# juega (#530): las que estén en pie se quedan sin efecto.
+RETIRED = (BATTERY, BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST
 
@@ -83,40 +83,6 @@ PURIFIER_RELIEF = Decimal('0.20')
 # encontrarla es mirar debajo de cada piedra, que es la gracia la primera vez y un peaje la
 # segunda. No quita la búsqueda: la convierte en una inversión.
 WATCHTOWER_SIGHT = 7
-
-# ── la batería ───────────────────────────────────────────────────────────────
-#
-# La importante, y la que más cuidado necesita. Apunta a una celda enemiga y la ablanda mientras
-# dispara. El techo es **un anillo exacto**, y eso no es una casualidad de calibrado: la defensa crece
-# ×1,45 por anillo, así que `1 / 1,45 = 0,69` y quitar el 31 % es retroceder la celda un anillo justo.
-# Dos anillos serían el 52 % y tres el 67 %.
-#
-# El número estuvo en 0,20 mientras la defensa crecía a 1,25, y **lo movió una prueba**: al recalibrar
-# el sector (radio 20, ×1,45) `test_a_battery_softens_its_target_by_exactly_one_ring` se puso roja, que
-# es exactamente su trabajo. Lo que no cambia es el significado — un anillo, ni dos — y por eso el
-# número se deriva de la curva en vez de elegirse.
-#
-# Un anillo y no dos, y aquí está la razón de fondo: `GAME_DEFENCE_SPREAD` es 0,3, así que dentro
-# de un mismo anillo hay celdas un 30 % más caras que otras — y las celdas que de verdad quieres,
-# las que tienen una máquina enterrada, están en coordenadas fijas. Puede tocarte la peor de su
-# banda. Con el techo en un anillo, **la batería convierte la peor celda de un anillo en una
-# normal**; con dos, movería la frontera, y la frontera es el juego.
-BATTERY_CEILING = Decimal('0.31')
-# Lo que tarda en hacer todo su efecto: cinco minutos, lo que tarda una celda en tomarse a las pocas
-# horas de juego (`docs/ritmo.md`). Eran cuatro horas.
-BATTERY_FULL_SECONDS = 5 * 60
-BATTERY_PER_HOUR = BATTERY_CEILING * 3600 / BATTERY_FULL_SECONDS
-# Hasta dónde llega, en celdas. Dos: tiene que estar **cerca** del objetivo, así que cuando la
-# frontera avanza se queda detrás de las líneas y hay que mudarla. Ése es el freno bueno — la
-# batería no es poder, es poder en una dirección.
-BATTERY_RANGE = 2
-# La munición de un bombardeo entero. El coste variable es lo que impide bombardear el mapa entero
-# por costumbre y obliga a decidir qué celda merece el gasto. Se paga a lo largo de los
-# `BATTERY_FULL_SECONDS` y **al llegar al tope deja de gastar**: la celda se queda ablandada. Con un
-# ritmo de 5.760 monedas a la hora, cobrar también después haría que olvidarse diez minutos costara
-# el doble que el bombardeo.
-BATTERY_AMMO = Decimal('480')
-BATTERY_AMMO_PER_HOUR = BATTERY_AMMO * 3600 / BATTERY_FULL_SECONDS
 
 # ── el silo de cargas ────────────────────────────────────────────────────────
 #
@@ -263,39 +229,3 @@ def garage_bonus(parcel, parcels):
 def watchtowers(parcels):
     """Las vigías en pie, como pares (x, y). El cliente las usa para abrir la niebla."""
     return [(parcel.x, parcel.y) for parcel in _standing(parcels, WATCHTOWER)]
-
-
-def batteries(parcels):
-    """Las baterías en pie de esta colonia."""
-    return _standing(parcels, BATTERY)
-
-
-def suppression_on(parcels, x, y, now=None):
-    """Cuánta defensa le está quitando la artillería de esta colonia a la celda (x, y).
-
-    **No se suma.** Dos baterías sobre el mismo objetivo valen lo que la mejor de las dos: es la
-    regla 3, y sin ella la jugada óptima sería rodear la celda de cañones y el techo de un anillo
-    dejaría de ser un techo.
-    """
-    best = ZERO
-    for parcel in batteries(parcels):
-        if (parcel.target_x, parcel.target_y) == (x, y):
-            best = max(best, parcel.suppression(now))
-    return best
-
-
-def softened(defence, parcels, x, y, now=None):
-    """La defensa de una celda con el bombardeo aplicado."""
-    return Decimal(defence) * (Decimal('1') - suppression_on(parcels, x, y, now))
-
-
-def in_battery_range(battery, x, y):
-    """Si (x, y) está a tiro de esta batería."""
-    return max(abs(battery.x - x), abs(battery.y - y)) <= BATTERY_RANGE
-
-
-def suppression(hours):
-    """Cuánta defensa le ha quitado una batería a su objetivo tras `hours` horas de fuego."""
-    if hours <= 0:
-        return ZERO
-    return min(BATTERY_CEILING, (BATTERY_PER_HOUR * Decimal(hours)))

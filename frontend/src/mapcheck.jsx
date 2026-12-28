@@ -539,17 +539,6 @@ CITY.forEach(([x, y, key, level]) => {
   }
 })
 
-// La batería, apuntando a una celda libre de fuera: es lo que dibuja la línea de puntería.
-if (obras) {
-  const battery = parcels.get('1,1')
-  if (battery) {
-    battery.battery = {
-      range: 2, ceiling: '0.31', ammo: '480', full_seconds: 300,
-      target: { x: 3, y: 0 }, suppression: '0.13',
-    }
-  }
-}
-
 // Dos obras: una a medias y otra recién empezada, para ver el andamio a dos alturas.
 if (obras) {
   parcels.set('2,1', {
@@ -958,7 +947,6 @@ const BLUEPRINTS = [
   // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, rate_lvl1: '0', max_level: 1, build_seconds: 150 },
-  { key: 'bateria', name: 'Batería de sitio', familia: 'obra', kind: 'support', produces: null, description: 'Abarata la obra de una celda', build_cost: { money: '4000' }, upkeep_lvl1: { energy: '0.0333' }, rate_lvl1: '0', max_level: 1, build_seconds: 240 },
   { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
   { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },

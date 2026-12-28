@@ -57,7 +57,6 @@ urlpatterns = [
     path('parcels/relocate/', views.relocate_building, name='relocate'),
     # A qué taller pertenece una cochera. Ver `models.Parcel.attached_to`.
     path('parcels/attach/', views.attach_garage, name='attach'),
-    path('parcels/aim/', views.aim_battery, name='aim-battery'),
     path('parcels/cancel/', views.cancel_work, name='cancel-work'),
     path('parcels/rush/', views.rush_work, name='rush-work'),
     # La respuesta a «¿Tutorial?», guardada en la cuenta. Ver `models.Cuenta`.

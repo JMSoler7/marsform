@@ -21,7 +21,7 @@ import { paintBeyond } from '../render/sector'
 import { canScout, inFog, knownCells, scoutAt } from '../game/scouting'
 import { colonyMask, drawHolding, drawLock, wallSide } from '../render/holdings'
 import {
-  GLOW, aimLine, aimRange, cellGlow, dropIndicator,
+  GLOW, cellGlow, dropIndicator,
   selectionRing, spotlightRing, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
@@ -136,7 +136,6 @@ function originHidden(canvas, camera, origin) {
 
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
-  aiming, onAim,
   origin, armed = null, focus = null, hint = null, onHintRect,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
@@ -281,7 +280,7 @@ export default function MapCanvas({
   /**
    * Las máquinas que montan guardia: un taller terminado es un autómata en pie.
    *
-   * Solo los talleres. La vigía ve y no dispara, la batería machaca celdas lejanas y un banco no
+   * Solo los talleres. La vigía ve y no dispara, la batería de sitio está retirada y un banco no
    * tiene con qué: quien mata a un bicho en el muro tiene que ser algo que el jugador reconozca
    * como un arma, porque el trazador sale de su celda.
    */
@@ -509,7 +508,6 @@ export default function MapCanvas({
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     spotlight,
     footprintOf,
-    aiming,
     relocating,
     // Las dos preguntas del bloque, en el mismo sitio que las contesta el gesto: qué casillas ocupa
     // y si caben. Duplicarlas en el pintor era la forma de que el fantasma y el servidor discreparan.
@@ -1193,30 +1191,11 @@ export default function MapCanvas({
      * pulsar para tenerla — a cambio, mirar el mapa vuelve a ser mirar un sitio.
      */
 
-    // Las baterías y lo que están machacando. Se dibuja siempre, no solo al seleccionarlas: es la
-    // única forma de ver de un vistazo qué está ablandando la colonia, y una batería disparando a
-    // una celda que ya no interesa es un gasto de munición que hay que poder notar.
-    if (lod !== 'orbita') {
-      s.parcels.forEach((parcel) => {
-        const target = parcel.battery?.target
-        if (!target || parcel.owner !== s.username) return
-        const share = Number(parcel.battery.suppression ?? 0)
-          / Math.max(0.0001, Number(parcel.battery.ceiling ?? 0.2))
-        aimLine(ctx, parcel, target, tile, clock, Math.min(1, share))
-        targetFrame(ctx, target.x, target.y, tile, '#D8A84A')
-      })
-    }
-    if (s.aiming) {
-      aimRange(ctx, s.aiming.x, s.aiming.y, Number(s.aiming.range ?? 2), tile, clock)
-    }
-
     /*
      * **La marca del tutorial**: «mira aquí».
      *
      * Va en el mapa y no en una flecha sobre la interfaz porque lo que el tutorial enseña es a leer
-     * el mapa. Es el marco de objetivo de las baterías, en ámbar y latiendo: se vuelve a ver al
-     * apuntar un cañón, así que aprender aquí que significa «esta celda» sirve
-     * para después.
+     * el mapa. Es un marco de objetivo, en ámbar y latiendo.
      *
      * Y no se dibuja si es la celda que ya está seleccionada: ahí ya hay un anillo de selección, y
      * dos marcos concéntricos en la misma casilla se leen como un error de dibujo.
@@ -1686,18 +1665,11 @@ export default function MapCanvas({
   }
 
   const handleClick = (e) => {
-    // Un arrastre o un pellizco no es un toque, tampoco para apuntar una batería.
+    // Un arrastre o un pellizco no es un toque.
     if (drag.current.touch && drag.current.moved) return
     const cell = tileAt(e)
     if (relocating) {
       resolveRelocation(cell)
-      return
-    }
-    // Con una batería eligiendo objetivo, el clic apunta. El servidor rechaza lo que no valga —
-    // fuera de alcance, celda propia, fuera del sector — y su mensaje es mejor que una regla
-    // repetida aquí que pueda discrepar de la suya.
-    if (aiming) {
-      onAim?.(aiming, cell)
       return
     }
     if (drag.current.moved) return
