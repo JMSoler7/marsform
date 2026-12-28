@@ -7,7 +7,7 @@
  * autómatas) la partida no necesita nada más; al terminar, `resultado()` es lo que se le manda.
  */
 import { choca, crearCaminos } from './caminos'
-import { azar, cerca, clamp, dentro, lerp, P, tramos, WH } from './geometria'
+import { azar, cerca, clamp, dentro, ESPERAN, lerp, P, tramos, WH } from './geometria'
 import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
@@ -96,12 +96,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     caminos.pon(clave, muros, redondos)
     for (const b of bugs) b.think = 0
   }
-  // La horda: tiene un número fijado al empezar y espera fuera, en el horizonte, delante de cada
-  // tramo. `grupos` dice dónde y cuántos (para el minimapa).
+  // La horda: tiene un número fijado al empezar y espera fuera de cámara, delante de cada tramo.
+  // `grupos` dice dónde y cuántos (para el minimapa).
   const total = dificultad.horda ?? 0
-  const grupos = segs.map((s) => ({
-    x: clamp(s.mx + s.dz * 15, -9, 30), z: clamp(s.mz - s.dx * 15, -23, 23), n: 0,
-  }))
+  const grupos = ESPERAN.map(([x, z]) => ({ x, z, n: 0 }))
   for (let i = 0; i < total; i++) grupos[REPARTO[i % REPARTO.length]].n++
   // Los tramos que faltan por cerrar al empezar: cada uno menos el último suelta una oleada.
   const porCerrar = segs.filter((s) => !s.lock).length

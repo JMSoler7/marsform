@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
+from .equilibrio import equilibrio
 from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, Soldier, SoldierType
 from .motor import muralla
 
@@ -432,6 +433,7 @@ class PrimerasCeldasTests(SimpleTestCase):
     PARTIDAS = 100
     CELDAS = ((1, False, False), (2, False, False), (2, True, False), (2, False, True))
 
+    @equilibrio
     def test_las_primeras_celdas_se_ganan(self):
         pedido = [
             (brigada, anillo, nido, guardia, torpe)
@@ -465,6 +467,7 @@ class PrimerasCeldasTests(SimpleTestCase):
             self.assertTrue(15 <= vivos <= 25, medidas)
         self.assertGreaterEqual(lejos, 40, medidas)
 
+    @equilibrio
     def test_la_duracion_crece_poco_a_poco(self):
         medidas = jugar([caso(('raso',), anillo, partidas=20) for anillo in range(1, 11)])
 
