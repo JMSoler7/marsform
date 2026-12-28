@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Intro para conquistar y para seguir al acabar la muralla",
+    "texto": "Ya puedes pulsar Intro para conquistar la celda que estás mirando y para seguir cuando acaba la partida.",
+    "pr": 528,
+    "issue": 526
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Fuera «Tiempos»: el mapa de esperas ya no dice nada con la conquista jugada",
     "texto": "Se quita el botón «Tiempos» y el mapa de esperas, y la Ayuda ya no dice que explorar lo lejano lleve horas.",
     "pr": 525,
