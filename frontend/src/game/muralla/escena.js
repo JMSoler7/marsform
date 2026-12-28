@@ -11,9 +11,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
-  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoTirador, ico, malla, materiales, muroGeo,
-  pon, tapaLuz, textura, tinta,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
+import { une } from './piezas'
+import { ASOMA } from './simulacion'
+import { BOCA, cuerpoTirador } from './tirador'
 import { animaBicho, cuerpoBicho, mataBicho, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
 import { COLORES } from './colores'
@@ -209,45 +212,107 @@ export function crearEscena(lienzo, J, { semilla }) {
   }
 
   // ---------- los muros ----------
+  // Cada tramo se ve según su estado. Las geometrías se hacen cuando hacen falta y se guardan: el
+  // muro sube por décimas.
+  const hechas = new Map()
+  const guardada = (clave, haz) => {
+    if (!hechas.has(clave)) hechas.set(clave, haz())
+    return hechas.get(clave)
+  }
+  const matLuz = brillo(AZUL, 1.3)
+  const vacia = new THREE.BufferGeometry()
   const muros = J.segs.map((s) => {
     const g = new THREE.Group()
     g.position.set(s.mx, 0, s.mz)
     g.rotation.y = s.giro
     scene.add(g)
-    const sube = new THREE.Group()
-    sube.position.y = (s.h - 1) * (WH + 0.2)
-    g.add(sube)
-    malla(sube, muroGeo(s.len - 0.5), mat.METAL)
-    const tapa = malla(sube, caja(s.len - 0.5, 0.13, 0.5, 0.04), tapaLuz('#ffa030'))
-    tapa.position.y = WH + 0.05
+    // La cara buena (+z) mira siempre a la cámara: en los tramos de abajo es la de fuera.
+    const cara = new THREE.Group()
+    cara.rotation.y = cos(s.giro) < -0.5 ? PI : 0
+    cara.scale.z = GROSOR
+    g.add(cara)
+    const largo = s.len - 0.5
+    const cuerpo = malla(cara, vacia, mat.METAL)
+    const luz = malla(cara, vacia, matLuz, false)
+    const corona = malla(cara, coronaGeo(largo), tapaLuz('#4fd8ca'), false)
     const linea = malla(g, mergeGeometries(Array.from({ length: floor(s.len / 0.9) },
       (_, k) => pon(caja(0.5, 0.05, 0.22, 0.02), -s.len / 2 + 0.6 + k * 0.9, 0.1, 0))),
     brillo('#ffb347', 1.6), false)
-    return { sube, tapa, linea }
+    // `herida` es lo que le han quitado y no se ha vuelto a levantar; `tumbado`, por un gigante.
+    return { largo, cuerpo, luz, corona, linea, h: s.h, herida: 0, roido: false, tumbado: false }
   })
-  const postes = P.map(([x, z]) => {
-    const o = malla(scene, mergeGeometries([
-      tinta(pon(caja(1.15, WH + 0.5, 1.15, 0.1), 0, (WH + 0.5) / 2, 0), '#747986'),
-      tinta(pon(caja(1.35, 0.35, 1.35, 0.08), 0, WH + 0.45, 0), '#d9d5cb'),
-      tinta(pon(caja(1.4, 0.4, 1.4, 0.08), 0, 0.2, 0), '#4d515c'),
-    ]), mat.METAL)
-    o.position.set(x, 0, z)
-    return o
-  })
-  const muralla = (padre, largo, x, z) => {
-    const o = malla(padre, muroGeo(largo), mat.METAL)
-    o.position.set(x, 0, z)
-    o.rotation.y = PI / 2
-    const c = malla(padre, caja(largo, 0.13, 0.5, 0.04), tapaLuz('#6fe8da'))
-    c.position.set(x, WH + 0.05, z)
-    c.rotation.y = PI / 2
+
+  function estadoDe(m, s) {
+    m.herida = max(0, m.herida + m.h - s.h)
+    m.h = s.h
+    if (s.lock) m.herida = 0
+    if (m.herida < 0.01) m.roido = m.tumbado = false
+    else if (m.herida > 0.04) m.roido = true
+    if (s.lock) return 'cerrado'
+    if (m.tumbado) return 'roto'
+    return m.roido ? 'roido' : 'medias'
   }
-  for (const [z0, z1] of [[-40, -9], [9, 34]]) muralla(scene, z1 - z0, -12, (z0 + z1) / 2)
+
+  function pintaTramo(m, s) {
+    const estado = estadoDe(m, s)
+    const cerrado = estado === 'cerrado'
+    // Sin cerrar, como mucho nueve décimas: entero solo se ve el que ya no se salta.
+    const nivel = cerrado ? 10 : s.h < ASOMA ? 0 : min(9, Math.round(s.h * 10))
+    const clave = `${estado}:${nivel}:${m.largo.toFixed(2)}`
+    if (clave !== m.clave) {
+      m.clave = clave
+      const geo = guardada(clave, () => (cerrado
+        ? muroEntero(m.largo)
+        : { cuerpo: tramoGeo(estado, m.largo, (nivel / 10) * WH) }))
+      m.cuerpo.geometry = geo.cuerpo ?? vacia
+      m.luz.geometry = geo.luz ?? vacia
+      m.cuerpo.visible = !!geo.cuerpo
+      m.luz.visible = m.corona.visible = cerrado
+      m.linea.visible = !cerrado
+      // Con muro encima, la marca del suelo se aparta hacia dentro.
+      m.linea.position.z = nivel ? 1.1 : 0
+    }
+  }
+
+  const postes = new THREE.InstancedMesh(posteGeo(), mat.METAL, P.length)
+  postes.castShadow = postes.receiveShadow = true
+  postes.frustumCulled = false
+  scene.add(postes)
+  const alturaPoste = P.map(() => 0)
+  const marco = new THREE.Matrix4()
+  const ponePoste = (i) => postes.setMatrixAt(i, marco.makeTranslation(P[i][0], alturaPoste[i], P[i][1]))
+  P.forEach((_, i) => ponePoste(i))
+
+  // ---------- la muralla de la colonia ----------
+  const enLaColonia = (g, z) => g.clone().rotateY(PI / 2).translate(-12, 0, z)
+  const tapaColonia = tapaLuz(AZUL)
+  const muralla = (padre, tramosDe) => {
+    const piezas = tramosDe.map(([z0, z1]) => {
+      const { cuerpo, luz } = muroEntero(z1 - z0)
+      const z = (z0 + z1) / 2
+      return [enLaColonia(cuerpo, z), enLaColonia(luz, z), enLaColonia(coronaGeo(z1 - z0), z)]
+    })
+    const [cuerpo, luz, corona] = [0, 1, 2].map((k) => une(piezas.map((p) => p[k])))
+    malla(padre, cuerpo, mat.METAL)
+    malla(padre, luz, matLuz, false)
+    malla(padre, corona, tapaColonia, false)
+  }
+  muralla(scene, [[-40, -9], [9, 34]])
   // El tramo de la muralla que se baja cuando la celda se cierra.
   const porton = new THREE.Group()
-  porton.position.x = -12
   scene.add(porton)
-  muralla(porton, 17, 0, 0)
+  muralla(porton, [[-8.5, 8.5]])
+  {
+    const torre = torreGeo()
+    const zs = [-9, 9, -20, 21]
+    for (const [g, m, sombra] of [[torre.cuerpo, mat.METAL, true], [torre.luz, matLuz, false]]) {
+      const t = new THREE.InstancedMesh(g, m, zs.length)
+      t.castShadow = t.receiveShadow = sombra
+      zs.forEach((z, i) => t.setMatrixAt(i, marco.makeTranslation(-12, 0, z)))
+      t.computeBoundingSphere()
+      scene.add(t)
+    }
+  }
 
   // ---------- el verde que brota al cerrar ----------
   const plantas = []
@@ -321,7 +386,7 @@ export function crearEscena(lienzo, J, { semilla }) {
   /** La punta del cañón, hacia donde apunta ahora. */
   const boca = () => {
     const a = J.tirador.a
-    return [PUESTO.x + cos(a) * 2.6, PUESTO.y + 0.1, PUESTO.z + sin(a) * 2.6]
+    return [PUESTO.x + cos(a) * BOCA.largo, PUESTO.y + BOCA.alto, PUESTO.z + sin(a) * BOCA.largo]
   }
   function pintaTirador(dt) {
     if (!tirador) return
@@ -549,10 +614,11 @@ export function crearEscena(lienzo, J, { semilla }) {
         fx.wave(seg.mx, seg.mz, seg.len, '#7ff0e0', 0.6)
         break
       case 'tramoroto':
-        fx.burst(seg.mx, 1.5, seg.mz, 16, ['#8b8f98', '#c96a3c'], 8)
+        muros[e.seg].tumbado = true
+        fx.burst(seg.mx, 1.5, seg.mz, 16, ['#b3a596', '#8c7f73'], 8)
         break
       case 'roe':
-        fx.burst(e.x, 1.2, e.z, 2, ['#8b8f98', '#c96a3c'], 3)
+        fx.burst(e.x, 1.2, e.z, 2, ['#b3a596', '#8c7f73'], 3)
         break
       case 'pisoton':
         SONIDOS.estallido()
@@ -654,22 +720,22 @@ export function crearEscena(lienzo, J, { semilla }) {
   function pintaMuros(dt) {
     J.segs.forEach((s, i) => {
       const m = muros[i]
-      m.sube.position.y = lerp(m.sube.position.y, (s.h - 1) * (WH + 0.2), min(1, dt * 10))
-      m.tapa.material.emissive.set(s.lock ? '#4fd8ca' : '#ff9020')
+      pintaTramo(m, s)
       // El tramo que atrae una Remachadora late.
       const atrae = !s.lock && J.bots.some((b) => b.imanQueda > 0 && b.iman === i)
-      m.tapa.material.emissiveIntensity = (s.lock ? 0.9 : 1.2) + s.flash * 6
+      m.corona.material.emissiveIntensity = 0.9 + s.flash * 6
+      m.linea.material.emissiveIntensity = 1.1 + sin(J.S.t * 6) * 0.6 + s.flash * 6
         + (atrae ? 2.5 + sin(J.S.t * 14) * 2 : 0)
-      m.linea.visible = s.h < 0.98
-      m.linea.material.emissiveIntensity = 1.1 + sin(J.S.t * 6) * 0.6
     })
-    postes.forEach((p, i) => {
+    P.forEach((_, i) => {
       const h = i === 0 || i === P.length - 1 ? 1 : max(J.segs[i - 1].h, J.segs[i].h)
-      p.position.y = lerp(p.position.y, (h - 1) * (WH + 0.6), min(1, dt * 8))
+      alturaPoste[i] = lerp(alturaPoste[i], (h - 1) * (WH + 0.7), min(1, dt * 8))
+      ponePoste(i)
     })
+    postes.instanceMatrix.needsUpdate = true
     if (J.S.end && J.S.ganada) {
       reverdece(J.S.end * 9)
-      porton.position.y = -min(WH + 0.4, J.S.end * 1.6)
+      porton.position.y = -min(WH + 0.7, J.S.end * 1.6)
       for (const p of plantas) {
         const t = clamp((J.S.end * 9 - p.userData.d - 2) / 5)
         p.scale.setScalar(p.userData.s * (t < 1 ? 1.2 * sin(t * PI * 0.6) * 0.97 : 1.1))
@@ -753,6 +819,10 @@ export function crearEscena(lienzo, J, { semilla }) {
     },
     cierra() {
       removeEventListener('resize', mide)
+      for (const geo of hechas.values()) {
+        geo.cuerpo?.dispose()
+        geo.luz?.dispose()
+      }
       scene.traverse((o) => {
         o.geometry?.dispose()
         for (const m of [].concat(o.material ?? [])) {
