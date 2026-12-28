@@ -39,13 +39,21 @@ export function colorDeMarco(anillo, celda, curvas) {
   return 'ambar'
 }
 
-/** La dificultad entera en pocas palabras, para «Ahora»: «muchos, gigante». */
+/**
+ * Cuántos bichos hay que matar en una partida, gigantes incluidos: lo que enseña la barra al
+ * empezar (`J.restan`). `dificultad` es la del servidor, con su `horda` sin gigantes.
+ */
+export function bichos(dificultad) {
+  return Number(dificultad.horda ?? 0) + Number(dificultad.gigantes ?? 0)
+}
+
+/** La dificultad entera en pocas palabras, para «Ahora»: «155 bichos, con gigante». */
 export function resumen(dificultad) {
   if (!dificultad) return ''
   const giants = Number(dificultad.gigantes ?? 0)
   return [
-    cuantos(dificultad.ritmo),
-    giants === 1 && 'gigante',
-    giants > 1 && `${giants} gigantes`,
+    `${bichos(dificultad)} bichos`,
+    giants === 1 && 'con gigante',
+    giants > 1 && `con ${giants} gigantes`,
   ].filter(Boolean).join(', ')
 }

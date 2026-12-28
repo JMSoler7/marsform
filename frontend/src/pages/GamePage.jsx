@@ -285,6 +285,14 @@ export default function GamePage() {
     wasInFog.current = selectedInFog ? selectedKey : null
   }, [selectedKey, selectedInFog, loadBriefing])
 
+  // La horda de la ficha depende de los autómatas libres: si cambian con ella abierta, se vuelve a
+  // pedir.
+  const crew = (player?.soldiers ?? [])
+    .map((one) => `${one.slots - one.out}:${one.level}`).join()
+  useEffect(() => {
+    if (briefing) loadBriefing(briefing.x, briefing.y)
+  }, [crew, loadBriefing])
+
   // Las vueltas de explorador ya contadas, para no repetirlas antes de que conteste el servidor.
   const seenScouts = useRef(new Set())
   const { scouts } = colonyReport

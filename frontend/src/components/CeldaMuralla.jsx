@@ -7,7 +7,7 @@ import { formatLeft, repairLeft } from '../game/clock'
 import { automatasLibres } from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
-import { cuantos } from '../game/dificultad'
+import { bichos } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
 /**
@@ -48,12 +48,11 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
     <div className="card">
       <div className="celda-reto">
         <span className="celda-bichos">
-          {capital(cuantos(partida.ritmo))}
-          {partida.vida_bichos >= 1.15 ? ' y duros' : ''}
+          {bichos(partida)} bichos{partida.vida_bichos >= 1.15 ? ' duros' : ''}
         </span>
         {partida.gigantes > 0 && (
           <span className="celda-gigante">
-            {partida.gigantes === 1 ? 'Gigante' : `${partida.gigantes} gigantes`}
+            {partida.gigantes === 1 ? 'con gigante' : `con ${partida.gigantes} gigantes`}
           </span>
         )}
       </div>
@@ -108,8 +107,4 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
       )}
     </div>
   )
-}
-
-function capital(word) {
-  return word[0].toUpperCase() + word.slice(1)
 }
