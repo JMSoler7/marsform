@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: el Zumbador tiene habilidad, «Señuelo»",
+    "texto": "El Zumbador estrena «Señuelo»: durante unos segundos los bichos cercanos le persiguen a él y dejan en paz el muro y a los demás.",
+    "pr": 577,
+    "issue": 565
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Pantalla principal en escritorio: Marte compacto arriba a la derecha y fuera la columna izquierda",
     "texto": "En el ordenador, Marte y la gente se ven ahora arriba a la derecha, las reservas junto a los recursos y el mapa queda libre por la izquierda.",
     "pr": 576,
