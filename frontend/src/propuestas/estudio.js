@@ -40,7 +40,7 @@ const TEMAS = {
       a(pieza(v, 'torre', mat), 0.3)
       a(pieza(v, 'poste', mat), 8.6)
     },
-    vistas: { frente: [5, 5.6, 14, 1, 2.1, 0], cerca: [6.4, 3.6, 5.6, 2.8, 1.7, 0] },
+    vistas: { frente: [6, 7, 19, 1, 2.7, 0], cerca: [6.4, 3.6, 5.6, 2.8, 1.7, 0] },
     propuesta: () => ({
       muro: (len) => une(MURALLAS[v].muro(len)), poste: () => une(MURALLAS[v].poste()),
       torre: (mat) => pieza(v, 'torre', mat), tirador: cuerpoTirador('B'),
@@ -54,7 +54,7 @@ const TEMAS = {
         g.add(o)
       })
     },
-    vistas: { frente: [0, 9.5, 14.5, 0, 0.7, 0.2] },
+    vistas: { frente: [0, 8, 12.6, 0, 0.9, -0.2] },
   },
 }
 const SEIS = ['raso', 'cryo', 'mortero', 'zumbador', 'rodillo', 'remachadora']
