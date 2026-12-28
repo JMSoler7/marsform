@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Averías a la vista: cuánto falta para que vuelvan los autómatas",
+    "texto": "Cuando tus autómatas están averiados, la celda te dice cuánto falta para que vuelvan y el botón se enciende solo.",
+    "pr": 499,
+    "issue": 497
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Tutorial y Ayuda: la primera conquista se juega",
     "texto": "El tutorial ya te lleva a jugar tu primera conquista levantando el muro, y la Ayuda explica cómo se juega.",
     "pr": 498,
