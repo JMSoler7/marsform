@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BuildingCard from './BuildingCard'
 import Glyph from './Glyph'
-import { byFamily, defaultFamily, hasBuildable } from '../game/catalogue'
+import { buildState, byFamily, defaultFamily, hasBuildable } from '../game/catalogue'
 import { FAMILIES } from '../game/families'
 
 /**
@@ -113,5 +113,84 @@ export default function BuildingsPanel({
         ))}
       </div>
     </>
+  )
+}
+
+/**
+ * **La bandeja del escritorio**: sin pestañas. En una fila, lo que se puede levantar ahora, ordenado
+ * por familia; lo demás, tras un botón con candado y número, que lo despliega encima. La fila de las
+ * bloqueadas se abre sola si se señala una o el tutorial la pide.
+ */
+export function BuildingsTray({
+  blueprints, wallet, headroom, target, busy, crewsFree, armed, goals, pointed, onBuild, onArm,
+  coached, loaded, reservas, onShowSources, error,
+}) {
+  const [unfolded, setUnfolded] = useState(false)
+  // La ficha con el detalle abierto: solo una, que flota sobre las demás.
+  const [detail, setDetail] = useState(null)
+
+  const colony = { wallet, headroom, crewsFree, goals }
+  const cards = byFamily(blueprints, colony, [pointed?.key, coached]).flatMap((group) => group.cards)
+  // La que está en la mano no se esconde aunque ya no llegue: hay que ver cuál es.
+  const open = (card) => card.key === armed || buildState(card, colony).can
+  const ready = cards.filter(open)
+  const locked = cards.filter((card) => !open(card))
+
+  const isLocked = (key) => locked.some((card) => card.key === key)
+  const askedPoint = loaded && isLocked(pointed?.key) ? pointed.at : null
+  const askedCoach = loaded && isLocked(coached) ? coached : null
+  useEffect(() => {
+    if (askedPoint || askedCoach) setUnfolded(true)
+  }, [askedPoint, askedCoach])
+
+  const card = (blueprint) => (
+    <BuildingCard
+      key={blueprint.key}
+      mini
+      blueprint={blueprint}
+      goals={goals}
+      wallet={wallet}
+      reservas={reservas}
+      onShowSources={onShowSources}
+      blueprints={blueprints}
+      headroom={headroom}
+      target={target}
+      busy={busy}
+      armed={armed === blueprint.key}
+      crewsFree={crewsFree}
+      pointedAt={pointed?.key === blueprint.key ? pointed.at : null}
+      detail={detail === blueprint.key}
+      onDetail={(show) => setDetail(show ? blueprint.key : null)}
+      onBuild={onBuild}
+      onArm={onArm}
+    />
+  )
+
+  return (
+    <div className="bandeja">
+      {error && <p className="console-error">{error}</p>}
+      <div className="plate bandeja-caja" role="group" aria-label="Construir">
+        {blueprints.length === 0 && <p className="note">Cargando…</p>}
+        {unfolded && locked.length > 0 && (
+          <div className="bandeja-fila is-bloqueadas">{locked.map(card)}</div>
+        )}
+        <div className="bandeja-fila">
+          {ready.map(card)}
+          {locked.length > 0 && (
+            <button
+              type="button"
+              className={`bandeja-candado${unfolded ? ' is-on' : ''}`}
+              aria-expanded={unfolded}
+              aria-label={`Bloqueadas: ${locked.length}`}
+              title="Bloqueadas"
+              onClick={() => { setUnfolded((was) => !was); setDetail(null) }}
+            >
+              <Glyph name="lock" size={20} />
+              <b>{locked.length}</b>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }

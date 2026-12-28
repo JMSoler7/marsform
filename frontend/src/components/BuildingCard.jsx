@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import BuildingArt from './BuildingArt'
@@ -9,6 +9,7 @@ import {
 } from '../game/resources'
 import { buildState, producerOf } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
+import { FAMILIES } from '../game/families'
 import { cellRing } from '../game/terrain'
 
 /**
@@ -38,18 +39,28 @@ function capitalize(text) {
  * La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela seleccionada donde
  * cabe. Cuando no se puede levantar, pulsarla abre el detalle; si se puede, o solo falta dinero, lo
  * abre también el «?».
+ *
+ * `mini` es la ficha de la bandeja del escritorio: dibujo y precio, con el borde y el icono de su
+ * familia; el nombre sale al pasar el ratón y el detalle flota encima, abierto por quien la pinta
+ * (`detail`, `onDetail`).
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
   onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, blueprints,
+  mini = false, detail = false, onDetail,
 }) {
-  const [open, setOpen] = useState(false)
+  const [own, setOwn] = useState(false)
+  const open = mini ? detail : own
+  const setOpen = mini ? onDetail : setOwn
+  const family = FAMILIES[blueprint.familia]
   // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
   // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
   const card = useRef(null)
   useEffect(() => {
     if (!pointedAt) return
+    // En la bandeja no hay lista que desplazar.
     const list = card.current.closest('.console-body')
+    if (!list) return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // Los 8 px dejan aire sobre el contorno.
     const offset = card.current.getBoundingClientRect().top - list.getBoundingClientRect().top - 8
@@ -59,12 +70,24 @@ export default function BuildingCard({
   useEffect(() => {
     if (!open) return
     const list = card.current.closest('.console-body')
+    if (!list) return
     const box = card.current.getBoundingClientRect()
     const view = list.getBoundingClientRect()
     if (box.bottom > view.bottom) {
       list.scrollTop += Math.min(box.bottom - view.bottom + 8, box.top - view.top - 8)
     }
   }, [open])
+  // En la bandeja el detalle flota centrado sobre la ficha; en las de los extremos se corre para no
+  // salirse de la pantalla.
+  const floating = useRef(null)
+  useLayoutEffect(() => {
+    const node = floating.current
+    if (!mini || !node) return
+    node.style.marginLeft = '0px'
+    const box = node.getBoundingClientRect()
+    const shift = Math.max(8 - box.left, 0) || Math.min(window.innerWidth - 8 - box.right, 0)
+    node.style.marginLeft = `${shift}px`
+  }, [mini, open])
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
@@ -118,11 +141,14 @@ export default function BuildingCard({
   return (
     <div
       ref={card}
-      className={`build-card${ready ? ' is-ready' : ''}`
+      className={`build-card${mini ? ' is-mini' : ''}${ready ? ' is-ready' : ''}`
         + `${locked ? ' is-locked' : ''}`
         + `${open ? ' is-open' : ''}`
         + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
-      title={blueprint.description}
+      title={mini ? blueprint.name : blueprint.description}
+      role={mini ? 'group' : undefined}
+      aria-label={mini ? blueprint.name : undefined}
+      style={mini ? { '--familia': family?.color } : undefined}
       // El asidero del tutorial: es lo que su foco ilumina cuando toca construir esto. Ver
       // `Coach.jsx`; la clave del plano es la misma que usa el resto del juego.
       data-coach={`build-${blueprint.key}`}
@@ -189,25 +215,30 @@ export default function BuildingCard({
           return
         }
         if (armed) return onArm?.(null)
-        return ready ? onBuild(blueprint.key) : setOpen((was) => !was)
+        return ready ? onBuild(blueprint.key) : setOpen(!open)
       }}
     >
       <div className="build-card-art">
-        <BuildingArt kind={blueprint.key} size={72} />
+        <BuildingArt kind={blueprint.key} size={mini ? 60 : 72} />
+        {mini && family && (
+          <span className="build-card-family" title={family.name}>
+            <Glyph name={family.glyph} size={12} />
+          </span>
+        )}
         {!locked && (
           <button
             type="button"
             className="build-card-info"
             aria-label={`Qué es: ${blueprint.name}`}
             aria-expanded={open}
-            onClick={(event) => { event.stopPropagation(); setOpen((was) => !was) }}
+            onClick={(event) => { event.stopPropagation(); setOpen(!open) }}
           >
             <Glyph name="help" size={12} />
           </button>
         )}
       </div>
 
-      <p className="build-card-name">{blueprint.name}</p>
+      {!mini && <p className="build-card-name">{blueprint.name}</p>}
 
       {locked ? (
         // El clic y el arrastre son los de la ficha. No es un `<button>`: en Firefox no dejaría
@@ -239,7 +270,13 @@ export default function BuildingCard({
       )}
 
       {open && (
-        <div className="build-card-detail">
+        <div
+          ref={floating}
+          className={`build-card-detail${mini ? ' plate' : ''}`}
+          // Flotando sobre la bandeja, pulsar en él no es pulsar la ficha.
+          onClick={mini ? (event) => event.stopPropagation() : undefined}
+        >
+          {mini && <p className="build-card-name">{blueprint.name}</p>}
           <p className="build-card-desc">{blueprint.description}</p>
           {fix ? (
             <button

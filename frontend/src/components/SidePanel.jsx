@@ -25,14 +25,14 @@ const TABS = [
 ]
 
 /**
- * La consola de la colonia: **el menú de construcción**, más la ayuda.
+ * La consola de la colonia: **el menú de construcción**, más la ayuda. En escritorio, solo la ayuda.
  *
  * Va **encima** del mapa y no al lado: el mundo ocupa toda la pantalla y la interfaz flota
  * sobre él, que es lo que hace que se lea como un juego y no como una web con dos columnas.
  * El material es el mismo del HUD - chapa remachada y pozos hundidos - para que las dos
  * cosas sean el mismo objeto.
  *
- * Se abre y se cierra con la barra de abajo (`BarraAcciones`) y, en el móvil, con el ☰ de los mandos
+ * Se abre y se cierra con el ☰ de la barra de abajo (`BarraAcciones`) y, en el móvil, con el de los mandos
  * del mapa (ver `MapCanvas`). **En estrecho** tapa ese botón, así que se cierra con una «×». El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
  * la vista encima; la ayuda ocupa la pantalla entera (`is-full`).
  *
@@ -51,7 +51,8 @@ export default function SidePanel({
   pointed,
   // La ficha que el tutorial está pidiendo, para abrir su familia.
   coached,
-  // Si la pantalla lleva la barra de abajo (escritorio).
+  // Si la pantalla lleva la barra de abajo (escritorio): allí el panel es solo la ayuda, sin pestañas,
+  // y el catálogo es la bandeja de la barra (`BuildingsTray`).
   barra = false,
 }) {
   const narrow = useNarrow()
@@ -75,6 +76,7 @@ export default function SidePanel({
           <Glyph name="close" size={16} />
         </button>
       )}
+      {!barra && (
       <nav className="console-rail">
         {TABS.map((tab) => (
           <button
@@ -83,8 +85,7 @@ export default function SidePanel({
             className={`console-tab${section === tab.id ? ' is-active' : ''}`}
             onClick={() => onSection(tab.id)}
             // El asidero del tutorial: el tour ilumina la pestaña que toca abrir. Ver `Coach.jsx`.
-            // Con la barra de abajo, «Construir» lo señala allí (ver `BarraAcciones`).
-            data-coach={barra && tab.id === SECTIONS.BUILD ? undefined : `tab-${tab.id}`}
+            data-coach={`tab-${tab.id}`}
             // La pestaña es solo su icono: el nombre va para quien lee la pantalla o se para encima.
             aria-label={tab.label}
             title={tab.label}
@@ -93,13 +94,14 @@ export default function SidePanel({
           </button>
         ))}
       </nav>
+      )}
 
       {error && <p className="console-error">{error}</p>}
 
       {/* min-height:0 es lo que permite que esto haga scroll en vez de desbordar la
           ventana y esconder lo que no cabe. */}
       <div className="well console-body">
-        {isBuildSection(section) && (
+        {!barra && isBuildSection(section) && (
           <BuildingsPanel
             blueprints={blueprints}
             wallet={wallet}

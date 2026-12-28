@@ -8,10 +8,11 @@ import Glyph from './Glyph'
  * sitio. En el móvil no sale: allí mandan «Ahora» (`FranjaAhora`) y los mandos del mapa.
  *
  * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
- * opción se quedan apagados. Lo que está en marcha va en piezas pequeñas encima.
+ * opción se quedan apagados. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
+ * catálogo de «Construir», que va pegado a los botones.
  */
 export default function BarraAcciones({
-  player, onGo, building, consoleOpen, onBuild, onWorld, onConsole,
+  player, onGo, building, helpOpen, onBuild, onWorld, onHelp, bandeja,
 }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
@@ -70,6 +71,7 @@ export default function BarraAcciones({
           ))}
         </div>
       )}
+      {bandeja}
       <nav className="plate barra-botones" aria-label="Qué puedes hacer">
         <button
           type="button"
@@ -95,11 +97,11 @@ export default function BarraAcciones({
         </button>
         <button
           type="button"
-          className="franja-item barra-icono"
-          onClick={onConsole}
-          title="Consola"
-          aria-label="Consola"
-          aria-expanded={consoleOpen}
+          className={`franja-item barra-icono${helpOpen ? ' is-on' : ''}`}
+          onClick={onHelp}
+          title="Ayuda"
+          aria-label="Ayuda"
+          aria-expanded={helpOpen}
         >
           <Glyph name="menu" size={20} />
         </button>

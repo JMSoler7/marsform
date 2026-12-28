@@ -72,7 +72,7 @@ export default function Coach({ step, mapRect, onAck, onDismiss }) {
     left: one.x - pad, top: one.y - pad, width: one.w + pad * 2, height: one.h + pad * 2,
   }))
   const hole = holes[0] ?? null
-  const card = cardSpot(hole)
+  const card = cardSpot(hole, holes)
   /*
    * **Apagar la pantalla solo en los pasos duros.**
    *
@@ -219,7 +219,7 @@ function onScreen(box) {
  * Nunca encima del agujero, que es lo único que el jugador tiene que poder ver y pulsar. Y sin
  * objetivo, centrada abajo, que es donde no tapa ni la barra de recursos ni la consola.
  */
-function cardSpot(hole) {
+function cardSpot(hole, holes) {
   const width = 290
   const gap = 14
   // La barra de abajo (escritorio) no se tapa: la pantalla acaba, para la tarjeta, donde empieza ella.
@@ -245,5 +245,10 @@ function cardSpot(hole) {
   const below = hole.top + hole.height + gap
   // 170 es lo que mide la tarjeta más alta. Con menos sitio que eso, se pone arriba.
   if (below + 170 < floor) return { left, top: below, width }
-  return { left, top: Math.max(12, hole.top - 170 - gap), width }
+  // Encima, y por encima también de los otros agujeros que pisaría: con la ficha en la bandeja, la
+  // celda donde hay que soltarla queda justo arriba.
+  const top = Math.min(...holes
+    .filter((one) => one.left < left + width && one.left + one.width > left)
+    .map((one) => one.top))
+  return { left, top: Math.max(12, top - 170 - gap), width }
 }

@@ -20,6 +20,7 @@ import SituationColumn from '../components/SituationColumn'
 import MarteCompacto from '../components/MarteCompacto'
 import Reserves from '../components/Reserves'
 import BarraAcciones from '../components/BarraAcciones'
+import { BuildingsTray } from '../components/BuildingsPanel'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
 import ParcelPopup from '../components/ParcelPopup'
@@ -30,7 +31,7 @@ import Pista from '../components/Pista'
 import { usePointedCard } from '../hooks/usePointedCard'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
-import { resourceMeta } from '../game/resources'
+import { resourceMeta, walletOf } from '../game/resources'
 import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
@@ -83,7 +84,8 @@ export default function GamePage() {
   const apaisado = useApaisado()
   // En los dos móviles, la ficha de la celda y la consola ocupan el mismo sitio: se ve una.
   const oneSlot = narrow || apaisado
-  // La consola empieza plegada: se abre con «Construir», con el ☰ o al pulsar un solar propio.
+  // La consola empieza plegada: se abre con «Construir», con el ☰ o al pulsar un solar propio. En
+  // escritorio, «Construir» es la bandeja de la barra y la consola, solo la ayuda (`section` dice cuál).
   const [dockOpen, setDockOpen] = useState(false)
   // En el móvil la situación se pliega a una línea; se recuerda como la deja el jugador.
   const [situationOpen, setSituationOpen, chooseSituation] = useAhora()
@@ -904,6 +906,17 @@ export default function GamePage() {
     setDockOpen(true)
   }
 
+  /** ☰ de la barra: abre la ayuda y, estando ya en ella, la cierra. */
+  const toggleHelp = () => {
+    if (dockOpen && section === SECTIONS.HELP) {
+      setDockOpen(false)
+      return
+    }
+    point()
+    setSection(SECTIONS.HELP)
+    setDockOpen(true)
+  }
+
   /** Al catálogo, a la ficha del edificio que piden Marte, la colonia o un precio en reservas. */
   const handleShowSources = (key) => {
     point(key)
@@ -943,6 +956,11 @@ export default function GamePage() {
   const showColumn = apaisado ? !popup && !dockOpen
     : narrow && !step && !reviewStep(review) && !popup && !dockOpen
 
+  // En escritorio «Construir» es la bandeja sobre la barra, y el panel lateral solo la ayuda.
+  const tray = !oneSlot && dockOpen && isBuildSection(section)
+  const panelOpen = dockOpen && !tray
+  const coached = step?.key?.match(/^build:([^:]+):/)?.[1]
+
   const planetWork = (parametro) => runAction(
     () => api.post('/marsform/planeta/obra/', { parametro }))
 
@@ -956,7 +974,8 @@ export default function GamePage() {
       style={{
         // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
         // En horizontal el mapa ya deja libre el carril (ver `index.css`).
-        '--dock-w': dockOpen && !oneSlot ? 'var(--dock-panel)' : '0px',
+        // La bandeja de «Construir» tampoco quita nada.
+        '--dock-w': panelOpen && !oneSlot ? 'var(--dock-panel)' : '0px',
       }}
     >
       <MapCanvas
@@ -1157,7 +1176,7 @@ export default function GamePage() {
           // Elegir pestaña a mano deja de señalar.
           onSection={(next) => { point(); setSection(next) }}
           pointed={pointed}
-          coached={step?.key?.match(/^build:([^:]+):/)?.[1]}
+          coached={coached}
           error={error}
           player={player}
           config={config}
@@ -1172,7 +1191,7 @@ export default function GamePage() {
           onReset={handleReset}
           onNews={news.reread}
           onTutorial={replayTutorial}
-          collapsed={!dockOpen}
+          collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
           barra={!oneSlot}
         />
@@ -1180,11 +1199,31 @@ export default function GamePage() {
           <BarraAcciones
             player={player}
             onGo={handleGoNow}
-            building={dockOpen && isBuildSection(section)}
-            consoleOpen={dockOpen}
+            building={tray}
+            helpOpen={panelOpen}
             onBuild={toggleBuild}
             onWorld={() => setWorld(true)}
-            onConsole={() => setDockOpen((open) => !open)}
+            onHelp={toggleHelp}
+            bandeja={tray && (
+              <BuildingsTray
+                blueprints={blueprints}
+                wallet={walletOf(player)}
+                reservas={player?.reservas}
+                headroom={player?.headroom}
+                goals={player?.planeta?.metas}
+                crewsFree={Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)}
+                loaded={!!player}
+                target={buildTarget}
+                busy={busy}
+                armed={armed}
+                pointed={pointed}
+                coached={coached}
+                error={error}
+                onShowSources={handleShowSources}
+                onBuild={handleBuild}
+                onArm={setArmed}
+              />
+            )}
           />
         )}
       </div>
