@@ -24,6 +24,8 @@
  *   ?marte=sube    Marte en sus valores de partida, con solo la temperatura subiendo
  *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
  *   ?terraformado  todos los hitos conseguidos
+ *   ?muralla  dos celdas libres con el muro a medias, (0,-1) casi cerrado y (-3,1) apenas
+ *             empezado, junto a (1,-1), intacta
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  «Ahora» desplegada en el móvil, que sin esto sale plegada (con `?dock=closed&sel=no`)
  *   ?tormenta  una tormenta de polvo en la barra de temperatura
@@ -561,6 +563,15 @@ parcels.set('2,3', { x: 2, y: 3, owner: null, defence: '2.4', max_defence: '9.1'
 // Aquí había otra colonia al lado, para comprobar que su muralla salía de otro color. Se ha ido con
 // el multijugador: el mapa solo devuelve lo tuyo y lo libre, así que una colonia ajena en el arnés
 // sería una comprobación de algo que ya no puede pasar.
+
+// `?muralla`: dos conquistas perdidas. (1,-1) queda sin tocar, para comparar.
+if (params.has('muralla')) {
+  [[0, -1, [1, 1, 1, 0.6, 1, 0.3, 0.42]], [-3, 1, [0.6, 0.3, 0, 0, 0, 0.22, 0.42]]]
+    .forEach(([x, y, muralla]) => parcels.set(`${x},${y}`, {
+      x, y, owner: null, defence: '2.4', max_defence: '2.4', ring: Math.max(Math.abs(x), Math.abs(y)),
+      muralla, _syncedAt: now,
+    }))
+}
 
 /**
  * `?niebla`: se conoce todo lo que está a un paso de la muralla, más (-1,-2), que ya se reconoció.
