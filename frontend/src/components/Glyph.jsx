@@ -84,6 +84,10 @@ const PATHS = {
   flag: 'M6 21V4 M6 4h11l-2.5 4L17 12H6',
   reach: 'M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4',
 
+  // El sonido de la partida, puesto y quitado.
+  sonido: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a8 8 0 0 1 0 11',
+  silencio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9.5l5 5 M21.5 9.5l-5 5',
+
   // Estado
   warn: 'M12 3 2.5 20h19L12 3Z M12 9v5 M12 17.5v.01',
   // El visto de «esto ya está». Solo trazo, como todo lo de aquí: a 9 píxeles, un visto relleno se

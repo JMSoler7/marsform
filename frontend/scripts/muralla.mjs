@@ -179,6 +179,13 @@ async function juega(base, tamano) {
     requestAnimationFrame(f)
   }))
   console.log(`  ${tamano.nombre}: ${ritmo.toFixed(1)} fotogramas por segundo (sin tarjeta gráfica)`)
+  // El silencio se pone con la tecla o con el botón; más abajo se mira que se recuerde.
+  const silencio = page.getByRole('button', { name: 'Silencio' })
+  assert.equal(await silencio.getAttribute('aria-pressed'), 'false')
+  if (tamano.opciones.hasTouch) await silencio.tap()
+  else await page.keyboard.press('m')
+  await page.locator('.muralla-sonido[aria-pressed="true"]').waitFor()
+  await compruebaPausa(page, tamano, foto)
   // Con la mano: arrastrar sobre el lienzo mueve al autómata elegido.
   const { width, height } = tamano.opciones.viewport
   const donde = () => page.evaluate(() => {
@@ -246,6 +253,17 @@ async function juega(base, tamano) {
     await abreFicha()
     if (intento === 1) await foto('3-a-medias')
     await entra()
+    assert.equal(await page.locator('.muralla-sonido').getAttribute('aria-pressed'), 'true',
+      'el silencio no se recuerda en otra partida')
+    // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
+    await page.keyboard.press('p')
+    await page.locator('.muralla-pausa').waitFor()
+    const parada = await page.evaluate(() => window.__muralla.J.S.t)
+    await pide('player/skip-clock/', { seconds: 90 })
+    await page.waitForTimeout(500)
+    assert.equal(await page.evaluate(() => window.__muralla.J.S.t), parada, 'en pausa corre el tiempo')
+    await page.keyboard.press('p')
+    await page.locator('.muralla-pausa').waitFor({ state: 'detached' })
     // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
     // servidor adelantando el suyo.
     await page.evaluate(() => window.__muralla.parar())
@@ -301,6 +319,56 @@ async function juega(base, tamano) {
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()
+}
+
+/**
+ * En pausa no corre el tiempo ni entran órdenes; se entra con `P`, al perder el foco o al ocultar la
+ * pestaña, y el clic con el que se sigue no manda nada.
+ */
+async function compruebaPausa(page, tamano, foto) {
+  const velo = page.locator('.muralla-pausa')
+  const estado = () => page.evaluate(() => {
+    const { J } = window.__muralla
+    return {
+      t: J.S.t, sel: J.mando.sel, sujeta: J.mando.sujeta,
+      bots: J.bots.map((b) => [b.x, b.z, b.tx, b.tz, b.c]),
+    }
+  })
+  const sigue = async () => {
+    const { width, height } = tamano.opciones.viewport
+    const antes = await estado()
+    if (tamano.opciones.hasTouch) await page.touchscreen.tap(width * 0.7, height * 0.4)
+    else await page.mouse.click(width * 0.7, height * 0.4)
+    await velo.waitFor({ state: 'detached' })
+    await page.waitForFunction((t) => window.__muralla.J.S.t > t, antes.t)
+    const despues = await estado()
+    assert.equal(despues.sujeta, false, 'el clic de seguir mueve al autómata')
+    assert.deepEqual(despues.bots.map((b) => b.slice(2, 4)), antes.bots.map((b) => b.slice(2, 4)),
+      'el clic de seguir da una orden')
+  }
+
+  await page.keyboard.press('p')
+  await velo.waitFor()
+  assert.equal(await velo.innerText(), 'Pausa')
+  const antes = await estado()
+  await page.keyboard.press('2')
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(1000)
+  assert.deepEqual(await estado(), antes, 'en pausa avanza la partida o entra una orden')
+  await foto('2-pausa')
+  await sigue()
+
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await velo.waitFor()
+  await sigue()
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.hidden
+  })
+  await velo.waitFor()
+  await sigue()
 }
 
 /** Arrastrar con el ratón o, en el móvil, con un dedo de verdad. */

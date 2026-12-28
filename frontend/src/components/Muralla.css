@@ -36,11 +36,29 @@
 .muralla-tramos b { display: block; height: 100%; background: #ffae42; }
 .muralla-tramos .ok b { background: #7ff0e0; }
 .muralla-mensaje { margin: 8px 0 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 12px #000a; }
-.muralla-salir {
+/* Retirarse y el silencio, por encima del velo de la pausa. */
+.muralla-esquina {
   position: absolute;
+  z-index: 2;
   top: calc(10px + var(--sa-t));
   left: calc(10px + var(--sa-l));
-  min-height: 44px;
+  display: flex;
+  gap: 8px;
+}
+.muralla-esquina .btn { min-height: 44px; }
+.muralla-esquina .muralla-sonido { min-width: 44px; justify-content: center; }
+.muralla-pausa {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: #1b0d14a0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  font-size: 48px;
+  cursor: pointer;
 }
 .muralla-combo {
   position: absolute;
