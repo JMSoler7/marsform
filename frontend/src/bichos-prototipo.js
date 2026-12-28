@@ -11,7 +11,7 @@ import { CASTAS } from './game/muralla/simulacion'
 const { PI, sin, cos, abs, max, min, floor } = Math
 const q = new URLSearchParams(location.search)
 const E = {
-  variante: q.get('variante') ?? 'A', vista: q.get('vista') ?? 'cerca', accion: q.get('accion') ?? 'corre',
+  variante: q.get('variante') ?? 'D', vista: q.get('vista') ?? 'cerca', accion: q.get('accion') ?? 'corre',
 }
 const fijo = q.has('t') ? Number(q.get('t')) : null   // un instante fijo, para las capturas
 const ORDEN = ['0', ...Object.keys(VARIANTES)]
