@@ -31,11 +31,12 @@ import Pista from '../components/Pista'
 import { usePointedCard } from '../hooks/usePointedCard'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
-import { resourceMeta, walletOf } from '../game/resources'
+import { formatAmount, resourceMeta, walletOf } from '../game/resources'
 import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import Muralla from '../components/Muralla'
+import Escudo from '../components/Escudo'
 import { enciendeSonido } from '../game/muralla/sonido'
 import { cierraVieja } from '../game/muralla/cierraVieja'
 import WorldMap from '../components/WorldMap'
@@ -115,6 +116,9 @@ export default function GamePage() {
   const [spotlight, setSpotlight] = useState(null)
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
+  // Recién ganada una celda: el escudo contra la batalla y las monedas que ha dado.
+  const [shield, setShield] = useState(false)
+  const [lootToast, setLootToast] = useState(null)
   // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
   const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
@@ -378,6 +382,13 @@ export default function GamePage() {
     const timer = setTimeout(() => setFindToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [findToast, findHidden])
+
+  // Las monedas de una celda ganada, con la misma espera.
+  useEffect(() => {
+    if (!lootToast || findHidden) return undefined
+    const timer = setTimeout(() => setLootToast(null), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [lootToast, findHidden])
 
   // Una máquina nueva (cochera terminada, hito del taller), con la misma espera.
   const [machineToast, setMachineToast] = useState(null)
@@ -767,15 +778,27 @@ export default function GamePage() {
     loadMap().catch(() => {})
   }
 
-  /** «Construir aquí» al ganar: la celda queda elegida y el catálogo, abierto. */
-  const buildOnConquest = () => {
+  /**
+   * Ganada y guardada: al mapa, con la celda elegida como si se acabara de pulsar. Un solar abre el
+   * catálogo; si traía un edificio enterrado, sale su ficha.
+   */
+  const showConquest = ({ botin, parcel }) => {
     const cell = conquista
     closeConquest()
-    point()
+    setShield(true)
+    if (Number(botin) > 0) setLootToast(botin)
     setArmed(null)
+    setToBuild(null)
+    setError(null)
     setSelected(cell)
-    setSection(SECTIONS.BUILD)
-    setDockOpen(true)
+    const action = cellAction(parcel, { username: player.username, origin, ...cell })
+    if (opensCatalogue(action)) {
+      point()
+      setSection(SECTIONS.BUILD)
+      setDockOpen(true)
+    } else {
+      setDockOpen(false)
+    }
   }
 
   /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
@@ -969,6 +992,8 @@ export default function GamePage() {
   return (
     <div
       className="game-shell"
+      // La celda elegida, a la vista de las pruebas (`scripts/muralla.mjs`).
+      data-celda={selectedKey ?? undefined}
       // --dock-w es lo que la consola le quita al mapa. Plegada no quita nada, y los controles del
       // mapa se recolocan solos sin saber nada de la consola.
       style={{
@@ -1025,6 +1050,11 @@ export default function GamePage() {
 
       <div className="avisos">
         {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
+        {lootToast && !findHidden && (
+          <div className="aviso-explorador riveted aviso-botin" role="status">
+            <b>+{formatAmount(lootToast)} monedas</b>
+          </div>
+        )}
         {findToast && !findHidden && <FindNotice finds={findToast} />}
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {peopleToast && !findHidden && <CrewNotice {...peopleToast} />}
@@ -1089,10 +1119,12 @@ export default function GamePage() {
           onPlayer={syncPlayer}
           onParcel={applyParcel}
           onClose={closeConquest}
-          onBuild={buildOnConquest}
+          onWon={showConquest}
           onRetry={() => setIntento((n) => n + 1)}
         />
       )}
+
+      {shield && <Escudo onEnd={() => setShield(false)} />}
 
       {/* El sector entero, encima de todo: es una pantalla, no un panel. */}
       <WorldMap

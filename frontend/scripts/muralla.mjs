@@ -7,11 +7,12 @@
  * carpeta temporal y, en escritorio (el móvil está aparcado, ver `TAMANOS`): abre una partida nueva, entra en una celda
  * desde el mapa, se retira (la celda queda a medias; en escritorio, además, «Otra vez» abre otra
  * partida ahí mismo), vuelve y deja jugar a la IA
- * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
- * escritorio, además, que «Construir aquí» abre el catálogo en esa celda y que el tutorial sigue por
- * ahí. Guarda las
- * capturas en `frontend/capturas/muralla-*.png`. La primera entrada y la salida de cada partida de
- * la IA van con Intro mantenida.
+ * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor y que, sin
+ * pulsar nada, se acaba en el mapa con la celda ganada centrada, elegida y con el catálogo abierto,
+ * sin que lo que venga de la batalla pulse nada; en escritorio, además, que el tutorial sigue por
+ * ahí. Gana otra celda con el guardado fallando. Guarda las capturas en
+ * `frontend/capturas/muralla-*.png`. La primera entrada y la salida de cada partida perdida por la
+ * IA van con Intro mantenida.
  *
  * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de
  * Playwright.
@@ -290,107 +291,158 @@ async function juega(base, tamano) {
   assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
   await foto('8-ficha-recargada')
 
-  // Las siguientes, con la IA: si pierde, se sigue desde donde quedó el muro.
-  // En escritorio se gana con el tutorial en marcha y se sale por «Construir aquí».
+  // Las siguientes, con la IA. En escritorio se gana con el tutorial en marcha.
   const construye = !tamano.opciones.hasTouch
-  let ganada = false
-  for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
-    // Que pasen las averías.
-    await pide('player/skip-clock/', { seconds: 300 })
-    await page.reload()
-    await page.locator('.game-shell').waitFor()
-    await abreFicha()
-    if (intento === 1) await foto('3-a-medias')
-    await entra()
-    assert.equal(await page.locator('.muralla-sonido').getAttribute('aria-pressed'), 'true',
-      'el silencio no se recuerda en otra partida')
-    // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
-    await page.keyboard.press('p')
-    await page.locator('.muralla-pausa').waitFor()
-    const parada = await page.evaluate(() => window.__muralla.J.S.t)
-    await pide('player/skip-clock/', { seconds: 90 })
-    await page.waitForTimeout(500)
-    assert.equal(await page.evaluate(() => window.__muralla.J.S.t), parada, 'en pausa corre el tiempo')
-    await page.keyboard.press('p')
-    await page.locator('.muralla-pausa').waitFor({ state: 'detached' })
-    // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
-    // servidor adelantando el suyo.
-    await page.evaluate(() => window.__muralla.parar())
-    // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
-    if (construye) await pide('player/tutorial/', { activo: true })
-    await pide('player/skip-clock/', { seconds: 240 })
-    let estado = { end: 0, t: 0 }
-    let fotografiada = false
-    let ultimoHueco = false
-    while (!estado.end) {
-      estado = await page.evaluate((ia) => {
-        // eslint-disable-next-line no-new-func
-        const paso = new Function(`return (${ia})`)()
-        const M = window.__muralla
-        for (let i = 0; i < 90 && !M.J.S.end; i++) {
-          paso(M.J)
-          // Se pintan solo los últimos pasos de cada tanda, para que la escena siga a la partida y se
-          // vea el material en vuelo.
-          M.avanza(1 / 30, i >= 82)
-          // Al quedar un solo hueco se para ahí, para la foto.
-          if (!M.enElUltimo && M.J.segs.filter((s) => !s.lock).length === 1) {
-            M.enElUltimo = true
-            for (let j = 0; j < 6 && !M.J.S.end; j++) {
-              paso(M.J)
-              M.avanza(1 / 30, true)
-            }
-            break
-          }
-        }
-        M.repinta()
-        const huecos = M.J.segs.filter((s) => !s.lock).length
-        return { end: M.J.S.end, t: M.J.S.t, muro: M.J.prog(), huecos }
-      }, juegaPaso.toString())
-      if (!fotografiada && estado.muro > 0.5) {
-        await foto('4-casi')
-        fotografiada = true
-      }
-      if (!ultimoHueco && !estado.end && estado.huecos === 1) {
-        await foto('4-ultimo-hueco')
-        ultimoHueco = true
-      }
+
+  /**
+   * Juega la IA hasta ganar la celda que proponga «Ahora»; si pierde, sigue desde donde quedó el
+   * muro. Con `falla`, el primer intento de guardar la victoria se corta.
+   */
+  async function gana({ tutorial = false, falla = false } = {}) {
+    let ganada = false
+    let celda
+    if (falla) {
+      await page.route('**/conquista/terminar/', async (ruta) => {
+        if (!ruta.request().postDataJSON().ganada) return ruta.continue()
+        await ruta.abort()
+        return page.unroute('**/conquista/terminar/')
+      })
     }
-    ganada = await page.evaluate(() => window.__muralla.J.S.ganada)
-    console.log(`  ${tamano.nombre}: intento ${intento}, ${ganada ? 'ganada' : 'perdida'} en ${Math.round(estado.t)} s`)
-    // Lo que dura el cierre, para que la captura lo enseñe.
-    await page.evaluate(() => {
-      for (let i = 0; i < 160; i++) window.__muralla.avanza(1 / 30, i % 80 === 79)
-    })
-    await page.getByRole('button', { name: 'Volver al mapa' }).waitFor()
-    await foto('5-final')
-    assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
-    const alturas = await page.evaluate(() => window.__muralla.J.resultado().alturas)
-    console.log(`  muro: ${alturas.join(' ')}`)
-    const construir = page.getByRole('button', { name: 'Construir aquí' })
-    assert.equal(await construir.count(), ganada ? 1 : 0, '«Construir aquí» solo al ganar')
-    // Intro pulsa el botón principal, sea «Construir aquí», «Otra vez» o «Volver al mapa».
-    const principal = page.locator('.muralla-panel .btn-go')
-    await page.locator('.muralla-panel .btn-go:enabled').waitFor()
-    assert.equal(await principal.getAttribute('title'), 'Intro')
-    const nombre = await principal.innerText()
-    const antes = pedidas
-    await page.evaluate(() => { window.__vieja = window.__muralla })
-    // Mantenida: no encadena salir y volver a entrar.
+    for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
+      // Que pasen las averías.
+      await pide('player/skip-clock/', { seconds: 300 })
+      await page.reload()
+      await page.locator('.game-shell').waitFor()
+      await abreFicha()
+      if (intento === 1 && !falla) await foto('3-a-medias')
+      await entra()
+      ;[celda] = (await pide('player/')).conquistas
+      assert.equal(await page.locator('.muralla-sonido').getAttribute('aria-pressed'), 'true',
+        'el silencio no se recuerda en otra partida')
+      if (falla) {
+        assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos vuelven tras ganar')
+      }
+      // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
+      await page.keyboard.press('p')
+      await page.locator('.muralla-pausa').waitFor()
+      const parada = await page.evaluate(() => window.__muralla.J.S.t)
+      await pide('player/skip-clock/', { seconds: 90 })
+      await page.waitForTimeout(500)
+      assert.equal(await page.evaluate(() => window.__muralla.J.S.t), parada, 'en pausa corre el tiempo')
+      await page.keyboard.press('p')
+      await page.locator('.muralla-pausa').waitFor({ state: 'detached' })
+      // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
+      // servidor adelantando el suyo.
+      await page.evaluate(() => window.__muralla.parar())
+      // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
+      if (tutorial) await pide('player/tutorial/', { activo: true })
+      await pide('player/skip-clock/', { seconds: 240 })
+      let estado = { end: 0, t: 0 }
+      let fotografiada = false
+      let ultimoHueco = false
+      while (!estado.end) {
+        estado = await page.evaluate((ia) => {
+          // eslint-disable-next-line no-new-func
+          const paso = new Function(`return (${ia})`)()
+          const M = window.__muralla
+          for (let i = 0; i < 90 && !M.J.S.end; i++) {
+            paso(M.J)
+            // Se pintan solo los últimos pasos de cada tanda, para que la escena siga a la partida y
+            // se vea el material en vuelo.
+            M.avanza(1 / 30, i >= 82)
+            // Al quedar un solo hueco se para ahí, para la foto.
+            if (!M.enElUltimo && M.J.segs.filter((s) => !s.lock).length === 1) {
+              M.enElUltimo = true
+              for (let j = 0; j < 6 && !M.J.S.end; j++) {
+                paso(M.J)
+                M.avanza(1 / 30, true)
+              }
+              break
+            }
+          }
+          M.repinta()
+          const huecos = M.J.segs.filter((s) => !s.lock).length
+          return {
+            end: M.J.S.end, t: M.J.S.t, muro: M.J.prog(), huecos, ganada: M.J.S.ganada,
+            alturas: M.J.resultado().alturas,
+          }
+        }, juegaPaso.toString())
+        if (!fotografiada && estado.muro > 0.5 && !estado.end) {
+          await foto('4-casi')
+          fotografiada = true
+        }
+        if (!ultimoHueco && !estado.end && estado.huecos === 1) {
+          await foto('4-ultimo-hueco')
+          ultimoHueco = true
+        }
+      }
+      ganada = estado.ganada
+      console.log(`  ${tamano.nombre}: intento ${intento}, ${ganada ? 'ganada' : 'perdida'} en ${Math.round(estado.t)} s`)
+      console.log(`  muro: ${estado.alturas.join(' ')}`)
+      // Lo que dura el cierre, para que la captura lo enseñe.
+      await page.evaluate(() => {
+        for (let i = 0; i < 160; i++) window.__muralla?.avanza(1 / 30, i % 80 === 79)
+      })
+      await foto('5-final')
+      if (ganada) {
+        if (falla) {
+          // Sin guardar, se queda en la partida con el error.
+          await page.locator('.muralla-panel .alarm').waitFor()
+          await page.waitForTimeout(1000)
+          assert.equal(await page.locator('.muralla').count(), 1, 'sin guardar se sale de la partida')
+          await foto('5-sin-guardar')
+          await page.getByRole('button', { name: 'Reintentar' }).click()
+        }
+        // Sin pulsar nada (más que «Reintentar»), al mapa.
+        await page.locator('.muralla').waitFor({ state: 'detached' })
+        break
+      }
+      await page.getByRole('button', { name: 'Volver al mapa' }).waitFor()
+      assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
+      // Intro pulsa el botón principal, sea «Otra vez» o «Volver al mapa».
+      const principal = page.locator('.muralla-panel .btn-go')
+      await page.locator('.muralla-panel .btn-go:enabled').waitFor()
+      assert.equal(await principal.getAttribute('title'), 'Intro')
+      const nombre = await principal.innerText()
+      const antes = pedidas
+      await page.evaluate(() => { window.__vieja = window.__muralla })
+      // Mantenida: no encadena salir y volver a entrar.
+      await mantenIntro()
+      await page.keyboard.up('Enter')
+      if (/otra vez/i.test(nombre)) {
+        await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
+        assert.equal(pedidas, antes + 1, 'Intro en «Otra vez» no abre una partida')
+        await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+        await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
+        await page.getByRole('button', { name: 'Volver al mapa' }).click()
+      } else {
+        await page.locator('.muralla').waitFor({ state: 'detached' })
+      }
+      if (tutorial) await pide('player/tutorial/', { activo: false })
+    }
+    assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
+    await compruebaVuelta(`${celda.x},${celda.y}`)
+    return celda
+  }
+
+  /** En el mapa: la celda ganada, elegida y centrada, y nada que venga de la batalla la toca. */
+  async function compruebaVuelta(clave) {
+    const elegida = () => page.locator('.game-shell').getAttribute('data-celda')
+    // Un clic y unas teclas nada más volver.
+    await page.mouse.click(200, 300)
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Escape')
     await mantenIntro()
     await page.keyboard.up('Enter')
-    if (/otra vez/i.test(nombre)) {
-      await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
-      assert.equal(pedidas, antes + 1, 'Intro en «Otra vez» no abre una partida')
-      await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
-      await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
-      await page.getByRole('button', { name: 'Volver al mapa' }).click()
-    } else {
-      await page.locator('.muralla').waitFor({ state: 'detached' })
-    }
-    if (construye && !ganada) await pide('player/tutorial/', { activo: false })
+    assert.equal(await elegida(), clave, 'la celda ganada no queda elegida')
+    await page.locator('.aviso-botin', { hasText: /\+.+ monedas/ }).waitFor()
+    await page.locator('[data-coach="build-solar"]').waitFor()
+    await foto('6-vuelta')
+    await page.locator('.escudo').waitFor({ state: 'detached' })
+    assert.equal(await elegida(), clave)
   }
-  assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
 
+  const conquistada = await gana({ tutorial: construye })
   jugador = await pide('player/')
   assert.equal(jugador.parcels_owned >= 1, true)
   assert.equal(jugador.conquistas.length, 0)
@@ -404,6 +456,11 @@ async function juega(base, tamano) {
     await ficha.waitFor()
     await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
     await foto('9-construir')
+    // La celda elegida está en el centro del mapa: pulsar ahí la deja como está.
+    const lienzo = await page.locator('.map-canvas').boundingBox()
+    await page.mouse.click(lienzo.x + lienzo.width / 2, lienzo.y + lienzo.height / 2)
+    assert.equal(await page.locator('.game-shell').getAttribute('data-celda'),
+      `${conquistada.x},${conquistada.y}`, 'la celda ganada no queda centrada')
     // Con el catálogo cerrado, el tour ilumina «Construir» en la barra de abajo, y abre desde ahí.
     await page.keyboard.press('Escape')
     await page.getByText('Ya puedes construir. Abre «Construir».').waitFor()
@@ -426,16 +483,12 @@ async function juega(base, tamano) {
     await ficha.click()
     await page.waitForResponse((res) => res.url().includes('/parcels/build/') && res.ok())
     const despues = await pide('map/?cx=0&cy=0&radius=3')
-    const celda = despues.find((p) => p.x === abierta.x && p.y === abierta.y)
+    const celda = despues.find((p) => p.x === conquistada.x && p.y === conquistada.y)
     assert.ok(celda?.blueprint, 'la celda ganada no queda elegida')
     await pide('player/tutorial/', { activo: false })
   }
-  // Ganada una partida, los mandos no vuelven a salir, tampoco al recargar.
-  await page.reload()
-  await page.locator('.game-shell').waitFor()
-  await abreFicha()
-  await entra()
-  assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos vuelven tras ganar')
+  // Otra celda, con el guardado fallando. Ganada una, los mandos ya no salen.
+  await gana({ falla: true })
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()

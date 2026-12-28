@@ -28,7 +28,7 @@ const CLAVE_GANADA = 'marsform.muralla_ganada_raton'
  * build, que solo se baja al entrar aquí.
  */
 export default function Muralla({
-  celda, player, onClose, onBuild, onRetry, onPlayer, onParcel,
+  celda, player, onClose, onWon, onRetry, onPlayer, onParcel,
 }) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
@@ -97,11 +97,10 @@ export default function Muralla({
       olvidaAMedias(partida.id)
       onPlayer(res.data.player)
       onParcel(res.data.parcel)
-      // Un taller desenterrado ya trae su edificio: ahí no queda nada que construir.
       setEnvio({
         botin: res.data.botin,
         averia: res.data.averia_segundos,
-        solar: res.data.ganada && !res.data.parcel.blueprint,
+        parcel: res.data.parcel,
       })
     } catch (e) {
       setEnvio({
@@ -265,6 +264,13 @@ export default function Muralla({
     const reloj = setTimeout(() => setSeguro(false), 3000)
     return () => clearTimeout(reloj)
   }, [seguro])
+  // Ganada no hay resumen: visto el cierre y guardada la partida, se vuelve solo al mapa.
+  const ganada = !!J?.S.ganada
+  useEffect(() => {
+    if (fin && ganada && envio && !envio.error) onWon(envio)
+  }, [fin, ganada, envio])
+  // El resumen: al perder, o al ganar si no se ha podido guardar.
+  const resumen = fin && (!ganada || !!envio?.error)
   // En partida, Esc pausa (abajo, con la P): rendirse queda solo en su botón.
   useEscape(() => { if (error || fin) onClose() })
 
@@ -515,7 +521,9 @@ export default function Muralla({
         </>
       )}
 
-      {fin && (
+      {fin && !resumen && !envio && <p className="muralla-espera" role="status">Guardando…</p>}
+
+      {resumen && (
         <div className="muralla-panel plate riveted">
           <h2>{J.S.ganada ? 'La celda es tuya' : 'La muralla queda a medias'}</h2>
           <p>
@@ -535,13 +543,6 @@ export default function Muralla({
           {envio?.reintentar && (
             <button type="button" className="btn" onClick={envia}>Reintentar</button>
           )}
-          {envio?.solar && (
-            <button
-              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onBuild}
-            >
-              Construir aquí
-            </button>
-          )}
           {otraVez && (
             <button
               ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onRetry}
@@ -550,9 +551,9 @@ export default function Muralla({
             </button>
           )}
           <button
-            ref={envio?.solar || otraVez ? undefined : principal}
-            type="button" className={envio?.solar || otraVez ? 'btn' : 'btn btn-go'}
-            title={envio?.solar || otraVez ? undefined : 'Intro'}
+            ref={otraVez ? undefined : principal}
+            type="button" className={otraVez ? 'btn' : 'btn btn-go'}
+            title={otraVez ? undefined : 'Intro'}
             disabled={!envio} onClick={onClose}
           >
             {envio ? 'Volver al mapa' : 'Guardando…'}

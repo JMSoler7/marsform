@@ -1696,6 +1696,12 @@ button.alarm:hover { filter: brightness(1.2); }
   align-items: center;
   gap: 6px;
 }
+/* Invisible y por encima de todo, al volver de ganar una celda. Ver `Escudo`. */
+.escudo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
 .aviso-umbral {
   display: flex;
   flex-wrap: wrap;
