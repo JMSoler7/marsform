@@ -226,19 +226,3 @@ export function animaBicho(v, b, t, dt) {
   v.boca.o.rotation.z = -0.12 - abs(sin(b.ph * 0.3)) * 0.12 - carga * 0.5 + suelta * 0.2
   if (v.fuego) v.fuego.material.emissiveIntensity = 1 + carga * 6 + suelta * 3
 }
-
-/** El bicho muerto: se encoge de patas mientras vuelca, y de cada tres salta una. */
-export function mataBicho(v, b) {
-  const u = min(1, b.dead / 1.2)
-  v.t.rotation.set(b.rx, 0, 0)
-  // Boca arriba se apoya en la cabeza, no en los pies.
-  if (b.volteo) v.t.position.y = (1 - cos(b.rx)) * (v.k === 2 ? 1.15 : 1.4)
-  for (const p of v.patas) {
-    p.o.rotation.x = -min(0.7, b.dead * 2)
-    if ((p.f + (p.s > 0)) % 3 === 0) {
-      p.o.position.set(p.x, p.y - sin(u * PI) * 1.6, p.z + p.s * u * 3)
-      p.o.rotation.z = u * 5
-    }
-  }
-  if (v.fuego) v.fuego.material.emissiveIntensity = 0.15
-}

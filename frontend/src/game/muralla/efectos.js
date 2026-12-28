@@ -17,11 +17,26 @@ export function crearEfectos(scene) {
   pg.frustumCulled = gg.frustumCulled = false
   pg.castShadow = true
   scene.add(pg, gg)
+  // Las gotas van estiradas hacia donde vuelan y se quedan donde caen.
+  const GON = 700
+  const og = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.13).scale(0.7, 0.7, 2),
+    new THREE.MeshStandardMaterial({ roughness: 0.3, flatShading: true }), GON)
+  og.frustumCulled = false
+  scene.add(og)
+  const DELANTE = new THREE.Vector3(0, 0, 1)
+  const hacia = new THREE.Vector3()
   const O = new THREE.Object3D()
   O.scale.setScalar(0)
   O.updateMatrix()
   const ps = []
   const gs = []
+  const os = []
+  for (let i = 0; i < GON; i++) {
+    os.push({ t: 0 })
+    og.setMatrixAt(i, O.matrix)
+    og.setColorAt(i, K.set('#fff'))
+  }
   for (let i = 0; i < PN; i++) {
     ps.push({ t: 0 })
     pg.setMatrixAt(i, O.matrix)
@@ -34,14 +49,16 @@ export function crearEfectos(scene) {
   }
   let pi = 0
   let gi = 0
+  let oi = 0
 
   function burst(x, y, z, n, cols, v = 6, o = {}) {
     const luz = o.glow
     for (let k = 0; k < n; k++) {
       let id
       if (luz) id = gi = (gi + 1) % GNP
+      else if (o.gota) id = oi = (oi + 1) % GON
       else id = pi = (pi + 1) % PN
-      const p = (luz ? gs : ps)[id]
+      const p = (luz ? gs : o.gota ? os : ps)[id]
       const a = R() * PI * 2
       const s = v * rr(0.3, 1)
       Object.assign(p, {
@@ -49,14 +66,14 @@ export function crearEfectos(scene) {
         vz: sin(a) * s + (o.dz || 0), t: rr(0.5, 1) * (o.life || 1), m: o.life || 1,
         s: rr(0.6, 1.5) * (o.s || 1), g: o.g ?? 18, r: R() * 6,
       })
-      const I = luz ? gg : pg
+      const I = luz ? gg : o.gota ? og : pg
       I.setColorAt(id, K.set(cols[floor(R() * cols.length)]).multiplyScalar(luz ? 2.2 : 1))
       I.instanceColor.needsUpdate = true
     }
   }
 
   function partes(dt) {
-    for (const [L, I] of [[ps, pg], [gs, gg]]) {
+    for (const [L, I] of [[ps, pg], [gs, gg], [os, og]]) {
       for (let i = 0; i < L.length; i++) {
         const p = L[i]
         if (p.t <= 0) continue
@@ -65,14 +82,17 @@ export function crearEfectos(scene) {
         p.x += p.vx * dt
         p.y += p.vy * dt
         p.z += p.vz * dt
-        if (p.y < 0.08 && p.g > 0) {
+        if (I === og) {
+          if (p.y < 0.08) p.t = 0
+          O.quaternion.setFromUnitVectors(DELANTE, hacia.set(p.vx, p.vy, p.vz).normalize())
+        } else if (p.y < 0.08 && p.g > 0) {
           p.y = 0.08
           p.vy *= -0.35
           p.vx *= 0.6
           p.vz *= 0.6
         }
         O.position.set(p.x, p.y, p.z)
-        O.rotation.set(p.r + p.t * 7, p.r, p.t * 5)
+        if (I !== og) O.rotation.set(p.r + p.t * 7, p.r, p.t * 5)
         O.scale.setScalar(p.t > 0 ? p.s * min(1, (p.t / p.m) * 2.2) : 0)
         O.updateMatrix()
         I.setMatrixAt(i, O.matrix)
@@ -153,7 +173,7 @@ export function crearEfectos(scene) {
   // Bastantes para varios cañones disparando en ráfaga.
   const trazas = Array.from({ length: 32 }, () => {
     const m = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 0.09, 0.09),
+      new THREE.BoxGeometry(1, 0.05, 0.05),
       new THREE.MeshBasicMaterial({
         color: new THREE.Color(3, 2, 0.9), transparent: true, toneMapped: false,
       }))
@@ -173,8 +193,8 @@ export function crearEfectos(scene) {
   }
 
   // Las balas del tirador: un trazo corto que viaja; al llegar, chispas si da y polvo si falla.
-  const geoBala = new THREE.BoxGeometry(1, 0.14, 0.14)
-  const matBala = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.4, 0.7), toneMapped: false })
+  const geoBala = new THREE.BoxGeometry(1, 0.07, 0.07)
+  const matBala = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.2, 1), toneMapped: false })
   const balas = Array.from({ length: 16 }, () => {
     const m = new THREE.Mesh(geoBala, matBala)
     m.visible = false
@@ -231,7 +251,7 @@ export function crearEfectos(scene) {
         continue
       }
       const hasta = (b.t / b.dura) * b.largo
-      const largo = max(0.2, min(3.5, hasta))
+      const largo = max(0.2, min(4.5, hasta))
       b.m.visible = true
       b.m.scale.x = largo
       b.m.position.copy(b.de).addScaledVector(b.dir, max(0, hasta - largo / 2))

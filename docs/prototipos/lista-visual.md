@@ -43,7 +43,7 @@ anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve
 - [x] 3. Los tramos que se construyen: a medias, cerrado, roído y roto; postes (#650).
 - [x] 4. Los seis autómatas: B, «Militar», en el juego (#651).
 - [x] 5. Los autómatas por nivel, y averiados (#651).
-- [ ] 6. Efectos: disparos, explosiones, hielo, sangre, restos en el suelo.
+- [x] 6. Efectos: disparos, explosiones, hielo, sangre, restos en el suelo.
 - [ ] 7. El campo: suelo, rocas, nidos y túneles, según el terreno y el anillo.
 - [ ] 8. La colonia del fondo y el momento de cerrar la celda.
 - [ ] 9. Luz y ambiente: día, noche, tormenta de polvo.
