@@ -561,13 +561,13 @@ const NOW = params.get('ahora') === 'nada'
   ? { opciones: [], proximo: { segundos: 4500, tipo: 'obra', x: 1, y: 1 } }
   : INICIO ? {
     opciones: [
-      { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, dificultad: { ritmo: 0.7, gigantes: 0 } },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 24, dificultad: { ritmo: 0.7, horda: 154, gigantes: 0 } },
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 10, reservas: [] },
     ],
     proximo: { segundos: 1740, tipo: 'obra', x: 1, y: 1 },
   } : {
     opciones: [
-      { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, dificultad: { ritmo: 1.3, gigantes: 1 } },
+      { tipo: 'conquistar', x: 2, y: 1, cuantas: 4, dificultad: { ritmo: 1.3, horda: 352, gigantes: 1 } },
       { tipo: 'reconocer', x: 0, y: -2, cuantas: 6, reservas: [] },
       { tipo: 'construir', x: 1, y: 1, plano: 'solar', nombre: 'Placa solar', cuantas: 3, reservas: [] },
       { tipo: 'almacen', x: null, y: null, plano: 'acopio', cuantas: 1, reservas: ['Hielo'] },
@@ -771,6 +771,7 @@ const BRIEFING = (() => {
       ritmo: params.has('gigante') ? 1 : 0.7,
       vida_bichos: params.has('gigante') ? 1.2 : 1,
       tope: 23,
+      horda: params.has('gigante') ? 264 : 154,
       gigantes: params.has('gigante') ? Number(params.get('gigante') || 1) : 0,
       alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
     },
