@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Diseño: los autómatas «Militar», por nivel y averiados",
+    "texto": "Los autómatas estrenan aspecto militar, enseñan el nivel de su taller en el cuerpo y se ven rotos cuando caen.",
+    "pr": 666,
+    "issue": 651
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Diseño: el tirador de línea y la muralla «Presa»",
     "texto": "La muralla es ahora de hormigón claro con torres y luces azules, cada tramo enseña si está a medias, cerrado, roído o roto, y quien dispara desde arriba estrena armadura.",
     "pr": 664,
