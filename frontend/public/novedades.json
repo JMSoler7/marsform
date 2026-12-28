@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Novedades y Ayuda de Conquistar sin muros de texto",
+    "texto": "Las novedades se leen de un vistazo, con los títulos agrupados por día, y la Ayuda de Conquistar es ahora una lista corta de mandos y reglas.",
+    "pr": 515,
+    "issue": 512
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Fuera la pestaña Parque: repite la columna izquierda y el mapa del sector",
     "texto": "La consola se queda con Construir y Ayuda: tus autómatas están en la columna izquierda y las máquinas enterradas que ya hayas descubierto, en el mapa del sector.",
     "pr": 514,
