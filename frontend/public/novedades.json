@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: recargar a mitad de partida no borra el muro levantado",
+    "texto": "Si recargas o cierras la página en plena muralla, al volver la celda conserva lo que habías levantado y los autómatas caídos salen averiados.",
+    "pr": 556,
+    "issue": 552
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Los avisos esperan a que acabe la muralla",
     "texto": "Si un explorador vuelve o Marte cruza un umbral mientras juegas una conquista, el aviso te espera y sale al volver al mapa.",
     "pr": 555,
