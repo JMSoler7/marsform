@@ -558,8 +558,8 @@ class PrimerasCeldasTests(SimpleTestCase):
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class ChoquesTests(SimpleTestCase):
-    """Los muros y las piedras paran a los bichos (#581), en la simulación de verdad
-    (`muralla-choques.mjs`).
+    """Los muros y las piedras paran a los bichos (#581) y los tramos a medias se saltan (#597),
+    en la simulación de verdad (`muralla-choques.mjs`).
     """
 
     def test_nadie_atraviesa_ni_se_atasca(self):
@@ -575,7 +575,15 @@ class ChoquesTests(SimpleTestCase):
         medida = json.loads(salida.stdout)
 
         self.assertGreater(medida['bichos'], 500, medida)
+        # Un tramo cerrado no lo cruza nadie; uno a medias, solo saltando, y nadie se queda encima.
         self.assertEqual(medida['cruces'], 0, medida)
+        self.assertEqual(medida['andando'], 0, medida)
+        self.assertEqual(medida['encima'], 0, medida)
+        self.assertGreater(medida['saltos'], 0, medida)
+        # Con los mismos bichos, entran menos cuanto más alto, y ninguno al 100 %.
+        entrados = medida['porAltura']
+        self.assertEqual(entrados, sorted(set(entrados), reverse=True), medida)
+        self.assertEqual(entrados[-1], 0, medida)
         self.assertEqual(medida['enPiedra'], 0, medida)
         self.assertEqual(medida['atascados'], 0, medida)
         # Con un solo hueco, entran por él.

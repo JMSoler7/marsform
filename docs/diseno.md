@@ -633,6 +633,10 @@ unos 93 s de juego).
 - **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Lo que
   roen, o lo que tumba un gigante, vuelve al muro al matarlos. Un
   autómata con la vida a cero queda averiado y otro lo repara acercándose.
+- **Un muro a medias protege, pero no del todo** (el dueño, 28/12/2026, #597): los bichos pueden
+  saltar un tramo sin cerrar; cuanto más alto está, más tardan en cada intento y más veces fallan.
+  El salto se ve: suben y caen al otro lado. Un tramo al 100 % no lo salta ni lo atraviesa nadie, y
+  las piedras paran igual. El gigante no salta: tumba.
 - Cada autómata tiene **una habilidad** con recarga: Trípode, cañonazo (y dispara solo); Nevera,
   congelar; Rodillo, embestir; Remachadora, atraer a su tramo durante unos segundos el material de
   los que caen. Combos al llevarse varios.

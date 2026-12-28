@@ -7,7 +7,7 @@
  * autómatas y tirador) la partida no necesita nada más; al terminar, `resultado()` es lo que se le
  * manda.
  */
-import { choca, crearCaminos } from './caminos'
+import { choca, crearCaminos, cruza, salto } from './caminos'
 import { azar, cerca, clamp, dentro, ESPERAN, lerp, P, PUESTO, tramos, WH } from './geometria'
 import { piedras } from './piedras'
 
@@ -21,13 +21,19 @@ export const CASTAS = [
   { hp: 900, v: 2.5, s: 2.15, d: 0, peso: 20, gigante: true },
 ]
 
-/** Desde que un tramo asoma del suelo, para: no se cruza andando. */
+/** Desde que un tramo asoma del suelo, para: no se cruza andando; a medias, solo saltando. */
 export const ASOMA = 0.12
 // A cuánto se queda cada casta de un muro y cuánto ocupa junto a una piedra o un poste.
 const CUERPOS = CASTAS.map((d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 }))
 const AUTOMATA = { muro: 0, bulto: 0.9 }
 // Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
 const ROE = [0.0025, 0.005]
+// Saltar un tramo a medias (menudo y gordo; el gigante no salta): cuanto más alto, más se tarda en
+// cada intento (segundos, la base y lo que añade un tramo entero) y menos veces sale (`1 - h`).
+const INTENTO = [0.3, 2]
+// Lo que dura el salto (base y lo que añade la altura) y cuánto pasa por encima del muro.
+const VUELO = [0.45, 0.25]
+const HOLGURA = 1.2
 
 // La horda: qué parte se guarda para las oleadas que suelta cada tramo al cerrarse y cuántos salen
 // como mucho por segundo.
@@ -154,6 +160,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
       // El muro que ha roído o tumbado, en metros de tramo: vuelve al matarlo.
       botin: 0,
+      // El salto que está dando, y lo que le queda para el siguiente intento.
+      salta: null, intento: null,
     }
     bugs.push(b)
     return b
@@ -177,6 +185,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (hielo) b.fz = 0
       }
     } else if (f) {
+      // A media altura, el golpe le corta el salto.
+      b.salta = null
       b.fly = true
       b.vx = dx * f
       b.vz = dz * f
@@ -188,6 +198,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   function mata(b, hielo, rafaga) {
     b.dead = hielo ? 9 : 0.001
+    // Al que muere saltando no se le deja colgado: cae.
+    if (b.salta) {
+      b.salta = null
+      b.fly = true
+      b.vx = b.vy = b.vz = 0
+    }
     S.muertos++
     // Los que caen por la ráfaga no hacen combo: es cosa de las habilidades.
     if (!rafaga) {
@@ -433,7 +449,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           o.vx = dx * DESPIDE[o.k]
           o.vz = dz * DESPIDE[o.k]
           o.vy = 6
-        } else if (!o.dead && !o.fly && o.fz <= 0) {
+        } else if (!o.dead && !o.fly && !o.salta && o.fz <= 0) {
           o.x += dx * 0.35
           o.z += dz * 0.35
           choca(o, CUERPOS[o.k], muros, redondos)
@@ -739,6 +755,48 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     }
   }
 
+  /** El que toca un tramo a medias empujando contra él: de vez en cuando prueba a saltarlo. */
+  function intenta(b, s, dt) {
+    const espera = INTENTO[0] + INTENTO[1] * s.h
+    b.intento = (b.intento ?? espera) - dt
+    if (b.intento > 0) return
+    b.intento = espera
+    if (R() >= 1 - s.h) return
+    const a = salto(b.x, b.z, CUERPOS[b.k], s, muros, redondos)
+    if (!a) return
+    b.salta = { s, de: [b.x, b.z], a, t: 0, dur: VUELO[0] + VUELO[1] * s.h, alto: s.h * WH + HOLGURA }
+    b.intento = null
+    emite('salta', { x: b.x, z: b.z })
+  }
+
+  /** Un paso del salto: sube, pasa por encima y cae al otro lado. */
+  function vuela(b, dt) {
+    const j = b.salta
+    const t = min(1, j.t + dt / j.dur)
+    const x = lerp(j.de[0], j.a[0], t)
+    const z = lerp(j.de[1], j.a[1], t)
+    // Si el tramo se cierra antes de que pase, vuelve por donde venía.
+    if (j.s.h >= 1 && cruza(j.s, b.x, b.z, x, z)) {
+      b.salta = { ...j, de: j.a, a: j.de, t: 1 - j.t }
+      return
+    }
+    j.t = t
+    b.dir = atan2(j.a[1] - j.de[1], j.a[0] - j.de[0])
+    b.x = b.ox = x
+    b.z = b.oz = z
+    b.y = sin(t * PI) * j.alto
+    b.run = 1
+    b.ph += dt * 17
+    if (t < 1) return
+    b.salta = null
+    b.y = 0
+    b.stun = 0.25
+    b.think = 0
+    b.wp = null
+    choca(b, CUERPOS[b.k], muros, redondos)
+    emite('aterriza', { x: b.x, z: b.z })
+  }
+
   function bichos(dt, vivos) {
     repasa()
     const vacios = segs.filter((s) => s.h < ASOMA)
@@ -799,6 +857,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         }
         continue
       }
+      if (b.salta) {
+        vuela(b, dt)
+        continue
+      }
+      // Hacia dónde empuja, si va andando.
+      let rumbo = null
       // El señuelo manda sobre lo que el bicho tuviera entre manos; al acabar, vuelve a ello.
       let cebo = null
       let lejos = Infinity
@@ -921,6 +985,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           } else b.run = 1
         }
         if (b.run) {
+          rumbo = [dx, dz]
           // El frío y la barrera no se suman: manda el que más frene.
           const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
           const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : 1)
@@ -934,7 +999,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       }
       // No se amontonan.
       for (const o of bugs) {
-        if (o === b || o.dead || o.fly) continue
+        if (o === b || o.dead || o.fly || o.salta) continue
         const rx = b.x - o.x
         const rz = b.z - o.z
         const m = (d.s + o.d.s) * 1.15
@@ -946,7 +1011,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.z += rz * f
         }
       }
-      // El muro y las piedras los paran, y roen los tramos sin cerrar que tocan.
+      // El muro y las piedras los paran; los tramos sin cerrar que tocan, los roen y prueban a
+      // saltarlos.
       b.x = max(b.x, -10.9 + (grande ? 2 : 0))
       choca(b, CUERPOS[b.k], muros, redondos)
       if (b.k < 2 && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
@@ -958,6 +1024,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           s.h = max(0.02, s.h - dt * ROE[b.k] * (s.h < 0.5 ? 2 : 1))
           b.botin += (antes - s.h) * s.len
           if (R() < dt * 4) emite('roe', { x: n[0], z: n[1] })
+          // Solo quien quiere pasar al otro lado, no el que va bordeando el muro.
+          if (rumbo && s.h < 1 && rumbo[0] * (n[0] - b.x) + rumbo[1] * (n[1] - b.z) > 0.5 * n[2]) {
+            intenta(b, s, dt)
+          }
           break
         }
       }
