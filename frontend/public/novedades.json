@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Retirar la Batería de sitio",
+    "texto": "La Batería de sitio se retira: ya no se puede construir y las que tengas en pie dejan de abaratar celdas y de gastar monedas en munición.",
+    "pr": 578,
+    "issue": 567
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: el Zumbador tiene habilidad, «Señuelo»",
     "texto": "El Zumbador estrena «Señuelo»: durante unos segundos los bichos cercanos le persiguen a él y dejan en paz el muro y a los demás.",
     "pr": 577,
