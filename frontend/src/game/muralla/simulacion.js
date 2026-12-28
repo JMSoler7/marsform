@@ -42,6 +42,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     return {
       i, id: a.id, chasis: a.chasis, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
       accion: a.habilidad?.nombre ?? 'Construye',
+      // El señuelo: hasta dónde atrae, cuánto dura y lo que le queda.
+      radio: a.habilidad?.radio ?? 0, dura: a.habilidad?.duracion ?? 0, senuelo: 0,
       max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cd: a.recarga, v: a.velocidad,
       // Con una brigada corta, cada uno levanta más deprisa (`motor/muralla.dificultad`).
       construir: a.construir * (dificultad.obra ?? 1),
@@ -67,7 +69,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       uid: ++serie, k, d, x, z, px: x, pz: z, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
       off: rr(-0.7, 0.7), dead: 0, hurt: 0, slam: 2.5, wind: 0, hitBy: null,
-      sp: rr(0.85, 1.15), seg: null, prey: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
+      sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
     }
     bugs.push(b)
     return b
@@ -173,6 +175,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           golpea(o, b.dano, (o.x - m[0]) / l, (o.z - m[1]) / l, 11, 8)
         }
       }
+    } else if (b.habilidad === 'senuelo') {
+      b.senuelo = b.dura
+      emite('senuelo', { bot: b.i })
     }
     b.c = b.cd
   }
@@ -186,6 +191,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       o.hp = 0
       o.down = true
       o.rev = 0
+      o.senuelo = 0
       tiembla(0.6)
       emite('caido', { bot: o.i })
       di(`${o.nombre} ha caído. Acércate a repararlo`, 2.4)
@@ -219,6 +225,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
 
   function autómata(b, dt, vivos) {
     b.c = max(0, b.c - dt)
+    b.senuelo = max(0, b.senuelo - dt)
     b.stun = max(0, b.stun - dt)
     b.calm += dt
     b.kick = max(0, b.kick - dt * 5)
@@ -397,6 +404,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   function bichos(dt, vivos) {
     const abiertos = segs.filter((s) => s.h < 0.5)
     const sueltos = segs.filter((s) => !s.lock)
+    const senuelos = vivos.filter((o) => o.senuelo > 0 && !o.down)
     for (const b of bugs) {
       const d = b.d
       const grande = b.k === 2
@@ -450,6 +458,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         }
         continue
       }
+      // El señuelo manda sobre lo que el bicho tuviera entre manos; al acabar, vuelve a ello.
+      let cebo = null
+      let lejos = Infinity
+      for (const o of senuelos) {
+        const n = hypot(o.x - b.x, o.z - b.z)
+        if (!o.down && n < o.radio && n < lejos) {
+          lejos = n
+          cebo = o
+        }
+      }
+      // Sin él, elige de nuevo al momento.
+      if (b.cebo && !cebo) b.think = 0
+      b.cebo = cebo
       if (b.stun > 0) b.stun -= dt
       else if (b.fz <= 0) {
         b.think -= dt
@@ -474,9 +495,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         if (S.end > 0) {
           gx = b.x * 3
           gz = b.z * 3
-        } else if (b.prey && !b.prey.down) {
-          gx = b.prey.x
-          gz = b.prey.z
+        } else if (cebo || (b.prey && !b.prey.down)) {
+          gx = (cebo ?? b.prey).x
+          gz = (cebo ?? b.prey).z
         } else if (b.seg) {
           const s = b.seg
           const k = b.off * s.len * 0.4
@@ -500,12 +521,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
             b.wind -= dt
             if (b.wind <= 0) pisoton(b, vivos)
           } else {
-            const o = vivos.map((v) => [v.x, v.z, hypot(v.x - b.x, v.z - b.z)])
-              .concat(segs.filter((s) => s.h > 0.3).map((s) => {
-                const n = cerca(s, b.x, b.z)
-                return [n[0], n[1], n[2] + 0.5]
-              }))
-              .sort((p, r) => p[2] - r[2])[0]
+            // Con un señuelo a la vista no hay otro blanco.
+            const o = cebo ? [cebo.x, cebo.z, lejos]
+              : vivos.map((v) => [v.x, v.z, hypot(v.x - b.x, v.z - b.z)])
+                .concat(segs.filter((s) => s.h > 0.3).map((s) => {
+                  const n = cerca(s, b.x, b.z)
+                  return [n[0], n[1], n[2] + 0.5]
+                }))
+                .sort((p, r) => p[2] - r[2])[0]
             if (b.slam <= 0 && o && o[2] < 6.2) {
               b.wind = 1.05
               b.sx = o[0]
@@ -515,7 +538,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
             } else b.run = 1
           }
         } else {
-          const p = b.prey
+          const p = cebo ?? b.prey
           if (p && !p.down && q < alcance + 0.4) {
             b.bite -= dt
             if (b.bite <= 0) {
@@ -559,7 +582,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
           const l = n[2] || 0.1
           b.x = n[0] + ((b.x - n[0]) / l) * lim
           b.z = n[1] + ((b.z - n[1]) / l) * lim
-          if (!s.lock && b.k < 2 && b.fz <= 0 && b.stun <= 0 && !S.end) {
+          if (!s.lock && b.k < 2 && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
             s.h = max(0.02, s.h - dt * (b.k ? 0.022 : 0.011))
             if (R() < dt * 4) emite('roe', { x: n[0], z: n[1] })
           }
