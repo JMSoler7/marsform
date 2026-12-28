@@ -11,6 +11,8 @@ const ESPERA_FIN = { ganada: 4.2, perdida: 2.2 }
 // Cuánto hay que arrastrar el dedo, o dejarlo quieto, para que el autómata lo siga.
 const ARRASTRE_PX = 10
 const ARRASTRE_MS = 250
+// Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más.
+const CLAVE_GANADA = 'marsform.muralla_ganada'
 
 /**
  * «La muralla avanza» a pantalla completa (`docs/diseno.md` §18): pide la partida al servidor, la
@@ -26,6 +28,9 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   // Lo que ha contestado el servidor al terminar: `null` mientras no conteste.
   const [envio, setEnvio] = useState(null)
   const [seguro, setSeguro] = useState(false)
+  // Los mandos a la vista: solo con ratón y teclado, y hasta la primera victoria.
+  const [ayuda] = useState(
+    () => !window.matchMedia('(pointer: coarse)').matches && !localStorage.getItem(CLAVE_GANADA))
   const lienzo = useRef(null)
   const escena = useRef(null)
   const dedo = useRef(null)
@@ -99,6 +104,7 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       J.sucesos.length = 0
       if (J.S.end && !mandado) {
         mandado = true
+        if (J.S.ganada) localStorage.setItem(CLAVE_GANADA, '1')
         envia()
         // Por reloj y no por fotogramas: en un móvil lento el resumen tardaría una eternidad.
         relojFin = setTimeout(
@@ -280,6 +286,16 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
 
           <div className="muralla-mandos">
             <div className="muralla-tarjetas">
+              {ayuda && !acabada && (
+                <div className="muralla-ayuda">
+                  <p>Quietos junto a un tramo, lo levantan</p>
+                  <ul aria-label="Mandos">
+                    <li>Mover <kbd>Mantén clic</kbd></li>
+                    <li>Cambiar <kbd>1–9</kbd><kbd>Clic autómata</kbd></li>
+                    <li>Habilidad <kbd>Espacio</kbd><kbd>Q</kbd><kbd>Clic derecho</kbd></li>
+                  </ul>
+                </div>
+              )}
               {hud.bots.map((b, i) => (
                 <button
                   key={b.id} type="button"

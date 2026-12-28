@@ -164,6 +164,9 @@ async function juega(base, tamano) {
 
   // Primera partida: se construye un rato y se retira.
   await entra()
+  // Los mandos se explican con ratón y teclado; con el dedo, no.
+  const conAyuda = tamano.opciones.hasTouch ? 0 : 1
+  assert.equal(await page.locator('.muralla-ayuda').count(), conAyuda, 'los mandos en la primera partida')
   await page.waitForTimeout(1500)
   const ritmo = await page.evaluate(() => new Promise((ok) => {
     const t = performance.now()
@@ -254,6 +257,12 @@ async function juega(base, tamano) {
   assert.ok(mapa.some((p) => p.owner === cuenta.username && !p.blueprint),
     'el servidor no da la celda por conquistada')
   await foto('6-mapa')
+  // Ganada una partida, los mandos no vuelven a salir, tampoco al recargar.
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await abreFicha()
+  await entra()
+  assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos vuelven tras ganar')
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()
