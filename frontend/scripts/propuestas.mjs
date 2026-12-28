@@ -14,7 +14,7 @@ try {
     return vs.split(',').flatMap((v) => vistas.split(',').map((vista) => ({ tema, v, vista })))
   })
   const una = async ({ tema, v, vista }) => {
-    const p = await navegador.newPage({ viewport: ['partida', 'lejos', 'cierre'].includes(vista) || tema === 'efectos' ? { width: 1440, height: 738 } : { width: 960, height: 720 } })
+    const p = await navegador.newPage({ viewport: tema === 'portada' ? { width: 1440, height: 810 } : vista === 'mapa' ? { width: 1440, height: { iconos: 330, edificios: 1000 }[tema] ?? 810 } : ['partida', 'lejos', 'cierre'].includes(vista) || tema === 'efectos' ? { width: 1440, height: 738 } : { width: 960, height: 720 } })
     // Un fallo de la página corta al momento, sin esperar.
     const malo = new Promise((_, no) => p.on('pageerror', (e) => no(new Error(`${tema} ${v} ${vista}: ${e.message}`))))
     malo.catch(() => {})

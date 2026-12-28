@@ -40,8 +40,8 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   scene.background = new THREE.Color('#c9724c')
   scene.fog = new THREE.Fog('#c9724c', 46, 105)
   const cam = new THREE.PerspectiveCamera(CAMARA.fov, 1, 1, 200)
-  const CP = new THREE.Vector3(...CAMARA.desde)
-  const CL = new THREE.Vector3(...CAMARA.a)
+  const CP = new THREE.Vector3(...(propuesta.camara?.desde ?? CAMARA.desde))
+  const CL = new THREE.Vector3(...(propuesta.camara?.a ?? CAMARA.a))
   scene.add(new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
   const sol = new THREE.DirectionalLight('#ffd0a0', 3.6)
   sol.position.set(-24, 24, -16)
@@ -65,7 +65,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     comp.setPixelRatio(ren.getPixelRatio())
     comp.setSize(w, h)
     cam.aspect = w / h
-    cam.fov = angulo(w / h, h)
+    cam.fov = propuesta.camara?.fov ?? angulo(w / h, h)
     if (propuesta.recorte) { const [x, y, a, b] = propuesta.recorte; cam.setViewOffset(w, h, x * w, y * h, a * w, b * h) }
     cam.updateProjectionMatrix()
     // La horda que espera se queda más allá de lo que se ve.
@@ -733,7 +733,8 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
       temblor = max(0, temblor - real * 2.2)
       const k = calma ? 0 : temblor * temblor * 0.35
       cam.position.set(CP.x + rr(-k, k), CP.y + rr(-k, k), CP.z + rr(-k, k))
-      cam.lookAt(CL.x + rr(-k, k) * 0.5, 0, CL.z)
+      cam.lookAt(CL.x + rr(-k, k) * 0.5, propuesta.camara ? CL.y : 0, CL.z)
+      if (propuesta.camara) { miraR.visible = miraL.visible = false; for (const v of bots) v.chapa.visible = v.halo.visible = false }
       calidad(real)
       comp.render()
     },

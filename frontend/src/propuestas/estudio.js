@@ -18,6 +18,7 @@ import { cuerpoAutomata } from './automatas'
 import { campo, colonia, efectos, luz } from './mundo'
 import { bichoNuevo, CASTAS, castaMalla, ceniza, conNuevos } from './bichos'
 import { colono, salida } from './colonos'
+import { MAPAS, pintaMapa } from './mapa'
 
 const q = new URLSearchParams(location.search)
 const v = q.get('v') ?? 'A'
@@ -108,6 +109,14 @@ TEMAS.colonos = {
   vistas: { frente: [0, 3, 10.6, 0, 1.2, 0] },
   propuesta: () => ({ ...base(), ...colonia('A'), ...salida(v), recorte: [0.02, 0.2, 0.66, 0.66] }),
 }
+// Tema 16: los fondos de la entrada, con cámara de cine.
+const CINE = {
+  A: { desde: [-17.5, 8.2, 6.5], a: [2, 1.6, -4], fov: 44, l: 'B1' },
+  B: { desde: [12.5, 1.5, 6.5], a: [-6, 3.4, -1.5], fov: 46, l: 'A2' },
+  C: { desde: [-6.2, 4.2, 4.2], a: [-11.2, 5.1, 0], fov: 50, l: 'B3' },
+}
+TEMAS.portada = { propuesta: () => ({ ...base(), ...luz(CINE[v].l), camara: CINE[v] }) }
+const deMapa = MAPAS[q.get('tema')]
 const tema = TEMAS[q.get('tema') ?? 'tirador']
 
 function estudio() {
@@ -121,7 +130,7 @@ function estudio() {
   const frio = q.get('tema') === 'ceniza'
   const fondo = frio ? '#7f93aa' : '#c9724c'
   scene.background = new THREE.Color(fondo)
-  scene.fog = new THREE.Fog(fondo, frio ? 26 : 14, frio ? 60 : 40)
+  scene.fog = new THREE.Fog(fondo, frio || q.get('tema') === 'nuevos' ? 26 : 14, frio || q.get('tema') === 'nuevos' ? 60 : 40)
   scene.add(frio ? new THREE.HemisphereLight('#dceaff', '#3a3450', 1.4) : new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
   const sol = new THREE.DirectionalLight(frio ? '#eef4ff' : '#ffd0a0', frio ? 2.4 : 3.6)
   sol.position.set(-6, 12, 9)
@@ -166,5 +175,6 @@ async function partida() {
   }
 }
 
-await (tema.vistas?.[vista] ? estudio() : partida())
+if (deMapa) pintaMapa(lienzo, deMapa(v))
+else await (tema.vistas?.[vista] ? estudio() : partida())
 document.documentElement.dataset.listo = '1'
