@@ -10,7 +10,8 @@
  * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
  * escritorio, además, que «Construir aquí» abre el catálogo en esa celda y que el tutorial sigue por
  * ahí. Guarda las
- * capturas en `frontend/capturas/muralla-*.png`.
+ * capturas en `frontend/capturas/muralla-*.png`. La primera entrada y la salida de cada partida de
+ * la IA van con Intro mantenida.
  *
  * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de
  * Playwright.
@@ -157,6 +158,13 @@ async function juega(base, tamano) {
     await page.locator('[data-conquistar]').click()
     await page.waitForFunction(() => window.__muralla)
   }
+  // Las partidas que se piden al servidor, para ver que una tecla mantenida no abre otra.
+  let pedidas = 0
+  page.on('request', (req) => { if (req.url().includes('/conquista/empezar/')) pedidas++ })
+  // Intro mantenida: la primera pulsación y varias repeticiones (`event.repeat`).
+  const mantenIntro = async () => {
+    for (let i = 0; i < 6; i++) await page.keyboard.down('Enter')
+  }
 
   await page.goto(base)
   await page.locator('.game-shell').waitFor()
@@ -167,8 +175,11 @@ async function juega(base, tamano) {
 
   // Primera partida: se construye un rato y se retira.
   const primera = page.waitForRequest((req) => req.url().includes('/conquista/empezar/'))
-  await entra()
+  await mantenIntro()
+  await page.waitForFunction(() => window.__muralla)
+  await page.keyboard.up('Enter')
   const jugada = (await primera).postDataJSON()
+  assert.equal(pedidas, 1, 'Intro mantenida abre más de una partida')
   // Los mandos se explican con ratón y teclado; con el dedo, no.
   const conAyuda = tamano.opciones.hasTouch ? 0 : 1
   assert.equal(await page.locator('.muralla-ayuda').count(), conAyuda, 'los mandos en la primera partida')
@@ -311,11 +322,26 @@ async function juega(base, tamano) {
     console.log(`  muro: ${alturas.join(' ')}`)
     const construir = page.getByRole('button', { name: 'Construir aquí' })
     assert.equal(await construir.count(), ganada ? 1 : 0, '«Construir aquí» solo al ganar')
-    if (ganada && construye) await construir.click()
-    else {
+    // Intro pulsa el botón principal, sea «Construir aquí», «Otra vez» o «Volver al mapa».
+    const principal = page.locator('.muralla-panel .btn-go')
+    await page.locator('.muralla-panel .btn-go:enabled').waitFor()
+    assert.equal(await principal.getAttribute('title'), 'Intro')
+    const nombre = await principal.innerText()
+    const antes = pedidas
+    await page.evaluate(() => { window.__vieja = window.__muralla })
+    // Mantenida: no encadena salir y volver a entrar.
+    await mantenIntro()
+    await page.keyboard.up('Enter')
+    if (/otra vez/i.test(nombre)) {
+      await page.waitForFunction(() => window.__muralla && window.__muralla !== window.__vieja)
+      assert.equal(pedidas, antes + 1, 'Intro en «Otra vez» no abre una partida')
+      await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+      await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
       await page.getByRole('button', { name: 'Volver al mapa' }).click()
-      if (construye) await pide('player/tutorial/', { activo: false })
+    } else {
+      await page.locator('.muralla').waitFor({ state: 'detached' })
     }
+    if (construye && !ganada) await pide('player/tutorial/', { activo: false })
   }
   assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
 

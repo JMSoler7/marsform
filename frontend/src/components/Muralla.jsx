@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
+import { useIntro } from '../hooks/useIntro'
 import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
 import { cierraVieja } from '../game/muralla/cierraVieja'
@@ -44,6 +45,12 @@ export default function Muralla({
   const escena = useRef(null)
   const dedo = useRef(null)
   const pedida = useRef(false)
+  // El botón principal del resumen: el que pulsa Intro.
+  const principal = useRef(null)
+  useIntro(principal)
+
+  // El foco puede haberse quedado en un botón de debajo («Conquistar»): Intro lo volvería a pulsar.
+  useEffect(() => { document.activeElement?.blur?.() }, [])
 
   // Pedir la partida, una sola vez: cada petición ocupa autómatas.
   useEffect(() => {
@@ -425,13 +432,23 @@ export default function Muralla({
             <button type="button" className="btn" onClick={envia}>Reintentar</button>
           )}
           {envio?.solar && (
-            <button type="button" className="btn btn-go" onClick={onBuild}>Construir aquí</button>
+            <button
+              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onBuild}
+            >
+              Construir aquí
+            </button>
           )}
           {otraVez && (
-            <button type="button" className="btn btn-go" onClick={onRetry}>Otra vez</button>
+            <button
+              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onRetry}
+            >
+              Otra vez
+            </button>
           )}
           <button
+            ref={envio?.solar || otraVez ? undefined : principal}
             type="button" className={envio?.solar || otraVez ? 'btn' : 'btn btn-go'}
+            title={envio?.solar || otraVez ? undefined : 'Intro'}
             disabled={!envio} onClick={onClose}
           >
             {envio ? 'Volver al mapa' : 'Guardando…'}
