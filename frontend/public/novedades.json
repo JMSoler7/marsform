@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Construir: en las fichas bloqueadas, la causa se dice una vez y no en cada ficha",
+    "texto": "En «Construir», las fichas bloqueadas salen juntas según lo que les falta, con un solo icono por grupo; pulsa el de la luz para ver qué levantar.",
+    "pr": 633,
+    "issue": 631
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "«Chasis recuperado»: se cierra con Intro y con Escape",
     "texto": "El aviso de «Chasis recuperado» ahora se cierra también con Intro o Escape.",
     "pr": 629,
