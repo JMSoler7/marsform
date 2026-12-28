@@ -258,7 +258,8 @@ export function cuerpoBicho(k, tamano, mat) {
     const s = i % 2 ? 1 : -1
     l.position.set(0.45 - floor(i / 2) * 0.5, 0.95, s * 0.45)
     l.rotation.y = s < 0 ? PI : 0
-    const m = malla(l, molde.l, mat.normal)
+    // Las patas no dan sombra: con la horda encima son cientos.
+    const m = malla(l, molde.l, mat.normal, false)
     t.add(l)
     patas.push({ l, s, m, f: floor(i / 2) })
   }

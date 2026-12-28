@@ -1,0 +1,77 @@
+/**
+ * Comprueba la horda de «La muralla avanza» sin pintar nada. Por la entrada llega
+ * `{ casos: [{ dificultad, alturas, automatas }], semillas }`; por la salida:
+ *
+ * - de las partidas de la IA: lo más que se ha pasado de su número una horda (`demas`, bichos sin
+ *   contar gigantes) y cuántas partidas se han mirado;
+ * - cerrando los tramos de uno en uno, con los autómatas apartados: las `oleadas` (cuántos manda
+ *   cada tramo), lo que ha `salido` de los que esperaban tras cada una, cuántos salen en `total`
+ *   dejando pasar el tiempo, la `horda` y cuántos `quedan`.
+ *
+ * Lo usan las pruebas del servidor (`tests_muralla.py`).
+ */
+import { text } from 'node:stream/consumers'
+import { createServer } from 'vite'
+import { juegaPaso } from './muralla-ia.mjs'
+
+const { casos, semillas } = JSON.parse(await text(process.stdin))
+const vite = await createServer({
+  root: new URL('..', import.meta.url).pathname,
+  logLevel: 'silent',
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  appType: 'custom',
+})
+const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.js')
+
+const DT = 1 / 30
+const salida = { partidas: 0, demas: -Infinity }
+
+for (const caso of casos) {
+  for (let semilla = 1; semilla <= semillas; semilla++) {
+    const J = crearPartida({ semilla: semilla * 7919, ...caso })
+    const vistos = new Set()
+    while (!J.S.end) {
+      juegaPaso(J)
+      J.paso(DT)
+      J.sucesos.length = 0
+      for (const b of J.bugs) if (b.k < 2) vistos.add(b.uid)
+    }
+    salida.partidas++
+    salida.demas = Math.max(salida.demas, vistos.size - caso.dificultad.horda)
+  }
+}
+
+// A mano: sin tope de vivos que retenga a nadie y con el autómata lejos y averiado.
+const [{ dificultad, automatas }] = casos
+const J = crearPartida({
+  semilla: 1, alturas: [0, 0, 0, 0, 0, 0, 0], automatas: automatas.slice(0, 1),
+  dificultad: { ...dificultad, tope: 1000, gigantes: 0 },
+})
+Object.assign(J.bots[0], { down: true, x: -10, z: 0 })
+const vistos = new Set()
+const oleadas = []
+function corre(segundos) {
+  for (let t = 0; t < segundos; t += DT) {
+    // Sin autómatas en pie la partida se daría por perdida.
+    J.S.end = 0
+    J.paso(DT)
+    for (const e of J.sucesos) if (e.tipo === 'oleada') oleadas.push(e.n)
+    J.sucesos.length = 0
+    for (const b of J.bugs) vistos.add(b.uid)
+  }
+}
+const salido = []
+for (const s of J.segs.slice(0, -1)) {
+  const antes = J.horda.quedan
+  s.h = 1
+  corre(8)
+  salido.push(antes - J.horda.quedan)
+}
+corre(200)
+Object.assign(salida, {
+  oleadas, salido, total: vistos.size, horda: J.horda.total, quedan: J.horda.quedan,
+})
+
+await vite.close()
+process.stdout.write(JSON.stringify(salida))

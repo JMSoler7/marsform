@@ -179,8 +179,9 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
             f'{ruta.name}: «brigada.construir» es una lista por anillos, de más a menos')
     comprobar_entradas(
         datos['automatas'],
-        {'key', 'fuerza', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad'},
-        ruta.name)
+        {'key', 'fuerza', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad',
+         'cadencia'},
+        ruta.name, opcionales={'cadencia'})
     return datos
 
 

@@ -84,7 +84,7 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     curvas = reglas['dificultad']
     valores = {
         clave: _crece(curvas[clave], anillo)
-        for clave in ('ritmo', 'tope', 'vida_bichos', 'velocidad_bichos')}
+        for clave in ('ritmo', 'tope', 'horda', 'vida_bichos', 'velocidad_bichos')}
     escalon = curvas['gigantes']
     gigantes = 0
     if anillo >= escalon['desde_anillo']:
@@ -98,17 +98,21 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
         valores['ritmo'] *= extra['ritmo']
         valores['vida_bichos'] *= extra['vida_bichos']
         valores['tope'] += extra['tope']
+        valores['horda'] *= extra['horda']
         gigantes += extra['gigantes']
 
     # Los primeros anillos se ganan también llevando los autómatas de uno en uno (#580).
     primeras = curvas['primeras']
     if anillo <= primeras['hasta_anillo']:
-        for clave in ('ritmo', 'tope', 'vida_bichos'):
+        for clave in ('ritmo', 'tope', 'horda', 'vida_bichos'):
             valores[clave] *= primeras[clave]
 
     obra, fuerza = _compensa(cuadrilla, anillo, reglas=reglas)
     valores['ritmo'] *= fuerza
-    valores['tope'] = max(reglas['brigada']['tope_minimo'], valores['tope'] * fuerza)
+    # La horda encoge menos que la fuerza: también la brigada de inicio ve muchos bichos.
+    tamano = fuerza ** reglas['brigada']['exponente_horda']
+    valores['tope'] = max(reglas['brigada']['tope_minimo'], valores['tope'] * tamano)
+    valores['horda'] *= tamano
     valores['vida_bichos'] *= fuerza ** reglas['brigada']['exponente_vida']
 
     duracion = reglas['duracion']
@@ -120,7 +124,9 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
         'nido': nido,
         'guardia': guardia,
         'ritmo': round(valores['ritmo'], 2),
+        # Cuántos vivos a la vez, como mucho, y cuántos son en toda la partida.
         'tope': int(valores['tope']),
+        'horda': int(valores['horda']),
         'gigantes': gigantes,
         'gigante': round(fuerza, 2),
         'obra': round(obra, 2),
@@ -149,6 +155,8 @@ def estadisticas(chasis, nivel, crecimiento, *, reglas):
             base['recarga'] * max(reglas['recarga_minima'], suben['recarga'] ** pasos), 2),
         'velocidad': round(base['velocidad'] * suben['velocidad'] ** pasos, 2),
         'construir': round(base['construir'] * suben['construir'] ** pasos, 4),
+        # Disparos por segundo; 0, sin cañón.
+        'cadencia': base.get('cadencia', 0),
         'habilidad': base['habilidad'],
         # Lo que cuenta para la dificultad. Sube mucho menos que el daño: subir un taller tiene
         # que hacer las celdas más fáciles, no más difíciles.
