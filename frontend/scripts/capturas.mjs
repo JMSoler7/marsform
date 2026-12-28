@@ -77,7 +77,7 @@ const PAGINAS = [
   { nombre: 'version-nueva', url: 'mapcheck.html?still&ahora&version&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
-  // Ayuda → Novedades: solo el último día, y el historial entero tras «Anteriores».
+  // Ayuda → Novedades: las cinco últimas, y el historial entero tras «Anteriores».
   { nombre: 'novedades', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1' },
   { nombre: 'novedades-anteriores', url: 'mapcheck.html?still&releer&dock=closed', lista: () => !!document.querySelector('.news-list') && document.documentElement.dataset.listo === '1', pulsa: 'text=Anteriores' },
   // El índice de la Ayuda.
