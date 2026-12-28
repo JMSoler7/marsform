@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: un píxel inválido deja un recuadro negro en pantalla",
+    "texto": "Corregido el recuadro negro que a veces tapaba parte de la batalla en la muralla.",
+    "pr": 663,
+    "issue": 649
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Construir: pulsar una ficha coge el edificio, sin cuadro de «Elige parcela»",
     "texto": "Para construir basta con pulsar la ficha y después el solar: el edificio se queda en la mano, sin cuadros por medio.",
     "pr": 659,
