@@ -12,7 +12,8 @@ import ResourceIcon from './ResourceIcon'
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
  * Lo que sobra de cada caudal, las cuadrillas libres y las monedas. Nada más:
- * las reservas y el planeta van aparte, en `SituationColumn`.
+ * las reservas entran como `children` en escritorio; en el móvil van, con el planeta, en
+ * `SituationColumn`.
  *
  * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
  * componentes no se acumulan: se producen y se consumen a la vez, así que «tengo 960 de piezas» no
@@ -40,7 +41,7 @@ import ResourceIcon from './ResourceIcon'
  * `player` llega por props y no por contexto, para que el arnés de `mapcheck` pueda montar el
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
-export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
+export default function ResourceBar({ player, spotlight = null, onSpotlight, children }) {
   // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`. Las monedas
   // encienden los bancos sin globo.
   const { open: picked, toggle, other } = useDetail('bar')
@@ -176,6 +177,9 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight }) {
           <ResourceIcon resource="money" size={17} framed />
           <Figure value={money} />
         </button>
+
+        {/* En escritorio, las reservas (`Reserves`). */}
+        {children}
 
         {/* En la fila y no flotando: así no queda encima de nada. */}
         <ReloadButton />

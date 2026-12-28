@@ -59,6 +59,8 @@ import { NewsContext, NewsNotice } from './components/News'
 import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
+import MarteCompacto from './components/MarteCompacto'
+import Reserves from './components/Reserves'
 import BarraAcciones from './components/BarraAcciones'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
@@ -1195,7 +1197,7 @@ function Harness() {
 
   // Como en `GamePage`: en estrecho la hoja, y ▦ y ☰ con ella, se quitan cuando algo ocupa su sitio.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (!lesson && !popup && !dockOpen)
+    : narrow && !lesson && !popup && !dockOpen
 
   const showSources = (key) => {
     point(key)
@@ -1292,7 +1294,9 @@ function Harness() {
               player={shown}
               spotlight={spot}
               onSpotlight={setSpot}
-            />
+            >
+              {!narrow && !apaisado && <Reserves reserves={shown.reservas ?? []} bar />}
+            </ResourceBar>
           </NewsContext.Provider>
           {showColumn && (
             <SituationColumn
@@ -1306,6 +1310,9 @@ function Harness() {
             />
           )}
         </div>
+        {!narrow && !apaisado && (
+          <MarteCompacto player={shown} onShowSources={showSources} />
+        )}
 
         {debugShown && (
           <div className="hud-debug-tray">

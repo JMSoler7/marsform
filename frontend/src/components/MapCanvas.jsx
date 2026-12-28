@@ -125,7 +125,7 @@ function originHidden(canvas, camera, origin) {
   const top = Math.max(y, box.top)
   const bottom = Math.min(y + tile, box.bottom)
   if (left >= right || top >= bottom) return true
-  const panels = document.querySelectorAll('.situation, .parcel-pop, .dock:not(.is-collapsed)')
+  const panels = document.querySelectorAll('.situation, .marte, .parcel-pop, .dock:not(.is-collapsed)')
   return [...panels].some((panel) => {
     const r = panel.getBoundingClientRect()
     const coversMiddle = r.left <= midX && r.right >= midX && r.top <= midY && r.bottom >= midY

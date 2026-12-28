@@ -27,6 +27,8 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   // Lo que falta para que vuelva el primero. Repinta el reloj de la ficha (`ParcelPanel`).
   const esperas = (player?.soldiers ?? []).map(repairLeft).filter((left) => left != null)
   const sinLibres = libres === 0 && !abiertas
+  const averiados = (player?.soldiers ?? []).reduce(
+    (total, one) => total + Number(one.averiados ?? 0), 0)
   const levantado = muroLevantado(parcel)
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   if (sinLibres) {
@@ -97,6 +99,11 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           {boton}
           {conCuantos && <Glyph name="maquinas" size={14} />}
         </button>
+      )}
+      {!fuera && !sinLibres && esperas.length > 0 && averiados > 0 && (
+        <p className="note">
+          {averiados} {averiados === 1 ? 'averiado' : 'averiados'} · {formatLeft(Math.min(...esperas))}
+        </p>
       )}
     </div>
   )

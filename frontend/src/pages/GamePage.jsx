@@ -17,6 +17,8 @@ import { newMachines, newPeople } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
+import MarteCompacto from '../components/MarteCompacto'
+import Reserves from '../components/Reserves'
 import BarraAcciones from '../components/BarraAcciones'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
@@ -992,13 +994,16 @@ export default function GamePage() {
   const sheet = narrow && isBuildSection(section)
 
   /*
-   * En estrecho la columna de situación es una hoja baja, que se quita cuando otra cosa necesita ese
-   * sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
+   * La columna de situación es solo del móvil. En estrecho es una hoja baja, que se quita cuando otra
+   * cosa necesita ese sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
    */
-  // En horizontal la columna es el carril de la derecha (o su franja), y la ficha y la consola la
-  // sustituyen. En escritorio, las acciones, ▦ y ☰ van en la barra de abajo (`BarraAcciones`).
+  // En horizontal es el carril de la derecha (o su franja), y la ficha y la consola la sustituyen. En
+  // escritorio no hay columna: `MarteCompacto`, las reservas junto a los pozos y `BarraAcciones`.
   const showColumn = apaisado ? !popup && !dockOpen
-    : !narrow || (!step && !reviewStep(review) && !popup && !dockOpen)
+    : narrow && !step && !reviewStep(review) && !popup && !dockOpen
+
+  const planetWork = (parametro) => runAction(
+    () => api.post('/marsform/planeta/obra/', { parametro }))
 
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
@@ -1143,14 +1148,16 @@ export default function GamePage() {
 
       <div className="hud-layer">
         {/* La fila de recursos, **con los pozos encendibles** (pulsar uno señala en el mapa quién lo
-            produce, ver `MapCanvas` y `overlay.spotlightRing`), y debajo la columna de situación. Van
-            antes que la ventana y la consola para quedar por debajo de ellas. */}
+            produce, ver `MapCanvas` y `overlay.spotlightRing`), y debajo, en el móvil, la columna de
+            situación. Van antes que la ventana y la consola para quedar por debajo de ellas. */}
         <div className="hud-left">
           <ResourceBar
             player={player}
             spotlight={spotlight}
             onSpotlight={setSpotlight}
-          />
+          >
+            {!oneSlot && <Reserves reserves={player?.reservas ?? []} bar />}
+          </ResourceBar>
           {showColumn && (
             <SituationColumn
               player={player}
@@ -1160,8 +1167,7 @@ export default function GamePage() {
               onToggle={chooseSituation}
               onShowSources={handleShowSources}
               busy={busy}
-              onPlanetWork={(parametro) => runAction(
-                () => api.post('/marsform/planeta/obra/', { parametro }))}
+              onPlanetWork={planetWork}
               onGo={handleGoNow}
               config={config}
               onAssign={handleAssign}
@@ -1169,6 +1175,14 @@ export default function GamePage() {
             />
           )}
         </div>
+        {!oneSlot && (
+          <MarteCompacto
+            player={player}
+            busy={busy}
+            onShowSources={handleShowSources}
+            onPlanetWork={planetWork}
+          />
+        )}
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
             la capa del HUD, con la consola, porque las dos comparten la columna de la derecha y una
             se aparta de la otra con `--dock-w`. Ver `ParcelPopup`. */}
