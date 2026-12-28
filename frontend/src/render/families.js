@@ -1,6 +1,7 @@
 /**
  * La familia de una instalación en el mapa (diseño §17.4): un filo de su color en el suelo y, de
- * cerca, una chapa con su icono. El color y el icono salen de `game/families.js`.
+ * cerca y solo cuando se pide (ver `buildings.drawTags`), una chapa con su icono. El color y el
+ * icono salen de `game/families.js`.
  */
 
 import { glyphPath } from '../components/Glyph'

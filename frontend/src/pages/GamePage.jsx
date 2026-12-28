@@ -1031,6 +1031,7 @@ export default function GamePage() {
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
+        building={tray}
         mandos={oneSlot && (apaisado || showColumn)}
         consoleOpen={dockOpen}
         onConsole={() => setDockOpen((open) => !open)}
