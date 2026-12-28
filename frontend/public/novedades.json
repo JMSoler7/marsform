@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los muros y las piedras paran a los bichos",
+    "texto": "Los muros y las piedras ya paran a los bichos: tienen que rodearlos, buscar un hueco o roer el muro, así que cada tramo que levantas cuenta.",
+    "pr": 588,
+    "issue": 581
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: las primeras celdas, en menos de 45 segundos y más fáciles",
     "texto": "Las primeras conquistas duran unos 40 segundos y son más fáciles, también si llevas los autómatas de uno en uno.",
     "pr": 585,
