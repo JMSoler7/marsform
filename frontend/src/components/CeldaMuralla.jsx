@@ -1,11 +1,15 @@
+import { useRef } from 'react'
 import { formatLeft, repairLeft } from '../game/clock'
 import { automatasLibres } from '../game/muralla/libres'
+import { useIntro } from '../hooks/useIntro'
 
 /**
  * La parte de la ficha de una celda libre que contesta «¿podré con esa?» (`docs/diseno.md` §18):
  * qué hay dentro, con qué se entra y el botón. Lo que da la celda lo enseña el informe de debajo.
  */
 export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
+  const entrar = useRef(null)
+  useIntro(entrar)
   const partida = briefing?.partida
   if (!partida) return null
   // Una partida que se quedó abierta se cierra al entrar, y sus autómatas vuelven.
@@ -50,8 +54,10 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
       </div>
       {briefing.adjacent !== false && (
         <button
+          ref={entrar}
           type="button"
           className="btn btn-go btn-block"
+          title="Intro"
           disabled={busy || sinLibres}
           onClick={onConquer}
           data-conquistar

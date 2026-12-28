@@ -1071,6 +1071,8 @@ export default function GamePage() {
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
     } else {
+      // El foco se suelta de la entrada pulsada, para que Intro sea de la ficha (`useIntro`).
+      document.activeElement?.blur?.()
       // La ficha de la celda se abre sola; con la consola abierta taparía la celda recién centrada.
       setDockOpen(false)
     }
@@ -1214,7 +1216,7 @@ export default function GamePage() {
       <WallNotice
         planet={player?.planeta}
         seed={player?.map_seed}
-        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista}
       />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera

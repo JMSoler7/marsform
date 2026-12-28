@@ -51,6 +51,7 @@ function sections({ green, probes }) {
         ['Mover', touch ? 'Arrastra' : 'Mantén clic'],
         ['Cambiar', touch ? 'Toca otro' : 'Clic, 1–9'],
         !touch && ['Habilidad', 'Q, espacio, clic derecho'],
+        !touch && ['Entrar y seguir', 'Intro'],
         !touch && ['Pausa', 'P'],
         !touch && ['Silencio', 'M'],
         ['Construir', 'Quieto junto al muro'],
