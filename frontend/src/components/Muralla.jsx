@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
 import { useIntro } from '../hooks/useIntro'
+import { useTicker } from '../hooks/useTicker'
 import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
 import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
@@ -99,7 +100,8 @@ export default function Muralla({
       onParcel(res.data.parcel)
       setEnvio({
         botin: res.data.botin,
-        averia: res.data.averia_segundos,
+        // La hora a la que vuelven los caídos.
+        vuelven: Date.now() + res.data.averia_segundos * 1000,
         parcel: res.data.parcel,
       })
     } catch (e) {
@@ -223,6 +225,9 @@ export default function Muralla({
       dibujo.cierra()
     }
   }, [partida])
+
+  // Sin barra, el juego crece hacia arriba. Antes de pintar, para que no se vea el salto.
+  useLayoutEffect(() => { if (fin) escena.current?.mide() }, [fin])
 
   const J = partida?.J
   const acabada = !!J?.S.end
@@ -412,7 +417,7 @@ export default function Muralla({
   const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
 
   return (
-    <div className="muralla" role="dialog" aria-label="La muralla avanza">
+    <div className={`muralla${fin ? ' muralla-entera' : ''}`} role="dialog" aria-label="La muralla avanza">
       <canvas
         ref={lienzo} onPointerDown={pulsa} onPointerMove={mueve}
         onPointerLeave={() => { if (mira.current) mira.current.hidden = true }}
@@ -437,42 +442,44 @@ export default function Muralla({
       )}
 
       {/* La barra de arriba: el lienzo empieza debajo. Sin z-index propio, para que los tres botones
-          queden sobre el velo de la pausa y lo demás debajo. */}
-      <div className="muralla-barra">
-        {hud && !fin && (
-          <>
-            <div className="muralla-botones">
-              <button type="button" className="btn muralla-retirarse" disabled={acabada} onClick={retirarse}>
-                {seguro ? '¿Seguro?' : 'Retirarse'}
-              </button>
-              <button
-                type="button" className="btn muralla-icono" disabled={acabada}
-                onClick={pausa ? seguir : pausar}
-                aria-label="Pausa" aria-pressed={pausa} title="Pausa (Esc)"
-              >
-                <Glyph name={pausa ? 'play' : 'pause'} size={18} />
-              </button>
-              <button
-                type="button" className="btn muralla-icono muralla-sonido" onClick={alternaSilencio}
-                aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
-              >
-                <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
-              </button>
-            </div>
-            <div className="muralla-tarjetas">
-              {hud.bots.map((b, i) => (
-                <Tarjeta
-                  key={b.id} b={b} n={i + 1} elegida={i === hud.sel}
-                  onPointerDown={(e) => tarjeta(i, e)}
-                />
-              ))}
-            </div>
-            <span className="muralla-quedan" role="img" aria-label={`Quedan ${hud.horda} bichos`}>
-              {hud.horda}
-            </span>
-          </>
-        )}
-      </div>
+          queden sobre el velo de la pausa y lo demás debajo. Acabada la partida, se quita. */}
+      {!fin && (
+        <div className="muralla-barra">
+          {hud && (
+            <>
+              <div className="muralla-botones">
+                <button type="button" className="btn muralla-retirarse" disabled={acabada} onClick={retirarse}>
+                  {seguro ? '¿Seguro?' : 'Retirarse'}
+                </button>
+                <button
+                  type="button" className="btn muralla-icono" disabled={acabada}
+                  onClick={pausa ? seguir : pausar}
+                  aria-label="Pausa" aria-pressed={pausa} title="Pausa (Esc)"
+                >
+                  <Glyph name={pausa ? 'play' : 'pause'} size={18} />
+                </button>
+                <button
+                  type="button" className="btn muralla-icono muralla-sonido" onClick={alternaSilencio}
+                  aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
+                >
+                  <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
+                </button>
+              </div>
+              <div className="muralla-tarjetas">
+                {hud.bots.map((b, i) => (
+                  <Tarjeta
+                    key={b.id} b={b} n={i + 1} elegida={i === hud.sel}
+                    onPointerDown={(e) => tarjeta(i, e)}
+                  />
+                ))}
+              </div>
+              <span className="muralla-quedan" role="img" aria-label={`Quedan ${hud.horda} bichos`}>
+                {hud.horda}
+              </span>
+            </>
+          )}
+        </div>
+      )}
 
       {hud && !fin && (
         <>
@@ -526,15 +533,9 @@ export default function Muralla({
             {J.S.ganada
               ? `Cerrada en ${Math.round(J.S.duracion)} s`
               : `Muro: ${Math.round(J.prog() * 100)} %`}
-            {` · ${J.S.muertos} bichos fuera`}
           </p>
           {envio?.botin > 0 && <p className="muralla-botin">+{formatAmount(envio.botin)} monedas</p>}
-          {caidos > 0 && (
-            <p className="muralla-averias">
-              {caidos} {caidos === 1 ? 'averiado' : 'averiados'}
-              {envio?.averia && ` · ${formatLeft(envio.averia)}`}
-            </p>
-          )}
+          {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
           {envio?.error && <p className="alarm">{envio.error}</p>}
           {envio?.reintentar && (
             <button type="button" className="btn" onClick={envia}>Reintentar</button>
@@ -557,6 +558,22 @@ export default function Muralla({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Los caídos y lo que falta para que vuelvan; cuando vuelven, nada. Sin hora (el servidor no ha
+ * guardado la partida), solo cuántos son.
+ */
+function Averias({ caidos, vuelven }) {
+  useTicker(250)
+  const quedan = vuelven ? (vuelven - Date.now()) / 1000 : null
+  if (quedan !== null && quedan <= 0) return null
+  return (
+    <p className="muralla-averias">
+      {caidos} {caidos === 1 ? 'averiado' : 'averiados'}
+      {quedan !== null && ` · ${formatLeft(quedan)}`}
+    </p>
   )
 }
 
