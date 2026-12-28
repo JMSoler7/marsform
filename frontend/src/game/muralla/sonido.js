@@ -77,6 +77,7 @@ export const SONIDOS = {
   metal: () => { o(520, 500, 0.3, 0.35, 'square'); o(790, 770, 0.45, 0.25, 'triangle'); n(2600, 0.12, 0.6) },
   mordisco: () => n(900, 0.1, 0.35, 3, 300),
   rugido: () => { o(110, 38, 1.3, 0.9, 'sawtooth'); n(240, 1.2, 0.9, 1, 80) },
+  senuelo: () => [0, 0.16, 0.32].forEach((t) => o(700, 1300, 0.12, 0.3, 'triangle', t)),
   caida: () => o(400, 60, 0.6, 0.5, 'square'),
   victoria: () => [330, 415, 494, 660].forEach((f, i) => o(f, f, 0.9, 0.3, 'triangle', i * 0.13)),
 }

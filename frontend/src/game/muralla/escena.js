@@ -274,7 +274,13 @@ export function crearEscena(lienzo, J, { semilla }) {
     chapa.renderOrder = 5
     g.add(chapa)
     scene.add(g)
-    return { ...o, g, halo, color }
+    // El señuelo: el aro dice hasta dónde atrae; el de dentro se cierra sobre quien atrae.
+    const [alcance, tiron] = [0, 1].map(() => {
+      const aro = fx.discoPlano(fx.aro, true)
+      aro.material.color.set(color)
+      return aro
+    })
+    return { ...o, g, halo, chapa, color, alcance, tiron }
   })
 
   // ---------- bichos y proyectiles ----------
@@ -421,6 +427,10 @@ export function crearEscena(lienzo, J, { semilla }) {
       case 'herido':
         fx.burst(e.x, 1.4, e.z, 5, ['#ffd27a', '#fff'], 5, { glow: 1, life: 0.35 })
         break
+      case 'senuelo':
+        SONIDOS.senuelo()
+        fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, J.bots[e.bot].radio, bots[e.bot].color, 0.6)
+        break
       case 'enpie':
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
         break
@@ -505,6 +515,20 @@ export function crearEscena(lienzo, J, { semilla }) {
       v.halo.scale.setScalar(sel ? 1.85 + sin(J.S.t * 5) * 0.08 : 1.5)
       v.halo.rotation.y = J.S.t * 0.7
       v.halo.position.y = 0.22 - b.y
+      const atrae = b.senuelo > 0 && !J.S.end
+      v.alcance.visible = v.tiron.visible = atrae
+      v.chapa.scale.setScalar(atrae ? 1.45 + sin(J.S.t * 12) * 0.2 : 0.95)
+      if (atrae) {
+        // La textura del aro no llega al borde del disco.
+        const r = b.radio / 0.89
+        v.alcance.position.set(b.x, 0.25, b.z)
+        v.alcance.scale.setScalar(r)
+        v.alcance.rotation.y = J.S.t * 0.5
+        const k = (J.S.t * 1.4) % 1
+        v.tiron.position.set(b.x, 0.3, b.z)
+        v.tiron.scale.setScalar(r * (1 - k * 0.8))
+        v.tiron.material.opacity = 0.2 + k * 0.5
+      }
       // Lo continuo: polvo, humo, chispas de obra y de reparación.
       if (dt <= 0) return
       if (b.down && R() < dt * 8) fx.puff(b.x, 1.3, b.z, '#2a2028', 1.4, 1, 0.6)

@@ -13,7 +13,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
-from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, SoldierType
+from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, Soldier, SoldierType
 from .motor import muralla
 
 API = '/api/marsform/'
@@ -174,6 +174,20 @@ class ApiTests(TestCase):
         estado = self.jugador()
         self.assertEqual(estado['soldiers'][0]['out'], plazas)
         self.assertEqual(estado['conquistas'], [{'partida': partida['partida'], 'x': 1, 'y': 1}])
+
+    def test_el_zumbador_entra_con_el_senuelo(self):
+        taller = Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=4, y=4,
+            blueprint=BuildingBlueprint.objects.get(key='zumbador'), level=1)
+        Soldier.objects.get_or_create(parcel=taller)
+
+        entran = self.empezada()['automatas']
+
+        zumbador = next(one for one in entran if one['chasis'] == 'zumbador')
+        self.assertEqual(zumbador['habilidad']['key'], 'senuelo')
+        self.assertGreater(zumbador['habilidad']['duracion'], 0)
+        self.assertGreater(zumbador['habilidad']['radio'], 0)
+        self.assertGreater(zumbador['recarga'], zumbador['habilidad']['duracion'])
 
     def test_el_informe_de_la_celda_dice_lo_que_hay(self):
         def informe():

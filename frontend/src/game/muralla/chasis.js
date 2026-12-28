@@ -9,7 +9,7 @@ export const CHASSIS = [
   { role: 'shooter', name: 'Trípode', ayuda: 'dispara solo; cañonazo', habilidad: 'Lanza cañonazos' },
   { role: 'freezer', name: 'Nevera', ayuda: 'congela', habilidad: 'Congela' },
   { role: 'mortar', name: 'Oruga', ayuda: 'sin habilidad' },
-  { role: 'scout', name: 'Zumbador', ayuda: 'rápido y frágil' },
+  { role: 'scout', name: 'Zumbador', ayuda: 'atrae bichos', habilidad: 'Atrae bichos' },
   { role: 'roller', name: 'Rodillo', ayuda: 'embiste', habilidad: 'Embiste' },
   { role: 'mender', name: 'Remachadora', ayuda: 'cierra un tramo de golpe', habilidad: 'Cierra un tramo' },
 ]
