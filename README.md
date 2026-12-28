@@ -5,6 +5,8 @@ en [`CLAUDE.md`](CLAUDE.md).
 
 ## Instalarlo en Android
 
+> El móvil está aparcado: abre, pero ya no se desarrolla ni se prueba. Se juega en el ordenador.
+
 El juego es una app web instalable (PWA): no hay APK ni tienda.
 
 1. Con Tailscale conectado, abre <https://zion-nas.taile94680.ts.net/> en **Chrome** del móvil.

@@ -1,7 +1,7 @@
 /**
  * Las capturas de las páginas de prueba: un PNG por página y tamaño en `frontend/capturas/`.
  *
- *   npm --prefix frontend run capturas
+ *   npm --prefix frontend run capturas                         (solo escritorio)
  *   npm --prefix frontend run capturas -- apaisado            (solo los tamaños que contengan eso)
  *   npm --prefix frontend run capturas -- apaisado principal  (y solo esas páginas)
  *
@@ -123,6 +123,7 @@ const PAGINAS = [
   },
 ]
 
+// El móvil está aparcado (`docs/diseno.md` §17): sus tamaños solo salen si se piden por su nombre.
 const TAMANOS = [
   { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
   { nombre: 'movil', opciones: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
@@ -132,7 +133,7 @@ const TAMANOS = [
   { nombre: 'apaisado-bajo', opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } },
 ]
 
-const [soloTamano = '', ...soloPaginas] = process.argv.slice(2)
+const [soloTamano = 'escritorio', ...soloPaginas] = process.argv.slice(2)
 const tamanos = TAMANOS.filter((t) => t.nombre.includes(soloTamano))
 const paginas = PAGINAS.filter((p) => soloPaginas.length === 0 || soloPaginas.includes(p.nombre))
 
