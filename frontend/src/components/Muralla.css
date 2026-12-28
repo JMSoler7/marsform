@@ -1,5 +1,7 @@
 /* «La muralla avanza», por encima de todo lo demás. */
 .muralla {
+  /* Lo que ocupa la barra de arriba: el juego empieza debajo. */
+  --barra: calc(72px + var(--sa-t));
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -12,9 +14,10 @@
 }
 .muralla > canvas {
   position: absolute;
-  inset: 0;
+  top: var(--barra);
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--barra));
   display: block;
   cursor: crosshair;
   touch-action: none;
@@ -68,7 +71,7 @@
 
 .muralla-arriba {
   position: absolute;
-  top: calc(12px + var(--sa-t));
+  top: calc(var(--barra) + 8px);
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, 56vw);
@@ -76,42 +79,154 @@
   pointer-events: none;
 }
 .muralla-mensaje { margin: 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 12px #000a; }
-/* El minimapa, arriba a la derecha, y debajo cuántos bichos quedan. */
+
+/* La barra: botones, una tarjeta por autómata y los bichos que quedan, en una sola fila. */
+.muralla-barra {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--barra);
+  box-sizing: border-box;
+  padding: var(--sa-t) calc(12px + var(--sa-r)) 0 calc(12px + var(--sa-l));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 2px solid var(--hud-edge);
+  background: var(--hud-plate);
+}
+/* Retirarse, la pausa y el sonido, por encima del velo de la pausa. */
+.muralla-botones {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.muralla-botones .btn { min-height: 44px; }
+.muralla-botones .muralla-retirarse { width: 104px; padding: 0 6px; }
+.muralla-botones .muralla-icono { width: 44px; padding: 0; }
+.muralla-quedan {
+  flex: none;
+  box-sizing: border-box;
+  height: 56px;
+  min-width: 84px;
+  margin-left: auto;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #1b0d14;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #d4f04a;
+}
+.muralla-barra .muralla-tarjetas {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+.muralla-barra .muralla-tarjetas > button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 280px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  container-type: inline-size;
+  text-align: left;
+  border: 2px solid #3a2a20;
+  border-radius: 8px;
+  background: var(--hud-well);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.muralla-barra .muralla-tarjetas > button.sel { border-color: #fff; }
+.muralla-tarjetas i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1b0d14;
+}
+.muralla-tarjetas .down i { opacity: 0.55; }
+.muralla-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+/* La habilidad: en ámbar si está lista; si no, se va llenando y dice lo que falta. */
+.muralla-estado {
+  position: relative;
+  height: 28px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #120c09;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.muralla-estado.lista { background: #e0a33a; color: #1c1410; }
+.muralla-estado.caido { justify-content: center; color: #ffb09a; }
+.muralla-estado u { position: absolute; inset: 0 auto 0 0; background: #5e4038; }
+.muralla-estado b,
+.muralla-estado em,
+.muralla-estado kbd { position: relative; font-style: normal; }
+.muralla-estado b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.muralla-estado em { flex: none; font-weight: 700; }
+.muralla-estado kbd {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #1c1410;
+  color: #ffe08a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+}
+.muralla-vida { display: block; height: 6px; border-radius: 3px; background: #000; overflow: hidden; }
+.muralla-vida s { display: block; height: 100%; background: #8be28b; }
+.muralla-vida s.poca { background: #ff6a4a; }
+/* Sin sitio para el nombre de la habilidad, quedan su color y los segundos (o la tecla). */
+@container (max-width: 175px) {
+  .muralla-estado:not(.caido) b { display: none; }
+  .muralla-estado { justify-content: center; }
+}
+@container (max-width: 120px) {
+  .muralla-datos { gap: 5px; }
+  .muralla-estado { padding: 0 1px; font-size: 11px; }
+  .muralla-estado kbd { padding: 1px 3px; font-size: 10px; }
+  .muralla-tarjetas i { width: 22px; height: 22px; font-size: 12px; }
+}
+
+/* El minimapa, arriba a la izquierda, sobre la colonia: por ahí no pasan bichos. */
 .muralla-minimapa {
   position: absolute;
-  top: calc(10px + var(--sa-t));
-  right: calc(10px + var(--sa-r));
-  width: 236px;
-  text-align: right;
+  top: calc(var(--barra) + 10px);
+  left: calc(10px + var(--sa-l));
+  width: 200px;
   pointer-events: none;
 }
 .muralla-minimapa canvas {
   display: block;
   width: 100%;
   aspect-ratio: 54 / 58;
-  border: 2px solid #fff3e650;
-  border-radius: 10px;
+  border: 2px solid var(--hud-edge);
+  border-radius: 8px;
 }
-.muralla-minimapa p {
-  margin: 2px 4px 0 0;
-  font-weight: 800;
-  font-size: 30px;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  color: #d4f04a;
-  text-shadow: 0 1px 8px #000c, 0 0 3px #000;
-}
-/* Retirarse y el silencio, por encima del velo de la pausa. */
-.muralla-esquina {
-  position: absolute;
-  z-index: 2;
-  top: calc(10px + var(--sa-t));
-  left: calc(10px + var(--sa-l));
-  display: flex;
-  gap: 8px;
-}
-.muralla-esquina .btn { min-height: 44px; }
-.muralla-esquina .muralla-sonido { min-width: 44px; justify-content: center; }
 .muralla-pausa {
   position: absolute;
   z-index: 1;
@@ -125,14 +240,15 @@
   font-size: 48px;
   cursor: pointer;
 }
+/* El combo y la ayuda, abajo a la izquierda, sobre la colonia y por debajo del tirador: ni tapan
+   la barra ni a los que llegan. */
 .muralla-combo {
   position: absolute;
-  right: 6vw;
-  top: max(20vh, 330px);
+  left: calc(16px + var(--sa-l));
+  top: 58%;
   margin: 0;
-  text-align: right;
   font-weight: 800;
-  font-size: 56px;
+  font-size: 48px;
   line-height: 1;
   color: #ffe08a;
   text-shadow: 0 4px 24px #a33c;
@@ -142,29 +258,27 @@
 
 .muralla-mandos {
   position: absolute;
-  left: calc(10px + var(--sa-l));
   right: calc(10px + var(--sa-r));
   bottom: calc(10px + var(--sa-b));
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 12px;
   pointer-events: none;
 }
-/* Los mandos, pegados encima de las tarjetas. No reciben el ratón: el clic pasa al juego. */
+/* Los mandos explicados. No reciben el ratón: el clic pasa al juego. */
 .muralla-ayuda {
-  flex: 1 0 100%;
+  position: absolute;
+  left: calc(10px + var(--sa-l));
+  bottom: calc(10px + var(--sa-b));
+  width: 200px;
   font-size: 13px;
   font-weight: 700;
-  text-align: center;
   text-shadow: 0 1px 6px #000c;
+  pointer-events: none;
 }
-.muralla-ayuda p { margin: 0 0 4px; }
+.muralla-ayuda p { margin: 0 0 8px; }
 .muralla-ayuda ul {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -179,62 +293,6 @@
   font-size: 12px;
   color: #ffd9ae;
 }
-.muralla-tarjetas {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  max-width: 780px;
-  flex: 1;
-}
-.muralla-tarjetas button {
-  pointer-events: auto;
-  position: relative;
-  overflow: hidden;
-  flex: 1 1 140px;
-  max-width: 190px;
-  min-height: 56px;
-  padding: 6px 10px 11px;
-  text-align: left;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: #1b0d14d0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.muralla-tarjetas button.sel { border-color: #fff; }
-.muralla-tarjetas button.down { opacity: 0.55; }
-.muralla-tarjetas u {
-  position: absolute;
-  inset: 0;
-  background: #ffffff52;
-  transform-origin: left;
-}
-.muralla-tarjetas span,
-.muralla-tarjetas em {
-  position: relative;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.muralla-tarjetas span { font-weight: 700; font-size: 14px; }
-.muralla-tarjetas span i {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-right: 6px;
-  border-radius: 6px;
-  font-style: normal;
-  font-size: 13px;
-  color: #1b0d14;
-}
-.muralla-tarjetas em { font-style: normal; font-size: 12px; color: #ffd9ae; }
-.muralla-tarjetas s { position: absolute; left: 0; bottom: 0; height: 5px; background: #8be28b; }
-.muralla-tarjetas s.poca { background: #ff6a4a; }
-
 .muralla-habilidad {
   pointer-events: auto;
   position: relative;
@@ -285,7 +343,7 @@
 
 /* Poca altura: el móvil en horizontal. */
 @media (max-height: 540px) {
-  .muralla-arriba { top: calc(8px + var(--sa-t)); width: min(380px, 50vw); }
+  .muralla-arriba { top: calc(var(--barra) + 4px); width: min(380px, 50vw); }
   .muralla-mensaje { margin-top: 4px; font-size: 16px; }
   .muralla-mandos { gap: 8px; }
   .muralla-tarjetas { gap: 6px; justify-content: flex-start; }
