@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: la primera celda es imposible al empezar (la dificultad no cuenta cuántos autómatas tienes)",
+    "texto": "La primera conquista ya se puede ganar: si entras con pocas máquinas llegan menos bichos, los gigantes son más flojos y tus autómatas levantan el muro más deprisa.",
+    "pr": 573,
+    "issue": 569
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Mapa del sector: grande en escritorio y sin «/1681»",
     "texto": "El mapa del sector se abre ahora mucho más grande y arriba solo dice cuántas celdas son tuyas.",
     "pr": 562,
