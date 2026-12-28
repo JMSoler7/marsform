@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Pantalla principal en escritorio: Marte compacto arriba a la derecha y fuera la columna izquierda",
+    "texto": "En el ordenador, Marte y la gente se ven ahora arriba a la derecha, las reservas junto a los recursos y el mapa queda libre por la izquierda.",
+    "pr": 576,
+    "issue": 564
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Pantalla principal en escritorio: barra abajo con Construir, Conquistar, Subir, ▦ y ☰",
     "texto": "En el ordenador, Construir, Conquistar, Subir, el mapa del sector y el menú están ahora juntos en una barra abajo.",
     "pr": 575,
