@@ -3,7 +3,7 @@
  * dibujo (`escena.js`): la que se ve es la que choca. `r` es el radio con el que choca; las
  * piedrecitas, con `r` a cero, son solo adorno.
  */
-import { azar, cerca, tramos } from './geometria'
+import { azar, cerca, ESPERAN, tramos } from './geometria'
 
 const { hypot, min } = Math
 
@@ -15,6 +15,8 @@ const GRANDE = 0.8
  */
 const PASO = 5
 const ENTRE = 4.2
+// Y alrededor de donde sale la horda, que si no saldría metida en una.
+const SALIDA = 6
 
 export function piedras(semilla) {
   const S0 = azar(semilla ^ 0x5eed)
@@ -34,7 +36,8 @@ export function piedras(semilla) {
     const radio = s * (1.2 + sz) * 0.45
     const r = radio >= GRANDE ? radio : 0
     if (r && (min(...anillo.map((t) => cerca(t, x, z)[2])) < r + PASO
-      || lista.some((q) => q.r && hypot(q.x - x, q.z - z) < q.r + r + ENTRE))) continue
+      || lista.some((q) => q.r && hypot(q.x - x, q.z - z) < q.r + r + ENTRE)
+      || ESPERAN.some(([a, b]) => hypot(a - x, b - z) < r + SALIDA))) continue
     lista.push({ i, x, z, s, o, sy, sz, giro, r })
   }
   return lista
