@@ -185,10 +185,11 @@ export default function GamePage() {
     if (open.length === 0) return
     const close = async () => {
       for (const game of open) await cierraVieja(game)
-      await refreshPlayer()
+      // El mapa también: la celda puede haber ganado tramos.
+      await Promise.all([refreshPlayer(), loadMap()])
     }
     close().catch(() => {})
-  }, [player, refreshPlayer])
+  }, [player, refreshPlayer, loadMap])
 
   /*
    * **Y una sincronización justo cuando algo termina.**
