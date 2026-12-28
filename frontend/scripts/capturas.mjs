@@ -52,14 +52,14 @@ const PAGINAS = [
   // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta. En el móvil sale plegada
   // (desplegada: `principal`).
   { nombre: 'ahora', url: 'mapcheck.html?still&ahora&dock=closed&sel=no', lista: marcada },
-  // «Conquistar» con 0, 1 (`ahora`) y 2 máquinas ocupadas: no cambia de sitio.
+  // Sin nada en marcha, y sin autómata libre (sin «Conquistar»).
   { nombre: 'ahora-libre', url: 'mapcheck.html?still&ahora=libre&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-ocupadas', url: 'mapcheck.html?still&ahora=ocupadas&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-nada', url: 'mapcheck.html?still&ahora=nada&dock=closed&sel=no', lista: marcada },
   { nombre: 'ahora-ficha', url: 'mapcheck.html?still&ahora&dock=closed&sel=0,-1', lista: marcada },
   // Con el catálogo abierto: en el móvil, la hoja de situación se quita.
   { nombre: 'ahora-catalogo', url: 'mapcheck.html?still&ahora&sel=1,3', lista: marcada },
-  // Una partida recién empezada, con una obra abierta: recursos en una fila y la hoja en el móvil.
+  // Una partida recién empezada, con una obra en marcha: recursos en una fila y la hoja en el móvil.
   { nombre: 'inicio', url: 'mapcheck.html?still&ahora=inicio&dock=closed&sel=no', lista: marcada },
   // La pantalla principal de una partida avanzada: tormenta, almacén lleno y algo en marcha.
   { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&sel=no&situacion&dock=closed', lista: marcada },
@@ -101,30 +101,21 @@ const PAGINAS = [
   // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
   { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
   { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },
-  // La brigada entre dos obras: la pantalla principal, una obra, una celda sin ella, el
-  // taller y su cochera.
-  { nombre: 'frentes', url: 'mapcheck.html?still&frentes&ahora&dock=closed&sel=no', lista: marcada },
-  { nombre: 'frentes-obra', url: 'mapcheck.html?still&frentes=llenas&dock=closed&sel=2,1', lista: marcada },
-  { nombre: 'frentes-abrir', url: 'mapcheck.html?still&frentes=abrir&dock=closed&sel=2,3', lista: marcada },
-  { nombre: 'frentes-taller', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada },
+  // La brigada: un autómata jugando y otro averiado, y la ficha de una celda dura.
+  { nombre: 'brigada', url: 'mapcheck.html?still&jugando&ahora&dock=closed&sel=no&situacion', lista: marcada },
+  { nombre: 'brigada-averiados', url: 'mapcheck.html?still&averiados&ahora&dock=closed&sel=no&situacion', lista: marcada },
+  { nombre: 'celda-dura', url: 'mapcheck.html?still&boveda&gigante&dock=closed&sel=2,3', lista: marcada },
   // La ficha del taller y la de la cochera, con la tabla abierta.
-  { nombre: 'taller-series', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
-  { nombre: 'cochera-niveles', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
-  { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
-  { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip', soloMovil: true },
+  { nombre: 'taller-series', url: 'mapcheck.html?still&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
+  { nombre: 'cochera-niveles', url: 'mapcheck.html?still&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
   // La tira es solo del móvil (`soloMovil`).
   // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.
   { nombre: 'sondas', url: 'mapcheck.html?still&niebla&ahora&dock=closed&sel=no', lista: marcada },
   { nombre: 'sondas-abiertas', url: 'mapcheck.html?still&niebla&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip.is-probe', soloMovil: true },
-  { nombre: 'frentes-llegada', url: 'mapcheck.html?still&frentes&llegada&dock=closed&sel=no', lista: marcada },
+  { nombre: 'llegada', url: 'mapcheck.html?still&llegada&dock=closed&sel=no', lista: marcada },
   { nombre: 'castecheck', url: 'castecheck.html', lista: marcada },
   // Las sondas escriben en `#out` cuando han acabado su gesto. Si no encuentran lo que buscan,
   // escriben otra cosa, se agota la espera y sale como error.
-  {
-    nombre: 'probe',
-    url: 'probe.html?on=still%26apertura%26plazas%26sel=2,1&click=.brigade-head%20.btn-go',
-    lista: () => document.getElementById('out').textContent.includes('pidió:'),
-  },
   {
     nombre: 'probe-lift',
     url: 'probe-lift.html?on=still&hold',

@@ -575,10 +575,6 @@ const CHASSIS_ART = {
 export function drawAutomaton(ctx, x, y, tile, options = {}) {
   const {
     facing = 1, firing = false, level = 1, dug = true, role = 'shooter',
-    // Cuánto se encoge el chasis sin moverle los pies. Existe para la obra: una máquina a tamaño de
-    // mapa **es** la celda, y en una obra hay que ver además el cerco, el nido y los restos. Ver
-    // `render/worksite.js`.
-    scale = 1,
   } = options
   // `x` e `y` son **un punto**, no una casilla: desde la colocación libre un autómata no ocupa una
   // casilla, y aquí se le sumaba media para centrarlo en la que se le pasaba. Con posiciones
@@ -588,7 +584,7 @@ export function drawAutomaton(ctx, x, y, tile, options = {}) {
   const base = y * tile + tile * 0.28
   // La serie crece un poco el chasis. Poco a propósito: el nivel se lee en las marcas, y una
   // unidad que doblara de tamaño rompería la escala del tablero.
-  const s = tile * 0.34 * scale * (1 + Math.min(level, 4) * 0.025)
+  const s = tile * 0.34 * (1 + Math.min(level, 4) * 0.025)
   const kit = CHASSIS[role] ?? CHASSIS.shooter
   const art = CHASSIS_ART[role] ?? tripode
 
@@ -608,19 +604,14 @@ export function drawAutomaton(ctx, x, y, tile, options = {}) {
 
 /* ══════════════════════════════ la chapa de función ══════════════════════════════ */
 
-/**
- * El oficio de cada chasis en la obra (las fases de `operations.py`), en una frase. La leyenda del panel de ayuda lee de aquí.
- *
- * Se guarda junto al dibujo a propósito: el pictograma y la frase tienen que decir lo mismo, y
- * la única forma de garantizarlo es que cambiarlos sea cambiar dos líneas contiguas.
- */
+/** Lo que hace cada chasis en la partida, en una frase (`catalogo/muralla.json`). */
 export const ROLE_HINT = {
-  shooter: 'Limpieza: vacía el nido. La pide toda celda',
-  freezer: 'Enfriado: enfría los túneles. Desde el anillo 6',
-  mortar: 'Brecha: abre el suelo. Desde el anillo 8',
-  scout: 'Prospección: lee el terreno. Desde el anillo 10',
-  roller: 'Consolidación: sella y allana. Desde el anillo 13',
-  mender: 'Apuntalado: sostiene la galería. Desde el anillo 17',
+  shooter: 'Cañonazo, y dispara solo',
+  freezer: 'Congela',
+  mortar: 'Construye',
+  scout: 'Construye; el más rápido',
+  roller: 'Embiste',
+  mender: 'Cierra un tramo de golpe',
 }
 
 /**

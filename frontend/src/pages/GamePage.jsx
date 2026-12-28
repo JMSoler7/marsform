@@ -41,9 +41,7 @@ import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
 import { liveLeft, repairLeft } from '../game/clock'
-import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
-import { liveLeft as liveWorkLeft } from '../game/operations'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
@@ -143,7 +141,7 @@ export default function GamePage() {
     api.get('/marsform/soldiers/').then((res) => setSoldierTypes(res.data))
   }, [loadMap])
 
-  // Las guarniciones son las del cuerpo que se mira: al cambiar de cuerpo se vuelve a pedir.
+  // La configuración es la del cuerpo que se mira: al cambiar de cuerpo se vuelve a pedir.
   useEffect(() => {
     api.get('/marsform/config/').then((res) => setConfig(res.data))
   }, [player?.planeta?.cuerpo])
@@ -194,8 +192,8 @@ export default function GamePage() {
   /*
    * **Y una sincronización justo cuando algo termina.**
    *
-   * El servidor no tiene reloj propio: cuenta el trabajo de una obra —y cierra las de
-   * construcción— cuando le llega una petición, cualquiera. Ver `views._tick`. Eso está bien para
+   * El servidor no tiene reloj propio: cierra las obras de
+   * construcción cuando le llega una petición, cualquiera. Ver `views._tick`. Eso está bien para
    * todo menos para el instante en el que algo acaba: la barra del cliente llega al final, la celda
    * sigue sin ser tuya, y no lo será hasta la siguiente sincronización periódica — **hasta veinte
    * segundos mirando una barra llena**.
@@ -211,10 +209,6 @@ export default function GamePage() {
    */
   useEffect(() => {
     const due = []
-    ;(player?.operations ?? []).forEach((front) => {
-      const left = liveWorkLeft(front)
-      if (left != null) due.push(left)
-    })
     parcels.forEach((parcel) => {
       if (parcel.owner === player?.username && parcel.building) due.push(liveLeft(parcel))
     })
@@ -475,10 +469,7 @@ export default function GamePage() {
    * pestaña abierta. Es una pasada por las parcelas propias en cada render, que en la apertura son
    * cinco.
    */
-  const trades = new Set((player?.soldiers ?? []).map((soldier) => soldier.role))
-  const spot = suggestedCell(parcels, player, config, (x, y) => (
-    inFog(known, x, y) ? ['niebla'] : cellLocked(x, y, config, player?.map_seed, trades,
-      bugsResponded(player, config, x, y))))
+  const spot = suggestedCell(parcels, player, config, (x, y) => inFog(known, x, y))
   const tour = {
     player,
     config,
@@ -739,17 +730,7 @@ export default function GamePage() {
     }
   }
 
-  /**
-   * Las obras de conquista que quedaban abiertas: repartir la brigada o abandonarlas.
-   *
-   * **No hay estado propio.** Las obras viajan dentro del jugador —`player.operations`— así que
-   * sincronizar al jugador es sincronizar los frentes, y el intervalo de refresco que ya existía
-   * para el caudal de la colonia los pone al día solos. Un segundo cargador, un segundo intervalo y
-   * un segundo estado serían tres sitios donde el mismo dato puede quedarse viejo.
-   *
-   * Y el progreso entre sincronizaciones lo extrapola el cliente con el ritmo que manda el
-   * servidor, igual que el silo de un banco. Ver `game/operations.js`.
-   */
+  /** Una petición que puede devolver el jugador, una parcela o las dos. */
   const workAction = async (request) => {
     setBusy(true)
     setError(null)
@@ -804,27 +785,6 @@ export default function GamePage() {
   const handleSendExpedition = () => workAction(
     () => api.post('/marsform/expedicion/mandar/'),
   )
-
-  /** Ir con todo: llenar la obra con cada plaza libre que le sirva. Ver `views.crew_operation`. */
-  const handleCrew = (cell) => workAction(
-    () => api.post('/marsform/operations/crew/', { x: cell.x, y: cell.y }),
-  )
-
-  // Con `from`, la máquina se trae de esa otra obra, en la misma petición.
-  const handleAssign = (
-    cell, soldier, { remove = false, all = false, min = false, from } = {},
-  ) => workAction(
-    () => api.post('/marsform/operations/assign/', {
-      x: cell.x, y: cell.y, soldier, remove, all, min, from,
-    }),
-  )
-
-  const handleAbandonWork = async (cell) => {
-    if (!cell) return
-    const data = await workAction(
-      () => api.post('/marsform/operations/abandon/', { x: cell.x, y: cell.y }))
-    if (data) loadBriefing(cell.x, cell.y)
-  }
 
   const handleSelect = (rawX, rawY) => {
     /*
@@ -882,7 +842,7 @@ export default function GamePage() {
 
   /**
    * Llevar el mapa y el panel a una celda: la de un autómata o la de una máquina enterrada, desde
-   * su ficha o desde el «Falta …» de una obra.
+   * el parque o desde la brigada.
    *
    * El objeto de foco se recrea siempre, marca de tiempo incluida: pulsar «Ver» dos veces
    * sobre el mismo autómata tiene que volver a viajar, y con un objeto igual React no vería
@@ -1148,8 +1108,6 @@ export default function GamePage() {
               busy={busy}
               onPlanetWork={planetWork}
               onGo={handleGoNow}
-              config={config}
-              onAssign={handleAssign}
               onShowCell={handleShowSoldier}
             />
           )}
@@ -1178,13 +1136,8 @@ export default function GamePage() {
             onConquer={handleConquer}
             onScout={handleScout}
             onSendExpedition={handleSendExpedition}
-            onAssign={handleAssign}
-            onCrew={handleCrew}
-            onAbandonWork={handleAbandonWork}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             colony={parcels}
-            soldierTypes={soldierTypes}
-            onShowSoldier={handleShowSoldier}
             onShowSources={handleShowSources}
             blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}

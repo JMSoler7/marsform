@@ -15,8 +15,7 @@ Ver `docs/diseno.md` §10.
 `tiempos.json` son los relojes de explorar, conquistar y construir, y las plazas de sonda: lo lee
 `settings/common.py`.
 
-Aquí está también `castas.json`, las castas y las guarniciones. Ése no va a la base: lo lee
-`bichos.py` al arrancar, con las mismas comprobaciones de campos y claves. Y `yacimientos.json`, las
+Aquí está también `yacimientos.json`, las
 clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
 el fragmento de la historia que revela cada umbral de `planeta.json` y cada hito de `HITOS`: se lee
 aquí, al importar, y tampoco va a la base. Igual que `muralla.json`, las cifras de la conquista
@@ -30,7 +29,7 @@ from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
 
 from ..motor import planeta
 
-# Los modelos se importan dentro de `cargar`: `models` importa `bichos`, que importa este módulo.
+# Los modelos se importan dentro de `cargar`, que este módulo se lee antes de que estén.
 
 DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'

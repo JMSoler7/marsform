@@ -272,15 +272,10 @@ export function cellDefence(x, y, config, origin) {
  * Defence right now, healing back since whatever the last assault left.
  *
  * A parcel only carries `defence` once someone has attacked it, so the common case falls
- * straight through to the coordinates. Extrapolated between syncs the same way the wallet
- * is: the server stays the authority, this only predicts what it will say next.
+ * straight through to the coordinates.
  */
 export function liveDefence(parcel, x, y, config, origin) {
-  const ceiling = cellDefence(x, y, config, origin)
-  if (!parcel || parcel.defence == null) return ceiling
-  const recovery = Number(config?.defence?.recovery_seconds ?? 0)
-  const elapsed = parcel._syncedAt ? (Date.now() - parcel._syncedAt) / 1000 : 0
-  if (!recovery) return Number(parcel.defence)
-  return Math.min(ceiling, Number(parcel.defence) + (ceiling / recovery) * elapsed)
+  if (parcel?.defence == null) return cellDefence(x, y, config, origin)
+  return Number(parcel.defence)
 }
 

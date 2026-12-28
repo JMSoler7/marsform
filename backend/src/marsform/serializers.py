@@ -6,16 +6,14 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from . import bichos
 from . import catalogo
-from . import operations
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Operation, Parcel, Planeta, Player, Resource)
+    CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, obra, obras_de_planeta, planeta, planos,
-    poblacion, reparto, reservas, terraformacion, toma)
+    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, planeta, planos,
+    poblacion, reservas, terraformacion, toma)
 
 
 def serialize_amounts(amounts):
@@ -50,9 +48,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
     multijugador fuera, lo que distingue es **tuya o libre**: una celda libre no tiene nada de eso que
     contar.
 
-    `colony` son las parcelas activas de quien pregunta, y hacen falta por dos cosas que dependen
-    de lo que la colonia tenga puesto: **el consumo** — una depuradora pegada lo baja — y
-    **la defensa de una celda libre**, que baja si una batería la está bombardeando. Se pasan en vez
+    `colony` son las parcelas activas de quien pregunta, y hacen falta por lo que depende de lo
+    que la colonia tenga puesto: **el consumo**, que una depuradora pegada baja. Se pasan en vez
     de consultarse aquí porque esta función se llama una vez por celda del mapa, y una consulta por
     celda son cientos por petición. `verdes` (`Player.verdes`) se pasa por lo mismo.
     """
@@ -95,13 +92,9 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
             'rush': str(parcel.rush_price(moment)),
         }
 
-    # Free ground carries its defence, because that is its price now. Only rows that
-    # exist are ever sent, and a row only exists once someone has attacked or claimed
-    # the cell; the client works out the rest of the map from its coordinates.
+    # El suelo libre lleva su defensa, que es la medida de lo que paga.
     if parcel.owner_id is None and not parcel.is_origin:
-        moment = now or timezone.now()
-        data['defence'] = str(parcel.current_defence(moment).quantize(terrain.STEP))
-        data['max_defence'] = str(parcel.max_defence())
+        data['defence'] = str(parcel.max_defence())
         data['ring'] = parcel.ring
 
         # Los tramos de una conquista perdida, para verlos en el mapa (§18). Una celda intacta no
@@ -285,9 +278,9 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
         # **Lo que va a tardar de verdad**, con la prisa de la apertura puesta si la colonia
         # todavía no se sostiene: la ficha del catálogo dice «1 m» y la obra dura diez segundos, y
         # una ficha que promete otra cosa que el reloj es la peor clase de mentira — la que el
-        # jugador descubre justo cuando estaba aprendiendo. Ver `operations.opening_build`.
+        # jugador descubre justo cuando estaba aprendiendo. Ver `construccion.opening_build`.
         'build_seconds': (
-            operations.opening_build(tiempo(1), colony, owned)
+            construccion.opening_build(tiempo(1), colony, owned, settings)
             if colony is not None
             else planeta.segundos_de_obra(blueprint.build_seconds, factor)
         ),
@@ -334,12 +327,12 @@ def serialize_soldier_type(soldier_type):
 
 
 def serialize_soldier(soldier):
-    """Un soldado: quién es, dónde vive y si está en el frente.
+    """Un soldado: quién es, dónde vive y si está libre, jugando o averiado.
 
     `x` e `y` son los de su puesto, que es también su dirección: la bandeja de tropas los usa
     para decir quién es quién y el mapa para señalar su casilla.
 
-    Sin vida ni condición: una máquina sale a la obra y vuelve entera.
+    Una plaza averiada en una partida no se puede usar hasta que pasa su tiempo.
     """
     abilities = soldier.abilities
     repair = soldier.next_repair
@@ -361,14 +354,15 @@ def serialize_soldier(soldier):
         # Cuántas copias suyas caben fuera y cuántas hay ya fuera. Con talleres únicos esto es el
         # tamaño del ejército, así que es lo primero que la ficha tiene que decir.
         #
-        # `out` son las que están trabajando en una obra de conquista.
+        # `out` son las que no se pueden usar: jugando o averiadas.
         'slots': soldier.slots,
         # Y **cuántas de esas plazas son de cochera**, porque el jugador tiene que poder auditarlo:
         # una cochera solo cuenta si está pegada al taller, y sin esta cifra la regla es invisible —
         # se pueden poner seis y seguir creyendo que dan una. Ver `support.garage_bonus`.
         'garage': soldier.extra_slots,
         'out': soldier.busy_count,
-        # De las de fuera, cuántas están averiadas.
+        # De las de fuera, cuántas están jugando y cuántas averiadas, con lo que falta a cada una.
+        'jugando': soldier.playing_count,
         'averiados': soldier.broken_count,
         # Cuándo vuelve la primera, y los segundos que faltan: el cliente cuenta con estos para no
         # depender del reloj del navegador.
@@ -640,8 +634,6 @@ def serialize_player(player, parcels=None, soldiers=None):
     world = Planeta.de(player)
     everywhere = _terminadas(player, parcels)
     reserves = serialize_reserves(world)
-    operations_open = list(player.obras_de_conquista().filter(
-        outcome=Operation.ACTIVE).select_related('parcel'))
 
     return {
         # Los chasis que esta colonia ya sabe montar. El mapa lo usa para **dejar de dibujar**
@@ -691,12 +683,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         # The whole army, one entry per soldier. There is no head count to send separately:
         # a soldier is a building, so the roster and the map are the same list.
         'soldiers': [serialize_soldier(soldier) for soldier in soldiers],
-        # **Los frentes abiertos.** Viajan con el jugador y no en un extremo propio, y es la
-        # decisión de plomería que más plumbing ahorra: cada acción del juego ya devuelve el
-        # jugador y el cliente ya lo sincroniza, así que las obras se refrescan solas sin un
-        # segundo cargador, un segundo intervalo y un segundo estado que pueden discrepar.
-        'operations': [serialize_operation(operation) for operation in operations_open],
-        'fronts': settings.GAME_OPERATION_FRONTS,
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
             {'partida': pk, 'x': x, 'y': y}
@@ -706,8 +692,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         ],
         'niebla': serialize_fog(player, parcels=parcels),
         'ahora': serialize_now(
-            player, parcels=parcels, soldiers=soldiers, works=works,
-            operations_open=operations_open, world=world, reserves=reserves),
+            player, parcels=parcels, soldiers=soldiers, works=works, world=world,
+            reserves=reserves),
     }
 
 
@@ -720,7 +706,7 @@ class _Machine(NamedTuple):
     busy_count: int
 
 
-def serialize_now(player, *, parcels, soldiers, works, operations_open, world, reserves):
+def serialize_now(player, *, parcels, soldiers, works, world, reserves):
     """Lo que se puede hacer ahora y lo próximo que acaba. Ver `motor.ahora`."""
     now = timezone.now()
     mine = list(player.terreno().select_related('blueprint__soldier_type'))
@@ -732,7 +718,6 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         activas=parcels,
         obras=works,
         maquinas=[_Machine(s.pk, s.soldier_type, s.slots, s.busy_count) for s in soldiers],
-        frentes=reparto.frentes(operation.batch for operation in operations_open),
         colonos=player.colonos,
         modulos=player.modulos_de_vivienda(),
         monedas=player.money,
@@ -741,7 +726,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         semilla=player.map_seed,
         cuerpo=player.cuerpo_actual,
         estado=world,
-        en_obra={(o.parcel.x, o.parcel.y) for o in operations_open} | set(
+        en_juego=set(
             player.conquistas.filter(
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('parcel__x', 'parcel__y')),
@@ -750,9 +735,14 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         llenas=[one['name'] for one in reserves if one['llena']],
     )
 
-    def defence(x, y):
-        cell = free_ground.get((x, y))
-        return cell.current_defence(now) if cell else terrain.cell_defence(x, y)
+    cuadrilla = [stats for _, stats in cuadrilla_libre(soldiers)]
+
+    def difficulty(x, y):
+        cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
+        return muralla.dificultad(
+            cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
+            alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
+            cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
 
     hidden = (
         (lambda x, y: niebla.en_la_niebla(x, y, reconocidas=colony.reconocidas, ajustes=settings))
@@ -766,7 +756,7 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
         yacimiento_en=lambda x, y: terrain.yacimiento(
             x, y, player.map_seed, player.cuerpo_actual),
         en_niebla=hidden,
-        defensa_en=defence,
+        dificultad_en=difficulty,
         now=now,
         ajustes=settings,
     )
@@ -777,11 +767,6 @@ def serialize_now(player, *, parcels, soldiers, works, operations_open, world, r
     pending = [ahora.Pendiente(left(p.ready_at), 'obra', p.x, p.y) for p in works]
     pending += [
         ahora.Pendiente(left(t.ready_at), 'explorador', t.parcel.x, t.parcel.y) for t in trips]
-    for operation in operations_open:
-        eta = None if operation.waiting else operation.eta(operation.machines())
-        if eta is not None:
-            pending.append(ahora.Pendiente(
-                math.ceil(eta), 'conquista', operation.parcel.x, operation.parcel.y))
     upcoming = ahora.proximo(pending)
 
     return {
@@ -831,101 +816,6 @@ def serialize_fog(player, now=None, parcels=None):
     }
 
 
-def serialize_operation(operation, now=None):
-    """Una obra de conquista, como la lee el panel.
-
-    Manda **cifras y no frases**: el progreso, la fase, lo que la fase pide y lo que la brigada
-    rinde. El cliente extrapola el progreso entre sincronizaciones con `rate` — igual que hace con
-    el silo de un banco — así que la barra se mueve sin preguntar y el servidor sigue siendo la
-    autoridad de lo que de verdad lleva hecho.
-    """
-    now = now or timezone.now()
-    roles = operation.machines()
-    total = operation.total()
-    blocked = operation.blocked_by(roles)
-    pending = operation.pending_setback()
-    phase = operation.phase
-    return {
-        'id': operation.pk,
-        'x': operation.parcel.x,
-        'y': operation.parcel.y,
-        'defence': str(operation.defence),
-        'progress': str(operation.progress),
-        'total': str(total),
-        'lost': str(operation.lost),
-        'phase': phase,
-        # **El barrido del que forma parte**, si es una obra masiva, y si está acabada esperando a
-        # poder anexionarse. Con las dos, el mapa puede dibujar el área con un solo cerco y el panel
-        # puede contar «celda 3 de 9». Ver `views.sweep_operations` y `models.Operation.batch`.
-        'batch': str(operation.batch) if operation.batch else None,
-        'waiting': operation.waiting,
-        # Con qué guarnición se abrió, para que el mapa pida lo mismo. Ver `Operation.con_plantas`.
-        'con_plantas': operation.con_plantas,
-        # Los cuatro tramos con su nombre y su trozo del total, para que la barra pueda dibujar las
-        # fases en vez de un porcentaje. Van enteros y no solo la actual: lo que hay que poder leer
-        # de un vistazo es **cuánto queda de obra**, no cuánto queda de fase.
-        'phases': [
-            {'key': key, 'name': operations.phase_spec(key)['name'],
-             'role': operations.phase_spec(key)['role'],
-             'note': operations.phase_spec(key)['note'],
-             'from': str(start), 'to': str(end),
-             'needs': operation.needs().get(key, [])}
-            for key, start, end in operations.bands(total, operation.phase_list())
-        ],
-        # Lo que rinde ahora mismo, por segundo, y cero si está bloqueada. Es lo que el cliente
-        # multiplica por el tiempo para mover la barra sola.
-        'rate': str(operation.rate(roles)),
-        # Los roles que le faltan a la fase de ahora, como lista: la limpieza puede pedir dos.
-        'blocked': blocked,
-        'eta': operation.eta(roles),
-        'machines': [
-            {'unit': unit.pk, 'soldier': unit.soldier_id,
-             'role': unit.soldier.soldier_type.role if unit.soldier.soldier_type else None,
-             'level': unit.soldier.level,
-             'x': unit.soldier.parcel.x, 'y': unit.soldier.parcel.y,
-             'yield': str(operations.machine_yield(
-                 unit.soldier.soldier_type.role, unit.soldier.level, phase))
-             if unit.soldier.soldier_type else '0'}
-            for unit in operation.units.all()
-        ],
-        # **Los cuatro contratiempos con su estado**, no solo el que viene.
-        #
-        # El panel los dibuja como una marca en la fase donde caen, así que necesita los cuatro:
-        # cuál ya pasó, cuál se pagó y cuál está por llegar. Enseñar solo el siguiente obligaba a
-        # contarlo en prosa —«a lo que es propensa esta celda», cuatro párrafos— y esa era
-        # exactamente la parte del panel que no se leía.
-        'setbacks': [
-            {
-                'phase': setback['phase'],
-                'key': setback['key'],
-                'name': operations.setback_named(setback['key'])['name'],
-                'note': operations.setback_named(setback['key'])['note'],
-                'needs': setback['needs'],
-                'at': setback['at'],
-                'done': setback['done'],
-                'paid': setback['paid'],
-                'covered': setback['needs'] in {role for role, _ in roles},
-            }
-            for setback in operation.setbacks
-        ],
-        # Y el que viene, aparte y resuelto: es la única cosa de la obra que pide una decisión
-        # ahora mismo, así que el panel lo saca como aviso y no como marca.
-        'setback': (
-            {
-                'key': pending['key'],
-                'name': operations.setback_named(pending['key'])['name'],
-                'note': operations.setback_named(pending['key'])['note'],
-                'needs': pending['needs'],
-                'covered': pending['needs'] in {role for role, _ in roles},
-            }
-            if pending else None
-        ),
-        'loot': str(operation.parcel.loot()),
-        'started_at': operation.started_at.isoformat(),
-        'synced_at': now.isoformat(),
-    }
-
-
 def _enterrado(parcel, player):
     """Lo que traería tomar la celda, para su miniatura, o `None`. Un chasis que ya se tiene no
     trae nada (ver `motor.toma.tomar`).
@@ -961,39 +851,16 @@ def cuadrilla_libre(soldiers):
     return crew
 
 
-def serialize_briefing(parcel, player, now=None, colony=None):
-    """Lo que se ve antes de abrir una obra en una celda: cuánto cuesta, qué pide y qué paga."""
-    moment = now or timezone.now()
+def serialize_briefing(parcel, player):
+    """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga."""
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
-    if colony is None:
-        colony = player.active_parcels()
-    defence = parcel.current_defence(moment)
-    # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
-    # (la prisa) y del anillo (las fases).
-    celdas = player.terreno().count()
-    prisa = operations.haste(colony, celdas)
-    work = obra.trabajo_al_abrir(
-        parcel.x, parcel.y, defence, celdas, prisa=prisa,
-        factor=planeta.factor_obras(Planeta.de(player)), ajustes=settings)
-    if work is None:
-        work = (operations.work_total(defence) / prisa).quantize(CENTS)
-    # La obra abierta conserva la guarnición con la que se abrió.
-    abierta = player.obras_de_conquista().filter(
-        outcome=Operation.ACTIVE, parcel__x=parcel.x, parcel__y=parcel.y).first()
-    con_plantas = (abierta.con_plantas if abierta
-                   else bichos.han_respondido(Planeta.de(player)))
-    cuerpo = player.cuerpo_actual
-    phases = operations.phases_for(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
-    roster = operations.roster_of(parcel.x, parcel.y, guarded, con_plantas, cuerpo)
     alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
-    cuadrilla = [stats for _, stats in cuadrilla_libre(player.soldiers(colony))]
+    cuadrilla = [stats for _, stats in cuadrilla_libre(player.soldiers())]
 
     return {
         'x': parcel.x,
         'y': parcel.y,
         'ring': parcel.ring,
-        'defence': str(defence),
-        'max_defence': str(parcel.max_defence()),
         # What the cell pays out if it falls. Shown before committing, because that is what
         # makes "which cell next" a decision rather than a formality: harder ground is
         # worth more.
@@ -1005,41 +872,9 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         # Si la celda esconde algo.
         'guarded': guarded,
         'enterrado': _enterrado(parcel, player),
-        'guarnicion': {'key': roster['key'], 'name': roster['name']},
-        # Las monedas del cofre enterrado, que se cobran al terminar la obra. Cero si no lo hay.
+        # Las monedas del cofre enterrado, que se cobran al ganarla. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
-        'work': {
-            # **Con la prisa de la apertura ya puesta**, que es la misma que se le congelará a la
-            # obra al abrirla. Sin dividirla aquí, el informe prometía cinco minutos para una celda
-            # que iba a durar uno — y lo prometía justo en la pantalla del tutorial, que es donde
-            # una cifra que no se cumple hace más daño. Ver `GAME_OPERATION_HASTE`.
-            'total': str(work),
-            # Qué fase pide qué rol en **esta** celda. Es la cerradura, y el panel la enseña antes
-            # de abrir la obra: un requisito que se descubre a mitad de la fase es una emboscada.
-            'needs': operations.requirements(parcel.x, parcel.y, guarded, con_plantas, cuerpo),
-            # **Las fases de esta celda**, que ya no son siempre cuatro: son las que su anillo ha
-            # abierto. Con su parte del trabajo ya normalizada, que es lo que el panel dibuja como
-            # ancho de barra.
-            'phases': [
-                {'key': key, 'name': operations.phase_spec(key)['name'],
-                 'role': operations.phase_spec(key)['role'],
-                 'note': operations.phase_spec(key)['note'],
-                 'share': str((end - start) / (work or 1))}
-                for key, start, end in operations.bands(work, phases)
-            ],
-            # Y los contratiempos que es propensa a dar, con su frase. Deterministas por celda, así
-            # que decirlos de antemano no regala nada: lo que hace es que traer la máquina correcta
-            # sea una jugada en vez de una casualidad.
-            'setbacks': [
-                {'phase': setback['phase'], 'key': setback['key'],
-                 'name': operations.setback_named(setback['key'])['name'],
-                 'note': operations.setback_named(setback['key'])['note'],
-                 'needs': setback['needs']}
-                for setback in operations.setbacks(
-                    parcel.x, parcel.y, guarded, con_plantas=con_plantas, cuerpo=cuerpo)
-            ],
-        },
         # Whether this cell touches the city's wall. Only the frontier can be taken, so
         # the panel has to be able to say why the button is not there.
         'adjacent': player.touches_colony(parcel.x, parcel.y),

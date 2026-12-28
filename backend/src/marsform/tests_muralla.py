@@ -8,13 +8,17 @@ from pathlib import Path
 from unittest import skipUnless
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
 from .equilibrio import equilibrio
-from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, Soldier, SoldierType
+from .models import (
+    Averia, BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player, Soldier, SoldierType,
+)
 from .motor import muralla
 
 API = '/api/marsform/'
@@ -248,22 +252,6 @@ class ApiTests(TestCase):
         otra = self.empezar(-1, 1)
         self.assertEqual(otra.status_code, 400)
         self.assertIn('libre', otra.json()['error'])
-        obra = self.client.post(API + 'operations/start/', {'x': -1, 'y': 1})
-        self.assertEqual(obra.status_code, 400)
-        obra = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
-        self.assertEqual(obra.status_code, 400)
-        self.assertFalse(Operation.objects.exists())
-
-    def test_no_se_juega_una_celda_con_obra_ni_con_los_automatas_de_una(self):
-        response = self.client.post(API + 'operations/start/', {'x': 1, 'y': 1})
-        self.assertEqual(response.status_code, 201, response.content)
-
-        self.assertEqual(self.empezar().status_code, 400)
-        partida = self.empezada(-1, 1)
-
-        # La obra se ha llevado una de las dos plazas.
-        self.assertEqual(len(partida['automatas']), 1)
-
     def test_ganar_la_celda(self):
         partida = self.empezada()
         monedas = Decimal(self.jugador()['money'])
@@ -407,6 +395,70 @@ class ApiTests(TestCase):
             {one['key'] for one in MURALLA['automatas']},
             set(SoldierType.objects.values_list('key', flat=True)))
 
+    def test_no_quedan_rutas_para_conquistar_esperando(self):
+        for ruta in ('operations/start/', 'operations/start-many/', 'operations/sweep/',
+                     'operations/assign/', 'operations/abandon/', 'brigade/', 'parcels/aim/',
+                     'planeta/ayudar/'):
+            with self.subTest(ruta):
+                response = self.client.post(API + ruta, {'x': 1, 'y': 1})
+                self.assertEqual(response.status_code, 404)
+
+    def test_el_soldado_dice_cuantos_juegan_y_las_averias(self):
+        def soldado():
+            return self.jugador()['soldiers'][0]
+
+        plazas = soldado()['slots']
+        self.assertEqual((soldado()['jugando'], soldado()['vuelve']), (0, None))
+
+        partida = self.empezada()
+        self.assertEqual((soldado()['jugando'], soldado()['vuelve']), (plazas, None))
+
+        self.adelantar(90)
+        response = self.terminar(partida, False, caidos=[partida['automatas'][0]['id']])
+        self.assertEqual(response.status_code, 200, response.content)
+        despues = soldado()
+        self.assertEqual((despues['jugando'], despues['averiados'], despues['out']), (0, 1, 1))
+        quedan = despues['vuelve']['segundos']
+        self.assertTrue(0 < quedan <= 180, quedan)
+
+
+class MigracionTests(TransactionTestCase):
+    """Una partida vieja, con una obra de conquista a medias, al pasar a la 0029."""
+
+    def migrar(self, destino):
+        executor = MigrationExecutor(connection)
+        executor.migrate([('marsform', destino)])
+        executor.loader.build_graph()
+        return executor.loader.project_state([('marsform', destino)]).apps
+
+    def test_una_obra_en_marcha_se_pierde_y_sus_maquinas_quedan_libres(self):
+        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
+        self.addCleanup(self.migrar, ultima)
+        antes = self.migrar('0028_conquista_jugada')
+        modelo = lambda nombre: antes.get_model('marsform', nombre)
+        user = User.objects.create_user(username='antigua', password='antigua123')
+        player = modelo('Player').objects.create(user_id=user.pk)
+        planeta = modelo('Planeta').objects.create(
+            partida=player, semilla=1, temperatura=0, presion=0, oxigeno=0, agua=0)
+        taller = modelo('Parcel').objects.create(
+            planeta=planeta, x=0, y=1, owner=player, level=1,
+            blueprint=modelo('BuildingBlueprint').objects.get(key='raso'))
+        automata = modelo('Soldier').objects.create(parcel=taller)
+        frente = modelo('Parcel').objects.create(planeta=planeta, x=1, y=1)
+        obra = modelo('Operation').objects.create(
+            player=player, parcel=frente, defence=10, advanced_at=timezone.now())
+        modelo('OperationUnit').objects.create(operation=obra, soldier=automata)
+
+        self.migrar(ultima)
+
+        unidad = Soldier.objects.get(pk=automata.pk)
+        self.assertEqual(unidad.busy_count, 0)
+        self.assertIsNone(Parcel.objects.get(pk=frente.pk).owner_id)
+        self.client.defaults['HTTP_AUTHORIZATION'] = (
+            f'Bearer {RefreshToken.for_user(user).access_token}')
+        response = self.client.get(API + 'player/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['soldiers'][0]['out'], 0)
 
 def jugar(casos):
     """Las medidas de `muralla-juega.mjs`, la simulación de verdad, para estos casos."""

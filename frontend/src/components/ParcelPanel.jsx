@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import AmountTags from './AmountTags'
-import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import AutomatonArt from './AutomatonArt'
@@ -19,7 +18,7 @@ import {
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
-import { operationAt, chassisCount } from '../game/operations'
+import { chassisCount } from '../game/chasis'
 import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
@@ -32,14 +31,11 @@ export default function ParcelPanel({
   ladders,
   onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
-  onAssign, onCrew, onAbandonWork,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer,
   onAttach, onScout, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
-  // Los chasis y el viaje del mapa, para el «Falta …» de la obra.
-  soldierTypes, onShowSoldier,
   // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
   onShowSources,
   // El catálogo: dice qué plano produce cada caudal.
@@ -55,9 +51,9 @@ export default function ParcelPanel({
   if (!selected) {
     return (
       <>
-        <p className="note">Pulsa una parcela del mapa para atacarla o gestionarla.</p>
+        <p className="note">Pulsa una parcela del mapa para conquistarla o gestionarla.</p>
         <p className="note">
-          El suelo libre está infestado y se conquista con autómatas, no con dinero. Si la
+          El suelo libre está infestado y se conquista jugando, no con dinero. Si la
           parcela es tuya y tiene un edificio, al pulsarla se recolecta sola. La pestaña de
           ayuda explica el resto.
         </p>
@@ -93,29 +89,11 @@ export default function ParcelPanel({
 
   // El suelo libre se lleva el panel entero.
   if (isFree) {
-    const operation = operationAt(player, selected.x, selected.y)
     return (
       <>
         {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
         <div className="free-head">{deposit}</div>
-        {/* Con una obra abierta de antes, esa obra. Sin ella, la celda se juega. */}
-        {operation ? (
-          <OperationPanel
-            selected={selected}
-            operation={operation}
-            player={player}
-            config={config}
-            busy={busy}
-            // **Las opciones viajan en un objeto**: un adaptador que reenvía argumentos a mano es
-            // donde se pierde una opción nueva.
-            onAssign={(soldier, options) => onAssign?.(selected, soldier, options)}
-            onCrew={() => onCrew?.(selected)}
-            onAbandon={onAbandonWork}
-            colony={colony}
-            soldierTypes={soldierTypes}
-            onShowSoldier={onShowSoldier}
-          />
-        ) : onConquer && (
+        {onConquer && (
           <CeldaMuralla
             briefing={briefing} parcel={parcel} player={player} busy={busy}
             onConquer={() => onConquer(selected)}

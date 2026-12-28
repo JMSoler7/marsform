@@ -1,24 +1,18 @@
 """Los edificios que no producen: qué hacen, y cuánto.
 
-Ocho edificios que no encajan en «un edificio produce un recurso». Cinco ayudan a conquistar y
-tres existen porque ahora hay tiempo de obra. Ninguno sube de nivel, así que su estrategia está en
-**cuántos pones y dónde**, no en una curva.
-
-Y ahora eso los distingue: los productores **sí** subieron de nivel, para que el botín tuviera dónde
-caer. Estos se quedaron en uno, y no por simetría — cada número de aquí abajo tiene su invariante
-escrito al lado, y subirlos rompería justo eso: el techo de la batería es un anillo exacto, el
-la cochera se midió contra el borde del sector y
-la cuadrilla única es el reloj del juego.
+Ocho edificios que no encajan en «un edificio produce un recurso». Varios venían de la conquista y
+otros existen porque hay tiempo de obra. Ninguno sube de nivel salvo la cochera, así que su
+estrategia está en **cuántos pones y dónde**, no en una curva.
 
 ### Por qué están todos aquí y no repartidos
 
-Cada uno entra en el motor por un solo sitio, como la batería en la defensa de la celda. Si cada
+Cada uno entra en el motor por un solo sitio, como la cochera en las plazas de su taller. Si cada
 efecto viviera junto a su punto de entrada, la respuesta a «qué hace este edificio» estaría en seis archivos y nadie podría leer el
 conjunto. Aquí se lee de arriba abajo, y los puntos de entrada solo llaman.
 
 ### Las cuatro reglas que cumplen todos
 
-1. **Una ayuda no toma una celda: la hace más fácil.** No trabaja por ti y no captura.
+1. **Una ayuda no toma una celda.** La conquista se juega (`motor.muralla`).
 2. **Lo que toca al enemigo es proporción; lo que toca tu bolsillo es suma.** La defensa de una
    celda es exponencial en el anillo, así que una ayuda absoluta contra el mapa lo es todo en el
    anillo 2 y nada en el 50.
@@ -60,8 +54,8 @@ CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 # (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
 # pasaron a ir solas a la cartera (#451): los que estén en pie se quedan. El huerto al aire libre
 # (`ORCHARD`) solo daba comida, que ya no frena a los colonos (#465): los que estén en pie se quedan.
-# La batería de sitio (`BATTERY`) solo ablandaba la conquista por espera, y la conquista ahora se
-# juega (#530): las que estén en pie se quedan sin efecto.
+# La batería de sitio (`BATTERY`) solo abarataba las obras de conquista, que se han ido con la
+# conquista jugada (#488, #530): las que estén en pie se quedan sin efecto.
 RETIRED = (BATTERY, BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
 LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
 ALL = LOGISTICS + CONQUEST

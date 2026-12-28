@@ -13,7 +13,7 @@ from pathlib import Path
 from django.test import SimpleTestCase, override_settings
 
 from . import views
-from .tests import ColonyTests, ring_sample
+from .tests import ColonyTests
 
 
 def _huecos(texto):
@@ -46,7 +46,7 @@ class PlantillasTests(SimpleTestCase):
             for nombre, _ in self.constantes
             if isinstance(getattr(views, nombre), str) and _huecos(getattr(views, nombre))
         }
-        self.assertIn('NO_TRADE_CREW', plantillas)
+        self.assertIn('NO_ROOM_FOR_BLOCK', plantillas)
 
         rellenadas = set()
         for nodo in ast.walk(self.arbol):
@@ -97,14 +97,10 @@ class SinCuadrillaTests(ColonyTests):
         self.assertEqual(respuesta.get('error'), views.NO_BUILD_CREW)
         self.assertRellenado(respuesta['error'])
 
-    def test_conquistar_sin_plaza_libre(self):
-        with override_settings(GAME_OPERATION_FRONTS=50):
-            # El anillo que toca el origen: todas se pueden abrir mientras quede plaza.
-            ox, oy = self.player.parcels.values_list('x', 'y').get()
-            for dx, dy in ring_sample(1, 8):
-                x, y = ox + dx, oy + dy
-                respuesta = self.post('operations/start/', x=x, y=y)
-                if 'error' in respuesta:
-                    break
-        self.assertTrue(respuesta.get('error', '').startswith('Esta obra pide '), respuesta)
+    def test_conquistar_sin_automata_libre(self):
+        # La primera partida se lleva todas las plazas; la segunda ya no encuentra ninguna.
+        ox, oy = self.player.parcels.values_list('x', 'y').get()
+        self.assertNotIn('error', self.post('conquista/empezar/', x=ox + 1, y=oy))
+        respuesta = self.post('conquista/empezar/', x=ox - 1, y=oy)
+        self.assertEqual(respuesta.get('error'), views.NO_FREE_AUTOMATA)
         self.assertRellenado(respuesta['error'])

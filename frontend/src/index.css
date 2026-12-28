@@ -463,8 +463,6 @@ button:disabled {
   min-height: 48px;
   padding: 6px 4px;
 }
-/* «Conquistar» con su tiempo pide más ancho que los demás. */
-.hoja-botones .franja-item.is-timed { flex: 0 0 auto; gap: 4px; white-space: nowrap; }
 
 .hoja-mandos { display: flex; justify-content: center; }
 .hoja-mandos .hoja-almacen {
@@ -1108,17 +1106,6 @@ button.tag {
 }
 
 .alarm strong { color: #ffd6c8; }
-
-/* El mismo bloque en ámbar: **te toca a ti**, no va nada mal. La diferencia importa en el primer
-   minuto de partida — una obra recién abierta no tiene brigada, y el rojo ahí acusa de un error a
-   quien todavía no ha hecho ningún gesto. Ver `OperationPanel`. */
-.alarm.is-soft {
-  background: rgba(58, 44, 22, 0.9);
-  border-color: var(--hud-edge);
-  color: #f2dcae;
-}
-
-.alarm.is-soft strong { color: #ffeecb; }
 
 /* El aviso que además lleva a algún sitio (ver `OperationPanel`). */
 button.alarm {
@@ -1859,59 +1846,7 @@ button.alarm:hover { filter: brightness(1.2); }
   font-weight: 700;
 }
 
-/* ═══════════════════════════ la obra de conquista ═══════════════════════════
-   El panel del modo `operations`: las cuatro fases, y la brigada repartida entre frentes. Ver
-   `OperationPanel.jsx` y `operations.py`. */
-
-/* ── el plan de la obra ──────────────────────────────────────────────────────
-   Cuatro filas, una por fase, y **la misma pieza antes y durante**: antes las barras están vacías
-   y luego se llenan. Aquí había tres tarjetas de prosa explicando lo mismo; ver `PhasePlan`. */
-.phase-plan {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 8px 0 10px;
-}
-
-.phase-line {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 5px 3px 3px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-}
-
-/* La fase de ahora, encendida en ámbar: es la única de las cuatro en la que las máquinas que
-   mandes cambian algo en este momento. */
-.phase-line.is-now {
-  border-color: rgba(217, 169, 74, 0.5);
-  background: rgba(217, 169, 74, 0.07);
-}
-
-/* El número de la fase. Es lo que dice que esto es una secuencia y no una lista de opciones — la
-   duda de «¿elijo una fase?» se contesta con un 1, 2, 3, 4 y sin una frase. */
-.phase-step {
-  flex: 0 0 auto;
-  width: 15px;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--paper-faint);
-}
-
-.phase-body { flex: 1 1 auto; min-width: 0; }
-
-.phase-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 3px;
-}
-
-.phase-name { font-size: 12.5px; color: var(--paper); }
+/* ═══════════════════════════ la celda libre ═══════════════════════════ */
 
 /* La cabecera de la celda libre: lo que hay debajo, si hay algo. El margen deja sitio a la cruz de
    cerrar. */
@@ -1975,40 +1910,6 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 5px;
   font-size: 12.5px;
   color: var(--paper);
-}
-
-/* La obra de una sola fase: su barra, a todo el ancho y con sitio para el dedo. */
-.work-bar {
-  display: block;
-  width: 100%;
-  margin: 4px 0 0;
-  padding: 6px 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-/* La barra de la fase: su ancho es su parte del trabajo, así que las cuatro juntas leen el peso de
-   cada una sin un porcentaje. Ámbar, que es el color con el que este juego habla del reloj — el
-   mismo que el anillo que la obra dibuja en el mapa, para que el panel y el sitio hablen igual. */
-.phase-bar {
-  display: block;
-  height: 7px;
-  border-radius: 3px;
-  /* Con el mismo negro que el resto de las canaletas, una barra vacía era invisible sobre la
-     tarjeta y el plan de una obra sin empezar parecía no tener nada. El surco tiene que verse
-     **vacío**, que es distinto de no estar. */
-  background: #33241a;
-  border: 1px solid rgba(230, 201, 164, 0.1);
-  overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-.phase-bar-fill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(#f0c98e, #d9a94a 55%, #b8862f);
-  transition: width var(--normal) var(--ease-out);
 }
 
 /* ── el sector entero, y el inventario ────────────────────────
@@ -2141,19 +2042,6 @@ button.alarm:hover { filter: brightness(1.2); }
   border-color: #4a4038;
 }
 
-/* La chapa de un barrido en el título de una obra: dice que esta celda es una de N. */
-.card-tag {
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  vertical-align: middle;
-  color: #f0c98e;
-  background: rgba(217, 169, 74, 0.14);
-  border: 1px solid rgba(217, 169, 74, 0.42);
-}
 
 /* ── los botones de «ahora» ───────────────────────────────────
    En la columna de situación, en la hoja que la sustituye en estrecho y en el parte. */
@@ -2362,82 +2250,6 @@ button.alarm:hover { filter: brightness(1.2); }
   box-shadow: 0 0 0 1px var(--res, transparent) inset, 0 0 10px -2px var(--res, transparent);
 }
 
-/* El reloj de una fase, a la derecha de su nombre. `margin-left: auto` y no una columna propia:
-   la cabecera de la fase es una fila que se parte en dos cuando hay candados, y el reloj tiene que
-   quedarse pegado al borde en las dos formas. Cifras tabulares para que no baile al contar. */
-.phase-clock {
-  margin-left: auto;
-  flex: 0 0 auto;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  color: var(--paper-dim);
-}
-
-.phase-clock.is-done { color: #6FBF7F; }
-
-/* Ámbar y no rojo: no es un error, es una fase que espera una máquina que no está. */
-.phase-clock.is-stuck {
-  color: #D9A94A;
-  font-weight: 700;
-}
-
-/* El candado de una fase y el aviso de un contratiempo: dos chapas diminutas con el oficio que
-   piden. Tres colores en el candado porque son tres acciones distintas — buscar el chasis, mandarlo
-   o nada— y la frase entera vive en el `title`, que es donde se busca cuando ya sabes qué mirar. */
-.phase-lock,
-.phase-pip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  border: 1px solid;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: help;
-}
-
-.phase-lock.is-missing {
-  color: #ffb9a4;
-  border-color: rgba(224, 104, 76, 0.85);
-  background: rgba(224, 104, 76, 0.3);
-}
-
-.phase-lock.is-away {
-  color: #e8c15a;
-  border-color: rgba(232, 193, 90, 0.45);
-  background: rgba(217, 169, 74, 0.1);
-}
-
-/* Cumplida: apagada y sin color de aviso. Su fase está hecha y su máquina ya se ha ido a casa, así
-   que lo único que esta chapa hace aquí es recordar quién la hizo. */
-.phase-lock.is-settled {
-  color: var(--paper-faint);
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.phase-lock.is-ok {
-  color: #7fc96b;
-  border-color: rgba(127, 201, 107, 0.45);
-  background: rgba(127, 201, 107, 0.1);
-}
-
-/* El contratiempo: gris y **sin borde**, porque no es una orden — es un aviso de que ahí va a hacer
-   falta algo. Con borde competía con el candado de al lado, y son dos cosas de peso muy distinto.
-   Y apagado del todo cuando ya ha pasado, que es lo que hace que la fila cuente una historia. */
-.phase-pip {
-  color: var(--paper-faint);
-  border-color: transparent;
-  padding-left: 0;
-  /* Si no cabe junto al candado, baja entera a la línea siguiente y no se parte por dentro. */
-  white-space: nowrap;
-}
-
-.phase-pip.is-done { opacity: 0.35; text-decoration: line-through; }
-
 /* Una máquina en la lista de la brigada: arte, nombre, cuántas hay aquí y los dos botones. */
 .brigade-row {
   display: flex;
@@ -2456,15 +2268,6 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 6px;
   font-size: 12.5px;
   color: var(--paper);
-}
-
-/* La cabecera de la brigada: «todo», a la derecha. */
-.brigade-head {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 6px;
 }
 
 /* Apurar y cancelar, en una fila: la ficha de una obra tiene que ser baja en el móvil. */
@@ -2790,9 +2593,8 @@ button.alarm:hover { filter: brightness(1.2); }
 .dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--paper); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
 .dot.is-out { background: var(--amber); }
-.dot.is-away { background: rgba(230, 201, 164, 0.45); border-color: transparent; }
 .dot.is-broken { border-color: #E5604D; background: linear-gradient(45deg, transparent 38%, #E5604D 38% 62%, transparent 62%); }
-.fleet-repair { font-family: var(--mono); font-size: 11px; color: #E5604D; }
+.fleet-state { font-family: var(--mono); font-size: 11px; color: var(--paper); }
 
 .fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
 .fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2818,16 +2620,6 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 0; background: none; border: 0; font: inherit; font-size: 12px; color: var(--paper);
   cursor: pointer;
 }
-
-/* Quitar y poner, con lo que quedará debajo. El ancho fijo evita que los botones se muevan. */
-.crew { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; width: 128px; gap: 3px; }
-.crew-buttons { display: flex; gap: 4px; width: 100%; }
-.crew-buttons .btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1;
-  min-width: 0; min-height: 40px; gap: 1px; padding: 2px; font-weight: 700;
-}
-.crew-buttons small { font-size: 10px; font-weight: 400; text-transform: none; white-space: nowrap; }
-.crew-donor { font-family: var(--mono); font-size: 10px; color: var(--paper-dim); white-space: nowrap; }
 
 .fleet-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--paper); }
 
@@ -2863,8 +2655,8 @@ button.alarm:hover { filter: brightness(1.2); }
   .world-chassis { min-width: 0; }
   .world-chassis::after { content: ''; position: absolute; inset: -10px; }
 
-  .btn, .btn-sm, .franja-item, .fleet-chip, .fleet-cell, .crew-buttons .btn, .console-tab,
-  .family-tab, .ladder-toggle, .work-bar, .res.is-tap, .hud-reserve, .news-fold summary,
+  .btn, .btn-sm, .franja-item, .fleet-chip, .fleet-cell, .console-tab,
+  .family-tab, .ladder-toggle, .res.is-tap, .hud-reserve, .news-fold summary,
   .hud-planet-story summary, .hud-planet-detail button, .hud-people-row button, button.tag,
   .hud-planet-bar, .hud-planet-head, .hud-people-line, .help-tools .btn, button.alarm { min-height: 44px; }
 
@@ -2933,8 +2725,6 @@ button.alarm:hover { filter: brightness(1.2); }
   .parcel-pop { animation: none; }
   .parcel-pop .pop-body { flex: 1; padding: 6px; }
   .pop-body .card { padding: 8px; margin-bottom: 6px; }
-  /* La brigada, más estrecha: que quepa el nombre de la máquina. */
-  .pop-body .crew { width: 100px; }
   .pop-body .brigade-row { gap: 4px; }
 
   /* La consola tapa la ficha, con su cruz incluida. */
@@ -3009,7 +2799,7 @@ button.alarm:hover { filter: brightness(1.2); }
     --icono: clamp(20px, 5.2vmin, 22px);
   }
 
-  .stencil, .res-trend, .stat-label, .card-sub, .crew-buttons small, .crew-donor,
+  .stencil, .res-trend, .stat-label, .card-sub,
   .build-card-rates, .family-grid .build-card-name, .situation-stock, .situation-stock .res-fig,
   .hud-planet { font-size: var(--t-s); }
   .res-fig, .franja-item, .franja-empty { font-size: var(--t-m); }

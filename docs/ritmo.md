@@ -6,6 +6,48 @@
 > con `python backend/manage.py simular --ritmo --semilla 1`. El código, en
 > `backend/src/marsform/ritmo.py`. Los objetivos son los de `diseno.md` §9.
 
+## La conquista se juega (#488)
+
+> Desde aquí ya no hay conquista por espera. **Todo lo que sigue a esta sección se midió con las
+> obras de conquista** y vale como historia, salvo «La muralla en las primeras horas», que mide partidas.
+
+Medido el 28/12/2026. Primera hora y primeras 5 horas: `ritmo`, semillas 1–3, radio 20. Las
+esperas: `simular --ritmo --semilla 1`.
+
+### Cómo lo simula
+
+- Cada celda es una partida. La probabilidad de ganar y lo que dura salen de
+  `catalogo/calibracion.json`: 12 partidas por caso, jugadas sin pantalla por la IA del prototipo
+  (`python backend/manage.py calibra_muralla`), según anillo, nido o guardia, autómatas y nivel,
+  con la dificultad que da el motor (la de #569, que cuenta los autómatas que entran) y las reglas
+  de la #580 y la #581. Si cambian las reglas de la partida, hay que volver a calibrar.
+- **El rato jugando no es espera** (§9, §18): solo se espera cuando no hay partida que empezar ni
+  nada que construir, subir o explorar.
+- Al perder se averían los caídos (de 30 s a 3 min, según el anillo) y queda parte del muro, que sube la probabilidad
+  siguiente. Esa subida es una aproximación del simulador, no está medida con la IA.
+
+### La primera hora
+
+| | a la hora | a las 5 h |
+| --- | --- | --- |
+| celdas propias | 82 (antes 121) | 288–308 (antes 254) |
+| partidas jugadas | 80 | 293–307 |
+| partidas ganadas | 80 | 286–306 |
+| espera más larga sin nada que hacer | ninguna | 3 min |
+| mediana de las esperas | — | 5–54 s |
+
+- Se juega casi sin parar: cada partida dura menos de un minuto y entre una y otra se
+  construye, se sube y se explora.
+- El anillo 1 se cierra en 4 min; el 2, en 10 más; el 3, en 18.
+- Los objetivos de §9 se cumplen: ninguna espera en la primera hora, y en las primeras 5 ninguna
+  pasa de 10 min, con la mediana por debajo de 1 min.
+
+### Lo que esta medida no dice
+
+- La IA es sencilla: una persona probablemente gane antes. Con la dificultad de la #569 gana casi
+  todo hasta el anillo 6, así que de las primeras horas no sale ninguna señal de reto.
+- A partir del anillo 11 la IA ya pierde a menudo con pocos autómatas de nivel 1.
+
 ## La muralla con horda: ráfaga y oleadas (#582)
 
 Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide -- --inicio` (las máquinas a nivel 1;

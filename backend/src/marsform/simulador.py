@@ -1,18 +1,15 @@
 """El simulador: una partida entera en memoria, jugada sobre el motor.
 
-Ver `docs/diseno.md` §10. A diferencia de `runway.py`, que es un modelo por anillos, aquí hay una
-colonia con su semilla, sus parcelas, sus máquinas y sus obras, y el reloj avanza llamando a las
+Ver `docs/diseno.md` §10. Aquí hay una
+colonia con su semilla, sus parcelas y sus máquinas, y el reloj avanza llamando a las
 reglas de `motor/`. Lo único que se decide aquí es **qué hace el jugador**; el resto es cargar,
 cobrar y guardar, que en el juego hacen las vistas.
 
 ### El jugador
 
 Hay dos políticas, y las dos deciden lo mismo y en el mismo orden; cambia **cuándo** pueden hacerlo.
-La de siempre está conectada todo el rato, con el orden de decisiones de `runway.py`: sostener el
-caudal, comprar el cuello de botella de la obra, otro banco y conquistar lo más cercano. Obras sueltas, sin
-barridos ni baterías. Deja de comprar bancos cuando ya no le queda ningún taller que subir. A cada
-obra manda una máquina de cada oficio, que es lo que hace abrirla: las plazas que sobran le sirven
-para tener otro frente, no para acelerar el que ya tiene.
+La de siempre está conectada todo el rato: sostiene el caudal, sube talleres mientras la próxima
+partida no esté clara, levanta otro banco y juega la conquista de la celda más cercana.
 
 Antes que todo eso, terraforma: quiere `TERRAFORMADORES` edificios de cada plano que sube un
 parámetro del planeta, primero los que pide el umbral pendiente que va antes en el catálogo, y los
@@ -30,11 +27,20 @@ como decisión en el rato sin decisiones.
 
 Madura solo con el reloj (`terraformacion.madurar`): el jugador no hace nada.
 
+### La conquista
+
+Cada celda es una partida (`docs/diseno.md` §18). El jugador entra con todos sus autómatas libres,
+de una en una, y el reloj corre lo que dura; mientras, no compra nada. Cómo acaba lo dice la tabla
+medida con la IA (`calibracion.py`), y sale de un azar propio de la semilla, la celda y el intento.
+Perdida, la celda guarda lo levantado, que mejora el siguiente intento, y los caídos quedan
+averiados. Juega la celda más cercana que dé al menos `GANA_BASTA` de ganar y, si no hay ninguna, la
+más probable. Sube talleres mientras la próxima no llegue a `GANA_TRANQUILO`.
+
 ### La niebla
 
-Solo se conquista lo reconocido. Mientras le queden sondas libres, que no ocupan máquinas, el jugador
-manda exploradores hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se
-apuntan las salidas, las horas que suman y el rato sin ninguna obra abierta por estar explorando.
+Solo se conquista lo reconocido. Mientras le queden sondas libres, el jugador manda exploradores
+hasta tener `RECONOCIDAS_DE_MARGEN` celdas de la frontera listas. De cada partida se apuntan las
+salidas, las horas que suman y el rato explorando sin estar jugando.
 
 ### El Puerto
 
@@ -75,10 +81,11 @@ lo que haya en pie y el jugador sigue haciendo lo que pueda.
 
 ### El jugador por sesiones
 
-Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: compra, abre obras y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
-—terminan las construcciones, avanzan las conquistas y el botín, los bancos y la subvención entran
-solos, como en el juego—, pero no se decide nada. Cada banco produce desde que termina su obra (con el margen de un
-paso del reloj). En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
+Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: compra, juega
+partidas durante `MINUTOS_DE_SESION` y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
+—terminan las construcciones y los bancos y la subvención entran solos, como en el juego—, pero no
+se decide nada. Cada banco produce desde que termina su obra (con el margen de un paso del reloj).
+En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
 había nada que decidir al llegar. También en cuántas se llega con alguna reserva en el
 techo, mirado antes de comprar, y cuándo se llena un almacén por primera vez (con el margen de un
 paso del reloj).
@@ -88,11 +95,10 @@ arregla: ahorrar de una sesión a otra no es estar atascado.
 
 ### El rato sin decisiones (jugador conectado)
 
-El tiempo en el que el jugador **no puede** levantar, subir ni abrir ninguna obra, ni mandar un
-explorador, mirado con las
-reglas del motor y no con lo que decide el jugador simulado: un almacén que nunca compraría también
-es una decisión. Cancelar y acelerar no cuentan. Como las máquinas solo se liberan cuando el reloj
-da un paso, una plaza que queda libre a media fase se ve hasta `PASO_MAXIMO` segundos tarde.
+El tiempo en el que el jugador **no puede** levantar ni subir nada, ni jugar una partida, ni mandar
+un explorador, mirado con las reglas del motor y no con lo que decide el jugador simulado: un
+almacén que nunca compraría también es una decisión. Cancelar y acelerar no cuentan. Jugar una
+partida no es rato sin decisiones.
 
 ### Anillo a anillo
 
@@ -108,8 +114,7 @@ tiene tramo.
 ### Lo que no se simula
 
 * **Las cocheras**: el jugador no las construye, así que las plazas son solo las del chasis.
-* **Reforzar una obra abierta** (`operations/assign/` y `operations/crew/`): las plazas libres no se
-  mandan a un frente que ya está en marcha.
+* **La IA que calibra es sencilla**: quien juega de verdad gana más.
 
 Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`).
 """
@@ -118,15 +123,16 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_UP, Decimal
+from random import Random
 from statistics import median
 from types import SimpleNamespace
 
 from django.conf import settings
 
-from . import bichos, bootstrap, catalogo, operations, support, terrain
+from . import bootstrap, calibracion, catalogo, support, terrain
 from .models import Player
-from .motor import (apertura, construccion, economia, niebla, obra, obras_de_planeta, planeta,
-                    planos, poblacion, reservas, talleres, terraformacion, toma)
+from .motor import (construccion, economia, muralla, niebla, obras_de_planeta, planeta, planos,
+                    poblacion, reservas, talleres, terraformacion, toma)
 
 ZERO = Decimal('0')
 
@@ -151,6 +157,13 @@ PUERTO = construccion.PUERTO
 
 #: Cuántas celdas de la frontera reconocidas y sin obra quiere tener el jugador por delante.
 RECONOCIDAS_DE_MARGEN = 4
+
+#: La probabilidad de ganar con la que el jugador se atreve, y con la que deja de subir talleres.
+GANA_BASTA = 0.6
+GANA_TRANQUILO = 0.9
+
+#: Lo que dura una sesión de juego del que vuelve cada tantas horas, en minutos.
+MINUTOS_DE_SESION = 30
 
 #: De cuántos anillos, contando desde la muralla, se mide el tramo. Ver `Tramo`.
 ANILLOS_MEDIDOS = 3
@@ -208,14 +221,15 @@ class Maquina:
 
 
 @dataclass
-class Frente:
-    """Una obra de conquista abierta y las máquinas que tiene dentro."""
+class EnJuego:
+    """La partida que se está jugando: cómo va a acabar y cuándo."""
 
-    obra: apertura.Obra
-    maquinas: list
-
-    def brigada(self):
-        return [(m.soldier_type.role, m.parcela.level) for m in self.maquinas]
+    celda: tuple
+    acaba: datetime
+    ganada: bool
+    # Si se pierde: lo que queda levantado, de 0 (intacta) a 1, y las máquinas caídas.
+    avance: float
+    caidos: list
 
 
 @dataclass
@@ -287,8 +301,12 @@ class Resultado:
     # llenó un almacén por primera vez (`None` si nunca).
     sesiones_almacen_lleno: int = 0
     primer_almacen_lleno: int = None
-    # El explorador: cuántas salidas, lo que suman sus viajes y el rato en el que no había ninguna
-    # obra de conquista abierta mientras había alguno fuera.
+    # La conquista: cuántas partidas se han jugado, cuántas se han ganado y lo que han durado.
+    partidas: int = 0
+    ganadas: int = 0
+    segundos_jugando: int = 0
+    # El explorador: cuántas salidas, lo que suman sus viajes y el rato sin estar jugando
+    # mientras había alguno fuera.
     exploraciones: int = 0
     segundos_reconociendo: int = 0
     segundos_solo_explorando: int = 0
@@ -369,7 +387,12 @@ class Partida:
         self.parcelas = {}
         self.maquinas = []
         self.conocidos = []
-        self.frentes = []
+        self.en_juego = None
+        # Lo levantado en las celdas perdidas, y cuántas veces se ha intentado cada una.
+        self.avances = {}
+        self.intentos = Counter()
+        # Las averías: `(máquina, hasta cuándo)`.
+        self.averias = []
         # Las celdas libres que tocan la colonia.
         self.frontera = set()
         # Las celdas reconocidas o conquistadas. Ver `motor.niebla`.
@@ -386,8 +409,6 @@ class Partida:
         self._aportes = {}
         # La defensa de cada celda, que no cambia y se pregunta a cada paso.
         self._defensas = {}
-        # Los oficios que pide cada celda, que tampoco cambian.
-        self._oficios = {}
         # Y lo que hay debajo.
         self._yacimientos = {}
         self._cambio()
@@ -663,35 +684,17 @@ class Partida:
         return no_cabe and not ampliando and self._levantar(self.planos[ACOPIO])
 
     def _cuellos(self):
-        """Los talleres que aceleran la próxima obra, del que más ahorra por moneda al que menos."""
-        por_oficio = {m.soldier_type.role: m for m in self.maquinas}
-        for x, y in self.objetivos():
-            guardada = terrain.is_guarded(x, y, self.semilla)
-            con_plantas = bichos.han_respondido(self.planeta)
-            if all(rol in por_oficio
-                   for rol in operations.roles_needed(x, y, guardada, con_plantas)):
-                break
-        else:
+        """Los talleres a subir antes que nada, del más barato al más caro: ninguno si la próxima
+        partida ya está clara."""
+        celda, gana = self._objetivo()
+        if celda is None or gana >= GANA_TRANQUILO:
             return []
-        prueba = apertura.Obra(
-            x=x, y=y, guardada=guardada, defence=terrain.cell_defence(x, y), haste=Decimal('1'),
-            setbacks=[], advanced_at=self.now, con_plantas=con_plantas,
-            trabajo=operations.trabajo_de_horas(
-                x, y, terrain.cell_defence(x, y), len(self.parcelas)))
-        brigada = [(rol, m.parcela.level) for rol, m in por_oficio.items()]
-        ahora = obra.eta(prueba, brigada, ajustes=settings)
-        opciones = []
-        for rol, maquina in por_oficio.items():
-            parcela = maquina.parcela
-            if parcela.level >= parcela.blueprint.max_level:
-                continue
-            despues = obra.eta(
-                prueba, [(r, n + (r == rol)) for r, n in brigada], ajustes=settings)
-            if despues < ahora:
-                coste = parcela.blueprint.cost_at(parcela.level)[economia.MONEY]
-                opciones.append((Decimal(ahora - despues) / coste, rol, parcela))
-        opciones.sort(key=lambda o: (-o[0], o[1]))
-        return [parcela for _, _, parcela in opciones]
+        subibles = [
+            m.parcela for m in self.maquinas
+            if m.parcela.level < m.parcela.blueprint.max_level]
+        return sorted(
+            subibles,
+            key=lambda p: (p.blueprint.cost_at(p.level)[economia.MONEY], p.x, p.y))
 
     def _pendientes(self):
         """Los umbrales del planeta que todavía no se han cruzado."""
@@ -780,36 +783,89 @@ class Partida:
             # Lo verde depende de los umbrales, y lo que se puede pagar, de la cartera.
             self._cambio()
 
-    def _abrir(self, x, y):
-        """Lo que dice el motor si se abre (x, y) ahora. No abre nada."""
-        return apertura.abrir(
-            x, y,
-            maquinas=self.maquinas,
-            frentes=len(self.frentes),
-            colonia=self.parcelas.keys(),
-            parcelas=self.activas(),
-            semilla=self.semilla,
-            mirar_celda=lambda: apertura.Celda(False, False, self.defensa(x, y)),
-            now=self.now,
-            ajustes=settings,
-            estado=self.planeta,
-            en_niebla=niebla.en_la_niebla(x, y, reconocidas=self.reconocidas, ajustes=settings),
-        )
+    def _libres_para_jugar(self):
+        """Una máquina por plaza libre."""
+        return [m for m in self.maquinas for _ in range(max(0, m.slots - m.busy_count))]
 
-    def abrir_obras(self):
-        """Abrir todas las obras sueltas que la brigada pueda llevar, lo más cercano primero."""
-        abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
+    def _avance(self, x, y):
+        return self.avances.get((x, y), 0.0)
+
+    def pronostico(self, x, y, brigada):
+        """La probabilidad de ganar (x, y) con estas máquinas y el `Pronostico` medido. Lo que ya
+        está levantado sube la probabilidad en proporción."""
+        medido = calibracion.pronostico(
+            terrain.cell_ring(x, y), nido=terrain.is_boss(x, y),
+            guardia=terrain.is_guarded(x, y, self.semilla), maquinas=len(brigada),
+            nivel=sum(m.parcela.level for m in brigada) / len(brigada))
+        return medido.gana + (1 - medido.gana) * self._avance(x, y), medido
+
+    def _objetivo(self):
+        """La celda que toca jugar y su probabilidad, o `(None, 0)`. Con las máquinas libres."""
+        brigada = self._libres_para_jugar()
+        if not brigada:
+            return None, 0
+        mejor, probabilidad = None, -1
         for x, y in self.objetivos():
-            if (len(self.frentes) >= settings.GAME_OPERATION_FRONTS
-                    or all(m.busy_count >= m.slots for m in self.maquinas)):
-                return
-            if (x, y) in abiertas:
+            if self._en_la_niebla(x, y):
                 continue
-            resultado = self._abrir(x, y)
-            if isinstance(resultado, apertura.Apertura):
-                for maquina in resultado.cuadrilla:
-                    maquina.busy_count += 1
-                self.frentes.append(Frente(resultado.obra, list(resultado.cuadrilla)))
+            gana, _ = self.pronostico(x, y, brigada)
+            if gana >= GANA_BASTA:
+                return (x, y), gana
+            if gana > probabilidad:
+                mejor, probabilidad = (x, y), gana
+        return mejor, max(0, probabilidad)
+
+    def empezar_partida(self):
+        """Entrar a jugar la celda que toca. Devuelve si se ha empezado."""
+        if self.en_juego is not None:
+            return False
+        celda, _ = self._objetivo()
+        if celda is None:
+            return False
+        brigada = self._libres_para_jugar()
+        gana, medido = self.pronostico(*celda, brigada)
+        self.intentos[celda] += 1
+        azar = Random(f'{self.semilla}:{celda}:{self.intentos[celda]}')
+        ganada = azar.random() < gana
+        avance = self._avance(*celda)
+        iniciales = muralla.alturas_de([], reglas=catalogo.MURALLA)
+        base = sum(iniciales) / len(iniciales)
+        caidos = []
+        if ganada:
+            segundos = medido.segundos_ganada or medido.segundos_perdida
+            segundos *= 1 - avance / 2
+        else:
+            segundos = medido.segundos_perdida or medido.segundos_ganada
+            levantado = max(0.0, (medido.muro_perdida - base) / (1 - base))
+            avance = min(0.9, avance + (1 - avance) * levantado / 2)
+            caidos = azar.sample(brigada, min(len(brigada), round(medido.caidos_perdida)))
+        segundos = max(1, int(segundos))
+        self.en_juego = EnJuego(
+            celda, self.now + timedelta(seconds=segundos), ganada, avance, caidos)
+        self.resultado.partidas += 1
+        self.resultado.segundos_jugando += segundos
+        return True
+
+    def _acabar_partida(self):
+        juego, self.en_juego = self.en_juego, None
+        if juego.ganada:
+            self.resultado.ganadas += 1
+            self.avances.pop(juego.celda, None)
+            self._tomar(*juego.celda)
+            return
+        self.avances[juego.celda] = juego.avance
+        hasta = self.now + timedelta(seconds=muralla.segundos_de_averia(
+            terrain.cell_ring(*juego.celda), reglas=catalogo.MURALLA))
+        for maquina in juego.caidos:
+            maquina.busy_count += 1
+            self.averias.append((maquina, hasta))
+
+    def _reparar(self):
+        for averia in list(self.averias):
+            maquina, hasta = averia
+            if hasta <= self.now:
+                maquina.busy_count -= 1
+                self.averias.remove(averia)
 
     # ── el explorador ─────────────────────────────────────────────────────
 
@@ -827,15 +883,11 @@ class Partida:
     def explorar(self):
         """Mandar exploradores mientras queden sondas libres.
 
-        Solo mientras queden menos de `RECONOCIDAS_DE_MARGEN` celdas de la frontera reconocidas, sin
-        obra y con chasis para ellas, contando las que ya están de camino.
+        Solo mientras queden menos de `RECONOCIDAS_DE_MARGEN` celdas de la frontera reconocidas,
+        contando las que ya están de camino.
         """
-        abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
-        oficios = {m.soldier_type.role for m in self.maquinas}
         margen = len(self.exploradores) + sum(
-            1 for celda in self.frontera
-            if celda not in abiertas and not self._en_la_niebla(*celda)
-            and oficios.issuperset(self._pide(*celda)))
+            1 for celda in self.frontera if not self._en_la_niebla(*celda))
         for x, y in self.objetivos():
             if margen >= RECONOCIDAS_DE_MARGEN:
                 return
@@ -874,9 +926,9 @@ class Partida:
     # ── lo que el jugador puede decidir ───────────────────────────────────
 
     def espera_de_decision(self):
-        """Segundos hasta que el jugador puede levantar, subir, abrir o explorar algo.
+        """Segundos hasta que el jugador puede levantar, subir, jugar o explorar algo.
 
-        Cero si ya puede. `None` si esperando no basta: hace falta que termine una obra. Entre dos
+        Cero si ya puede. `None` si esperando no basta: hace falta que termine una obra o una avería. Entre dos
         pasos del reloj solo cambian el dinero y las reservas, así que la espera es la de juntar lo
         que cuesta lo que antes se pueda pagar de lo que no tiene otro impedimento.
         """
@@ -889,7 +941,7 @@ class Partida:
                 return 0
             if espera is not None:
                 esperas.append(espera)
-        if self._puede_abrir() or self._puede_explorar():
+        if self._puede_jugar() or self._puede_explorar():
             return 0
         return min(esperas, default=None)
 
@@ -920,26 +972,12 @@ class Partida:
         """Lo que da este banco por segundo."""
         return banco.blueprint.rate_at(banco.level) * terraformacion.rendimiento(banco, verdes)
 
-    def _puede_abrir(self):
-        libres = {m.soldier_type.role for m in self.maquinas if m.busy_count < m.slots}
-        if len(self.frentes) >= settings.GAME_OPERATION_FRONTS or not libres:
-            return False
-        abiertas = {(f.obra.x, f.obra.y) for f in self.frentes}
-        # Solo se pregunta al motor por las celdas cuyos oficios están libres: es mucho más barato.
-        return any(
-            isinstance(self._abrir(x, y), apertura.Apertura)
-            for x, y in self.frontera
-            if (x, y) not in abiertas and libres.issuperset(self._pide(x, y)))
+    def _puede_jugar(self):
+        return (self.en_juego is None and any(m.slots > m.busy_count for m in self.maquinas)
+                and any(not self._en_la_niebla(*c) for c in self.frontera))
 
     def _puede_explorar(self):
         return any(isinstance(self._salida(x, y), niebla.Salida) for x, y in self.frontera)
-
-    def _pide(self, x, y):
-        con_plantas = bichos.han_respondido(self.planeta)
-        if (x, y, con_plantas) not in self._oficios:
-            self._oficios[(x, y, con_plantas)] = operations.roles_needed(
-                x, y, terrain.is_guarded(x, y, self.semilla), con_plantas)
-        return self._oficios[(x, y, con_plantas)]
 
     def _precios_posibles(self):
         """Los precios de lo que se podría levantar o subir teniendo con qué pagarlo."""
@@ -1004,17 +1042,16 @@ class Partida:
         """Cuántos segundos faltan para lo siguiente que pasa, o `None` si no va a pasar nada."""
         esperas = [construccion.segundos_restantes(p, self.now) for p in self.obras()]
         esperas += [int((vuelve - self.now).total_seconds()) for _, vuelve in self.exploradores]
-        for frente in self.frentes:
-            queda = obra.eta(frente.obra, frente.brigada(), ajustes=settings)
-            if queda is not None:
-                esperas.append(queda)
+        esperas += [int((hasta - self.now).total_seconds()) for _, hasta in self.averias]
+        if self.en_juego is not None:
+            esperas.append(int((self.en_juego.acaba - self.now).total_seconds()))
         if not esperas:
             return None
         return max(1, min(PASO_MAXIMO, *esperas))
 
     def avanzar(self, segundos):
-        """Poner la colonia al día, en el mismo orden que el juego: obras, conquistas y caja."""
-        if self.exploradores and not self.frentes:
+        """Poner la colonia al día, en el mismo orden que el juego: obras, conquista y caja."""
+        if self.exploradores and self.en_juego is None:
             self.resultado.segundos_solo_explorando += segundos
         # Antes de cambiar nada, como `views._tick`: lo verde al empezar el paso.
         verdes = self.verdes()
@@ -1031,16 +1068,9 @@ class Partida:
                 construccion.terminar(parcela)
                 self._cambio()
 
-        for frente in list(self.frentes):
-            if obra.advance(frente.obra, frente.brigada(), self.now, ajustes=settings):
-                self.frentes.remove(frente)
-                for maquina in frente.maquinas:
-                    maquina.busy_count -= 1
-                self._tomar(frente.obra.x, frente.obra.y)
-                continue
-            sobran = obra.sobran(frente.obra, frente.brigada(), ajustes=settings)
-            for indice in reversed(sobran):
-                frente.maquinas.pop(indice).busy_count -= 1
+        self._reparar()
+        if self.en_juego is not None and self.en_juego.acaba <= self.now:
+            self._acabar_partida()
 
         # Como `views._tick`: después de las conquistas.
         self._madurar()
@@ -1152,9 +1182,13 @@ class Partida:
                 self.silencios.decision()
                 self.tramo.silencios.decision()
             self.comprar()
-            self.abrir_obras()
             self.explorar()
             self.comprar_obras_de_planeta()
+            if self.empezar_partida():
+                self.silencios.decision()
+                self.tramo.silencios.decision()
+                self._correr_hasta(self.en_juego.acaba)
+                continue
             segundos = self.paso()
             if segundos is None:
                 if not self._por_delante():
@@ -1178,11 +1212,17 @@ class Partida:
             if self.espera_de_decision() != 0:
                 self.resultado.sesiones_sin_decision += 1
                 self.tramo.sesiones_sin_decision += 1
-            compras = self.comprar()
-            self.abrir_obras()
+            fin = self.now + timedelta(minutes=MINUTOS_DE_SESION)
+            hecho = self.comprar()
             self.explorar()
             self.comprar_obras_de_planeta()
-            if (not compras and not self._por_delante() and self.paso() is None
+            while self.now < fin and self._sigue() and self.empezar_partida():
+                hecho += 1
+                self._correr_hasta(self.en_juego.acaba)
+                hecho += self.comprar()
+                self.explorar()
+                self.comprar_obras_de_planeta()
+            if (not hecho and not self._por_delante() and self.paso() is None
                     and self._esperar_no_sirve()):
                 break
             sesion += intervalo
@@ -1334,6 +1374,12 @@ def resumir(resultados):
         'obras_de_planeta': {
             'compradas': _cifras([sum(r.obras_de_planeta.values()) for r in resultados]),
             'monedas': _cifras([r.monedas_en_obras for r in resultados]),
+        },
+        'conquista': {
+            'partidas': _cifras([r.partidas for r in resultados]),
+            'porcentaje_ganadas': _cifras(
+                [100 * r.ganadas / r.partidas for r in resultados if r.partidas]),
+            'horas_jugando': _cifras([r.segundos_jugando / 3600 for r in resultados]),
         },
         'reconocer': {
             'salidas': _cifras([r.exploraciones for r in resultados]),

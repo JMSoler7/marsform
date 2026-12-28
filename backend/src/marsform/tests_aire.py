@@ -1,6 +1,6 @@
 """El segundo umbral, aire denso: las obras que se empiezan con él cruzado duran menos."""
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -11,9 +11,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import simulador
 from .bootstrap import bootstrap_colony
-from .models import BuildingBlueprint, Operation, Parcel, Planeta, Player
-from .motor import construccion, obra, planeta, planos
-from .tests_apertura import AHORA, CELDA, COLONIA, abrir
+from .equilibrio import equilibrio
+from .models import BuildingBlueprint, Parcel, Planeta, Player
+from .motor import construccion, planeta, planos
+
+AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
 # Colonia grande: pasado el tutorial y los tiempos cortos, las obras duran horas.
 CELDAS = 50
@@ -51,11 +53,6 @@ class MotorTests(SimpleTestCase):
         construccion.subir(una, celdas=CELDAS, now=AHORA, ajustes=settings, estado=estado)
         return una
 
-    def conquistar(self, estado, celdas):
-        colonia = COLONIA | {(-n, 20) for n in range(celdas - len(COLONIA))}
-        abierta = abrir(colonia=colonia, estado=estado, ajustes=settings).obra
-        return obra.total(abierta, ajustes=settings)
-
     def comprobar(self, segundos):
         sin = segundos(None)
         for estado in SIN_DENSIDAD:
@@ -70,12 +67,6 @@ class MotorTests(SimpleTestCase):
 
     def test_subir_de_nivel_dura_menos(self):
         self.comprobar(lambda estado: self.subir(estado).obra_segundos)
-
-    def test_conquistar_cuesta_menos_con_la_colonia_pequena_y_con_la_grande(self):
-        self.assertGreater(CELDA[0], 0)
-        for celdas in (len(COLONIA), CELDAS):
-            with self.subTest(celdas=celdas):
-                self.comprobar(lambda estado: self.conquistar(estado, celdas))
 
     def test_lo_instantaneo_sigue_siendolo(self):
         self.assertEqual(planeta.segundos_de_obra(0, Decimal('0.8')), 0)
@@ -107,7 +98,7 @@ class PartidaTests(TestCase):
         self.assertLess(respuesta.status_code, 300, respuesta.content)
         return respuesta.json()
 
-    @override_settings(GAME_OPERATION_OPENING=0)
+    @override_settings(GAME_APERTURA_CELDAS=0)
     def test_una_obra_en_marcha_no_cambia_al_cruzar_el_umbral(self):
         Player.objects.filter(pk=self.player.pk).update(money=50000)
         Parcel.objects.create(planeta=Planeta.de(self.player), owner=self.player, x=5, y=5)
@@ -122,30 +113,11 @@ class PartidaTests(TestCase):
         self.assertEqual(
             (despues.ready_at, despues.obra_segundos), (antes.ready_at, antes.obra_segundos))
 
-    def test_una_conquista_en_marcha_no_cambia_y_la_nueva_dura_lo_que_dice_el_informe(self):
-        # Pegada a la celda del aterrizaje, (0, 1).
-        x, y = 0, 2
-        sin = Decimal(self.pedir(f'parcels/briefing/?x={x}&y={y}')['work']['total'])
-        self.presion('18')
-        con = Decimal(self.pedir(f'parcels/briefing/?x={x}&y={y}')['work']['total'])
-        self.assertAlmostEqual(float(con), float(sin) * 0.72, delta=0.02)
-
-        self.presion('0.6')
-        self.mandar('operations/start/', x=x, y=y)
-        abierta = Operation.objects.get(player=self.player)
-        total = abierta.total()
-
-        self.presion('18')
-        self.pedir('player/')
-        abierta.refresh_from_db()
-        self.assertEqual(abierta.total(), total)
-        self.assertEqual(total, sin)
-
     def test_el_catalogo_ensena_la_duracion_con_el_factor(self):
         def solar():
             return next(c for c in self.pedir('blueprints/') if c['key'] == 'solar')
 
-        with override_settings(GAME_OPERATION_OPENING=0):
+        with override_settings(GAME_APERTURA_CELDAS=0):
             sin = solar()['build_seconds']
             self.presion('18')
             con = solar()['build_seconds']
@@ -167,9 +139,13 @@ class PartidaTests(TestCase):
 
 class SimuladorTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_el_dia_3_y_el_5_al_que_vuelve_cada_8_horas(self):
         # El objetivo de la issue #76, medido como el del agua líquida (ver `tests_planeta.py`).
-        partidas = [simulador.simular(semilla, radio=3, cada=8) for semilla in range(1, 10)]
+        # Con `dias`: jugando, este mapa se toma entero en el primer día y la partida acabaría antes
+        # de que Marte llegue al umbral.
+        partidas = [
+            simulador.simular(semilla, radio=3, cada=8, dias=6) for semilla in range(1, 10)]
 
         cifras = simulador.resumir(partidas)['umbrales']['aire_denso']
 

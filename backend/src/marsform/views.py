@@ -1,5 +1,4 @@
 import math
-import uuid
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
@@ -15,8 +14,6 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import bichos
-from . import operations as works_engine
 from . import support
 from . import terrain
 from . import visor
@@ -24,21 +21,19 @@ from .bootstrap import bootstrap_colony, needs_bootstrap
 from .catalogo import MURALLA
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
-    Exploracion, Operation, OperationUnit, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
+    Exploracion, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita,
 )
-from .motor import (apertura, construccion, expedicion, muralla, niebla, obra, obras_de_planeta, parte,
-    planeta, poblacion, reparto, reservas, talleres, toma, terraformacion)
-from . import brigade
+from .motor import (construccion, expedicion, muralla, niebla, obras_de_planeta, parte,
+    planeta, poblacion, reservas, talleres, toma, terraformacion)
 from .serializers import (
-    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing, serialize_fog, serialize_game,
-    serialize_operation,
+    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing, serialize_fog,
+    serialize_game,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
     serialize_story,
 )
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
-NO_SOLDIERS = 'No tienes autómatas con los que atacar'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
 OUT_OF_WORLD = 'Ahí no hay nada: esa celda está fuera del sector'
 NO_BUILD_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta una grúa para '
@@ -54,9 +49,6 @@ NOT_LEARNED = ('Todavía no sabes construir esto: hace falta la máquina que lo 
 NO_WORK = 'Aquí no hay ninguna obra'
 # Lo que contesta una ruta de depuración cuando el servidor no las concede. Ver `_instant`.
 NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
-# Lo que se contesta a quien pide «deja una sola» cuando ya hay una sola. No es un error de verdad
-# —el estado que pedía ya es el que hay— pero contestarlo evita que el panel se redibuje por nada.
-ONLY_ONE_LEFT = 'Ya solo hay una de ésas en esta obra'
 # Lo que se contesta a quien pide un edificio retirado. Ver `support.RETIRED`.
 RETIRED_BUILDING = 'Este edificio está retirado.'
 # ── las cocheras ─────────────────────────────────────────────────────────────
@@ -79,15 +71,6 @@ ANNEXE_WORKING = 'Una de sus cocheras está en obra. Espera a que termine y se m
 COVERED_GROUND = 'Esa casilla es el patio de un edificio grande'
 NO_ROOM_FOR_FOOTPRINT = ('Este edificio ocupa {side}×{side} casillas y no caben: hacen falta las de '
                          'la derecha y las de abajo, libres y tuyas.')
-# ── abrir muchas obras de una vez ────────────────────────────────────────────
-#
-# Un tope al tamaño de la petición. No es por rendimiento —cada celda es una consulta corta— es
-# porque una lista sin tope es una puerta abierta: la marca la hace el jugador con el ratón y
-# cincuenta es más de lo que cabe en la pantalla del mapa a cualquier zoom.
-MANY_CAP = 50
-TOO_MANY_CELLS = 'Demasiadas celdas de una vez: el tope son {n}'
-NO_SWEEP = ('No hay por dónde barrer desde ahí: hace falta una celda libre pegada a tu colonia y '
-            'una máquina libre de lo que pida.')
 ARCHIVED_GAME = 'Esa partida está archivada: ya no se puede jugar'
 ONLY_GAME = 'Es tu única partida: para volver a empezar, usa «Empezar de nuevo»'
 NO_SUCH_GAME = 'En esa ranura no hay ninguna partida'
@@ -95,20 +78,6 @@ NOT_ADJACENT = (
     'Esa celda no toca tu ciudad. La muralla encierra un solo recinto, así que solo puedes '
     'conquistar terreno pegado a lo que ya tienes (las diagonales cuentan).'
 )
-NO_OPERATION = 'Aquí no hay ninguna obra de conquista'
-HELP_NOT_ON_SITE = 'Este autómata no está en esa obra'
-ALREADY_HELPED = 'En esta obra ya has ayudado: solo se puede una vez'
-HELP_BLOCKED = 'La obra está parada: trae la máquina que falta antes de ayudar'
-TOO_MANY_FRONTS = ('Ya tienes {n} obras abiertas, que son todas las que la brigada puede atender. '
-                   'Termina una o abandónala.')
-# Lo que se contesta a quien intenta abrir una obra sin poder poner **una máquina de cada oficio
-# que la celda pide**. Nombra los chasis que faltan, porque el remedio es distinto según cuál sea:
-# si no lo tienes, está enterrado ahí fuera; si lo tienes, está ocupado en otro frente.
-NO_TRADE_CREW = ('Esta obra pide {trades} y no tienes ninguna máquina libre de {each}. Trae una '
-                 'de otra obra, o amplía su taller.')
-NO_SLOTS = 'No queda ninguna libre: están todas trabajando'
-NOT_ON_SITE = 'Esa máquina no está en esta obra'
-OPERATION_HERE = 'Ya tienes una obra abierta en esa celda'
 IN_FOG = 'Esa celda está en la niebla: hay que reconocerla antes de poder conquistarla.'
 SCOUT_REFUSED = {
     niebla.YA_CONOCIDA: 'Esa celda ya está reconocida',
@@ -124,7 +93,7 @@ SCOUT_FOOT_REFUSED = {
 
 
 GAME_HERE = 'Ya hay una partida abierta en esa celda'
-NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están trabajando, jugando o averiados'
+NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están jugando o averiados'
 NO_GAME = 'Esa partida ya no está abierta'
 GAME_REFUSED = {
     muralla.ALTURAS: 'Faltan las alturas de los tramos, de 0 a 1',
@@ -222,13 +191,6 @@ def _tick(player):
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             player.finish_works(now)
-            # **Las obras de conquista, antes de leer las parcelas.** Una obra que ha terminado
-            # captura su celda, y si esa celda escondía un edificio lo levanta con nivel 1: leyendo
-            # las parcelas después, ese edificio ya cuenta en el caudal de esta misma respuesta. Es
-            # el mismo orden y por el mismo motivo que las obras de construcción de la línea de
-            # arriba.
-            _advance_operations(player, now)
-            # Después de las conquistas, para que las celdas recién tomadas entren en la cuenta.
             _mature_soil(player, now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
@@ -319,129 +281,6 @@ def _mature_soil(player, now):
     for (x, y), steps in changed.items():
         player.terreno().filter(x=x, y=y).update(madurado=steps)
     world.save(update_fields=['suelo_desde'])
-
-
-def _advance_operations(player, now):
-    """Contar el trabajo de todas las obras abiertas, y cerrar las que hayan terminado.
-
-    Cuelga del tick y no de un extremo propio, y eso es la mitad del diseño: una obra avanza
-    **con el reloj**, no cuando el jugador mira. Así que cualquier petición la pone al día — igual
-    que la producción de la colonia — y cerrar la pestaña a mitad de obra no pierde nada ni regala
-    nada. `Operation.advance` es idempotente respecto a cada cuánto se llame, que es lo que hace
-    esto seguro de colgar aquí.
-
-    Devuelve las celdas tomadas, para que quien quiera pueda contarlas en su respuesta.
-    """
-    taken = []
-    for operation in player.obras_de_conquista().filter(
-            outcome=Operation.ACTIVE).select_related('parcel'):
-        finished = operation.advance(now)
-        if not finished:
-            operation.save(update_fields=['progress', 'lost', 'setbacks', 'advanced_at'])
-            # Y las máquinas que ya han hecho su fase se van a casa solas. Va aquí y no dentro de
-            # `advance` porque `advance` solo cuenta: esto mueve la brigada, y quien mueve cosas es
-            # el tick. Ver `Operation.release_done`.
-            _recycle(player, operation, operation.release_done(), now)
-            continue
-        # Las máquinas vuelven a casa antes de cobrar: si la celda que se toma es la de un chasis
-        # enterrado, `_take_cell` crea un `Soldier` nuevo ahí, y dejar plazas ocupadas por una obra
-        # cerrada haría que el parque contara como fuera de casa a máquinas que ya han vuelto.
-        #
-        # Y si era de un barrido, **se quedan en el área**: ver `_recycle`.
-        leaving = [unit.soldier for unit in operation.units.select_related(
-            'soldier__parcel__blueprint__soldier_type')]
-        operation.units.all().delete()
-        _recycle(player, operation, leaving, now)
-        # **¿Toca la ciudad?** Si no, la obra se queda hecha y esperando.
-        #
-        # Es la regla que hace posible un barrido: el área se trabaja entera y a la vez, así que una
-        # celda del interior puede acabar antes que la que la une a la muralla — y una celda suelta
-        # no se puede anexionar, porque la colonia es un recinto. Se queda con el trabajo hecho y sin
-        # nadie dentro (las máquinas ya se han ido arriba), y `_settle_waiting` la cierra en cuanto
-        # una vecina le abre camino.
-        if not player.touches_colony(operation.parcel.x, operation.parcel.y):
-            operation.waiting = True
-            operation.save(update_fields=['progress', 'lost', 'setbacks', 'advanced_at', 'waiting'])
-            continue
-        operation.outcome = Operation.WON
-        operation.finished_at = now
-        # Y deja de esperar, si esperaba: la vuelta anterior pudo dejarla hecha sin por dónde entrar,
-        # y ahora entra. Sin esto la obra se cerraba con la bandera puesta y `_settle_waiting` la
-        # volvía a mirar para siempre.
-        operation.waiting = False
-        operation.save()
-        _take_cell(operation.parcel, player, now)
-        operation.parcel.save()
-        taken.append(operation.parcel)
-
-    # Y las que estaban esperando: una celda del interior de un barrido puede acabar antes que la que
-    # la conecta con la ciudad. En cascada, porque anexionar una conecta a la siguiente.
-    taken.extend(_settle_waiting(player, now))
-    return taken
-
-
-def _recycle(player, operation, freed, now):
-    """Las máquinas que se liberan de una celda **se quedan en su barrido**, si hacen falta.
-
-    > «Las unidades que se vayan liberando de celdas ya construidas se asignarán automáticamente a
-    > otras que las necesiten de la misma área, si es que las necesitan (y si no, pues ya quedan
-    > liberadas del todo).»
-
-    Dos formas de liberarse: la celda termina, o la fase de esa máquina termina y aquí ya no hace
-    nada (`Operation.release_done`). En las dos, si otra celda del mismo área pide su oficio y le
-    queda trabajo, se va allí sin pasar por casa.
-
-    Y si nadie la necesita, no se hace nada: queda libre de verdad y el jugador la manda donde quiera.
-    Que es la otra mitad de la frase, y la que evita que un barrido secuestre la brigada hasta el
-    final. Adónde va cada una lo decide `motor.toma.reciclar`.
-
-    Fuera de un barrido no hace nada: una obra suelta no tiene con quién compartir.
-    """
-    if not freed or operation.batch is None:
-        return 0
-    others = list(player.operations.filter(outcome=Operation.ACTIVE, batch=operation.batch)
-                  .exclude(pk=operation.pk).select_related('parcel'))
-    if not others:
-        return 0
-    roles = [soldier.soldier_type.role if soldier.soldier_type else None for soldier in freed]
-    fronts = [
-        toma.Frente(
-            other.parcel.x, other.parcel.y, other.parcel.ring, other.waiting,
-            () if other.waiting else tuple(other.roles_left()))
-        for other in others
-    ]
-    moves = toma.reciclar(roles, fronts)
-    for machine, front in moves:
-        OperationUnit.objects.create(
-            operation=others[front], soldier=freed[machine], joined_at=now)
-    return len(moves)
-
-
-def _settle_waiting(player, now):
-    """Anexionar las obras **acabadas y en espera** que ya toquen la colonia, en cascada.
-
-    Una celda del interior de un barrido puede terminar su trabajo antes que la vecina que la une a
-    la muralla, y la colonia es un solo recinto: no se puede anexionar un trozo suelto. Así que la
-    obra se queda hecha, esperando, y esto la cierra en cuanto tiene por dónde entrar.
-
-    Cuáles entran y en qué orden lo decide `motor.toma.anexionables`; aquí se cierran.
-    """
-    waiting = list(player.obras_de_conquista().filter(
-        outcome=Operation.ACTIVE, waiting=True).select_related('parcel'))
-    if not waiting:
-        return []
-    cells = [(one.parcel.x, one.parcel.y) for one in waiting]
-    taken = []
-    for index in toma.anexionables(cells, player.cells_held()):
-        operation = waiting[index]
-        operation.outcome = Operation.WON
-        operation.finished_at = now
-        operation.waiting = False
-        operation.save()
-        _take_cell(operation.parcel, player, now)
-        operation.parcel.save()
-        taken.append(operation.parcel)
-    return taken
 
 
 @api_view(['POST'])
@@ -618,11 +457,6 @@ def get_overview(request):
         cells.append([parcel.x, parcel.y, code])
     return Response({
         'cells': cells,
-        # Las obras de conquista, que están **fuera** de la colonia: son las celdas que se están
-        # tomando ahora mismo, y en un mapa de «cómo voy» son la mitad de la respuesta.
-        'fronts': [[operation.parcel.x, operation.parcel.y]
-                   for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
-                   .select_related('parcel')],
         'radius': terrain.world_radius(player.cuerpo_actual),
         'owned': len(cells),
         'total': terrain.world_cells(player.cuerpo_actual),
@@ -641,74 +475,6 @@ def get_planet(request):
     player = _player_for_update(request.user)
     _, parcels, soldiers = _tick(player)
     return Response(visor.leer(player, parcels, soldiers))
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def get_brigade(request):
-    """**El cuello de botella de la brigada**: qué oficio se come tu obra y qué lo arregla.
-
-    > «Para que el usuario tenga idea de cómo está de balanceado y tal su partida… ¿se te ocurre
-    > alguna manera de que pueda ver qué es lo más sensato invertir?»
-
-    ### Por qué ésta y no una tabla de amortización
-
-    La versión obvia —ordenar las compras por lo que tardan en pagarse— se midió antes de escribir
-    nada, y sale **aburrida**: en la colonia que preguntó, levantar otro banco se amortiza en 0,97 h y
-    todas las subidas de banco en 1,67 h. Siempre gana «otro banco». Eso ya se sabe, está escrito en
-    la sección 13 de `docs/edificios-y-obra.md`, y no es una decisión.
-
-    La decisión de verdad aparece al **partir la obra de tu frontera por oficios**, porque cada fase
-    la trabaja su oficio y nadie más (ver `operations.machine_yield`, que devuelve cero fuera de su
-    fase). En esa misma colonia: la Remachadora iba por serie 6 con el Trípode en 14, y se comía el
-    19 % de cada obra profunda. Nada en la pantalla lo decía.
-
-    ### Qué se manda
-
-    Una fila por oficio de la celda de referencia, con lo que aporta y **lo que costaría mejorarlo**:
-
-    * `share` y `hours` — cuánto de la obra es suyo. Es el orden en el que hay que mirar.
-    * `garage` — lo que cuesta la siguiente cochera de ese taller y los segundos que ahorra.
-    * `level_up` — lo mismo para el siguiente nivel del taller.
-    * `per_coin` — segundos ahorrados por cada mil monedas, que es lo único que permite comparar dos
-      compras de precio distinto. De aquí sale el titular del panel.
-
-    Y la referencia es **el anillo siguiente al que has alcanzado**, con la celda de defensa mediana
-    de ese anillo: la obra que vas a hacer, no una hipotética. Con la celda más blanda el panel
-    aconsejaría sobre un caso que no vuelve a repetirse.
-    """
-    player = _active_player(request.user)
-    if player is None:
-        return Response({'error': NO_GAME}, status=400)
-    now, active, soldiers = _tick(player)
-
-    ring = _reference_ring(player, active)
-    cell = _median_cell(ring)
-    return Response(brigade.report(player, soldiers, cell, ring))
-
-
-def _reference_ring(player, parcels):
-    """El anillo de la obra que viene: el siguiente al más lejano que ya es tuyo.
-
-    Con tope en el borde del sector, y suelo en 1 para una colonia recién aterrizada.
-    """
-    reached = max(
-        (terrain.cell_ring(parcel.x, parcel.y) for parcel in parcels if parcel.owner_id),
-        default=0,
-    )
-    return max(1, min(int(terrain.world_radius(player.cuerpo_actual)), reached + 1))
-
-
-def _median_cell(ring):
-    """La celda de defensa **mediana** de un anillo, que es la que representa al anillo.
-
-    No la más blanda: aconsejar sobre la celda con más suerte del anillo es aconsejar sobre algo que
-    pasa una vez. Ver `terrain.cell_variation`, que es lo que hace que dos celdas del mismo anillo no
-    cuesten lo mismo. La cuenta vive en `brigade` porque el informe la usa cincuenta veces para medir
-    el alcance, y dos medianas distintas darían dos consejos distintos.
-    """
-    return brigade.median_cell(ring)
 
 
 @api_view(['GET'])
@@ -854,7 +620,6 @@ def delete_game(request):
     if not Player.sin_archivar(request.user.pk).exclude(pk=player.pk).exists():
         return Response({'error': ONLY_GAME}, status=400)
 
-    Operation.objects.filter(player=player).delete()
     player.delete()
     return Response(_games_payload(request.user))
 
@@ -905,10 +670,8 @@ def get_map(request):
 @permission_classes([IsAuthenticated])
 def get_config(request):
     origin_x, origin_y = settings.GAME_ORIGIN
-    # Las guarniciones, el tamaño del sector y el reparto de yacimientos son los del cuerpo que se
-    # mira.
+    # El tamaño del sector y el reparto de yacimientos son los del cuerpo que se mira.
     cuerpo = _active_player(request.user).cuerpo_actual
-    garrisons = bichos.CUERPOS[cuerpo]
     return Response({
         # The map is mostly cells nobody has touched, which have no row in the database,
         # so the client works out their defence from these numbers. It only shades tiles
@@ -917,7 +680,6 @@ def get_config(request):
             'base': str(settings.GAME_DEFENCE_BASE),
             'growth': str(settings.GAME_DEFENCE_GROWTH),
             'spread': str(settings.GAME_DEFENCE_SPREAD),
-            'recovery_seconds': str(settings.GAME_DEFENCE_RECOVERY),
         },
         # Los nidos de jefe. El cliente los calcula igual que la defensa - de las coordenadas -
         # así que necesita el tamaño del bloque y el anillo mínimo para pintarlos en el mismo
@@ -931,56 +693,6 @@ def get_config(request):
         'world': {
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),
-        },
-        # **Los números de la obra**: el panel los usa para decir cuánto va a tardar antes de
-        # abrirla.
-        'conquest': {
-            # Cuántas crías lleva una nodriza, para que la ayuda lo diga con la cifra que se aplica.
-            'brood_count': bichos.BROOD_COUNT,
-            # **Las guarniciones y lo que pide cada una**, en el mismo orden que la tupla del
-            # servidor — y el orden importa: el cliente elige la de una celda con el mismo hash y el
-            # mismo índice, así que una lista reordenada marcaría el mapa con las llaves de otras
-            # celdas.
-            #
-            # Viaja porque el mapa tiene que poder **marcar las celdas cerradas** sin preguntar una
-            # por una: una zona que pide una máquina que no tienes se ve de un vistazo o no existe.
-            # Es la misma clase de dato que las bandas de los hallazgos, y por eso va aquí y no
-            # duplicado en el cliente.
-            # **La escalera de fases**: desde qué anillo aparece cada una y qué oficio pide. Con
-            # esto el mapa puede marcar las celdas cerradas sin preguntar una por una — una zona que
-            # pide una máquina que no tienes se ve de un vistazo o no existe.
-            # Con su **peso**, que es lo que el cliente necesita para repartir el trabajo de una
-            # celda entre sus fases sin preguntar: de ahí sale el mapa de calor, que estima lo que
-            # tardaría la brigada de ahora en cada celda visible. Ver `game/heat.js`.
-            'phases': [
-                {'key': phase['key'], 'name': phase['name'], 'role': phase['role'],
-                 'ring': phase['ring'], 'weight': str(phase['weight'])}
-                for phase in works_engine.PHASES
-            ],
-            # Y las guarniciones, con **la fase que fuerza cada rasgo**: son la variedad dentro de un
-            # anillo, y el cliente las sortea con el mismo hash que el servidor. El orden importa: el
-            # sorteo es por índice.
-            # Qué guarnición se cambia por cuál cuando los bichos responden al planeta: el cliente
-            # repite el cambio después del sorteo. Ver `bichos.pick_roster`.
-            'response': garrisons.respuesta,
-            'rosters': [
-                {'key': roster['key'], 'name': roster['name'],
-                 'min_ring': roster['min_ring'],
-                 'forces': works_engine.roster_forces(roster)}
-                for roster in garrisons.guarniciones
-            ],
-            'work': str(settings.GAME_OPERATION_WORK),
-            # Pasadas `cells` celdas la duración crece con el anillo. Ver `operations.trabajo_de_horas`.
-            'long': {
-                'cells': settings.GAME_OPERATION_SHORT_CELLS,
-                'min_seconds': settings.GAME_OPERATION_MIN_SECONDS,
-                'max_seconds': settings.GAME_OPERATION_MAX_SECONDS,
-                'ring_growth': str(settings.GAME_OPERATION_RING_GROWTH),
-            },
-            'fronts': settings.GAME_OPERATION_FRONTS,
-            'yield_step': str(settings.GAME_OPERATION_YIELD_STEP),
-            'verb_factor': str(settings.GAME_OPERATION_VERB_FACTOR),
-            'setback': str(settings.GAME_OPERATION_SETBACK),
         },
         # Si este servidor concede las herramientas de depuración. El mapa enseña el interruptor
         # de obra instantánea **solo si esto es cierto**: un interruptor que no hace nada es peor
@@ -1264,7 +976,7 @@ def _softest_frontier_cell(player):
 def _take_cell(parcel, player, now):
     """La celda pasa a ser tuya, con todo lo que eso paga. Devuelve las monedas.
 
-    **Compartido por las obras y el atajo de depuración**: ganar una celda paga botín, experiencia
+    **Compartido por la partida ganada y el atajo de depuración**: ganar una celda paga botín, experiencia
     y lo que estuviera enterrado en ella —un cofre o un hallazgo del convoy—, y esas reglas no
     pueden tener dos versiones.
     """
@@ -1320,12 +1032,7 @@ def get_briefing(request):
     if parcel.owner_id is not None:
         return Response({'error': ALREADY_TAKEN}, status=400)
 
-    return Response(serialize_briefing(parcel, player, now))
-
-
-def _operation_at(player, x, y):
-    return player.obras_de_conquista().filter(
-        outcome=Operation.ACTIVE, parcel__x=x, parcel__y=y).select_related('parcel').first()
+    return Response(serialize_briefing(parcel, player))
 
 
 @api_view(['POST'])
@@ -1407,38 +1114,6 @@ def scout_on_foot(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
-def help_on_foot(request):
-    """Ayudar en una obra con el autómata conectado desde el 3D. Ver `motor.obra.ayudar`."""
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-    try:
-        automata = int(request.data.get('automata'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Falta el autómata'}, status=400)
-
-    player = _player_for_update(request.user)
-    _tick(player)
-    operation = _operation_at(player, x, y)
-    if operation is None:
-        return Response({'error': NO_OPERATION}, status=400)
-    if not operation.units.filter(soldier_id=automata).exists():
-        return Response({'error': HELP_NOT_ON_SITE}, status=400)
-    if player.obras_de_conquista().filter(parcel=operation.parcel, ayudada=True).exists():
-        return Response({'error': ALREADY_HELPED}, status=400)
-
-    share = obra.ayudar(operation, operation.machines(), ajustes=settings)
-    if not share:
-        # Sin gastar la ayuda: con la llave que falta, todavía servirá.
-        return Response({'error': HELP_BLOCKED}, status=400)
-    operation.ayudada = True
-    operation.save(update_fields=['progress', 'setbacks', 'ayudada'])
-    return Response({'quitado': round(share * 100)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
 def scouts_seen(request):
     """Dar por vistas las vueltas de explorador que se le han contado al jugador."""
     ids = request.data.get('ids')
@@ -1480,19 +1155,6 @@ def send_expedition(request):
     return Response({'player': serialize_player(player)})
 
 
-def _operation_payload(player, operation, parcels=None):
-    """La respuesta de cualquier acción sobre una obra.
-
-    Siempre el jugador entero, porque las obras viajan dentro de él: así una sola sincronización
-    en el cliente pone al día los frentes, el parque y las plazas libres de cada taller, que son
-    tres cosas que cambian juntas cada vez que una máquina se mueve.
-    """
-    return {
-        'player': serialize_player(player, parcels),
-        'operation': serialize_operation(operation) if operation else None,
-    }
-
-
 # ── la conquista jugada ───────────────────────────────────────────────────
 
 
@@ -1524,8 +1186,6 @@ def start_game(request):
     parcel = _cell(player, x, y)
     if parcel.owner_id is not None:
         return Response({'error': ALREADY_TAKEN}, status=400)
-    if _operation_at(player, x, y) is not None:
-        return Response({'error': OPERATION_HERE}, status=400)
     running = _game_at(player, x, y)
     if running is not None:
         return Response({'error': GAME_HERE, 'partida': running.pk}, status=400)
@@ -1564,7 +1224,7 @@ def finish_game(request):
     """Terminar una conquista jugada. Pide `partida`, `ganada`, `alturas`, `duracion` y `caidos`
     (los `id` de autómata que dio `start_game`).
 
-    Ganada, la celda es tuya, igual que al acabar una obra. Perdida, se queda con sus tramos y los
+    Ganada, la celda es tuya. Perdida, se queda con sus tramos y los
     caídos se averían un rato, más largo cuanto más lejos está la celda (`averia_segundos` en la
     respuesta). Rendirse es perder.
     """
@@ -1600,8 +1260,6 @@ def finish_game(request):
         if won:
             loot = _take_cell(parcel, player, now)
             parcel.save()
-            # La celda nueva puede dar paso a obras de un barrido que esperaban.
-            _settle_waiting(player, now)
         else:
             parcel.muralla = result.alturas
             parcel.save(update_fields=['muralla'])
@@ -1618,611 +1276,6 @@ def finish_game(request):
         'averia_segundos': repair,
         'parcel': serialize_parcel(parcel, player, now, active),
         'player': serialize_player(player, active),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def start_operation(request):
-    """Abrir una obra de conquista en una celda de la frontera.
-
-    Lo que se congela al abrir es **la defensa**, ablandada por lo que la artillería llevara
-    haciendo: de ahí sale el trabajo total, y de ahí en adelante la obra no vuelve a mirar la celda.
-    El plan no se mueve bajo el jugador, y eso tiene un efecto que se nota: la
-    celda no se regenera mientras la obra está abierta.
-
-    ### Abrir una obra es **mandar la cuadrilla**
-
-    Y no plantar una bandera. Al abrir se manda **una máquina de cada oficio que la celda pide**, y
-    si no se puede poner una de cada, la obra no se abre.
-
-    Antes se abría vacía y el jugador la iba llenando a mano, y eso producía el peor estado del
-    modelo: obras abiertas que no avanzaban. Ocupaban frente, salían en el mapa con su corro de
-    andamios, y no eran nada — una lista de deberes. Lo que se decide al abrir una obra es *dónde*,
-    no *con qué*: con qué se decide después, moviendo máquinas entre frentes, que es donde está la
-    jugada.
-
-    Lo que se puede repartir a mano sigue igual: mandar la segunda plaza de un chasis, traerse una
-    de vuelta, llenar con «máx». Esto solo garantiza que ninguna obra nace muerta.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-
-    operation, trouble = _open_operation(player, x, y, now, active, soldiers)
-    if trouble:
-        return Response({'error': trouble}, status=400)
-    return Response(_operation_payload(player, operation, active), status=201)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def start_operations(request):
-    """Abrir obras en **varias celdas a la vez**, tantas como dé la brigada.
-
-    > «Si selecciono más de una celda con ctrl, el programa debe calcular, con las unidades
-    > disponibles, hasta cuántas celdas puedo iniciar la obra. La idea es que voy a dejar el juego un
-    > rato y dejo conquistando el máximo de celdas posible.»
-
-    Y eso es lo que hace: recorre las celdas **en el orden en el que llegan** —el orden en el que el
-    jugador las marcó, que es su prioridad— y abre las que caben. Las que no, se devuelven con su
-    motivo en vez de romper la petición: parar en la primera que falla convertiría un «abre todo lo
-    que puedas» en un «abre hasta que algo salga mal», que no es lo que se pidió y encima esconde la
-    razón.
-
-    Es una sola transacción, así que dos peticiones simultáneas no pueden repartirse la misma plaza
-    dos veces. Y cada celda pasa por `_open_operation`, que es exactamente el mismo camino que abrir
-    una a mano: mismas comprobaciones, misma cuadrilla, mismo contrato. Un atajo con reglas propias
-    sería un segundo juego.
-    """
-    asked = request.data.get('cells')
-    if not isinstance(asked, list) or not asked:
-        return Response({'error': 'Falta la lista de celdas'}, status=400)
-    if len(asked) > MANY_CAP:
-        return Response({'error': TOO_MANY_CELLS.format(n=MANY_CAP)}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-
-    opened, refused = [], []
-    for cell in asked:
-        try:
-            x, y = int(cell.get('x')), int(cell.get('y'))
-        except (AttributeError, TypeError, ValueError):
-            continue
-        if not terrain.in_world(x, y, player.cuerpo_actual) or is_origin(x, y):
-            refused.append({'x': x, 'y': y, 'error': OUT_OF_WORLD})
-            continue
-        # **Las máquinas se releen en cada vuelta.** Abrir una obra ocupa plazas, así que la lista de
-        # la vuelta anterior ya no dice la verdad: sin esto, la segunda celda contaría como libres
-        # las máquinas que acaba de mandar la primera y el servidor abriría obras sin cuadrilla.
-        soldiers = player.soldiers(active)
-        operation, trouble = _open_operation(player, x, y, now, active, soldiers)
-        if trouble:
-            refused.append({'x': x, 'y': y, 'error': trouble})
-            continue
-        opened.append(serialize_operation(operation))
-
-    return Response({
-        'player': serialize_player(player),
-        'opened': opened,
-        'refused': refused,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def sweep_operations(request):
-    """**El barrido**: una obra masiva que el juego dibuja solo desde la celda que se pulse.
-
-    > «Que si clico con Alt me haga una introspección que comience por la celda que cliques y se
-    > extienda por celdas adyacentes (yendo a la siguiente que pide menos recursos) hasta acabarse.»
-
-    Cinco reglas, y las cinco están aquí o en `operations.sweep_cells`:
-
-    1. **Crece de una en una, cogiendo la más barata**, hasta que las máquinas no lleguen para la
-       siguiente. Eso es `sweep_cells`; el coste de una celda es su trabajo, que sale de su defensa.
-    2. **Sin diagonales.** Un área con vecinas tocándose por la esquina tiene un perímetro que no se
-       puede cercar, y el cerco es lo que hace que doce celdas se lean como una obra.
-    3. **Una celda vale si llega a la muralla por dentro del área.** La primera toca la ciudad y las
-       demás tocan al área, así que el conjunto es un solo trozo pegado a la colonia — que es la misma
-       regla de siempre («la colonia es un recinto») aplicada al área en vez de a cada celda.
-    4. **Las máquinas que sobran se reparten**, con preferencia por las celdas más cercanas a la
-       muralla. Abrir manda una de cada oficio a cada celda; lo que queda después se reparte, y se
-       reparte hacia dentro porque las de dentro son las que desbloquean a las de fuera.
-    5. **Y una celda acabada que no toque la ciudad espera.** Eso no es de aquí: lo hace el tick, ver
-       `_advance_operations`.
-
-    Cuenta como **un frente** (ver `_open_fronts`), o sea que un barrido no gasta el tope de obras: lo
-    gasta la brigada, que es la moneda de verdad.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-    if not soldiers:
-        return Response({'error': NO_SOLDIERS}, status=400)
-    if _open_fronts(player) >= settings.GAME_OPERATION_FRONTS:
-        return Response({'error': TOO_MANY_FRONTS.format(n=_open_fronts(player))}, status=400)
-
-    hidden = player.niebla()
-    if hidden(x, y):
-        return Response({'error': IN_FOG}, status=400)
-
-    seed = player.map_seed
-    owned = {(parcel.x, parcel.y) for parcel in player.terreno()}
-    busy = {(operation.parcel.x, operation.parcel.y)
-            for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
-            .select_related('parcel')}
-    # Las plazas libres por oficio: es lo que decide hasta dónde llega el barrido.
-    free = {}
-    for soldier in soldiers:
-        role = soldier.soldier_type.role if soldier.soldier_type else None
-        if role is None:
-            continue
-        free[role] = free.get(role, 0) + max(0, soldier.slots - soldier.busy_count)
-
-    def cost_of(cell):
-        return float(terrain.cell_defence(cell[0], cell[1]))
-
-    con_plantas = bichos.han_respondido(Planeta.de(player))
-
-    def roles_of(cell):
-        return works_engine.roles_needed(
-            cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], seed), con_plantas,
-            player.cuerpo_actual)
-
-    def open_ground(cell):
-        """Lo que el barrido puede coger, además de no ser tuyo.
-
-        El Núcleo no se conquista, una celda con obra abierta ya está trabajándose, y fuera del
-        sector no hay mapa.
-        """
-        return (cell not in busy
-                and not is_origin(*cell)
-                and terrain.in_world(*cell, player.cuerpo_actual)
-                and not hidden(*cell))
-
-    # **Lo vetado va como función y no restándolo después.** Filtrar al final dejaba el
-    # área con agujeros y con trozos sueltos al otro lado; así el crecimiento las rodea.
-    area = works_engine.sweep_cells(
-        (x, y), dict(free), owned, cost_of, roles_of, takeable=open_ground,
-    )
-    if not area:
-        return Response({'error': NO_SWEEP}, status=400)
-
-    # **El ensayo.** Con `dry` no se crea nada: se devuelve el área y lo que costaría, que es lo que
-    # el diálogo enseña antes de decidir. Es la misma función y el mismo área — un ensayo que
-    # calculara distinto sería un ensayo de otro barrido.
-    if request.data.get('dry'):
-        plan = _sweep_plan(player, area, soldiers, active, now)
-        return Response({
-            'dry': True,
-            'cells': [[cell[0], cell[1]] for cell in area],
-            'plan': plan,
-        })
-
-    batch = uuid.uuid4()
-    reach = set()
-    opened = []
-    for cell in area:
-        soldiers = player.soldiers(active)
-        operation, trouble = _open_operation(
-            player, cell[0], cell[1], now, active, soldiers, batch=batch, reach=reach)
-        if trouble:
-            # Una celda que se cae no rompe el barrido: el área ya estaba calculada y lo que puede
-            # fallar aquí es una carrera con otra petición. Se sigue con las demás.
-            continue
-        reach.add(cell)
-        opened.append(operation)
-
-    if not opened:
-        return Response({'error': NO_SWEEP}, status=400)
-
-    spread = _spread_spares(player, opened, active, now)
-    around = player.active_parcels()
-    return Response({
-        'player': serialize_player(player, around),
-        'batch': str(batch),
-        'cells': [[operation.parcel.x, operation.parcel.y] for operation in opened],
-        'spread': spread,
-    })
-
-
-def _sweep_plan(player, area, soldiers, active, now):
-    """**Lo que un barrido va a hacer, antes de hacerlo**: celdas, trabajo, brigada y reloj.
-
-    Es lo que llena el diálogo de «vas a barrer esto» (ver `sweep_operations` con `dry`), y por eso
-    tiene que predecir **exactamente** lo que hará la creación. La brigada la pone
-    `motor.reparto.plan_de_barrido`, con las mismas funciones que usa la creación.
-
-    El reloj de cada celda sale de `Operation.eta` sobre una obra **sin guardar**: se monta el objeto
-    con su defensa, su prisa y sus contratiempos, se le pasa la brigada que le tocaría y se le
-    pregunta. Así la estimación usa la misma aritmética que usará la obra de verdad en vez de una
-    fórmula parecida escrita al lado.
-
-    El reloj del área es **el de la celda que más tarde**, no la suma ni la media: el barrido acaba
-    cuando acaba la última.
-    """
-    sites = _sites(player, area)
-    crews = reparto.plan_de_barrido(sites, soldiers)
-
-    cells = []
-    worst = 0
-    total_work = Decimal('0')
-    haste = works_engine.haste(active, player.terreno().count())
-    world = Planeta.de(player)
-    factor = planeta.factor_obras(world)
-    con_plantas = bichos.han_respondido(world)
-    for cell, site, crew in zip(area, sites, crews):
-        parcel = player.celdas().filter(x=cell[0], y=cell[1]).first()
-        defence = (parcel.current_defence(now) if parcel
-                   else terrain.cell_defence(cell[0], cell[1]))
-        draft = Operation(
-            player=player, parcel=parcel or Parcel(planeta=world, x=cell[0], y=cell[1]),
-            defence=defence,
-            trabajo=obra.trabajo_al_abrir(
-                cell[0], cell[1], defence, player.terreno().count(), prisa=haste, factor=factor,
-                ajustes=settings),
-            setbacks=works_engine.setbacks(
-                cell[0], cell[1], terrain.is_guarded(cell[0], cell[1], player.map_seed),
-                con_plantas=con_plantas, cuerpo=world.cuerpo),
-            con_plantas=con_plantas,
-            haste=haste, progress=Decimal('0'), advanced_at=now, started_at=now,
-        )
-        roles = [(machine.soldier_type.role, machine.level) for machine in crew]
-        eta = draft.eta(roles)
-        total_work += draft.total()
-        if eta is None:
-            worst = None
-        elif worst is not None:
-            worst = max(worst, eta)
-        cells.append({
-            'x': cell[0],
-            'y': cell[1],
-            'work': str(draft.total()),
-            'needs': site.oficios,
-            'crew': len(crew),
-            'eta': eta,
-        })
-    return {
-        'cells': cells,
-        'work': str(total_work),
-        'eta': worst,
-        'machines': sum(len(crew) for crew in crews),
-    }
-
-
-def _sites(player, cells):
-    """Las celdas como las quiere `motor.reparto`: con los oficios que pide cada una.
-
-    La que ya tiene obra abierta pide los de la guarnición con la que se abrió.
-    """
-    abiertas = {
-        (operation.parcel.x, operation.parcel.y): operation.con_plantas
-        for operation in player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
-        .select_related('parcel')}
-    con_plantas = bichos.han_respondido(Planeta.de(player))
-    return [
-        reparto.Tajo(x, y, works_engine.roles_needed(
-            x, y, terrain.is_guarded(x, y, player.map_seed),
-            abiertas.get((x, y), con_plantas), player.cuerpo_actual))
-        for x, y in cells
-    ]
-
-
-def _spread_spares(player, operations_opened, active, now):
-    """Repartir las plazas que sobran entre las celdas del barrido.
-
-    Abrir una obra manda una máquina de cada oficio que la celda pide, así que al acabar de abrir el
-    barrido queda un resto: los oficios que no eran el cuello de botella. Cómo se reparte lo decide
-    `motor.reparto.repartir_sobrantes`; aquí se crean las plazas.
-
-    Devuelve cuántas se repartieron, que es lo que la respuesta enseña.
-    """
-    sites = _sites(player, [(op.parcel.x, op.parcel.y) for op in operations_opened])
-    given = reparto.repartir_sobrantes(sites, player.soldiers(active))
-    for index, soldier in given:
-        OperationUnit.objects.create(
-            operation=operations_opened[index], soldier=soldier, joined_at=now)
-    return len(given)
-
-
-def _open_fronts(player):
-    """Cuántos frentes tiene abiertos. Ver `motor.reparto.frentes`.
-
-    Un barrido cuenta como uno, que es lo que hace que una obra masiva de doce celdas quepa en el
-    tope: el tope existe para que la pantalla no sea una lista de barras, y un barrido no es una
-    lista — es un área con un cerco alrededor.
-    """
-    return reparto.frentes(
-        player.obras_de_conquista().filter(outcome=Operation.ACTIVE)
-        .values_list('batch', flat=True))
-
-
-def _open_operation(player, x, y, now, active, soldiers, batch=None, reach=None):
-    """Abrir una obra en (x, y). Devuelve `(obra, None)` o `(None, motivo)`.
-
-    El cuerpo de `start_operation`, sacado aparte para que **abrir una y abrir muchas sean el mismo
-    código**. Devuelve el motivo como texto en vez de una respuesta HTTP porque quien abre muchas no
-    puede contestar 400 a la primera que falle: necesita el motivo para ponerlo en la lista y seguir.
-    """
-    if _game_at(player, x, y) is not None:
-        return None, GAME_HERE
-    open_fronts = _open_fronts(player)
-    parcel = None
-
-    def look_at_cell():
-        nonlocal parcel
-        _cell(player, x, y)
-        # Bloqueada mientras se lee: el trabajo hecho vive en la celda, así que
-        # dos obras que arrancaran a la vez en la misma celda partirían las dos de ella intacta.
-        parcel = Parcel.objects.select_for_update().get(planeta=Planeta.de(player), x=x, y=y)
-        return apertura.Celda(
-            tomada=parcel.owner_id is not None,
-            con_obra=_operation_at(player, x, y) is not None,
-            defensa=parcel.current_defence(now),
-        )
-
-    # Si se puede, con qué cuadrilla y qué se congela lo decide `motor.apertura.abrir`.
-    result = apertura.abrir(
-        x, y,
-        maquinas=soldiers,
-        frentes=open_fronts,
-        colonia=player.cells_held(),
-        parcelas=active,
-        semilla=player.map_seed,
-        mirar_celda=look_at_cell,
-        now=now,
-        ajustes=settings,
-        barrido=batch is not None,
-        area=reach,
-        estado=Planeta.de(player),
-        en_niebla=player.niebla()(x, y),
-    )
-    if isinstance(result, apertura.Rechazo):
-        if result.motivo == apertura.SIN_CUADRILLA:
-            trades = ', '.join(works_engine.trade_name(role) for role in result.faltan)
-            return None, NO_TRADE_CREW.format(trades=trades, each=trades)
-        return None, {
-            apertura.SIN_MAQUINAS: NO_SOLDIERS,
-            apertura.DEMASIADOS_FRENTES: TOO_MANY_FRONTS.format(n=open_fronts),
-            apertura.EN_LA_NIEBLA: IN_FOG,
-            apertura.NO_ADYACENTE: NOT_ADJACENT,
-            apertura.CELDA_TOMADA: ALREADY_TAKEN,
-            apertura.OBRA_ABIERTA: OPERATION_HERE,
-        }[result.motivo]
-
-    operation = Operation.objects.create(
-        player=player,
-        parcel=parcel,
-        batch=batch,
-        defence=result.obra.defence,
-        setbacks=result.obra.setbacks,
-        haste=result.obra.haste,
-        trabajo=result.obra.trabajo,
-        advanced_at=result.obra.advanced_at,
-        con_plantas=result.obra.con_plantas,
-        started_at=now,
-    )
-    OperationUnit.objects.bulk_create([
-        OperationUnit(operation=operation, soldier=machine, joined_at=now)
-        for machine in result.cuadrilla
-    ])
-    operation.refresh_from_db()
-    return operation, None
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def assign_machine(request):
-    """Poner una máquina en una obra, o traerla de vuelta.
-
-    **El trabajo hecho hasta ahora ya está contado** cuando esto se ejecuta, porque el tick de la
-    petición avanza las obras antes de tocar nada. Así que mover una máquina no regala ni quita
-    trabajo pasado: cambia el ritmo a partir de este segundo, que es exactamente lo que el jugador
-    espera de una brigada.
-
-    Traerla de vuelta es gratis y no tiene ventana: una máquina no es un compromiso, es una
-    asignación. Lo que cuesta es el tiempo que ha estado en el sitio equivocado.
-
-    Con `all` se mandan **todas las plazas libres de ese chasis** de una vez. Es lo mismo que pulsar
-    el + varias veces, y existe porque eso es lo que se hace siempre: la jugada normal es «este
-    taller, entero, aquí». En una sola petición además no hay estado intermedio — con tres clics
-    seguidos el panel se redibuja tres veces y los botones se mueven bajo el cursor.
-
-    Y con `min` se hace lo contrario: **se deja una sola y vuelven las demás**. Es la jugada de
-    recoger sin parar la obra — con una máquina la fase sigue avanzando, así que la celda **se va a
-    completar igual**, solo más despacio, y las plazas que se liberan abren otro frente. Con el `−`
-    a pulsaciones se llega al mismo sitio contando de uno en uno y con el riesgo de pasarse: quitar
-    la última para la obra en seco.
-
-    Con `from` (`{x, y}`), la máquina **se trae de esa otra obra**: sale de una y entra en la otra en
-    la misma petición, así que nunca se queda a medio camino.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-    operation = _operation_at(player, x, y)
-    if operation is None:
-        return Response({'error': NO_OPERATION}, status=400)
-
-    try:
-        wanted = int(request.data.get('soldier'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Falta la máquina'}, status=400)
-    soldier = next((s for s in soldiers if s.pk == wanted), None)
-    if soldier is None:
-        return Response({'error': 'Esa máquina no es tuya'}, status=400)
-
-    origin = request.data.get('from')
-    if origin:
-        try:
-            source = _operation_at(player, int(origin['x']), int(origin['y']))
-        except (KeyError, TypeError, ValueError):
-            return Response({'error': NO_OPERATION}, status=400)
-        if source is None or source.pk == operation.pk:
-            return Response({'error': NO_OPERATION}, status=400)
-        unit = source.units.filter(soldier=soldier).order_by('id').last()
-        if unit is None:
-            return Response({'error': NOT_ON_SITE}, status=400)
-        unit.delete()
-        OperationUnit.objects.create(operation=operation, soldier=soldier, joined_at=now)
-        operation.refresh_from_db()
-        return Response(_operation_payload(player, operation, active))
-
-    units = list(operation.units.filter(soldier=soldier).order_by('id'))
-    change = reparto.mandar(
-        len(units), soldier.slots - soldier.busy_count,
-        todas=bool(request.data.get('all')),
-        quitar=bool(request.data.get('remove')),
-        minimo=bool(request.data.get('min')),
-    )
-    if isinstance(change, reparto.Rechazo):
-        return Response({'error': {
-            reparto.NO_ESTA: NOT_ON_SITE,
-            reparto.YA_SOLO_UNA: ONLY_ONE_LEFT,
-            reparto.SIN_PLAZAS: NO_SLOTS,
-        }[change.motivo]}, status=400)
-    # Se quitan las últimas que llegaron, así que pulsar «mín» dos veces da lo mismo.
-    for unit in units[len(units) - change.quitar:]:
-        unit.delete()
-    OperationUnit.objects.bulk_create([
-        OperationUnit(operation=operation, soldier=soldier, joined_at=now)
-        for _ in range(change.poner)
-    ])
-
-    # Se relee para que el payload cuente las plazas de ahora y no las de antes de tocarlas.
-    operation.refresh_from_db()
-    return Response(_operation_payload(player, operation, active))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def crew_sweep(request):
-    """**Repartir todas las plazas libres por el área**, de dentro hacia fuera.
-
-    > «Cuando cliques a una zona en construcción con Alt apretado, automáticamente le asigne de forma
-    > equitativa todas las unidades disponibles a las celdas.»
-
-    Es «ir con todo» pero para un barrido: el mismo gesto que llena una obra suelta, aplicado al área
-    entera. Reparte a vueltas —una máquina por celda y otra vuelta— empezando por las celdas más
-    cercanas a la muralla, porque son las que desbloquean a las de detrás.
-
-    Sirve igual si se pulsa una obra suelta: entonces el «área» es esa obra y el reparto es llenarla.
-    Así el gesto no tiene dos significados según dónde caiga el clic.
-    """
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-
-    here = _operation_at(player, x, y)
-    if here is None:
-        return Response({'error': NO_WORK}, status=400)
-    group = (list(player.obras_de_conquista().filter(outcome=Operation.ACTIVE, batch=here.batch)
-                  .select_related('parcel'))
-             if here.batch else [here])
-
-    given = _spread_spares(player, group, active, now)
-    if given == 0:
-        return Response({'error': NO_SLOTS}, status=400)
-    return Response({
-        'player': serialize_player(player),
-        'spread': given,
-        'operations': [serialize_operation(operation) for operation in group],
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def crew_operation(request):
-    """**Ir con todo**: llenar esta obra con cada plaza libre que le sirva.
-
-    Abrir una obra manda una máquina de cada oficio que pide —lo justo para que no nazca muerta— y
-    esto es la otra decisión, la de después: *toda* la brigada aquí. Una celda de tres fases con dos
-    Trípodes, una Nevera y una Oruga libres se llena en un clic en vez de en seis.
-
-    ### Qué manda, exactamente
-
-    Todas las plazas libres de **los oficios que la obra todavía necesita** (`roles_left`). Ni las de
-    un oficio cuya fase ya pasó —volverían a casa en el siguiente tick, y mientras rinden cero— ni
-    las de un chasis que esta celda no pide, que es lo mismo. «Todo» quiere decir todo lo que sirve.
-
-    ### Y al abrir
-
-    La ficha de la celda libre ofrece «Abrir con N máquinas», que es abrir y después llamar aquí:
-    la regla de abrir sigue siendo una de cada oficio.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, soldiers = _tick(player)
-    operation = _operation_at(player, x, y)
-    if operation is None:
-        return Response({'error': NO_OPERATION}, status=400)
-
-    units = [
-        OperationUnit(operation=operation, soldier=soldier, joined_at=now)
-        for soldier in reparto.con_todo(operation.roles_left(), soldiers)
-    ]
-    if not units:
-        return Response({'error': NO_SLOTS}, status=400)
-    OperationUnit.objects.bulk_create(units)
-
-    operation.refresh_from_db()
-    return Response(_operation_payload(player, operation, active))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def abandon_operation(request):
-    """Cerrar una obra a medias. **El trabajo hecho se queda en la celda.**
-
-    Y se queda como defensa derribada: desde ahí la celda se regenera al ritmo de `GAME_DEFENCE_RECOVERY`, así que volver pronto
-    es encontrarse la mitad del trabajo hecho y volver tarde es empezar de cero. Eso es lo que hace
-    que abandonar sea una decisión y no un castigo.
-    """
-    x, y, error = _target_coords(request)
-    if error:
-        return Response({'error': error}, status=400)
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    operation = _operation_at(player, x, y)
-    if operation is None:
-        return Response({'error': NO_OPERATION}, status=400)
-
-    total = operation.total()
-    share = (operation.progress / total) if total > 0 else Decimal('0')
-    parcel = operation.parcel
-    parcel.record_assault(max(Decimal('0'), operation.defence * (1 - share)), now)
-    parcel.save(update_fields=['defence', 'defence_at'])
-
-    operation.outcome = Operation.ABANDONED
-    operation.finished_at = now
-    operation.save(update_fields=['outcome', 'finished_at'])
-    operation.units.all().delete()
-
-    return Response({
-        'player': serialize_player(player, active),
-        'parcel': serialize_parcel(parcel, player, now, active),
     })
 
 
@@ -2685,8 +1738,8 @@ def skip_clock(request):
     ### Cómo se hace pasar el tiempo en un juego que no tiene bucle
 
     Aquí no hay proceso de fondo: todo lo que avanza —la subvención, las monedas de los bancos, las
-    obras, las brigadas, la defensa que se cura— se calcula al leer, comparando el reloj de ahora
-    con una marca guardada. Ver `Player.advance` y `Operation.advance`.
+    obras, las averías— se calcula al leer, comparando el reloj de ahora
+    con una marca guardada. Ver `Player.advance`.
 
     Así que la única forma honesta de adelantar un minuto es **mover las marcas un minuto hacia
     atrás** y dejar que la petición siguiente cuente. Es exactamente lo que hace `rewind` en las
@@ -2734,21 +1787,11 @@ def skip_clock(request):
     for visit in Visita.objects.filter(partida=player):
         Visita.objects.filter(pk=visit.pk).update(tomada_en=visit.tomada_en - jump)
 
-    # Las obras de construcción, celda a celda. `conquered_at` no se
-    # toca: es historia, no un reloj que cuente nada.
-    for parcel in player.parcels.all():
-        fields = []
-        if parcel.ready_at is not None:
-            parcel.ready_at = parcel.ready_at - jump
-            fields.append('ready_at')
-        if fields:
-            parcel.save(update_fields=fields)
-
-    # La defensa del suelo libre que se está curando de un asalto. Se mueve la marca del daño, así
-    # que la celda se cura un minuto más — es lo mismo que le pasaría esperando.
-    for parcel in Parcel.objects.filter(planeta__partida=player, owner__isnull=True,
-                                        defence_at__isnull=False):
-        Parcel.objects.filter(pk=parcel.pk).update(defence_at=parcel.defence_at - jump)
+    # Las obras de construcción, celda a celda. `conquered_at` no se toca: es historia, no un reloj
+    # que cuente nada.
+    for parcel in player.parcels.filter(ready_at__isnull=False):
+        parcel.ready_at = parcel.ready_at - jump
+        parcel.save(update_fields=['ready_at'])
 
     # Los exploradores que están fuera.
     for trip in player.exploraciones.filter(returned_at__isnull=True):
@@ -2765,10 +1808,6 @@ def skip_clock(request):
         ConquistaJugada.objects.filter(pk=game.pk).update(iniciada_en=game.iniciada_en - jump)
     for broken in Averia.objects.filter(soldier__parcel__owner=player):
         Averia.objects.filter(pk=broken.pk).update(hasta=broken.hasta - jump)
-
-    # Las brigadas, que son las que el jugador está mirando cuando pulsa esto.
-    for operation in Operation.objects.filter(player=player, outcome=Operation.ACTIVE):
-        Operation.objects.filter(pk=operation.pk).update(advanced_at=operation.advanced_at - jump)
 
     # Con las marcas movidas, **el juego cuenta el minuto él solo**: esto es una petición como otra
     # cualquiera, y `_tick` es lo que pone todo al día.
@@ -2808,10 +1847,6 @@ def skip_tutorial(request):
     player = _player_for_update(request.user)
     now, active, _ = _tick(player)
 
-    # Las obras abiertas se cierran: el tour acaba sin frentes, y dejar uno a medias con la cadena
-    # ya en pie es un estado que el juego normal no produce.
-    player.obras_de_conquista().delete()
-
     # Y las obras de construcción a medias se dan por terminadas, que es lo que significa «al
     # momento»: si el jugador pulsó el atajo con el banco a medio levantar, el banco está en pie.
     for parcel in player.terreno().exclude(ready_at__isnull=True):
@@ -2829,7 +1864,7 @@ def skip_tutorial(request):
         debt += cost.get(Resource.MONEY.value, Decimal('0'))
         return False
 
-    for key in works_engine.CHAIN:
+    for key in construccion.CHAIN:
         blueprint = BuildingBlueprint.objects.filter(key=key).first()
         if blueprint is None or _already_has(player, blueprint):
             continue
@@ -2897,8 +1932,7 @@ def reset_game(request):
 
     Se borra **la partida**, no la cuenta. El usuario, su contraseña y sus tokens siguen valiendo:
     lo que desaparece es todo lo que la partida ha producido —las celdas conquistadas con sus
-    edificios y sus obras, los autómatas, las obras de conquista y el historial de
-    experiencia— y el jugador
+    edificios y sus obras, los autómatas y el historial de experiencia— y el jugador
     vuelve a salir con lo mismo que sale una cuenta recién registrada. Reutiliza `bootstrap_colony`
     a propósito: si el aterrizaje cambia algún día, el reinicio cambia con él sin que nadie se
     acuerde de tocar dos sitios.
@@ -2919,11 +1953,7 @@ def reset_game(request):
     """
     player = _player_for_update(request.user)
 
-    # Las obras primero. Apuntan a la celda que atacan, que **no** es del jugador, así que borrar
-    # sus parcelas no se las llevaría por delante — y una partida nueva con una brigada de la
-    # anterior en marcha es justo el estado imposible que hay que evitar.
-    Operation.objects.filter(player=player).delete()
-    # Y ahora las celdas de este mundo entero, no solo las conquistadas: con ellas caen los
+    # Las celdas de este mundo entero, no solo las conquistadas: con ellas caen los
     # edificios, las obras y los autómatas que viven dentro de su celda (`Soldier.parcel`, en
     # cascada), **y el daño del suelo libre**, que antes había que curar a mano porque las celdas
     # libres eran de todos. Ahora son de esta partida y se van con ella: empezar de nuevo es

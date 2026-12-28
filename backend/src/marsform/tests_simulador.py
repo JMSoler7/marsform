@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 from statistics import median
 
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
 from . import ritmo, simulador, terrain
+from .equilibrio import equilibrio
 from .motor import planeta
 
 
@@ -52,9 +54,10 @@ class SinDecisionesTests(SimpleTestCase):
         cuenta.pasa(200, None)
         self.assertEqual((cuenta.total, cuenta.mas_largo), (680, 230))
 
-    @override_settings(GAME_STIPEND_RATE=Decimal('0.5'), GAME_OPERATION_FRONTS=0)
-    def test_la_espera_es_la_de_juntar_lo_mas_barato(self):
-        # Recién aterrizada: sin celdas libres ni frentes, solo cabe subir el taller.
+    @override_settings(GAME_STIPEND_RATE=Decimal('0.5'))
+    @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
+    def test_la_espera_es_la_de_juntar_lo_mas_barato(self, _):
+        # Recién aterrizada: sin celdas libres ni partidas, solo cabe subir el taller.
         partida = simulador.Partida(semilla=1, radio=2)
         taller = partida.maquinas[0].parcela
         coste = taller.blueprint.cost_at(1)['money']
@@ -73,7 +76,7 @@ class SinDecisionesTests(SimpleTestCase):
         partida._margen = sobrado
         self.assertIsNone(partida.espera_de_decision())
 
-    def test_poder_abrir_una_obra_es_una_decision(self):
+    def test_poder_jugar_una_celda_es_una_decision(self):
         partida = simulador.Partida(semilla=1, radio=2)
         partida.cartera.money = Decimal('0')
         self.assertEqual(partida.espera_de_decision(), 0)
@@ -107,9 +110,10 @@ class SesionesTests(SimpleTestCase):
         self.assertAlmostEqual(partida.cartera.money, monedas + ritmo * 8 * 3600, delta=1)
         self.assertEqual((banco.stored, partida.cartera.stipend), (0, 0))
 
-    @override_settings(GAME_OPERATION_FRONTS=0)
-    def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self):
-        # Sin frentes no se conquista, y sin celdas libres solo cabe subir el taller. Cuando ya no
+    @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
+    @patch.object(simulador.Partida, 'empezar_partida', return_value=False)
+    def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self, *_):
+        # Sin partidas no se conquista, y sin celdas libres solo cabe subir el taller. Cuando ya no
         # sube más, esperar no arregla nada.
         partida = simulador.Partida(semilla=1, radio=2, cada=8)
         taller = partida.maquinas[0].parcela
@@ -130,7 +134,7 @@ class SesionesTests(SimpleTestCase):
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
              'reservas', 'sesiones', 'reconocer', 'poblacion', 'tramos', 'puerto',
-             'obras_de_planeta'})
+             'conquista', 'obras_de_planeta'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['tramos']['2']),
@@ -194,8 +198,9 @@ class ReservasTests(SimpleTestCase):
         self.assertEqual(partida.resultado.reservas[24][clase], float(24 * por_hora))
         self.assertEqual(getattr(partida.planeta, clase), 25 * por_hora)
 
-    def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self):
-        # A 300 por hora, los 300 del techo se llenan en una hora, mucho antes de que vuelva.
+    @patch.object(simulador.Partida, 'empezar_partida', return_value=False)
+    def test_una_reserva_en_el_techo_cuenta_como_sesion_con_almacen_lleno(self, _):
+        # Sin partidas, que cortarían los pasos del reloj en cualquier segundo. A 300 por hora, los 300 del techo se llenan en una hora, mucho antes de que vuelva.
         partida, _ = self.con_perforadora(cada=8)
 
         resultado = partida.jugar()
@@ -216,6 +221,7 @@ class ReservasTests(SimpleTestCase):
 
 class AguaLiquidaTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_los_minutos_45_y_90_al_jugador_conectado(self):
         # El objetivo del dueño (decisión #350): el primer cambio de Marte, en la primera sesión y
         # hacia la hora. La partida se corta a los 90 minutos.
@@ -235,6 +241,7 @@ class AguaLiquidaTests(SimpleTestCase):
 
 class PrimeraEscarchaTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_las_4_y_las_6_horas_al_jugador_conectado(self):
         # El hito intermedio (decisión #393): una segunda meta para la primera sesión larga. La
         # partida se corta a las 6 horas.
@@ -269,6 +276,7 @@ class MonedasTests(SimpleTestCase):
         """La mediana de las monedas en cartera a esa hora, semillas 1 a 3."""
         return median(p.cartera.money for p in ritmo.jugar(range(1, 4), 20, horas=horas))
 
+    @equilibrio
     def test_a_la_hora_1_y_a_la_5_no_se_acumulan_las_monedas(self):
         # Decisión #439: que sobren menos, para que gastar vuelva a ser elegir. Los techos son la
         # mitad de lo que había (unas 67.000 y 434.000; `docs/ritmo.md`).
@@ -278,6 +286,7 @@ class MonedasTests(SimpleTestCase):
 
 class PrimerasPlantasTests(SimpleTestCase):
 
+    @equilibrio
     def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):
         # El objetivo del dueño (issue #116), y después, los primeros colonos. Con radio 3 el mapa
         # se acaba antes, así que hay que pedir que la partida siga.
@@ -295,6 +304,7 @@ class PrimerasPlantasTests(SimpleTestCase):
 
 class AireRespirableTests(SimpleTestCase):
 
+    @equilibrio
     def test_llega_entre_el_dia_15_y_el_28_al_que_vuelve_cada_8_horas(self):
         # El objetivo del dueño (issue #118): entre la tercera y la cuarta semana. Con radio 3 el
         # mapa se acaba hacia el día 10, así que hay que pedir que la partida siga.
@@ -517,7 +527,7 @@ class ResumenTests(SimpleTestCase):
             set(resumen),
             {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
              'atascadas', 'reservas', 'reconocer', 'poblacion', 'tramos', 'puerto',
-             'obras_de_planeta'})
+             'conquista', 'obras_de_planeta'})
         self.assertEqual(list(resumen['tramos']), ['1', '2', '3'])
         self.assertEqual(
             set(resumen['tramos']['2']),
@@ -557,9 +567,10 @@ class RitmoTests(SimpleTestCase):
         self.assertEqual(una.decisiones, otra.decisiones)
 
     def test_las_esperas_van_seguidas_y_dentro_de_la_partida(self):
-        (partida,) = ritmo.jugar([1], radio=3)
-        for lectura, esperas in partida.esperas.items():
-            self.assertTrue(esperas, lectura)
+        # Un mapa que dé para horas: en los pequeños se juega de seguido y no se espera nunca.
+        (partida,) = ritmo.jugar([1], radio=8)
+        self.assertTrue(partida.esperas['util'])
+        for esperas in partida.esperas.values():
             fin = 0
             for espera in esperas:
                 self.assertGreater(espera.duracion, 0)
@@ -591,18 +602,21 @@ class RitmoTests(SimpleTestCase):
         self.assertFalse(ritmo.Espera(3600, 600, None, []).larga)
         self.assertTrue(ritmo.Espera(3600, 601, None, []).larga)
 
+    @equilibrio
     def test_en_la_primera_hora_no_se_espera_mas_de_dos_minutos(self):
         # `docs/diseno.md` §9. Se juega un poco más de la hora: si se cortara justo ahí, una espera
         # que empieza al final saldría recortada y pasaría sin serlo.
         margen = ritmo.LARGA_PRIMERA_HORA + ritmo.PASO
         (partida,) = ritmo.jugar([1], radio=20, horas=1 + margen / 3600)
         self.assertGreaterEqual(partida._segundos(), 3600 + margen)
+        # Jugando no se espera (§9, §18): puede no haber ninguna, pero la hora tiene que jugarse.
+        self.assertGreater(partida.resultado.segundos_jugando, 0)
         primera_hora = [e for e in partida.esperas['util'] if e.inicio < 3600]
-        self.assertTrue(primera_hora)
         self.assertLessEqual(
-            max(e.duracion for e in primera_hora), ritmo.LARGA_PRIMERA_HORA,
+            max((e.duracion for e in primera_hora), default=0), ritmo.LARGA_PRIMERA_HORA,
             '\n' + ritmo.detalle(partida, 'util', horas=1))
 
+    @equilibrio
     def test_en_las_primeras_5_horas_no_se_espera_mas_de_diez_minutos(self):
         # `docs/diseno.md` §9. Con el mismo margen que en la primera hora: se juega un poco más de
         # las 5 horas para que una espera que empieza al final no salga recortada.

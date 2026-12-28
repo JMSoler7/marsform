@@ -1,13 +1,14 @@
 /**
  * Juega partidas de «La muralla avanza» sin pintar nada, con la IA de `muralla-ia.mjs` o,
- * con `torpe: true`, con el jugador de `muralla-torpe.mjs`. Por la
- * entrada llega una lista de casos `{ dificultad, alturas, automatas, tirador, partidas, torpe }`, tal como los da
- * `motor/muralla`; por la salida, de cada uno, `{ bichos, vivos, victorias, media, peor, mejor }`: los
- * bichos que salen y el máximo de vivos (de media por partida), las partidas ganadas y
- * los segundos, de media, la más larga y la
- * más corta, de las ganadas.
+ * con `torpe: true`, con el jugador de `muralla-torpe.mjs`. Por la entrada llega una lista de casos
+ * `{ dificultad, alturas, automatas, tirador, partidas, torpe }`, tal como los da `motor/muralla`;
+ * por la salida, de cada uno, `{ bichos, vivos, victorias, media, peor, mejor }`: los bichos que
+ * salen y el máximo de vivos (de media por partida), las partidas ganadas y los segundos, de media,
+ * la más larga y la más corta, de las ganadas. De las perdidas, `media_perdida` (segundos),
+ * `muro_perdida` (la altura media que queda) y `caidos_perdida`.
  *
- * Lo usan `muralla-mide.mjs` y las pruebas del servidor (`tests_muralla.py`).
+ * Lo usan `muralla-mide.mjs`, las pruebas del servidor (`tests_muralla.py`) y la calibración del
+ * simulador (`manage.py calibra_muralla`).
  */
 import { text } from 'node:stream/consumers'
 import { createServer } from 'vite'
@@ -28,6 +29,7 @@ const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.
 function juega({ dificultad, alturas, automatas, tirador, partidas, torpe }) {
   const jugador = torpe ? juegaTorpe : juegaPaso
   const tiempos = []
+  const perdidas = []
   let salidos = 0
   let pico = 0
   for (let semilla = 1; semilla <= partidas; semilla++) {
@@ -42,9 +44,16 @@ function juega({ dificultad, alturas, automatas, tirador, partidas, torpe }) {
     pico += maximo
     salidos += J.horda.total - J.horda.quedan
     if (J.S.ganada) tiempos.push(J.S.t)
+    else perdidas.push({ t: J.S.t, muro: J.prog(), caidos: J.resultado().caidos.length })
   }
   const ganadas = tiempos.length
+  const media = (clave) => (perdidas.length
+    ? Math.round((perdidas.reduce((a, p) => a + p[clave], 0) / perdidas.length) * 100) / 100
+    : 0)
   return {
+    media_perdida: media('t'),
+    muro_perdida: media('muro'),
+    caidos_perdida: media('caidos'),
     // De media por partida: los bichos que han salido y los vivos en el momento de más.
     bichos: partidas ? Math.round(salidos / partidas) : 0,
     vivos: partidas ? Math.round(pico / partidas) : 0,

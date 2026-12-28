@@ -7,6 +7,7 @@ import { formatLeft, repairLeft } from '../game/clock'
 import { automatasLibres } from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
+import { cuantos } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
 /**
@@ -47,7 +48,7 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
     <div className="card">
       <div className="celda-reto">
         <span className="celda-bichos">
-          {cuantos(partida.ritmo)}
+          {capital(cuantos(partida.ritmo))}
           {partida.vida_bichos >= 1.15 ? ' y duros' : ''}
         </span>
         {partida.gigantes > 0 && (
@@ -109,9 +110,6 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   )
 }
 
-/** El ritmo al que llegan, en una palabra. */
-function cuantos(ritmo) {
-  if (ritmo <= 0.75) return 'Pocos'
-  if (ritmo <= 1.05) return 'Muchos'
-  return 'Enjambre'
+function capital(word) {
+  return word[0].toUpperCase() + word.slice(1)
 }

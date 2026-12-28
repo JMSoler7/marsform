@@ -35,7 +35,7 @@ ROWS.forEach(([body, castes], row) => {
         kind, facing: 1, phase: step * 0.5, chilled: step === 1, bar: false,
       })
     }
-    // 25 px: un bicho dentro del cerco de una obra (`render/worksite.js`, celda de 96).
+    // 25 px: el bicho pequeño, con celda de 96.
     drawBug(ctx, x, top + 290, 25, { kind, facing: 1 })
     ctx.fillStyle = '#1C1410'
     ctx.fillText(kind, x, top + 326)

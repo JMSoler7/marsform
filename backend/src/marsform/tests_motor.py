@@ -8,7 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from . import operations, support, terrain
+from . import support, terrain
 from .models import BuildingKind, Resource
 from .motor import construccion, economia, planos
 
@@ -341,12 +341,6 @@ class TiemposDeObraTests(SimpleTestCase):
     def test_en_el_anillo_20_una_obra_de_nivel_alto_no_pasa_de_media_hora(self):
         taller = self.PLANOS['raso']
         self.assertEqual(self.segundos(taller, 14, celdas=13, anillo=20), 30 * 60)
-
-    def test_en_el_anillo_20_conquistar_con_una_maquina_nv1_por_oficio_no_pasa_de_media_hora(self):
-        for x, y in ((20, 0), (-20, 20), (7, -20)):
-            trabajo = operations.trabajo_de_horas(x, y, terrain.cell_defence(x, y), 13)
-            # Una máquina de nivel 1 rinde en su fase el factor del oficio.
-            self.assertLessEqual(trabajo / settings.GAME_OPERATION_VERB_FACTOR, 30 * 60)
 
     def test_levantar_y_subir_usan_el_anillo_de_la_parcela(self):
         solar = self.PLANOS['solar']

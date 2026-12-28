@@ -2,15 +2,13 @@
 <!--
   Sonda del gesto de mudanza.
 
-  `probe.html` pulsa botones; esto hace el gesto largo del mapa: mantener sobre un edificio hasta
+  Esto hace el gesto largo del mapa: mantener sobre un edificio hasta
   que se levanta, mover al destino y soltar. Es la única forma de comprobar que un taller **con sus
   cocheras** se levanta como un bloque y solo aterriza donde cabe — nada de eso sale en una captura,
   y todo depende de un temporizador y de un cálculo de casillas.
 
   Uso:  probe-lift.html?on=<query del arnés>&from=x,y&to=x,y[&hold]
-        probe-lift.html?go=<url con sesión>&mod=shift&at=x,y  (el juego de verdad)
-        probe-lift.html?on=<query>&ctrl=x,y;x,y     (Ctrl+clic: marcar celdas para la cola)
-        probe-lift.html?on=<query>&mod=shift&at=x,y (Mayús: proponer barrido · Alt: repartir)
+        probe-lift.html?go=<url con sesión>&…                (lo mismo, en el juego de verdad)
         probe-lift.html?on=<query>&drag=<clave>&at=x,y  (arrastrar una ficha: verde o rojo)
   Sale: lo que el arnés recibió en `onRelocate`, o `null` si el destino no valía.
 
@@ -59,16 +57,6 @@
       }))
     }
 
-    /*
-     * `?ctrl=x,y` hace un **Ctrl+clic** en esa casilla en vez del gesto de mudanza: es el gesto que
-     * marca celdas para abrirlas todas de una vez, y lo que se comprueba es que la barra de la cola
-     * aparezca. Un modificador no se puede fotografiar, así que hay que pulsarlo.
-     */
-    /*
-     * `?mod=shift|alt&at=x,y` pulsa esa casilla con el modificador puesto: Mayús propone un barrido
-     * y Alt reparte la brigada por el área. Los modificadores no se pueden fotografiar, así que hay
-     * que pulsarlos — y lo que se comprueba es que el arnés reciba el gesto.
-     */
     /*
      * `?drag=<clave>&at=x,y` simula **arrastrar una ficha del catálogo** por encima de esa casilla:
      * es la única forma de fotografiar el verde y el rojo, porque el indicador vive en un `dragover`
@@ -160,40 +148,6 @@
           log(`después: popup=${after.popup} consola=${after.dock}`)
         }, 250)
       }, 400)
-      return
-    }
-
-    if (params.has('mod')) {
-      const point = at(cell(params.get('at') ?? '2,0'))
-      const mod = params.get('mod')
-      canvas.dispatchEvent(new frame.contentWindow.MouseEvent('click', {
-        bubbles: true,
-        clientX: point.clientX,
-        clientY: point.clientY,
-        shiftKey: mod === 'shift',
-        altKey: mod === 'alt',
-      }))
-      setTimeout(() => {
-        // En el arnés se lee el buzón; en el juego de verdad no hay buzón, así que se mira **lo que
-        // se ve**: que el diálogo esté y qué área dice.
-        const dialog = frame.contentDocument.querySelector('.sweep-dialog')
-        log(`pidió: ${JSON.stringify(frame.contentWindow.__sweep ?? null)}`)
-        log(`diálogo: ${dialog ? dialog.textContent.slice(0, 60) : 'NO SALE'}`)
-      }, 1200)
-      return
-    }
-
-    if (params.has('ctrl')) {
-      params.get('ctrl').split(';').forEach((raw) => {
-        const point = at(cell(raw))
-        canvas.dispatchEvent(new frame.contentWindow.MouseEvent('click', {
-          bubbles: true, clientX: point.clientX, clientY: point.clientY, ctrlKey: true,
-        }))
-      })
-      setTimeout(() => {
-        const plate = frame.contentDocument.querySelector('.mark-queue')
-        log(`cola: ${plate ? plate.textContent : 'NO SALE'}`)
-      }, 300)
       return
     }
 

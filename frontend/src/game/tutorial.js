@@ -3,7 +3,7 @@
  *
  * ### Qué enseña, y por qué en este orden
  *
- * No es «un tutorial de la obra»: es **la apertura entera**, y son diez objetivos que encadenan solos.
+ * Es **la apertura entera**: objetivos que encadenan solos.
  *
  *     conquista → placa → conquista → banco → conquista → fábrica de piezas
  *                                                              ↓
@@ -35,8 +35,7 @@
  * La primera explicaba la obra **en prosa dentro del panel**: catorce líneas de texto delante de un
  * mapa al que el jugador ya miraba. La segunda era una tarjeta discreta en una esquina, del color de
  * la chapa del HUD, y tampoco se veía. La tercera ya tenía foco, pero **lo soltaba** en cuanto
- * empezaba la cadena — y sobre todo, iluminaba el botón de abrir la obra mientras dejaba a oscuras
- * las cuatro fases que estaba explicando. Ahora cada paso ilumina *lo que está contando*.
+ * empezaba la cadena. Ahora cada paso ilumina *lo que está contando*.
  */
 
 import { liveMoney } from './economy'
@@ -47,6 +46,8 @@ import { cacheKey, cellDefence } from './terrain'
 const STORE = 'marsform:tutorial'
 
 /*
+ * Los pasos que no se deducen de la partida, y el valor con el que quedan atrás.
+ *
  * Las tarjetas de la niebla y de Marte van entre subir el taller y terminar. Son decimales a
  * propósito: en los navegadores ya hay guardado un 3 (terminado) que tiene que seguir queriendo
  * decir lo mismo, y un 2 de cuando había que cobrar, que queda antes de las tarjetas.
@@ -91,7 +92,7 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Máquinas', 'Arrástralas al muro: quietas, construyen.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
-  ['Subir el taller', 'Cada serie hace que su máquina rinda más.'],
+  ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
   ['El mapa', 'Cada taller que desentierras abre otro anillo.'],
@@ -310,7 +311,7 @@ const UPGRADE = {
   key: 'upgrade',
   target: '[data-coach="upgrade"]',
   title: 'Sube el taller',
-  text: 'Súbelo: la máquina rendirá más.',
+  text: 'Súbelo: tu Trípode será más fuerte.',
 }
 
 /*
@@ -355,13 +356,12 @@ const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 /**
  * Qué celda señalar para conquistar: la más blanda que toque la ciudad **y que se pueda tomar**.
  *
- * Tres condiciones, y las tres son la misma: que la primera conquista de una partida no sea una
- * derrota. Sin nada enterrado —esas las defiende un jefe—, sin puerta que la colonia no pueda abrir,
- * y la más blanda de las que quedan.
+ * Que la primera conquista de una partida no sea una derrota: sin nada enterrado —esas las defiende
+ * un jefe—, a la vista, y la más blanda de las que quedan.
  *
  * El desempate va por coordenada para que la marca no salte de sitio entre fotogramas.
  */
-export function suggestedCell(parcels, player, config, locked) {
+export function suggestedCell(parcels, player, config, hidden) {
   const origin = config?.origin
   const candidates = []
   owned(parcels, player).forEach((parcel) => {
@@ -373,8 +373,7 @@ export function suggestedCell(parcels, player, config, locked) {
         if (origin && x === origin.x && y === origin.y) continue
         if (parcels.get(`${x},${y}`)?.owner) continue
         if (cacheKey(x, y, config, player?.map_seed)) continue
-        // Y sin puerta: una celda que pide una máquina que no tienes no es sitio para empezar.
-        if (locked && locked(x, y).length > 0) continue
+        if (hidden?.(x, y)) continue
         candidates.push({ x, y, cost: Number(cellDefence(x, y, config, origin)) })
       }
     }

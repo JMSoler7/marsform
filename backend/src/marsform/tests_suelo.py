@@ -6,6 +6,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import ritmo, simulador
+from .equilibrio import equilibrio
 from .models import Planeta, Player
 from .motor import planeta, terraformacion
 
@@ -84,6 +85,7 @@ class PartidaQueMira(ritmo.PartidaRitmo):
 
 class RitmoDelSueloTests(SimpleTestCase):
 
+    @equilibrio
     def test_en_la_hora_tras_el_agua_liquida_cambian_al_menos_diez_celdas(self):
         partida = PartidaQueMira(1, 20, horas=2.25).jugar_ritmo()
         cruce = partida.resultado.umbrales['agua_liquida']

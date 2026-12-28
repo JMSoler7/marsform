@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
  * > debería quitarme la selección de celda y contraer el menú.»
  *
  * Escape solo significa una cosa —«deshaz lo último que abrí»— y por eso no puede resolverlo cada
- * pantalla por su cuenta: si el mapa, el diálogo del barrido y el mapamundi escuchan la tecla cada
+ * pantalla por su cuenta: si el mapa, la ficha y el mapamundi escuchan la tecla cada
  * uno a su aire, una pulsación los cierra los tres. Lo que hace falta es un orden, y el orden ya
  * existe: **el último que se abrió es el primero que se cierra**.
  *

@@ -642,8 +642,8 @@ export function drawWorks(ctx, options) {
   contactShadow(ctx, cx, base + 3 * u, tile * 0.36, tile * 0.11)
 
   // ── el solar ──
-  // Tierra removida y arena barrida, lo mismo que el claro de una obra de conquista: las dos cosas
-  // son una obra, y una obra se reconoce por el suelo antes que por lo que hay encima.
+  // Tierra removida y arena barrida: una obra se reconoce por el suelo antes que por lo que hay
+  // encima.
   ctx.fillStyle = 'rgba(206, 170, 126, .75)'
   ctx.beginPath()
   ctx.ellipse(cx, base + tile * 0.02, tile * 0.4, tile * 0.19, 0, 0, Math.PI * 2)
@@ -709,13 +709,13 @@ export function drawWorks(ctx, options) {
 export function drawTags(ctx, options) {
   const {
     x, y, tile,
-    works = false, done = 0, seconds = null, blocked = false,
+    works = false, done = 0, seconds = null,
     kind, familia, span = 1,
   } = options
   const cx = (x + 0.5) * tile
   if (works) {
     workBar(ctx, cx, y * tile + tile * 0.12, tile,
-            { share: Math.max(0, Math.min(1, done)), seconds, blocked })
+            { share: Math.max(0, Math.min(1, done)), seconds })
     return
   }
   // El icono de la familia, abajo a la izquierda. No se apila en un taller, que ya se reconoce

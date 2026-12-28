@@ -2,14 +2,14 @@
 decidir»).
 
 No hay reglas propias: cada opción se pregunta a la misma función que valida la orden
-(`construccion`, `apertura`, `niebla`), y solo sale si la orden se aceptaría en este momento.
+(`construccion`, `niebla`), y solo sale si la orden se aceptaría en este momento.
 
 ### Qué tienen que tener los objetos
 
 * **La colonia:** ver `Colonia`.
 * **La parcela:** lo que piden `construccion.py` y `talleres.py`.
 * **El plano:** lo que pide `construccion.py`, y además `footprint` y `sube_techo`.
-* **La máquina:** lo que pide `apertura.py`.
+* **La máquina:** `soldier_type`, `slots` y `busy_count`.
 """
 
 from dataclasses import dataclass, field
@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import apertura, construccion, economia, niebla, planeta, talleres
+from . import construccion, economia, niebla, planeta, talleres
 
 CONSTRUIR = 'construir'
 SUBIR = 'subir'
@@ -46,8 +46,6 @@ class Colonia:
     activas: list
     obras: list
     maquinas: list
-    # Cuántos frentes de conquista tiene abiertos.
-    frentes: int
     colonos: int
     monedas: Decimal
     margen: dict
@@ -57,8 +55,8 @@ class Colonia:
     estado: object = None
     # El cuerpo del planeta, que dice hasta dónde llega el sector.
     cuerpo: str = planeta.MARTE
-    # Las celdas con una obra de conquista abierta.
-    en_obra: set = field(default_factory=set)
+    # Las celdas con una conquista a medio jugar.
+    en_juego: set = field(default_factory=set)
     # Las reconocidas (`None` si la partida no tiene niebla) y a las que va ya un explorador.
     reconocidas: set = None
     explorando: set = field(default_factory=set)
@@ -82,6 +80,8 @@ class Opcion(NamedTuple):
     plano: str = None
     # Cuántas hay de esta clase: planos que construir, edificios que subir, celdas o almacenes.
     cuantas: int = 1
+    # La dificultad de la partida de la celda que se señala. Ver `motor.muralla.dificultad`.
+    dificultad: dict = None
     # Los nombres de las reservas llenas.
     reservas: tuple = ()
 
@@ -196,35 +196,34 @@ def subir(colonia):
         SUBIR, parcela.x, parcela.y, parcela.blueprint.key, len(posibles))
 
 
-def conquistar(colonia, *, planos, sabe, en_niebla, defensa_en, now, ajustes):
-    """Las celdas en las que hoy se puede abrir una obra.
+def conquistar(colonia, *, planos, sabe, en_niebla, dificultad_en, ajustes):
+    """Las celdas que hoy se pueden jugar: reconocidas, pegadas a la colonia y con algún autómata
+    libre.
 
-    Señala la más blanda de las que guardan un chasis que la colonia aún no tiene y, si no hay
-    ninguna, la más blanda de todas.
+    Señala la más fácil de las que guardan un chasis que la colonia aún no tiene y, si no hay
+    ninguna, la más fácil de todas.
     """
+    if not any(m.soldier_type and m.slots > m.busy_count for m in colonia.maquinas):
+        return None
     faltan = {
         plano.key for plano in planos
         if plano.kind == talleres.TALLER_KIND and not sabe(plano)}
     tomadas = colonia.celdas()
     frontera = {(x + dx, y + dy) for x, y in tomadas for dx, dy in VECINAS} - tomadas
     posibles = []
-    for x, y in frontera:
-        if (x, y) == tuple(ajustes.GAME_ORIGIN) or not terrain.in_world(x, y, colonia.cuerpo):
+    for x, y in frontera - colonia.en_juego:
+        if ((x, y) == tuple(ajustes.GAME_ORIGIN) or not terrain.in_world(x, y, colonia.cuerpo)
+                or en_niebla(x, y)):
             continue
-        defensa = defensa_en(x, y)
-        abierta = apertura.abrir(
-            x, y, maquinas=colonia.maquinas, frentes=colonia.frentes, colonia=tomadas,
-            parcelas=colonia.activas, semilla=colonia.semilla,
-            mirar_celda=lambda: apertura.Celda(
-                tomada=False, con_obra=(x, y) in colonia.en_obra, defensa=defensa),
-            now=now, ajustes=ajustes, estado=colonia.estado, en_niebla=en_niebla(x, y))
-        if isinstance(abierta, apertura.Apertura):
-            posibles.append(
-                (terrain.cache_key(x, y, colonia.semilla) not in faltan, defensa, x, y))
+        partida = dificultad_en(x, y)
+        posibles.append((
+            terrain.cache_key(x, y, colonia.semilla) not in faltan,
+            partida['gigantes'], partida['ritmo'] * partida['vida_bichos'], partida['anillo'],
+            x, y, partida))
     if not posibles:
         return None
-    *_, x, y = min(posibles)
-    return Opcion(CONQUISTAR, x, y, cuantas=len(posibles))
+    *_, x, y, partida = min(posibles, key=lambda una: una[:6])
+    return Opcion(CONQUISTAR, x, y, cuantas=len(posibles), dificultad=partida)
 
 
 def reconocer(colonia, *, now, ajustes):
@@ -285,18 +284,18 @@ def _una_obra(colonia, planos, levantar, ascenso):
     return levantar or ascenso
 
 
-def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, defensa_en, now, ajustes):
+def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, now, ajustes):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
 
     El orden es el de la pantalla, que solo enseña las primeras: conquistar, reconocer, una
     obra (construir o subir, nunca las dos) y el almacén.
 
     `planos` es el catálogo; `sabe(plano)`, si la colonia sabe construirlo; y las tres funciones de
-    `(x, y)` dicen qué yacimiento hay, si está en la niebla y qué defensa tiene ahora.
+    `(x, y)` dicen qué yacimiento hay, si está en la niebla y cómo de difícil es su partida.
     """
     posibles = (
         conquistar(
-            colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, defensa_en=defensa_en, now=now,
+            colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, dificultad_en=dificultad_en,
             ajustes=ajustes),
         reconocer(colonia, now=now, ajustes=ajustes),
         _una_obra(

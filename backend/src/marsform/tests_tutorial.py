@@ -7,12 +7,15 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from . import operations, terrain
+from . import terrain
 from .catalogo import MURALLA
 from .models import Averia, ConquistaJugada, Cuenta, Parcel, Planeta, Player
 from .motor import muralla
 
 API = '/api/marsform/'
+
+# Lo que el tour manda levantar, en orden (`CHAIN` en `game/tutorial.js`).
+CADENA = ('solar', 'banco', 'piezas')
 
 
 class TutorialTests(TestCase):
@@ -134,7 +137,7 @@ class AperturaTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
 
     def test_de_la_primera_celda_al_taller_subido(self):
-        for plano in operations.CHAIN:
+        for plano in CADENA:
             x, y = self.celda_marcada()
             self.jugar(x, y, ganada=True)
             obra = self.post('parcels/build/', {'x': x, 'y': y, 'blueprint': plano})

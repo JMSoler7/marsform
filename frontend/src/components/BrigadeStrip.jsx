@@ -1,67 +1,72 @@
 import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
-import CrewButtons, { Dots, clockText, fleetLabel } from './Fleet'
+import Dots from './Dots'
 import { useTicker } from '../hooks/useTicker'
+import { tradeChassis } from '../game/chasis'
 import { formatLeft, repairLeft } from '../game/clock'
-import { leftWith, onSite, rolesLeft, tradeChassis } from '../game/operations'
 import { scoutAt } from '../game/scouting'
 
-/** La ficha de las sondas no es una máquina de `player.soldiers`. */
-const PROBES = 'sondas'
+/** Cómo están las plazas de un autómata: libres, jugando una conquista o averiadas. */
+function plazasDe(soldier) {
+  const slots = Number(soldier.slots ?? 0)
+  return {
+    slots,
+    playing: Number(soldier.jugando ?? 0),
+    broken: Number(soldier.averiados ?? 0),
+    free: Math.max(0, slots - Number(soldier.out ?? 0)),
+  }
+}
 
 /**
- * **Lo que la brigada tiene que contar**: solo los chasis con máquinas averiadas (sus puntos y lo
- * que falta para que vuelva la primera) o con una obra donde sirvan. Al tocar uno, sus obras con
- * «−» y «+»: mover una máquina de una obra a otra son dos toques. Sin obras donde sirva, tocarlo
- * lleva a su taller.
+ * **Lo que la brigada tiene que contar**: los chasis con alguna máquina jugando o averiada, con
+ * cuántas están libres, jugando y averiadas, y lo que falta para que vuelva la primera. Al tocarlo
+ * se va a su taller.
  *
- * Con niebla y alguna explorando, detrás van **las sondas**, con los mismos puntos. Al tocarlas,
- * dónde va cada una.
+ * Con niebla y alguna explorando, detrás van **las sondas**. Al tocarlas, dónde va cada una.
  *
  * Sin ninguna ficha que enseñar, no pinta nada.
  */
-export default function BrigadeStrip({ player, config, busy, onAssign, onShow }) {
-  const [openId, setOpenId] = useState(null)
+export default function BrigadeStrip({ player, onShow }) {
+  const [open, setOpen] = useState(false)
   // Para que los relojes de la tira corran entre sincronizaciones.
   useTicker(1000)
-  const soldiers = player?.soldiers ?? []
-  const operations = player?.operations ?? []
   const fog = player?.niebla
   const trips = (fog?.exploradores ?? []).map((one) => scoutAt(player, one.x, one.y))
-
-  const worksFor = (soldier) => operations.filter((operation) => (
-    onSite(operation, soldier.id) > 0 || rolesLeft(operation).has(soldier.role)))
-  const shown = soldiers.filter((soldier) => (
-    Number(soldier.averiados ?? 0) > 0 || worksFor(soldier).length > 0))
+  const shown = (player?.soldiers ?? []).filter(
+    (soldier) => Number(soldier.out ?? 0) > 0)
   if (shown.length === 0 && trips.length === 0) return null
 
   const slots = Number(fog?.plazas ?? 0)
   const away = Math.min(slots, trips.length)
   const probeLabel = `Sondas: ${away} de ${slots} explorando`
-  const open = shown.find((soldier) => soldier.id === openId)
-  const works = open ? worksFor(open) : []
 
   return (
     <div className="fleet">
       <div className="fleet-row">
         {shown.map((soldier) => {
-          const left = Number(soldier.averiados ?? 0) > 0 ? repairLeft(soldier) : null
-          const repair = left == null ? null : formatLeft(left)
+          const state = plazasDe(soldier)
+          const left = state.broken > 0 ? repairLeft(soldier) : null
+          // Con una sola plaza, la palabra basta; con varias, cuántas en cada estado.
+          const many = (count) => (state.slots > 1 ? `${count} ` : '')
+          const words = [
+            state.free > 0 && `${many(state.free)}${state.free > 1 ? 'libres' : 'libre'}`,
+            state.playing > 0 && `${many(state.playing)}jugando`,
+            state.broken > 0 && `${many(state.broken)}${
+              state.broken > 1 ? 'averiados' : 'averiado'}${
+              left == null ? '' : ` ${formatLeft(left)}`}`,
+          ].filter(Boolean)
           return (
             <button
               type="button"
               key={soldier.id}
               className="fleet-chip"
-              aria-label={fleetLabel(soldier) + (repair == null ? '' : `, ${repair}`)}
-              aria-expanded={soldier.id === openId}
-              onClick={() => {
-                if (worksFor(soldier).length === 0) onShow?.(soldier.x, soldier.y)
-                else setOpenId(soldier.id === openId ? null : soldier.id)
-              }}
+              aria-label={`${tradeChassis(soldier.role)}: ${words.join(', ')}`}
+              title="Ir a su taller"
+              onClick={() => onShow?.(soldier.x, soldier.y)}
             >
               <AutomatonArt size={28} level={soldier.level} role={soldier.role} />
-              <Dots soldier={soldier} />
-              {repair != null && <small className="fleet-repair">{repair}</small>}
+              <Dots role={soldier.role} state={state} />
+              {words.map((word) => <small key={word} className="fleet-state">{word}</small>)}
             </button>
           )
         })}
@@ -71,8 +76,8 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
             className="fleet-chip is-probe"
             aria-label={probeLabel}
             title={probeLabel}
-            aria-expanded={openId === PROBES}
-            onClick={() => setOpenId(openId === PROBES ? null : PROBES)}
+            aria-expanded={open}
+            onClick={() => setOpen((was) => !was)}
           >
             <AutomatonArt size={28} role="scout" />
             <span className="dots" aria-hidden="true">
@@ -83,7 +88,7 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
           </button>
         )}
       </div>
-      {openId === PROBES && trips.length > 0 && (
+      {open && trips.length > 0 && (
         <div className="fleet-works">
           {trips.map((trip) => (
             <div className="fleet-work" key={`${trip.x},${trip.y}`}>
@@ -94,34 +99,8 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
                 onClick={() => onShow?.(trip.x, trip.y)}
               >
                 <b>({trip.x}, {trip.y})</b>
-                <span>{clockText(Math.ceil(trip.left))}</span>
+                <span>{formatLeft(Math.ceil(trip.left))}</span>
               </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {works.length > 0 && (
-        <div className="fleet-works">
-          {works.map((operation) => (
-            <div className="fleet-work" key={operation.id}>
-              <button
-                type="button"
-                className="fleet-cell"
-                title="Ir a la obra"
-                onClick={() => onShow?.(operation.x, operation.y)}
-              >
-                <b>({operation.x}, {operation.y})</b>
-                <span>{clockText(leftWith(operation, config, operation.machines ?? []))}</span>
-                <span className="dots" aria-label={`${onSite(operation, open.id)} aquí`} role="img">
-                  {Array.from({ length: onSite(operation, open.id) }, (unused, i) => (
-                    <span key={i} className="dot is-out" />
-                  ))}
-                </span>
-              </button>
-              <CrewButtons
-                operation={operation} soldier={open} operations={operations} config={config}
-                busy={busy} onAssign={onAssign}
-              />
             </div>
           ))}
         </div>

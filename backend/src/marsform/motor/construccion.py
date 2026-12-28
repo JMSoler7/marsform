@@ -1,6 +1,6 @@
 """Las obras de construcción: levantar, subir, cancelar y acelerar.
 
-(Las obras de **conquista** están en `apertura.py` y `obra.py`.)
+(La conquista se juega: ver `muralla.py`.)
 
 Aquí están las decisiones; cargar, cobrar, guardar y escribir las frases de error es cosa de las
 vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAME_*`, y la hora en
@@ -26,7 +26,7 @@ from datetime import timedelta
 from decimal import ROUND_UP, Decimal
 from typing import NamedTuple
 
-from .. import operations, support, terrain
+from .. import support, terrain
 from . import economia, planeta, planos, poblacion
 from .reservas import CLASES
 
@@ -37,6 +37,11 @@ WHOLE = Decimal('1')
 TALLER_KIND = 'soldier'
 # El puerto es único como otros, pero al rechazar el segundo se dice con su frase.
 PUERTO = 'puerto'
+
+# Los tres que hacen que una colonia se sostenga sola, en el orden en el que se pueden construir: la
+# placa no consume nada, el banco bebe luz y la fábrica de piezas es lo que el taller necesita para
+# crecer. El cliente tiene su copia para el tutorial.
+CHAIN = ('solar', 'banco', 'piezas')
 
 # ── los motivos para decir que no ────────────────────────────────────────────
 
@@ -88,6 +93,30 @@ def segundos_restantes(parcela, now):
     if not en_marcha(parcela):
         return 0
     return max(0, int((parcela.ready_at - now).total_seconds()))
+
+
+def aprendiendo(parcels, owned, ajustes):
+    """Si la colonia está todavía en el tutorial: le falta un eslabón de la cadena (`CHAIN`) y
+    tiene como mucho `GAME_APERTURA_CELDAS` celdas."""
+    standing = {
+        parcel.blueprint.key for parcel in parcels
+        if parcel.blueprint_id and parcel.level >= 1
+    }
+    return bool(set(CHAIN) - standing) and owned <= ajustes.GAME_APERTURA_CELDAS
+
+
+def opening_build(seconds, parcels, owned, ajustes):
+    """Lo que tarda una obra de construcción: cero mientras la colonia está aprendiendo, para que el
+    tutorial no sea mirar barras."""
+    return 0 if aprendiendo(parcels, owned, ajustes) else int(seconds)
+
+
+def opening_upgrade(seconds, owned, post, level, ajustes):
+    """Cero para el primer ascenso de un taller en la apertura, que es el último paso del tutorial
+    y llega con la cadena ya montada."""
+    if post and int(level) == 1 and owned <= ajustes.GAME_APERTURA_CELDAS:
+        return 0
+    return int(seconds)
 
 
 def empezar(parcela, nivel, now, segundos):
@@ -344,7 +373,7 @@ def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantane
 
     `anfitrion` es el taller del que pasa a ser parte una cochera, y `celdas`, cuántas tiene la
     colonia. El edificio no existe hasta que la obra termina (nivel 0), salvo en la apertura, donde
-    es instantánea: ver `operations.opening_build`. `estado` es el del planeta, que puede acortar la
+    es instantánea: ver `opening_build`. `estado` es el del planeta, que puede acortar la
     obra (ver `planeta.factor_obras`). `pagado` es lo que se ha cobrado, que se apunta para
     devolver eso mismo si se cancela.
     """
@@ -353,7 +382,7 @@ def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantane
         None if pagado is None else {clave: str(cuanto) for clave, cuanto in pagado.items()})
     # La pertenencia se decide al comprar, no al terminar.
     parcela.attached_to = anfitrion
-    segundos = operations.opening_build(
+    segundos = opening_build(
         planos.tiempo_de_obra(
             plano, 0, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
             ajustes=ajustes),
@@ -369,10 +398,10 @@ def subir(parcela, *, celdas, now, instantanea=False, ajustes, estado=None):
     """Empezar a subir un nivel. Ya preguntado y cobrado.
 
     El edificio **sigue funcionando mientras sube**: el nivel no se toca hasta que la obra acaba.
-    El primer ascenso de un taller en la apertura es instantáneo: ver `operations.opening_upgrade`.
+    El primer ascenso de un taller en la apertura es instantáneo: ver `opening_upgrade`.
     """
     plano = parcela.blueprint
-    segundos = operations.opening_upgrade(
+    segundos = opening_upgrade(
         planos.tiempo_de_obra(
             plano, parcela.level, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
             ajustes=ajustes),

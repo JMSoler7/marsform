@@ -1,22 +1,9 @@
 # La brigada: conquistar sin tablero
 
-> **Estado: implementado y encendido por omisión.** Tomar una celda es una obra en el mapa. El tower
-> defence **no se ha borrado**: vive detrás de `GAME_CONQUEST_MODE=siege`, con sus pruebas en verde.
->
-> | qué | dónde |
-> | --- | --- |
-> | el modelo, las fases y los oficios | `operations.py` |
-> | el estado que se guarda | `models.Operation` / `models.OperationUnit`, `migrations/0035` |
-> | el reloj | `views._advance_operations`, colgado de `_tick` |
-> | el premio, compartido con el asedio | `views._take_cell` |
-> | los extremos | `operations/start/`, `operations/assign/`, `operations/abandon/` |
-> | el interruptor | `settings.GAME_CONQUEST_MODE` |
-> | la prisa de la apertura | `settings.GAME_OPERATION_HASTE`, `Operation.haste`, `migrations/0036` |
-> | el panel | `components/OperationPanel.jsx`, `game/operations.js` |
-> | el tutorial | `game/tutorial.js`, `components/Coach.jsx`, y la marca en `MapCanvas` |
-> | las puertas del mapa | `operations.PHASES` (`ring`), `phases_for`, `game/locks.js` |
-> | la obra en el mapa | `render/worksite.js`, y la cacería mudada en `MapCanvas` |
-> | las pruebas | `OperationTests` (modo obra) y `ColonyTests` y subclases (modo asedio) |
+> **Histórico (27/12/2026, #488). Nada de esto está ya en el juego.** La conquista por espera —las
+> obras, las fases por oficios, los contratiempos, «Ir con todo» y el panel de la brigada— se quitó:
+> cada celda se conquista jugando «La muralla avanza» (`diseno.md` §18). El tower defence también se
+> borró. Este documento se guarda por sus porqués; los ficheros y ajustes que nombra ya no existen.
 
 ---
 

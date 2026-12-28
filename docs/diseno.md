@@ -70,7 +70,7 @@ que el juego crezca solo (sección 10).
 | --- | --- | --- |
 | `direccion-artistica.md` | **Todo lo visual**: las siete leyes, la paleta «Óxido y Verde», el HUD de equipo de campaña, el sol a 315°, la jerarquía por contorno y saturación, el presupuesto de rendimiento | Los apéndices del asedio. La frase de S-07 de que los productores no suben de nivel (ya lo hacían, `edificios-y-obra.md` §11) |
 | `automatas.md` | La ficción de la colonia, los seis chasis y sus motes, «un chasis se encuentra, no se compra», las series del taller | Nada de lo que cuelga del asedio |
-| `la-brigada.md` | **La obra por oficios**: fases, cuadrillas, un frente a la vez, contratiempos deterministas, el panel de la brigada (§13) | La apertura acelerada ×12 y los tiempos pensados en minutos: se recalibran (sección 9) |
+| `la-brigada.md` | Nada: es la historia de la conquista por espera | La obra por oficios entera: la conquista se juega (sección 18) |
 | `edificios-y-obra.md` | Las cuatro reglas de los edificios de apoyo, la cola de obra con cuadrillas, cancelar y acelerar, las curvas de coste (×1,35) contra tiempo (×1,22), la escalera de los productores | Los tiempos de §5 (segundos a minutos) y el tamaño del sector de §15 como final del juego |
 | `cerraduras-y-llaves.md` | **El principio**: cada celda pide una herramienta, no más fuerza; ningún rasgo hace a nada invulnerable; cada cerradura tiene al menos dos llaves. Es la gramática del contenido nuevo (sección 7) | Los números, que eran del asedio |
 | `el-automata.md` | Nada | El robot, la Fragua y la arena: se quitan (sección 2) |
@@ -431,20 +431,23 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 
 ## 13. La niebla y el reconocimiento
 
+> **La parte de conquistar es histórica (27/12/2026).** Ya no se mandan máquinas a una obra: cada
+> celda se conquista jugando (§18). Lo de la niebla y el explorador sigue vigente.
+
 Hoy todo el mapa se conoce desde el principio. Pasa a haber **niebla**: de las celdas que no se
 han reconocido no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay debajo).
 
 | estado de una celda | qué se sabe | qué se puede hacer |
 | --- | --- | --- |
 | **En la niebla** | que existe | nada, salvo reconocerla si es vecina de una reconocida |
-| **Reconocida** | el terreno, los bichos y su cerradura, si hay depósito | conquistarla |
+| **Reconocida** | el terreno, los bichos, si hay depósito | jugar su conquista (§18) |
 | **Conquistada** | todo | construir, como ahora |
 
 Una celda se reconoce de dos maneras, y las dos llevan al mismo sitio:
 
 - **Desde la consola**: mandas un **explorador**. Cerca de la muralla tarda minutos, y más
   lejos, más (sección 9). **No ocupa ninguna máquina** (cambiado el 26/12/2026): explorar y
-  conquistar van en paralelo. El explorador es una **sonda de la colonia**, con sus propias
+  jugar van en paralelo. El explorador es una **sonda de la colonia**, con sus propias
   plazas (1 o 2 exploraciones a la vez al empezar, ampliables más adelante), para que
   reconocer siga siendo una decisión y no algo gratis e infinito.
 - **A pie** (sección 14): vas tú con el autómata y la reconoces en unos minutos, viendo lo que

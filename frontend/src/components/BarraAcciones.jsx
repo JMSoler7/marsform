@@ -8,15 +8,13 @@ import Glyph from './Glyph'
  * sitio. En el móvil no sale: allí mandan «Ahora» (`FranjaAhora`) y los mandos del mapa.
  *
  * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
- * opción se quedan apagados. Lo que está en marcha va en piezas pequeñas encima, menos la conquista,
- * cuyo tiempo va dentro de su botón.
+ * opción se quedan apagados. Lo que está en marcha va en piezas pequeñas encima.
  */
 export default function BarraAcciones({
   player, onGo, building, consoleOpen, onBuild, onWorld, onConsole,
 }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
-  const work = now?.proximo?.tipo === 'conquista' ? now.proximo : null
   const trip = player?.expedicion?.segundos != null
     ? { ...player.expedicion, tipo: 'expedicion' }
     : null
@@ -34,36 +32,30 @@ export default function BarraAcciones({
   const since = player?._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const leftOf = (one) => formatLeft(one.segundos - since)
 
-  /** Un botón de «Ahora»: su opción o, en «Conquistar», la obra en marcha. */
+  /** Un botón de «Ahora»: su opción. */
   const action = (tipo, verb, glyph) => {
     const option = options.find((one) => one.tipo === tipo)
-    const timed = tipo === 'conquistar' ? work : null
-    let label = verb
-    if (option) label = textOf(option).join(': ')
-    if (timed) label += `${option ? ';' : ':'} en marcha, ${runningText(timed)}, ${leftOf(timed)}`
+    const label = option ? textOf(option).join(': ') : verb
     return (
       <button
         type="button"
         className="franja-item"
         title={label}
         aria-label={label}
-        disabled={!option && !timed}
-        onClick={() => onGo?.(option ?? timed)}
+        disabled={!option}
+        onClick={() => onGo?.(option)}
       >
         <Glyph name={glyph} size={18} />
         <b>{verb}</b>
-        {timed && <span>· {leftOf(timed)}</span>}
       </button>
     )
   }
 
-  const clocks = going.filter((one) => one !== work)
-
   return (
     <div className="barra">
-      {clocks.length > 0 && (
+      {going.length > 0 && (
         <div className="barra-relojes">
-          {clocks.map((one) => (
+          {going.map((one) => (
             <button
               key={one.tipo}
               type="button"

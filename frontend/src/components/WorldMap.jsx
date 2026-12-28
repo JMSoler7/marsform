@@ -97,9 +97,9 @@ export default function WorldMap({
       ctx.fillStyle = GROUND
       ctx.fillRect(0, 0, size, size)
 
-      // Lo tuyo: la colonia y las obras abiertas fuera de ella.
+      // Lo tuyo.
       ctx.fillStyle = YOURS
-      ;[...(data.cells ?? []), ...(data.fronts ?? [])].forEach(([x, y]) => paint(x, y))
+      ;(data.cells ?? []).forEach(([x, y]) => paint(x, y))
 
       // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
       const line = Math.max(1, Math.round(dpr))

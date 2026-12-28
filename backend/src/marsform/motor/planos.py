@@ -108,7 +108,7 @@ def tiempo_de_obra(plano, current_level, *, anillo, celdas, ajustes):
     Hasta `GAME_BUILD_SHORT_CELLS`, lo que da `build_time`. Con más, de `GAME_BUILD_MIN_SECONDS` a
     `GAME_BUILD_MAX_SECONDS`, multiplicando por nivel y por `anillo` de la parcela, salvo que
     el plano pida más al levantarlo (el puerto): entonces manda el plano. Las obras
-    instantáneas de la apertura se deciden aparte (`operations.opening_build`).
+    instantáneas de la apertura se deciden aparte (`construccion.opening_build`).
     """
     if celdas <= ajustes.GAME_BUILD_SHORT_CELLS:
         return build_time(plano, current_level, crecimiento=ajustes.GAME_BUILD_GROWTH)
