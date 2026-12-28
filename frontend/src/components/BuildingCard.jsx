@@ -113,7 +113,8 @@ export default function BuildingCard({
     : !supported ? capitalize(missing)
     : !free ? 'Todas tus cuadrillas están ocupadas.'
     // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
-    : affordable && !target ? 'Elige parcela'
+    // En la bandeja no hace falta: pulsar la ficha la coge y el mapa marca dónde cabe.
+    : affordable && !target && !mini ? 'Elige parcela'
     : null
 
   // El detalle con el teclado, cuando no hay «?» que lo abra. No es un `<button>`: en Firefox no
@@ -196,18 +197,26 @@ export default function BuildingCard({
        *
        * Cogida, se planta con un clic en el mapa (ver `MapCanvas`), que es lo que hace que instalar
        * cinco placas sean cinco clics y no cinco arrastres.
+       *
+       * En la bandeja, **sin parcela elegida el clic normal también la coge**, pero para plantar una
+       * sola: al plantarla se suelta (ver `GamePage.handleSelect`).
        */
       onClick={(event) => {
         const sticky = event.ctrlKey || event.metaKey
         if (sticky) {
-          onArm?.(blueprint.key)
+          onArm?.(blueprint.key, true)
           if (ready) onBuild(blueprint.key, true)
           // Con una parcela elegida y aun así sin poder, el motivo importa. Sin parcela elegida no
           // hay nada que explicar: cogerla **es** lo que se ha pedido.
-          else if (target) setOpen(true)
+          if (target && !ready) setOpen(true)
+          else if (mini) setOpen(false)
           return
         }
         if (armed) return onArm?.(null)
+        if (mini && can && !target) {
+          setOpen(false)
+          return onArm?.(blueprint.key)
+        }
         return ready ? onBuild(blueprint.key) : setOpen(!open)
       }}
     >
