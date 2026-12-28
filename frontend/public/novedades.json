@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Fuera «Tiempos»: el mapa de esperas ya no dice nada con la conquista jugada",
+    "texto": "Se quita el botón «Tiempos» y el mapa de esperas, y la Ayuda ya no dice que explorar lo lejano lleve horas.",
+    "pr": 525,
+    "issue": 521
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Novedades: a la vista solo el último día, lo demás tras «Anteriores»",
     "texto": "Novedades enseña solo lo del último día; lo demás está a un toque en «Anteriores».",
     "pr": 524,
