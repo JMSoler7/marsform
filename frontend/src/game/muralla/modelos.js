@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { COLORES } from './colores'
-import { WH } from './geometria'
 
 const { PI, cos, sin, max, round } = Math
 
@@ -58,23 +57,6 @@ export function textura(f) {
 export const tapaLuz = (c) => new THREE.MeshStandardMaterial({
   color: '#222', emissive: c, emissiveIntensity: 0.9,
 })
-
-export function muroGeo(len) {
-  const g = [
-    tinta(pon(caja(len, WH, 0.62, 0.05), 0, WH / 2, 0), '#8b8f98'),
-    tinta(pon(caja(len, 0.4, 0.95, 0.05), 0, 0.2, 0), '#565a66'),
-    tinta(pon(caja(len, 0.22, 0.82, 0.04), 0, WH - 0.32, 0), '#5f6470'),
-  ]
-  const n = max(2, round(len / 1.35))
-  for (let i = 0; i <= n; i++) {
-    g.push(tinta(pon(caja(0.26, WH - 0.1, 0.95, 0.05), -len / 2 + (i * len) / n, WH / 2, 0), '#6b707c'))
-  }
-  for (let i = 0; i < n; i++) {
-    g.push(tinta(pon(caja(len / n - 0.55, 0.9, 0.72, 0.05), -len / 2 + (i + 0.5) * (len / n), 1.35, 0),
-      i % 3 === 1 ? '#c96a3c' : '#a4a8b0'))
-  }
-  return mergeGeometries(g)
-}
 
 /** La barrera de la Oruga: postes bajos y dos travesaños, a lo largo de X. */
 export function barreraGeo(len) {
@@ -193,55 +175,4 @@ export function cuerpoAutomata(chasis, mat) {
     malla(b, pon(ico(0.2, 1), 0.62, 0.28, 0.3), e, false)
   }
   return o
-}
-
-// ---------- el tirador ----------
-
-/**
- * El bastión en la muralla y, encima, la persona con la ametralladora pesada. `gira` apunta a lo
- * largo de X; dentro, `arma` es lo que retrocede y `boca`, donde sale el fogonazo. Las alturas van
- * desde el suelo y `puesto` es la altura del arma.
- */
-export function cuerpoTirador(puesto, mat) {
-  const g = new THREE.Group()
-  const suelo = puesto - 1.3
-  const base = [
-    tinta(pon(caja(2.2, suelo, 2.6, 0.12), -0.3, suelo / 2, 0), '#747986'),
-    tinta(pon(caja(2.7, 0.3, 3.1, 0.08), -0.3, suelo, 0), '#d9d5cb'),
-  ]
-  for (const z of [-1.4, 1.4]) {
-    for (const x of [-1.4, -0.3, 0.8]) base.push(tinta(pon(caja(0.5, 0.55, 0.3, 0.06), x, suelo + 0.4, z), '#5f6470'))
-  }
-  malla(g, mergeGeometries(base), mat.METAL)
-  const gira = new THREE.Group()
-  gira.position.y = puesto
-  g.add(gira)
-  // La persona, detrás del arma: traje claro, mochila y visera.
-  malla(gira, mergeGeometries([
-    tinta(pon(caja(0.3, 0.7, 0.3, 0.1), -0.9, -0.85, -0.25), D),
-    tinta(pon(caja(0.3, 0.7, 0.3, 0.1), -0.9, -0.85, 0.25), D),
-    tinta(pon(caja(0.7, 0.9, 0.85, 0.25), -0.9, -0.1, 0), '#f4ede0'),
-    tinta(pon(caja(0.35, 0.7, 0.65, 0.1), -1.35, 0, 0), '#e8702a'),
-    tinta(pon(ico(0.38, 2), -0.85, 0.65, 0), '#f4ede0'),
-    tinta(pon(caja(0.8, 0.22, 0.2, 0.08), -0.4, 0.05, -0.38), '#e8702a'),
-    tinta(pon(caja(0.8, 0.22, 0.2, 0.08), -0.4, 0.05, 0.38), '#e8702a'),
-  ]), mat.METAL)
-  malla(gira, pon(caja(0.14, 0.2, 0.46, 0.05), -0.5, 0.67, 0), brillo('#6fe8da', 1.6), false)
-  // El afuste, fijo, y el arma, que retrocede.
-  malla(gira, tinta(pon(cil(0.14, 0.3, 1.2, 8), 0.35, -0.7, 0), D), mat.METAL)
-  const arma = new THREE.Group()
-  gira.add(arma)
-  malla(arma, mergeGeometries([
-    tinta(pon(caja(1.3, 0.5, 0.5, 0.08), 0.2, 0, 0), D),
-    tinta(pon(cil(0.11, 0.11, 1.6, 8), 1.55, 0.1, 0, 1, 1, 1, 0, 0, PI / 2), '#565a66'),
-    tinta(pon(cil(0.17, 0.17, 0.9, 8), 1.25, 0.1, 0, 1, 1, 1, 0, 0, PI / 2), G),
-    tinta(pon(caja(0.5, 0.5, 0.35, 0.06), 0.25, -0.05, 0.45), '#c96a3c'),
-  ]), mat.METAL)
-  const boca = malla(arma, mergeGeometries([
-    pon(ico(0.34, 0), 2.6, 0.1, 0, 1.8, 0.8, 0.8),
-    pon(ico(0.2, 0), 2.45, 0.1, 0, 0.7, 2.4, 0.7),
-    pon(ico(0.2, 0), 2.45, 0.1, 0, 0.7, 0.7, 2.4),
-  ]), brillo('#ffd070', 5), false)
-  boca.visible = false
-  return { g, gira, arma, boca }
 }

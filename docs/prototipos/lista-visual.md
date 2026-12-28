@@ -5,37 +5,42 @@ diseña; cada tema se prototipa con varias variantes en una página y, elegida u
 
 ## Dónde está cada cosa
 
-Todo en este repositorio, en ramas:
+Las propuestas de todos los temas están en la rama `propuestas-visuales`, en `frontend/src/propuestas/`.
+Esa rama no se fusiona: de ahí se copia lo elegido, y lo demás se tira. Para verlas:
+`npm --prefix frontend run dev` y `/propuestas.html?tema=TEMA&v=LETRA&vista=VISTA`. Todo lo elegido de la
+batalla, junto: `?tema=elegido&v=A1&vista=partida` (`A2` y `A3`, noche y tormenta; `vista=lejos`, un
+anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve y saca la captura.
 
-| qué | rama |
-|---|---|
-| Los prototipos: bichos (`/bichos-prototipo.html?variante=D`) y tirador con muralla (`/muralla-prototipo.html?variante=A`) | `bichos-siluetas` |
-| Los bichos nuevos, ya en el juego (#593) | `nit` |
+## Decidido por el dueño (28/12/2026)
 
-Para verlos: `git switch bichos-siluetas` y `npm --prefix frontend run tirador` (o `run bichos`).
-
-## Decidido
-
-- **Bichos:** la variante D, «Guerrero» (28/12/2026).
-- **Tirador:** la línea del **Infante** (variante A), pero **mucho más trabajado** que el prototipo
-  (el dueño, 28/12/2026).
+| tema | elegido | dónde |
+|---|---|---|
+| Bichos | D, «Guerrero» | ya en el juego (#593) |
+| 1 Tirador | A, de línea | `tirador.js` |
+| 2 y 3 Muralla y tramos | C, «Presa» | `muralla.js` |
+| 4 y 5 Autómatas | B, «Militar» | `automatas.js` |
+| 6 Efectos | A, cine bélico, **más gore** | `mundo.js`: `efectos('A')` y `gore` |
+| 7 Campo | A, «Cañones»; **los cráteres no tocan el muro** | `mundo.js`: `campo('A')` |
+| 8 Colonia y cierre | A, «Invernaderos» | `mundo.js`: `colonia('A')` |
+| 9 Luz | A1 día, A2 noche con focos y A3 tormenta de polvo | `mundo.js`: `luz` |
+| 10 Bichos nuevos | B, «Coraza» (solo el dibujo) | `bichos.js` |
+| 12 Autómatas del mapa e iconos | A, «Tinta» | `mapa.js` |
+| 13 Muralla del mapa | C, «Presa» | `mapa.js` |
+| 14 Edificios | A, «Blindados» | `edificios.js` |
+| 15, 16 y 17 Interfaz, entrada y letra | B, «Visor»: Chakra Petch y Share Tech Mono | `docs/prototipos/visor/` |
+| 18 Ceniza | B, «Caparazón» | `bichos.js`: `ceniza` |
+| 19 Colonos | A, trajes espaciales | `colonos.js` |
 
 ## Por decidir
 
-- La muralla: la de la variante A, u otra mezcla (las torres de celosía de la B encajan bien).
 - La cámara: la de arriba, por detrás del tirador o las dos con una tecla.
-
-## Lo siguiente
-
-1. Medir los bichos nuevos en un navegador con tarjeta gráfica.
-2. Rehacer el Infante con más detalle, con dos o tres propuestas dentro de esa línea.
-3. Pasar lo elegido a la #587, que es la que pone las reglas del tirador.
+- Qué hacen los bichos nuevos (10): cambian las reglas.
 
 ## La muralla (3D)
 - [x] Bichos: guerrero, guerrero alfa y tanque (variante D).
-- [ ] 1. El tirador (#587): elegida la línea del Infante; falta trabajarlo a fondo.
-- [ ] 2. La muralla de la colonia: tres propuestas hechas; falta elegir.
-- [ ] 3. Los tramos que se construyen: a medias, cerrado, roído y roto; postes.
+- [x] 1. El tirador: A, «De línea», en el juego (#650).
+- [x] 2. La muralla de la colonia: C, «Presa», en el juego (#650).
+- [x] 3. Los tramos que se construyen: a medias, cerrado, roído y roto; postes (#650).
 - [ ] 4. Los seis autómatas: Trípode, Nevera, Oruga, Zumbador, Rodillo, Remachadora.
 - [ ] 5. Los autómatas por nivel, y averiados.
 - [ ] 6. Efectos: disparos, explosiones, hielo, sangre, restos en el suelo.
