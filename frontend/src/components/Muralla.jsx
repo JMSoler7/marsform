@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
-import { enciendeSonido } from '../game/muralla/sonido'
+import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
 import { cierraVieja } from '../game/muralla/cierraVieja'
 import { formatAmount } from '../game/resources'
+import Glyph from './Glyph'
 import './Muralla.css'
 
 // Lo que tarda en salir el resumen, para ver cómo se cierra (o cómo caen).
@@ -29,6 +30,10 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   // Lo que ha contestado el servidor al terminar: `null` mientras no conteste.
   const [envio, setEnvio] = useState(null)
   const [seguro, setSeguro] = useState(false)
+  const [pausa, setPausa] = useState(false)
+  // La misma pausa para el bucle, que no puede esperar a que React repinte.
+  const enPausa = useRef(false)
+  const [mudo, setMudo] = useState(silenciado)
   // Los mandos a la vista: solo con ratón y teclado, y hasta la primera victoria.
   const [ayuda] = useState(
     () => !window.matchMedia('(pointer: coarse)').matches && !localStorage.getItem(CLAVE_GANADA))
@@ -116,6 +121,7 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       raf = requestAnimationFrame(fotograma)
       const real = Math.max(0, (ahora - antes) / 1000)
       antes = ahora
+      if (enPausa.current) return
       avanza(Math.min(real, 0.05), real)
       if (ahora - ultimoHud > 80) {
         ultimoHud = ahora
@@ -127,6 +133,10 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
     setMensaje('¡Levantad el muro!')
     reloj = setTimeout(() => setMensaje(''), 2500)
     raf = requestAnimationFrame(fotograma)
+    // Cambiar el tamaño borra el lienzo: en pausa hay que volver a pintarlo, sin mover nada. Los
+    // diez segundos de reloj son para que no se quede temblando.
+    const repintaQuieto = () => { if (enPausa.current) dibujo.pinta(0, 10) }
+    window.addEventListener('resize', repintaQuieto)
 
     // Las pruebas paran el reloj y avanzan la partida a mano. Ver `scripts/muralla.mjs`.
     if (localStorage.getItem('marsform_prueba')) {
@@ -143,6 +153,7 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       cancelAnimationFrame(raf)
       clearTimeout(reloj)
       clearTimeout(relojFin)
+      window.removeEventListener('resize', repintaQuieto)
       delete window.__muralla
       escena.current = null
       dibujo.cierra()
@@ -152,6 +163,23 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   const J = partida?.J
   const acabada = !!J?.S.end
 
+  const pausar = () => {
+    if (!J || J.S.end) return
+    // Lo que se estuviera arrastrando se suelta.
+    dedo.current = null
+    J.mando.sujeta = false
+    enPausa.current = true
+    setPausa(true)
+  }
+  const seguir = () => {
+    enPausa.current = false
+    setPausa(false)
+  }
+  const alternaSilencio = () => {
+    silencia(!mudo)
+    setMudo(!mudo)
+  }
+
   const retirarse = () => {
     if (!J || acabada) return
     if (!seguro) {
@@ -160,6 +188,8 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
     }
     J.rendirse()
     setSeguro(false)
+    // Con Esc en pausa: el final tiene que correr.
+    seguir()
   }
   useEffect(() => {
     if (!seguro) return undefined
@@ -174,7 +204,25 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
   useEffect(() => {
     if (!J) return undefined
     const onKey = (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const letra = e.key.toLowerCase()
+      // El mapa de debajo también escucha la «p» (`MapCanvas`): aquí se queda.
+      if (letra === 'p') e.stopPropagation()
+      if (e.repeat) return
+      if (letra === 'p') {
+        if (enPausa.current) seguir()
+        else pausar()
+        return
+      }
+      if (letra === 'm') {
+        silencia(!silenciado())
+        setMudo(silenciado())
+        return
+      }
+      if (enPausa.current) {
+        if (e.code === 'Space') e.preventDefault()
+        return
+      }
       const n = '123456789'.indexOf(e.key)
       if (e.key.length === 1 && n >= 0) J.elige(n)
       if (e.code === 'KeyQ' || e.code === 'Space') {
@@ -186,12 +234,20 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       dedo.current = null
       J.mando.sujeta = false
     }
-    window.addEventListener('keydown', onKey)
+    const oculta = () => { if (document.hidden) pausar() }
+    // Puede que se haya cambiado de ventana mientras bajaba la partida.
+    if (document.hidden || !document.hasFocus()) pausar()
+    // En captura, para llegar antes que el mapa.
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', pausar)
+    document.addEventListener('visibilitychange', oculta)
     window.addEventListener('pointerup', suelta)
     window.addEventListener('pointercancel', suelta)
     window.addEventListener('blur', suelta)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', pausar)
+      document.removeEventListener('visibilitychange', oculta)
       window.removeEventListener('pointerup', suelta)
       window.removeEventListener('pointercancel', suelta)
       window.removeEventListener('blur', suelta)
@@ -274,14 +330,32 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
                 <i key={i} className={t.lock ? 'ok' : ''}><b style={{ width: `${t.h * 100}%` }} /></i>
               ))}
             </div>
-            <p className="muralla-mensaje" role="status">{mensaje}</p>
+            <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
-          {!acabada && (
-            <button type="button" className="btn muralla-salir" onClick={retirarse}>
-              {seguro ? '¿Seguro?' : 'Retirarse'}
+          {/* Tapa el juego y los mandos: el clic que sigue no llega a ninguno. */}
+          {pausa && !acabada && (
+            <button
+              type="button" className="muralla-pausa" onClick={seguir}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              Pausa
             </button>
           )}
+
+          <div className="muralla-esquina">
+            {!acabada && (
+              <button type="button" className="btn" onClick={retirarse}>
+                {seguro ? '¿Seguro?' : 'Retirarse'}
+              </button>
+            )}
+            <button
+              type="button" className="btn muralla-sonido" onClick={alternaSilencio}
+              aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
+            >
+              <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
+            </button>
+          </div>
 
           {hud.combo > 2 && <p className="muralla-combo">×{hud.combo}<small>de golpe</small></p>}
 

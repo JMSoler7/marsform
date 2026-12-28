@@ -53,6 +53,7 @@ function sections({ green, probes }) {
         touch ? 'Arrastra para mover al autómata. Toca otro para cambiar.'
           : 'Mantén el clic para mover al autómata. Clic en otro, o 1–9, para cambiar.',
         !touch && 'Habilidad: Q, espacio o clic derecho.',
+        !touch && 'P: pausa. M: silencio.',
         'Quieto junto a un tramo, lo construye.',
         'Los bichos roen los tramos abiertos y muerden. El gigante tumba hasta los cerrados.',
         'Sin vida, un autómata se avería. Otro lo repara al acercarse.',
