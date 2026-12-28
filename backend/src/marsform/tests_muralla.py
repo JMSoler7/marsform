@@ -544,6 +544,8 @@ class HordaTests(SimpleTestCase):
         self.assertEqual(oleadas, sorted(set(oleadas)), medida)
         for oleada, salido in zip(oleadas, medida['salido']):
             self.assertGreaterEqual(salido, oleada, medida)
+        # Aunque no se cierre ningún tramo, siguen viniendo mientras queden.
+        self.assertLess(medida['paron'], 10, medida)
         # Cuando se acaba, no sale nadie más.
         self.assertEqual((medida['total'], medida['quedan']), (medida['horda'], 0), medida)
 
