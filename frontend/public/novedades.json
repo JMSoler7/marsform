@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Máquina desenterrada: el aviso dice su habilidad en la muralla, no su oficio",
+    "texto": "Al desenterrar una máquina, el aviso te dice qué hace en la muralla, como congelar o embestir.",
+    "pr": 536,
+    "issue": 533
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La tira de máquinas distingue las averiadas y dice cuándo vuelven",
     "texto": "Las máquinas averiadas se ven ahora en rojo en la tira de la izquierda, con el tiempo que falta para que vuelvan.",
     "pr": 535,
