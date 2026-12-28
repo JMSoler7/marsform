@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Novedades: a la vista solo el último día, lo demás tras «Anteriores»",
+    "texto": "Novedades enseña solo lo del último día; lo demás está a un toque en «Anteriores».",
+    "pr": 524,
+    "issue": 522
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: «Otra vez» al perder, sin pasar por el mapa",
     "texto": "Si pierdes una muralla o te retiras, «Otra vez» te devuelve a la misma celda al momento, con el muro como lo dejaste, mientras te queden autómatas libres.",
     "pr": 520,
