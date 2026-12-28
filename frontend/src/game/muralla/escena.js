@@ -13,6 +13,7 @@ import {
   barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { piedras } from './piedras'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
@@ -124,14 +125,10 @@ export function crearEscena(lienzo, J, { semilla }) {
   // ---------- rocas y mesas ----------
   {
     const g = []
-    for (let i = 0; i < 95; i++) {
-      const x = sr(-10, 50)
-      const z = sr(-34, 20)
-      if (hypot((x - 1) / 17, z / 14) < 1) continue
-      const s = sr(0.25, 1.5) * (S0() < 0.12 ? 2 : 1)
+    // Las rocas salen de `piedras.js`, que es con lo que se choca.
+    for (const { i, x, z, s, o, sy, sz, giro } of piedras(semilla)) {
       const q = ico(1, 1)
       const v = q.attributes.position
-      const o = S0() * 99
       for (let j = 0; j < v.count; j++) {
         const X = v.getX(j)
         const Y = v.getY(j)
@@ -139,7 +136,7 @@ export function crearEscena(lienzo, J, { semilla }) {
         const k = 0.62 + 0.6 * ruido(X * 1.7 + o, Z * 1.7 + Y * 2.3 + o)
         v.setXYZ(j, X * k, Y * k, Z * k)
       }
-      g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sr(0.6, 1), s * sr(0.8, 1.4), S0(), S0() * 6, S0()),
+      g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sy, s * sz, ...giro),
         ['#7a3a28', '#94492f', '#5f2d2c'][i % 3]))
     }
     for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
