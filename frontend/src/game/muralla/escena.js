@@ -8,22 +8,23 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
+import { azar, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
-  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoTirador, ico, malla, materiales, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
+import { animaBicho, cuerpoBicho, mataBicho, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
 
-const { sin, cos, min, max, abs, hypot, atan2, floor, PI, random: R } = Math
+const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
 
 /**
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
- * pantalla a suelo) y `cierra()`.
+ * pantalla a suelo, y adonde va el arma) y `cierra()`.
  */
 export function crearEscena(lienzo, J, { semilla }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -280,6 +281,40 @@ export function crearEscena(lienzo, J, { semilla }) {
     return { ...o, g, halo, chapa, color, alcance, tiron }
   })
 
+  // ---------- el tirador ----------
+  const tirador = J.tirador ? cuerpoTirador(PUESTO.y, mat) : null
+  let retroceso = 0
+  let fogonazo = 0
+  let luzBoca = null
+  if (tirador) {
+    tirador.g.position.set(PUESTO.x, 0, PUESTO.z)
+    scene.add(tirador.g)
+    luzBoca = new THREE.PointLight('#ffc060', 0, 12, 1.6)
+    scene.add(luzBoca)
+  }
+  /** La punta del cañón, hacia donde apunta ahora. */
+  const boca = () => {
+    const a = J.tirador.a
+    return [PUESTO.x + cos(a) * 2.6, PUESTO.y + 0.1, PUESTO.z + sin(a) * 2.6]
+  }
+  function pintaTirador(dt) {
+    if (!tirador) return
+    tirador.gira.rotation.y = -J.tirador.a
+    fogonazo = max(0, fogonazo - dt)
+    retroceso = max(0, retroceso - dt * 9)
+    // Con menos movimiento pedido, ni retroceso ni destello de luz.
+    tirador.arma.position.x = calma ? 0 : -retroceso * 0.22
+    tirador.boca.visible = fogonazo > 0
+    if (fogonazo > 0) tirador.boca.rotation.x = R() * PI
+    luzBoca.intensity = fogonazo > 0 && !calma ? 60 : 0
+    luzBoca.position.fromArray(boca())
+    // Humea mientras está bloqueada.
+    if (dt > 0 && J.tirador.bloqueada && R() < dt * 16) {
+      const [x, y, z] = boca()
+      fx.puff(x, y, z, '#e8dcd4', 0.9, 0.9, 0.5)
+    }
+  }
+
   // ---------- bichos y proyectiles ----------
   const molde = moldesDeBicho()
   const vivos = new Map()
@@ -297,40 +332,27 @@ export function crearEscena(lienzo, J, { semilla }) {
       if (!v) {
         v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
         v.t.rotation.set(0, 0, 0)
-        v.t.position.y = 0
+        v.t.position.set(0, 0, 0)
+        v.golpe = 0
+        v.cargaba = false
         scene.add(v.g)
         vivos.set(b.uid, v)
       }
       v.g.position.set(b.x, b.y, b.z)
       if (b.dead) {
         v.g.scale.setScalar(b.d.s * clamp((1.7 - b.dead) * 2))
-        v.t.rotation.x = b.rx
-        if (b.volteo) v.t.position.y = 1.6
+        mataBicho(v, b)
         continue
       }
       const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
-      if (v.mat !== m) {
-        v.mat = m
-        v.cuerpo.material = m
-        v.patas.forEach((p) => { p.m.material = m })
-        v.ojo.visible = m !== molde.hielo
-      }
+      visteBicho(v, m, molde)
       v.g.scale.setScalar(b.d.s)
       if (b.fly) {
         v.t.rotation.set(b.rx, 0, b.rz)
         continue
       }
       v.g.rotation.y = -b.dir
-      v.t.rotation.x = 0
-      v.t.position.y = b.run ? abs(sin(J.S.t * 12 * b.sp + b.ph)) * 0.12 : 0
-      v.t.rotation.z = b.k === 2 && b.wind > 0 ? 0.55 * (1 - abs(b.wind - 0.25)) : 0
-      for (const p of v.patas) {
-        const f = b.ph + (p.f % 2 ^ (p.s > 0) ? PI : 0)
-        if (b.fz <= 0) {
-          p.l.rotation.y = (p.s < 0 ? PI : 0) + (1 - p.f) * 0.5 * p.s + sin(f) * 0.38 * (b.run ? 1 : 0.12)
-          p.l.rotation.x = max(0, cos(f)) * -0.35 * (b.run ? 1 : 0.1)
-        }
-      }
+      if (b.fz <= 0) animaBicho(v, b, J.S.t, dt)
       if (b.k === 2 && b.wind > 0 && aviso < avisos.length) {
         const t = avisos[aviso++]
         t.visible = true
@@ -406,9 +428,18 @@ export function crearEscena(lienzo, J, { semilla }) {
   function cuenta(e) {
     const seg = e.seg != null ? J.segs[e.seg] : null
     switch (e.tipo) {
+      case 'tiro':
+        fx.bala(boca(), e.a, e.dio)
+        fogonazo = 0.05
+        retroceso = 1
+        SONIDOS.ametralladora()
+        if (e.dio) SONIDOS.impacto()
+        break
+      case 'recalentada': SONIDOS.recalentada(); break
+      case 'armalista': SONIDOS.armalista(); break
       case 'disparo':
         fx.traza(e.de, e.a)
-        SONIDOS.disparo()
+        SONIDOS.rafaga()
         break
       case 'lanza':
         fx.burst(e.x, 1.6, e.z, 8, [bots[e.bot].color, '#fff'], 4, { glow: 1, life: 0.3 })
@@ -439,7 +470,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           SONIDOS.romper()
         } else {
           fx.burst(e.x, e.y, e.z, e.k === 2 ? 90 : 9, ['#b9d63a', '#7f9a1f', '#4a1c18'], 6, { s: e.s * 1.6 })
-          SONIDOS.aplasta()
+          SONIDOS.baja()
         }
         if (e.k === 2) {
           SONIDOS.estallido()
@@ -447,6 +478,7 @@ export function crearEscena(lienzo, J, { semilla }) {
           fx.boomLight(e.x, e.z, '#ffb060', 900)
         }
         break
+      case 'oleada': SONIDOS.oleada(); break
       case 'embiste': SONIDOS.embestida(); break
       case 'choque': SONIDOS.romper(); break
       case 'aplasta': SONIDOS.aplasta(); break
@@ -644,19 +676,26 @@ export function crearEscena(lienzo, J, { semilla }) {
   const v2 = new THREE.Vector2()
   const suelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const punto = new THREE.Vector3()
+  // El arma apunta a la altura de un cuerpo, no al suelo: se dispara a lo que se ve.
+  const cuerpos = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.7)
+  const enCuerpos = new THREE.Vector3()
 
   return {
-    /** El punto del suelo que hay bajo un punto de la pantalla. */
+    /** El punto del suelo que hay bajo un punto de la pantalla y, en `tiro`, adonde va el arma. */
     apunta(clientX, clientY) {
       const r = lienzo.getBoundingClientRect()
       v2.set(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2)
       rayo.setFromCamera(v2, cam)
-      return rayo.ray.intersectPlane(suelo, punto) ? { x: punto.x, z: punto.z } : null
+      if (!rayo.ray.intersectPlane(suelo, punto) || !rayo.ray.intersectPlane(cuerpos, enCuerpos)) {
+        return null
+      }
+      return { x: punto.x, z: punto.z, tiro: { x: enCuerpos.x, z: enCuerpos.z } }
     },
     /** Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. */
     pinta(dt, real) {
       for (const e of J.sucesos) cuenta(e)
       pintaAutomatas(dt)
+      pintaTirador(dt)
       pintaBichos(dt)
       pintaBarreras()
       pintaMuros(dt)

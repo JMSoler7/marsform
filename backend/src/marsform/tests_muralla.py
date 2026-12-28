@@ -47,7 +47,7 @@ class MotorTests(SimpleTestCase):
         entera = self.dificultad(4)
         uno = self.dificultad(4, cuadrilla=automatas('raso'))
         dos = self.dificultad(4, cuadrilla=automatas('raso', 'raso'))
-        for clave in ('ritmo', 'tope', 'vida_bichos', 'gigante'):
+        for clave in ('ritmo', 'tope', 'horda', 'vida_bichos', 'gigante'):
             self.assertLess(uno[clave], dos[clave], clave)
             self.assertLess(dos[clave], entera[clave], clave)
         self.assertGreater(uno['obra'], dos['obra'])
@@ -70,8 +70,9 @@ class MotorTests(SimpleTestCase):
 
     def test_crece_con_el_anillo_y_tiene_tope(self):
         cerca, lejos = self.dificultad(1), self.dificultad(20)
-        self.assertEqual((cerca['ritmo'], cerca['tope'], cerca['gigantes']), (0.43, 14, 0))
-        self.assertEqual((lejos['ritmo'], lejos['tope'], lejos['gigantes']), (1.45, 44, 2))
+        cifras = ('ritmo', 'tope', 'horda', 'gigantes')
+        self.assertEqual([cerca[clave] for clave in cifras], [0.43, 34, 220, 0])
+        self.assertEqual([lejos[clave] for clave in cifras], [1.45, 80, 600, 2])
         self.assertEqual(self.dificultad(3)['gigantes'], 1)
 
     def test_un_nido_y_la_guardia_la_endurecen(self):
@@ -79,6 +80,7 @@ class MotorTests(SimpleTestCase):
         for con in (self.dificultad(2, nido=True), self.dificultad(2, guardia=True)):
             self.assertGreater(con['ritmo'], base['ritmo'])
             self.assertGreater(con['tope'], base['tope'])
+            self.assertGreater(con['horda'], base['horda'])
             self.assertEqual(con['gigantes'], 1)
 
     def test_con_menos_muro_por_hacer_se_puede_ganar_antes(self):
@@ -182,6 +184,9 @@ class ApiTests(TestCase):
                          ('raso', 1, 'canonazo'))
         for clave in ('vida', 'dano', 'recarga', 'velocidad', 'construir'):
             self.assertIn(clave, uno)
+        self.assertEqual(partida['tirador'], MURALLA['tirador'])
+        for clave in ('dano', 'cadencia', 'calor', 'enfriado', 'radio'):
+            self.assertGreater(partida['tirador'][clave], 0, clave)
         estado = self.jugador()
         self.assertEqual(estado['soldiers'][0]['out'], plazas)
         self.assertEqual(estado['conquistas'], [{'partida': partida['partida'], 'x': 1, 'y': 1}])
@@ -470,7 +475,8 @@ def caso(brigada, anillo, *, nivel=1, nido=False, guardia=False, torpe=False, pa
         'dificultad': muralla.dificultad(
             anillo, nido=nido, guardia=guardia, alturas=alturas, cuadrilla=entran,
             reglas=MURALLA),
-        'alturas': alturas, 'automatas': entran, 'partidas': partidas, 'torpe': torpe}
+        'alturas': alturas, 'automatas': entran, 'tirador': muralla.tirador(reglas=MURALLA),
+        'partidas': partidas, 'torpe': torpe}
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
@@ -504,6 +510,18 @@ class PrimerasCeldasTests(SimpleTestCase):
                 self.assertGreaterEqual(medida['victorias'], minimo * self.PARTIDAS, medida)
                 if not torpe:
                     self.assertTrue(35 <= medida['media'] <= 45, medida)
+
+    def test_hay_horda_a_la_vista(self):
+        """Muchos a la vez (#582): de 15 a 25 en el pico del anillo 1 y 40 o más lejos."""
+        medidas = jugar([
+            caso(brigada, anillo, partidas=20)
+            for brigada, anillo in (
+                (('raso',), 1), (('raso', 'raso'), 1), (('raso', 'raso'), 8))])
+
+        uno, dos, lejos = (medida['vivos'] for medida in medidas)
+        for vivos in (uno, dos):
+            self.assertTrue(15 <= vivos <= 25, medidas)
+        self.assertGreaterEqual(lejos, 40, medidas)
 
     @equilibrio
     def test_la_duracion_crece_poco_a_poco(self):
@@ -560,6 +578,36 @@ class ChoquesTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class HordaTests(SimpleTestCase):
+    """La horda tiene un número y cada tramo cerrado suelta una oleada (#582), en la simulación
+    de verdad (`muralla-horda.mjs`).
+    """
+
+    def test_no_pasa_de_su_numero_y_cerrar_un_tramo_suelta_una_oleada(self):
+        casos = [caso(('raso', 'raso'), anillo, partidas=0) for anillo in (1, 4)]
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-horda.mjs')],
+            input=json.dumps({'casos': casos, 'semillas': 4}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        self.assertEqual(medida['partidas'], 8)
+        self.assertLessEqual(medida['demas'], 0, medida)
+        # Una oleada por cada tramo que deja huecos, cada vez mayor: la del último hueco, la que más.
+        oleadas = medida['oleadas']
+        self.assertEqual(len(oleadas), 6, medida)
+        self.assertEqual(oleadas, sorted(set(oleadas)), medida)
+        for oleada, salido in zip(oleadas, medida['salido']):
+            self.assertGreaterEqual(salido, oleada, medida)
+        # Aunque no se cierre ningún tramo, siguen viniendo mientras queden.
+        self.assertLess(medida['paron'], 10, medida)
+        # Cuando se acaba, no sale nadie más.
+        self.assertEqual((medida['total'], medida['quedan']), (medida['horda'], 0), medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class BarreraTests(SimpleTestCase):
     """La barrera de la Oruga en la simulación de verdad (`muralla-barrera.mjs`)."""
 
@@ -582,6 +630,46 @@ class BarreraTests(SimpleTestCase):
         self.assertAlmostEqual(medida['duro'], habilidad['duracion'], delta=0.1)
         self.assertAlmostEqual(medida['despues'], medida['fuera'])
         self.assertEqual(medida['tramos'], 7)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class TiradorTests(SimpleTestCase):
+    """El jugador dispara desde la muralla (#587), en la simulación de verdad
+    (`muralla-tirador.mjs`).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-tirador.mjs')],
+            input=json.dumps(caso(('raso', 'raso'), 1, partidas=0)),
+            capture_output=True, text=True, check=True, timeout=120)
+        cls.medida = json.loads(salida.stdout)
+
+    def test_disparar_mata_a_lo_que_se_apunta(self):
+        self.assertTrue(1 <= self.medida['menudo'] <= 2, self.medida)
+        # También al que está fuera, detrás del muro.
+        self.assertTrue(1 <= self.medida['tras_el_muro'] <= 2, self.medida)
+        self.assertTrue(self.medida['despedido'], self.medida)
+        # Un clic que no llega a un paso dispara igual.
+        self.assertEqual(self.medida['clic'], 1, self.medida)
+
+    def test_se_puede_fallar(self):
+        self.assertGreater(self.medida['fallos'], 5, self.medida)
+        self.assertEqual(self.medida['dano_al_fallar'], 0, self.medida)
+
+    def test_el_arma_se_bloquea_al_calentarse_y_se_recupera(self):
+        self.assertTrue(3 <= self.medida['hasta_bloquear'] <= 7, self.medida)
+        # Bloqueada no dispara, ni con el gatillo apretado.
+        self.assertEqual(self.medida['tiros_bloqueada'], 0, self.medida)
+        self.assertTrue(0.5 <= self.medida['bloqueo'] <= 3, self.medida)
+        self.assertGreater(self.medida['tiros_despues'], 0, self.medida)
+        self.assertEqual(self.medida['frio'], 0, self.medida)
+
+    def test_el_gigante_aguanta_las_balas(self):
+        self.assertGreater(self.medida['gigante'], 0.7, self.medida)
 
 
 class FichaDelTallerTests(TestCase):

@@ -1,7 +1,8 @@
 /**
  * Una IA sencilla que juega «La muralla avanza», adaptada de
  * `docs/prototipos/la-muralla-avanza-ia.cjs` a la partida del juego: cualquier número de autómatas y
- * cualquier mezcla de chasis. Sirve para las pruebas y para medir el equilibrio.
+ * cualquier mezcla de chasis. Sirve para las pruebas y para medir el equilibrio. Con tirador,
+ * además, dispara.
  *
  * Es una función suelta, sin dependencias, para poder mandarla tal cual a la página.
  */
@@ -13,6 +14,14 @@ export function juegaPaso(J) {
   const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
   const ayudante = caido && bots.filter((o) => !o.down)
     .sort((a, c) => distancia(a, caido) - distancia(c, caido))[0]
+
+  // El tirador: al bicho que más cerca tenga de un autómata, y suelta antes de que se bloquee.
+  if (J.tirador) {
+    const apuro = (e) => Math.min(...bots.filter((o) => !o.down).map((o) => distancia(e, o)))
+    const blanco = J.bugs.filter((b) => !b.dead).sort((a, c) => apuro(a) - apuro(c))[0]
+    if (blanco) mando.tiro = { x: blanco.x, z: blanco.z }
+    mando.fuego = !!blanco && J.tirador.calor < 0.85
+  }
 
   bots.forEach((b) => {
     if (b.down) return

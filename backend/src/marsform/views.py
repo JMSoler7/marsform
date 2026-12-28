@@ -1212,6 +1212,7 @@ def start_game(request):
     return Response({
         'partida': game.pk, 'x': x, 'y': y, 'semilla': game.semilla,
         'dificultad': game.dificultad, 'alturas': heights, 'automatas': automata,
+        'tirador': muralla.tirador(reglas=MURALLA),
         'player': serialize_player(player, active),
     }, status=201)
 

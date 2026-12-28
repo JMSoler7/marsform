@@ -3,20 +3,21 @@
  * sonido. Sale del prototipo `docs/prototipos/la-muralla-avanza.html`.
  *
  * Se avanza con `paso(dt)`. Lo que pasa y hay que enseñar se deja en `sucesos`, que quien dibuja
- * vacía en cada fotograma. Con lo que da el servidor al empezar (semilla, dificultad, alturas y
- * autómatas) la partida no necesita nada más; al terminar, `resultado()` es lo que se le manda.
+ * vacía en cada fotograma. Con lo que da el servidor al empezar (semilla, dificultad, alturas,
+ * autómatas y tirador) la partida no necesita nada más; al terminar, `resultado()` es lo que se le
+ * manda.
  */
 import { choca, crearCaminos } from './caminos'
-import { azar, cerca, clamp, dentro, lerp, P, tramos, WH } from './geometria'
+import { azar, cerca, clamp, dentro, ESPERAN, lerp, P, PUESTO, tramos, WH } from './geometria'
 import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
 
 // Las castas: la menuda, la gorda y el gigante. `s` es su tamaño.
 export const CASTAS = [
-  { hp: 20, v: 6.2, s: 0.46, d: 7 },
-  { hp: 46, v: 4.4, s: 0.7, d: 13 },
-  { hp: 620, v: 2.5, s: 2.15, d: 0, gigante: true },
+  { hp: 11, v: 6.2, s: 0.46, d: 1.5 },
+  { hp: 28, v: 4.4, s: 0.7, d: 3 },
+  { hp: 900, v: 2.5, s: 2.15, d: 0, gigante: true },
 ]
 
 /** Desde que un tramo asoma del suelo, para: no se cruza andando. */
@@ -25,13 +26,28 @@ export const ASOMA = 0.12
 const CUERPOS = CASTAS.map((d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 }))
 const AUTOMATA = { muro: 0, bulto: 0.9 }
 // Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
-const ROE = [0.011, 0.022]
+const ROE = [0.0025, 0.005]
+
+// La horda: qué parte se guarda para las oleadas que suelta cada tramo al cerrarse, qué parte del
+// tope de vivos forma una oleada de las que van por tiempo y cuántos salen como mucho por segundo.
+const RESERVA = 0.65
+const OLEADA = 0.4
+const SALEN = 30
+// Cuando solo queda lo guardado, de qué tamaño son las que van por tiempo, frente a las normales.
+const GOTEO = 0.5
+// El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
+const REPARTO = [3, 2, 4, 1, 5, 0, 6]
+
+// Cuánto se desvía como mucho cada bala del tirador de donde se apunta, y con qué fuerza despide
+// al que mata (menudo, gordo).
+const DISPERSION = 0.45
+const DESPIDE = [14, 8]
 
 // Dónde aterriza cada autómata; a partir del quinto, en un corro dentro de la celda.
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
 
-export function crearPartida({ semilla, dificultad, alturas, automatas }) {
+export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
   const R = azar(semilla)
   const rr = (a, b) => a + R() * (b - a)
 
@@ -56,7 +72,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       radio: a.habilidad?.radio ?? 0, dura: a.habilidad?.duracion ?? 0, senuelo: 0,
       // La barrera: lo larga y ancha que es y a cuánto deja la marcha de quien la cruza.
       largo: a.habilidad?.largo ?? 0, ancho: a.habilidad?.ancho ?? 0, freno: a.habilidad?.freno ?? 1,
-      max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cd: a.recarga, v: a.velocidad,
+      max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cadencia: a.cadencia ?? 0,
+      cd: a.recarga, v: a.velocidad,
       // Con una brigada corta, cada uno levanta más deprisa (`motor/muralla.dificultad`).
       construir: a.construir * (dificultad.obra ?? 1),
       x, z, y: 0, a: 0, tx: x, tz: z, c: 0, down: false, rev: 0, stun: 0, dash: 0, fire: 0,
@@ -87,8 +104,29 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     caminos.pon(clave, muros, redondos)
     for (const b of bugs) b.think = 0
   }
-  // Lo que apunta el jugador, el autómata elegido y si lo está llevando.
-  const mando = { x: 4, z: 0, sel: 0, sujeta: false }
+  // La horda: tiene un número fijado al empezar y espera fuera de cámara, delante de cada tramo.
+  // `grupos` dice dónde y cuántos (para el minimapa).
+  const total = dificultad.horda ?? 0
+  const grupos = ESPERAN.map(([x, z]) => ({ x, z, n: 0 }))
+  for (let i = 0; i < total; i++) grupos[REPARTO[i % REPARTO.length]].n++
+  // Los tramos que faltan por cerrar al empezar: cada uno menos el último suelta una oleada.
+  const porCerrar = segs.filter((s) => !s.lock).length
+  const guardados = porCerrar > 1 ? Math.round(total * RESERVA) : 0
+  let reserva = guardados
+  let sueltos = total - guardados
+  const soltaron = new Set()
+  // Los que ya han recibido la orden de salir: por qué tramo va cada uno.
+  let saliendo = []
+  let goteo = 0
+  // Lo que apunta el jugador, el autómata elegido y si lo está llevando. `tiro` es adonde apunta
+  // el arma; `fuego`, el gatillo apretado; `pulso`, un clic tan corto que no llega a un paso.
+  const mando = {
+    x: 4, z: 0, sel: 0, sujeta: false, tiro: { x: 12, z: 0 }, fuego: false, pulso: false,
+  }
+  // El tirador (`docs/diseno.md` §18): no construye y los bichos no le alcanzan. Sus cifras, `arma`,
+  // las manda el servidor. Su azar va aparte: disparar no cambia cómo sale la horda.
+  const tirador = arma ? { ...PUESTO, a: 0, calor: 0, bloqueada: false, fire: 0 } : null
+  const desvio = azar(semilla ^ 0x7172)
 
   const prog = () => segs.reduce((a, s) => a + s.h, 0) / segs.length
 
@@ -108,7 +146,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     return b
   }
 
-  function golpea(b, d, dx = 0, dz = 0, f = 0, up = 7) {
+  function golpea(b, d, dx = 0, dz = 0, f = 0, up = 7, rafaga = false) {
     if (b.dead) return
     const hielo = b.fz > 0
     if (hielo) {
@@ -132,21 +170,24 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       b.vy = up * rr(0.8, 1.2)
       b.hitBy = new Set([b])
     }
-    if (b.hp <= 0) mata(b, hielo)
+    if (b.hp <= 0) mata(b, hielo, rafaga)
   }
 
-  function mata(b, hielo) {
+  function mata(b, hielo, rafaga) {
     b.dead = hielo ? 9 : 0.001
     S.muertos++
-    S.combo++
-    S.ct = 1.5
-    S.mejor = max(S.mejor, S.combo)
+    // Los que caen por la ráfaga no hacen combo: es cosa de las habilidades.
+    if (!rafaga) {
+      S.combo++
+      S.ct = 1.5
+      S.mejor = max(S.mejor, S.combo)
+    }
     emite('muerte', { x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo })
     if (b.k === 2) {
       tiembla(1.6)
       S.lenta = 1
       di('¡Gigante abatido!', 2.4)
-    } else if (S.combo === 4 || S.combo === 8 || S.combo === 14) {
+    } else if (!rafaga && (S.combo === 4 || S.combo === 8 || S.combo === 14)) {
       S.lenta = 0.45
       tiembla(0.6)
     }
@@ -247,22 +288,128 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     }
   }
 
+  /** Da la orden de salir a `n` de la horda, repartidos entre los tramos `por`. */
+  function ordena(n, por, delante) {
+    const orden = Array.from({ length: n }, (_, i) => por[i % por.length].i)
+    saliendo = delante ? orden.concat(saliendo) : saliendo.concat(orden)
+  }
+
+  /** Un tramo recién cerrado suelta una oleada contra los huecos que quedan, cada vez mayor. */
+  function oleada(seg) {
+    const abiertos = segs.filter((s) => !s.lock)
+    if (soltaron.has(seg.i) || !abiertos.length) return
+    soltaron.add(seg.i)
+    // Con un solo hueco sale todo lo guardado: es el momento más fuerte.
+    const suma = ((porCerrar - 1) * porCerrar * (2 * porCerrar - 1)) / 6
+    const n = abiertos.length === 1 ? reserva
+      : min(reserva, Math.round((guardados * soltaron.size ** 2) / suma))
+    if (!n) return
+    reserva -= n
+    ordena(n, abiertos, true)
+    emite('oleada', { n })
+  }
+
+  /** Uno de los que esperan echa a andar desde delante del tramo `i`. */
+  function sale(i) {
+    const g = grupos[i]
+    // Si allí no queda nadie, viene del grupo más nutrido.
+    const de = g.n ? g : grupos.reduce((a, o) => (o.n > a.n ? o : a))
+    de.n--
+    const k = R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0
+    bicho(k, g.x + rr(-3, 3), g.z + rr(-3, 3))
+  }
+
+  /** Una bala: da al que esté más cerca de donde cae, si hay alguno a su alcance. */
+  function bala() {
+    const g = desvio() * PI * 2
+    const r = sqrt(desvio()) * DISPERSION
+    const x = mando.tiro.x + cos(g) * r
+    const z = mando.tiro.z + sin(g) * r
+    let o = null
+    let q = arma.radio
+    for (const b of bugs) {
+      if (b.dead) continue
+      const n = hypot(b.x - x, b.z - z) - b.d.s * 0.9
+      if (n < q) {
+        q = n
+        o = b
+      }
+    }
+    const a = o ? [o.x, o.y + o.d.s * 1.1, o.z] : [x, 0.1, z]
+    if (o) {
+      const l = hypot(o.x - tirador.x, o.z - tirador.z) || 1
+      const dx = (o.x - tirador.x) / l
+      const dz = (o.z - tirador.z) / l
+      golpea(o, arma.dano * (o.k === 2 ? arma.gigante : 1), 0, 0, 0, 0, true)
+      if (o.k < 2) {
+        // El que cae sale despedido (el helado se hace añicos); al que aguanta, lo empuja.
+        if (o.dead && o.dead < 1) {
+          o.fly = true
+          o.vx = dx * DESPIDE[o.k]
+          o.vz = dz * DESPIDE[o.k]
+          o.vy = 6
+        } else if (!o.dead && !o.fly && o.fz <= 0) {
+          o.x += dx * 0.35
+          o.z += dz * 0.35
+          choca(o, CUERPOS[o.k], muros, redondos)
+        }
+      }
+    }
+    emite('tiro', { a, dio: !!o })
+  }
+
+  /** El arma: dispara en ráfaga con el gatillo apretado, se calienta y, al tope, se bloquea. */
+  function dispara(dt) {
+    const T = tirador
+    const quiere = (mando.fuego || mando.pulso) && !S.end
+    mando.pulso = false
+    T.a = atan2(mando.tiro.z - T.z, mando.tiro.x - T.x)
+    // Sin arrastrar más de un paso de deuda, como los cañones.
+    T.fire = max(-dt, T.fire - dt)
+    if (T.bloqueada || !quiere) {
+      T.calor = max(0, T.calor - arma.enfriado * dt)
+      if (T.bloqueada && T.calor <= arma.vuelve) {
+        T.bloqueada = false
+        emite('armalista')
+      }
+      return
+    }
+    while (T.fire <= 0 && !T.bloqueada) {
+      T.fire += 1 / arma.cadencia
+      T.calor = min(1, T.calor + arma.calor)
+      bala()
+      if (T.calor >= 1) {
+        T.bloqueada = true
+        emite('recalentada')
+      }
+    }
+  }
+
   function llegada(dt) {
     S.next -= dt
-    if (S.next <= 0 && bugs.length < dificultad.tope) {
-      const n = 1 + floor(R() * (1.6 + S.t * 0.022))
-      const a = rr(-1.15, 1.15)
-      for (let i = 0; i < n; i++) {
-        const A = a + rr(-0.12, 0.12)
-        const k = R() < 0.12 + min(0.33, S.t * 0.005) ? 1 : 0
-        bicho(k, 3 + cos(A) * 27 + rr(-1.5, 1.5), sin(A) * 27 * 0.78 + rr(-1.5, 1.5))
-      }
-      S.next = (rr(0.75, 1.3) * (1.25 - min(0.55, S.t * 0.006)) * (0.6 + n * 0.3)) / dificultad.ritmo
+    if (S.next <= 0 && sueltos + reserva > 0) {
+      const abiertos = segs.filter((s) => !s.lock)
+      // Gastados los sueltos, tira de lo guardado, más despacio: mientras quede horda no dejan de
+      // venir, aunque no se cierre ningún tramo.
+      const quedan = sueltos || reserva
+      const parte = sueltos ? OLEADA : OLEADA * GOTEO
+      const n = min(quedan, max(3, Math.round(dificultad.tope * parte * rr(0.75, 1.25))))
+      if (sueltos) sueltos -= n
+      else reserva -= n
+      if (abiertos.length) ordena(n, [abiertos[floor(R() * abiertos.length)]])
+      S.next = rr(3, 4.2) / (0.7 + 0.3 * dificultad.ritmo)
+    }
+    // Salen a chorro, sin pasar del tope de vivos.
+    goteo = min(1, goteo + dt * SALEN)
+    if (goteo >= 1 && saliendo.length
+      && bugs.reduce((a, b) => a + (b.dead || b.k === 2 ? 0 : 1), 0) < dificultad.tope) {
+      goteo--
+      sale(saliendo.shift())
     }
     // Los gigantes salen repartidos según sube el muro.
-    const total = dificultad.gigantes
-    const umbral = 0.58 + (total > 1 ? (S.gigantes * 0.28) / (total - 1) : 0)
-    if (S.gigantes < total && prog() > umbral) {
+    const cuantos = dificultad.gigantes
+    const umbral = 0.58 + (cuantos > 1 ? (S.gigantes * 0.28) / (cuantos - 1) : 0)
+    if (S.gigantes < cuantos && prog() > umbral) {
       S.gigantes++
       const a = rr(-0.5, 0.5)
       bicho(2, 3 + cos(a) * 27, sin(a) * 20)
@@ -391,8 +538,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       }
     }
     // El que tiene cañón dispara solo.
-    if (b.disparo > 0 && b.stun <= 0) {
-      b.fire -= dt
+    if (b.disparo > 0 && b.cadencia > 0 && b.stun <= 0) {
+      // Sin arrastrar más de un paso de deuda: la cadencia sale exacta y sin ráfagas de golpe.
+      b.fire = max(-dt, b.fire - dt)
       let o = null
       let q = 10
       for (const e of bugs) {
@@ -406,9 +554,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
       if (o) {
         b.aim = atan2(o.z - b.z, o.x - b.x)
         if (b.fire <= 0) {
-          b.fire = 0.42
-          b.kick = 0.6
-          golpea(o, b.disparo)
+          b.fire += 1 / b.cadencia
+          b.kick = 0.3
+          golpea(o, b.disparo, 0, 0, 0, 0, true)
           emite('disparo', {
             de: [b.x + cos(b.aim) * 2, b.y + 1.6, b.z + sin(b.aim) * 2], a: [o.x, o.d.s * 1.1, o.z],
           })
@@ -729,6 +877,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     S.ganada = ganada
     S.duracion = S.t
     mando.sujeta = false
+    mando.fuego = false
+  }
+
+  /** El autómata elegido va adonde se apunta. */
+  function manda() {
+    const b = bots[mando.sel]
+    if (!b || b.down || S.end) return
+    b.tx = mando.x
+    b.tz = mando.z
   }
 
   function paso(dt) {
@@ -736,6 +893,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
     const vivos = bots.filter((b) => !b.down)
     if (!S.end) llegada(dt)
     for (const b of bots) autómata(b, dt, vivos)
+    if (tirador) dispara(dt)
     disparos(dt)
     caducan(dt)
     bichos(dt, vivos)
@@ -747,6 +905,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
         s.flash = 1
         tiembla(0.35)
         emite('cerrado', { seg: s.i })
+        oleada(s)
         if (segs.filter((q) => !q.lock).length === 1) di('¡Queda un hueco!', 2.5)
       }
       s.flash = max(0, s.flash - dt * 1.6)
@@ -794,12 +953,18 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
   }
 
   return {
-    S, segs, bots, mando, sucesos, dificultad,
+    S, segs, bots, mando, sucesos, dificultad, tirador,
+    castas: CASTAS,
     get bugs() { return bugs },
     get shells() { return shells },
     get barreras() { return barreras },
+    /** Cuántos son, cuántos quedan esperando fuera y dónde. */
+    get horda() {
+      return { total, quedan: grupos.reduce((a, g) => a + g.n, 0), grupos }
+    },
     paso,
     habilidad,
+    manda,
     prog,
     resultado,
     elige: (i) => { if (bots[i]) mando.sel = i },

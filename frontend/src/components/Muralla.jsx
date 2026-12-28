@@ -18,8 +18,9 @@ const ARRASTRE_PX = 10
 const ARRASTRE_MS = 250
 // Cada cuánto se apunta cómo va la partida, por si se recarga.
 const GUARDAR_MS = 2000
-// Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más.
-const CLAVE_GANADA = 'marsform.muralla_ganada'
+// Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más. La clave
+// cambió con los mandos de ratón (#587): quien ya había ganado los ve otra vez.
+const CLAVE_GANADA = 'marsform.muralla_ganada_raton'
 
 /**
  * «La muralla avanza» a pantalla completa (`docs/diseno.md` §18): pide la partida al servidor, la
@@ -47,6 +48,10 @@ export default function Muralla({
   const lienzo = useRef(null)
   const escena = useRef(null)
   const dedo = useRef(null)
+  // Los botones del ratón apretados desde que se pulsó sobre el juego; 0, ninguno.
+  const botones = useRef(0)
+  // La mira: sigue al ratón y dice el calor del arma.
+  const mira = useRef(null)
   const pedida = useRef(false)
   // El servidor ya tiene el final: no queda nada que guardar.
   const terminada = useRef(false)
@@ -126,6 +131,10 @@ export default function Muralla({
       ritmo += ((J.S.lenta > 0 ? 0.28 : 1) - ritmo) * 0.25
       J.paso(dt * ritmo)
       if (pintando) dibujo.pinta(dt * ritmo, real)
+      if (mira.current && J.tirador) {
+        mira.current.style.setProperty('--calor', J.tirador.calor.toFixed(3))
+        mira.current.classList.toggle('bloqueada', J.tirador.bloqueada)
+      }
       for (const e of J.sucesos) {
         if (e.tipo !== 'di') continue
         clearTimeout(reloj)
@@ -174,6 +183,12 @@ export default function Muralla({
         // Sin `pinta`, solo las reglas: sin tarjeta gráfica cada fotograma cuesta medio segundo.
         avanza: (dt, pinta) => avanza(dt, dt, pinta),
         repinta: () => setHud(foto(J)),
+        // Vuelve a echar a andar el reloj parado.
+        seguir: () => {
+          cancelAnimationFrame(raf)
+          antes = performance.now()
+          raf = requestAnimationFrame(fotograma)
+        },
       }
     }
 
@@ -195,15 +210,19 @@ export default function Muralla({
 
   const pausar = () => {
     if (!J || J.S.end) return
-    // Lo que se estuviera arrastrando se suelta.
-    dedo.current = null
-    J.mando.sujeta = false
+    // Lo que se estuviera arrastrando se suelta, y el gatillo.
+    suelta()
     enPausa.current = true
     setPausa(true)
   }
   const seguir = () => {
     enPausa.current = false
     setPausa(false)
+  }
+  function suelta() {
+    dedo.current = null
+    botones.current = 0
+    if (J) Object.assign(J.mando, { sujeta: false, fuego: false })
   }
   const alternaSilencio = () => {
     silencia(!mudo)
@@ -258,10 +277,6 @@ export default function Muralla({
         J.habilidad()
       }
     }
-    const suelta = () => {
-      dedo.current = null
-      J.mando.sujeta = false
-    }
     const oculta = () => { if (document.hidden) pausar() }
     // Puede que se haya cambiado de ventana mientras bajaba la partida.
     if (document.hidden || !document.hasFocus()) pausar()
@@ -288,25 +303,46 @@ export default function Muralla({
     return p
   }
 
+  /** El autómata que hay bajo el ratón o el dedo, si no es el elegido. */
+  const automataEn = (p, radio) => J.bots.find((b) => b.i !== J.mando.sel
+    && [p, p.tiro].some((q) => Math.hypot(b.x - q.x, b.z - q.z) < radio))
+
+  // Con ratón: el izquierdo dispara y el derecho mueve o elige. Se mira qué botones hay apretados
+  // (`e.buttons`) y no cuál avisa: con uno pulsado, el navegador no vuelve a dar `pointerdown`.
+  const raton = (e, p) => {
+    const ahora = e.buttons & 3
+    const nuevos = ahora & ~botones.current
+    botones.current = ahora
+    if (nuevos & 1) J.mando.pulso = true
+    J.mando.fuego = !!(ahora & 1)
+    if (nuevos & 2) {
+      const tocado = automataEn(p, 1.4)
+      if (tocado) J.elige(tocado.i)
+      else {
+        J.manda()
+        J.mando.sujeta = true
+      }
+    }
+    if (!(ahora & 2)) J.mando.sujeta = false
+  }
+
   const pulsa = (e) => {
     if (!J) return
     enciendeSonido()
-    const raton = e.pointerType === 'mouse'
-    if (!raton && !e.isPrimary) return
+    const conRaton = e.pointerType === 'mouse'
+    if (!conRaton && !e.isPrimary) return
     const p = apunta(e)
     if (!p) return
-    if (e.button === 2) {
-      J.habilidad()
+    if (conRaton) {
+      // Sin esto, al pasar disparando por encima de una tarjeta se pierde el ratón.
+      e.currentTarget.setPointerCapture(e.pointerId)
+      ponMira(e)
+      raton(e, p)
       return
     }
     // Con el dedo hace falta más margen para acertar en un autómata.
-    const radio = raton ? 1.4 : 2.4
-    const tocado = J.bots.find((b) => b.i !== J.mando.sel && Math.hypot(b.x - p.x, b.z - p.z) < radio)
+    const tocado = automataEn(p, 2.4)
     if (tocado) J.elige(tocado.i)
-    if (raton) {
-      if (!tocado) J.mando.sujeta = true
-      return
-    }
     // Con el dedo, un toque solo apunta: el autómata sale al arrastrar o al mantenerlo.
     const gesto = { x: e.clientX, y: e.clientY }
     dedo.current = gesto
@@ -315,18 +351,31 @@ export default function Muralla({
     }, ARRASTRE_MS)
   }
 
+  const ponMira = (e) => {
+    if (!mira.current) return
+    mira.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`
+    mira.current.hidden = false
+  }
+
   const mueve = (e) => {
     if (!J || (e.pointerType !== 'mouse' && !e.isPrimary)) return
-    apunta(e)
+    const p = apunta(e)
+    if (e.pointerType === 'mouse') {
+      ponMira(e)
+      // Solo cuenta lo que se apretó sobre el juego, no lo que entra ya apretado.
+      if (p && botones.current) raton(e, p)
+      return
+    }
     const gesto = dedo.current
     if (gesto && Math.hypot(e.clientX - gesto.x, e.clientY - gesto.y) > ARRASTRE_PX) {
       J.mando.sujeta = true
     }
   }
 
-  const tarjeta = (i) => {
+  const tarjeta = (i, e) => {
     enciendeSonido()
-    if (J.mando.sel === i) J.habilidad()
+    // Con ratón la tarjeta solo elige: la habilidad va adonde apunta, con Espacio.
+    if (J.mando.sel === i && e.pointerType !== 'mouse') J.habilidad()
     else J.elige(i)
     setHud(foto(J))
   }
@@ -340,8 +389,11 @@ export default function Muralla({
     <div className="muralla" role="dialog" aria-label="La muralla avanza">
       <canvas
         ref={lienzo} onPointerDown={pulsa} onPointerMove={mueve}
+        onPointerLeave={() => { if (mira.current) mira.current.hidden = true }}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {/* Antes que la pausa y el resumen, que la tapan. */}
+      {!fin && !acabada && <div ref={mira} className="muralla-mira" aria-hidden="true" hidden />}
 
       {!partida && !error && <p className="muralla-espera" role="status">Bajando a la celda…</p>}
 
@@ -361,6 +413,7 @@ export default function Muralla({
                 <i key={i} className={t.lock ? 'ok' : ''}><b style={{ width: `${t.h * 100}%` }} /></i>
               ))}
             </div>
+            {hud.horda > 0 && <p className="muralla-horda">Horda: {hud.horda}</p>}
             <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
@@ -394,11 +447,12 @@ export default function Muralla({
             <div className="muralla-tarjetas">
               {ayuda && !acabada && (
                 <div className="muralla-ayuda">
-                  <p>Quietos, construyen</p>
+                  <p>Tú disparas. Quietos, construyen</p>
                   <ul aria-label="Mandos">
-                    <li>Mover <kbd>Mantén clic</kbd></li>
-                    <li>Habilidad <kbd>Ratón</kbd> + <kbd>Espacio</kbd></li>
-                    {hud.bots.length > 1 && <li>Cambiar <kbd>Clic</kbd> <kbd>1–9</kbd></li>}
+                    <li>Disparar <kbd>Clic izquierdo</kbd></li>
+                    <li>Mover <kbd>Clic derecho</kbd></li>
+                    <li>Habilidad <kbd>Espacio</kbd></li>
+                    {hud.bots.length > 1 && <li>Cambiar <kbd>1–9</kbd></li>}
                     <li>Pausa <kbd>Esc</kbd></li>
                   </ul>
                 </div>
@@ -408,7 +462,7 @@ export default function Muralla({
                   key={b.id} type="button"
                   className={`${i === hud.sel ? 'sel' : ''}${b.down ? ' down' : ''}`}
                   aria-pressed={i === hud.sel}
-                  onPointerDown={() => tarjeta(i)}
+                  onPointerDown={(e) => tarjeta(i, e)}
                 >
                   <u style={{ transform: `scaleX(${b.down ? b.rev : b.espera})` }} />
                   <span><i style={{ background: COLORES[b.chasis] }}>{i + 1}</i>{b.nombre}</span>
@@ -485,6 +539,8 @@ function foto(J) {
   return {
     sel: J.mando.sel,
     combo: J.S.combo,
+    // Los que esperan fuera y los que ya están encima.
+    horda: J.horda.quedan + J.bugs.filter((b) => !b.dead).length,
     muro: Math.round(J.prog() * 100),
     tramos: J.segs.map((s) => ({ h: s.h, lock: s.lock })),
     bots: J.bots.map((b) => ({

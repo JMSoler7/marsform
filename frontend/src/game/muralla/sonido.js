@@ -67,15 +67,39 @@ function o(f, f2, len, v, tipo = 'sine', espera = 0) {
   s.stop(t + len)
 }
 
+/** `toca`, como mucho una vez cada `cada` segundos: con la horda, lo que sobra satura. */
+function sinPisarse(cada, toca) {
+  let siguiente = 0
+  return () => {
+    if (!ac || ac.currentTime < siguiente) return
+    siguiente = ac.currentTime + cada
+    toca()
+  }
+}
+
 export const SONIDOS = {
   disparo: () => n(1900, 0.09, 0.35, 1, 500),
+  // La ráfaga del Trípode: cada tiro, corto y bajo.
+  rafaga: sinPisarse(0.09, () => n(1700 + Math.random() * 500, 0.055, 0.2, 1, 500)),
+  // La ametralladora del tirador: más grave y más gorda que la del Trípode.
+  ametralladora: sinPisarse(0.07, () => {
+    n(1100 + Math.random() * 300, 0.09, 0.55, 0.7, 180, 'lowpass')
+    o(150, 45, 0.09, 0.5, 'square')
+  }),
+  impacto: sinPisarse(0.08, () => n(2400, 0.05, 0.22, 4, 900)),
+  // Vapor al bloquearse y el cerrojo al volver.
+  recalentada: () => { n(6000, 1, 0.5, 0.8, 1500, 'highpass'); o(520, 180, 0.3, 0.3, 'square') },
+  armalista: () => { o(600, 600, 0.05, 0.25, 'square'); o(900, 900, 0.07, 0.25, 'square', 0.08) },
+  // Los que caen uno tras otro.
+  baja: sinPisarse(0.08, () => n(700, 0.12, 0.3, 2, 200)),
+  oleada: () => { o(75, 48, 1, 0.55, 'sawtooth'); n(180, 0.9, 0.6, 1, 90) },
   estallido: () => { n(500, 0.6, 1.3, 0.5, 60, 'lowpass'); o(120, 32, 0.5, 1) },
   hielo: () => { n(5200, 0.5, 0.6, 3, 1800); o(1500, 2600, 0.25, 0.12) },
   romper: () => { n(3800, 0.3, 0.8, 1.5, 900); o(240, 60, 0.2, 0.6) },
   embestida: () => n(300, 0.4, 0.9, 0.8, 1500),
   aplasta: () => n(700, 0.14, 0.4, 2, 200),
   metal: () => { o(520, 500, 0.3, 0.35, 'square'); o(790, 770, 0.45, 0.25, 'triangle'); n(2600, 0.12, 0.6) },
-  mordisco: () => n(900, 0.1, 0.35, 3, 300),
+  mordisco: sinPisarse(0.12, () => n(900, 0.1, 0.35, 3, 300)),
   rugido: () => { o(110, 38, 1.3, 0.9, 'sawtooth'); n(240, 1.2, 0.9, 1, 80) },
   senuelo: () => [0, 0.16, 0.32].forEach((t) => o(700, 1300, 0.12, 0.3, 'triangle', t)),
   barrera: () => { n(900, 0.25, 0.8, 1, 200); o(180, 90, 0.2, 0.6, 'square'); o(620, 600, 0.2, 0.25, 'square', 0.08) },

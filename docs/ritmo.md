@@ -48,6 +48,93 @@ esperas: `simular --ritmo --semilla 1`.
   todo hasta el anillo 6, así que de las primeras horas no sale ninguna señal de reto.
 - A partir del anillo 11 la IA ya pierde a menudo con pocos autómatas de nivel 1.
 
+## La muralla con horda: ráfaga y oleadas (#582)
+
+Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide -- --inicio` (las máquinas a nivel 1;
+la tabla con niveles 3 y 6 tarda ya más de dos horas), 40 partidas por casilla y los mismos dos
+jugadores que abajo. **Las tablas de la sección siguiente son de antes de la horda** y quedan de historia.
+
+### Qué cambia
+
+- **El Trípode dispara en ráfaga:** 7 disparos por segundo (`cadencia`) de 6 de daño; antes, uno cada
+  0,42 s de 7. Un bicho menudo cae en uno o dos en los primeros anillos; lejos, en hasta tres.
+- **Muchos más bichos y más débiles:** vida de la menuda de 20 a 11 y de la gorda de 46 a 28; muerden y
+  roen bastante menos. El gigante, de 620 a 900, que la ráfaga lo tumbaba.
+- **La horda tiene un número** (`dificultad.horda`): 220 más 22 por anillo, hasta 600, antes de ajustar
+  por la brigada que entra (`brigada.exponente_horda`). El 35 % sale por tiempo y el 65 % lo sueltan los
+  tramos al cerrarse, cada oleada mayor que la anterior.
+- **El tope de vivos** pasa de 20 más 3 por anillo (máx. 44) a 34 más 4 (máx. 80).
+- **Antes:** alrededor de 1 bicho vivo de media en el anillo 1 (máximo 6) y 14–27 en toda la partida.
+
+### La horda
+
+Con la IA, celda normal; de media por partida, **bichos que salen · máximo de vivos a la vez**. Con un
+solo Trípode no se llega a 40 vivos ni en el anillo 8; la partida nueva entra con dos.
+
+| parque | anillo 1 | anillo 2 | anillo 3 | anillo 4 | anillo 5 | anillo 6 | anillo 7 | anillo 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Trípode, nivel 1 | 126 · 19 | 138 · 21 | 151 · 24 | 164 · 26 | 176 · 28 | 189 · 31 | 199 · 33 | 214 · 36 |
+| 2 Trípodes, nivel 1 | 158 · 25 | 170 · 28 | 186 · 32 | 208 · 35 | 227 · 38 | 227 · 41 | 242 · 44 | 264 · 47 |
+| 3 Trípodes, nivel 1 | 195 · 30 | 212 · 33 | 235 · 37 | 253 · 40 | 274 · 44 | 290 · 47 | 313 · 50 | 332 · 55 |
+| 3 Trípodes y 1 Nevera, nivel 1 | 206 · 31 | 226 · 35 | 247 · 40 | 267 · 43 | 288 · 46 | 309 · 49 | 329 · 53 | 348 · 58 |
+
+### Victorias y duración
+
+Victorias y duración media de las ganadas. En negrita, menos del 50 % o más de 3 minutos. Los anillos 1
+y 2 cumplen: 37–44 s y 100 % con la IA, 100 % con el torpe.
+
+| anillo | celda | parque | IA | torpe |
+| --- | --- | --- | --- | --- |
+| 1 | normal | 1 Trípode | 100 % · 40 s | 100 % · 46 s |
+| 1 | normal | 2 Trípodes | 100 % · 37 s | 100 % · 41 s |
+| 2 | normal | 1 Trípode | 100 % · 40 s | 100 % · 45 s |
+| 2 | guardada | 1 Trípode | 100 % · 43 s | 100 % · 48 s |
+| 2 | con nido | 1 Trípode | 100 % · 44 s | 100 % · 49 s |
+| 2 | normal | 2 Trípodes | 100 % · 37 s | 100 % · 41 s |
+| 2 | guardada | 2 Trípodes | 100 % · 39 s | 100 % · 43 s |
+| 2 | con nido | 2 Trípodes | 100 % · 40 s | 100 % · 44 s |
+| 3 | normal | 1 Trípode | 100 % · 50 s | 85 % · 56 s |
+| 3 | guardada | 1 Trípode | 95 % · 54 s | **43 % · 63 s** |
+| 3 | con nido | 1 Trípode | 85 % · 56 s | **33 % · 64 s** |
+| 3 | normal | 2 Trípodes | 100 % · 46 s | 85 % · 55 s |
+| 3 | guardada | 2 Trípodes | 100 % · 48 s | 80 % · 66 s |
+| 3 | con nido | 2 Trípodes | 100 % · 49 s | 65 % · 65 s |
+| 4 | normal | 1 Trípode | 98 % · 55 s | 90 % · 63 s |
+| 4 | guardada | 1 Trípode | 90 % · 58 s | 63 % · 70 s |
+| 4 | con nido | 1 Trípode | 73 % · 60 s | **38 % · 71 s** |
+| 4 | normal | 2 Trípodes | 100 % · 50 s | 80 % · 58 s |
+| 4 | guardada | 2 Trípodes | 100 % · 52 s | 70 % · 84 s |
+| 4 | con nido | 2 Trípodes | 98 % · 53 s | 58 % · 69 s |
+| 5 | normal | 1 Trípode | 100 % · 59 s | 93 % · 65 s |
+| 5 | guardada | 1 Trípode | 100 % · 62 s | 70 % · 72 s |
+| 5 | con nido | 1 Trípode | 73 % · 63 s | **15 % · 77 s** |
+| 5 | normal | 2 Trípodes | 100 % · 54 s | 80 % · 67 s |
+| 5 | guardada | 2 Trípodes | 100 % · 58 s | 58 % · 76 s |
+| 5 | con nido | 2 Trípodes | 98 % · 59 s | 63 % · 77 s |
+| 6 | normal | 1 Trípode | 100 % · 62 s | 68 % · 68 s |
+| 6 | guardada | 1 Trípode | 93 % · 67 s | **18 % · 77 s** |
+| 6 | con nido | 1 Trípode | 68 % · 67 s | **0 %** |
+| 6 | normal | 2 Trípodes | 100 % · 58 s | 68 % · 72 s |
+| 6 | guardada | 2 Trípodes | 100 % · 62 s | **35 % · 85 s** |
+| 6 | con nido | 2 Trípodes | 98 % · 63 s | **15 % · 91 s** |
+| 7 | normal | 1 Trípode | 98 % · 64 s | **38 % · 73 s** |
+| 7 | guardada | 1 Trípode | 90 % · 69 s | **3 % · 90 s** |
+| 7 | con nido | 1 Trípode | 80 % · 69 s | **0 %** |
+| 7 | normal | 2 Trípodes | 100 % · 61 s | 70 % · 78 s |
+| 7 | guardada | 2 Trípodes | 98 % · 66 s | **43 % · 96 s** |
+| 7 | con nido | 2 Trípodes | 90 % · 69 s | **30 % · 91 s** |
+| 8 | normal | 1 Trípode | 100 % · 68 s | **18 % · 80 s** |
+| 8 | guardada | 1 Trípode | 53 % · 76 s | **0 %** |
+| 8 | con nido | 1 Trípode | **30 % · 75 s** | **0 %** |
+| 8 | normal | 2 Trípodes | 100 % · 64 s | **43 % · 84 s** |
+| 8 | guardada | 2 Trípodes | 95 % · 73 s | **20 % · 100 s** |
+| 8 | con nido | 2 Trípodes | 93 % · 75 s | **15 % · 105 s** |
+
+### Lo que cuesta un paso
+
+Con 80 bichos vivos (el tope), `paso` tarda 0,4 ms de media y 1,5 ms el peor, en zion, sin pintar. No
+hace falta repartir los bichos en casillas.
+
 ## La muralla en las primeras horas: cuánto se gana y cuánto dura (#544, #569, #580)
 
 Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide`: 40 partidas por casilla (margen de

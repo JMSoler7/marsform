@@ -150,7 +150,8 @@ export function crearEfectos(scene) {
     fogonazo.intensity = k
   }
 
-  const trazas = Array.from({ length: 8 }, () => {
+  // Bastantes para varios cañones disparando en ráfaga.
+  const trazas = Array.from({ length: 32 }, () => {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(1, 0.09, 0.09),
       new THREE.MeshBasicMaterial({
@@ -162,17 +163,64 @@ export function crearEfectos(scene) {
   })
   let ti = 0
   function traza([x, y, z], [X, Y, Z]) {
-    const r = trazas[ti = (ti + 1) % 8]
+    const r = trazas[ti = (ti + 1) % trazas.length]
     r.t = 0.09
     r.m.visible = true
     r.m.position.set((x + X) / 2, (y + Y) / 2, (z + Z) / 2)
     r.m.scale.x = hypot(X - x, Y - y, Z - z)
     r.m.rotation.set(0, -atan2(Z - z, X - x), asin(max(-1, min(1, (Y - y) / r.m.scale.x))))
-    burst(X, Y, Z, 3, ['#ffe08a'], 3, { glow: 1, life: 0.25 })
+    burst(X, Y, Z, 2, ['#ffe08a'], 3, { glow: 1, life: 0.2 })
+  }
+
+  // Las balas del tirador: un trazo corto que viaja; al llegar, chispas si da y polvo si falla.
+  const geoBala = new THREE.BoxGeometry(1, 0.14, 0.14)
+  const matBala = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.4, 0.7), toneMapped: false })
+  const balas = Array.from({ length: 16 }, () => {
+    const m = new THREE.Mesh(geoBala, matBala)
+    m.visible = false
+    scene.add(m)
+    return { m, t: 0, de: new THREE.Vector3(), a: new THREE.Vector3(), dir: new THREE.Vector3() }
+  })
+  const EJE_X = new THREE.Vector3(1, 0, 0)
+  let bi = 0
+  function bala(de, a, dio) {
+    const b = balas[bi = (bi + 1) % balas.length]
+    b.de.fromArray(de)
+    b.a.fromArray(a)
+    b.largo = b.dir.subVectors(b.a, b.de).length()
+    b.dir.normalize()
+    b.m.quaternion.setFromUnitVectors(EJE_X, b.dir)
+    b.m.scale.x = 0.01
+    b.m.position.copy(b.de)
+    b.t = 0
+    b.dura = b.largo / 220
+    b.dio = dio
+    b.viva = true
+  }
+  function impacto([x, y, z], dio) {
+    if (dio) burst(x, y, z, 5, ['#ffe08a', '#b9d63a'], 5, { glow: 1, life: 0.25 })
+    else {
+      puff(x, 0.3, z, '#d89a70', 1.3, 0.5, 0.6)
+      burst(x, 0.2, z, 4, ['#a8512f', '#ffd27a'], 5)
+    }
   }
 
   function avanza(dt) {
     partes(dt)
+    for (const b of balas) {
+      if (!b.viva) continue
+      b.t += dt
+      if (b.t >= b.dura) {
+        b.viva = b.m.visible = false
+        impacto(b.a.toArray(), b.dio)
+        continue
+      }
+      const hasta = (b.t / b.dura) * b.largo
+      const largo = max(0.2, min(3.5, hasta))
+      b.m.visible = true
+      b.m.scale.x = largo
+      b.m.position.copy(b.de).addScaledVector(b.dir, max(0, hasta - largo / 2))
+    }
     for (const p of humo) {
       if (p.t <= 0) continue
       p.t -= dt
@@ -200,5 +248,5 @@ export function crearEfectos(scene) {
     fogonazo.intensity *= exp(-dt * 9)
   }
 
-  return { burst, puff, wave, boomLight, traza, discoPlano, aro, avanza }
+  return { burst, puff, wave, boomLight, traza, bala, discoPlano, aro, avanza }
 }

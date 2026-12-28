@@ -59,7 +59,8 @@ class Command(BaseCommand):
                 'dificultad': muralla.dificultad(
                     anillo, nido=reto == 'nido', guardia=reto == 'guardia', alturas=alturas,
                     cuadrilla=automatas, reglas=MURALLA),
-                'alturas': alturas, 'automatas': automatas, 'partidas': PARTIDAS})
+                'alturas': alturas, 'automatas': automatas,
+                'tirador': muralla.tirador(reglas=MURALLA), 'partidas': PARTIDAS})
 
         hilos = os.cpu_count() or 1
         with ThreadPoolExecutor(hilos) as grupo:

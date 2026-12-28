@@ -20,6 +20,50 @@
   touch-action: none;
 }
 .muralla button { touch-action: manipulation; }
+/* La mira del tirador: el aro se llena con el calor del arma y se pone rojo al bloquearse. */
+@media (pointer: fine) {
+  .muralla canvas { cursor: none; }
+}
+.muralla-mira {
+  --calor: 0;
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+}
+.muralla-mira[hidden] { display: none; }
+.muralla-mira::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ff8a2a calc(var(--calor) * 1turn), #fff3e6b0 0);
+  -webkit-mask: radial-gradient(closest-side, #0000 72%, #000 74% 98%, #0000);
+  mask: radial-gradient(closest-side, #0000 72%, #000 74% 98%, #0000);
+  filter: drop-shadow(0 0 2px #000);
+}
+.muralla-mira::after {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 19px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff3e6;
+  box-shadow: 0 0 0 1px #000a;
+}
+.muralla-mira.bloqueada::before {
+  background: conic-gradient(#ff2a18 calc(var(--calor) * 1turn), #ff2a1850 0);
+  animation: muralla-mira 0.25s steps(2) infinite;
+}
+.muralla-mira.bloqueada::after { background: #ff2a18; }
+@keyframes muralla-mira { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .muralla-mira.bloqueada::before { animation: none; }
+}
 .muralla-espera { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; }
 
 .muralla-arriba {
@@ -35,6 +79,7 @@
 .muralla-tramos i { flex: 1; height: 12px; background: #1b0d14b0; border-radius: 4px; overflow: hidden; }
 .muralla-tramos b { display: block; height: 100%; background: #ffae42; }
 .muralla-tramos .ok b { background: #7ff0e0; }
+.muralla-horda { margin: 5px 0 0; font-weight: 800; font-size: 13px; text-shadow: 0 1px 8px #000c; }
 .muralla-mensaje { margin: 8px 0 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 12px #000a; }
 /* Retirarse y el silencio, por encima del velo de la pausa. */
 .muralla-esquina {
