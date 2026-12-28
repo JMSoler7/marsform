@@ -380,6 +380,7 @@ export default function Muralla({
                   <ul aria-label="Mandos">
                     <li>Mover <kbd>Mantén clic</kbd></li>
                     <li>Habilidad <kbd>Espacio</kbd></li>
+                    {hud.bots.length > 1 && <li>Cambiar <kbd>Clic</kbd> <kbd>1–9</kbd></li>}
                   </ul>
                 </div>
               )}
