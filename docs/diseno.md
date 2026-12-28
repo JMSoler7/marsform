@@ -642,9 +642,15 @@ unos 93 s de juego).
   los que caen. Combos al llevarse varios.
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
-  se fija al empezar y crece con el anillo y con la brigada que entra. Espera fuera de
-  cámara, sin dibujarse, y entra corriendo por oleadas. Son muchos y débiles de uno en uno, y el Trípode dispara en
-  ráfaga. Vienen muy seguidas (cada 2 segundos, más o menos), aunque no se cierre ningún tramo.
+  se fija al empezar y crece con el anillo y con la brigada que entra. Son muchos y débiles de uno
+  en uno, y el Trípode dispara en ráfaga. Vienen en oleadas muy seguidas (cada 2 segundos, más o
+  menos), aunque no se cierre ningún tramo.
+- **La horda que espera es una masa que rodea la celda** (el dueño, 28/12/2026, #607), por los tres
+  lados de fuera; por el de la colonia no hay nadie. Se arremolina y se va cerrando, siempre más
+  allá de lo que ve la cámara (en pantallas anchas, más lejos), y no se dibuja en 3D. El minimapa
+  pinta un punto por bicho, donde está; los gigantes que faltan, más grandes. El que sale es el que
+  se veía: se desprende un trozo por el lado del hueco y entra andando desde su sitio. La masa se
+  vacía y no se rellena: los que esperan más los que pelean son el número que se enseña.
 - **La horda y el muro acaban a la vez** (el dueño, 28/12/2026, #604): el último bicho cierra el
   último hueco. Para que el final no se arrastre, los últimos vienen directos y más deprisa, y los
   gigantes salen según sale la horda, suba o no el muro. Se pierde si caen todos los autómatas.

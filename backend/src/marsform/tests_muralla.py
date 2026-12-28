@@ -625,6 +625,38 @@ class HordaTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class MasaTests(SimpleTestCase):
+    """La horda que espera es una masa que rodea la celda, y el que sale es el que se veía (#607),
+    en la simulación de verdad (`muralla-masa.mjs`).
+    """
+
+    def test_el_que_sale_es_el_que_se_veia_y_nadie_espera_a_la_vista(self):
+        # La primera celda y una con gigante y la horda grande.
+        casos = [caso(('raso', 'raso', 'remachadora'), anillo, partidas=0) for anillo in (1, 8)]
+
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-masa.mjs')],
+            # 16:10, 16:9 y 21:9, ya sin la barra.
+            input=json.dumps({'casos': casos, 'aspectos': [1.76, 1.9, 2.54]}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medidas = json.loads(salida.stdout)
+
+        self.assertEqual(len(medidas), 6)
+        for medida in medidas:
+            with self.subTest(aspecto=medida['aspecto'], total=medida['total']):
+                self.assertGreater(medida['salidos'], 100, medida)
+                # En unidades de la celda (la celda mide unas 24): nadie cambia de sitio de golpe.
+                # La masa se mueve cada 1/15 s, dos pasos de estos, y el que sale además anda uno.
+                self.assertLess(medida['salto'], 1.2, medida)
+                self.assertLess(medida['estreno'], 1.2, medida)
+                for fallo in ('a_la_vista', 'en_la_colonia', 'descuadres'):
+                    self.assertEqual(medida[fallo], 0, medida)
+                # La masa no se para: como mucho, alguno suelto contra un borde.
+                self.assertLess(medida['quietos'], medida['total'] * 0.01, medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class MuroTests(SimpleTestCase):
     """Cada bicho muerto levanta el muro, y horda y muro acaban a la vez (#604), en la simulación
     de verdad (`muralla-muro.mjs`).

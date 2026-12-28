@@ -8,7 +8,8 @@
  * manda.
  */
 import { choca, crearCaminos, cruza, salto } from './caminos'
-import { azar, cerca, clamp, dentro, ESPERAN, lerp, P, PUESTO, tramos, WH } from './geometria'
+import { ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
+import { crearMasa } from './masa'
 import { piedras } from './piedras'
 
 const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
@@ -50,8 +51,9 @@ const PRISA = 1.5
 const GIGANTE_SALE = [0.45, 0.35]
 // Muro que ya no se ve, en metros de tramo: errores de redondeo.
 const MIGA = 1e-6
-// El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
-const REPARTO = [3, 2, 4, 1, 5, 0, 6]
+// En pantallas más anchas que la de referencia la masa espera más lejos: mientras no se les ve,
+// corren esto de más por cada punto de proporción que sobra, para que el ritmo sea parecido.
+const TROTE = 0.35
 
 // Cuánto se desvía como mucho cada bala del tirador de donde se apunta, y con qué fuerza despide
 // al que mata (menudo, gordo).
@@ -121,18 +123,17 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     caminos.pon(clave, muros, redondos)
     for (const b of bugs) b.think = 0
   }
-  // La horda: tiene un número fijado al empezar y espera fuera de cámara, delante de cada tramo.
-  // `grupos` dice dónde y cuántos.
+  // La horda: tiene un número fijado al empezar y espera fuera de cámara, en una masa que rodea la
+  // celda (`masa.js`). Los gigantes esperan en ella como los demás.
   const total = dificultad.horda ?? 0
-  const grupos = ESPERAN.map(([x, z]) => ({ x, z, n: 0 }))
-  for (let i = 0; i < total; i++) grupos[REPARTO[i % REPARTO.length]].n++
+  const masa = crearMasa({ semilla, total, gigantes: dificultad.gigantes ?? 0 })
   // Los tramos que faltan por cerrar al empezar: cada uno menos el último suelta una oleada.
   const porCerrar = segs.filter((s) => !s.lock).length
   const guardados = porCerrar > 1 ? Math.round(total * RESERVA) : 0
   let reserva = guardados
   let sueltos = total - guardados
   const soltaron = new Set()
-  // Los que ya han recibido la orden de salir: por qué tramo va cada uno.
+  // Los que ya han recibido la orden de salir: sus sitios en la masa, en el orden en que saldrán.
   let saliendo = []
   let goteo = 0
   // Lo que apunta el jugador, el autómata elegido y si lo está llevando. `tiro` es adonde apunta
@@ -227,7 +228,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   const falta = (s) => (s.lock ? 0 : (1 - s.h) * s.len)
 
   /** Los gigantes que aún no han salido. */
-  const porSalir = () => max(0, dificultad.gigantes - S.gigantes)
+  const porSalir = () => masa.gigantes.length
 
   /**
    * Lo que levanta la muerte de `b`: su parte, según su peso, del muro que nadie lleva encima, más
@@ -235,7 +236,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
    */
   function levanta(b) {
     if (S.end) return
-    let otros = grupos.reduce((a, g) => a + g.n, 0) * CASTAS[0].peso + porSalir() * CASTAS[2].peso
+    let otros = masa.esperan.length * CASTAS[0].peso + porSalir() * CASTAS[2].peso
     let roido = 0
     for (const o of bugs) {
       if (o.dead) continue
@@ -391,7 +392,13 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   /** Da la orden de salir a `n` de la horda, repartidos entre los tramos `por`. */
   function ordena(n, por, delante) {
-    const orden = Array.from({ length: n }, (_, i) => por[i % por.length].i)
+    const trozos = por.map((s, i) => masa.desprende(
+      Math.floor(n / por.length) + (i < n % por.length ? 1 : 0), s))
+    // Uno de cada tramo por turno.
+    const orden = []
+    for (let i = 0; orden.length < trozos.reduce((a, o) => a + o.length, 0); i++) {
+      for (const trozo of trozos) if (trozo[i]) orden.push(trozo[i])
+    }
     saliendo = delante ? orden.concat(saliendo) : saliendo.concat(orden)
   }
 
@@ -410,14 +417,36 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     emite('oleada', { n })
   }
 
-  /** Uno de los que esperan echa a andar desde delante del tramo `i`. */
-  function sale(i) {
-    const g = grupos[i]
-    // Si allí no queda nadie, viene del grupo más nutrido.
-    const de = g.n ? g : grupos.reduce((a, o) => (o.n > a.n ? o : a))
-    de.n--
-    const k = R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0
-    bicho(k, g.x + rr(-3, 3), g.z + rr(-3, 3))
+  /** Si en ese sitio cabe un cuerpo de ese tamaño sin estar metido en una piedra. */
+  const libre = (o, bulto) => rocas.every((r) => hypot(o.x - r.x, o.z - r.z) >= r.r + bulto)
+
+  /** El que espera en `o` echa a andar desde donde está. */
+  function entra(o, k) {
+    masa.saca(o)
+    const b = bicho(k, o.x, o.z)
+    // Viene de fuera de cámara: ver `TROTE`.
+    b.lejos = true
+    return b
+  }
+
+  /** Sale el primero de la cola con sitio: ni en una piedra ni encima de otro, que lo apartaría de golpe. */
+  function sale() {
+    const cabe = (o) => libre(o, CUERPOS[1].bulto)
+      && bugs.every((b) => b.dead || hypot(o.x - b.x, o.z - b.z) >= 1)
+    let i = saliendo.findIndex(cabe)
+    if (i < 0) {
+      // Nadie de la cola tiene sitio: sale en su lugar otro de la masa.
+      const otro = masa.esperan.find((o) => o.orden === null && cabe(o))
+      if (!otro) return false
+      otro.orden = saliendo[0].orden
+      otro.destino = saliendo[0].destino
+      saliendo[0].orden = null
+      saliendo[0] = otro
+      i = 0
+    }
+    const [o] = saliendo.splice(i, 1)
+    entra(o, R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0)
+    return true
   }
 
   /** Una bala: da al que esté más cerca de donde cae, si hay alguno a su alcance. */
@@ -502,20 +531,22 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     // Salen a chorro, sin pasar del tope de vivos.
     goteo = min(1, goteo + dt * SALEN)
     if (goteo >= 1 && saliendo.length
-      && bugs.reduce((a, b) => a + (b.dead || b.k === 2 ? 0 : 1), 0) < dificultad.tope) {
-      goteo--
-      sale(saliendo.shift())
-    }
+      && bugs.reduce((a, b) => a + (b.dead || b.k === 2 ? 0 : 1), 0) < dificultad.tope
+      && sale()) goteo--
     // Los gigantes salen repartidos según sale la horda, suba o no el muro: con la última ya están
     // todos.
     const cuantos = dificultad.gigantes
     const [primero, mas] = GIGANTE_SALE
     const umbral = primero + (cuantos > 1 ? (S.gigantes * mas) / (cuantos - 1) : 0)
-    const salida = total ? (total - grupos.reduce((a, g) => a + g.n, 0)) / total : 1
+    const salida = total ? (total - masa.esperan.length) / total : 1
     if (S.gigantes < cuantos && salida >= umbral) {
+      const g = masa.gigantes[0]
+      if (!libre(g, CUERPOS[2].bulto)) {
+        masa.aparta(g, dt)
+        return
+      }
       S.gigantes++
-      const a = rr(-0.5, 0.5)
-      bicho(2, 3 + cos(a) * 27, sin(a) * 20)
+      entra(g, 2)
       tiembla(1)
       emite('gigante')
       di('¡Viene el gigante!', 2.4)
@@ -802,7 +833,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     const vacios = segs.filter((s) => s.h < ASOMA)
     const sueltos = segs.filter((s) => !s.lock)
     const senuelos = vivos.filter((o) => o.senuelo > 0 && !o.down)
-    const ultimos = !grupos.some((g) => g.n) && !porSalir()
+    const ultimos = !masa.esperan.length && !porSalir()
       && bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) <= ULTIMOS
     for (const b of bugs) {
       const d = b.d
@@ -988,7 +1019,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           rumbo = [dx, dz]
           // El frío y la barrera no se suman: manda el que más frene.
           const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
-          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : 1)
+          if (b.lejos && seVe(masa.vista, b.x, b.z)) b.lejos = false
+          const trote = b.lejos ? 1 + TROTE * max(0, masa.vista.aspecto - ASPECTO) : 1
+          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : trote)
           b.x += dx * v * dt
           b.z += dz * v * dt
         }
@@ -1055,6 +1088,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   function paso(dt) {
     S.t += dt
     const vivos = bots.filter((b) => !b.down)
+    // Antes de que salga nadie: el que sale lo hace desde donde está en este paso.
+    masa.paso(dt)
     if (!S.end) llegada(dt)
     for (const b of bots) autómata(b, dt, vivos)
     if (tirador) dispara(dt)
@@ -1116,15 +1151,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     get barreras() { return barreras },
     /** Los que quedan por matar: a la vista, esperando fuera y gigantes por salir. */
     get restan() {
-      return bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) + grupos.reduce((a, g) => a + g.n, 0)
-        + porSalir()
+      return bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) + masa.esperan.length + porSalir()
     },
-    /** Cuántos son, cuántos quedan esperando fuera, dónde y cuántos van ya a cada tramo. */
-    get horda() {
-      const vienen = grupos.map(() => 0)
-      for (const i of saliendo) vienen[i]++
-      return { total, quedan: grupos.reduce((a, g) => a + g.n, 0), grupos, vienen }
-    },
+    /** Cuántos son (sin gigantes) y cuántos quedan esperando fuera. */
+    get horda() { return { total, quedan: masa.esperan.length } },
+    /** Los sitios de los que esperan: `{ x, z, gigante }`. */
+    get masa() { return masa },
+    /** Lo que ve la cámara, para que la masa espere más allá (`geometria.campo`). */
+    encuadra: (aspecto, fov) => masa.encuadra(campo(aspecto, fov)),
     paso,
     habilidad,
     manda,
