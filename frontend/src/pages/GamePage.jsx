@@ -1042,7 +1042,8 @@ export default function GamePage() {
       {/* El anuncio de un chasis nuevo, ya de vuelta en el mapa. Fuera de la capa del HUD porque
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <Pista />
-      <DiscoveryNotice soldier={discovery} onClose={() => setDiscovery(null)} />
+      {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
+      <DiscoveryNotice soldier={conquista ? null : discovery} onClose={() => setDiscovery(null)} />
 
       {/* Al volver: el parte de la colonia y, plegadas, las novedades del juego. */}
       {returnOpen && (

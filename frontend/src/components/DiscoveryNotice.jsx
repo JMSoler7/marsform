@@ -1,4 +1,5 @@
 import AutomatonArt from './AutomatonArt'
+import { useEscape } from '../hooks/useEscape'
 import { CHASSIS } from '../game/muralla/chasis'
 
 /**
@@ -13,8 +14,12 @@ import { CHASSIS } from '../game/muralla/chasis'
  *
  * Y dice lo justo (`docs/diseno.md` §17): el dibujo, el nombre y lo que hace en la muralla (§18),
  * si tiene habilidad. Lo demás se mira en el taller, sin tapar el mapa.
+ *
+ * Se cierra con Intro (el botón nace con el foco) y con Escape.
  */
 export default function DiscoveryNotice({ soldier, onClose }) {
+  // Siempre montado: la tecla solo es suya con el aviso a la vista.
+  useEscape(onClose, !!soldier)
   if (!soldier) return null
 
   const role = soldier.role ?? 'shooter'
@@ -43,7 +48,14 @@ export default function DiscoveryNotice({ soldier, onClose }) {
           </span>
         </div>
 
-        <button type="button" className="btn btn-go btn-block" onClick={onClose}>
+        <button
+          type="button"
+          className="btn btn-go btn-block"
+          onClick={onClose}
+          // Un Intro que venía mantenido de antes no cierra lo que aún no se ha visto.
+          onKeyDown={(event) => { if (event.repeat) event.preventDefault() }}
+          autoFocus
+        >
           Al mapa
         </button>
       </div>
