@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Ficha del taller: subir enseña lo que gana el autómata en la muralla, no tiempos de obra",
+    "texto": "Al subir un taller ahora ves cuánta vida y daño gana su autómata en la muralla, y si te da uno más.",
+    "pr": 513,
+    "issue": 510
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: pausa y silencio",
     "texto": "En «La muralla avanza» puedes pausar con P (se pausa sola si cambias de ventana) y quitar el sonido con M o con el botón del altavoz.",
     "pr": 509,
