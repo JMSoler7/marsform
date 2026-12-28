@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: el jugador dispara con el ratón desde lo alto de la muralla",
+    "texto": "Ahora disparas tú: una ametralladora en lo alto de la muralla apunta con el ratón y dispara con el clic izquierdo, pero se calienta. Los autómatas se mueven con el clic derecho y su habilidad sale con Espacio.",
+    "pr": 594,
+    "issue": 587
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: los bichos son guerreros, con silueta propia por casta",
     "texto": "Los bichos de la muralla son ahora guerreros con garras, pico y patas de guadaña, y cada tipo se reconoce por su silueta: el gigante es un tanque acorazado que enciende la boca antes de atacar.",
     "pr": 593
