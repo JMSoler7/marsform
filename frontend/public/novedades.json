@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La ficha de la celda dice cuántos bichos hay",
+    "texto": "Antes de entrar en una celda ya ves cuántos bichos te esperan, con la misma cifra que tendrás al empezar la partida.",
+    "pr": 619,
+    "issue": 618
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Mapa: los bichos se parecen a los de la batalla, no a las hormigas antiguas",
     "texto": "Los bichos del mapa ya son los mismos guerreros que en la batalla, con su pico, sus garras y sus patas de guadaña, y sus nidos van a juego.",
     "pr": 616,
