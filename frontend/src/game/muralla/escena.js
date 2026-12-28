@@ -18,8 +18,9 @@ import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } fro
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
 import { BOCA, cuerpoTirador } from './tirador'
-import { animaBicho, cuerpoBicho, mataBicho, moldesDeBicho, visteBicho } from './bichos'
+import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
+import { crearRestos } from './restos'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
 import { SONIDOS } from './sonido'
@@ -124,6 +125,15 @@ export function crearEscena(lienzo, J, { semilla }) {
     return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b)
   }
   const fbm = (x, z) => ruido(x, z) * 0.55 + ruido(x * 2.1, z * 2.1) * 0.3 + ruido(x * 4.3, z * 4.3) * 0.15
+  /** La altura del suelo. */
+  function altura(x, z) {
+    if (x < -12) return 0
+    const d = max(0, hypot((x - 2) / 25, z / 16) - 1)
+    const n = fbm(x * 0.16 + 9, z * 0.16 + 4)
+    return (n - 0.45) * 0.35 * (dentro(x, z) ? 0.3 : 1) + d * d * 3.2 * (fbm(x * 0.09, z * 0.09) + 0.1)
+  }
+  // Lo que queda en el suelo y en el muro: el gore y las huellas de explosiones y hielo.
+  const restos = crearRestos(scene, altura)
   const K = new THREE.Color()
   const GG = new THREE.PlaneGeometry(130, 90, 190, 130).rotateX(-PI / 2).translate(14, 0, -6)
   const gp = GG.attributes.position
@@ -132,10 +142,9 @@ export function crearEscena(lienzo, J, { semilla }) {
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i)
     const z = gp.getZ(i)
-    const d = max(0, hypot((x - 2) / 25, z / 16) - 1)
     const n = fbm(x * 0.16 + 9, z * 0.16 + 4)
     const en = dentro(x, z)
-    gp.setY(i, x < -12 ? 0 : (n - 0.45) * 0.35 * (en ? 0.3 : 1) + d * d * 3.2 * (fbm(x * 0.09, z * 0.09) + 0.1))
+    gp.setY(i, altura(x, z))
     const rojo = K.set('#8e3f24').lerp(new THREE.Color('#c4774f'), clamp(n * 1.3 - 0.1))
       .lerp(new THREE.Color('#5d2a2c'), clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
     const verde = new THREE.Color('#3f7a3c').lerp(new THREE.Color('#9cc25a'), n)
@@ -423,6 +432,12 @@ export function crearEscena(lienzo, J, { semilla }) {
     let aviso = 0
     for (const b of J.bugs) {
       hay.add(b.uid)
+      // Reventado: ya no hay bicho, solo lo que sale despedido.
+      if (b.dead) {
+        hay.delete(b.uid)
+        restos.sigue(b)
+        continue
+      }
       let v = vivos.get(b.uid)
       if (!v) {
         v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
@@ -434,11 +449,6 @@ export function crearEscena(lienzo, J, { semilla }) {
         vivos.set(b.uid, v)
       }
       v.g.position.set(b.x, b.y, b.z)
-      if (b.dead) {
-        v.g.scale.setScalar(b.d.s * clamp((1.7 - b.dead) * 2))
-        mataBicho(v, b)
-        continue
-      }
       const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
       visteBicho(v, m, molde)
       v.g.scale.setScalar(b.d.s)
@@ -544,37 +554,49 @@ export function crearEscena(lienzo, J, { semilla }) {
         break
       case 'estallido':
         SONIDOS.estallido()
-        fx.wave(e.x, e.z, e.r * 2.2, '#ffa040')
+        restos.explota(e.x, e.z, e.r)
         fx.boomLight(e.x, e.z, '#ff9a40', 500)
-        fx.burst(e.x, 0.6, e.z, 24, ['#7a3a28', '#a8512f', '#3a1c1a'], 9)
-        fx.burst(e.x, 0.8, e.z, 26, ['#ffd27a', '#ff8a3a'], 10, { glow: 1, life: 0.6 })
-        for (let i = 0; i < 5; i++) fx.puff(e.x + rr(-1, 1), 1, e.z + rr(-1, 1), '#5a3a36', 3.2, 1, 0.55)
+        // La tierra que levanta, y las chispas.
+        fx.burst(e.x, 0.4, e.z, 44, ['#7a3a28', '#4a231d', '#a8512f'], 8, { up: 14, s: 1.7, g: 28 })
+        fx.burst(e.x, 0.8, e.z, 18, ['#ffd27a', '#ff8a3a'], 11, { glow: 1, life: 0.5 })
+        for (let i = 0; i < 4; i++) fx.puff(e.x + rr(-2, 2), 0.5, e.z + rr(-2, 2), '#8a4a34', 2.6, 0.8, 0.5)
         break
       case 'hielo':
         SONIDOS.hielo()
-        fx.wave(e.x, e.z, 8, '#7fdcff', 0.6)
+        restos.hiela(e.x, e.z)
         fx.boomLight(e.x, e.z, '#70d0ff', 420)
-        fx.burst(e.x, 0.5, e.z, 40, ['#dff7ff', '#8fdcff'], 9, { s: 0.9 })
-        for (let i = 0; i < 6; i++) fx.puff(e.x + rr(-2, 2), 0.7, e.z + rr(-2, 2), '#bfeaff', 3.4, 1.3, 0.5)
+        fx.burst(e.x, 0.5, e.z, 30, ['#dff7ff', '#8fdcff'], 9, { s: 0.9 })
+        for (let i = 0; i < 3; i++) fx.puff(e.x + rr(-2, 2), 0.7, e.z + rr(-2, 2), '#dff4ff', 2.6, 0.9, 0.4)
         break
       case 'astillas':
         fx.burst(e.x, e.y, e.z, e.grande ? 22 : 9, ['#dff7ff', '#8fdcff', '#ffffff'], 7,
           { dx: e.dx * 5, dz: e.dz * 5 })
         break
-      case 'muerte':
+      case 'muerte': {
+        // Sin dirección (un golpe de lleno, una caída), a cualquier lado.
+        const q = hypot(e.dx || 0, e.dz || 0)
+        const a = q ? atan2(e.dz, e.dx) : R() * PI * 2
+        const dx = cos(a)
+        const dz = sin(a)
+        const gigante = e.k === 2
+        restos.revienta({ ...e, dx, dz, entero: !e.hielo }, J.segs)
         if (e.hielo) {
-          fx.burst(e.x, e.y, e.z, e.k === 2 ? 120 : 18, ['#e8faff', '#8fdcff', '#bfeeff'], 9, { s: e.s * 1.8 })
+          fx.burst(e.x, e.y, e.z, gigante ? 120 : 18, ['#e8faff', '#8fdcff', '#bfeeff'], 9, { s: e.s * 1.8 })
           SONIDOS.romper()
         } else {
-          fx.burst(e.x, e.y, e.z, e.k === 2 ? 90 : 9, ['#b9d63a', '#7f9a1f', '#4a1c18'], 6, { s: e.s * 1.6 })
+          // Gotas verdes y rojizas, y trozos, en la dirección del disparo.
+          fx.burst(e.x, e.y, e.z, gigante ? 150 : 14, ['#a9d11c', '#5d7a0c', '#c2481f'], gigante ? 9 : 4,
+            { gota: true, dx: dx * 6, dz: dz * 6, up: gigante ? 13 : 7, life: 0.9, s: min(2, 0.6 + e.s), g: 24 })
+          fx.burst(e.x, e.y, e.z, gigante ? 60 : 4, ['#c2481f', '#241d1f', '#e8a05a'], gigante ? 8 : 3,
+            { dx: dx * 5, dz: dz * 5, up: gigante ? 12 : 6, life: 0.8, s: min(2.2, 0.5 + e.s) })
           SONIDOS.baja()
         }
-        if (e.k === 2) {
+        if (gigante) {
           SONIDOS.estallido()
-          fx.wave(e.x, e.z, 14, '#ffb060', 0.8)
           fx.boomLight(e.x, e.z, '#ffb060', 900)
         }
         break
+      }
       case 'oleada': SONIDOS.oleada(); break
       case 'embiste': SONIDOS.embestida(); break
       case 'choque': SONIDOS.romper(); break
@@ -817,6 +839,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       pintaBichos(dt)
       pintaBarreras()
       pintaMuros(dt)
+      restos.avanza(dt, J.segs)
       fx.avanza(dt)
       mira()
       temblor = max(temblor, J.S.temblor)

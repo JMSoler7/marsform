@@ -159,7 +159,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       uid: ++serie, k, d, x, z, ox: x, oz: z, wp: null, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
       off: rr(-0.7, 0.7), dead: 0, hurt: 0, slam: 2.5, wind: 0, hitBy: null,
-      sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0, volteo: 0,
+      sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0,
       // El muro que ha roído o tumbado, en metros de tramo: vuelve al matarlo.
       botin: 0,
       // El salto que está dando, y lo que le queda para el siguiente intento.
@@ -195,10 +195,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       b.vy = up * rr(0.8, 1.2)
       b.hitBy = new Set([b])
     }
-    if (b.hp <= 0) mata(b, hielo, rafaga)
+    if (b.hp <= 0) mata(b, hielo, rafaga, dx, dz)
   }
 
-  function mata(b, hielo, rafaga) {
+  function mata(b, hielo, rafaga, dx, dz) {
     b.dead = hielo ? 9 : 0.001
     // Al que muere saltando no se le deja colgado: cae.
     if (b.salta) {
@@ -213,7 +213,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       S.ct = 1.5
       S.mejor = max(S.mejor, S.combo)
     }
-    emite('muerte', { x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo })
+    // `dx`, `dz`: hacia dónde iba el golpe, para el dibujo.
+    emite('muerte', { uid: b.uid, x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo, dx, dz })
     levanta(b)
     if (b.k === 2) {
       tiembla(1.6)
@@ -471,7 +472,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const l = hypot(o.x - tirador.x, o.z - tirador.z) || 1
       const dx = (o.x - tirador.x) / l
       const dz = (o.z - tirador.z) / l
-      golpea(o, arma.dano * (o.k === 2 ? arma.gigante : 1), 0, 0, 0, 0, true)
+      golpea(o, arma.dano * (o.k === 2 ? arma.gigante : 1), dx, dz, 0, 0, true)
       if (o.k < 2) {
         // El que cae sale despedido (el helado se hace añicos); al que aguanta, lo empuja.
         if (o.dead && o.dead < 1) {
@@ -690,7 +691,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (b.fire <= 0) {
           b.fire += 1 / b.cadencia
           b.kick = 0.3
-          golpea(o, b.disparo, 0, 0, 0, 0, true)
+          golpea(o, b.disparo, (o.x - b.x) / (q || 1), (o.z - b.z) / (q || 1), 0, 0, true)
           emite('disparo', {
             de: [b.x + cos(b.aim) * 1.75, b.y + 2.17, b.z + sin(b.aim) * 1.75], a: [o.x, o.d.s * 1.1, o.z],
           })
@@ -852,9 +853,6 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.rx += dt * 9
           rebota(b)
           if (b.y === 0 && b.vy < 0) b.fly = false
-        } else {
-          b.rx = lerp(b.rx, PI, min(1, dt * 7))
-          b.volteo = 1
         }
         continue
       }
