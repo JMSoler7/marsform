@@ -434,8 +434,8 @@ async function otraVez(page, pide, foto, jugada) {
 }
 
 /**
- * En pausa no corre el tiempo ni entran órdenes; se entra con `P`, al perder el foco o al ocultar la
- * pestaña, y el clic con el que se sigue no manda nada.
+ * En pausa no corre el tiempo ni entran órdenes; se entra con `P` o `Esc`, al perder el foco o al
+ * ocultar la pestaña, y el clic con el que se sigue no manda nada.
  */
 async function compruebaPausa(page, tamano, foto) {
   const velo = page.locator('.muralla-pausa')
@@ -469,6 +469,16 @@ async function compruebaPausa(page, tamano, foto) {
   assert.deepEqual(await estado(), antes, 'en pausa avanza la partida o entra una orden')
   await foto('2-pausa')
   await sigue()
+
+  // Esc pausa y reanuda; repetido, no se rinde ni pide confirmarlo.
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('Escape')
+    await velo.waitFor()
+    await page.keyboard.press('Escape')
+    await velo.waitFor({ state: 'detached' })
+  }
+  assert.equal(await page.getByRole('button', { name: '¿Seguro?' }).count(), 0, 'Esc pide rendirse')
+  assert.equal(await page.evaluate(() => window.__muralla.J.S.end), 0, 'Esc acaba la partida')
 
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await velo.waitFor()
