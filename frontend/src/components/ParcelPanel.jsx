@@ -3,7 +3,6 @@ import AmountTags from './AmountTags'
 import OperationPanel from './OperationPanel'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
-import BuildingArt from './BuildingArt'
 import AutomatonArt from './AutomatonArt'
 import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
@@ -322,6 +321,8 @@ function BuildingPanel({
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
   const next = parcel.next_level ?? null
+  // Con un solo nivel (nivel 1 y sin precio de subida) el «Nivel 1» promete una subida que no hay.
+  const showLevel = isPost || parcel.level > 1 || !!parcel.next_upgrade_cost
   const lacking = upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom)
   const payable = canAfford(balances, parcel.next_upgrade_cost)
   // Cuánto falta para que quede una cuadrilla libre; `null` si ya la hay. Con la obra en marcha
@@ -378,15 +379,17 @@ function BuildingPanel({
             {parcel.blueprint_name}
           </p>
           {/* En un taller el nivel es su **serie**, que es lo que decide lo que pega la máquina. */}
-          <p className="card-sub" style={{ color: output.color }}>
-            {isPost ? 'Serie' : 'Nivel'} {parcel.level}
-            {isPost && soldier && <RoleBadge role={soldier.role} size={18} />}
-            {green && (
-              <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
-                <Glyph name="sprout" size={13} />
-              </span>
-            )}
-          </p>
+          {(showLevel || green) && (
+            <p className="card-sub" style={{ color: output.color }}>
+              {showLevel && `${isPost ? 'Serie' : 'Nivel'} ${parcel.level}`}
+              {isPost && soldier && <RoleBadge role={soldier.role} size={18} />}
+              {green && (
+                <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
+                  <Glyph name="sprout" size={13} />
+                </span>
+              )}
+            </p>
+          )}
         </div>
         {hasDetail && <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />}
       </div>
@@ -728,40 +731,20 @@ function SoldierStats({ soldier, next, ladder }) {
 }
 
 function OriginPanel({ origin, config }) {
-  const market = config?.market
   const money = resourceMeta('money')
-  const [open, setOpen] = useState(false)
 
   return (
     <>
       <div className="card-head">
-        <div className="card-frame">
-          <BuildingArt kind="core" size={40} />
-        </div>
         <p className="card-title" style={{ flex: 1 }}>
           <FamilyMark familia="dinero" />
           {origin.name}
         </p>
-        <DetailToggle open={open} onToggle={() => setOpen((was) => !was)} />
       </div>
 
-      {open && (
-        <p className="note">
-          Nadie puede conquistarlo. Da {formatAmount(perHour(market?.stipend_rate))} monedas a la
-          hora.
-        </p>
-      )}
-
-      <Stat icon="stipend" label="Subvención" color={money.color}>
-        +{formatAmount(perHour(market?.stipend_rate))}/h
+      <Stat label="Subvención" color={money.color}>
+        +{formatAmount(perHour(config?.market?.stipend_rate))}/h
       </Stat>
-
-      {/*
-        Aquí estaba el mercado de comida: vendía existencias a un precio malo, y era la única forma
-        de convertir producción en monedas antes de tener un banco. Se ha ido con las existencias —
-        la comida ya no se acumula, así que no hay nada que vender — y su papel lo hace ahora la
-        subvención de arriba, que es lo que paga la primera placa.
-      */}
     </>
   )
 }
