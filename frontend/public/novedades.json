@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla en escritorio: fuera el botón redondo y mandos más cortos",
+    "texto": "En las conquistas con ratón desaparece el botón redondo, los mandos son más cortos y la recarga de la habilidad se ve mejor en la tarjeta de cada autómata.",
+    "pr": 503,
+    "issue": 502
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: los mandos a la vista hasta ganar la primera partida",
     "texto": "En tus primeras partidas en la muralla verás cómo mover, cambiar de autómata y usar su habilidad, hasta que ganes una.",
     "pr": 500,
