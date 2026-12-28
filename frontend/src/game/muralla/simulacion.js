@@ -32,6 +32,8 @@ const ROE = [0.0025, 0.005]
 const RESERVA = 0.65
 const OLEADA = 0.4
 const SALEN = 30
+// Cuando solo queda lo guardado, de qué tamaño son las que van por tiempo, frente a las normales.
+const GOTEO = 0.5
 // El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
 const REPARTO = [3, 2, 4, 1, 5, 0, 6]
 
@@ -306,10 +308,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas }) {
 
   function llegada(dt) {
     S.next -= dt
-    if (S.next <= 0 && sueltos > 0) {
+    if (S.next <= 0 && sueltos + reserva > 0) {
       const abiertos = segs.filter((s) => !s.lock)
-      const n = min(sueltos, max(3, Math.round(dificultad.tope * OLEADA * rr(0.75, 1.25))))
-      sueltos -= n
+      // Gastados los sueltos, tira de lo guardado, más despacio: mientras quede horda no dejan de
+      // venir, aunque no se cierre ningún tramo.
+      const quedan = sueltos || reserva
+      const parte = sueltos ? OLEADA : OLEADA * GOTEO
+      const n = min(quedan, max(3, Math.round(dificultad.tope * parte * rr(0.75, 1.25))))
+      if (sueltos) sueltos -= n
+      else reserva -= n
       if (abiertos.length) ordena(n, [abiertos[floor(R() * abiertos.length)]])
       S.next = rr(3, 4.2) / (0.7 + 0.3 * dificultad.ritmo)
     }
