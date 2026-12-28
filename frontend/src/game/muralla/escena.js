@@ -51,6 +51,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   sol.shadow.bias = -0.0006
   sol.shadow.normalBias = 0.04
   scene.add(sol)
+  propuesta.luz?.({ scene, sol, ren, hemi: scene.children.find((o) => o.isHemisphereLight) })
   const comp = new EffectComposer(ren)
   comp.addPass(new RenderPass(scene, cam))
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.5, 0.92)
@@ -65,6 +66,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     comp.setSize(w, h)
     cam.aspect = w / h
     cam.fov = angulo(w / h, h)
+    if (propuesta.recorte) { const [x, y, a, b] = propuesta.recorte; cam.setViewOffset(w, h, x * w, y * h, a * w, b * h) }
     cam.updateProjectionMatrix()
     // La horda que espera se queda más allá de lo que se ve.
     J.encuadra(w / h, cam.fov)
@@ -94,6 +96,8 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   }
   const fbm = (x, z) => ruido(x, z) * 0.55 + ruido(x * 2.1, z * 2.1) * 0.3 + ruido(x * 4.3, z * 4.3) * 0.15
   const K = new THREE.Color()
+  const SUELO = propuesta.suelo ?? ['#8e3f24', '#c4774f', '#5d2a2c']
+  const ROCA = propuesta.roca ?? ['#7a3a28', '#94492f', '#5f2d2c', '#a5502f', '#7c3728']
   const GG = new THREE.PlaneGeometry(130, 90, 190, 130).rotateX(-PI / 2).translate(14, 0, -6)
   const gp = GG.attributes.position
   const gc = new Float32Array(gp.count * 3)
@@ -105,8 +109,8 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     const n = fbm(x * 0.16 + 9, z * 0.16 + 4)
     const en = dentro(x, z)
     gp.setY(i, x < -12 ? 0 : (n - 0.45) * 0.35 * (en ? 0.3 : 1) + d * d * 3.2 * (fbm(x * 0.09, z * 0.09) + 0.1))
-    const rojo = K.set('#8e3f24').lerp(new THREE.Color('#c4774f'), clamp(n * 1.3 - 0.1))
-      .lerp(new THREE.Color('#5d2a2c'), clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
+    const rojo = K.set(SUELO[0]).lerp(new THREE.Color(SUELO[1]), clamp(n * 1.3 - 0.1))
+      .lerp(new THREE.Color(SUELO[2]), clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
     const verde = new THREE.Color('#3f7a3c').lerp(new THREE.Color('#9cc25a'), n)
     ;(x < -12.2 ? verde : rojo).toArray(gc, i * 3)
     base.push({ rojo, verde, en, d: hypot(x + 12, z * 0.6) })
@@ -137,14 +141,14 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
         v.setXYZ(j, X * k, Y * k, Z * k)
       }
       g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sy, s * sz, ...giro),
-        ['#7a3a28', '#94492f', '#5f2d2c'][i % 3]))
+        ROCA[i % 3]))
     }
     for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
       let y = 0
       for (let k = 0; k < 4; k++) {
         const hh = h / 4
         g.push(tinta(pon(cil(r * (0.93 - k * 0.13), r * (1 - k * 0.13), hh, 9), x, y + hh / 2, z,
-          1, 1, 1, 0, k * 0.5), k % 2 ? '#a5502f' : '#7c3728'))
+          1, 1, 1, 0, k * 0.5), ROCA[3 + (k + 1) % 2]))
         y += hh
       }
     }
@@ -152,7 +156,9 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   }
 
   // ---------- la colonia ----------
-  {
+  propuesta.campo?.(scene, mat)
+  if (propuesta.colonia) propuesta.colonia(scene, mat)
+  else {
     const g = []
     const l = []
     const cupulas = [[-19, -3, 3.1], [-24.5, 4, 3.6], [-18, 7.5, 2], [-26, -9, 3], [-17.5, -11, 1.7], [-20, 15, 2.6]]
@@ -652,6 +658,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     })
     if (J.S.end && J.S.ganada) {
       reverdece(J.S.end * 9)
+      alCerrar?.(J.S.end)
       porton.position.y = -min(WH + 0.4, J.S.end * 1.6)
       for (const p of plantas) {
         const t = clamp((J.S.end * 9 - p.userData.d - 2) / 5)
@@ -660,6 +667,7 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
     }
   }
   reverdece(-9)
+  const alCerrar = propuesta.cierre?.(scene, mat)
 
   // ---------- calidad que se adapta ----------
   let lentos = 0

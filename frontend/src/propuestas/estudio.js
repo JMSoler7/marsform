@@ -15,6 +15,9 @@ import { cuerpoTirador } from './tirador'
 import { MURALLAS, murallaEntera, pieza, tramo } from './muralla'
 import { une } from './piezas'
 import { cuerpoAutomata } from './automatas'
+import { campo, colonia, efectos, luz } from './mundo'
+import { bichoNuevo, CASTAS, castaMalla, ceniza, conNuevos } from './bichos'
+import { colono, salida } from './colonos'
 
 const q = new URLSearchParams(location.search)
 const v = q.get('v') ?? 'A'
@@ -82,6 +85,29 @@ TEMAS.niveles = {
   },
   vistas: { frente: [0.5, 14.5, 19.5, 0.3, 0.6, 0.4] },
 }
+// Lo que solo se entiende dentro de una batalla: `partida`, y otra vista propia de cada tema.
+const base = () => ({ automata: cuerpoAutomata('B'), tirador: cuerpoTirador('B') })
+TEMAS.efectos = { recorte: [0.3, 0.12, 0.5, 0.68], propuesta: () => ({ ...base(), ...efectos(v) }) }
+TEMAS.campo = { propuesta: () => ({ ...base(), ...campo(v, vista === 'lejos') }) }
+TEMAS.colonia = { propuesta: () => ({ ...base(), ...colonia(v) }) }
+TEMAS.luz = { propuesta: () => ({ ...base(), ...luz(v) }) }
+TEMAS.nuevos = {
+  monta(g, mat) {
+    ;[['volador', -5, -0.5, 1], ['artillero', -1.6, 0.6, 1], ['excavador', 2.6, 2.4, 1], ['reina', 4.2, -4.4, 1]].forEach(([c, x, z, k]) => { const o = bichoNuevo(c, v, mat); o.position.set(x, 0, z); o.scale.setScalar(k); o.rotation.y = -0.75; g.add(o) })
+  },
+  vistas: { frente: [-0.5, 10, 23, -0.6, 1.7, -0.6] },
+  propuesta: () => ({ ...base(), ...conNuevos(v) }),
+}
+TEMAS.ceniza = {
+  monta(g, mat) { Object.keys(CASTAS).forEach((c, i) => { const o = castaMalla(c, v, mat); o.position.set(i < 4 ? -6 + i * 4 : -4.6 + (i - 4) * 4.4, 0, i < 4 ? 2.4 : -2.6); o.rotation.y = -0.75; g.add(o) }) },
+  vistas: { frente: [0.6, 12, 25, 0.6, 1.4, -0.4] },
+  propuesta: () => ({ ...base(), ...ceniza(v) }),
+}
+TEMAS.colonos = {
+  monta(g, mat) { for (let i = 0; i < 6; i++) { const o = colono(v, i, mat, i === 1 || i === 4); o.position.set(-3.2 + i * 1.28, 0, i % 2 ? -0.5 : 0.35); o.rotation.y = -1.25; g.add(o) } },
+  vistas: { frente: [0, 3, 10.6, 0, 1.2, 0] },
+  propuesta: () => ({ ...base(), ...colonia('A'), ...salida(v), recorte: [0.02, 0.2, 0.66, 0.66] }),
+}
 const tema = TEMAS[q.get('tema') ?? 'tirador']
 
 function estudio() {
@@ -92,17 +118,19 @@ function estudio() {
   ren.toneMapping = THREE.ACESFilmicToneMapping
   ren.toneMappingExposure = 1.12
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#c9724c')
-  scene.fog = new THREE.Fog('#c9724c', 14, 40)
-  scene.add(new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
-  const sol = new THREE.DirectionalLight('#ffd0a0', 3.6)
+  const frio = q.get('tema') === 'ceniza'
+  const fondo = frio ? '#7f93aa' : '#c9724c'
+  scene.background = new THREE.Color(fondo)
+  scene.fog = new THREE.Fog(fondo, frio ? 26 : 14, frio ? 60 : 40)
+  scene.add(frio ? new THREE.HemisphereLight('#dceaff', '#3a3450', 1.4) : new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
+  const sol = new THREE.DirectionalLight(frio ? '#eef4ff' : '#ffd0a0', frio ? 2.4 : 3.6)
   sol.position.set(-6, 12, 9)
   sol.castShadow = true
   sol.shadow.mapSize.set(2048, 2048)
-  Object.assign(sol.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 })
+  Object.assign(sol.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 })
   sol.shadow.normalBias = 0.02
   scene.add(sol)
-  malla(scene, new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), M('#a85a3a', { roughness: 0.95 })).castShadow = false
+  malla(scene, new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), M(frio ? '#5a6c82' : '#a85a3a', { roughness: 0.95 })).castShadow = false
   const g = new THREE.Group()
   scene.add(g)
   tema.monta(g, materiales())
@@ -120,13 +148,16 @@ function estudio() {
 async function partida() {
   const caso = await (await fetch('/_caso.json')).json()
   const J = crearPartida(caso)
-  const E = crearEscena(lienzo, J, { semilla: caso.semilla, propuesta: tema.propuesta() })
-  const t = Number(q.get('t') ?? 12)
+  const E = crearEscena(lienzo, J, { semilla: caso.semilla, propuesta: { ...tema.propuesta(), ...(vista === 'cerca' ? { recorte: tema.recorte } : {}) } })
+  if (q.has('mide')) console.log(J.S.t)
+  const t = vista === 'cierre' ? 400 : Number(q.get('t') ?? 12)
   while (J.S.t < t && !J.S.end) {
     juegaPaso(J)
     J.paso(1 / 30)
     J.sucesos.length = 0
   }
+  // El cierre se mira a los dos segundos y pico de ganar.
+  if (vista === 'cierre') for (let i = 0; i < 70; i++) { J.paso(1 / 30); J.sucesos.length = 0 }
   for (let i = 0; i < 6; i++) {
     juegaPaso(J)
     J.paso(1 / 30)
@@ -135,5 +166,5 @@ async function partida() {
   }
 }
 
-await (vista === 'partida' ? partida() : estudio())
+await (tema.vistas?.[vista] ? estudio() : partida())
 document.documentElement.dataset.listo = '1'
