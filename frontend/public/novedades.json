@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla a medias se ve en el mapa",
+    "texto": "Si pierdes una conquista, el muro que dejaste levantado ahora se ve en el mapa.",
+    "pr": 508,
+    "issue": 506
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: si se cierra a medias, los autómatas vuelven al recargar",
     "texto": "Si recargas o cierras el juego a media conquista, al volver tus autómatas ya están libres y puedes conquistar enseguida, con el muro como estaba antes de entrar.",
     "pr": 504,
