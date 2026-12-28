@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Al ganar una conquista, directo al mapa con la celda seleccionada",
+    "texto": "Al ganar una celda vuelves directamente al mapa, con ella ya elegida y lista para construir.",
+    "pr": 614,
+    "issue": 612
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la horda es una masa que rodea la celda, y el minimapa enseña cada bicho donde está",
     "texto": "La muralla: la horda que espera rodea ahora la celda como una masa, y en el minimapa ves cada bicho donde está y cómo se desprenden las oleadas antes de llegar.",
     "pr": 613,
