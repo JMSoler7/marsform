@@ -25,6 +25,8 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
   acabar, el torno guarda tus cambios en un commit con tu resumen. En una
   sesión normal, mensajes en castellano explicando el porqué, como los del
   historial.
+- **Solo escritorio.** El móvil está aparcado (`docs/diseno.md` §17, punto 7): no borres lo que hay,
+  pero no lo desarrolles, no lo adaptes a lo nuevo y no lo pruebes ni saques capturas de él.
 - **No añadas dependencias** (Pipfile, package.json) salvo que la issue lo pida.
 - **No toques `docs/diseno.md`** salvo que la issue lo pida explícitamente.
 - Las migraciones: si cambias modelos, crea la migración con

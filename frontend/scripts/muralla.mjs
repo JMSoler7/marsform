@@ -4,7 +4,7 @@
  *   npm --prefix frontend run muralla
  *
  * Arranca `manage.py testserver` (base de datos de pruebas, recién creada), compila el juego en una
- * carpeta temporal y, en escritorio y en móvil horizontal: abre una partida nueva, entra en una celda
+ * carpeta temporal y, en escritorio (el móvil está aparcado, ver `TAMANOS`): abre una partida nueva, entra en una celda
  * desde el mapa, se retira (la celda queda a medias; en escritorio, además, «Otra vez» abre otra
  * partida ahí mismo), vuelve y deja jugar a la IA
  * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
@@ -34,10 +34,11 @@ const INTENTOS = 8
 
 const TAMANOS = [
   { nombre: 'escritorio', opciones: { viewport: { width: 1280, height: 800 } } },
-  {
-    nombre: 'apaisado',
-    opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
-  },
+  // El móvil está aparcado (`docs/diseno.md` §17). Para volver a probarlo, basta con descomentarlo.
+  // {
+  //   nombre: 'apaisado',
+  //   opciones: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+  // },
 ]
 
 const puertoLibre = () => new Promise((ok, mal) => {
