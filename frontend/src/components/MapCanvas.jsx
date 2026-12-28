@@ -1489,7 +1489,7 @@ export default function MapCanvas({
     // Fuera del sector no hay celda que seleccionar. El servidor también lo rechaza, pero abrir
     // un panel para que conteste «ahí no hay nada» sería enseñar un error que se podía evitar.
     if (!inWorld(cell.x, cell.y, config, origin)) return
-    onSelect(cell.x, cell.y)
+    onSelect(cell.x, cell.y, e.ctrlKey || e.metaKey)
   }
 
   // Escape suelta el edificio donde estaba. Un gesto que no se puede abortar da miedo usarlo.

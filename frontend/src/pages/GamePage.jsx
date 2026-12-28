@@ -101,6 +101,8 @@ export default function GamePage() {
    * cursor para decir si cabe. Instalar cinco placas pasa de cinco arrastres a cinco clics.
    */
   const [armed, setArmed] = useState(null)
+  // Si la que está en la mano se cogió con Ctrl: solo entonces sigue cogida después de plantar.
+  const armedSticky = useRef(false)
   const [focus, setFocus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -711,7 +713,10 @@ export default function GamePage() {
     // Soltar con Ctrl deja la ficha en la mano: el arrastre no se puede continuar —el navegador lo
     // da por terminado al soltar— así que lo que continúa es el modo, y a partir de ahí se planta
     // con un clic.
-    if (sticky) setArmed(blueprint)
+    if (sticky) {
+      armedSticky.current = true
+      setArmed(blueprint)
+    }
     buildAt(x, y, blueprint, sticky)
   }
 
@@ -819,7 +824,19 @@ export default function GamePage() {
     () => api.post('/marsform/expedicion/mandar/'),
   )
 
-  const handleSelect = (rawX, rawY) => {
+  /** Coger una ficha (o soltarla, con `null`). */
+  const handleArm = (blueprint, sticky = false) => {
+    armedSticky.current = sticky
+    setArmed(blueprint)
+    if (!blueprint) return
+    setError(null)
+    // La ventana de la celda que hubiera abierta taparía el mapa donde se va a plantar. Un solar
+    // elegido se queda, y con el tutorial en marcha no se toca: sus pasos cuentan con la selección.
+    if (!buildTarget && !step) setSelected(null)
+  }
+
+  // `ctrl` es la tecla puesta al pulsar el mapa.
+  const handleSelect = (rawX, rawY, ctrl = false) => {
     /*
      * **Pulsar el patio de un edificio grande es pulsar el edificio.**
      *
@@ -837,14 +854,24 @@ export default function GamePage() {
     /*
      * **Con una ficha en la mano, pulsar el mapa planta.**
      *
-     * Antes de cualquier otra cosa, porque plantar en fila es un modo: mientras dura, el clic no
-     * elige casillas, las llena. Si el servidor dice que ahí no cabe, lo dice en la consola y la
-     * ficha sigue en la mano — el error no debe echar del modo a quien está plantando ocho placas.
+     * Cogida con Ctrl, antes de cualquier otra cosa, porque plantar en fila es un modo: mientras
+     * dura, el clic no elige casillas, las llena. Si el servidor dice que ahí no cabe, lo dice en
+     * la consola y la ficha sigue en la mano — el error no debe echar del modo a quien está
+     * plantando ocho placas.
+     *
+     * Cogida sin Ctrl planta una y se suelta. Y si lo pulsado no es un solar vacío tuyo, se suelta
+     * sin más y el clic elige la celda, como siempre.
      */
     if (armed) {
-      setSelected({ x, y })
-      buildAt(x, y, armed, true)
-      return
+      const plot = parcels.get(`${x},${y}`)
+      const empty = plot?.owner === player.username && plot.level < 1 && !plot.building
+        && !(x === origin.x && y === origin.y)
+      if (armedSticky.current || empty) {
+        setSelected({ x, y })
+        buildAt(x, y, armed, armedSticky.current || ctrl)
+        return
+      }
+      setArmed(null)
     }
 
     setSelected({ x, y })
@@ -1228,7 +1255,7 @@ export default function GamePage() {
           armed={armed}
           onShowSources={handleShowSources}
           onBuild={handleBuild}
-          onArm={setArmed}
+          onArm={handleArm}
           onLogout={logout}
           onReset={handleReset}
           onNews={news.reread}
@@ -1263,7 +1290,7 @@ export default function GamePage() {
                 error={error}
                 onShowSources={handleShowSources}
                 onBuild={handleBuild}
-                onArm={setArmed}
+                onArm={handleArm}
               />
             )}
           />
