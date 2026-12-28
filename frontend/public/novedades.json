@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La primera partida de la muralla dice que cada baja levanta muro",
+    "texto": "Hasta tu primera victoria, al entrar en una celda la muralla te avisa de que cada baja levanta muro.",
+    "pr": 643,
+    "issue": 640
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Con todos los autómatas averiados, «Conquistar» enseña la cuenta atrás en vez de apagarse sin más",
     "texto": "Cuando todos tus autómatas están averiados, el botón «Conquistar» te enseña cuánto falta para que vuelva el primero.",
     "pr": 642,
