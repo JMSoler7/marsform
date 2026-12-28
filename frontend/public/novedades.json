@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Pantalla principal en escritorio: barra abajo con Construir, Conquistar, Subir, ▦ y ☰",
+    "texto": "En el ordenador, Construir, Conquistar, Subir, el mapa del sector y el menú están ahora juntos en una barra abajo.",
+    "pr": 575,
+    "issue": 563
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Fichas: fuera «Nivel 1» donde no se puede subir y los adornos del Núcleo",
     "texto": "Las fichas son más limpias: los edificios que no se pueden mejorar ya no dicen «Nivel 1», y la del Núcleo muestra solo su nombre y las monedas que da.",
     "pr": 574,
