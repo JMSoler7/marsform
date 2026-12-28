@@ -63,6 +63,7 @@ import SituationColumn from './components/SituationColumn'
 import MarteCompacto from './components/MarteCompacto'
 import Reserves from './components/Reserves'
 import BarraAcciones from './components/BarraAcciones'
+import { BuildingsTray } from './components/BuildingsPanel'
 import ColonyReport from './components/ColonyReport'
 import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
@@ -78,6 +79,7 @@ import { cellAction, opensCatalogue, opensDetail } from './game/selection'
 import Coach from './components/Coach'
 import { suggestedCell, tutorialStep } from './game/tutorial'
 import { spritesReady } from './game/sprites'
+import { walletOf } from './game/resources'
 import './index.css'
 
 const now = Date.now()
@@ -824,7 +826,8 @@ function colonyFor(tour) {
       parcels_owned: cells.size,
       // `pobre` es la cadena montada y la cartera vacía: el caso en el que el paso del ascenso
       // no puede señalar el botón, porque el botón está apagado.
-      money: tour === 'upgrade' || tour === 'last' ? '4000' : '12',
+      // Construyendo, con lo justo para la placa: en la bandeja, sin dinero saldría plegada.
+      money: tour === 'upgrade' || tour === 'last' ? '4000' : tour === 'build' ? '400' : '12',
       soldiers: [{
         id: 1, x: 0, y: 1, level: tour === 'last' ? 2 : 1, role: 'shooter',
         type: { key: 'raso', name: 'Trípode', icon: '' },
@@ -953,6 +956,9 @@ function Harness() {
   const showColumn = apaisado ? !popup && !dockOpen
     : narrow && !lesson && !popup && !dockOpen
 
+  const tray = !narrow && !apaisado && dockOpen && isBuildSection(section)
+  const panelOpen = dockOpen && !tray
+
   const showSources = (key) => {
     point(key)
     setSection(SECTIONS.BUILD)
@@ -969,7 +975,7 @@ function Harness() {
   return (
     <div
       className="game-shell"
-      style={{ '--dock-w': dockOpen && !narrow && !apaisado ? 'var(--dock-panel)' : '0px' }}
+      style={{ '--dock-w': panelOpen && !narrow && !apaisado ? 'var(--dock-panel)' : '0px' }}
     >
       <MapCanvas
         parcels={world}
@@ -1139,7 +1145,7 @@ function Harness() {
           onReset={() => {}}
           onNews={() => {}}
           onTutorial={() => {}}
-          collapsed={!dockOpen}
+          collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
           barra={!narrow && !apaisado}
         />
@@ -1147,14 +1153,36 @@ function Harness() {
           <BarraAcciones
             player={shown}
             onGo={goNow}
-            building={dockOpen && isBuildSection(section)}
-            consoleOpen={dockOpen}
+            building={tray}
+            helpOpen={panelOpen}
             onBuild={() => {
               if (!dockOpen || !isBuildSection(section)) setSection(SECTIONS.BUILD)
               setDockOpen(!(dockOpen && isBuildSection(section)))
             }}
             onWorld={() => setSectorOpen(true)}
-            onConsole={() => setDockOpen((open) => !open)}
+            onHelp={() => {
+              setSection(SECTIONS.HELP)
+              setDockOpen(!(dockOpen && section === SECTIONS.HELP))
+            }}
+            bandeja={tray && (
+              <BuildingsTray
+                blueprints={BLUEPRINTS}
+                wallet={walletOf(shown)}
+                reservas={shown.reservas}
+                headroom={shown.headroom}
+                goals={shown.planeta?.metas}
+                crewsFree={Number(shown.crews ?? 1) - Number(shown.crews_busy ?? 0)}
+                loaded
+                target={parcel?.owner === ME && parcel.level < 1 ? selected : null}
+                busy={false}
+                armed={armed}
+                pointed={pointed}
+                coached={lesson?.key?.match(/^build:([^:]+):/)?.[1]}
+                onShowSources={showSources}
+                onBuild={() => {}}
+                onArm={setArmed}
+              />
+            )}
           />
         )}
       </div>
