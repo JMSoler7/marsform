@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Mapa: fuera los candados de máquina, cualquier celda vecina se puede conquistar",
+    "texto": "El repaso del tutorial ya no dice que los talleres abren más mapa: cada taller trae una máquina nueva.",
+    "pr": 598,
+    "issue": 570
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: minimapa con la horda que queda",
     "texto": "La muralla tiene un minimapa arriba a la derecha que enseña el muro, tus autómatas, los bichos y la horda que espera fuera, con la cuenta de los que te quedan.",
     "pr": 596,
