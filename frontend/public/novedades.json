@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Columna: la tira de máquinas solo aparece cuando hay algo averiado",
+    "texto": "La columna izquierda solo enseña tus máquinas cuando hay algo que contar, como una avería y cuánto falta para que vuelvan.",
+    "pr": 561,
+    "issue": 558
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla en escritorio: Esc pausa y los mandos dicen que se apunta con el ratón",
     "texto": "En la muralla, Esc ahora pausa y reanuda en vez de rendirse, y los mandos explican que la habilidad se apunta con el ratón.",
     "pr": 557,
