@@ -10,13 +10,15 @@ import { scoutAt } from '../game/scouting'
 const PROBES = 'sondas'
 
 /**
- * **La brigada de un vistazo**: cada chasis con sus máquinas en puntos (trabajando, averiadas o en
- * casa). Con averiadas, lo que falta para que vuelva la primera. Al
- * tocar uno, sus obras con «−» y «+»: mover una máquina de una obra a otra son dos toques. Sin
- * obras donde sirva, tocarlo lleva a su taller.
+ * **Lo que la brigada tiene que contar**: solo los chasis con máquinas averiadas (sus puntos y lo
+ * que falta para que vuelva la primera) o con una obra donde sirvan. Al tocar uno, sus obras con
+ * «−» y «+»: mover una máquina de una obra a otra son dos toques. Sin obras donde sirva, tocarlo
+ * lleva a su taller.
  *
- * Con niebla, detrás van **las sondas**, con los mismos puntos (explorando o libres). Al tocarlas,
- * dónde va cada una; sin ninguna fuera, lleva a la celda que se puede reconocer.
+ * Con niebla y alguna explorando, detrás van **las sondas**, con los mismos puntos. Al tocarlas,
+ * dónde va cada una.
+ *
+ * Sin ninguna ficha que enseñar, no pinta nada.
  */
 export default function BrigadeStrip({ player, config, busy, onAssign, onShow }) {
   const [openId, setOpenId] = useState(null)
@@ -25,23 +27,24 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
   const soldiers = player?.soldiers ?? []
   const operations = player?.operations ?? []
   const fog = player?.niebla
-  if (soldiers.length === 0 && !fog) return null
-
   const trips = (fog?.exploradores ?? []).map((one) => scoutAt(player, one.x, one.y))
-  const slots = Number(fog?.plazas ?? 0)
-  const away = Math.min(slots, trips.length)
-  const probeLabel = `Sondas: ${away} de ${slots} explorando`
-  const target = player?.ahora?.opciones?.find((option) => option.tipo === 'reconocer')
 
   const worksFor = (soldier) => operations.filter((operation) => (
     onSite(operation, soldier.id) > 0 || rolesLeft(operation).has(soldier.role)))
-  const open = soldiers.find((soldier) => soldier.id === openId)
+  const shown = soldiers.filter((soldier) => (
+    Number(soldier.averiados ?? 0) > 0 || worksFor(soldier).length > 0))
+  if (shown.length === 0 && trips.length === 0) return null
+
+  const slots = Number(fog?.plazas ?? 0)
+  const away = Math.min(slots, trips.length)
+  const probeLabel = `Sondas: ${away} de ${slots} explorando`
+  const open = shown.find((soldier) => soldier.id === openId)
   const works = open ? worksFor(open) : []
 
   return (
     <div className="fleet">
       <div className="fleet-row">
-        {soldiers.map((soldier) => {
+        {shown.map((soldier) => {
           const left = Number(soldier.averiados ?? 0) > 0 ? repairLeft(soldier) : null
           const repair = left == null ? null : formatLeft(left)
           return (
@@ -62,17 +65,14 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
             </button>
           )
         })}
-        {fog && (
+        {trips.length > 0 && (
           <button
             type="button"
             className="fleet-chip is-probe"
             aria-label={probeLabel}
             title={probeLabel}
-            aria-expanded={openId === PROBES && trips.length > 0}
-            onClick={() => {
-              if (trips.length > 0) setOpenId(openId === PROBES ? null : PROBES)
-              else if (target) onShow?.(target.x, target.y)
-            }}
+            aria-expanded={openId === PROBES}
+            onClick={() => setOpenId(openId === PROBES ? null : PROBES)}
           >
             <AutomatonArt size={28} role="scout" />
             <span className="dots" aria-hidden="true">
