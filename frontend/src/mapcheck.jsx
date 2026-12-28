@@ -5,7 +5,7 @@
  * monta MapCanvas con props a mano y el servidor de Vite lo sirve sin tocar configuración.
  * Borrar cuando el mapa esté cerrado - no forma parte de `vite build`.
  *
- *   ?tab=…    la sección de la consola, en castellano: construir | parque | ayuda
+ *   ?tab=…    la sección de la consola, en castellano: construir | ayuda
  *   ?niebla   la niebla del servidor: lo reconocido, una celda de más ya reconocida (-1,-2) y un
  *             explorador en (0,-2). Con `?sel=` se mira la ventana de cada una
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
@@ -1150,7 +1150,7 @@ function Harness() {
       return { x, y }
     }))
   // `?tab=` en castellano, que es como se escribe una query a mano.
-  const TABS_ES = { construir: SECTIONS.BUILD, parque: SECTIONS.ARMY, ayuda: SECTIONS.HELP }
+  const TABS_ES = { construir: SECTIONS.BUILD, ayuda: SECTIONS.HELP }
   const asked = params.get('tab')
   const [section, setSection] = React.useState(
     TABS_ES[asked] ?? SECTIONS.BUILD)
@@ -1477,12 +1477,8 @@ function Harness() {
           blueprints={BLUEPRINTS}
           armed={armed}
           onArm={setArmed}
-          // Los chasis, para que el manifiesto del convoy tenga nombres que enseñar.
-          soldierTypes={SOLDIER_TYPES}
-          colony={world}
           busy={false}
           buildTarget={parcel?.owner === ME && parcel.level < 1 ? selected : null}
-          onShowSoldier={(x, y) => setSelected({ x, y })}
           onShowSources={showSources}
           onBuild={() => {}}
           onLogout={() => {}}

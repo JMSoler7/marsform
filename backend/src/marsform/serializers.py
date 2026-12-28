@@ -960,7 +960,7 @@ def _enterrado(parcel, player):
         return None
     return {
         'key': key,
-        # De un chasis, el nombre que le da el Parque.
+        # De un chasis, el nombre de la máquina.
         'name': blueprint.soldier_type.name if chasis else blueprint.name,
         'role': blueprint.soldier_type.role if chasis else None,
     }

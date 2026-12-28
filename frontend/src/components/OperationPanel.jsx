@@ -415,7 +415,7 @@ function Report({
   )
 }
 
-/** La miniatura de lo enterrado: la de Parque si es una máquina, la del catálogo si es un edificio. */
+/** La miniatura de lo enterrado: la del autómata si es una máquina, la del catálogo si es un edificio. */
 function Buried({ found }) {
   if (!found) return null
   return (

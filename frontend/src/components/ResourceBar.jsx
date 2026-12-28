@@ -31,7 +31,7 @@ import ResourceIcon from './ResourceIcon'
  * colonos que hay de los que piden la siguiente, cuando ya hay algún módulo.
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
- * repetía lo que ya cuenta la pestaña de Parque, y encima medía puntos de vida, que ya no
+ * repetía lo que ya cuentan los talleres, y encima medía puntos de vida, que ya no
  * existen. El de estabilidad mostraba una cuenta atrás de reservas que solo tiene sentido
  * mirando la cadena de producción entera — y para eso está el panel, no una esquina.
  *

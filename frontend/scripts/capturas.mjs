@@ -72,8 +72,6 @@ const PAGINAS = [
   { nombre: 'version-nueva', url: 'mapcheck.html?still&ahora&version&dock=closed&sel=no', lista: marcada },
   // El parte de la colonia al volver.
   { nombre: 'parte', url: 'mapcheck.html?still&parte&novedades&dock=closed', lista: marcada },
-  // El Parque: las máquinas enterradas y los talleres.
-  { nombre: 'parque', url: 'mapcheck.html?still&tab=parque&sel=no', lista: marcada },
   // El índice de la Ayuda.
   { nombre: 'ayuda', url: 'mapcheck.html?still&tab=ayuda', lista: marcada },
   // Los botones de depuración, apagados de serie: aquí se encienden desde su interruptor de la

@@ -1,4 +1,3 @@
-import ArmyPanel from './ArmyPanel'
 import BuildingsPanel from './BuildingsPanel'
 import Glyph from './Glyph'
 import HelpPanel from './HelpPanel'
@@ -7,7 +6,6 @@ import { walletOf } from '../game/resources'
 
 export const SECTIONS = {
   BUILD: 'build',
-  ARMY: 'army',
   HELP: 'help',
 }
 
@@ -16,19 +14,18 @@ export function isBuildSection(section) {
 }
 
 /*
- * El raíl: construir, el parque y la ayuda.
+ * El raíl: construir y la ayuda.
  *
  * **Y no hay pestaña de parcela**: lo que se ve al pulsar una celda es un popup aparte (ver
  * `ParcelPopup`), para que abrir el catálogo no tape lo que estabas mirando.
  */
 const TABS = [
   { id: SECTIONS.BUILD, glyph: 'build', label: 'Construir' },
-  { id: SECTIONS.ARMY, glyph: 'army', label: 'Parque' },
   { id: SECTIONS.HELP, glyph: 'help', label: 'Ayuda' },
 ]
 
 /**
- * La consola de la colonia: **el menú de construcción**, más el parque y la ayuda.
+ * La consola de la colonia: **el menú de construcción**, más la ayuda.
  *
  * Va **encima** del mapa y no al lado: el mundo ocupa toda la pantalla y la interfaz flota
  * sobre él, que es lo que hace que se lea como un juego y no como una web con dos columnas.
@@ -37,16 +34,16 @@ const TABS = [
  *
  * Se abre y se cierra con el ☰ de los mandos del mapa (ver `MapCanvas`). **En estrecho** tapa ese
  * botón, así que se cierra con una «×». El catálogo es una hoja inferior (`is-sheet`), para que la parcela elegida se quede a
- * la vista encima; el parque y la ayuda ocupan la pantalla entera (`is-full`).
+ * la vista encima; la ayuda ocupa la pantalla entera (`is-full`).
  *
  * `onLogout` llega por props en vez de sacarse del contexto, para que el arnés de `mapcheck`
  * pueda montar la consola sin AuthProvider.
  */
 export default function SidePanel({
-  section, onSection, error, player, config, blueprints, soldierTypes,
+  section, onSection, error, player, config, blueprints,
   busy, buildTarget, collapsed, onToggle,
-  onBuild, onArm, onShowSoldier, onShowSources, onLogout,
-  onReset, onNews, onTutorial, colony,
+  onBuild, onArm, onShowSources, onLogout,
+  onReset, onNews, onTutorial,
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
   armed,
@@ -56,7 +53,7 @@ export default function SidePanel({
   coached,
 }) {
   const narrow = useNarrow()
-  // En estrecho, el parque y la ayuda abiertos.
+  // En estrecho, la ayuda abierta.
   const full = narrow && !collapsed && !isBuildSection(section)
   const wallet = walletOf(player)
   const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
@@ -117,16 +114,6 @@ export default function SidePanel({
             onBuild={onBuild}
             onArm={onArm}
             goals={goals}
-          />
-        )}
-        {section === SECTIONS.ARMY && (
-          <ArmyPanel
-            player={player}
-            config={config}
-            colony={colony}
-            origin={config?.origin}
-            soldierTypes={soldierTypes}
-            onShowSoldier={onShowSoldier}
           />
         )}
         {/* Reiniciar vive en Ayuda, y no en el raíl junto a las pestañas. Es la única acción que
