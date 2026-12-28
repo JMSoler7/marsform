@@ -90,7 +90,8 @@ export const CHAIN = [
  */
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
-  ['Máquinas', 'Arrástralas al muro: quietas, construyen.'],
+  ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
+  ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
   ['Niebla', 'Reconoce una celda para ver qué hay.'],
