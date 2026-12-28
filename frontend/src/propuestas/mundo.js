@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { brillo, ico, malla, pon, tinta } from '../game/muralla/modelos'
-import { azar } from '../game/muralla/geometria'
+import { azar, dentro, P } from '../game/muralla/geometria'
 import { B, C, cos, hypot, lados, luces, max, min, PI, sin, T, une, varios } from './piezas'
 
 const claro = (c, o = 0.6, suma = false) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: suma ? THREE.AdditiveBlending : THREE.NormalBlending })
@@ -26,6 +26,34 @@ const EXPLOTA = [7, 0, -2]
 const HIELA = [2.5, 0, 6.5]
 const SANGRA = [[13, -1], [11, 3.5], [15.5, 3], [9.5, -6]]
 const BOCA = [-9.6, 4.6, -1.2]
+
+/** Más gore, sobre el cine bélico: charcos, bichos partidos, patas sueltas, chorros y el muro salpicado. */
+export function gore(scene, mat) {
+  const R = azar(41)
+  const rr = (a, b) => a + R() * (b - a)
+  const humedo = (c, o = 0.94) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.12, metalness: 0.1, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide })
+  const oscuro = humedo('#5d7a0c'); const vivo = humedo('#a9d11c'); const carne = humedo('#c2481f')
+  // Charco de dos tonos con regueros en estrella y gotas alrededor.
+  const charco = (x, z, r, i) => {
+    plano(scene, mancha(r, i + 60, 26, 0.55), oscuro, x, 0.25 + i * 0.004, z, 4)
+    plano(scene, mancha(r * 0.62, i + 90, 18, 0.5), vivo, x + 0.1, 0.29 + i * 0.004, z, 5)
+    plano(scene, mancha(r * 0.3, i + 120, 12, 0.5), carne, x - 0.15, 0.33 + i * 0.004, z + 0.1, 6)
+    varios(9, (k) => { const a = rr(0, 6.3); const d = r * rr(1, 1.9); const o = plano(scene, mancha(rr(0.12, 0.4), k + i * 11, 9, 0.4), k % 3 ? oscuro : vivo, x + cos(a) * d, 0.27, z + sin(a) * d, 4); o.scale.set(1.9, 1, 0.7); o.rotation.y = -a })
+  }
+  const sitios = [[12.6, -1.2, 2.5], [10.2, 3.2, 1.9], [15.6, 3.4, 2.3], [9.2, -6.8, 1.8], [16.8, -4.6, 1.8], [13.4, 7.6, 1.6], [6.4, 1.6, 1.3]]
+  sitios.forEach(([x, z, r], i) => charco(x, z, r, i))
+  const pata = (x, z, a, l) => { const m = [x + cos(a) * l * 0.5, 0.95, z + sin(a) * l * 0.5]; const f = [x + cos(a + 0.35) * l, 0.22, z + sin(a + 0.35) * l]; return [T('#a9d11c', [x, 0.35, z], [x + cos(a) * 0.16, 0.42, z + sin(a) * 0.16], 0.17, 0.15, 6), T('#241d1f', [x, 0.35, z], m, 0.15, 0.12, 5), T('#e0731f', [m[0] - 0.05, m[1] - 0.05, m[2]], [m[0] + 0.05, m[1] + 0.05, m[2]], 0.15, 0.15, 5), T('#241d1f', m, f, 0.12, 0.02, 5)] }
+  // Medio bicho: el caparazón abierto, la carne y las tripas que se le salen.
+  const medio = (x, z, a, k) => { const p = (d, l) => [x + cos(a) * d * k - sin(a) * l * k, z + sin(a) * d * k + cos(a) * l * k]; const [cx, cz] = p(-0.55, 0); const [bx, bz] = p(0.12, 0)
+    return [B('#241d1f', 0.78 * k, cx, 0.6 * k, cz, 1.25, 0.72, 0.95, 1), B('#e0731f', 0.5 * k, cx, 0.95 * k, cz, 1.2, 0.5, 0.35, 1), B('#c2481f', 0.56 * k, bx, 0.56 * k, bz, 0.5, 0.85, 1, 1), B('#e8a05a', 0.34 * k, ...[p(0.36, 0.08)].flatMap(([u, w]) => [u, 0.52 * k, w]), 0.7, 0.8, 0.9, 1),
+      varios(7, (i) => { const [u, w] = p(0.55 + i * 0.24, sin(i * 1.7) * 0.36); return B(i % 2 ? '#d9693a' : '#e8a05a', (0.25 - i * 0.015) * k, u, 0.34, w, 1, 0.8, 1, 1) }), varios(4, (i) => { const [u, w] = p(-0.9 + (i >> 1) * 0.6, i % 2 ? 0.6 : -0.6); return pata(u, w, a + (i % 2 ? 1.5 : -1.5) + rr(-0.4, 0.4), 1.5 * k) })] }
+  malla(scene, une(medio(12.8, -1.4, 0.5, 1.25), medio(15.4, 3.6, 2.5, 1.15), medio(10.1, 3, -0.7, 0.95), medio(9.4, -6.7, 1.8, 0.95), medio(16.9, -4.4, 3.6, 0.95)), mat.VC)
+  malla(scene, une(varios(17, () => { const [x, z, r] = sitios[Math.floor(R() * sitios.length)]; return pata(x + rr(-r, r) * 1.3, z + rr(-r, r) * 1.2, rr(0, 6.3), rr(1, 1.7)) }), varios(34, (i) => { const [x, z, r] = sitios[i % sitios.length]; return B(['#c2481f', '#e8a05a', '#241d1f'][i % 3], rr(0.09, 0.24), x + rr(-r, r) * 1.4, 0.3, z + rr(-r, r) * 1.3, 1.3, 0.8, 1, 0) })), mat.VC)
+  // El que revienta ahora mismo: chorros en arco y trozos por el aire.
+  malla(scene, une(varios(46, (i) => { const a = rr(0, 6.3); const e = rr(0.05, 0.95); const d = rr(1, 3.9); const g = rr(0.07, 0.2) * (1.25 - d * 0.18); const l = rr(0.25, 0.75); const q = (r) => [12.6 + cos(a) * cos(e) * r, max(0.35, 0.8 + sin(e) * r - r * r * 0.05), -1.2 + sin(a) * cos(e) * r]; return [T(['#a9d11c', '#5d7a0c', '#c2481f'][i % 3], q(d), q(d + l), g * 0.3, g, 6), B(['#a9d11c', '#5d7a0c', '#c2481f'][i % 3], g, ...q(d + l), 1, 1, 1, 1)] }), varios(8, (i) => B(['#c2481f', '#241d1f'][i % 2], rr(0.2, 0.38), 12.6 + rr(-2.2, 2.2), rr(1.8, 4.2), -1.2 + rr(-1.6, 1.6), 1.3, 0.8, 1, 0))), mat.METAL)
+  // El muro de abajo, salpicado por fuera y con chorretones.
+  for (const [x, r, i] of [[2.6, 0.85, 1], [-1.4, 0.6, 2], [3.9, 0.5, 3]]) { const g = new THREE.Group(); scene.add(g); g.position.set(x, 1.55, 10.4 + 0.85); const m = malla(g, mancha(r, i + 200, 20, 0.6).rotateX(PI / 2), i % 2 ? vivo : oscuro, false); m.renderOrder = 7; varios(4, (k) => { const l = rr(0.4, 1); const o = malla(g, new THREE.PlaneGeometry(0.1, l), i % 2 ? vivo : oscuro, false); o.position.set((k - 1.5) * r * 0.36, -r * 0.3 - l / 2, 0.01); o.renderOrder = 7 }) }
+}
 
 /** Tema 6. Un instante congelado: ráfaga, explosión, congelación, bajas y restos en el suelo. */
 export function efectos(v) {
@@ -73,7 +101,11 @@ export function efectos(v) {
   } }
 }
 
-const lugares = (n, semilla, f) => { const R = azar(semilla); const L = []; let k = 0; while (L.length < n && k++ < 900) { const x = 3 + R() * 24; const z = -21 + R() * 33; if (hypot((x - 1) / 13.5, z / 11.5) < 1 || L.some(([a, b]) => hypot(a - x, b - z) < 3.6)) continue; L.push([x, z]) } return L.map(([x, z], i) => f(x, z, R, i)) }
+/** Lo que falta hasta el muro de la celda, en cualquier punto de fuera; dentro, nada. */
+const alMuro = (x, z) => dentro(x, z) ? 0 : min(...P.map(([a, b], i) => { const [c, d] = P[(i + 1) % P.length]; const t = max(0, min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return hypot(x - a - t * (c - a), z - b - t * (d - b)) }))
+/** Sitios sueltos fuera de la celda: con el reborde y todo, ninguno llega a tocar el muro ni sus postes. */
+const LIBRE = 4.6
+const lugares = (n, semilla, f) => { const R = azar(semilla); const L = []; let k = 0; while (L.length < n && k++ < 900) { const x = 3 + R() * 24; const z = -21 + R() * 33; if (alMuro(x, z) < LIBRE || L.some(([a, b]) => hypot(a - x, b - z) < 3.6)) continue; L.push([x, z]) } return L.map(([x, z], i) => f(x, z, R, i)) }
 
 /** Tema 7. El campo, en un anillo de los primeros y en uno de los últimos (`lejos`), con sus nidos. */
 export function campo(v, lejos) {

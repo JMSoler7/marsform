@@ -15,7 +15,7 @@ import { cuerpoTirador } from './tirador'
 import { MURALLAS, murallaEntera, pieza, tramo } from './muralla'
 import { une } from './piezas'
 import { cuerpoAutomata } from './automatas'
-import { campo, colonia, efectos, luz } from './mundo'
+import { campo, colonia, efectos, gore, luz } from './mundo'
 import { bichoNuevo, CASTAS, castaMalla, ceniza, conNuevos } from './bichos'
 import { colono, salida } from './colonos'
 import { MAPAS, pintaMapa } from './mapa'
@@ -108,6 +108,18 @@ TEMAS.colonos = {
   monta(g, mat) { for (let i = 0; i < 6; i++) { const o = colono(v, i, mat, i === 1 || i === 4); o.position.set(-3.2 + i * 1.28, 0, i % 2 ? -0.5 : 0.35); o.rotation.y = -1.25; g.add(o) } },
   vistas: { frente: [0, 3, 10.6, 0, 1.2, 0] },
   propuesta: () => ({ ...base(), ...colonia('A'), ...salida(v), recorte: [0.02, 0.2, 0.66, 0.66] }),
+}
+// Lo elegido el 28/12/2026, todo junto; `v` es la luz.
+TEMAS.elegido = {
+  recorte: [0.36, 0.1, 0.5, 0.68],
+  propuesta() {
+    const f = efectos('A'); const c = campo('A', vista === 'lejos')
+    return {
+      ...colonia('A'), ...luz(v), suelo: c.suelo, roca: c.roca, automata: cuerpoAutomata('B'), tirador: cuerpoTirador('A'),
+      muro: (len) => une(MURALLAS.C.muro(len)), poste: () => une(MURALLAS.C.poste()), torre: (mat) => pieza('C', 'torre', mat),
+      campo(scene, mat) { c.campo(scene, mat); f.campo(scene, mat); gore(scene, mat) },
+    }
+  },
 }
 // Tema 16: los fondos de la entrada, con cámara de cine.
 const CINE = {

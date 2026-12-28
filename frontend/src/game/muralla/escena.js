@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
@@ -54,6 +55,12 @@ export function crearEscena(lienzo, J, { semilla, propuesta = {} }) {
   propuesta.luz?.({ scene, sol, ren, hemi: scene.children.find((o) => o.isHemisphereLight) })
   const comp = new EffectComposer(ren)
   comp.addPass(new RenderPass(scene, cam))
+  // Un solo píxel inválido, y el resplandor lo extiende en un recuadro negro: se limpian antes.
+  comp.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 u; void main() { vec4 c = texture2D(tDiffuse, u); bvec3 bien = bvec3(c.r >= 0.0 && c.r < 1e4, c.g >= 0.0 && c.g < 1e4, c.b >= 0.0 && c.b < 1e4); gl_FragColor = all(bien) ? c : vec4(0.0, 0.0, 0.0, 1.0); }',
+  }))
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.5, 0.92)
   comp.addPass(bloom)
   comp.addPass(new OutputPass())
