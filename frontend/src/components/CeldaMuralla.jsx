@@ -40,22 +40,20 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
 
   return (
     <div className="card">
-      <div className="stat">
-        <span className="stat-label">Bichos</span>
-        <span className="stat-value">
+      <div className="celda-reto">
+        <span className="celda-bichos">
           {cuantos(partida.ritmo)}
           {partida.vida_bichos >= 1.15 ? ' y duros' : ''}
         </span>
+        {partida.gigantes > 0 && (
+          <span className="celda-gigante">
+            {partida.gigantes === 1 ? 'Gigante' : `${partida.gigantes} gigantes`}
+          </span>
+        )}
       </div>
-      <div className="stat">
-        <span className="stat-label">Gigante</span>
-        <span className="stat-value" style={{ color: partida.gigantes ? '#E0A33A' : undefined }}>
-          {partida.gigantes === 0 ? 'no' : partida.gigantes === 1 ? 'sí' : `${partida.gigantes}`}
-        </span>
-      </div>
-      <div className="stat">
-        <span className="stat-label">Muro</span>
-        <span className="stat-value">{levantado} %</span>
+      <div className="celda-muro" role="img" aria-label={`Muro: ${levantado} %`}
+        title={`Muro: ${levantado} %`}>
+        <span style={{ width: `${levantado}%` }} />
       </div>
       <div className="celda-premio">
         {fuera && (
@@ -108,7 +106,7 @@ export default function CeldaMuralla({ briefing, player, busy, onConquer }) {
 
 /** El ritmo al que llegan, en una palabra. */
 function cuantos(ritmo) {
-  if (ritmo <= 0.75) return 'pocos'
-  if (ritmo <= 1.05) return 'muchos'
-  return 'enjambre'
+  if (ritmo <= 0.75) return 'Pocos'
+  if (ritmo <= 1.05) return 'Muchos'
+  return 'Enjambre'
 }

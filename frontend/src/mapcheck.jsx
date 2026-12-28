@@ -995,8 +995,12 @@ const BRIEFING = (() => {
     // `?fuera` la pone fuera de la muralla.
     adjacent: !params.has('fuera'),
     // La partida que se jugaría, para la ficha de la celda (`CeldaMuralla`).
+    // `?gigante` la hace dura y con gigante; `?gigante=2`, con dos.
     partida: {
-      ritmo: 0.7, vida_bichos: 1, tope: 23, gigantes: 0,
+      ritmo: params.has('gigante') ? 1 : 0.7,
+      vida_bichos: params.has('gigante') ? 1.2 : 1,
+      tope: 23,
+      gigantes: params.has('gigante') ? Number(params.get('gigante') || 1) : 0,
       alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
     },
     // `?cofre` entierra un cofre en la celda.
