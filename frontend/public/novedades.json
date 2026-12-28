@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Ayuda: Mapa, Construir y Marte en filas de etiqueta y dato, como Conquistar",
+    "texto": "La ayuda de Mapa, Construir y Marte se lee ahora de un vistazo, con filas cortas en lugar de frases.",
+    "pr": 551,
+    "issue": 549
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Ficha de celda libre: fuera la barra sin rótulo que parece medir la dificultad",
     "texto": "La ficha de una celda ya no enseña una barra confusa; si dejaste el muro a medias, el botón dice «Seguir» y por cuánto vas.",
     "pr": 550,
