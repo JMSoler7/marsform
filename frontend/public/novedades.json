@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: «Construir aquí» al ganar una celda",
+    "texto": "Al ganar una celda puedes pulsar «Construir aquí» y elegir edificio al momento, sin volver a buscarla en el mapa.",
+    "pr": 519,
+    "issue": 518
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Novedades y Ayuda de Conquistar sin muros de texto",
     "texto": "Las novedades se leen de un vistazo, con los títulos agrupados por día, y la Ayuda de Conquistar es ahora una lista corta de mandos y reglas.",
     "pr": 515,
