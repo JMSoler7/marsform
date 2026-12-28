@@ -1078,6 +1078,9 @@ button:disabled {
   font-weight: 700;
 }
 
+.stat-gain { align-items: center; }
+.automata-gain { display: inline-flex; align-items: center; gap: 4px; }
+
 .stat-gain > span {
   display: inline-flex;
   align-items: center;

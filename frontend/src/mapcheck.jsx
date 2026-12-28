@@ -404,6 +404,8 @@ const FAMILY_OF = Object.fromEntries(Object.entries({
  * —no se compran— y son justo los que llegan al nivel 20.
  */
 const LADDERS = {}
+// El daño en la muralla de los chasis que hacen alguno.
+const DANO = { raso: 42, remachadora: 12, rodillo: 30 }
 const OUTPUT_GROWTH = {}
 /* clave, techo, levantarlo, base del upgrade, crecimiento del precio, caudal nivel 1, daño nivel 1 */
 ;[
@@ -433,7 +435,11 @@ const OUTPUT_GROWTH = {}
     cost: { money: String(Math.round(i === 0 ? build : base * price ** i)) },
     rate: (rate * output ** i).toFixed(4),
     upkeep: {},
-    ...(power === null ? {} : { power: (power * output ** i).toFixed(2) }),
+    ...(power === null ? {} : {
+      power: (power * output ** i).toFixed(2),
+      vida: Math.round(100 * 1.1 ** i),
+      dano: Number(((DANO[key] ?? 0) * 1.2 ** i).toFixed(1)),
+    }),
   }))
 })
 

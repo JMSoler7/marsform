@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import MURALLA
-from .models import Averia, ConquistaJugada, Operation, Parcel, Planeta, Player, SoldierType
+from .models import Averia, BuildingBlueprint, ConquistaJugada, Operation, Parcel, Planeta, Player, SoldierType
 from .motor import muralla
 
 API = '/api/marsform/'
@@ -308,3 +308,23 @@ class ApiTests(TestCase):
         self.assertEqual(
             {one['key'] for one in MURALLA['automatas']},
             set(SoldierType.objects.values_list('key', flat=True)))
+
+
+class FichaDelTallerTests(TestCase):
+    """La vida y el daño que enseña la ficha del taller son los de la partida."""
+
+    def test_la_escalera_dice_lo_mismo_que_el_motor(self):
+        user = User.objects.create_user('ficha', password='x')
+        token = RefreshToken.for_user(user).access_token
+        ladders = self.client.get(
+            API + 'blueprints/ladders/', HTTP_AUTHORIZATION=f'Bearer {token}').json()
+
+        for chassis in SoldierType.objects.all():
+            key = BuildingBlueprint.objects.get(soldier_type=chassis).key
+            for row in ladders[key]:
+                stats = muralla.estadisticas(
+                    chassis.key, row['level'], chassis.power_growth, reglas=MURALLA)
+                self.assertEqual(
+                    (row['vida'], row['dano']), (stats['vida'], stats['dano']),
+                    (key, row['level']))
+        self.assertNotIn('vida', ladders['solar'][0])

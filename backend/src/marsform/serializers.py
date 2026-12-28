@@ -252,9 +252,15 @@ def blueprint_levels(blueprint):
         # En un taller lo que el nivel compra es **el autómata**, no un caudal: la columna de la
         # derecha tiene que ser su daño o la tabla de un taller sale con tres ceros.
         if blueprint.soldier_type_id:
+            chassis = blueprint.soldier_type
             row['power'] = str(
-                (blueprint.soldier_type.power * blueprint.growth_at(level))
-                .quantize(CENTS, ROUND_DOWN))
+                (chassis.power * blueprint.growth_at(level)).quantize(CENTS, ROUND_DOWN))
+            # Lo que la ficha y la tabla enseñan: la vida y el daño del autómata en la muralla.
+            stats = muralla.estadisticas(
+                chassis.key, level, chassis.power_growth, reglas=catalogo.MURALLA)
+            if stats is not None:
+                row['vida'] = stats['vida']
+                row['dano'] = stats['dano']
         rows.append(row)
     return rows
 
