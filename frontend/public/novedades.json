@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: los bichos saltan los tramos a medias, y les cuesta más cuanto más altos",
+    "texto": "Los bichos ahora saltan los muros a medio levantar: cuanto más alto el muro, más les cuesta, y uno terminado no lo pasa ninguno.",
+    "pr": 609,
+    "issue": 597
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: cada bicho muerto levanta el muro, y la horda y el muro acaban a la vez",
     "texto": "En la muralla, cada bicho que cae levanta un trozo de muro y el último cierra el último hueco; tus autómatas eligen dónde sube, y la Remachadora ahora atrae el muro a su tramo.",
     "pr": 608,
