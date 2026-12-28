@@ -32,3 +32,7 @@ después, «Ahora» plegada (`ahora`), y la desplegada, `principal`.
 (#511), en 1280×800 (Construir) y 1920×1080 (Ayuda), y el mapa del sector con las cuatro máquinas
 que faltan. La del sector se sacó quitando la niebla en el navegador y dando por tenida la Nevera: en
 una partida recién empezada no sale ninguna.
+
+`538-gigante-*.png` y `538-libre-*.png`: la ficha de una celda libre con gigante y sin él (#538), en
+1280×800 y 1920×1080. Las de 1280 salen de `npm --prefix frontend run capturas -- escritorio
+celda-gigante celda-libre`.
