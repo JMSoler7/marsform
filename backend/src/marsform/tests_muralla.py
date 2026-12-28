@@ -608,11 +608,59 @@ class HordaTests(SimpleTestCase):
             self.assertGreaterEqual(salido, oleada, medida)
         # Aunque no se cierre ningún tramo, siguen viniendo mientras queden.
         self.assertLess(medida['paron'], 5, medida)
-        # Y acabada la horda, el muro que falta se cierra solo: la celda no se queda a medias.
+        # Y los autómatas solos acaban con ella: la celda no se queda a medias.
         self.assertTrue(medida['ganada'], medida)
-        self.assertLess(medida['acaba'], 75, medida)
+        self.assertLess(medida['acaba'], 150, medida)
         # Cuando se acaba, no sale nadie más.
         self.assertEqual((medida['total'], medida['quedan']), (medida['horda'], 0), medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class MuroTests(SimpleTestCase):
+    """Cada bicho muerto levanta el muro, y horda y muro acaban a la vez (#604), en la simulación
+    de verdad (`muralla-muro.mjs`).
+    """
+
+    def medir(self, casos, semillas):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-muro.mjs')],
+            input=json.dumps({'casos': casos, 'semillas': semillas}),
+            capture_output=True, text=True, check=True, timeout=300)
+        return json.loads(salida.stdout)
+
+    def test_el_muro_se_cierra_con_el_ultimo_bicho(self):
+        brigada = ('raso', 'raso', 'remachadora')
+        casos = []
+        # Los anillos 1 y 2 no tienen gigante; el 3 tiene uno y el 8, dos.
+        for anillo in (1, 2, 3, 8):
+            for modo in ('quietos', 'ia'):
+                uno = caso(brigada, anillo, partidas=0)
+                # El tirador entero contra el gigante, para que la prueba no se eternice.
+                uno['tirador'] = {**uno['tirador'], 'gigante': 1}
+                casos.append({**uno, 'modo': modo, 'inmortales': True})
+
+        medidas = self.medir(casos, 3)
+
+        for pedido, medida in zip(casos, medidas, strict=True):
+            dificultad = pedido['dificultad']
+            with self.subTest(anillo=dificultad['anillo'], modo=pedido['modo']):
+                self.assertEqual(medida['ganadas'], medida['partidas'], medida)
+                for fallo in ('antes', 'despues', 'sin_baja', 'descuadres'):
+                    self.assertEqual(medida[fallo], 0, medida)
+                self.assertEqual(
+                    medida['gigantes'], dificultad['gigantes'] * medida['partidas'], medida)
+        # De verdad ha habido muro roído, tramos tumbados y la Remachadora atrayendo.
+        for clave in ('roido', 'tumbados', 'imanes'):
+            self.assertGreater(sum(medida[clave] for medida in medidas), 0, clave)
+
+    def test_con_dos_tripodes_la_primera_celda_dura_menos_de_un_minuto(self):
+        quietos = {**caso(('raso', 'raso'), 1, partidas=0), 'modo': 'quietos', 'inmortales': False}
+
+        medida, = self.medir([quietos], 8)
+
+        self.assertEqual(medida['ganadas'], medida['partidas'], medida)
+        self.assertLess(medida['peor'], 60, medida)
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),

@@ -465,7 +465,7 @@ export default function Muralla({
             <div className="muralla-tarjetas">
               {ayuda && !acabada && (
                 <div className="muralla-ayuda">
-                  <p>Tú disparas. Quietos, construyen</p>
+                  <p>Cada baja levanta muro. Quietos, eligen dónde</p>
                   <ul aria-label="Mandos">
                     <li>Disparar <kbd>Clic izquierdo</kbd></li>
                     <li>Mover <kbd>Clic derecho</kbd></li>

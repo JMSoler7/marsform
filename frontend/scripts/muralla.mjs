@@ -175,7 +175,7 @@ async function juega(base, tamano) {
   assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
   await foto('1-ficha')
 
-  // Primera partida: se construye un rato y se retira.
+  // Primera partida: se juega un rato y se retira.
   const primera = page.waitForRequest((req) => req.url().includes('/conquista/empezar/'))
   await mantenIntro()
   await page.waitForFunction(() => window.__muralla)
@@ -239,8 +239,7 @@ async function juega(base, tamano) {
   // Sin las esperas de Playwright: con la horda, sin tarjeta gráfica, el «¿Seguro?» caduca antes.
   await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
   await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
-  // El muro tal como estaba al retirarse: en pantalla los autómatas siguen construyendo, y eso ya
-  // no se guarda.
+  // El muro tal como estaba al retirarse.
   const retirado = await page.evaluate(() => window.__muralla.J.resultado().alturas)
   if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada, retirado)
   assert.match(await page.locator('.muralla-panel').innerText(), /Muro: \d+ %/)
@@ -319,6 +318,7 @@ async function juega(base, tamano) {
     await pide('player/skip-clock/', { seconds: 240 })
     let estado = { end: 0, t: 0 }
     let fotografiada = false
+    let ultimoHueco = false
     while (!estado.end) {
       estado = await page.evaluate((ia) => {
         // eslint-disable-next-line no-new-func
@@ -326,15 +326,30 @@ async function juega(base, tamano) {
         const M = window.__muralla
         for (let i = 0; i < 90 && !M.J.S.end; i++) {
           paso(M.J)
-          // Se pinta uno de cada treinta pasos, para que la escena siga a la partida.
-          M.avanza(1 / 30, i === 89)
+          // Se pintan solo los últimos pasos de cada tanda, para que la escena siga a la partida y se
+          // vea el material en vuelo.
+          M.avanza(1 / 30, i >= 82)
+          // Al quedar un solo hueco se para ahí, para la foto.
+          if (!M.enElUltimo && M.J.segs.filter((s) => !s.lock).length === 1) {
+            M.enElUltimo = true
+            for (let j = 0; j < 6 && !M.J.S.end; j++) {
+              paso(M.J)
+              M.avanza(1 / 30, true)
+            }
+            break
+          }
         }
         M.repinta()
-        return { end: M.J.S.end, t: M.J.S.t, muro: M.J.prog() }
+        const huecos = M.J.segs.filter((s) => !s.lock).length
+        return { end: M.J.S.end, t: M.J.S.t, muro: M.J.prog(), huecos }
       }, juegaPaso.toString())
-      if (!fotografiada && estado.muro > 0.7) {
+      if (!fotografiada && estado.muro > 0.5) {
         await foto('4-casi')
         fotografiada = true
+      }
+      if (!ultimoHueco && !estado.end && estado.huecos === 1) {
+        await foto('4-ultimo-hueco')
+        ultimoHueco = true
       }
     }
     ganada = await page.evaluate(() => window.__muralla.J.S.ganada)

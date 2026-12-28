@@ -1,6 +1,6 @@
 /**
  * Un jugador torpe para medir «La muralla avanza» (#580), junto a la IA de `muralla-ia.mjs`: lleva
- * un solo autómata cada vez (los demás se quedan construyendo donde estaban), tarda alrededor de
+ * un solo autómata cada vez (los demás se quedan quietos donde estaban), tarda alrededor de
  * 1 s en decidir y deja pasar la mitad de las habilidades.
  *
  * Se llama en cada paso, como `juegaPaso`. Cada decisión es una sola cosa: usar una habilidad o
@@ -25,7 +25,7 @@ function blanco(J, b) {
       cerca = e
     }
   }
-  if (b.habilidad === 'cerrar') {
+  if (b.habilidad === 'atraer') {
     return J.segs.some((o) => !o.lock && Math.hypot(o.mx - b.x, o.mz - b.z) < 4) ? b : null
   }
   if (!cerca) return null

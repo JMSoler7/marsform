@@ -105,7 +105,7 @@
     "key": "remachadora",
     "name": "Remachadora",
     "icon": "",
-    "description": "Un brazo articulado con pistola de remaches. Levanta muro deprisa y cierra un tramo de golpe.",
+    "description": "Un brazo articulado con pistola de remaches. Se lleva buena parte del muro a su tramo y, por unos segundos, lo atrae todo.",
     "power": "4.50",
     "role": "mender",
     "cadence": 4,
