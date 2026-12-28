@@ -28,13 +28,16 @@ const AUTOMATA = { muro: 0, bulto: 0.9 }
 // Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
 const ROE = [0.0025, 0.005]
 
-// La horda: qué parte se guarda para las oleadas que suelta cada tramo al cerrarse, qué parte del
-// tope de vivos forma una oleada de las que van por tiempo y cuántos salen como mucho por segundo.
+// La horda: qué parte se guarda para las oleadas que suelta cada tramo al cerrarse y cuántos salen
+// como mucho por segundo.
 const RESERVA = 0.65
-const OLEADA = 0.4
 const SALEN = 30
-// Cuando solo queda lo guardado, de qué tamaño son las que van por tiempo, frente a las normales.
-const GOTEO = 0.5
+// Las que van por tiempo, muy seguidas: en cuántas se reparte la horda entera (y cuántas más por
+// anillo) y los segundos entre una y otra.
+const OLEADAS = [12, 2]
+const CADA = [1.8, 2.6]
+// Acabada la horda, lo que sube por segundo cada tramo que falte.
+const REMATE = 0.6
 // El orden en que se reparte la horda entre los grupos que esperan: primero, los de enfrente.
 const REPARTO = [3, 2, 4, 1, 5, 0, 6]
 
@@ -53,7 +56,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   const S = {
     t: 0, next: 0.6, gigantes: 0, combo: 0, ct: 0, mejor: 0, muertos: 0, end: 0, ganada: null,
-    lenta: 0, temblor: 0,
+    lenta: 0, temblor: 0, limpia: false,
   }
   const sucesos = []
   const emite = (tipo, datos) => sucesos.push({ tipo, ...datos })
@@ -389,15 +392,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     S.next -= dt
     if (S.next <= 0 && sueltos + reserva > 0) {
       const abiertos = segs.filter((s) => !s.lock)
-      // Gastados los sueltos, tira de lo guardado, más despacio: mientras quede horda no dejan de
-      // venir, aunque no se cierre ningún tramo.
-      const quedan = sueltos || reserva
-      const parte = sueltos ? OLEADA : OLEADA * GOTEO
-      const n = min(quedan, max(3, Math.round(dificultad.tope * parte * rr(0.75, 1.25))))
+      // Gastados los sueltos, tira de lo guardado: mientras quede horda no dejan de venir, aunque no
+      // se cierre ningún tramo.
+      const tanda = total / (OLEADAS[0] + OLEADAS[1] * dificultad.anillo)
+      const n = min(sueltos || reserva, max(3, Math.round(tanda * rr(0.75, 1.25))))
       if (sueltos) sueltos -= n
       else reserva -= n
       if (abiertos.length) ordena(n, [abiertos[floor(R() * abiertos.length)]])
-      S.next = rr(3, 4.2) / (0.7 + 0.3 * dificultad.ritmo)
+      S.next = rr(...CADA)
     }
     // Salen a chorro, sin pasar del tope de vivos.
     goteo = min(1, goteo + dt * SALEN)
@@ -406,16 +408,21 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       goteo--
       sale(saliendo.shift())
     }
-    // Los gigantes salen repartidos según sube el muro.
+    // Los gigantes salen repartidos según sube el muro; si la horda se acaba antes, de uno en uno.
     const cuantos = dificultad.gigantes
     const umbral = 0.58 + (cuantos > 1 ? (S.gigantes * 0.28) / (cuantos - 1) : 0)
-    if (S.gigantes < cuantos && prog() > umbral) {
+    const solo = total > 0 && !grupos.some((g) => g.n) && !bugs.some((b) => !b.dead)
+    if (S.gigantes < cuantos && (prog() > umbral || solo)) {
       S.gigantes++
       const a = rr(-0.5, 0.5)
       bicho(2, 3 + cos(a) * 27, sin(a) * 20)
       tiembla(1)
       emite('gigante')
       di('¡Viene el gigante!', 2.4)
+    } else if (solo && !S.limpia) {
+      // No queda nadie: lo que falte del muro se cierra solo y la celda es tuya.
+      S.limpia = true
+      di('¡Horda acabada! Se cierra el muro', 2.5)
     }
   }
 
@@ -899,6 +906,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     bichos(dt, vivos)
     // El muro.
     for (const s of segs) {
+      if (S.limpia && !S.end && !s.lock) s.h = min(1, s.h + dt * REMATE)
       if (!s.lock && s.h >= 0.99 && !S.end) {
         s.lock = true
         s.h = 1
