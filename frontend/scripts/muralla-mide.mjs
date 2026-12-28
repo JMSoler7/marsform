@@ -9,11 +9,13 @@
  * cifras sirven para comparar celdas entre sí, no para saber cuánto gana un jugador.
  *
  * La dificultad y las estadísticas las calcula `motor/muralla`, así que necesita el Python del
- * backend. Con `--sin-compensar` mide como si toda brigada fuera la de referencia.
+ * backend. Con `--sin-compensar` mide como si toda brigada fuera la de referencia, y con `--inicio`,
+ * solo con las máquinas a nivel 1.
  *
  *   npm --prefix frontend run muralla:mide
  */
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 const PARQUES = {
@@ -22,7 +24,8 @@ const PARQUES = {
   '3 Trípodes': ['raso', 'raso', 'raso'],
   '3 Trípodes y 1 Nevera': ['raso', 'raso', 'raso', 'cryo'],
 }
-const NIVELES = [1, 3, 6]
+// Con `--inicio`, solo a nivel 1: la tabla entera, con la horda, tarda horas.
+const NIVELES = process.argv.includes('--inicio') ? [1] : [1, 3, 6]
 const CELDAS = { normal: {}, guardada: { guardia: true }, 'con nido': { nido: true } }
 const ANILLOS = [1, 2, 3, 4, 5, 6, 7, 8]
 const JUGADORES = [false, true]
@@ -63,9 +66,18 @@ json.dump(casos, sys.stdout)
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const casos = execFileSync('python', ['-c', MOTOR, ...process.argv.slice(2)],
   { cwd: REPO, input: JSON.stringify(casillas), maxBuffer: 1e8 })
-const medidas = JSON.parse(execFileSync(
-  'node', [fileURLToPath(new URL('muralla-juega.mjs', import.meta.url))],
-  { input: casos, maxBuffer: 1e8 }))
+// Con la horda, en un solo proceso tarda demasiado: un `muralla-juega.mjs` por núcleo, y los casos
+// repartidos de uno en uno para que a todos les toque de cerca y de lejos.
+const juega = (lote) => new Promise((ok, mal) => {
+  const hijo = execFile('node', [fileURLToPath(new URL('muralla-juega.mjs', import.meta.url))],
+    { maxBuffer: 1e8 }, (error, salida) => (error ? mal(error) : ok(JSON.parse(salida))))
+  hijo.stdin.end(JSON.stringify(lote))
+})
+const todos = JSON.parse(casos)
+const NUCLEOS = availableParallelism()
+const lotes = await Promise.all(Array.from(
+  { length: NUCLEOS }, (_, n) => juega(todos.filter((_, i) => i % NUCLEOS === n))))
+const medidas = todos.map((_, i) => lotes[i % NUCLEOS][Math.floor(i / NUCLEOS)])
 
 function texto({ victorias, media }) {
   const porciento = Math.round((100 * victorias) / PARTIDAS)

@@ -236,16 +236,22 @@ async function juega(base, tamano) {
     await usada('el clic derecho',
       () => page.mouse.click(width * 0.5, height * 0.4, { button: 'right' }))
   }
-  await page.getByRole('button', { name: 'Retirarse' }).click()
-  await page.getByRole('button', { name: '¿Seguro?' }).click()
-  if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada)
-  const derrota = await page.locator('.muralla-panel').innerText()
-  const [, muro] = derrota.match(/Muro: (\d+) %/)
+  // Sin las esperas de Playwright: con la horda, sin tarjeta gráfica, el «¿Seguro?» caduca antes.
+  await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
+  await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
+  // El muro tal como estaba al retirarse: en pantalla los autómatas siguen construyendo, y eso ya
+  // no se guarda.
+  const retirado = await page.evaluate(() => window.__muralla.J.resultado().alturas)
+  if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada, retirado)
+  assert.match(await page.locator('.muralla-panel').innerText(), /Muro: \d+ %/)
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
   await abreFicha()
-  await page.locator('[data-conquistar]', { hasText: `${muro} %` }).waitFor()
+  await page.locator('[data-conquistar]', { hasText: '%' }).waitFor()
+  const [, muro] = (await page.locator('[data-conquistar]').innerText()).match(/(\d+) %/)
+  const alRetirarse = (100 * retirado.reduce((a, h) => a + h, 0)) / retirado.length
+  assert.ok(Math.abs(muro - alRetirarse) < 2, `la ficha dice ${muro} % y quedó ${alRetirarse} %`)
   await foto('3-retirada')
 
   // Recargar a media partida: se cierra sola, con el muro levantado y el caído averiado.
@@ -421,15 +427,11 @@ async function juega(base, tamano) {
  * «Otra vez», tras retirarse: partida nueva en la misma celda, con el muro como quedó. La deja
  * también retirada, en el panel final.
  */
-async function otraVez(page, pide, foto, jugada) {
+async function otraVez(page, pide, foto, jugada, vieja) {
   const boton = page.getByRole('button', { name: 'Otra vez' })
   await boton.waitFor()
   await foto('2-otra-vez')
-  // El muro tal como estaba al retirarse, para compararlo con el guardado.
-  const vieja = await page.evaluate(() => {
-    window.__vieja = window.__muralla
-    return window.__muralla.J.resultado().alturas
-  })
+  await page.evaluate(() => { window.__vieja = window.__muralla })
   const empieza = page.waitForResponse((res) => res.url().includes('/conquista/empezar/'))
   await boton.click()
   const respuesta = await empieza
