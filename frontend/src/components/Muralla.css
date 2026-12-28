@@ -273,7 +273,6 @@
   text-shadow: 0 1px 6px #000c;
   pointer-events: none;
 }
-.muralla-ayuda p { margin: 0 0 8px; }
 .muralla-ayuda ul {
   display: flex;
   flex-direction: column;
