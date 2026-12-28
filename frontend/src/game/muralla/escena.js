@@ -57,17 +57,24 @@ export function crearEscena(lienzo, J, { semilla }) {
   comp.addPass(bloom)
   comp.addPass(new OutputPass())
 
+  // Lo que hay por encima del juego mientras se juega: la barra.
+  const barra = lienzo.offsetTop
   function mide() {
     const w = lienzo.clientWidth || innerWidth
     const h = lienzo.clientHeight || innerHeight
+    // Sin barra, el lienzo crece hacia arriba: se ve más por ahí y lo demás no se mueve.
+    const arriba = barra - lienzo.offsetTop
+    const juego = h - arriba
     ren.setSize(w, h, false)
     comp.setPixelRatio(ren.getPixelRatio())
     comp.setSize(w, h)
-    cam.aspect = w / h
-    cam.fov = angulo(w / h, h)
+    cam.aspect = w / juego
+    cam.fov = angulo(w / juego, juego)
+    if (arriba) cam.setViewOffset(w, juego, 0, -arriba, w, h)
+    else cam.clearViewOffset()
     cam.updateProjectionMatrix()
     // La horda que espera se queda más allá de lo que se ve.
-    J.encuadra(w / h, cam.fov)
+    J.encuadra(w / juego, cam.fov)
   }
   addEventListener('resize', mide)
   mide()
@@ -684,6 +691,11 @@ export function crearEscena(lienzo, J, { semilla }) {
   const enCuerpos = new THREE.Vector3()
 
   return {
+    /** Vuelve a medir el lienzo y lo pinta: cambiar de tamaño lo borra. */
+    mide() {
+      mide()
+      comp.render()
+    },
     /** El punto del suelo que hay bajo un punto de la pantalla y, en `tiro`, adonde va el arma. */
     apunta(clientX, clientY) {
       const r = lienzo.getBoundingClientRect()

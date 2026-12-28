@@ -836,8 +836,10 @@ def _enterrado(parcel, player):
     }
 
 
-def cuadrilla_libre(soldiers):
-    """Los autómatas que entrarían ahora en una partida: `(soldado, estadísticas)`, uno por plaza."""
+def cuadrilla_libre(soldiers, *, todos=False):
+    """Los autómatas que entrarían ahora en una partida: `(soldado, estadísticas)`, uno por plaza.
+    Con `todos`, los de la colonia entera, estén libres o no.
+    """
     crew = []
     for soldier in soldiers:
         kind = soldier.soldier_type
@@ -847,7 +849,8 @@ def cuadrilla_libre(soldiers):
             kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA)
         if stats is None:
             continue
-        crew += [(soldier, stats)] * max(0, soldier.slots - soldier.busy_count)
+        busy = 0 if todos else soldier.busy_count
+        crew += [(soldier, stats)] * max(0, soldier.slots - busy)
     return crew
 
 
@@ -855,7 +858,10 @@ def serialize_briefing(parcel, player):
     """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga."""
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
     alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
-    cuadrilla = [stats for _, stats in cuadrilla_libre(player.soldiers())]
+    soldiers = player.soldiers()
+    # Sin nadie libre, las cifras son las de la colonia entera: la celda no cambia por las averías.
+    crew = cuadrilla_libre(soldiers) or cuadrilla_libre(soldiers, todos=True)
+    cuadrilla = [stats for _, stats in crew]
 
     return {
         'x': parcel.x,

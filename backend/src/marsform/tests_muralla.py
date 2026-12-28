@@ -234,6 +234,19 @@ class ApiTests(TestCase):
         self.terminar(partida, False, duracion=0)
         self.assertEqual(informe()['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
 
+    def test_el_informe_no_cambia_con_todos_los_automatas_averiados(self):
+        def cifras():
+            partida = self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
+            return {key: partida[key] for key in ('horda', 'gigantes', 'vida_bichos')}
+
+        antes = cifras()
+        partida = self.empezada()
+        self.terminar(
+            partida, False, duracion=0, caidos=[one['id'] for one in partida['automatas']])
+
+        self.assertEqual(self.empezar().status_code, 400)
+        self.assertEqual(cifras(), antes)
+
     def test_solo_junto_a_lo_tuyo_y_sin_niebla(self):
         response = self.empezar(5, 5)
         self.assertEqual(response.status_code, 400)
