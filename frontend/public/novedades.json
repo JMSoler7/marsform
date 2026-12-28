@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: la avería dura según el anillo, de 30 s a 3 min",
+    "texto": "Si pierdes una partida cerca de la muralla, tus autómatas averiados vuelven en 30 segundos; cuanto más lejos la celda, más tardan, hasta 3 minutos.",
+    "pr": 579,
+    "issue": 566
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Retirar la Batería de sitio",
     "texto": "La Batería de sitio se retira: ya no se puede construir y las que tengas en pie dejan de abaratar celdas y de gastar monedas en munición.",
     "pr": 578,
