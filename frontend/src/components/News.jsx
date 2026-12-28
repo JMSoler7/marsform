@@ -214,9 +214,12 @@ export function BriefEntry({ entry }) {
   )
 }
 
-function NewsNotice({ entries, onClose }) {
+/** La ventana de releerlas: el último día a la vista y los demás tras «Anteriores». */
+export function NewsNotice({ entries, onClose }) {
   const button = useRef(null)
+  const [older, setOlder] = useState(false)
   useEffect(() => { button.current.focus() }, [])
+  const days = byDay(entries)
 
   return (
     <div className="notice-scrim news-scrim" role="presentation">
@@ -225,7 +228,7 @@ function NewsNotice({ entries, onClose }) {
         <h2 className="news-title">Novedades</h2>
 
         <ul className="well news-list">
-          {byDay(entries).map(([day, list]) => (
+          {(older ? days : days.slice(0, 1)).map(([day, list]) => (
             <li key={day}>
               <span className="stencil">{day}</span>
               <ul className="news-day">
@@ -237,6 +240,11 @@ function NewsNotice({ entries, onClose }) {
           ))}
         </ul>
 
+        {!older && days.length > 1 && (
+          <button type="button" className="btn btn-block" onClick={() => setOlder(true)}>
+            Anteriores
+          </button>
+        )}
         <button type="button" className="btn btn-go btn-block" onClick={onClose} ref={button}>
           Entendido
         </button>

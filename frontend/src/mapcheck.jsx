@@ -45,7 +45,7 @@
  * queda en pantalla.
  */
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import api from './api/client'
 import MarkQueue from './components/MarkQueue'
@@ -58,7 +58,8 @@ import DebugReset from './components/DebugReset'
 import DebugSkip from './components/DebugSkip'
 import DebugClock from './components/DebugClock'
 import { setDebugShown, setInstant, useDebugShown } from './game/debug'
-import { NewsContext } from './components/News'
+import { NewsContext, NewsNotice } from './components/News'
+import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
 import ColonyReport from './components/ColonyReport'
@@ -1523,8 +1524,16 @@ function Harness() {
         news={params.has('novedades') ? NEWS : []}
         onClose={() => {}}
       />
+      {params.has('releer') && <Reread />}
     </div>
   )
+}
+
+// `?releer`: la ventana de Ayuda → Novedades, con el registro publicado de verdad.
+function Reread() {
+  const [entries, setEntries] = useState(null)
+  useEffect(() => { loadNews().then(setEntries) }, [])
+  return entries && <NewsNotice entries={entries} onClose={() => {}} />
 }
 
 // `?novedades` añade novedades sin ver, plegadas, a la ventana de vuelta: con `?parte`, porque solas
