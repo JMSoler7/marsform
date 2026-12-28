@@ -598,7 +598,6 @@ export default function GamePage() {
       syncPlayer(res.data.player)
       setBriefing(null)
       setSelected(null)
-      setAiming(null)
       colonyReport.drop()
       toldByReport.current.clear()
       setThresholdToast(null)
