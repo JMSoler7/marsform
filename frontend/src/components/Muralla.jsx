@@ -174,8 +174,10 @@ export default function Muralla({
     avanza(0.016, 0.016)
     setHud(foto(J))
     pintaMapa()
-    setMensaje('¡Levantad el muro!')
-    reloj = setTimeout(() => setMensaje(''), 2500)
+    // Hasta la primera victoria, el saludo dice la regla central (§18) y dura para leerlo.
+    const novato = !localStorage.getItem(CLAVE_GANADA)
+    setMensaje(novato ? 'Cada baja levanta muro' : '¡Levantad el muro!')
+    reloj = setTimeout(() => setMensaje(''), novato ? 4000 : 2500)
     raf = requestAnimationFrame(fotograma)
     // Cambiar el tamaño borra el lienzo: en pausa hay que volver a pintarlo, sin mover nada. Los
     // diez segundos de reloj son para que no se quede temblando.
