@@ -45,7 +45,7 @@ Para verlos: `git switch bichos-siluetas` y `npm --prefix frontend run tirador` 
 - [ ] 10. Más bichos: volador, artillero de plasma, excavador, reina. Cambian las reglas.
 
 ## El mapa y la consola (2D)
-- [ ] 11. Bichos y nidos del mapa, a juego con los nuevos.
+- [x] 11. Bichos y nidos del mapa, a juego con los nuevos.
 - [ ] 12. Autómatas del mapa y sus iconos, a juego con el 3D.
 - [ ] 13. Muralla y torres del mapa.
 - [ ] 14. Edificios (33 en el catálogo), por familias.

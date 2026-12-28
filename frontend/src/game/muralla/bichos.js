@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { BICHOS } from './colores'
 import { brillo, ico, M, malla, pon, tinta } from './modelos'
 
 const { PI, sin, cos, max, min, abs } = Math
@@ -147,12 +148,11 @@ function tanque(c) {
 
 /** Las piezas y los materiales que comparten todos los bichos de la partida. */
 export function moldesDeBicho() {
-  const menudo = { negro: '#33292a', raya: '#ff8420' }
   return {
     moldes: [
-      guerrero(menudo, { cresta: 0.85, puas: 0, brazo: 0.95 }),
-      guerrero({ negro: '#262029', raya: '#ff4a1c' }, { cresta: 1.25, puas: 3, brazo: 1.15 }),
-      tanque({ negro: '#2b272e', raya: '#ff7a1c' }),
+      guerrero(BICHOS.menudo, { cresta: 0.85, puas: 0, brazo: 0.95 }),
+      guerrero(BICHOS.alfa, { cresta: 1.25, puas: 3, brazo: 1.15 }),
+      tanque(BICHOS.tanque),
     ],
     normal: M('#fff', { vertexColors: true, roughness: 0.3 }),
     hielo: new THREE.MeshStandardMaterial({

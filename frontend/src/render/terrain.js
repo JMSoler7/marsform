@@ -252,7 +252,8 @@ function paintProps(ctx, originCellX, originCellY, cells) {
 const ROT = {
   chew: '#6E3E26',
   tunnel: '#4A2818',
-  shell: '#3A2718',
+  // El negro de los bichos (`game/muralla/colores.js`).
+  shell: '#2b272e',
   bone: '#C6B48E',
   spore: '#8A6A3C',
 }

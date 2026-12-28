@@ -3,15 +3,14 @@
  *
  * ### Por qué existe
  *
- * `drawAttacker` es un artrópodo vectorial completo — patas articuladas a dos tramos, anillos
- * del abdomen, espolones, mandíbulas, ojos — y son unas cuarenta operaciones de trazado. Eso
- * está bien para las cinco figuras de un tablero de asedio y es ruinoso para el mapa: con la
+ * `drawAttacker` es un artrópodo vectorial completo — patas articuladas, cabeza, mandíbulas,
+ * brazos, ojos — y son más de cien operaciones de trazado. Eso es ruinoso para el mapa: con la
  * colonia crecida hay cientos de celdas libres a la vista, y a tres bichos por celda el bucle
  * pedía decenas de miles de operaciones **por fotograma**. El movimiento no era el problema; el
  * problema era volver a dibujar el bicho entero sesenta veces por segundo.
  *
  * Así que se dibuja una vez a un lienzo fuera de pantalla y a partir de ahí el mapa solo pega
- * imágenes. Un `drawImage` cuesta un orden de magnitud menos que cuarenta trazados, y eso es lo
+ * imágenes. Un `drawImage` cuesta mucho menos que cien trazados, y eso es lo
  * que compra el margen para que fuera de la muralla se vea de verdad infestado.
  *
  * ### Cómo está organizado
@@ -42,10 +41,10 @@
  * ### Aquí solo entra el bicho completo, y es una decisión medida
  *
  * La mancha de lejos — `drawBugSpeck` — **no** está en el atlas, aunque parezca la candidata
- * obvia. Son ocho trazados, y un `drawImage` con reducción cuesta más que eso: medido, el atlas
+ * obvia. Son tres trazados, y un `drawImage` con reducción cuesta más que eso: medido, el atlas
  * salía dieciocho veces **peor** que dibujarla a mano. Un atlas no es gratis, es un cambio de un
- * coste por otro, y solo gana cuando lo que sustituye es caro. Con el artrópodo completo, que son
- * cuarenta trazados, gana por nueve a uno.
+ * coste por otro, y solo gana cuando lo que sustituye es caro. Con el artrópodo completo gana de
+ * largo.
  */
 
 import { CASTES, drawAttacker } from './fighters'
@@ -74,7 +73,7 @@ const MIPS = [1, 0.5, 0.25]
  *
  * La caja se calcula, no se mide: `w` y `h` van en múltiplos de la unidad interna del dibujo y
  * el ancla dice dónde cae dentro de ella el punto que se le pasa a la función. Están sacados de
- * la geometría de `fighters.js` con margen — el morro llega a 2,6 unidades, los espolones a 3,4
+ * la geometría de `fighters.js` con margen — el morro llega a 2,8 unidades, los brazos y las púas a 3,9
  * hacia arriba — porque un sprite que se sale de su celda del atlas aparece recortado, y eso se
  * ve como un bicho al que le falta media pata.
  */
@@ -87,7 +86,7 @@ const DETAILS = {
     box(size, caste) {
       const s = size * 0.23 * caste.scale
       const ground = size * 0.2
-      return { w: 5.8 * s, h: 5.2 * s, ax: 2.9 * s, ay: 4.2 * s - ground }
+      return { w: 6 * s, h: 5.1 * s, ax: 3 * s, ay: 4.15 * s - ground }
     },
     paint(ctx, ax, ay, size, { kind, phase, facing, shadow }) {
       drawAttacker(ctx, ax, ay, size, { kind, phase, facing, shadow, bar: false })

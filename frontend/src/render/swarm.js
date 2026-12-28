@@ -65,16 +65,12 @@ const PATCH_FRAMES = 3
 /** Fotogramas por segundo del parche. Bajo a propósito: a este tamaño es un hormigueo. */
 const PATCH_FPS = 7
 
-const CHITIN_DARK = '#2A1C14'
-const CHITIN_BODY = '#3E2A1E'
-
 let patchSheet = null
 
 /**
  * La hoja de parches: ocho densidades × tres fotogramas.
  *
- * Cada marca son cinco operaciones — un cuerpo, una cabeza y tres patas — y no un artrópodo
- * completo, porque el parche solo se pinta a tamaño de celda o menos. La animación no mueve a
+ * Cada marca es la mancha de lejos (`drawBugSpeck`) y no el bicho completo, porque el parche solo se pinta a tamaño de celda o menos. La animación no mueve a
  * los bichos de sitio: les cambia las patas y los desplaza un píxel. A esta escala el ojo lee
  * «eso hormiguea» con eso, y tres fotogramas caben en un atlas diminuto.
  */
@@ -102,38 +98,14 @@ function patches() {
         const r = 4 + h01(v, i, 403) * 3.4
         const wobble = (f - 1) * 1.1
         const dir = h01(v, i, 404) > 0.5 ? 1 : -1
-        drawMark(ctx, bx + wobble * dir, by, r, dir, f)
+        drawBugSpeck(ctx, bx + wobble * dir, by, r * 2.6, {
+          facing: dir, phase: f / PATCH_FRAMES,
+        })
       }
       ctx.restore()
     }
   }
   return patchSheet
-}
-
-/** Una marca de bicho: cuerpo, cabeza y tres patas por lado. Cinco trazos, y se acabó. */
-function drawMark(ctx, cx, cy, r, dir, frame) {
-  ctx.strokeStyle = CHITIN_DARK
-  ctx.lineWidth = Math.max(0.9, r * 0.3)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  for (let i = 0; i < 3; i++) {
-    const swing = Math.sin((frame / PATCH_FRAMES) * Math.PI * 2 + i * 2.1) * r * 0.5
-    const hx = cx + (r * 0.5 - i * r * 0.5) * dir
-    ctx.moveTo(hx, cy)
-    ctx.lineTo(hx + swing, cy + r * 0.85)
-    ctx.moveTo(hx, cy)
-    ctx.lineTo(hx - swing, cy - r * 0.85)
-  }
-  ctx.stroke()
-
-  ctx.fillStyle = CHITIN_BODY
-  ctx.beginPath()
-  ctx.ellipse(cx - r * 0.2 * dir, cy, r, r * 0.55, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = CHITIN_DARK
-  ctx.beginPath()
-  ctx.ellipse(cx + r * 0.8 * dir, cy, r * 0.42, r * 0.34, 0, 0, Math.PI * 2)
-  ctx.fill()
 }
 
 /**
@@ -160,10 +132,9 @@ function drawPatch(ctx, x, y, tile, clock, dense) {
 /**
  * Cómo se pinta un bicho en cada nivel de detalle.
  *
- * El completo va por el atlas, que es nueve veces más barato que trazarlo. La mancha de lejos va
- * **a mano**, y es medido: son ocho trazados, y un `drawImage` con reducción cuesta dieciocho
- * veces más que eso. Prerenderizar no es gratis por definición — solo gana cuando lo que
- * sustituye es caro. Ver el encabezado de `render/atlas.js`.
+ * El completo va por el atlas, que es mucho más barato que trazarlo. La mancha de lejos va
+ * **a mano**, y es medido: son tres trazados, y un `drawImage` con reducción cuesta más que eso.
+ * Prerenderizar no es gratis por definición — solo gana cuando lo que sustituye es caro. Ver el encabezado de `render/atlas.js`.
  */
 const PAINTERS = { full: drawBug, speck: drawBugSpeck }
 
