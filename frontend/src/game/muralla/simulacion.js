@@ -105,7 +105,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     for (const b of bugs) b.think = 0
   }
   // La horda: tiene un número fijado al empezar y espera fuera de cámara, delante de cada tramo.
-  // `grupos` dice dónde y cuántos (para el minimapa).
+  // `grupos` dice dónde y cuántos.
   const total = dificultad.horda ?? 0
   const grupos = ESPERAN.map(([x, z]) => ({ x, z, n: 0 }))
   for (let i = 0; i < total; i++) grupos[REPARTO[i % REPARTO.length]].n++
@@ -958,9 +958,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     get bugs() { return bugs },
     get shells() { return shells },
     get barreras() { return barreras },
-    /** Cuántos son, cuántos quedan esperando fuera y dónde. */
+    /** Cuántos son, cuántos quedan esperando fuera, dónde y cuántos van ya a cada tramo. */
     get horda() {
-      return { total, quedan: grupos.reduce((a, g) => a + g.n, 0), grupos }
+      const vienen = grupos.map(() => 0)
+      for (const i of saliendo) vienen[i]++
+      return { total, quedan: grupos.reduce((a, g) => a + g.n, 0), grupos, vienen }
     },
     paso,
     habilidad,
