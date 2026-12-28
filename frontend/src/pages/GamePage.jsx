@@ -916,6 +916,17 @@ export default function GamePage() {
     loadMap().catch(() => {})
   }
 
+  /** «Construir aquí» al ganar: la celda queda elegida y el catálogo, abierto. */
+  const buildOnConquest = () => {
+    const cell = conquista
+    closeConquest()
+    point()
+    setArmed(null)
+    setSelected(cell)
+    setSection(SECTIONS.BUILD)
+    setDockOpen(true)
+  }
+
   /** Mandar un explorador a una celda en la niebla. Ver `views.scout_parcel`. */
   const handleScout = (cell) => workAction(
     () => api.post('/marsform/parcels/scout/', { x: cell.x, y: cell.y }),
@@ -1254,6 +1265,7 @@ export default function GamePage() {
           onPlayer={syncPlayer}
           onParcel={applyParcel}
           onClose={closeConquest}
+          onBuild={buildOnConquest}
         />
       )}
 

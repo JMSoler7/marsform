@@ -21,7 +21,7 @@ const CLAVE_GANADA = 'marsform.muralla_ganada'
  * juega en el navegador y le manda el resultado. three y las reglas van en su propio trozo del
  * build, que solo se baja al entrar aquí.
  */
-export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) {
+export default function Muralla({ celda, player, onClose, onBuild, onPlayer, onParcel }) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
   const [hud, setHud] = useState(null)
@@ -72,7 +72,8 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
       })
       onPlayer(res.data.player)
       onParcel(res.data.parcel)
-      setEnvio({ botin: res.data.botin })
+      // Un taller desenterrado ya trae su edificio: ahí no queda nada que construir.
+      setEnvio({ botin: res.data.botin, solar: res.data.ganada && !res.data.parcel.blueprint })
     } catch (e) {
       setEnvio({
         error: e.response?.data?.error || 'No se ha podido guardar la partida',
@@ -418,7 +419,13 @@ export default function Muralla({ celda, player, onClose, onPlayer, onParcel }) 
           {envio?.reintentar && (
             <button type="button" className="btn" onClick={envia}>Reintentar</button>
           )}
-          <button type="button" className="btn btn-go" disabled={!envio} onClick={onClose}>
+          {envio?.solar && (
+            <button type="button" className="btn btn-go" onClick={onBuild}>Construir aquí</button>
+          )}
+          <button
+            type="button" className={envio?.solar ? 'btn' : 'btn btn-go'}
+            disabled={!envio} onClick={onClose}
+          >
             {envio ? 'Volver al mapa' : 'Guardando…'}
           </button>
         </div>

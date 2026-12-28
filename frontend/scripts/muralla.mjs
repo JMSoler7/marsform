@@ -6,7 +6,9 @@
  * Arranca `manage.py testserver` (base de datos de pruebas, recién creada), compila el juego en una
  * carpeta temporal y, en escritorio y en móvil horizontal: abre una partida nueva, entra en una celda
  * desde el mapa, se retira (la celda queda a medias), vuelve y deja jugar a la IA
- * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor y guarda las
+ * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor; en
+ * escritorio, además, que «Construir aquí» abre el catálogo en esa celda y que el tutorial sigue por
+ * ahí. Guarda las
  * capturas en `frontend/capturas/muralla-*.png`.
  *
  * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de
@@ -244,6 +246,8 @@ async function juega(base, tamano) {
   await foto('8-ficha-recargada')
 
   // Las siguientes, con la IA: si pierde, se sigue desde donde quedó el muro.
+  // En escritorio se gana con el tutorial en marcha y se sale por «Construir aquí».
+  const construye = !tamano.opciones.hasTouch
   let ganada = false
   for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
     // Que pasen las averías.
@@ -267,6 +271,8 @@ async function juega(base, tamano) {
     // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
     // servidor adelantando el suyo.
     await page.evaluate(() => window.__muralla.parar())
+    // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
+    if (construye) await pide('player/tutorial/', { activo: true })
     await pide('player/skip-clock/', { seconds: 240 })
     let estado = { end: 0, t: 0 }
     let fotografiada = false
@@ -299,7 +305,13 @@ async function juega(base, tamano) {
     assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
     const alturas = await page.evaluate(() => window.__muralla.J.resultado().alturas)
     console.log(`  muro: ${alturas.join(' ')}`)
-    await page.getByRole('button', { name: 'Volver al mapa' }).click()
+    const construir = page.getByRole('button', { name: 'Construir aquí' })
+    assert.equal(await construir.count(), ganada ? 1 : 0, '«Construir aquí» solo al ganar')
+    if (ganada && construye) await construir.click()
+    else {
+      await page.getByRole('button', { name: 'Volver al mapa' }).click()
+      if (construye) await pide('player/tutorial/', { activo: false })
+    }
   }
   assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
 
@@ -310,6 +322,20 @@ async function juega(base, tamano) {
   assert.ok(mapa.some((p) => p.owner === cuenta.username && !p.blueprint),
     'el servidor no da la celda por conquistada')
   await foto('6-mapa')
+  if (construye) {
+    // El catálogo está abierto y el tour ya pide colocar la ficha.
+    const ficha = page.locator('[data-coach="build-solar"]')
+    await ficha.waitFor()
+    await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
+    await foto('9-construir')
+    // Pulsar la ficha solo construye con una celda elegida: la placa tiene que caer en la ganada.
+    await ficha.click()
+    await page.waitForResponse((res) => res.url().includes('/parcels/build/') && res.ok())
+    const despues = await pide('map/?cx=0&cy=0&radius=3')
+    const celda = despues.find((p) => p.x === abierta.x && p.y === abierta.y)
+    assert.ok(celda?.blueprint, 'la celda ganada no queda elegida')
+    await pide('player/tutorial/', { activo: false })
+  }
   // Ganada una partida, los mandos no vuelven a salir, tampoco al recargar.
   await page.reload()
   await page.locator('.game-shell').waitFor()
