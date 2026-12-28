@@ -1564,7 +1564,8 @@ def finish_game(request):
     (los `id` de autómata que dio `start_game`).
 
     Ganada, la celda es tuya, igual que al acabar una obra. Perdida, se queda con sus tramos y los
-    caídos se averían un rato. Rendirse es perder.
+    caídos se averían un rato, más largo cuanto más lejos está la celda (`averia_segundos` en la
+    respuesta). Rendirse es perder.
     """
     game_id, won = request.data.get('partida'), request.data.get('ganada')
     if type(game_id) is not int or type(won) is not bool:
@@ -1593,6 +1594,7 @@ def finish_game(request):
 
     parcel = game.parcel
     loot = Decimal('0')
+    repair = muralla.segundos_de_averia(game.dificultad['anillo'], reglas=MURALLA)
     with player.en(parcel.planeta.cuerpo):
         if won:
             loot = _take_cell(parcel, player, now)
@@ -1602,7 +1604,7 @@ def finish_game(request):
         else:
             parcel.muralla = result.alturas
             parcel.save(update_fields=['muralla'])
-            until = now + timedelta(seconds=MURALLA['averia_segundos'])
+            until = now + timedelta(seconds=repair)
             for pk in result.caidos:
                 units[pk].caido = True
                 units[pk].save(update_fields=['caido'])
@@ -1612,6 +1614,7 @@ def finish_game(request):
     return Response({
         'ganada': won,
         'botin': str(loot),
+        'averia_segundos': repair,
         'parcel': serialize_parcel(parcel, player, now, active),
         'player': serialize_player(player, active),
     })

@@ -45,6 +45,11 @@ def _crece(curva, anillo):
     return min(curva['max'], curva['base'] + curva['por_anillo'] * (anillo - 1))
 
 
+def segundos_de_averia(anillo, *, reglas):
+    """Cuánto dura la avería de un autómata caído en una celda de este anillo."""
+    return _crece(reglas['averia'], anillo)
+
+
 def _compensa(cuadrilla, *, reglas):
     """Cuánto se ayuda a una brigada más floja que la de referencia: por cuánto se multiplica su
     obra y qué parte de la fuerza de referencia tiene (de 0 a 1), que es lo que se rebaja a los

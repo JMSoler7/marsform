@@ -6,6 +6,7 @@ import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
 import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
 import { automatasLibres } from '../game/muralla/libres'
+import { formatLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
 import Glyph from './Glyph'
 import './Muralla.css'
@@ -89,7 +90,11 @@ export default function Muralla({
       onPlayer(res.data.player)
       onParcel(res.data.parcel)
       // Un taller desenterrado ya trae su edificio: ahí no queda nada que construir.
-      setEnvio({ botin: res.data.botin, solar: res.data.ganada && !res.data.parcel.blueprint })
+      setEnvio({
+        botin: res.data.botin,
+        averia: res.data.averia_segundos,
+        solar: res.data.ganada && !res.data.parcel.blueprint,
+      })
     } catch (e) {
       setEnvio({
         error: e.response?.data?.error || 'No se ha podido guardar la partida',
@@ -327,6 +332,7 @@ export default function Muralla({
   }
 
   const elegido = hud?.bots[hud.sel]
+  const caidos = fin && !J.S.ganada ? J.bots.filter((b) => b.down).length : 0
   // Otra partida en la misma celda: perdida, ya guardada y con quien entrar.
   const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
 
@@ -436,9 +442,10 @@ export default function Muralla({
             {` · ${J.S.muertos} bichos fuera`}
           </p>
           {envio?.botin > 0 && <p className="muralla-botin">+{formatAmount(envio.botin)} monedas</p>}
-          {!J.S.ganada && J.bots.some((b) => b.down) && (
+          {caidos > 0 && (
             <p className="muralla-averias">
-              {J.bots.filter((b) => b.down).length} averiados unos minutos
+              {caidos} {caidos === 1 ? 'averiado' : 'averiados'}
+              {envio?.averia && ` · ${formatLeft(envio.averia)}`}
             </p>
           )}
           {envio?.error && <p className="alarm">{envio.error}</p>}
