@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: perder se entiende y la cuenta de averías corre",
+    "texto": "Al perder en la muralla, el panel se lee mejor y la cuenta de autómatas averiados corre en directo; además, la celda ya no cambia su número de bichos cuando te quedas sin autómatas libres.",
+    "pr": 627,
+    "issue": 621
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: la chuleta de mandos, de seis líneas a dos",
     "texto": "En la muralla, la ayuda de mandos ocupa menos: solo dice cómo disparar y cómo mover.",
     "pr": 624,
