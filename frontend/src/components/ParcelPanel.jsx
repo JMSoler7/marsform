@@ -48,19 +48,6 @@ export default function ParcelPanel({
   // tiene por qué saber cuáles se pueden pagar.
   const balances = { ...walletOf(player), money: liveMoney(player) }
 
-  if (!selected) {
-    return (
-      <>
-        <p className="note">Pulsa una parcela del mapa para conquistarla o gestionarla.</p>
-        <p className="note">
-          El suelo libre está infestado y se conquista jugando, no con dinero. Si la
-          parcela es tuya y tiene un edificio, al pulsarla se recolecta sola. La pestaña de
-          ayuda explica el resto.
-        </p>
-      </>
-    )
-  }
-
   if (origin && selected.x === origin.x && selected.y === origin.y) {
     return (
       <OriginPanel origin={origin} config={config} />
