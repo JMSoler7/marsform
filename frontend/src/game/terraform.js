@@ -50,6 +50,6 @@ export function crossedThresholds(before, after) {
 export function timeToGoal(missing, perHour) {
   if (!(perHour > 0)) return null
   const hours = Math.ceil(missing / perHour)
-  if (hours < 24) return `unas ${hours} h`
-  return `unos ${Math.floor(hours / 24)} d ${hours % 24} h`
+  if (hours < 24) return `${hours} h`
+  return `${Math.floor(hours / 24)} d ${hours % 24} h`
 }

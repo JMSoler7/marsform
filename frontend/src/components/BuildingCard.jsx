@@ -36,7 +36,7 @@ export default function BuildingCard({
   const open = mini ? detail : own
   const setOpen = mini ? onDetail : setOwn
   const family = FAMILIES[blueprint.familia]
-  // Señalada desde «Lo sube: …»: la ficha se pone arriba de la lista. Se desplaza la lista y solo
+  // Señalada desde el botón del edificio en Marte: la ficha se pone arriba de la lista. Se desplaza la lista y solo
   // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
   const card = useRef(null)
   useEffect(() => {
