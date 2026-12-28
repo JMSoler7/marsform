@@ -38,7 +38,7 @@ import SweepDialog from '../components/SweepDialog'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
-import { liveLeft } from '../game/clock'
+import { liveLeft, repairLeft } from '../game/clock'
 import { bugsResponded, cellLocked } from '../game/locks'
 import { inFog, knownCells } from '../game/scouting'
 import { liveLeft as liveWorkLeft, planFronts } from '../game/operations'
@@ -221,6 +221,10 @@ export default function GamePage() {
     })
     ;(player?.niebla?.exploradores ?? []).forEach((trip) => due.push(trip.left))
     if (player?.expedicion?.segundos != null) due.push(player.expedicion.segundos)
+    ;(player?.soldiers ?? []).forEach((soldier) => {
+      const left = repairLeft(soldier)
+      if (left != null) due.push(left)
+    })
     if (due.length === 0) return undefined
     const next = Math.max(1, Math.min(...due) + 0.5)
     const timer = setTimeout(() => {

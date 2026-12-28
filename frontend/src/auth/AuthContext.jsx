@@ -17,9 +17,10 @@ export function AuthProvider({ children }) {
   // mover una barra tenga a mano el jugador entero. Sellándolas aquí, una obra se explica sola.
   const syncPlayer = useCallback((data) => {
     const at = Date.now()
-    const stamped = data?.operations
-      ? { ...data, operations: data.operations.map((op) => ({ ...op, _syncedAt: at })) }
-      : data
+    const stamped = { ...data }
+    for (const key of ['operations', 'soldiers']) {
+      if (data?.[key]) stamped[key] = data[key].map((one) => ({ ...one, _syncedAt: at }))
+    }
     setPlayer((prev) => ({ ...prev, ...stamped, _syncedAt: at }))
   }, [])
 

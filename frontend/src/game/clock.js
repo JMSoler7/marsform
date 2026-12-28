@@ -45,3 +45,10 @@ export function formatLeft(seconds) {
   const hours = h % 24
   return hours ? `${d} d ${hours} h` : `${d} d`
 }
+
+/** Segundos hasta que vuelve la primera avería de esta máquina, o `null` si no tiene. */
+export function repairLeft(soldier) {
+  if (!soldier?.vuelve) return null
+  const since = soldier._syncedAt ? (Date.now() - soldier._syncedAt) / 1000 : 0
+  return Math.max(0, Number(soldier.vuelve.segundos) - since)
+}

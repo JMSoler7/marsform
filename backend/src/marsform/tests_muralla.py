@@ -217,6 +217,9 @@ class ApiTests(TestCase):
         self.assertEqual(self.celda().muralla, [1, 0.5, 0, 0, 0, 0.2, 0.4])
         soldado = response.json()['player']['soldiers'][0]
         self.assertEqual((soldado['out'], soldado['averiados']), (1, 1))
+        hasta = Averia.objects.get().hasta
+        self.assertEqual(soldado['vuelve']['hasta'], hasta.isoformat())
+        self.assertTrue(0 < soldado['vuelve']['segundos'] <= MURALLA['averia_segundos'])
 
         segunda = self.empezada()
         self.assertEqual(segunda['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
@@ -224,6 +227,7 @@ class ApiTests(TestCase):
         self.terminar(segunda, False, duracion=0)
 
         self.adelantar(MURALLA['averia_segundos'])
+        self.assertIsNone(self.jugador()['soldiers'][0]['vuelve'])
         tercera = self.empezada()
         self.assertEqual(len(tercera['automatas']), len(partida['automatas']))
         self.assertFalse(Averia.objects.exists())
