@@ -494,13 +494,9 @@ export default function Muralla({
 
           {ayuda && !acabada && (
             <div className="muralla-ayuda">
-              <p>Cada baja levanta muro. Quietos, eligen dónde</p>
               <ul aria-label="Mandos">
                 <li>Disparar <kbd>Clic izquierdo</kbd></li>
                 <li>Mover <kbd>Clic derecho</kbd></li>
-                <li>Habilidad <kbd>Espacio</kbd></li>
-                {hud.bots.length > 1 && <li>Cambiar <kbd>1–9</kbd></li>}
-                <li>Pausa <kbd>Esc</kbd></li>
               </ul>
             </div>
           )}
