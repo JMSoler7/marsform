@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: Trípodes que disparan en ráfaga y hordas de verdad",
+    "texto": "Ahora llega una horda de verdad: muchos más bichos, Trípodes que disparan en ráfaga y una oleada cada vez más grande por cada tramo de muro que cierras.",
+    "pr": 591,
+    "issue": 582
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "La muralla: los muros y las piedras paran a los bichos",
     "texto": "Los muros y las piedras ya paran a los bichos: tienen que rodearlos, buscar un hueco o roer el muro, así que cada tramo que levantas cuenta.",
     "pr": 588,
