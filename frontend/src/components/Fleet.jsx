@@ -4,22 +4,44 @@ import { donorFor, leftWith, onSite, slotsFree, tradeChassis, withOne, withoutOn
 /** A partir de cuántas máquinas los puntos se vuelven cifra. */
 const MAX_DOTS = 8
 
-/**
- * Las máquinas de un taller, en puntos: lleno, trabajando; hueco, en casa. Con `here`, los de esa
- * obra van en ámbar y los de las otras, apagados.
- */
-export function Dots({ soldier, here }) {
+/** Las plazas fuera de un taller, separando las que trabajan de las averiadas. */
+function crewState(soldier) {
   const slots = Number(soldier.slots ?? 0)
   const out = Math.min(slots, Number(soldier.out ?? 0))
-  const label = `${tradeChassis(soldier.role)}: ${out} de ${slots} trabajando`
-    + (here == null ? '' : `, ${here} aquí`)
+  const broken = Math.min(out, Number(soldier.averiados ?? 0))
+  return { slots, broken, working: out - broken }
+}
+
+/** «Trípode: 1 de 2 averiado»; sin averías, cuántas trabajan. */
+export function fleetLabel(soldier) {
+  const { slots, broken, working } = crewState(soldier)
+  const parts = []
+  if (working > 0 || broken === 0) parts.push(`${working} de ${slots} trabajando`)
+  if (broken > 0) parts.push(`${broken} de ${slots} ${broken === 1 ? 'averiado' : 'averiados'}`)
+  return `${tradeChassis(soldier.role)}: ${parts.join(', ')}`
+}
+
+/**
+ * Las máquinas de un taller, en puntos: lleno, trabajando; rojo y tachado, averiada; hueco, en
+ * casa. Con `here`, los de esa obra van en ámbar y los de las otras, apagados.
+ */
+export function Dots({ soldier, here }) {
+  const { slots, broken, working } = crewState(soldier)
+  const label = fleetLabel(soldier) + (here == null ? '' : `, ${here} aquí`)
   if (slots > MAX_DOTS) {
-    return <span className="dots" aria-label={label} role="img">{out}/{slots}</span>
+    return (
+      <span className="dots" aria-label={label} title={label} role="img">
+        {working}/{slots}
+        {broken > 0 && <><span className="dot is-broken" />{broken}</>}
+      </span>
+    )
   }
   return (
     <span className="dots" role="img" aria-label={label} title={label}>
       {Array.from({ length: slots }, (unused, i) => {
-        const kind = i >= out ? 'home' : here == null || i < here ? 'out' : 'away'
+        let kind = 'home'
+        if (i < working) kind = here == null || i < here ? 'out' : 'away'
+        else if (i < working + broken) kind = 'broken'
         return <span key={i} className={`dot is-${kind}`} />
       })}
     </span>

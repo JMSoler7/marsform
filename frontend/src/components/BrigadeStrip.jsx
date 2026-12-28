@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
-import CrewButtons, { Dots, clockText } from './Fleet'
+import CrewButtons, { Dots, clockText, fleetLabel } from './Fleet'
 import { useTicker } from '../hooks/useTicker'
+import { formatLeft, repairLeft } from '../game/clock'
 import { leftWith, onSite, rolesLeft, tradeChassis } from '../game/operations'
 import { scoutAt } from '../game/scouting'
 
@@ -9,7 +10,8 @@ import { scoutAt } from '../game/scouting'
 const PROBES = 'sondas'
 
 /**
- * **La brigada de un vistazo**: cada chasis con sus máquinas en puntos (trabajando o en casa). Al
+ * **La brigada de un vistazo**: cada chasis con sus máquinas en puntos (trabajando, averiadas o en
+ * casa). Con averiadas, lo que falta para que vuelva la primera. Al
  * tocar uno, sus obras con «−» y «+»: mover una máquina de una obra a otra son dos toques. Sin
  * obras donde sirva, tocarlo lleva a su taller.
  *
@@ -18,7 +20,7 @@ const PROBES = 'sondas'
  */
 export default function BrigadeStrip({ player, config, busy, onAssign, onShow }) {
   const [openId, setOpenId] = useState(null)
-  // Para que los relojes de la tira desplegada corran entre sincronizaciones.
+  // Para que los relojes de la tira corran entre sincronizaciones.
   useTicker(1000)
   const soldiers = player?.soldiers ?? []
   const operations = player?.operations ?? []
@@ -39,22 +41,27 @@ export default function BrigadeStrip({ player, config, busy, onAssign, onShow })
   return (
     <div className="fleet">
       <div className="fleet-row">
-        {soldiers.map((soldier) => (
-          <button
-            type="button"
-            key={soldier.id}
-            className="fleet-chip"
-            aria-label={`${tradeChassis(soldier.role)}: ${soldier.out ?? 0} de ${soldier.slots} trabajando`}
-            aria-expanded={soldier.id === openId}
-            onClick={() => {
-              if (worksFor(soldier).length === 0) onShow?.(soldier.x, soldier.y)
-              else setOpenId(soldier.id === openId ? null : soldier.id)
-            }}
-          >
-            <AutomatonArt size={28} level={soldier.level} role={soldier.role} />
-            <Dots soldier={soldier} />
-          </button>
-        ))}
+        {soldiers.map((soldier) => {
+          const left = Number(soldier.averiados ?? 0) > 0 ? repairLeft(soldier) : null
+          const repair = left == null ? null : formatLeft(left)
+          return (
+            <button
+              type="button"
+              key={soldier.id}
+              className="fleet-chip"
+              aria-label={fleetLabel(soldier) + (repair == null ? '' : `, ${repair}`)}
+              aria-expanded={soldier.id === openId}
+              onClick={() => {
+                if (worksFor(soldier).length === 0) onShow?.(soldier.x, soldier.y)
+                else setOpenId(soldier.id === openId ? null : soldier.id)
+              }}
+            >
+              <AutomatonArt size={28} level={soldier.level} role={soldier.role} />
+              <Dots soldier={soldier} />
+              {repair != null && <small className="fleet-repair">{repair}</small>}
+            </button>
+          )
+        })}
         {fog && (
           <button
             type="button"

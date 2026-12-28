@@ -2760,11 +2760,13 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* ═══════════════════════════ la brigada ═══════════════════════════ */
 
-/* Las máquinas en puntos: lleno, trabajando; hueco, en casa. */
+/* Las máquinas en puntos: lleno, trabajando; rojo y tachado, averiada; hueco, en casa. */
 .dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--paper); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
 .dot.is-out { background: var(--amber); }
 .dot.is-away { background: rgba(230, 201, 164, 0.45); border-color: transparent; }
+.dot.is-broken { border-color: #E5604D; background: linear-gradient(45deg, transparent 38%, #E5604D 38% 62%, transparent 62%); }
+.fleet-repair { font-family: var(--mono); font-size: 11px; color: #E5604D; }
 
 .fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
 .fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }
