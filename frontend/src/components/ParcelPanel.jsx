@@ -32,7 +32,6 @@ export default function ParcelPanel({
   ladders,
   onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
-  aiming, onAimStart, onCease,
   onAssign, onCrew, onAbandonWork,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer,
@@ -152,13 +151,6 @@ export default function ParcelPanel({
         </button>
       )}
 
-      {hasBuilding && parcel.battery && (
-        <BatteryPanel
-          parcel={parcel} busy={busy} aiming={aiming}
-          onAimStart={onAimStart} onCease={onCease}
-        />
-      )}
-
       {hasBuilding && (
         <BuildingPanel
           key={`${parcel.x},${parcel.y}`}
@@ -228,77 +220,6 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
           Cancelar
         </button>
       </div>
-    </div>
-  )
-}
-
-/**
- * La batería de sitio: a qué está disparando y cuánto lleva ablandado.
- *
- * Es el único panel del juego que manda una orden sobre **otra** celda, así que elegir objetivo no
- * puede resolverse aquí: se pasa al mapa, que es donde están las celdas. El botón enciende el modo
- * y el mapa dibuja el alcance.
- *
- * La cifra que se enseña es «cuánto de un anillo», no un porcentaje suelto. Un 12 % de defensa no
- * significa nada para nadie; «medio anillo» sí, porque anillos es la unidad en la que el jugador
- * mide lo dura que está la frontera.
- */
-function BatteryPanel({ parcel, busy, aiming, onAimStart, onCease }) {
-  const battery = parcel.battery
-  const target = battery.target
-  const ceiling = Number(battery.ceiling ?? 0.2)
-  const done = Number(battery.suppression ?? 0)
-  const share = ceiling > 0 ? Math.min(1, done / ceiling) : 0
-  const armed = aiming && aiming.x === parcel.x && aiming.y === parcel.y
-
-  return (
-    <div className="card">
-      <p className="section-title">
-        <Glyph name="target" size={13} /> Puntería
-      </p>
-
-      {target ? (
-        <>
-          <div className="track">
-            <div className="track-fill" style={{ background: '#D8A84A', width: `${share * 100}%` }} />
-          </div>
-          <div className="stat">
-            <span className="stat-label">Ablandando</span>
-            <span className="stat-value" style={{ color: '#D8A84A' }}>
-              {(share).toLocaleString('es-ES', { style: 'percent' })} de un anillo
-            </span>
-          </div>
-          <p className="note">
-            Disparando a <strong>({target.x}, {target.y})</strong>. Al completarse, esa celda
-            peleará como si estuviera <strong>un anillo más cerca</strong>. Tarda{' '}
-            {battery.full_seconds / 60} min y gasta {formatAmount(battery.ammo)} monedas de munición;
-            después aguanta sin gastar. Si te quedas sin dinero antes, calla.
-          </p>
-          <button type="button" className="btn btn-block" disabled={busy} onClick={onCease}>
-            Alto el fuego
-          </button>
-        </>
-      ) : (
-        <p className="note">
-          Sin objetivo. Llega a <strong>{battery.range} casillas</strong>, y cambiar de objetivo
-          <strong> empieza de cero</strong>: lo que lleva ablandado no viaja. Cada bombardeo tarda{' '}
-          {battery.full_seconds / 60} min y cuesta {formatAmount(battery.ammo)} monedas.
-        </p>
-      )}
-
-      <button
-        type="button"
-        className={`btn btn-block${armed ? '' : ' btn-go'}`}
-        disabled={busy}
-        onClick={() => onAimStart?.(armed ? null : { x: parcel.x, y: parcel.y,
-          range: battery.range })}
-      >
-        <Glyph name="target" size={13} />
-        {armed ? 'Cancelar' : target ? 'Cambiar de objetivo' : 'Elegir objetivo'}
-      </button>
-      {armed && (
-        <p className="note">Pulsa en el mapa la celda libre a la que quieras apuntar.</p>
-      )}
     </div>
   )
 }

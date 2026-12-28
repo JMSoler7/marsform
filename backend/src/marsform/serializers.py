@@ -81,19 +81,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
 
     # La obra. Los segundos van hechos y no la hora en bruto para que el cliente no tenga que
     # comparar relojes: el suyo y el del servidor no son el mismo.
-    # La puntería de una batería. Va con la parcela porque es su estado, igual que el silo de un
-    # banco: qué está ablandando y cuánto lleva.
-    if is_owner and parcel.blueprint_id and parcel.blueprint.key == support.BATTERY:
-        data['battery'] = {
-            'range': support.BATTERY_RANGE,
-            'ceiling': str(support.BATTERY_CEILING),
-            'ammo': str(support.BATTERY_AMMO),
-            'full_seconds': support.BATTERY_FULL_SECONDS,
-            'target': ({'x': parcel.target_x, 'y': parcel.target_y}
-                       if parcel.firing else None),
-            'suppression': str(parcel.suppression(now or timezone.now())),
-        }
-
     if parcel.working:
         moment = now or timezone.now()
         data['building'] = {
@@ -113,16 +100,9 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
     # the cell; the client works out the rest of the map from its coordinates.
     if parcel.owner_id is None and not parcel.is_origin:
         moment = now or timezone.now()
-        # La defensa que vería quien pregunta, **con su bombardeo aplicado**. Una celda que una
-        # batería está ablandando enseña el número ya bajado: es la única forma de que el jugador
-        # vea que el cañón sirve para algo, y es el mismo número contra el que va a pelear.
-        softening = support.suppression_on(colony or (), parcel.x, parcel.y, moment)
-        raw = parcel.current_defence(moment)
-        data['defence'] = str((raw * (Decimal('1') - softening)).quantize(terrain.STEP))
+        data['defence'] = str(parcel.current_defence(moment).quantize(terrain.STEP))
         data['max_defence'] = str(parcel.max_defence())
         data['ring'] = parcel.ring
-        if softening > 0:
-            data['softened'] = str(softening)
 
         # Los tramos de una conquista perdida, para verlos en el mapa (§18). Una celda intacta no
         # los lleva, aunque sus alturas de partida no sean cero.
@@ -985,13 +965,9 @@ def serialize_briefing(parcel, player, now=None, colony=None):
     """Lo que se ve antes de abrir una obra en una celda: cuánto cuesta, qué pide y qué paga."""
     moment = now or timezone.now()
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
-    # **Ablandada, si hay un cañón encima**: la obra se abre contra esta misma cifra, y un informe
-    # que enseñara la defensa a pelo mentiría justo cuando el jugador está decidiendo si el
-    # bombardeo ya ha durado bastante.
     if colony is None:
         colony = player.active_parcels()
-    softening = support.suppression_on(colony, parcel.x, parcel.y, moment)
-    defence = support.softened(parcel.current_defence(moment), colony, parcel.x, parcel.y, moment)
+    defence = parcel.current_defence(moment)
     # El trabajo que va a costar y las fases que tiene esta celda: las dos dependen de la colonia
     # (la prisa) y del anillo (las fases).
     celdas = player.terreno().count()
@@ -1018,9 +994,6 @@ def serialize_briefing(parcel, player, now=None, colony=None):
         'ring': parcel.ring,
         'defence': str(defence),
         'max_defence': str(parcel.max_defence()),
-        # Cuánto de esa rebaja es cosa de la artillería. El panel lo dice aparte porque es lo único
-        # de la cifra que el jugador controla.
-        'softened': str(softening),
         # What the cell pays out if it falls. Shown before committing, because that is what
         # makes "which cell next" a decision rather than a formality: harder ground is
         # worth more.

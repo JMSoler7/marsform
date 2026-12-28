@@ -1,4 +1,4 @@
-"""La economía de la colonia: caudal, margen, estipendio, munición, cargas y monedas.
+"""La economía de la colonia: caudal, margen, estipendio, cargas y monedas.
 
 **Dos clases de recurso, y solo una se guarda** (ver `models.Resource`). El dinero son existencias:
 lo que producen los bancos y la subvención del Núcleo pasa solo a la cartera, sin tope. Los demás son
@@ -7,8 +7,7 @@ caudal: se producen y se consumen a la vez, y lo único que importa es si la pro
 ### Qué tienen que tener los objetos
 
 * **La colonia:** `money`, `stipend` y `last_tick_at`.
-* **La parcela:** `x`, `y`, `level`, `stored`, `blueprint_id` y `blueprint`; una batería, además,
-  `target_x`, `target_y` y `aimed_at`.
+* **La parcela:** `x`, `y`, `level`, `stored`, `blueprint_id` y `blueprint`.
 * **El plano:** `key`, `produces`, `rate_at(nivel)` y `upkeep_at(nivel)`.
 
 Las parcelas que se pasan son las **terminadas**: una obra no produce ni consume, y lo que vaya a
@@ -174,27 +173,6 @@ def can_support(before, upkeep, credit=None):
 
 # ── el reloj ─────────────────────────────────────────────────────────────────
 
-def firing(parcel):
-    """Si esta batería está disparando a algo ahora mismo."""
-    return (parcel.aimed_at is not None
-            and parcel.target_x is not None and parcel.target_y is not None)
-
-
-def cease(parcel):
-    """Alto el fuego. Se pierde el ablandamiento acumulado, que es todo el coste de mover."""
-    parcel.target_x, parcel.target_y, parcel.aimed_at = None, None, None
-
-
-def segundos_de_fuego(parcel, now, elapsed):
-    """Los segundos con gasto de munición de una batería en los `elapsed` que acaban en `now`.
-
-    Solo gasta hasta que llega al tope (`support.BATTERY_FULL_SECONDS` desde que se apuntó).
-    """
-    lleva = Decimal(str((now - parcel.aimed_at).total_seconds()))
-    lleno = Decimal(support.BATTERY_FULL_SECONDS)
-    return max(ZERO, min(lleva, lleno) - max(ZERO, lleva - elapsed))
-
-
 def elapsed_seconds(colony, now):
     """Segundos desde el último tick, o cero si todavía no toca contarlos."""
     elapsed = Decimal(str(max(0.0, (now - colony.last_tick_at).total_seconds())))
@@ -214,21 +192,18 @@ def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado
     `tramos.segundos_en_marcha`): los bancos y los silos de cargas no cuentan el resto. Sin él, o si
     una parcela no está, ha trabajado todo el intervalo.
 
-    Cambia la colonia y las parcelas en memoria. Devuelve `(tocadas, calladas)`: las parcelas cuyo
-    `stored` ha cambiado y las baterías que han dejado de disparar por falta de dinero. Una batería
-    que ya ha llegado al tope no gasta ni calla.
+    Cambia la colonia y las parcelas en memoria. Devuelve las parcelas cuyo `stored` ha cambiado.
     """
     elapsed = elapsed_seconds(colony, now)
     if not elapsed:
         # El reloj se deja donde está: el intervalo no se pierde, solo se aplaza.
-        return [], []
+        return []
     colony.last_tick_at = now
 
     colony.money += (colony.stipend + stipend_rate * elapsed).quantize(CENTS, rounding=ROUND_DOWN)
     colony.stipend = ZERO
 
     touched = []
-    silenced = []
     trabajado = trabajado or {}
 
     # ── las cargas de demolición ──────────────────────────────────────
@@ -256,32 +231,4 @@ def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado
         if parcel.stored:
             parcel.stored = ZERO
             touched.append(parcel)
-
-    # ── la munición de las baterías ───────────────────────────────────
-    #
-    # Cuesta monedas **mientras ablandan**, hasta llegar al tope, y ése es el freno de la
-    # artillería: sin un coste variable, la jugada óptima sería bombardear todas las celdas de la
-    # frontera. Con él hay que decidir cuál merece el gasto.
-    #
-    # Y si no se puede pagar, **callan**. Es el estado de fallo correcto: se ve en el mapa —el
-    # objetivo deja de ablandarse— y se arregla con dinero, que es lo que faltaba. Dejarlas
-    # disparando a crédito sería regalar el efecto.
-    shooting = []
-    seconds = ZERO
-    for parcel in parcels:
-        if parcel.blueprint.key == support.BATTERY and firing(parcel):
-            gastando = segundos_de_fuego(parcel, now, elapsed)
-            if gastando > ZERO:
-                shooting.append(parcel)
-                seconds += gastando
-    if shooting:
-        bill = (support.BATTERY_AMMO_PER_HOUR * seconds
-                / Decimal('3600')).quantize(CENTS, rounding=ROUND_DOWN)
-        if bill > colony.money:
-            colony.money = ZERO
-            for parcel in shooting:
-                cease(parcel)
-                silenced.append(parcel)
-        elif bill > ZERO:
-            colony.money -= bill
-    return touched, silenced
+    return touched

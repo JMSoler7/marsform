@@ -540,15 +540,13 @@ class Player(models.Model):
                         verdes=verdes.get(cuerpo, frozenset()), ciclo=ciclo)
             # El mismo intervalo para todos, y la subvención, que es de la partida, una sola vez.
             self.last_tick_at = desde
-            touched, silenced = economia.advance(
+            touched = economia.advance(
                 self, suyas, now,
                 stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
                 verdes=verdes.get(cuerpo, frozenset()),
                 trabajado=trabajado,
             )
             cambiadas.extend(touched)
-            for parcel in silenced:
-                parcel.save(update_fields=['target_x', 'target_y', 'aimed_at'])
         return cambiadas
 
     def ingreso_monedas(self, now, parcels):
@@ -907,14 +905,8 @@ class Parcel(models.Model):
                                     help_text='Cuándo termina la obra; nulo si no hay obra')
     # ── la puntería de una batería ────────────────────────────────────────
     #
-    # A qué celda enemiga está disparando, y desde cuándo. Tres columnas y solo significan algo en
-    # una batería de sitio; van aquí y no en una tabla aparte porque **una batería es una parcela**
-    # igual que un banco es una parcela, y una tabla de uno a uno con `Parcel` no compraría nada.
-    #
-    # `aimed_at` es la hora de empezar, no un acumulado: la supresión se calcula al leer, como la
-    # defensa de una celda y como el silo de un banco. Así mudar la batería o cambiar de objetivo
-    # borra el progreso sin tener que acordarse de restar nada — y eso es diseño, no comodidad: una
-    # batería que pudiera moverse conservando su trabajo dejaría de ser «poder en una dirección».
+    # La batería de sitio está retirada (`support.RETIRED`, #530) y nada lee estas tres columnas.
+    # Se quedan para no migrar las colonias que las tengan escritas.
     target_x = models.IntegerField(null=True, blank=True)
     target_y = models.IntegerField(null=True, blank=True)
     aimed_at = models.DateTimeField(null=True, blank=True,
@@ -1019,26 +1011,6 @@ class Parcel(models.Model):
     def pending_upkeep(self):
         """El consumo que la obra va a añadir. Ver `construccion.consumo_pendiente`."""
         return construccion.consumo_pendiente(self)
-
-    @property
-    def firing(self):
-        """Si esta batería está disparando a algo ahora mismo."""
-        return economia.firing(self)
-
-    def aim(self, x, y, now):
-        self.target_x, self.target_y, self.aimed_at = x, y, now
-
-    def cease(self):
-        """Alto el fuego. Ver `economia.cease`."""
-        economia.cease(self)
-
-    def suppression(self, now=None):
-        """Cuánta defensa le está quitando al objetivo, de 0 a `BATTERY_CEILING`."""
-        if not self.firing or self.level < 1:
-            return ZERO
-        hours = Decimal(str(
-            max(0.0, ((now or timezone.now()) - self.aimed_at).total_seconds()))) / Decimal('3600')
-        return support.suppression(hours)
 
     def rush_price(self, now=None):
         """Lo que cuesta terminar la obra ahora. Ver `construccion.precio_de_acelerar`."""

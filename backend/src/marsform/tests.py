@@ -2137,7 +2137,6 @@ class OperationTests(ColonyTests):
             self.assertNotIn(key, listed, f'{key} está retirado')
         # Y lo que sí sirve sigue en el menú. La grúa y la vigía no salen, pero
         # por otra razón —están enterradas, se encuentran— y eso lo cubre `buried_keys`.
-        self.assertIn(support.BATTERY, listed)
         self.assertIn(support.PURIFIER, listed)
 
         # La puerta también cierra.
@@ -2820,23 +2819,6 @@ class SupportTests(ColonyTests):
     fija aquí son las cuatro reglas de `support.py`; los números concretos se tocan.
     """
 
-    def free_target(self, battery):
-        """Una celda libre a tiro de esta batería.
-
-        Hace falta buscarla: `grant_parcel` reparte terreno por la frontera, así que las vecinas de
-        cualquier edificio suelen ser ya de la colonia — y a lo propio no se le dispara.
-        """
-        reach = support.BATTERY_RANGE
-        for dx in range(-reach, reach + 1):
-            for dy in range(-reach, reach + 1):
-                x, y = battery.x + dx, battery.y + dy
-                if (x, y) == (battery.x, battery.y) or (x, y) == tuple(settings.GAME_ORIGIN):
-                    continue
-                if Parcel.objects.filter(x=x, y=y).exclude(owner__isnull=True).exists():
-                    continue
-                return x, y
-        raise AssertionError('la batería no tiene ninguna celda libre a tiro')
-
     def put(self, key, at=None):
         """Plantar uno, terminado, sin pasar por la obra ni por la caja."""
         parcel = at or self.grant_parcel()
@@ -2883,112 +2865,37 @@ class SupportTests(ColonyTests):
 
     # ── los cinco de conquista ───────────────────────────────────────────
 
-    def test_a_battery_softens_its_target_by_exactly_one_ring(self):
-        """El techo es un anillo justo, y eso sale de la aritmética del mapa.
-
-        La defensa crece ×1,45 por anillo, así que quitar el 31 % es retroceder un anillo exacto. Si
-        alguien cambia `GAME_DEFENCE_GROWTH` o el techo de la batería sin mirar al otro, esta prueba lo
-        dice — y **ya lo ha dicho una vez**: al recalibrar el sector de 50/×1,25 a 20/×1,45, esta
-        prueba fue la que avisó de que el 20 % había dejado de valer un anillo.
-
-        La tolerancia es de dos decimales porque el techo es una cifra redonda (0,31) y la curva no
-        (1/1,45 = 0,6897): lo que se fija es que sigan siendo la misma cosa, no que coincidan al
-        milímetro.
-        """
-        growth = settings.GAME_DEFENCE_GROWTH
-        self.assertAlmostEqual(
-            float(1 - support.BATTERY_CEILING), float(1 / growth), places=2,
-            msg='el techo de la batería ha dejado de valer un anillo')
-
-        battery = self.put('bateria')
-        target = self.free_target(battery)
-        answer = self.post('parcels/aim/', x=battery.x, y=battery.y,
-                           target={'x': target[0], 'y': target[1]})
-        self.assertNotIn('error', answer)
-
-        battery.refresh_from_db()
-        # Cinco minutos de fuego: el efecto completo.
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(seconds=support.BATTERY_FULL_SECONDS + 1))
-        battery.refresh_from_db()
-        self.assertEqual(battery.suppression(), support.BATTERY_CEILING)
-
-        cell = Parcel.objects.get_or_create(x=target[0], y=target[1])[0]
-        soft = support.softened(cell.max_defence(), self.player.active_parcels(), *target)
-        self.assertAlmostEqual(float(soft / cell.max_defence()),
-                               float(1 - support.BATTERY_CEILING), places=6)
-
-    def test_a_battery_reaches_its_ceiling_in_five_minutes(self):
-        battery = self.put('bateria')
-        start = timezone.now()
-        battery.aim(*self.free_target(battery), start)
-        self.assertLess(battery.suppression(start + timedelta(minutes=4)), support.BATTERY_CEILING)
-        self.assertEqual(battery.suppression(start + timedelta(minutes=5, seconds=1)),
-                         support.BATTERY_CEILING)
-
-    def test_a_battery_cannot_reach_further_than_its_range(self):
-        battery = self.put('bateria')
-        far = support.BATTERY_RANGE + 1
-        answer = self.post('parcels/aim/', x=battery.x, y=battery.y,
-                           target={'x': battery.x + far, 'y': battery.y})
-        self.assertIn('error', answer)
-
-    def test_moving_the_aim_throws_away_the_bombardment(self):
-        """Y es diseño, no un descuido: si el trabajo viajara, la batería no sería direccional."""
-        battery = self.put('bateria')
-        first = self.free_target(battery)
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': first[0], 'y': first[1]})
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(hours=4))
-
-        second = next(cell for cell in [
-            (battery.x + dx, battery.y + dy)
-            for dx in range(-support.BATTERY_RANGE, support.BATTERY_RANGE + 1)
-            for dy in range(-support.BATTERY_RANGE, support.BATTERY_RANGE + 1)
-        ] if cell != first and cell != (battery.x, battery.y)
-            and not Parcel.objects.filter(x=cell[0], y=cell[1])
-            .exclude(owner__isnull=True).exists()
-            and cell != tuple(settings.GAME_ORIGIN))
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': second[0], 'y': second[1]})
-        battery.refresh_from_db()
-        # Casi cero y no cero: acaba de empezar a disparar al objetivo nuevo, así que lleva los
-        # microsegundos de la petición. Lo que importa es que las cuatro horas se han ido.
-        self.assertLess(battery.suppression(), Decimal('0.001'))
-
-    def test_two_batteries_on_one_cell_do_not_stack(self):
-        first = self.put('bateria')
-        second = self.put('bateria', at=Parcel.objects.create(
-            x=first.x, y=first.y + 1, owner=self.player))
-        target = self.free_target(first)
-        for battery in (first, second):
-            self.post('parcels/aim/', x=battery.x, y=battery.y,
-                      target={'x': target[0], 'y': target[1]})
-        Parcel.objects.filter(pk__in=[first.pk, second.pk]).update(
-            aimed_at=timezone.now() - timedelta(hours=4))
-
-        self.assertEqual(
-            support.suppression_on(self.player.active_parcels(), *target),
-            support.BATTERY_CEILING,
-            'dos cañones sobre la misma celda valen lo que el mejor de los dos')
-
-    def test_a_battery_that_cannot_pay_its_ammunition_goes_quiet(self):
-        battery = self.put('bateria')
-        target = self.free_target(battery)
-        self.post('parcels/aim/', x=battery.x, y=battery.y,
-                  target={'x': target[0], 'y': target[1]})
-
-        # A medio bombardeo: al tope ya no gastaría.
-        Parcel.objects.filter(pk=battery.pk).update(
-            aimed_at=timezone.now() - timedelta(minutes=2))
-        self.player.money = Decimal('0')
-        self.player.last_tick_at = timezone.now() - timedelta(minutes=2)
+    def test_la_bateria_no_se_ofrece_ni_se_puede_construir(self):
+        """Retirada (#530)."""
+        self.assertNotIn(support.BATTERY, {b['key'] for b in self.get('blueprints/')})
+        self.player.money = Decimal('20000')
         self.player.save()
-        self.get('player/')
+        cell = self.grant_parcel()
+        with self.grant_power():
+            answer = self.post('parcels/build/', x=cell.x, y=cell.y, blueprint=support.BATTERY)
+        self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
+        cell.refresh_from_db()
+        self.assertIsNone(cell.blueprint_id)
 
+    def test_una_bateria_en_pie_no_ablanda_ni_gasta(self):
+        """La que quedó apuntando a la celda de al lado no la cambia ni cobra munición."""
+        battery = self.put('bateria')
+        x, y = self.frontier_cell()
+        target = Parcel.objects.get_or_create(x=x, y=y)[0]
+        before = serialize_briefing(target, self.player)['defence']
+
+        hace_un_rato = timezone.now() - timedelta(minutes=2)
+        Parcel.objects.filter(pk=battery.pk).update(
+            target_x=x, target_y=y, aimed_at=hace_un_rato)
+        self.assertEqual(serialize_briefing(target, self.player)['defence'], before)
+
+        # Sin bancos ni subvención, lo único que podría mover la cartera es la munición.
         battery.refresh_from_db()
-        self.assertFalse(battery.firing, 'sin munición, calla')
+        self.player.money = Decimal('1000')
+        self.player.stipend = Decimal('0')
+        self.player.last_tick_at = hace_un_rato
+        economia.advance(self.player, [battery], timezone.now(), stipend_rate=Decimal('0'))
+        self.assertEqual(self.player.money, Decimal('1000'))
 
     # ── la cochera ───────────────────────────────────────────────────────
 
@@ -3101,16 +3008,6 @@ class SupportTests(ColonyTests):
         parcel.save()
 
         self.assertEqual(self.player.soldiers()[0].slots, before)
-
-    def test_the_loot_does_not_drop_when_a_cell_is_softened(self):
-        """La batería se paga con munición, no con un recorte escondido en la recompensa."""
-        cell = Parcel.objects.create(x=6, y=6)
-        before = cell.loot()
-        battery = self.put('bateria', at=Parcel.objects.create(
-            x=5, y=5, owner=self.player))
-        battery.aim(6, 6, timezone.now() - timedelta(hours=4))
-        battery.save()
-        self.assertEqual(cell.loot(), before)
 
 
 class FootprintTests(ColonyTests):
@@ -4895,7 +4792,6 @@ class BuriedBuildingTests(ColonyTests):
         self.assertEqual(listed & terrain.buried_keys(), set())
         # Y el catálogo sigue teniendo lo que sí se compra.
         self.assertIn('banco', listed)
-        self.assertIn('bateria', listed)
 
     def test_a_buried_building_cannot_be_built_through_the_api(self):
         """Porque una petición no viene solo del menú."""

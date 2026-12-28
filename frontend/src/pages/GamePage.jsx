@@ -106,9 +106,6 @@ export default function GamePage() {
   // The server describes the ground and the force for the selected cell; nothing here
   // predicts an outcome, because in a tower defence the placement decides it.
   const [briefing, setBriefing] = useState(null)
-  // La batería que está eligiendo objetivo, o null. Vive aquí y no en el mapa porque la orden sale
-  // del panel y se resuelve en el mapa: son dos componentes hermanos.
-  const [aiming, setAiming] = useState(null)
   /*
    * El recurso que el HUD tiene encendido, o `null`.
    *
@@ -441,13 +438,12 @@ export default function GamePage() {
    * misma pila y salen antes, sin declarar prioridades (ver `useEscape`).
    *
    * El orden de aquí es «primero los modos, luego lo que se ve», y cada escalón es una pulsación:
-   * un modo activo —apuntando una batería, con una ficha en la mano— es lo
+   * un modo activo —con una ficha en la mano— es lo
    * último que el jugador ha pedido, así que es lo primero que Escape deshace. Cuando no queda
    * ninguno, la tecla hace las dos cosas de golpe: suelta la celda y cierra la consola. Es un solo
    * gesto —«déjame ver el mapa»— y partirlo en dos pulsaciones sería contarlo como dos.
    */
   useEscape(() => {
-    if (aiming) return setAiming(null)
     if (armed) return setArmed(null)
     setSelected(null)
     setDockOpen(false)
@@ -831,20 +827,6 @@ export default function GamePage() {
     if (data) loadBriefing(cell.x, cell.y)
   }
 
-  /**
-   * Apuntar una batería a una celda, o mandar alto el fuego con `target` nulo.
-   *
-   * Se sale del modo puntería en cuanto se contesta, acierte o falle: si al fallar se quedara
-   * armado, el siguiente clic en el mapa — que el jugador dará para leer el error o mirar otra
-   * cosa — volvería a apuntar sin querer.
-   */
-  const aimBattery = async (battery, target) => {
-    setAiming(null)
-    await runAction(
-      () => api.post('/marsform/parcels/aim/', { x: battery.x, y: battery.y, target }),
-    )
-  }
-
   const handleSelect = (rawX, rawY) => {
     /*
      * **Pulsar el patio de un edificio grande es pulsar el edificio.**
@@ -1031,8 +1013,6 @@ export default function GamePage() {
         onSelect={handleSelect}
         onDropBuild={handleDropBuild}
         onRelocate={handleRelocate}
-        aiming={aiming}
-        onAim={(battery, cell) => aimBattery(battery, { x: cell.x, y: cell.y })}
         origin={origin}
         // La ficha que se está plantando a clics, si hay alguna: el mapa marca la casilla bajo el
         // cursor en verde o en rojo, igual que mientras se arrastra. Ver `MapCanvas`.
@@ -1209,9 +1189,6 @@ export default function GamePage() {
             onShowSources={handleShowSources}
             blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}
-            aiming={aiming}
-            onAimStart={setAiming}
-            onCease={withSelected(({ x, y }) => api.post('/marsform/parcels/aim/', { x, y }))}
             onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}

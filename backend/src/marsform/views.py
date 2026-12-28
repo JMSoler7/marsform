@@ -1862,7 +1862,6 @@ def _sweep_plan(player, area, soldiers, active, now):
         parcel = player.celdas().filter(x=cell[0], y=cell[1]).first()
         defence = (parcel.current_defence(now) if parcel
                    else terrain.cell_defence(cell[0], cell[1]))
-        defence = support.softened(defence, active, cell[0], cell[1], now)
         draft = Operation(
             player=player, parcel=parcel or Parcel(planeta=world, x=cell[0], y=cell[1]),
             defence=defence,
@@ -2322,63 +2321,6 @@ def build_on_parcel(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
-def aim_battery(request):
-    """Apuntar una batería a una celda enemiga, o mandar alto el fuego.
-
-    Sin coordenadas de objetivo es alto el fuego. Y apuntar a otra celda **empieza de cero**: la
-    supresión se calcula desde la hora en la que se apuntó, así que cambiar de objetivo tira las
-    horas de bombardeo acumuladas. Eso es lo que hace que un cañón sea poder *en una dirección* y no
-    poder a secas.
-    """
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    try:
-        battery = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    if (battery.blueprint_id is None or battery.blueprint.key != support.BATTERY
-            or battery.level < 1):
-        return Response({'error': 'Ahí no hay una batería'}, status=400)
-
-    raw = request.data.get('target')
-    if not raw:
-        battery.cease()
-        battery.save(update_fields=['target_x', 'target_y', 'aimed_at'])
-        return Response({
-            'player': serialize_player(player),
-            'parcel': serialize_parcel(battery, player, now=now, colony=active),
-        })
-
-    try:
-        tx, ty = int(raw.get('x')), int(raw.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas del objetivo'}, status=400)
-
-    if not terrain.in_world(tx, ty, player.cuerpo_actual):
-        return Response({'error': OUT_OF_WORLD}, status=400)
-    if not support.in_battery_range(battery, tx, ty):
-        return Response(
-            {'error': f'Fuera de alcance: la batería llega a {support.BATTERY_RANGE} casillas'},
-            status=400)
-    if is_origin(tx, ty):
-        return Response({'error': 'Al Núcleo no se le puede apuntar'}, status=400)
-    target = player.celdas().filter(x=tx, y=ty).first()
-    if target is not None and target.owner_id is not None:
-        return Response({'error': 'Esa celda ya está conquistada'}, status=400)
-
-    battery.aim(tx, ty, now)
-    battery.save(update_fields=['target_x', 'target_y', 'aimed_at'])
-    return Response({
-        'player': serialize_player(player),
-        'parcel': serialize_parcel(battery, player, now=now, colony=active),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
 def cancel_work(request):
     """Parar una obra y recuperar lo pagado.
 
@@ -2788,16 +2730,13 @@ def skip_clock(request):
     for visit in Visita.objects.filter(partida=player):
         Visita.objects.filter(pk=visit.pk).update(tomada_en=visit.tomada_en - jump)
 
-    # Las obras de construcción y el bombardeo de las baterías, celda a celda. `conquered_at` no se
+    # Las obras de construcción, celda a celda. `conquered_at` no se
     # toca: es historia, no un reloj que cuente nada.
     for parcel in player.parcels.all():
         fields = []
         if parcel.ready_at is not None:
             parcel.ready_at = parcel.ready_at - jump
             fields.append('ready_at')
-        if parcel.aimed_at is not None:
-            parcel.aimed_at = parcel.aimed_at - jump
-            fields.append('aimed_at')
         if fields:
             parcel.save(update_fields=fields)
 

@@ -152,21 +152,17 @@ def abrir(x, y, *, maquinas, frentes, colonia, parcelas, semilla, mirar_celda, n
     if faltan:
         return Rechazo(SIN_CUADRILLA, tuple(faltan))
 
-    # Ablandada por la batería, si hay una machacando la celda. Es el único sitio donde el
-    # bombardeo decide algo: menos que batir. El botín no baja, que se mide contra la defensa
-    # completa.
-    defensa = support.softened(celda.defensa, parcelas, x, y, now)
     prisa = operations.haste(parcelas, len(colonia), ajustes=ajustes)
     return Apertura(
         obra=Obra(
             x=x,
             y=y,
             guardada=guardada,
-            defence=defensa,
+            defence=celda.defensa,
             # Con la colonia ya grande, las horas que dura, y lo que las acorte el planeta,
             # congelado como lo demás.
             trabajo=obra_motor.trabajo_al_abrir(
-                x, y, defensa, len(colonia), prisa=prisa,
+                x, y, celda.defensa, len(colonia), prisa=prisa,
                 factor=planeta.factor_obras(estado), ajustes=ajustes),
             # La prisa de la apertura, congelada aquí con la defensa: las primeras obras de una
             # colonia van mucho más rápido, y el descuento se apaga cuando la cadena está montada.
