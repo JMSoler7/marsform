@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "Columna y barra: un solo detalle abierto a la vez y nada repetido",
+    "texto": "Ahora solo se abre un detalle a la vez y `Esc` lo cierra; además, las monedas ya no repiten su cifra en un globo y la línea de la gente no enseña un «+0».",
+    "pr": 541,
+    "issue": 537
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Ficha de celda libre: la dificultad de un vistazo, sin filas «no»",
     "texto": "Al mirar una celda para conquistarla, ves de un vistazo cómo de duros son sus bichos, si hay gigante y cuánto muro queda ya levantado.",
     "pr": 540,
