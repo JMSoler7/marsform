@@ -101,6 +101,9 @@ const PAGINAS = [
   { nombre: 'frentes-obra', url: 'mapcheck.html?still&frentes=llenas&dock=closed&sel=2,1', lista: marcada },
   { nombre: 'frentes-abrir', url: 'mapcheck.html?still&frentes=abrir&dock=closed&sel=2,3', lista: marcada },
   { nombre: 'frentes-taller', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada },
+  // La ficha del taller y la de la cochera, con la tabla abierta.
+  { nombre: 'taller-series', url: 'mapcheck.html?still&frentes&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
+  { nombre: 'cochera-niveles', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada, pulsa: '.ladder-toggle' },
   { nombre: 'frentes-cochera', url: 'mapcheck.html?still&frentes&dock=closed&sel=1,2', lista: marcada },
   { nombre: 'frentes-mover', url: 'mapcheck.html?still&frentes=llenas&ahora&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.fleet-chip' },
   // Las sondas en la tira, con una fuera: la ficha cerrada y desplegada.

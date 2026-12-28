@@ -177,20 +177,6 @@ export function onSite(operation, soldierId) {
  * requisito no habla de un chasis, habla de **lo que hace falta saber hacer**. «Pide ojos» se
  * entiende sin haber encontrado todavía el Zumbador; «pide un Zumbador» no.
  */
-/**
- * **Lo que rinde cavando un autómata de esta serie**, por segundo.
- *
- * En el modo obra un autómata no dispara: cava, y su cifra es ésta —lineal, un paso por serie— y no
- * el daño, que es la del asedio. Vive aquí y no dentro de un panel porque ahora la piden dos: la
- * tarjeta del taller, que dice la de ahora y la del siguiente, y la tabla de la escalera, que dice
- * las veinte. Si cada una la calculara por su cuenta, la tabla acabaría contradiciendo a la tarjeta
- * que tiene dos centímetros encima.
- */
-export function workYield(level, config) {
-  const step = Number(config?.conquest?.yield_step ?? 0.4)
-  return (1 + (Number(level ?? 1) - 1) * step).toFixed(1)
-}
-
 export const TRADES = {
   scout: { verb: 'prospectar', name: 'ojos', chassis: 'Zumbador', plural: 'Zumbadores' },
   mortar: { verb: 'romper', name: 'artillería', chassis: 'Oruga', plural: 'Orugas' },
