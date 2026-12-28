@@ -16,6 +16,7 @@
   "averia": {"base": 30, "por_anillo": 30, "max": 180},
   "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},
   "recarga_minima": 0.5,
+  "tirador": {"dano": 10, "cadencia": 8, "calor": 0.028, "enfriado": 0.55, "vuelve": 0.3, "radio": 0.9, "gigante": 0.1},
   "automatas": [
     {"key": "raso", "fuerza": 1, "vida": 100, "dano": 42, "disparo": 6, "cadencia": 7, "recarga": 5, "velocidad": 8, "construir": 0.03,
      "habilidad": {"key": "canonazo", "nombre": "Cañonazo"}},

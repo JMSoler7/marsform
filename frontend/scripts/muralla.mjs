@@ -207,23 +207,24 @@ async function juega(base, tamano) {
   else await page.keyboard.press('m')
   await page.locator('.muralla-sonido[aria-pressed="true"]').waitFor()
   await compruebaPausa(page, tamano, foto)
-  // Con la mano: arrastrar sobre el lienzo mueve al autómata elegido.
   const { width, height } = tamano.opciones.viewport
   const donde = () => page.evaluate(() => {
     const b = window.__muralla.J.bots[window.__muralla.J.mando.sel]
     return [b.tx, b.tz]
   })
-  const antes = await donde()
-  await arrastra(contexto, page, tamano, [width * 0.5, height * 0.5], [width * 0.62, height * 0.42])
-  assert.notDeepEqual(await donde(), antes, 'arrastrar no mueve al autómata')
-  // La tarjeta elige; tocada otra vez, usa la habilidad.
   const segunda = page.locator('.muralla-tarjetas button').nth(1)
-  await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
-  assert.equal(await page.evaluate(() => window.__muralla.J.mando.sel), 1)
-  await (tamano.opciones.hasTouch ? segunda.tap() : segunda.click())
-  await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
+  if (tamano.opciones.hasTouch) {
+    const antes = await donde()
+    await arrastra(contexto, page, tamano, [width * 0.5, height * 0.5], [width * 0.62, height * 0.42])
+    assert.notDeepEqual(await donde(), antes, 'arrastrar no mueve al autómata')
+    // La tarjeta elige; tocada otra vez, usa la habilidad.
+    await segunda.tap()
+    assert.equal(await page.evaluate(() => window.__muralla.J.mando.sel), 1)
+    await segunda.tap()
+    await page.waitForFunction(() => window.__muralla.J.bots[1].c > 0)
+  } else await compruebaRaton(page, tamano, segunda, donde, foto)
   await foto('2-partida')
-  // El botón redondo es solo del dedo; con ratón y teclado, Espacio y clic derecho.
+  // El botón redondo es solo del dedo; con ratón y teclado, Espacio.
   assert.equal(await page.locator('.muralla-habilidad').isVisible(), !!tamano.opciones.hasTouch,
     'el botón redondo')
   if (!tamano.opciones.hasTouch) {
@@ -234,8 +235,6 @@ async function juega(base, tamano) {
         .catch(() => assert.fail(`${mando} no lanza la habilidad`))
     }
     await usada('Espacio', () => page.keyboard.press('Space'))
-    await usada('el clic derecho',
-      () => page.mouse.click(width * 0.5, height * 0.4, { button: 'right' }))
   }
   // Sin las esperas de Playwright: con la horda, sin tarjeta gráfica, el «¿Seguro?» caduca antes.
   await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
@@ -512,6 +511,108 @@ async function compruebaPausa(page, tamano, foto) {
   })
   await velo.waitFor()
   await sigue()
+}
+
+/**
+ * Los mandos de ratón: el izquierdo dispara sin mover a nadie, el derecho mueve (y mantenido, sigue
+ * al ratón) o elige, y ninguno pisa al otro ni a la habilidad.
+ */
+async function compruebaRaton(page, tamano, segunda, donde, foto) {
+  const { width, height } = tamano.opciones.viewport
+  const mando = () => page.evaluate(() => {
+    const { J } = window.__muralla
+    return {
+      sel: J.mando.sel, fuego: J.mando.fuego, sujeta: J.mando.sujeta, calor: J.tirador.calor,
+      habilidad: J.bots[J.mando.sel].c,
+    }
+  })
+  const espera = (f, mensaje) => page.waitForFunction(f, null, { timeout: 20000 })
+    .catch(() => assert.fail(mensaje))
+
+  // Izquierdo mantenido: dispara y los autómatas no se mueven.
+  const antes = await donde()
+  await page.mouse.move(width * 0.5, height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(width * 0.66, height * 0.45, { steps: 4 })
+  await espera(() => window.__muralla.J.tirador.calor > 0.1, 'el clic izquierdo no dispara')
+  await page.locator('.muralla-mira').waitFor()
+  assert.deepEqual(await donde(), antes, 'el clic izquierdo mueve al autómata')
+  await foto('2-tiroteo')
+
+  // Sin soltarlo, el derecho manda al autómata y lo lleva; y se sigue disparando.
+  await page.mouse.down({ button: 'right' })
+  const primera = await donde()
+  assert.notDeepEqual(primera, antes, 'el clic derecho no mueve al autómata')
+  await page.mouse.move(width * 0.6, height * 0.35, { steps: 4 })
+  await espera(() => {
+    const { J } = window.__muralla
+    return J.bots[J.mando.sel].tx === J.mando.x
+  }, 'mantenido, el autómata no sigue al ratón')
+  assert.notDeepEqual(await donde(), primera)
+  assert.equal((await mando()).fuego, true, 'el clic derecho corta el disparo')
+  await page.mouse.up({ button: 'right' })
+  let ahora = await mando()
+  assert.deepEqual([ahora.fuego, ahora.sujeta], [true, false], 'al soltar el derecho')
+  // Espacio, con el arma disparando.
+  await page.keyboard.press('Space')
+  await espera(() => window.__muralla.J.bots[window.__muralla.J.mando.sel].c > 0,
+    'Espacio no lanza la habilidad disparando')
+  await page.mouse.up()
+  assert.equal((await mando()).fuego, false, 'al soltar se sigue disparando')
+
+  // La foto en pleno tiroteo: con el reloj parado y una tanda de bichos delante, hasta justo
+  // después de un tiro.
+  await page.mouse.move(width * 0.68, height * 0.5)
+  await page.evaluate(() => {
+    const M = window.__muralla
+    M.parar()
+    const { J } = M
+    const { x, z } = J.mando.tiro
+    for (let i = 0; i < 14; i++) {
+      J.bicho(i % 7 ? 0 : 1, x + Math.cos(i * 2.4) * 0.5 * Math.sqrt(i), z + Math.sin(i * 2.4) * 0.5 * Math.sqrt(i))
+    }
+    J.tirador.calor = 0.6
+    J.tirador.bloqueada = false
+    J.mando.fuego = true
+    for (let i = 0; i < 24; i++) M.avanza(1 / 30, true)
+    for (let i = 0; i < 12 && J.tirador.fire < 0.08; i++) M.avanza(1 / 30, true)
+    J.mando.fuego = false
+  })
+  await foto('2-fuego')
+  await page.evaluate(() => window.__muralla.seguir())
+
+  // La tarjeta solo elige, también tocada dos veces.
+  await segunda.click()
+  await segunda.click()
+  ahora = await mando()
+  assert.deepEqual([ahora.sel, ahora.habilidad], [1, 0], 'la tarjeta elige y no lanza')
+  // El derecho sobre otro autómata lo elige, sin mover al que estaba. Con el reloj quieto, el
+  // punto de la pantalla donde está se busca apuntando.
+  const sitio = await page.evaluate(([w, h]) => {
+    const M = window.__muralla
+    M.parar()
+    const b = M.J.bots[0]
+    Object.assign(b, { x: 2, z: 0, tx: 2, tz: 0 })
+    M.avanza(0, true)
+    const lienzo = document.querySelector('.muralla canvas')
+    let mejor = null
+    for (let x = w * 0.2; x < w * 0.8; x += 6) {
+      for (let y = h * 0.2; y < h * 0.8; y += 6) {
+        lienzo.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
+        }))
+        const d = Math.hypot(M.J.mando.x - b.x, M.J.mando.z - b.z)
+        if (!mejor || d < mejor.d) mejor = { x, y, d }
+      }
+    }
+    return mejor
+  }, [width, height])
+  const destino = await donde()
+  await page.mouse.click(sitio.x, sitio.y, { button: 'right' })
+  assert.equal((await mando()).sel, 0, 'el clic derecho sobre un autómata no lo elige')
+  await segunda.click()
+  assert.deepEqual(await donde(), destino, 'elegir con el derecho mueve al otro')
+  await page.evaluate(() => window.__muralla.seguir())
 }
 
 /** Arrastrar con el ratón o, en el móvil, con un dedo de verdad. */

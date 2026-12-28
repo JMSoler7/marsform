@@ -7,6 +7,8 @@ export const P = [[-12, -9], [-4, -10.6], [5, -10.2], [12, -5.2], [12, 5.2], [5,
 export const ESPERAN = [[-7, -30], [2, -31], [21, -30], [35, 0], [20, 21], [2, 21], [-7, 21]]
 /** La altura de un muro terminado. */
 export const WH = 2.7
+/** Dónde está el tirador: en lo alto de la muralla de la colonia, a media altura de la celda. */
+export const PUESTO = { x: -12, z: 0, y: WH + 1.7 }
 
 const { min, max, hypot, atan2 } = Math
 export const clamp = (v, a = 0, b = 1) => max(a, min(b, v))

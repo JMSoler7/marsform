@@ -1,7 +1,7 @@
 /**
  * Juega partidas de «La muralla avanza» sin pintar nada, con la IA de `muralla-ia.mjs` o,
  * con `torpe: true`, con el jugador de `muralla-torpe.mjs`. Por la
- * entrada llega una lista de casos `{ dificultad, alturas, automatas, partidas, torpe }`, tal como los da
+ * entrada llega una lista de casos `{ dificultad, alturas, automatas, tirador, partidas, torpe }`, tal como los da
  * `motor/muralla`; por la salida, de cada uno, `{ bichos, vivos, victorias, media, peor, mejor }`: los
  * bichos que salen y el máximo de vivos (de media por partida), las partidas ganadas y
  * los segundos, de media, la más larga y la
@@ -25,13 +25,13 @@ const vite = await createServer({
 const { crearPartida } = await vite.ssrLoadModule('/src/game/muralla/simulacion.js')
 
 /** Las mismas semillas para todos los casos. */
-function juega({ dificultad, alturas, automatas, partidas, torpe }) {
+function juega({ dificultad, alturas, automatas, tirador, partidas, torpe }) {
   const jugador = torpe ? juegaTorpe : juegaPaso
   const tiempos = []
   let salidos = 0
   let pico = 0
   for (let semilla = 1; semilla <= partidas; semilla++) {
-    const J = crearPartida({ semilla: semilla * 7919, dificultad, alturas, automatas })
+    const J = crearPartida({ semilla: semilla * 7919, dificultad, alturas, automatas, tirador })
     let maximo = 0
     while (!J.S.end) {
       jugador(J)
