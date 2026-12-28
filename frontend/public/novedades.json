@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-28",
+    "titulo": "La muralla: la ayuda de la primera partida dice cómo cambiar de autómata",
+    "texto": "La ayuda de tu primera partida en la muralla ya dice cómo cambiar de autómata: con un clic o con las teclas del 1 al 9.",
+    "pr": 546,
+    "issue": 545
+  },
+  {
+    "fecha": "2026-12-28",
     "titulo": "Novedades: como mucho cinco a la vista",
     "texto": "Novedades enseña ahora solo las cinco últimas; el resto está a un toque en «Anteriores».",
     "pr": 542,
