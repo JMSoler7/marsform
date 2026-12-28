@@ -81,3 +81,5 @@ if (q.has('t')) {
   }
   requestAnimationFrame(bucle)
 }
+// Para probarlo desde fuera.
+globalThis.proto = () => ({ J, E, avanza })
