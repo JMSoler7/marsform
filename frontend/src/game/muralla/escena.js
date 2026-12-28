@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { azar, cerca, clamp, dentro, lerp, P, WH } from './geometria'
 import {
-  brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
+  barreraGeo, brillo, caja, cil, cuerpoAutomata, cuerpoBicho, ico, malla, materiales, moldesDeBicho, muroGeo,
   pon, tapaLuz, textura, tinta,
 } from './modelos'
 import { COLORES } from './colores'
@@ -288,6 +288,7 @@ export function crearEscena(lienzo, J, { semilla }) {
   const vivos = new Map()
   const libres = [[], [], []]
   const balas = new Map()
+  const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
 
   function pintaBichos(dt) {
@@ -371,6 +372,37 @@ export function crearEscena(lienzo, J, { semilla }) {
     }
   }
 
+  function pintaBarreras() {
+    const hay = new Set()
+    for (const o of J.barreras) {
+      hay.add(o.uid)
+      let v = barreras.get(o.uid)
+      if (!v) {
+        v = { m: malla(scene, barreraGeo(o.len), mat.METAL), nace: J.S.t }
+        v.m.position.set(o.x, 0, o.z)
+        v.m.rotation.y = -atan2(o.dz, o.dx)
+        barreras.set(o.uid, v)
+      }
+      // Brota al plantarla y tiembla cuando le queda poco.
+      v.m.scale.y = clamp((J.S.t - v.nace) / 0.15, 0.05, 1)
+      v.m.position.y = o.queda < 1.2 ? abs(sin(J.S.t * 22)) * 0.14 : 0
+    }
+    for (const [uid, v] of barreras) {
+      if (hay.has(uid)) continue
+      scene.remove(v.m)
+      v.m.geometry.dispose()
+      barreras.delete(uid)
+    }
+  }
+
+  /** Polvo a todo lo largo de una barrera. */
+  function polvareda(x, z, dx, dz, len) {
+    for (let t = -0.5; t <= 0.5; t += 0.2) {
+      fx.puff(x + dx * len * t, 0.5, z + dz * len * t, '#c98a62', 2, 0.7, 0.55)
+      fx.burst(x + dx * len * t, 0.4, z + dz * len * t, 4, ['#8b8f98', '#a8512f'], 6)
+    }
+  }
+
   let temblor = 0
 
   /** Lo que ha pasado desde el último fotograma, en luz y sonido. */
@@ -427,6 +459,17 @@ export function crearEscena(lienzo, J, { semilla }) {
       case 'herido':
         fx.burst(e.x, 1.4, e.z, 5, ['#ffd27a', '#fff'], 5, { glow: 1, life: 0.35 })
         break
+      case 'barrera': {
+        const o = J.barreras[J.barreras.length - 1]
+        SONIDOS.barrera()
+        if (o) polvareda(o.x, o.z, o.dx, o.dz, o.len)
+        fx.wave(e.x, e.z, 5, bots[e.bot].color)
+        break
+      }
+      case 'barreracae':
+        SONIDOS.barreracae()
+        polvareda(e.x, e.z, e.barrera.dx, e.barrera.dz, e.barrera.len)
+        break
       case 'senuelo':
         SONIDOS.senuelo()
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, J.bots[e.bot].radio, bots[e.bot].color, 0.6)
@@ -480,7 +523,7 @@ export function crearEscena(lienzo, J, { semilla }) {
     const ok = b && b.habilidad && !J.S.end && !b.down && b.c <= 0
     const bola = ok && (b.habilidad === 'canonazo' || b.habilidad === 'congelar')
     miraR.visible = !!bola
-    miraL.visible = !!ok && b.habilidad === 'embestir'
+    miraL.visible = !!ok && (b.habilidad === 'embestir' || b.habilidad === 'barrera')
     if (!ok) return
     const dx = J.mando.x - b.x
     const dz = J.mando.z - b.z
@@ -491,6 +534,16 @@ export function crearEscena(lienzo, J, { semilla }) {
     miraR.scale.setScalar(hielo ? 4 : 3.3)
     miraR.material.color.set(bots[b.i].color)
     miraR.material.opacity = 0.6
+    if (b.habilidad === 'barrera') {
+      // Dónde quedará, atravesada.
+      const a = atan2(dz, dx)
+      const lejos = min(hypot(dx, dz), 12)
+      miraL.position.set(
+        b.x + cos(a) * lejos + sin(a) * b.largo / 2, 0.3, b.z + sin(a) * lejos - cos(a) * b.largo / 2)
+      miraL.rotation.y = -a - PI / 2
+      miraL.scale.set(b.largo, 1, b.ancho)
+      return
+    }
     miraL.position.set(b.x, 0.3, b.z)
     miraL.rotation.y = -atan2(dz, dx)
     miraL.scale.set(12.2, 1, 2.8)
@@ -608,6 +661,7 @@ export function crearEscena(lienzo, J, { semilla }) {
       for (const e of J.sucesos) cuenta(e)
       pintaAutomatas(dt)
       pintaBichos(dt)
+      pintaBarreras()
       pintaMuros(dt)
       fx.avanza(dt)
       mira()

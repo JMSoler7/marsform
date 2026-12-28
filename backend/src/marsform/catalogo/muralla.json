@@ -23,8 +23,8 @@
      "habilidad": {"key": "embestir", "nombre": "Embestir"}},
     {"key": "remachadora", "fuerza": 0.5, "vida": 100, "dano": 12, "disparo": 0, "recarga": 8, "velocidad": 8, "construir": 0.085,
      "habilidad": {"key": "cerrar", "nombre": "Cerrar de golpe"}},
-    {"key": "mortero", "fuerza": 0.3, "vida": 100, "dano": 0, "disparo": 0, "recarga": 0, "velocidad": 7, "construir": 0.03,
-     "habilidad": null},
+    {"key": "mortero", "fuerza": 0.3, "vida": 100, "dano": 0, "disparo": 0, "recarga": 9, "velocidad": 7, "construir": 0.03,
+     "habilidad": {"key": "barrera", "nombre": "Barrera", "duracion": 5, "largo": 8, "ancho": 2.4, "freno": 0.3}},
     {"key": "zumbador", "fuerza": 0.2, "vida": 70, "dano": 0, "disparo": 0, "recarga": 8, "velocidad": 11, "construir": 0.02,
      "habilidad": {"key": "senuelo", "nombre": "Señuelo", "duracion": 4, "radio": 6}}
   ]
