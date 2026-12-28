@@ -54,7 +54,6 @@ const PATHS = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7.5V12l3 2',
   stable: 'M4 12a8 8 0 0 1 13.5-5.8 M20 12a8 8 0 0 1-13.5 5.8 M17 3v3.5h-3.5 M7 21v-3.5h3.5',
   market: 'M12 4v14 M6 8h12 M6 8 4 14h4L6 8Z M18 8l-2 6h4l-2-6Z M8 20h8',
-  stipend: 'M4 10 12 4l8 6 M6 10v9 M18 10v9 M4 19h16 M10 19v-5h4v5',
   coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 8v8 M9.5 10a2.5 2.5 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2.5 0 0 0 5 0',
 
   // Los cuatro parámetros del planeta, con su clave: termómetro, manómetro, burbujas y olas.
