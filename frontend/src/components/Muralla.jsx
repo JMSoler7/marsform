@@ -9,6 +9,7 @@ import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierr
 import { automatasLibres } from '../game/muralla/libres'
 import { formatLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
+import CargaCelda from './CargaCelda'
 import Glyph from './Glyph'
 import './Muralla.css'
 
@@ -439,8 +440,6 @@ export default function Muralla({
       {/* Antes que la pausa y el resumen, que la tapan. */}
       {!fin && !acabada && <div ref={mira} className="muralla-mira" aria-hidden="true" hidden />}
 
-      {!partida && !error && <p className="muralla-espera" role="status">Bajando a la celda…</p>}
-
       {(error || resumen) && <div className="muralla-velo" />}
 
       {error && (
@@ -489,6 +488,9 @@ export default function Muralla({
           )}
         </div>
       )}
+
+      {/* Hasta que la escena está montada. Después de la barra, para taparla. */}
+      {!hud && !error && <CargaCelda />}
 
       {hud && !fin && (
         <>

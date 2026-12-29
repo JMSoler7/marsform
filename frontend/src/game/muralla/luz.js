@@ -48,7 +48,7 @@ const velado = (o) => new THREE.MeshBasicMaterial({
 })
 
 /** Los dos focos encendidos, con sus haces fundidos en una sola pieza. */
-function focos(scene) {
+function focos(scene, sinHaces) {
   const haces = FOCOS.map(([x, z, a, b]) => {
     const s = new THREE.SpotLight(FOCO, 1100, 46, 0.46, 0.6, 1.6)
     s.position.set(x, ALTO_FOCO, z)
@@ -60,6 +60,8 @@ function focos(scene) {
     return new THREE.CylinderGeometry(0.2, 3.6, largo, 20, 1, true)
       .translate(0, -largo / 2, 0).applyQuaternion(q).translate(x, ALTO_FOCO, z)
   })
+  // A ras de suelo los haces parecen cúpulas: la imagen de la entrada se queda solo con la luz.
+  if (sinHaces) return
   const o = malla(scene, mergeGeometries(haces), velado({
     color: FOCO, opacity: 0.055, blending: THREE.AdditiveBlending,
   }), false)
@@ -104,6 +106,6 @@ function vetas(scene, color) {
 
 /** Lo que cada luz pone en la escena: los focos de noche y el polvo de la tormenta. */
 export function dibujaAmbiente(scene, luz) {
-  if (luz.focos) focos(scene)
+  if (luz.focos) focos(scene, luz.sinHaces)
   if (luz.polvo) vetas(scene, luz.polvo)
 }

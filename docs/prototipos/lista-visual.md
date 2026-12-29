@@ -55,7 +55,7 @@ anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve
 - [ ] 13. Muralla y torres del mapa.
 - [ ] 14. Edificios (33 en el catálogo), por familias.
 - [x] 15. Interfaz de la partida: tarjetas, mira, avisos, victoria y derrota: B, «Visor», en el juego (#655).
-- [ ] 16. Entrada al juego: acceso, registro y carga.
+- [x] 16. Entrada al juego: acceso, registro y carga: B, «Visor», en el juego (#656).
 - [x] 17. Tipografía propia: Chakra Petch y Share Tech Mono, dentro del juego (#655).
 
 ## Más adelante

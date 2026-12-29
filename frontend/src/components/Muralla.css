@@ -83,6 +83,40 @@
 
 .muralla-espera { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; font-size: 18px; }
 
+/* La carga de la celda, sobre la imagen de la entrada. No se sabe cuánto falta: los segmentos se
+   encienden en ola, sin porcentaje. Solo se anima la opacidad, que sigue mientras se monta el 3D. */
+.muralla-carga {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 0 40px 36px;
+  background:
+    linear-gradient(rgba(20, 12, 8, 0) 30%, rgba(20, 12, 8, 0.92)),
+    var(--visor-noche) url("../pages/entrada.webp") 60% 50% / cover;
+}
+.muralla-carga h2 { margin: 0; font-size: 34px; line-height: 1.1; text-transform: uppercase; }
+.muralla-carga p { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.35; }
+.muralla-segmentos { display: flex; gap: 5px; }
+.muralla-segmentos i { position: relative; flex: 1; height: 18px; background: #1d3b4b; }
+.muralla-segmentos i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--visor-cian);
+  opacity: 0;
+  animation: muralla-carga 1.6s linear var(--ola) infinite;
+}
+@keyframes muralla-carga {
+  0% { opacity: 1; }
+  40%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .muralla-segmentos i::after { animation: none; opacity: 0.35; }
+}
+
 /* El aviso: una placa con la esquina cortada, arriba en el centro. */
 .muralla-arriba {
   position: absolute;
