@@ -409,6 +409,29 @@ export function crearEscena(lienzo, J) {
       polvo(x, z, 3, 1.5, '#9a6248', 2, 0.7, 0.55)
       fx.burst(x, 0.4, z, 5, ['#7a3a28', '#a9582f'], 5)
     },
+    // Una emboscada no es un túnel: el suelo se raja, salta a pedazos y la grieta se queda.
+    brota({ x, z }) {
+      // Una raja larga y quebrada, con sus ramales: ni redonda ni con borde de piedras.
+      const eje = rr(0, PI)
+      const raja = (desde, rumbo, tramos, ancho) => {
+        let [px, pz] = desde
+        return varios(tramos, (k) => {
+          const [qx, qz] = [px, pz]
+          const a = rumbo + (k % 2 ? 0.55 : -0.55) + rr(-0.2, 0.2)
+          px += cos(a) * rr(1, 1.5)
+          pz += sin(a) * rr(1, 1.5)
+          const g = ancho * (1 - k / tramos)
+          return T('#160b0c', [qx, 0.17, qz], [px, 0.17, pz], g, max(0.03, g - ancho / tramos), 4)
+        })
+      }
+      malla(scene, une([0, PI].map((media) => [
+        raja([x, z], eje + media, 5, 0.55),
+        raja([x + cos(eje + media) * 2, z + sin(eje + media) * 2], eje + media + 1.1, 2, 0.22),
+      ])), mat.VC)
+      fx.wave(x, z, 5.5, '#d9ab80', 0.35)
+      fx.burst(x, 0.3, z, 30, ['#4a231d', '#b07a58', '#2e1428'], 7, { up: 13, s: 1.5 })
+      J.S.temblor = max(J.S.temblor, 0.3)
+    },
     impulso({ x, z }) { fx.wave(x, z, 2.6, '#7df0ff', 0.3) },
     canonazo({ x, z, a }) { fx.puff(x + cos(a) * 1.6, 1.4, z + sin(a) * 1.6, '#ffd8b0', 1.8, 0.4, 0.8) },
     hielo({ x, z }) {

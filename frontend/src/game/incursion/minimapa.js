@@ -52,7 +52,8 @@ export function crearMinimapa(J) {
     }
     for (const i of pisados) punto(nodos[i][0], nodos[i][1], nodos[i][2] * 0.85, '#3f6d80')
     for (const t of J.tuneles) {
-      if (Math.hypot(t.x - yo.x, t.z - yo.z) < 30) vistos.add(t.i)
+      // Los sellados de otro intento se saben desde que entras.
+      if (t.sellado || Math.hypot(t.x - yo.x, t.z - yo.z) < 30) vistos.add(t.i)
       if (vistos.has(t.i)) punto(t.x, t.z, 2.6, t.sellado ? '#7a8a92' : '#ff8064')
     }
     for (const b of J.bichos) {

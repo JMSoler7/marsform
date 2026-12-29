@@ -28,7 +28,7 @@ const SUENA = {
   muerte: 'baja', estallido: 'estallido', canonazo: 'disparo', recalentada: 'recalentada',
   armalista: 'armalista', hielo: 'hielo', mordisco: 'mordisco', pisoton: 'aplasta',
   gigante: 'rugido', oleada: 'oleada', caida: 'caida', levanta: 'metal', recambio: 'metal',
-  sellado: 'romper', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera', senuelo: 'senuelo',
+  sellado: 'romper', brota: 'aplasta', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera', senuelo: 'senuelo',
 }
 const TITULOS = {
   caes: 'Tu Trípode ha caído', revienta: 'No has salido a tiempo', retirada: 'Retirada',
