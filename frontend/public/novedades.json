@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Sin autómatas en pie: la derrota y la ficha llevan al saqueo",
+    "texto": "Si te quedas sin autómatas en pie, la derrota y la ficha de la celda te llevan directamente al saqueo en vez de dejarte esperando.",
+    "pr": 748,
+    "issue": 745
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Tutorial: en el cierre, la tarjeta de «Marte» se cambia por una que ilumina «Saqueo»",
     "texto": "El tutorial ahora te enseña dónde está el saqueo, para salir a por monedas y material.",
     "pr": 744,
