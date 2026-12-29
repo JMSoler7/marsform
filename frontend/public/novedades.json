@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "El saqueo (2): banco y perforadoras, un extra con tope pequeño",
+    "texto": "Los bancos y las perforadoras ahora son un extra: se llenan hasta un tope y se paran hasta que juegues una celda, una incursión o un saqueo, y los bancos suben menos con el nivel.",
+    "pr": 732,
+    "issue": 726
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "El saqueo (1): salir a por botín, dentro del juego",
     "texto": "Ya puedes salir de saqueo desde el mapa: vacía vetas, aguanta las hordas que atrae el ruido y vuelve en la nave con monedas y material, tantas veces como quieras.",
     "pr": 731,
