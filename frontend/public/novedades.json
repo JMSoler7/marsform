@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Tutorial: construir se enseña pulsando la ficha y la celda, no arrastrando",
+    "texto": "El tutorial ya enseña a construir con dos clics: primero la ficha del edificio y después la celda marcada.",
+    "pr": 679,
+    "issue": 661
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Construir: con un edificio en la mano, el clic derecho lo suelta",
     "texto": "Con un edificio en la mano, el clic derecho sobre el mapa lo suelta.",
     "pr": 678,
