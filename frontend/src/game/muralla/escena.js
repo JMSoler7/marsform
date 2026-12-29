@@ -14,9 +14,10 @@ import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
 import { cuerpoAutomata } from './automatas'
-import { campo } from './campo'
+import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
 import { crearCierre, dibujaColonia } from './invernaderos'
+import { dibujaAmbiente, LUCES, ponLuz } from './luz'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
@@ -44,22 +45,21 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
   ren.shadowMap.enabled = true
   ren.shadowMap.type = THREE.PCFShadowMap
   ren.toneMapping = THREE.ACESFilmicToneMapping
-  ren.toneMappingExposure = 1.12
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#c9724c')
-  scene.fog = new THREE.Fog('#c9724c', 46, 105)
   const cam = new THREE.PerspectiveCamera(CAMARA.fov, 1, 1, 200)
   const CP = new THREE.Vector3(...CAMARA.desde)
   const CL = new THREE.Vector3(...CAMARA.a)
-  scene.add(new THREE.HemisphereLight('#ffd2b8', '#7a4a78', 1.9))
-  const sol = new THREE.DirectionalLight('#ffd0a0', 3.6)
-  sol.position.set(-24, 24, -16)
+  const hemi = new THREE.HemisphereLight()
+  scene.add(hemi)
+  const sol = new THREE.DirectionalLight()
   sol.castShadow = true
   sol.shadow.mapSize.set(2048, 2048)
   Object.assign(sol.shadow.camera, { left: -34, right: 34, top: 28, bottom: -28, near: 1, far: 90 })
   sol.shadow.bias = -0.0006
   sol.shadow.normalBias = 0.04
   scene.add(sol)
+  const luz = LUCES[luzDe(semilla, anillo)]
+  ponLuz(luz, { scene, ren, hemi, sol })
   const comp = new EffectComposer(ren)
   comp.addPass(new RenderPass(scene, cam))
   // Un solo píxel inválido (NaN o infinito), y el resplandor lo extiende en un recuadro negro: se
@@ -204,6 +204,7 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
   }
 
   dibujaColonia(scene, mat)
+  dibujaAmbiente(scene, luz)
 
   // ---------- los muros ----------
   // Cada tramo se ve según su estado. Las geometrías se hacen cuando hacen falta y se guardan: el
@@ -405,7 +406,7 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
   }
 
   // ---------- bichos y proyectiles ----------
-  const molde = moldesDeBicho()
+  const molde = moldesDeBicho(luz.bichos)
   const vivos = new Map()
   const libres = [[], [], []]
   const balas = new Map()

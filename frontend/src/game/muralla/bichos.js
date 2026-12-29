@@ -146,20 +146,50 @@ function tanque(c) {
   }
 }
 
-/** Las piezas y los materiales que comparten todos los bichos de la partida. */
-export function moldesDeBicho() {
+/**
+ * Para que se lean de noche y con polvo: un reborde de luz en los cantos (`color` y `fuerza`; `base`
+ * es lo que se aclara el cuerpo entero) y menos niebla que el resto (`niebla`, de 0 a 1).
+ */
+function resalta(m, { color, fuerza, base, niebla }) {
+  const u = {
+    reborde: { value: new THREE.Color(color).multiplyScalar(fuerza) },
+    rebordeBase: { value: base },
+    nieblaBicho: { value: niebla },
+  }
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u)
+    s.fragmentShader = `uniform vec3 reborde;
+uniform float rebordeBase;
+uniform float nieblaBicho;
+${s.fragmentShader}`
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float canto = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+  totalEmissiveRadiance += reborde * (rebordeBase + canto * canto);`)
+      .replace('#include <fog_fragment>',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, '
+        + 'nieblaBicho * smoothstep(fogNear, fogFar, vFogDepth));')
+  }
+  return m
+}
+
+/**
+ * Las piezas y los materiales que comparten todos los bichos de la partida. `luz`, cuánto hay que
+ * resaltarlos (`luz.js`); de día, nada.
+ */
+export function moldesDeBicho(luz) {
+  const con = (m) => (luz ? resalta(m, luz) : m)
   return {
     moldes: [
       guerrero(BICHOS.menudo, { cresta: 0.85, puas: 0, brazo: 0.95 }),
       guerrero(BICHOS.alfa, { cresta: 1.25, puas: 3, brazo: 1.15 }),
       tanque(BICHOS.tanque),
     ],
-    normal: M('#fff', { vertexColors: true, roughness: 0.3 }),
+    normal: con(M('#fff', { vertexColors: true, roughness: 0.3 })),
     hielo: new THREE.MeshStandardMaterial({
       color: '#a8e6ff', emissive: '#2d8fc4', emissiveIntensity: 0.5, roughness: 0.12, metalness: 0.1,
       flatShading: true,
     }),
-    herido: M('#fff', { vertexColors: true, emissive: '#ff5a2a', emissiveIntensity: 0.7 }),
+    herido: con(M('#fff', { vertexColors: true, emissive: '#ff5a2a', emissiveIntensity: 0.7 })),
   }
 }
 
