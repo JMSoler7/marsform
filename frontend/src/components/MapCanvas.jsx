@@ -897,7 +897,8 @@ export default function MapCanvas({
     }
 
     // **Los yacimientos**, en el suelo: los bichos y las obras les pasan por encima. Los de las
-    // celdas con edificio se pintan después de los edificios, para que no queden tapados.
+    // celdas con edificio u obra solo salen cuando importan (ver abajo), y se pintan después de los
+    // edificios para que no queden tapados.
     const covered = []
     if (lod !== 'orbita') {
       for (let x = startX; x <= endX; x++) {
@@ -1036,7 +1037,6 @@ export default function MapCanvas({
       standing.forEach((b) => (b.works
         ? drawWorks(ctx, { ...b, tile, clock })
         : drawBuilding(ctx, { ...b, tile, clock })))
-      covered.forEach((d) => drawYacimiento(ctx, d.x, d.y, tile, d.kind))
       /*
        * Y **las chapas al final**: barras de obra e iconos de familia.
        *
@@ -1045,12 +1045,18 @@ export default function MapCanvas({
        * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
        * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
        */
-      // La chapa de familia: en todos con «Construir» abierto; si no, solo en el edificio apuntado
-      // o elegido, desde cualquiera de sus casillas.
+      // Las casillas del edificio apuntado o elegido, se señale la que se señale.
       const pointed = new Set([s.hover, s.selected]
         .filter(Boolean)
         .flatMap((c) => s.footprintOf(c.x, c.y))
         .map((c) => cellKey(c.x, c.y)))
+      // El yacimiento bajo un edificio u obra: todos con la Perforadora en la mano o en mudanza, que
+      // es cuando hay que saber dónde están; si no, solo el de lo apuntado o elegido.
+      const drilling = s.armed === DRILL || s.relocating?.kind === DRILL
+      covered.forEach((d) => {
+        if (drilling || pointed.has(cellKey(d.x, d.y))) drawYacimiento(ctx, d.x, d.y, tile, d.kind)
+      })
+      // La chapa de familia: en todos con «Construir» abierto; si no, solo en lo apuntado o elegido.
       standing.forEach((b) => drawTags(ctx, {
         ...b, tile, clock, tagged: s.building || pointed.has(cellKey(b.x, b.y)),
       }))
