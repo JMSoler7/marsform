@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "El saqueo (3): construir y mejorar, al momento",
+    "texto": "Construir y mejorar ya es al momento (solo el Puerto tarda), y las grúas y los colonos ahora hacen que tus autómatas averiados vuelvan antes.",
+    "pr": 734,
+    "issue": 727
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "El saqueo (2): banco y perforadoras, un extra con tope pequeño",
     "texto": "Los bancos y las perforadoras ahora son un extra: se llenan hasta un tope y se paran hasta que juegues una celda, una incursión o un saqueo, y los bancos suben menos con el nivel.",
     "pr": 732,
