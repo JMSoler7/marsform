@@ -98,8 +98,8 @@ export function crearEscena(lienzo, J) {
   // ---------- la pista de la zona: se ve dentro ----------
   /** Puntos del pie de la pared, repartidos, con hacia dónde queda el cañón. */
   function alPie(cuantos) {
-    const xs = canon.nodos.map((n) => n[0])
-    const zs = canon.nodos.map((n) => n[1])
+    const xs = [-canon.radio, canon.radio]
+    const zs = [-canon.radio, canon.radio]
     const hechos = []
     for (let i = 0; i < 30000 && hechos.length < cuantos; i++) {
       const x = rr(Math.min(...xs) - 14, Math.max(...xs) + 14)
@@ -126,36 +126,13 @@ export function crearEscena(lienzo, J) {
         emissiveIntensity: hielo ? 0.55 : 0.75, roughness: 0.2, metalness: hielo ? 0.1 : 0.5,
         flatShading: true,
       }), false)
-    } else if (J.pista === 'gigante') {
-      // Huellas de tres dedos, del nido hacia la salida, a un lado y a otro.
-      const huellas = []
-      const ruta = canon.camino.map((i) => canon.nodos[i])
-      let paso = 0
-      for (let i = 1; i < ruta.length; i++) {
-        const [ax, az] = ruta[i - 1]
-        const [bx, bz] = ruta[i]
-        const largo = hypot(bx - ax, bz - az)
-        const g = Math.atan2(az - bz, ax - bx)
-        for (let q = 3; q < largo; q += 5.5) {
-          const lado = paso++ % 2 ? 1.4 : -1.4
-          const x = ax + ((bx - ax) * q) / largo - sin(g) * lado
-          const z = az + ((bz - az) * q) / largo + cos(g) * lado
-          const pieza = (d, giro, r, estira) => pon(
-            new THREE.CircleGeometry(r, 10).rotateX(-PI / 2),
-            x + cos(g + giro) * d, 0.2, z + sin(g + giro) * d, estira, 1, 1, 0, -(g + giro))
-          huellas.push(pieza(0, 0, 0.95, 1.15))
-          for (const giro of [-0.7, 0, 0.7]) huellas.push(pieza(1.6, giro, 0.34, 2))
-        }
-      }
-      malla(scene, une(huellas),
-        new THREE.MeshBasicMaterial({ color: '#2a0f14', transparent: true, opacity: 0.75 }), false)
     }
   }
 
   // ---------- el cañón: el suelo sube en escalones donde empieza la pared ----------
   {
-    const xs = canon.nodos.map((n) => n[0])
-    const zs = canon.nodos.map((n) => n[1])
+    const xs = [-canon.radio, canon.radio]
+    const zs = [-canon.radio, canon.radio]
     const [x0, x1] = [Math.min(...xs) - 34, Math.max(...xs) + 34]
     const [z0, z1] = [Math.min(...zs) - 40, Math.max(...zs) + 30]
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.round((x1 - x0) / 0.9),
@@ -182,7 +159,7 @@ export function crearEscena(lienzo, J) {
       const alto = d <= 0 ? n * 0.1 : min(9, (k + f) * 2.1) * (1 - 0.45 * delante)
       p.setXYZ(i, x, alto, z)
       if (d <= 0.1) {
-        const nido = min(0.85, max(0, x - 30) / (canon.nido[0] - 20))
+        const nido = min(0.6, max(0, hypot(x, z) - 14) / 50)
         K.set('#b07a58').lerp(claro, min(1, max(0, n * 0.6 + 0.4))).lerp(hondo, min(0.8, nido * 1.1))
       } else {
         const banda = floor(alto / 1.05)
@@ -210,10 +187,6 @@ export function crearEscena(lienzo, J) {
     if (piedras.length) malla(scene, une(piedras), mat.VC)
   }
   pintaPista()
-  // La salida: el portón y una baliza.
-  malla(scene, une(C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, -5), C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, 5),
-    C('#6c727b', 1, 1, 11, -5.5, 5.2, 0), C('#e0a33a', 1.06, 0.35, 11.05, -5.5, 4.75, 0)), mat.METAL)
-  malla(scene, luces(C('#fff', 0.2, 0.3, 8.6, -4.95, 5.2, 0)), brillo('#7df0ff', 2.6), false)
   const disco = (color, escala) => {
     const m = fx.discoPlano(fx.aro, true)
     m.visible = true
@@ -221,8 +194,8 @@ export function crearEscena(lienzo, J) {
     m.scale.setScalar(escala)
     return m
   }
-  const baliza = disco('#7df0ff', 6)
-  baliza.position.set(canon.salida[0], 0.25, canon.salida[1])
+  // Donde baja la nave, solo cuando viene.
+  const baliza = disco('#7df0ff', NAVE.cerca / 0.89)
 
   // Las vetas: un macizo de cristal, que se queda en piedra al vaciarse.
   const [cv, ev] = { hielo: ['#cdf1ff', '#4fb8e8'], metales: ['#e58a5a', '#d8401a'] }[J.recurso] ?? ['#ffd45a', '#ff9a10']
@@ -245,13 +218,6 @@ export function crearEscena(lienzo, J) {
     const aro = disco(ev, 3.6 / 0.89)
     aro.position.set(x, 0.25, z)
     return { llena, seca, aro }
-  })
-  // La pista de cada sala, y la nave.
-  const pistas = J.pistas.map(({ x, z }) => {
-    const aro = disco('#7df0ff', NAVE.cerca / 0.89)
-    aro.position.set(x, 0.22, z)
-    malla(scene, une(varios(4, (k) => C('#8f959e', 0.5, 0.35, 0.5, x + cos(k * PI / 2 + 0.78) * 3, 0.15, z + sin(k * PI / 2 + 0.78) * 3))), mat.METAL)
-    return aro
   })
   const nave = new THREE.Group()
   scene.add(nave)
@@ -277,31 +243,6 @@ export function crearEscena(lienzo, J) {
   scene.add(sueltas)
   const O = new THREE.Object3D()
 
-  // Los túneles: abiertos y sellados.
-  const tuneles = J.tuneles.map(({ x, z }) => {
-    const abierto = new THREE.Group()
-    const cerrado = new THREE.Group()
-    scene.add(abierto, cerrado)
-    malla(abierto, une(
-      T('#160b0c', [x, 0.05, z], [x, 0.3, z], 1.7, 1.6, 16),
-      varios(13, (k) => {
-        const a = (k / 13) * PI * 2
-        return pon(tinta(ico(0.68, 0), BANDAS[k % 3]), x + cos(a) * 1.95, 0.25, z + sin(a) * 1.95,
-          1, 1.2, 1, 0, a)
-      }),
-      varios(5, (k) => T('#33292a', [x + cos(k * 1.3) * 1.5, 0.2, z + sin(k * 1.3) * 1.5],
-        [x + cos(k * 1.3), 2.2, z + sin(k * 1.3)], 0.17, 0.02, 5))), mat.VC)
-    const luz = malla(abierto, new THREE.CircleGeometry(1.2, 24).rotateX(-PI / 2),
-      brillo('#ff5a1e', 0.9), false)
-    luz.position.set(x, 0.33, z)
-    malla(cerrado, une(varios(16, () => {
-      const a = rr(0, 6.3)
-      const q = rr(0, 2)
-      return pon(tinta(ico(rr(0.5, 1), 0), ['#6b3a28', '#4a2a22', '#8a4229'][floor(R() * 3)]),
-        x + cos(a) * q, 0.3, z + sin(a) * q, 1, 0.8, 1, rr(0, 3), rr(0, 3))
-    })), mat.VC)
-    return { abierto, cerrado, luz }
-  })
   // ---------- los autómatas ----------
   const cuerpos = [J.yo, ...J.escolta].map((m) => {
     const g = new THREE.Group()
@@ -393,7 +334,6 @@ export function crearEscena(lienzo, J) {
       restos.revienta({ ...e, entero: !e.hielo }, [])
     },
     estallido({ x, z, r }) { estallido(x, z, r) },
-    sellado({ x, z }) { polvo(x, z, 10, 2.5, '#a06a4a', 3, 1.4, 0.7) },
     sale({ x, z }) {
       polvo(x, z, 3, 1.5, '#9a6248', 2, 0.7, 0.55)
       fx.burst(x, 0.4, z, 5, ['#7a3a28', '#a9582f'], 5)
@@ -511,12 +451,6 @@ export function crearEscena(lienzo, J) {
             p.z0 + (p.z1 - p.z0) * p.t)
         }
       })
-      J.tuneles.forEach((u, i) => {
-        const v = tuneles[i]
-        v.abierto.visible = !u.sellado
-        v.cerrado.visible = u.sellado
-        v.luz.material.emissiveIntensity = 0.7 + sin(S.t * 3 + i) * 0.25
-      })
       J.vetas.forEach((q, i) => {
         const v = vetas[i]
         v.llena.visible = !q.vacia
@@ -526,12 +460,9 @@ export function crearEscena(lienzo, J) {
         v.aro.rotation.y = S.t * 0.5
         v.aro.material.opacity = S.picando === q ? 1 : 0.45
       })
-      pistas.forEach((o, i) => {
-        const viene = S.nave?.i === i
-        o.rotation.y = -S.t * (viene ? 2 : 0.4)
-        o.material.opacity = viene ? 1 : 0.4
-      })
       const n = S.nave
+      baliza.visible = !!n
+      if (n) baliza.position.set(n.x, 0.25, n.z)
       nave.visible = !!n && (n.falta < 3 || sube !== null)
       if (nave.visible) {
         if (sube !== null) sube += dt
@@ -552,8 +483,7 @@ export function crearEscena(lienzo, J) {
         sueltas.setMatrixAt(i, O.matrix)
       }
       sueltas.instanceMatrix.needsUpdate = true
-      baliza.rotation.y = -S.t * 0.5
-      baliza.material.opacity = S.monedas >= 1 ? 0.9 : 0.35
+      baliza.rotation.y = -S.t * 2
       marca.visible = !!J.orden
       if (J.orden) {
         marca.position.set(J.orden.x, 0.25, J.orden.z)
@@ -570,8 +500,8 @@ export function crearEscena(lienzo, J) {
       todo = true
       scene.fog = null
       sol.castShadow = false
-      const xs = canon.nodos.map((n) => n[0])
-      const zs = canon.nodos.map((n) => n[1])
+      const xs = [-canon.radio, canon.radio]
+      const zs = [-canon.radio, canon.radio]
       const x = (Math.min(...xs) + Math.max(...xs)) / 2
       const z = (Math.min(...zs) + Math.max(...zs)) / 2
       const ancho = Math.max(...xs) - Math.min(...xs) + 34

@@ -1,10 +1,10 @@
 /**
- * PROTOTIPO, para jugar y decidir. El saqueo, sin dibujo: seis salas con una veta cada una, y cada
- * una vale más que la anterior. En cualquiera se llama a la nave y se aguanta hasta que baja; si
- * caes, se pierde casi todo. Parte de las reglas de la incursión del juego.
+ * PROTOTIPO, para jugar y decidir. El saqueo, sin dibujo: un campo abierto con seis vetas. Picar y
+ * disparar hacen ruido, y el ruido trae hordas. Se llama a la nave desde cualquier sitio y se
+ * aguanta hasta que baja; vaciadas todas las vetas, viene sola. Si caes, se pierde casi todo.
  */
 import { ALCANCE, azar } from '../game/muralla/geometria.js'
-import { creaCanon } from './mapa.js'
+import { creaCampo } from './mapa.js'
 
 const { hypot, atan2, cos, sin, min, max, PI, sign, abs, sqrt, floor } = Math
 
@@ -17,22 +17,25 @@ export const YO = {
   vida: 120, cadencia: 0.09, alcance: 27, dano: 5.5, calor: 0.021, enfria: 0.42, bloqueo: 1.3,
   radio: 4.6, golpe: 95, salto: 2.2,
 }
-/** Lo que vale la veta de cada sala, en monedas. */
+/** Lo que vale cada veta, en monedas. */
 export const VETAS = [60, 110, 190, 320, 520, 850]
 export const PICA = { cerca: 3.6, tarda: [4, 5, 6, 7, 8, 9] }
-export const NAVE = { tarda: 10, espera: 14, cerca: 3 }
-/** Lo que se salva de la bodega si caes. */
+export const NAVE = { tarda: 10, sola: 6, espera: 16, cerca: 3 }
+/** Lo que se salva de la bodega si caes, y lo que se suma por vaciar el campo entero. */
 export const SALVA = 0.2
-// Cada tanto llega una partida que os ha olido, y cada vez es mayor: no se puede parar a descansar.
-// Lo que crece por sala lo que aguantan y lo que muerden.
-const DURO = { vida: 0.24, dano: 0.3 }
-const RONDA = { primera: 30, cada: 17 }
+export const PLENO = 0.25
+/** Lo que sube el ruido, de 0 a 1: por segundo picando o disparando, por cañonazo y porque sí. */
+export const RUIDO = { pica: 0.045, dispara: 0.034, canon: 0.035, solo: 0.012 }
+/** Los segundos de aviso antes de que llegue la horda. */
+export const AVISO = 4
+// Lo que crece por veta vaciada lo que aguantan y lo que muerden.
+const DURO = { vida: 0.3, dano: 0.42 }
 export const TIPOS = {
-  tranquilo: { nombre: 'Tranquilo', bichos: 0.8, gordos: 0.8, tuneles: 3, gigantes: [], paga: 0.8 },
-  enjambre: { nombre: 'Enjambre', bichos: 1.55, gordos: 0.4, tuneles: 2, gigantes: [], paga: 1.2 },
-  blindados: { nombre: 'Blindados', bichos: 0.75, gordos: 2.6, tuneles: 3, gigantes: [], paga: 1.25 },
-  colmena: { nombre: 'Colmena', bichos: 0.8, gordos: 1, tuneles: 0, gigantes: [], paga: 1.3 },
-  guarida: { nombre: 'Guarida', bichos: 0.8, gordos: 1, tuneles: 3, gigantes: [2, 4], paga: 1.4 },
+  tranquilo: { nombre: 'Tranquilo', bichos: 0.8, gordos: 0.8, ruido: 0.85, gigantes: [], paga: 0.8 },
+  enjambre: { nombre: 'Enjambre', bichos: 1.5, gordos: 0.4, ruido: 1, gigantes: [], paga: 1.2 },
+  blindados: { nombre: 'Blindados', bichos: 0.75, gordos: 2.6, ruido: 1, gigantes: [], paga: 1.25 },
+  alerta: { nombre: 'Alerta', bichos: 0.8, gordos: 1, ruido: 1.5, gigantes: [], paga: 1.3 },
+  guarida: { nombre: 'Guarida', bichos: 0.8, gordos: 1, ruido: 1, gigantes: [3, 5], paga: 1.4 },
 }
 const TOPE = 80
 
@@ -41,7 +44,7 @@ export function crearSaqueo(datos) {
   const R = azar(datos.semilla ^ 0x1c5)
   const rr = (a, b) => a + R() * (b - a)
   const nivel = max(1, datos.nivel)
-  const C = creaCanon(datos.semilla, tipo)
+  const C = creaCampo(datos.semilla)
   // Con menos escolta, menos bichos: entrando solo también se puede.
   const acompanado = [0.65, 0.85, 1][min(2, datos.automatas.length - 1)]
   const cuantos = (n) => max(1, Math.round(n * acompanado * min(1.6, 1 + 0.07 * (nivel - 1))))
@@ -52,13 +55,12 @@ export function crearSaqueo(datos) {
   const sucesos = []
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const S = {
-    t: 0, fin: null, muertos: 0, temblor: 0, sala: -1, honda: -1, monedas: 0, material: 0,
-    nave: null, oleada: 0, ronda: RONDA.primera, rondas: 0,
+    t: 0, fin: null, muertos: 0, temblor: 0, vacias: 0, monedas: 0, material: 0,
+    nave: null, oleada: 0, ruido: 0, hordas: 0, viene: null, picando: null, pleno: false,
   }
-  const vetas = C.salas.map((q, i) => ({
-    i, x: q.veta[0], z: q.veta[1], valor: Math.round(VETAS[i] * paga), pica: 0, vacia: false,
+  const vetas = C.vetas.map(([x, z], i) => ({
+    i, x, z, valor: Math.round(VETAS[i] * paga), pica: 0, vacia: false,
   }))
-  const pistas = C.salas.map((q, i) => ({ i, x: q.pista[0], z: q.pista[1] }))
   let sueltas = []
   const mando = { x: 0, z: 0, ax: 10, az: 0, fuego: false, canon: false, salto: false, nave: false }
   const hace = (o) => ({
@@ -84,41 +86,34 @@ export function crearSaqueo(datos) {
   }))
   const todos = [yo, ...escolta]
   let orden = null
-  const tuneles = C.tuneles.map(([x, z], i) => ({
-    i, x, z, hp: 260, max: 260, sale: 1, vivos: 0, sellado: false,
-  }))
   let bichos = []
   let proyectiles = []
   let serie = 0
 
-  function nace(k, x, z, dormido = false, tunel = null, sala = max(0, S.honda)) {
+  function nace(k, x, z, dormido = false, sala = S.vacias) {
     const d = CASTAS[k]
     const vida = d.hp * aguante(k === 2 ? 0 : sala)
     const b = {
-      uid: ++serie, k, d, x, z, a: rr(-PI, PI), dormido, tunel, sp: rr(0.9, 1.12), ph: rr(0, 6),
+      uid: ++serie, k, d, x, z, a: rr(-PI, PI), dormido, sp: rr(0.9, 1.12), ph: rr(0, 6),
       hp: vida, hp0: vida, sala, run: false, bite: 0.8, stun: 0, wind: 0, dead: false, fz: 0, lento: 0,
-      cebo: null, think: 0, sale: tunel || !dormido ? 0.5 : 0, meta: [x, z], golpe: 0,
+      cebo: null, think: 0, sale: dormido ? 0 : 0.5, meta: [x, z], golpe: 0,
     }
     C.encierra(b, d.r * 0.6)
     bichos.push(b)
-    if (tunel) tunel.vivos++
     b.suelto = !dormido
     return b
   }
-  // Los que duermen: se puede pasar cerca de alguno sin despertarlo, pero el tiro despierta.
-  for (const g of C.grupos) {
-    const n = cuantos(g.n)
-    const gordos = g.gordos ? cuantos(g.gordos) : 0
+  // Los que duermen junto a cada veta: más, y más gordos, cuanto más vale.
+  vetas.forEach((v) => {
+    const n = cuantos((7 + v.i * 7) * tipo.bichos)
+    const gordos = Math.round(v.i * 1.6 * tipo.gordos)
     for (let i = 0; i < n + gordos; i++) {
       const a = rr(0, PI * 2)
-      const q = g.r * sqrt(R())
-      nace(i < n ? 0 : 1, g.x + cos(a) * q, g.z + sin(a) * q, true, null, g.sala)
+      const q = 2.5 + 6 * sqrt(R())
+      nace(i < n ? 0 : 1, v.x + cos(a) * q, v.z + sin(a) * q, true, v.i)
     }
-  }
-  for (const i of tipo.gigantes) {
-    const [x, z] = C.nodos[C.salas[i].i]
-    nace(2, x + 3, z - 2, true, null, i)
-  }
+    if (tipo.gigantes.includes(v.i)) nace(2, v.x + 5, v.z - 3, true, v.i)
+  })
 
   function despierta(x, z, r) {
     for (const b of bichos) {
@@ -135,8 +130,7 @@ export function crearSaqueo(datos) {
     if (b.dead) return
     b.dead = true
     S.muertos++
-    if (b.tunel) b.tunel.vivos--
-    // Los de túnel y los de las rondas sueltan poco: que no salga a cuenta quedarse a criarlos.
+    // Los de las hordas sueltan poco: que no salga a cuenta quedarse a criarlos.
     if (b.k || R() < (b.suelto ? 0.12 : 0.4)) {
       const vale = [2, 6, 110][b.k] * (1 + 0.2 * b.sala) * paga * (b.suelto && b.k < 2 ? 0.5 : 1)
       for (let i = 0; i < [1, 2, 12][b.k]; i++) {
@@ -180,13 +174,6 @@ export function crearSaqueo(datos) {
     }
     emite('fin', { ganada: fin === 'ganas' })
   }
-  function danaTunel(t, n) {
-    t.hp -= n
-    if (t.hp > 0 || t.sellado) return
-    t.sellado = true
-    emite('sellado', { x: t.x, z: t.z })
-    emite('di', { texto: 'Túnel sellado', s: 1.4 })
-  }
   function estalla(x, z, r, n) {
     emite('estallido', { x, z, r })
     S.temblor = max(S.temblor, 0.45)
@@ -197,9 +184,6 @@ export function crearSaqueo(datos) {
       // La barra de vida del gigante distingue así el cañonazo de una bala.
       b.estallidos = (b.estallidos ?? 0) + 1
       hiere(b, n * (q < r * 0.5 ? 1 : 0.65), (b.x - x) / (q || 1), (b.z - z) / (q || 1))
-    }
-    for (const t of tuneles) {
-      if (!t.sellado && hypot(t.x - x, t.z - z) < r + 1.5) danaTunel(t, 70 * yo.serie)
     }
     despierta(x, z, 16)
   }
@@ -220,18 +204,9 @@ export function crearSaqueo(datos) {
         quien = b
       }
     }
-    for (const u of tuneles) {
-      if (u.sellado) continue
-      const a = (u.x - x0) * dx + (u.z - z0) * dz
-      if (a > 0 && a < t && abs((u.x - x0) * dz - (u.z - z0) * dx) < 1.3) {
-        t = a
-        quien = u
-      }
-    }
     const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
     if (quien?.d) hiere(quien, dano, dx, dz)
-    else if (quien) danaTunel(quien, dano * 0.35)
   }
 
   function mueveYo(dt) {
@@ -278,6 +253,7 @@ export function crearSaqueo(datos) {
         yo.fire = 0.06
         const g = yo.a + rr(-0.035, 0.035)
         tiro(yo, cos(g), sin(g), YO.dano * yo.serie)
+        S.ruido += (RUIDO.dispara * YO.cadencia / yo.prisa) * tipo.ruido
         yo.calor += YO.calor / yo.prisa
         if (yo.calor >= 1) {
           yo.bloqueo = YO.bloqueo
@@ -290,6 +266,7 @@ export function crearSaqueo(datos) {
     if (yo.cd < 0) yo.cd = 0
     if (mando.canon && yo.canon <= 0) {
       yo.canon = yo.recarga
+      S.ruido += RUIDO.canon * tipo.ruido
       const d = min(q, ALCANCE.canonazo)
       let k = 1
       while (k < d && C.pared(yo.x + (dx / q) * k, yo.z + (dz / q) * k).d < -0.3) k += 0.5
@@ -507,61 +484,80 @@ export function crearSaqueo(datos) {
     }
   }
 
-  /** Unos cuantos que llegan de golpe, por el lado que se diga. */
-  function horda(x, z, n, gordos = 0.2) {
-    for (let i = 0; i < n; i++) nace(R() < gordos ? 1 : 0, x + rr(-2.4, 2.4), z + rr(-2.4, 2.4))
-    emite('sale', { x, z })
-  }
-  /** Un sitio de donde pueden venir: los pasos que hay cerca, y mejor si no los tienes encima. */
+  /** De dónde viene la próxima: fuera de la vista, dentro del cráter y sin repetir el lado. */
+  let ultimo = rr(0, PI * 2)
   function deDonde() {
-    const cerca = C.nodos.map(([x, z]) => [x, z, hypot(x - yo.x, z - yo.z)]).filter((o) => o[2] > 12 && o[2] < 34)
-    return cerca.length ? cerca[floor(R() * cerca.length)] : C.nodos[1]
+    for (let i = 0; i < 40; i++) {
+      const a = ultimo + PI + rr(-1.7, 1.7)
+      const o = { x: yo.x + cos(a) * 27, z: yo.z + sin(a) * 27, a }
+      if (C.pared(o.x, o.z).d > -2) continue
+      ultimo = a
+      return o
+    }
+    const o = { x: yo.x * 0.2, z: yo.z * 0.2 }
+    return { ...o, a: atan2(o.z - yo.z, o.x - yo.x) }
+  }
+  const vivos = () => bichos.reduce((n, b) => n + (!b.dead && !b.dormido), 0)
+  function horda(o, n, gordos) {
+    for (let i = 0; i < n; i++) nace(R() < gordos ? 1 : 0, o.x + rr(-3.5, 3.5), o.z + rr(-3.5, 3.5))
+    emite('sale', { x: o.x, z: o.z })
   }
 
   function salen(dt) {
-    const vivos = bichos.reduce((n, b) => n + (!b.dead && !b.dormido), 0)
-    for (const t of tuneles) {
-      if (t.sellado || hypot(t.x - yo.x, t.z - yo.z) > 20) continue
-      t.sale -= dt
-      if (t.sale <= 0 && t.vivos < 12 * acompanado && vivos < TOPE) {
-        t.sale = 0.8 / acompanado
-        nace(R() < 0.2 ? 1 : 0, t.x + rr(-0.6, 0.6), t.z + rr(-0.6, 0.6), false, t)
-        emite('sale', { x: t.x, z: t.z })
+    if (S.viene) {
+      S.viene.falta -= dt
+      if (S.viene.falta <= 0) {
+        const o = S.viene
+        S.viene = null
+        if (vivos() < TOPE - 15) {
+          // Las grandes se parten en dos lados, y la flecha enseña los dos.
+          if (o.otro) {
+            horda(o, o.n >> 1, o.gordos)
+            horda(o.otro, o.n >> 1, o.gordos)
+          } else horda(o, o.n, o.gordos)
+        }
       }
     }
-    if (S.honda < 0) return
-    if (!S.nave) S.ronda -= dt
-    if (S.ronda <= 0 && vivos < TOPE - 20) {
-      S.ronda = RONDA.cada
-      S.rondas++
-      const [x, z] = deDonde()
-      horda(x, z, cuantos(5 + S.rondas * 2 + S.honda * 3))
-      emite('di', { texto: 'Os han olido', s: 1.6 })
+    const avisa = (n, gordos, falta) => {
+      const o = deDonde()
+      S.viene = { ...o, n, gordos, falta, otro: S.vacias >= 3 ? deDonde() : null }
       emite('oleada')
     }
     if (S.nave) {
+      // Con la nave en camino no hay barra que valga: llegan seguidas, y también se avisa de dónde.
       S.oleada -= dt
-      if (S.oleada <= 0 && vivos < TOPE - 12) {
-        S.oleada = 1.7
-        const [x, z] = deDonde()
-        horda(x, z, cuantos(3 + S.nave.i * 2), 0.12 + S.nave.i * 0.04)
+      if (S.oleada <= 0 && !S.viene) {
+        S.oleada = 3.4
+        avisa(cuantos((6 + S.vacias * 3.6) * (0.6 + tipo.bichos * 0.4)), 0.1 + S.vacias * 0.04, 1.5)
       }
+      return
     }
+    // Hasta la primera veta no hay prisa.
+    if (S.vacias || S.picando) S.ruido += RUIDO.solo * dt
+    if (S.ruido < 1 || S.viene) {
+      S.ruido = min(1, S.ruido)
+      return
+    }
+    S.ruido = 0
+    S.hordas++
+    avisa(cuantos((8 + S.hordas * 2.5 + S.vacias * 4) * (0.4 + tipo.bichos * 0.6)), min(0.5, (0.08 + S.vacias * 0.05) * tipo.gordos), AVISO)
+  }
+
+  function llama(falta, texto) {
+    const p = C.pista(yo.x, yo.z)
+    S.nave = { ...p, falta, tarda: falta, espera: NAVE.espera }
+    S.oleada = 1
+    emite('llama', p)
+    emite('di', { texto, s: 2.6 })
   }
 
   function saqueo(dt) {
-    S.sala = -1
-    for (const q of C.salas) {
-      const [x, z, r] = C.nodos[q.i]
-      if (hypot(x - yo.x, z - yo.z) < r) S.sala = C.salas.indexOf(q)
-    }
-    if (S.sala > S.honda) S.honda = S.sala
-
     S.picando = null
     for (const v of vetas) {
       if (v.vacia || hypot(v.x - yo.x, v.z - yo.z) > PICA.cerca) continue
-      if (!v.pica) despierta(v.x, v.z, 13)
+      if (!v.pica) despierta(v.x, v.z, 11)
       S.picando = v
+      S.ruido += RUIDO.pica * dt * tipo.ruido
       const antes = floor(v.pica * 8)
       v.pica = min(1, v.pica + dt / PICA.tarda[v.i])
       // Lo picado ya va a la bodega, a trozos.
@@ -574,10 +570,14 @@ export function crearSaqueo(datos) {
         }
         emite('trozo', { x: v.x, z: v.z })
       }
-      if (v.pica >= 1) {
-        v.vacia = true
-        emite('vacia', { x: v.x, z: v.z, i: v.i })
-      }
+      if (v.pica < 1) continue
+      v.vacia = true
+      S.vacias++
+      emite('vacia', { x: v.x, z: v.z, i: v.i })
+      if (S.vacias < vetas.length) continue
+      S.pleno = true
+      emite('pleno')
+      if (!S.nave) llama(NAVE.sola, 'Campo vacío: la nave viene a por ti')
     }
 
     for (const o of sueltas) {
@@ -597,12 +597,8 @@ export function crearSaqueo(datos) {
     sueltas = sueltas.filter((o) => !o.fuera)
 
     const n = S.nave
-    if (mando.nave && !n && S.sala >= 0) {
-      S.nave = { ...pistas[S.sala], falta: NAVE.tarda, espera: NAVE.espera }
-      S.oleada = 1
-      emite('llama', { x: S.nave.x, z: S.nave.z })
-      emite('di', { texto: 'La nave viene: aguanta', s: 2 })
-      emite('oleada')
+    if (mando.nave && !n) {
+      llama(NAVE.tarda, 'Aguanta: la nave baja aquí')
       despierta(yo.x, yo.z, 14)
     }
     mando.nave = false
@@ -617,15 +613,20 @@ export function crearSaqueo(datos) {
         }
       } else {
         n.espera -= dt
-        if (hypot(yo.x - n.x, yo.z - n.z) < NAVE.cerca) acaba('ganas')
+        if (hypot(yo.x - n.x, yo.z - n.z) < NAVE.cerca) {
+          if (S.pleno) {
+            S.extra = S.monedas * PLENO
+            S.monedas += S.extra
+            S.material *= 1 + PLENO
+          }
+          acaba('ganas')
+        }
         else if (n.espera <= 0) {
           S.nave = null
           emite('di', { texto: 'La nave se ha ido', s: 2 })
         }
       }
     }
-    // El portón también vale: volver andando no cuesta más que el camino.
-    if (S.honda >= 0 && S.monedas >= 1 && hypot(yo.x - C.salida[0], yo.z - C.salida[1]) < 5) acaba('ganas')
   }
 
   function paso(dt) {
@@ -650,7 +651,7 @@ export function crearSaqueo(datos) {
 
   return {
     S, canon: C, pista: { hielo: 'hielo', metales: 'deposito' }[datos.recurso] ?? null, recurso: datos.recurso,
-    yo, escolta, tuneles, vetas, pistas, mando, sucesos, paso, tipo, nivel,
+    yo, escolta, vetas, mando, sucesos, paso, tipo, nivel,
     get bichos() { return bichos },
     get sueltas() { return sueltas },
     get proyectiles() { return proyectiles },

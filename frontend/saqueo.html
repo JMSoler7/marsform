@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MarsForm: el saqueo</title>
-<meta name="claude:search" content="Prototipo jugable de un modo nuevo para MarsForm. Se baja a una mina de Marte llena de bichos, sala a sala, a por monedas, metales y hielo; en cada una se decide si llamar a la nave o seguir. Entre viajes se gastan en mejoras. Acción en 3D vista desde arriba, con ratón y teclado.">
+<meta name="claude:search" content="Prototipo jugable de un modo nuevo para MarsForm. En un cráter abierto de Marte lleno de bichos hay seis vetas de monedas, metales o hielo; picar hace ruido, el ruido trae hordas, y se llama a la nave para irse cuando se quiera. Entre viajes se gastan en mejoras. Acción en 3D vista desde arriba, con ratón y teclado.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Share+Tech+Mono&display=swap">
 <style>
 :root{color-scheme:dark;--noche:#0b1420;--linea:#35586c;--tinta:#e2f6fc;--tenue:#9cc3d0;--cian:#7df0ff;--ambar:#ffb03a;--mal:#ff8064;--bien:#6ff0b4;--corte:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
@@ -15,7 +15,7 @@ html,body{height:100%}body{margin:0;overflow:hidden;background:#5a2a2c;color:var
 #hud{position:fixed;inset:0;pointer-events:none}
 #dano{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 140px 30px #d8321f}
 .caja{background:rgba(11,20,32,.88);border:1px solid var(--linea)}
-#mapa{position:absolute;left:14px;top:14px;width:300px;height:96px}
+#mapa{position:absolute;left:14px;top:14px;width:200px;height:200px}
 #mision{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:8px 26px;text-align:center;clip-path:var(--corte);min-width:230px}
 #cuenta{font:400 46px/1 'Share Tech Mono',monospace;color:var(--ambar)}#cuenta.mal{color:var(--mal)}
 .barra{height:9px;background:#000;margin-top:6px}.barra>*{height:100%;background:var(--ambar)}
@@ -32,32 +32,37 @@ button{min-height:50px;padding:0 26px;border:0;clip-path:var(--corte);background
 .teclas{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0 0 22px}.teclas dt{color:var(--cian)}.teclas dd{margin:0}
 #datos{display:flex;flex-wrap:wrap;gap:10px 34px;margin:0 0 22px}#datos dt{color:var(--tenue);font-size:15px}#datos dd{margin:0;font:400 30px 'Share Tech Mono',monospace}.fin{display:flex;flex-wrap:wrap;gap:12px}
 @media(max-width:1240px){#abajo>div{width:138px}.hab#canon{width:166px}#abajo>.esc{width:112px}}
-@media(max-width:980px){#abajo>.esc{display:none}#mapa{width:150px;height:72px}#aviso{font-size:19px}h1,h2{font-size:32px}}
+@media(max-width:980px){#abajo>.esc{display:none}#mapa{width:120px;height:120px}#aviso{font-size:19px}h1,h2{font-size:32px}}
 
 #bodega{position:absolute;right:14px;top:14px;padding:10px 20px;clip-path:var(--corte);text-align:right;min-width:210px}#bodega b{display:block;font:400 46px/1 'Share Tech Mono',monospace;color:var(--ambar)}#bodega span{font-size:15px;color:var(--tenue)}#bodega .mat{font:400 24px/1.2 'Share Tech Mono',monospace;color:var(--cian)}#bodega.sube b{color:#fff}
 #salas{display:flex;gap:6px;justify-content:center;margin-top:7px}#salas i{width:30px;height:9px;background:#000;border:1px solid var(--linea)}#salas i.hecha{background:var(--ambar);border-color:var(--ambar)}#salas i.aqui{outline:2px solid var(--cian);outline-offset:1px}
-#nave.viene{background:linear-gradient(90deg,#1f6f86 var(--k,0%),#0b1420 var(--k,0%));color:var(--tinta)}#nave.lista{background:var(--bien)}
+#ruido{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;font-size:15px;margin-top:8px;color:var(--tenue)}#ruido .barra{margin:0;height:13px}#ruido .barra>*{background:var(--cian)}#ruido.alto .barra>*{background:var(--ambar)}#ruido.viene{color:var(--mal)}#ruido.viene .barra>*{background:var(--mal)}
+.flecha{position:absolute;left:50%;top:50%;display:grid;justify-items:center;color:var(--mal);font:700 21px 'Chakra Petch',sans-serif;text-shadow:0 0 6px #000,0 0 3px #000;margin:-42px 0 0 -60px;width:120px}.flecha svg{width:58px;height:58px;filter:drop-shadow(0 0 4px #000)}.flecha.azul{color:var(--cian)}
+#consejo{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);padding:9px 22px;clip-path:var(--corte);font-size:19px;text-align:center;max-width:92vw}#consejo b,.panel b{color:var(--cian)}#salva{font-size:14px;color:var(--tenue)}
+#nave{width:210px!important}#nave.viene{background:linear-gradient(90deg,#1f6f86 var(--k,0%),#0b1420 var(--k,0%));color:var(--tinta)}#nave.lista{background:var(--bien)}
 .panel.base{place-items:start center;background:#0b1420}.panel.base>div{width:min(1080px,100%);background:none;padding:20px 8px}
 .cartera{display:flex;flex-wrap:wrap;gap:8px 34px;margin:0 0 20px;padding:0}.cartera div{display:flex;align-items:baseline;gap:10px}.cartera dt{color:var(--tenue);font-size:15px}.cartera dd{margin:0;font:400 32px 'Share Tech Mono',monospace;color:var(--ambar)}
 .tres,.cuatro{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:0 0 26px}
 .ficha{background:#122232;clip-path:var(--corte);padding:16px 18px;display:flex;flex-direction:column;gap:4px}.ficha h3{margin:0;font-size:24px;line-height:1.1}.ficha p{margin:0;font-size:16px;line-height:1.3}.ficha .trae{color:var(--ambar);font-size:18px}.ficha .trae.metales{color:#ff9a76}.ficha .trae.hielo{color:var(--cian)}.ficha button{margin-top:auto;min-height:44px;font-size:18px}.ficha p+button{margin-top:12px}
 h2.sub{font-size:22px;margin:0 0 10px;color:var(--tinta)}button:disabled{background:#22384a;color:#8fb0bf;cursor:default;filter:none}.niv{font:400 18px 'Share Tech Mono',monospace;color:var(--tenue)}
-@media(max-width:820px){#bodega b{font-size:32px}#mapa{width:170px;height:56px}#mision{top:110px}#aviso{top:210px}}
+@media(max-width:820px){#bodega b{font-size:32px}#mapa{width:120px;height:120px}#mision{top:110px}#aviso{top:210px}}
 </style>
 </head>
 <body>
-<canvas id="campo" aria-label="La mina, vista desde arriba"></canvas>
+<canvas id="campo" aria-label="El campo, visto desde arriba"></canvas>
 <div id="hud" hidden>
   <div id="dano"></div>
-  <canvas id="mapa" class="caja" width="600" height="192" aria-label="Mapa de lo que llevas recorrido"></canvas>
-  <div id="mision" class="caja"><div id="meta"></div><div id="salas"></div><div id="pone" class="barra" hidden><div></div></div></div>
-  <div id="bodega" class="caja"><span>En la bodega</span><b id="oro">0</b><div class="mat" id="mat" hidden></div></div>
+  <canvas id="mapa" class="caja" width="400" height="400" aria-label="Mapa del campo, con las vetas"></canvas>
+  <div id="mision" class="caja"><div id="meta"></div><div id="salas"></div><div id="ruido"><span>Ruido</span><div class="barra"><div></div></div></div></div>
+  <div id="bodega" class="caja"><span>En la bodega</span><b id="oro">0</b><div id="salva"></div><div class="mat" id="mat" hidden></div></div>
+  <div id="flechas"></div>
   <div id="aviso" role="status" hidden></div>
+  <div id="consejo" class="caja" hidden></div>
   <div id="abajo" class="caja">
     <div class="yo"><div class="fila"><span>Tu Trípode</span><span id="nvida"></span></div><div class="barra"><div id="vida"></div></div></div>
     <div class="hab" id="canon"><span>Cañonazo</span><small>Espacio</small></div>
     <div class="hab" id="salto"><span>Impulso</span><small>Mayús</small></div>
-    <div class="hab" id="nave"><span>Nave</span><small>F</small></div>
+    <div class="hab" id="nave"><span id="nnave">Irme en la nave</span><small>F</small></div>
     <div class="esc" id="e0"><span>Nevera</span><i></i><small></small></div>
     <div class="esc" id="e1"><span>Remachadora</span><i></i><small></small></div>
   </div>
@@ -65,8 +70,9 @@ h2.sub{font-size:22px;margin:0 0 10px;color:var(--tinta)}button:disabled{backgro
 <div id="mira"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M14 24V14H24M40 14H50V24M50 40V50H40M24 50H14V40" stroke="#0b1420" stroke-width="7"></path><path d="M14 24V14H24M40 14H50V24M50 40V50H40M24 50H14V40" stroke="#7df0ff" stroke-width="3"></path><circle cx="32" cy="32" r="21" stroke="#ffb03a" stroke-width="5" stroke-dasharray="132" stroke-dashoffset="132" id="calor" transform="rotate(-90 32 32)"></circle><circle cx="32" cy="32" r="2.6" fill="#7df0ff"></circle></svg></div>
 <div class="panel" id="inicio"><div>
   <h1>El saqueo</h1>
-  <p>Seis salas, y en cada una una veta que vale más que la anterior. Ponte al lado para picarla. Cuando quieras irte, llama a la nave y aguanta hasta que baje. Si caes, solo se salva una quinta parte de la bodega.</p>
-  <dl class="teclas"><dt>W A S D</dt><dd>Moverte</dd><dt>Clic izquierdo</dt><dd>Disparar; si no sueltas, se recalienta</dd><dt>F</dt><dd>Llamar a la nave</dd><dt>Espacio</dt><dd>Cañonazo</dd><dt>Mayús</dt><dd>Impulso: mientras dura no te hacen daño</dd><dt>Clic derecho</dt><dd>Mandar la escolta a un sitio; con E vuelve</dd><dt>Esc</dt><dd>Pausa</dd></dl>
+  <p>Hay seis vetas en el campo. Ponte al lado de una para picarla. Picar y disparar hacen ruido, y cuando la barra se llena viene una horda.</p>
+  <p><b>Puedes irte cuando quieras.</b> Pulsa F en cualquier sitio, aguanta 10 segundos y súbete a la nave. Si vacías las seis vetas, viene sola y te llevas un 25 % más. Si caes, solo salvas una quinta parte.</p>
+  <dl class="teclas"><dt>W A S D</dt><dd>Moverte</dd><dt>Clic izquierdo</dt><dd>Disparar; si no sueltas, se recalienta</dd><dt>F</dt><dd>Llamar a la nave para irte con lo que lleves</dd><dt>Espacio</dt><dd>Cañonazo</dd><dt>Mayús</dt><dd>Impulso: mientras dura no te hacen daño</dd><dt>Clic derecho</dt><dd>Mandar la escolta a un sitio; con E vuelve</dd><dt>Esc</dt><dd>Pausa</dd></dl>
   <button id="empezar" type="button">Ir a la base</button>
 </div></div>
 <div class="panel base" id="base" hidden><div>
@@ -76,7 +82,7 @@ h2.sub{font-size:22px;margin:0 0 10px;color:var(--tinta)}button:disabled{backgro
   <h2 class="sub">Mejoras</h2><div class="cuatro" id="mejoras"></div>
   <button id="borra" type="button" class="otro">Empezar de cero</button>
 </div></div>
-<div class="panel" id="pausa" hidden><div><h2>En pausa</h2><p>WASD mueve, clic izquierdo dispara, F llama a la nave, Espacio lanza el cañonazo y Mayús da el impulso.</p><div class="fin"><button id="seguir" type="button">Seguir</button><button id="sonido" type="button" class="otro">Quitar sonido</button></div></div></div>
+<div class="panel" id="pausa" hidden><div><h2>En pausa</h2><p>WASD mueve, clic izquierdo dispara, F llama a la nave para irte, Espacio lanza el cañonazo y Mayús da el impulso.</p><div class="fin"><button id="seguir" type="button">Seguir</button><button id="sonido" type="button" class="otro">Quitar sonido</button></div></div></div>
 <div class="panel" id="final" hidden><div><h2 id="titulo"></h2><p id="detalle"></p><dl id="datos"></dl><div class="fin"><button id="vuelve" type="button">Volver a la base</button></div></div></div>
 <script type="module" src="/src/saqueo/juego.js"></script>
 </body>
