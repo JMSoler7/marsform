@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Incursión: los túneles, con barra de vida, y fuera el aviso falso de «Túnel sellado»",
+    "texto": "En las incursiones, cada túnel tiene ahora su barra de vida y se sella con dos cañonazos; además, ya no sale «Túnel sellado» al matar bichos.",
+    "pr": 729,
+    "issue": 723
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Tabla de «Series» y «Niveles»: solo las cuatro cercanas",
     "texto": "Las tablas de «Series» y «Niveles» enseñan solo tu nivel y los tres siguientes, y en los talleres marcan cuál te da otro autómata.",
     "pr": 724,
