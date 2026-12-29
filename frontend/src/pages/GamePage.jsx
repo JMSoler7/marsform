@@ -1057,6 +1057,8 @@ export default function GamePage() {
 
   /** La entrada del saqueo: desde la barra y desde un precio que no se puede pagar. */
   const handleLoot = () => {
+    // Pulsarlo con su tarjeta delante la da por leída: al volver sale la siguiente.
+    if (review == null && step?.key === 'loot') teach(step.ack)
     setSelected(null)
     setDockOpen(false)
     // Cerrado, ☰ sigue montado fuera de la pantalla: se desmonta también.

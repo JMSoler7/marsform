@@ -926,8 +926,9 @@ function Harness() {
    *   ?tour=take     la placa en pie y sin sitio     → «conquista otra celda»
    *   ?tour=upgrade  la cadena y dinero              → «sube el taller»
    *   ?tour=pobre    la cadena y sin dinero           → «falta caja», el suelo del paso
-   *   ?tour=last     el taller subido                → «niebla»; con `&leido=2.4`, «Marte», y
-   *                                                    con `&leido=2.7`, «explora»
+   *   ?tour=last     el taller subido                → «niebla»; con `&leido=2.4`, «saqueo», con
+   *                                                    el foco en la barra, y con `&leido=2.7`,
+   *                                                    «explora»
    */
   const tour = params.get('tour')
   const tourWorld = React.useMemo(() => (tour ? colonyFor(tour) : null), [])

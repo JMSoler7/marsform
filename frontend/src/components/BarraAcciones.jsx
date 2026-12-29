@@ -144,6 +144,7 @@ export default function BarraAcciones({
           className="franja-item"
           title="Saqueo (4)"
           onClick={onLoot}
+          data-coach="loot"
         >
           <Glyph name="chest" size={18} />
           <b>Saqueo</b>
