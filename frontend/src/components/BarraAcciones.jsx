@@ -9,7 +9,7 @@ import Glyph from './Glyph'
 const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
 
 /**
- * **La barra de abajo** del escritorio: Construir, Conquistar, Subir, ▦ y ☰, siempre en el mismo
+ * **La barra de abajo** del escritorio: Construir, Conquistar, Subir, Saqueo, ▦ y ☰, siempre en el mismo
  * sitio. En el móvil no sale: allí mandan «Ahora» (`FranjaAhora`) y los mandos del mapa.
  *
  * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
@@ -17,10 +17,12 @@ const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
  * enseña cuánto tarda en volver el primero. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
  * catálogo de «Construir», que va pegado a los botones.
  *
- * Las teclas 1, 2 y 3 pulsan «Construir», «Conquistar» y «Subir».
+ * «Saqueo» está siempre encendido: se sale cuando se quiera (`SaqueoEntrada`).
+ *
+ * Las teclas 1, 2, 3 y 4 pulsan «Construir», «Conquistar», «Subir» y «Saqueo».
  */
 export default function BarraAcciones({
-  player, onGo, building, helpOpen, onBuild, onWorld, onHelp, bandeja,
+  player, onGo, building, helpOpen, onBuild, onLoot, onWorld, onHelp, bandeja,
 }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
@@ -136,6 +138,16 @@ export default function BarraAcciones({
           ? action('2', 'incursion', 'Incursión', 'flag')
           : action('2', 'conquistar', 'Conquistar', 'flag', repair)}
         {action('3', 'subir', 'Subir', 'upgrade')}
+        <button
+          ref={keyRef('4')}
+          type="button"
+          className="franja-item"
+          title="Saqueo (4)"
+          onClick={onLoot}
+        >
+          <Glyph name="chest" size={18} />
+          <b>Saqueo</b>
+        </button>
         <button
           type="button"
           className="franja-item barra-icono"

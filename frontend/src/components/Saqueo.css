@@ -1,0 +1,122 @@
+/* El saqueo usa la piel de la muralla (`Muralla.css`): aquí, solo lo suyo. */
+
+/* La entrada: los tres destinos y con quién se sale. */
+.saqueo-entrada {
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: rgba(7, 16, 26, 0.86);
+}
+.saqueo-hoja {
+  width: min(960px, 100%);
+  padding: 24px 28px;
+  clip-path: var(--visor-corte);
+  background: var(--visor-noche);
+}
+.saqueo-hoja header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.saqueo-hoja h2 { margin: 0; font-size: 36px; text-transform: uppercase; }
+.saqueo-destinos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+.saqueo-destinos li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--visor-linea);
+  background: var(--visor-chapa);
+}
+.saqueo-destinos li.is-arriba { border: 2px solid var(--visor-ambar); }
+.saqueo-destinos h3 { margin: 0; font-size: 24px; }
+.saqueo-destinos p { margin: 0; }
+.saqueo-destinos .btn { margin-top: 8px; }
+.saqueo-trae { font-size: 19px; font-weight: 700; color: var(--visor-ambar); }
+.saqueo-trae.hielo { color: var(--visor-cian); }
+.saqueo-trae.metales { color: #ff9a76; }
+.saqueo-trae.minerales { color: #b9f2a0; }
+.saqueo-cuanto { display: flex; flex-direction: column; font-family: var(--cifras); font-size: 22px; }
+.saqueo-nivel { margin-top: auto !important; color: var(--visor-tenue); }
+.saqueo-escolta { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* En la barra: el impulso, la nave y la bodega. */
+.saqueo .muralla-tarjetas > button { cursor: default; }
+.saqueo-salto,
+.saqueo-nave,
+.saqueo-bodega {
+  flex: none;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--visor-linea);
+  background: var(--visor-chapa);
+  color: var(--visor-texto);
+  font: inherit;
+  white-space: nowrap;
+}
+.saqueo-salto { opacity: 0.45; }
+.saqueo-salto.lista { opacity: 1; }
+.saqueo kbd { font-family: var(--letra); font-size: 14px; }
+.saqueo-nave { position: relative; width: 210px; justify-content: space-between; font-weight: 700; cursor: pointer; }
+.saqueo-nave b, .saqueo-nave kbd { position: relative; }
+.saqueo-nave u { position: absolute; inset: 0 auto 0 0; background: #1f6f86; }
+.saqueo-nave:disabled { cursor: default; }
+.saqueo-nave.lista { background: var(--visor-vida); color: var(--visor-noche); }
+.saqueo-bodega { min-width: 190px; flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; }
+.saqueo-bodega b { font-family: var(--cifras); font-size: 28px; line-height: 1; color: var(--visor-ambar); }
+.saqueo-bodega small { color: var(--visor-cian); }
+.saqueo-bodega em { font-style: normal; font-size: 11px; color: var(--visor-tenue); }
+
+/* Arriba: las vetas y el ruido; debajo, el aviso. */
+.saqueo-mision {
+  position: absolute;
+  top: calc(var(--barra) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 240px;
+  padding: 8px 26px;
+  clip-path: var(--visor-corte);
+  background: var(--visor-velo);
+  pointer-events: none;
+}
+.saqueo-vetas { display: flex; gap: 6px; }
+.saqueo-vetas i { width: 30px; height: 9px; border: 1px solid var(--visor-linea); background: #000; }
+.saqueo-vetas i.hecha { background: var(--visor-ambar); border-color: var(--visor-ambar); }
+.saqueo-vetas i.aqui { outline: 2px solid var(--visor-cian); outline-offset: 1px; }
+.saqueo-ruido { display: flex; align-items: center; gap: 10px; width: 100%; color: var(--visor-tenue); }
+.saqueo-ruido > span { flex: 1; height: 13px; background: #000; }
+.saqueo-ruido s { display: block; height: 100%; background: var(--visor-cian); }
+.saqueo-ruido.alto s { background: var(--visor-ambar); }
+.saqueo-ruido.viene { color: var(--visor-alerta); }
+.saqueo-ruido.viene s { background: var(--visor-alerta); }
+.saqueo-arriba { top: calc(var(--barra) + 104px); }
+.saqueo-flecha {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  justify-items: center;
+  width: 120px;
+  margin: -42px 0 0 -60px;
+  color: var(--visor-alerta);
+  font-weight: 700;
+  font-size: 21px;
+  text-shadow: 0 0 6px #000, 0 0 3px #000;
+  pointer-events: none;
+}
+.saqueo-flecha svg { width: 58px; height: 58px; filter: drop-shadow(0 0 4px #000); }
+.saqueo-flecha.azul { color: var(--visor-cian); }
+.saqueo .muralla-ayuda.saqueo-consejo { font-size: 20px; }
+.saqueo-botin { display: flex; flex-direction: column; font-family: var(--cifras); font-size: 28px; color: var(--visor-ambar); }

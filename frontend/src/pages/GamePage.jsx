@@ -38,10 +38,13 @@ import {
 } from '../game/selection'
 import Muralla from '../components/Muralla'
 import Incursion from '../components/Incursion'
+import Saqueo from '../components/Saqueo'
+import SaqueoEntrada from '../components/SaqueoEntrada'
 import Escudo from '../components/Escudo'
 import { enciendeSonido } from '../game/muralla/sonido'
 import { cierraVieja } from '../game/muralla/cierraVieja'
 import { cierraVieja as cierraIncursion } from '../game/incursion/cierraVieja'
+import { cierraVieja as cierraSaqueo } from '../game/saqueo/cierraVieja'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
@@ -122,6 +125,9 @@ export default function GamePage() {
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
   // La incursión que se está jugando, `{ nido, escolta }`, y el nido recién destruido.
+  // El saqueo: `'entrada'` mientras se elige destino; `{ destino, escolta }` mientras se juega.
+  const [loot, setLoot] = useState(null)
+  const looting = typeof loot === 'object' && loot !== null
   const [raid, setRaid] = useState(null)
   const [openFrom, setOpenFrom] = useState(null)
   // Recién ganada una celda: el escudo contra la batalla y las monedas que ha dado.
@@ -217,10 +223,12 @@ export default function GamePage() {
     oldGamesChecked.current = true
     const open = player.conquistas ?? []
     const raids = player.incursiones ?? []
-    if (open.length === 0 && raids.length === 0) return
+    const loots = player.saqueos ?? []
+    if (open.length === 0 && raids.length === 0 && loots.length === 0) return
     const close = async () => {
       for (const game of open) await cierraVieja(game)
       for (const one of raids) await cierraIncursion(one)
+      for (const one of loots) await cierraSaqueo(one)
       // El mapa también: la celda puede haber ganado tramos.
       await Promise.all([refreshPlayer(), loadMap()])
     }
@@ -363,7 +371,7 @@ export default function GamePage() {
     }
   }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
   // Con la ventana de vuelta o una conquista delante, el aviso espera: no se gasta sin verse.
-  const thresholdHidden = returnOpen || !!conquista || !!raid
+  const thresholdHidden = returnOpen || !!conquista || !!raid || looting
   useEffect(() => {
     if (!thresholdToast || thresholdHidden) return undefined
     const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
@@ -387,7 +395,7 @@ export default function GamePage() {
     seenFinds.current = now
     if (fresh.length > 0) setFindToast(fresh)
   }, [parcels])
-  const findHidden = returnOpen || !!discovery || !!conquista || !!raid
+  const findHidden = returnOpen || !!discovery || !!conquista || !!raid || looting
   useEffect(() => {
     if (!findToast || findHidden) return undefined
     const timer = setTimeout(() => setFindToast(null), TOAST_MS)
@@ -1099,7 +1107,7 @@ export default function GamePage() {
       }}
     >
       <MapCanvas
-        paused={!!conquista || !!raid}
+        paused={!!conquista || !!raid || !!loot}
         openFrom={openFrom}
         spotlight={spotlight}
         footprints={footprints}
@@ -1133,7 +1141,7 @@ export default function GamePage() {
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <Pista />
       {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
-      <DiscoveryNotice soldier={conquista || raid ? null : discovery} onClose={() => setDiscovery(null)} />
+      <DiscoveryNotice soldier={conquista || raid || looting ? null : discovery} onClose={() => setDiscovery(null)} />
 
       {/* Al volver: el parte de la colonia y, plegadas, las novedades del juego. */}
       {returnOpen && (
@@ -1165,7 +1173,7 @@ export default function GamePage() {
       <WallNotice
         planet={player?.planeta}
         seed={player?.map_seed}
-        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista || !!raid}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista || !!raid || looting}
       />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
@@ -1173,7 +1181,7 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen || conquista || raid ? null
+        step={returnOpen || conquista || raid || loot ? null
           : reviewStep(review, player.con_incursiones) ?? step}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
@@ -1234,6 +1242,29 @@ export default function GamePage() {
           onClose={closeRaid}
           onWon={winRaid}
           onRetry={() => setIntento((n) => n + 1)}
+        />
+      )}
+
+      {loot === 'entrada' && player && (
+        <SaqueoEntrada
+          player={player}
+          onClose={() => setLoot(null)}
+          onGo={(destino, escolta) => {
+            // Dentro del gesto del clic: es cuando el navegador deja sonar.
+            enciendeSonido()
+            setLoot({ destino, escolta })
+          }}
+        />
+      )}
+
+      {looting && player && (
+        <Saqueo
+          destino={loot.destino}
+          escolta={loot.escolta}
+          player={player}
+          onPlayer={syncPlayer}
+          onClose={() => setLoot(null)}
+          onAgain={() => setLoot('entrada')}
         />
       )}
 
@@ -1350,6 +1381,12 @@ export default function GamePage() {
             building={tray}
             helpOpen={panelOpen}
             onBuild={toggleBuild}
+            onLoot={() => {
+              setSelected(null)
+              setDockOpen(false)
+              setArmed(null)
+              setLoot('entrada')
+            }}
             onWorld={() => setWorld(true)}
             onHelp={toggleHelp}
             bandeja={tray && (

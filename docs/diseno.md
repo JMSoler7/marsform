@@ -42,6 +42,7 @@
 - [17. La interfaz: menos es más](#17-la-interfaz-menos-es-más)
 - [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
 - [19. La incursión al nido](#19-la-incursión-al-nido)
+- [20. El saqueo](#20-el-saqueo)
 
 ---
 
@@ -420,8 +421,8 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 3. **El hito que abre el segundo planeta**, y cuál es ese planeta.
 4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
    cada planeta es más grande y la terraformación es lo que marca el progreso?
-5. **El dinero**: ¿sigue saliendo de los bancos y del botín de la obra, o cambia con las
-   reservas?
+5. ~~**El dinero**~~: resuelta el 29/12/2026: la fuente fuerte de monedas y material es el saqueo
+   (sección 20).
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
 7. ~~**La niebla**~~: resuelta el 28/12/2026 (sección 13).
 8. **El 3D** (aparcado, #196: estas preguntas no se tocan mientras siga así): cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
@@ -784,3 +785,41 @@ El izquierdo dispara y Espacio lanza la habilidad, como en la muralla.
 El nivel del nido crece con el anillo. Las cifras están puestas a ojo, sin equilibrar: las reglas
 en `frontend/src/game/incursion/simulacion.js` y los túneles y la duración en
 `catalogo/incursion.json`. El servidor comprueba lo mínimo del resultado, como en la muralla.
+
+---
+
+## 20. El saqueo
+
+> **Decidido el 29/12/2026** por el dueño, después de jugar el prototipo (rama `prototipo-saqueo`):
+> «lo veo guapo», con una dificultad «bastante adecuada». Es **la fuente fuerte de monedas y
+> material**: se repite sin límite, mientras que una celda solo paga una vez.
+
+Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave.
+
+- **Se entra desde el mapa**, siempre a mano, gratis. Tres destinos: uno da monedas y los otros dos,
+  reservas (hielo, metales o minerales). Cambian a la vuelta de cada saqueo.
+- **Las vetas** son finitas y están numeradas en el minimapa desde el principio: cuanto más alta, más
+  vale, más tarda en picarse y más bichos duermen junto a ella.
+- **El ruido trae hordas.** Picar, disparar y los cañonazos llenan una barra, que además sube sola
+  poco a poco. Al llenarse, unas flechas dicen por dónde vienen y en cuántos segundos.
+- **Te vas cuando quieras:** **F** en cualquier sitio, aguantas 10 s y subes a la nave. Vaciadas las
+  seis, viene sola y paga un 25 % de propina. Si caes, se salva un quinto. Recargar a medias cuenta
+  igual que caer: se salva un quinto.
+- **Tus autómatas:** llevas tú el Trípode y te siguen hasta dos, como en la incursión, con sus cifras
+  y las mejoras de la cochera. Los caídos quedan averiados. **Sin ningún Trípode en pie se puede ir
+  igual**, con uno de repuesto de nivel 1.
+- **La dificultad sigue a tus talleres:** el nivel del campo sale de la fuerza de los que entran y
+  sube más despacio que ellos. Uno de los tres destinos va tres niveles por encima y paga la mitad
+  más.
+- **Cuánto paga:** se mide contra la siguiente mejora del taller del Trípode. Irse con tres o cuatro
+  vetas da una parte clara de ella; vaciar el campo, casi toda. Lo que no cabe en el almacén se
+  pierde, y se dice.
+- **Sin peso, sin viajes con la carga y sin túneles:** se probaron o se pensaron, y el dueño los
+  descartó.
+
+Los mandos son los de la incursión (§19), más **F** para llamar a la nave. El primer viaje lleva
+consejos sobre la marcha, sin ventanas.
+
+El servidor abre y cierra el saqueo, cobra cada uno una sola vez y comprueba lo mínimo del
+resultado: duración, vetas, tope del botín por nivel y vetas, y caídos. Las cifras, puestas a ojo y
+sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion.js`.
