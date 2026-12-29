@@ -130,7 +130,7 @@ function originHidden(canvas, camera, origin) {
 
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
-  origin, armed = null, focus = null, hint = null, onHintRect,
+  origin, armed = null, onDisarm, focus = null, hint = null, onHintRect,
   // En estrecho, si la hoja del catálogo está abierta tapando la parte de abajo.
   sheet = false,
   // Con «Construir» abierto salen las chapas de familia de todos los edificios. Ver `drawTags`.
@@ -1339,6 +1339,12 @@ export default function MapCanvas({
         return
       }
     }
+    // El botón derecho con una ficha en la mano solo la suelta (ver `handleContextMenu`): ni
+    // arrastra el mapa ni, sostenido sobre un edificio, lo levanta.
+    if (!touch && e.button === 2 && armed) {
+      drag.current.touch = false
+      return
+    }
     startDrag(e.clientX, e.clientY, touch)
 
     if (!onRelocate || relocating) return
@@ -1525,6 +1531,19 @@ export default function MapCanvas({
     onSelect(cell.x, cell.y, e.ctrlKey || e.metaKey)
   }
 
+  const handleContextMenu = (e) => {
+    // La pulsación larga del dedo es para mudar, no para el menú del navegador.
+    if (drag.current.touch) {
+      e.preventDefault()
+      return
+    }
+    // Con una ficha en la mano, el clic derecho la suelta y no toca nada más.
+    if (armed) {
+      e.preventDefault()
+      onDisarm?.()
+    }
+  }
+
   // Escape suelta el edificio donde estaba. Un gesto que no se puede abortar da miedo usarlo.
   useEffect(() => {
     if (!relocating) return undefined
@@ -1609,8 +1628,7 @@ export default function MapCanvas({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         onPointerLeave={handlePointerLeave}
-        // La pulsación larga del dedo es para mudar, no para el menú del navegador.
-        onContextMenu={(e) => { if (drag.current.touch) e.preventDefault() }}
+        onContextMenu={handleContextMenu}
         onClick={handleClick}
         onDragOver={handleDragOver}
         onDragLeave={() => setDropTile(null)}
