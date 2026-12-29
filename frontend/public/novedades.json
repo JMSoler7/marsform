@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Incursiones (3): cada nido, un cañón distinto",
+    "texto": "Cada nido es ahora un cañón distinto (pasillo con emboscadas, salas en cadena, horquilla o anillo), y dentro se ve si la zona guarda hielo, vetas o un gigante.",
+    "pr": 706,
+    "issue": 698
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Incursiones (2): se despeja la niebla destruyendo el nido",
     "texto": "La niebla ahora se despeja con incursiones: baja al cañón de un nido, pon la carga, sal antes de que reviente y toda su zona se abrirá en el mapa.",
     "pr": 705,
