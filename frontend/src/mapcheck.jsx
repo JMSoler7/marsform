@@ -282,7 +282,8 @@ const BLOCK = [
     .map(([x, y]) => [x, y, null, 0, false]),
 ]
 
-const CITY = solo ? SOLO : fresh
+// `?escuadra`: solo el taller del Trípode y el de la Nevera.
+const CITY = solo ? SOLO : params.has('escuadra') ? PARQUE.slice(0, 2) : fresh
   ? [[0, 1, 'raso', 1, false]]
   : params.has('tramos') ? TIERS_ROW
     : bloque ? BLOCK : obras ? OBRAS : parque ? PARQUE : big ? BIG_CITY : [
@@ -796,6 +797,10 @@ const BRIEFING = (() => {
       gigantes: params.has('gigante') ? Number(params.get('gigante') || 1) : 0,
       alturas: [0.42, 0.22, 0, 0, 0, 0.22, 0.42],
     },
+    // Con `?escuadra` (y `?plazas`) hay más libres de los que entran: salen los contadores.
+    ...(params.has('escuadra') && {
+      escuadra: { chasis: ['raso', 'raso', 'raso', 'cryo'], max: 4 },
+    }),
     // `?cofre` entierra un cofre en la celda.
     chest: params.has('cofre') ? '320' : '0',
     guarded,

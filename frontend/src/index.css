@@ -1991,11 +1991,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 .escuadra-cuantos button:disabled { opacity: 0.3; cursor: default; }
 .escuadra-cuantos output { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
-.escuadra-total {
-  margin-left: auto;
-  color: var(--paper-dim);
-  font-variant-numeric: tabular-nums;
-}
 
 .celda-bichos {
   font-size: 20px;
