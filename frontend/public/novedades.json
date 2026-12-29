@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Diseño: día, noche con focos y tormenta de polvo en la batalla",
+    "texto": "Ahora hay celdas que se conquistan de día, otras de noche con focos y otras en plena tormenta de polvo.",
+    "pr": 670,
+    "issue": 654
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Diseño: el campo «Cañones» y la colonia de invernaderos",
     "texto": "El campo de batalla ahora tiene cráteres, túneles y chimeneas de roca que aumentan cuanto más lejos está la celda, la colonia son invernaderos de cristal y, al cerrar una celda, brota un anillo de luz con semillas volando.",
     "pr": 669,
