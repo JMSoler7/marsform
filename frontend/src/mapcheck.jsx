@@ -375,7 +375,7 @@ const FAMILY_OF = Object.fromEntries(Object.entries({
  * parcela dibuja abajo.
  *
  * Aquí las filas se **generan** con las curvas del plano en vez de copiarse del servidor, y esto es
- * lo que esa decisión significa: esta pantalla comprueba **el dibujo** —veinte filas dentro de 348
+ * lo que esa decisión significa: esta pantalla comprueba **el dibujo** —las filas dentro de 348
  * px, la fila de ahora marcada, los millares alineados, la columna de daño en un taller— y no la
  * aritmética. De que el precio de la fila sea el que se cobra responde `tests.LevelTableTests`, que
  * lo pide por la API. Un arnés que además garantizara las cifras estaría comprobando su propia
