@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "La muralla: algunas celdas no se acaban porque un bicho no puede salir de una piedra",
+    "texto": "En la muralla, ya no se queda ninguna celda sin poder acabar porque un bicho no consiga salir de detrás de una piedra.",
+    "pr": 758,
+    "issue": 753
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Ficha de celda: cuántos entran se dice una sola vez",
     "texto": "En la ficha de una celda, cuando eliges quién entra, ya no se repite el número de autómatas: se ve en los contadores y el botón dice solo «Conquistar».",
     "pr": 750,
