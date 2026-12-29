@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Los gigantes llevan barra de vida",
+    "texto": "Los gigantes llevan barra de vida: cada golpe se nota, y el Cañonazo mucho más.",
+    "pr": 708,
+    "issue": 702
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La muralla: el Cañonazo llega más lejos",
     "texto": "El Cañonazo del Trípode llega mucho más lejos, y al apuntar en la muralla un aro te enseña hasta dónde.",
     "pr": 707,
