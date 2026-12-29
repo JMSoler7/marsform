@@ -2,7 +2,7 @@ import { useState } from 'react'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
-import AutomatonArt from './AutomatonArt'
+import Automata from './Automata'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
@@ -17,7 +17,6 @@ import {
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
-import { chassisCount } from '../game/chasis'
 import { producerOf } from '../game/catalogue'
 import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
@@ -417,8 +416,9 @@ function BuildingPanel({
             <p className="note">
               <strong>Celda verde.</strong>{' '}
               {parcel.produce_algo
-                ? `Produce un ${bonus.toLocaleString('es-ES', { style: 'percent' })} más; la tabla `
-                  + 'no lo cuenta.'
+                ? `Produce un ${bonus.toLocaleString('es-ES', { style: 'percent' })} más`
+                  // En el nivel máximo no hay tabla de la que avisar.
+                  + `${parcel.next_upgrade_cost ? '; la tabla no lo cuenta' : ''}.`
                 : 'Este edificio no gana nada con ella.'}
             </p>
           )}
@@ -437,6 +437,7 @@ function BuildingPanel({
         level={parcel.level}
         wallet={balances}
         isPost={isPost}
+        soldier={soldier}
         resource={parcel.resource}
         // La cochera: sus niveles se leen en lo que da la mejora que lleva puesta.
         efectos={parcel.blueprint === 'cochera'
@@ -618,17 +619,6 @@ function upgradeShortfall(now, then, headroom) {
     const amount = Math.ceil(Math.round(Math.min(extra, -after) * 10) / 10)
     return amount > 0 ? [{ key, amount }] : []
   })
-}
-
-/** «+N» y la máquina: cuántos autómatas más. */
-function Automata({ count, level, role }) {
-  const label = `+${count} ${chassisCount(role, count)}`
-  return (
-    <span className="automata-gain" role="img" aria-label={label} title={label}>
-      +{count}
-      <AutomatonArt size={28} level={level} role={role} />
-    </span>
-  )
 }
 
 /**

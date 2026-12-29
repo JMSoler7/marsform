@@ -1,23 +1,18 @@
 import { useState } from 'react'
+import Automata from './Automata'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
+import { slotsAt } from '../game/ladder'
 import { formatAmount, missingText, perHour, resourceMeta } from '../game/resources'
 
 /**
- * **Los niveles del edificio**: qué cuesta cada uno y qué da a cambio, todos.
+ * **Los niveles del edificio** que tocan decidir: el de ahora y los tres siguientes, con lo que
+ * cuesta cada uno y qué da a cambio (decisión #717). Cerca del máximo salen los que queden.
  *
  * Plegada tras una fila, «Niveles» («Series» en un taller): el precio del siguiente ya está en el
- * botón de subir, y la tabla entera es para quien la pide (diseño §17).
- *
- * > «Cuando selecciono un edificio (que se muestra la vista parcela y para subir de nivel y eso),
- * > quiero que abajo se pinte una tabla con nivel, coste y producción.»
- *
- * Tres columnas y nada más, que son las tres de la pregunta. El panel de encima ya contesta «¿me
- * conviene el siguiente?» —cada cifra de ahora con la del nivel+1 atenuada al lado— y eso es una
- * decisión de un paso. Esto contesta la otra, la que no se podía ni plantear: **¿hasta dónde subo
- * este edificio?** Para eso hay que ver el precio del nivel 8 desde el nivel 3, porque la curva del
- * coste crece más deprisa que la de la producción y el punto donde deja de valer la pena está
- * escrito en la tabla mucho antes de llegar a él.
+ * botón de subir, y la tabla es para quien la pide (diseño §17). Contesta al paso que viene sin
+ * scroll: cuánto cuestan los próximos niveles y, en un taller, cuál trae otro autómata («+1» con su
+ * dibujo), que es por lo que ese nivel cuesta bastante más.
  *
  * ### De dónde salen las cifras
  *
@@ -30,12 +25,9 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  * Llegan por su propia puerta (`views.list_ladders`) y no con el catálogo de construir, porque el
  * catálogo **esconde los talleres**: no se compran, se encuentran. Y son los que llegan al nivel 20.
  *
- * ### Las tres marcas
+ * ### Las dos marcas
  *
- * * **Los niveles pagados van atenuados.** Son historia: ocupan sitio porque la forma de la curva
- *   solo se ve completa, pero no compiten con lo que queda por decidir.
- * * **El nivel de ahora lleva su marca.** Es el único punto fijo de la tabla; sin él, veinte filas
- *   de números no dicen dónde estás.
+ * * **El nivel de ahora lleva su marca.** Es la primera fila y dice dónde estás.
  * * **El siguiente lleva su precio en color**, y en ámbar si no te llega. Es la fila que el botón de
  *   subir cobra, así que es la única de la tabla que es un botón disfrazado de fila... y no lo es:
  *   no se pulsa. El botón está aparte, con su glifo, porque una tabla donde una fila hace algo y las
@@ -44,18 +36,23 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  * En un taller, en vez del caudal van **la vida y el daño del autómata** en la muralla: lo que
  * compra el nivel de un taller es la máquina que vive dentro. Las manda `blueprint_levels`.
  *
- * No se dibuja para los edificios de un solo nivel —casi todos los de apoyo—: una tabla de una fila
- * con el precio que ya pagaste no es una tabla, es ruido con líneas.
+ * No se dibuja con una sola fila —los edificios de un solo nivel, casi todos los de apoyo, y
+ * cualquiera en su nivel máximo—: una tabla de una fila con el precio que ya pagaste no es una
+ * tabla, es ruido con líneas.
  *
  * Y en **la cochera**, que es el único de apoyo con escalera, la tercera columna es **lo que da su
  * mejora** a cada nivel (`efectos`): no produce ningún caudal.
  */
+/** Cuántos niveles se enseñan por delante del de ahora. */
+const AHEAD = 3
+
 export default function LevelTable({
-  rows, level, wallet, isPost, resource, efectos = null,
+  rows, level, wallet, isPost, soldier = null, resource, efectos = null,
 }) {
   // Se pliega sola al abrir otra ficha: `BuildingPanel` lleva la celda de `key`.
   const [open, setOpen] = useState(false)
-  if (!rows || rows.length <= 1) return null
+  const near = (rows ?? []).filter((row) => row.level >= level && row.level <= level + AHEAD)
+  if (near.length <= 1) return null
 
   const meta = isPost ? null : resourceMeta(resource)
   const money = resourceMeta('money')
@@ -94,17 +91,21 @@ export default function LevelTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {near.map((row) => {
               const cost = Number(row.cost?.money ?? 0)
               const next = row.level === level + 1
               const now = row.level === level
               const short = next && lacks('money', cost)
               const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
+              // Las máquinas que suma este nivel. El 1 no suma: es con lo que se empieza.
+              const chassis = soldier?.type?.ladder
+              const slots = isPost && row.level > 1
+                ? slotsAt(chassis, row.level) - slotsAt(chassis, row.level - 1)
+                : 0
               return (
                 <tr
                   key={row.level}
                   className={[
-                    row.level <= level ? 'is-done' : '',
                     now ? 'is-now' : '',
                     next ? 'is-next' : '',
                   ].filter(Boolean).join(' ')}
@@ -112,6 +113,9 @@ export default function LevelTable({
                   <td className="ladder-lvl">
                     {row.level}
                     {now && <span className="ladder-mark">ahora</span>}
+                    {slots > 0 && (
+                      <Automata count={slots} level={row.level} role={soldier.role} size={20} />
+                    )}
                   </td>
                   <td
                     className={`ladder-cost${short ? ' is-short' : ''}`}

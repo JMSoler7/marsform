@@ -2634,8 +2634,8 @@ button.alarm:hover { filter: brightness(1.2); }
   border-left: 2px solid transparent;
 }
 
-/* Los niveles pagados: historia. Se leen, no compiten. */
-.ladder tr.is-done td { color: var(--paper-faint); opacity: 0.72; }
+/* El «+1» de la fila que da otro autómata, al lado del número. */
+.ladder .automata-gain { margin-left: 6px; vertical-align: middle; }
 
 .ladder tr.is-now td { color: var(--paper); }
 .ladder tr.is-now td.ladder-lvl {
