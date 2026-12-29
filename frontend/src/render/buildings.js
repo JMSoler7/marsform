@@ -313,9 +313,8 @@ function banco(ctx, cx, base, u, g) {
  * personas y ninguna sale del muro. Ahora es un **taller**: pórtico, banco de trabajo, cables al
  * suelo y el chasis aparcado dentro. Ver `docs/automatas.md`.
  *
- * La máquina es la misma que se dibuja en el tablero de asedio, con la misma función: si el
- * autómata del mapa y el del combate no se reconocieran como el mismo, el taller dejaría de leer
- * como su casa. Y el nivel del taller **es** la serie que fabrica, así que subirlo se ve en la
+ * La máquina es la misma de la batalla: si el autómata del mapa y el del combate no se
+ * reconocieran como el mismo, el taller dejaría de leer como su casa. Y el nivel del taller **es** la serie que fabrica, así que subirlo se ve en la
  * propia máquina.
  */
 function workshop(ctx, cx, base, u, g, level, role) {
@@ -398,17 +397,13 @@ function workshop(ctx, cx, base, u, g, level, role) {
 
   // ── la máquina, delante y grande ──
   //
-  // Se dibuja con la misma función que el tablero de asedio, en su propio sistema de celdas: se
-  // le pasa una celda virtual centrada en el taller. Duplicar aquí la geometría de seis chasis
-  // sería garantizar que el del mapa y el del combate acaben pareciendo dos máquinas distintas.
-  //
-  // Y con **el nivel del taller**, porque el nivel del taller es la serie que fabrica: subir el
-  // edificio se ve en las marcas troqueladas del chasis y no solo en los galones del suelo.
+  // Es la imagen sacada del 3D de la batalla (`automata.js`), sobre una casilla virtual centrada
+  // en el taller. Y con **el nivel del taller**, que se nota en lo que la máquina lleva encima.
   const cell = w * 2.4
   ctx.save()
   ctx.translate(cx - cell * 0.5, base - cell * 0.78 + 3 * u)
   // El centro de la casilla, que es lo que `drawAutomaton` espera ahora: recibe un punto.
-  drawAutomaton(ctx, 0.5, 0.5, cell, { role, level, facing: 1, dug: false })
+  drawAutomaton(ctx, 0.5, 0.5, cell, { role, level })
   ctx.restore()
 }
 

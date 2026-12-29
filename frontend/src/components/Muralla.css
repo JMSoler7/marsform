@@ -240,18 +240,22 @@
   align-items: center;
   gap: 10px;
 }
+.muralla-icono-automata { flex: none; position: relative; width: 42px; height: 42px; }
+/* El número, en la esquina de la chapa. */
 .muralla-tarjetas i {
-  flex: none;
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 17px;
+  height: 17px;
   font-family: var(--cifras);
   font-style: normal;
-  font-size: 22px;
+  font-size: 15px;
   color: #1c1410;
 }
-.muralla-tarjetas .down i { filter: saturate(0.4) brightness(0.92); }
+.muralla-tarjetas .down .muralla-icono-automata { filter: saturate(0.4) brightness(0.75); }
 .muralla-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 /* La habilidad: en ámbar si está lista; si no, se va llenando y dice lo que falta. */
 .muralla-estado {
@@ -285,7 +289,7 @@
    largo y «Espacio». */
 @container (min-width: 200px) and (max-width: 229px) {
   .muralla-tarjeta { gap: 7px; padding: 0 5px; }
-  .muralla-tarjetas i { width: 28px; height: 28px; font-size: 20px; }
+  .muralla-icono-automata, .muralla-icono-automata canvas { width: 36px !important; height: 36px !important; }
   .muralla-estado { padding: 0 4px; font-size: 14px; }
   .muralla-estado kbd { font-size: 11px; }
 }
@@ -299,7 +303,10 @@
     gap: 2px;
     padding: 0 3px;
   }
-  .muralla-tarjetas i { align-self: flex-start; width: 17px; height: 17px; font-size: 15px; }
+  /* Sin sitio al lado: el número arriba a la izquierda y la chapa, pequeña, a la derecha. */
+  .muralla-icono-automata { width: auto; height: 19px; }
+  .muralla-icono-automata canvas { position: absolute; top: 0; right: 0; width: 19px !important; height: 19px !important; }
+  .muralla-tarjetas i { position: static; }
   .muralla-datos { flex: none; gap: 2px; }
   .muralla-estado {
     height: 29px;
@@ -311,7 +318,7 @@
     white-space: normal;
   }
   .muralla-estado.lista { position: static; }
-  .muralla-estado kbd { position: absolute; top: 2px; right: 3px; font-size: 12px; color: var(--visor-ambar); }
+  .muralla-estado kbd { position: absolute; top: 2px; right: 26px; font-size: 12px; color: var(--visor-ambar); }
   .muralla-vida { height: 5px; }
 }
 /* Recargando y sin sitio para el nombre, quedan los segundos. */

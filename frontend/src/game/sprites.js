@@ -8,6 +8,8 @@
  * the size and style the images should follow.
  */
 
+import { piezasListas } from '../render/piezas3d'
+
 const SOLAR = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <ellipse cx="32" cy="56" rx="17" ry="3.5" fill="#000" opacity=".3"/>
@@ -155,4 +157,4 @@ function load(name) {
  * Decode everything up front and resolve once it is all usable, so the map repaints
  * rather than showing a hole on the first frame.
  */
-export const spritesReady = Promise.all(Object.keys(SPRITES).map(load))
+export const spritesReady = Promise.all([...Object.keys(SPRITES).map(load), piezasListas])

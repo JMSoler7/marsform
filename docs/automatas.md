@@ -10,7 +10,7 @@
 > Complementa `docs/direccion-artistica.md` §6, que habla de la ficción del *suelo libre*; esto
 > habla de la ficción de la *colonia*.
 >
-> Dónde vive: `migrations/0017_automatas.py` (datos), `render/automata.js` (los seis chasis),
+> Dónde vive: `migrations/0017_automatas.py` (datos), `game/muralla/automatas.js` (los seis chasis; el mapa y los iconos usan su imagen, `render/piezas3d.js`),
 > `render/buildings.js:workshop` (el taller), `siege.py` (los tres roles nuevos) y
 > `tests.py:AutomataTests`.
 

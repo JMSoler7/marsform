@@ -34,7 +34,7 @@ import { drawYacimiento } from '../render/yacimiento'
 import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
-import { drawHalfWall, drawWallCell } from '../render/wall'
+import { drawHalfWall, drawWalls } from '../render/wall'
 import Glyph from './Glyph'
 
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
@@ -963,11 +963,11 @@ export default function MapCanvas({
     // Va después de todo el suelo y antes de los edificios: está *sobre* el borde entre dos
     // celdas, así que el suelo de la vecina pintado después le borraría la mitad.
     if (s.mine) {
-      s.mine.cells.forEach(({ x, y }) => {
-        if (x < startX - 1 || x > endX + 1 || y < startY - 1 || y > endY + 1) return
-        if (!s.isVisible(x, y)) return
-        drawWallCell(ctx, x, y, tile, s.mine.inside, P.mine, clock)
-      })
+      const walled = s.mine.cells.filter(({ x, y }) => x >= startX - 1 && x <= endX + 1
+        && y >= startY - 1 && y <= endY + 1 && s.isVisible(x, y))
+      const stopWall = span('muralla')
+      drawWalls(ctx, walled, tile, s.mine.inside)
+      stopWall()
     }
 
     // Los trepadores, encima del muro que están intentando pasar.

@@ -1,5 +1,5 @@
 /**
- * Los iconos de la app, pintados con el arte del juego (el Trípode de `render/automata.js`) sobre
+ * Los iconos de la app, pintados con el arte del juego (el Trípode, ver `horno.js`) sobre
  * Marte. Los PNG van versionados en `public/icons/`; solo hay que repetirlo si cambia el dibujo:
  *
  *   npm --prefix frontend run iconos
@@ -22,7 +22,7 @@ const ICONOS = [
 ]
 
 async function pintar({ lado, marca }) {
-  const { drawAutomaton } = await import('/src/render/automata.js')
+  const { retrato } = await import('/scripts/horno.js')
   const { P } = await import('/src/render/palette.js')
   const lienzo = document.createElement('canvas')
   lienzo.width = lienzo.height = lado
@@ -47,18 +47,26 @@ async function pintar({ lado, marca }) {
   disco(0.76, 0.6, 0.05, P.oxide)
   disco(0.3, 0.74, 0.04, P.oxide)
 
-  // `drawAutomaton` recibe casillas, y apoya los pies 0,28 casillas por debajo del punto.
-  const casilla = lado * 1.05
-  const [centro, pies] = [lado * 0.42, lado * 0.8]
-  drawAutomaton(ctx, centro / casilla, pies / casilla - 0.28, casilla, { dug: false })
+  // Se revela al doble de tamaño y se reduce, para que el contorno salga sin dientes.
+  const foto = retrato('raso', lado * 0.4)
+  const k = (lado * 0.8) / Math.max(foto.width, foto.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(foto, (lado - foto.width * k) / 2, (lado - foto.height * k) / 2, foto.width * k, foto.height * k)
   return lienzo.toDataURL('image/png').split(',')[1]
 }
 
-const servidor = await createServer({ root: RAIZ, logLevel: 'warn', server: { host: '127.0.0.1', port: 0 } })
+const servidor = await createServer({
+  root: RAIZ,
+  logLevel: 'warn',
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+  optimizeDeps: {
+    include: ['three', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/geometries/RoundedBoxGeometry.js'],
+  },
+})
 let navegador
 try {
   await servidor.listen()
-  navegador = await chromium.launch()
+  navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await navegador.newPage()
   // Una dirección del mismo origen que no arranca el juego: solo hace falta para importar.
   await page.goto(new URL('manifest.webmanifest', servidor.resolvedUrls.local[0]).href)
