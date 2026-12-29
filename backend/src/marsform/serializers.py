@@ -690,6 +690,13 @@ def serialize_player(player, parcels=None, soldiers=None):
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('pk', 'parcel__x', 'parcel__y')
         ],
+        # Y las incursiones, por lo mismo: `x` e `y` son las del nido.
+        'incursiones': [
+            {'incursion': pk, 'x': x, 'y': y}
+            for pk, x, y in player.incursiones.filter(
+                resultado='', zona__planeta__cuerpo=player.cuerpo_actual,
+            ).values_list('pk', 'zona__x', 'zona__y')
+        ],
         'niebla': serialize_fog(player),
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works, world=world,

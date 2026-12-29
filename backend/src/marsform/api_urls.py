@@ -18,6 +18,10 @@ urlpatterns = [
     # ── la conquista jugada ───────────────────────────────────────────────────
     path('conquista/empezar/', views.start_game, name='game-start'),
     path('conquista/terminar/', views.finish_game, name='game-finish'),
+    # ── las incursiones a los nidos de la niebla ──────────────────────────────
+    path('incursion/nidos/', views.list_nests, name='nests'),
+    path('incursion/empezar/', views.start_raid, name='raid-start'),
+    path('incursion/terminar/', views.finish_raid, name='raid-finish'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),

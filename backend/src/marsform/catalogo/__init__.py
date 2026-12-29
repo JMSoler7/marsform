@@ -192,6 +192,23 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     return datos
 
 
+def leer_incursion(ruta=DIRECTORIO / 'incursion.json'):
+    """Las cifras de las incursiones. Ver `motor.incursion`."""
+    datos = leer_json(ruta)
+    secciones = {'tuneles': {'base', 'cada_niveles', 'max'},
+                 'duracion': {'minima', 'maxima', 'margen'}}
+    if not isinstance(datos, dict) or set(datos) != set(secciones):
+        raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
+    for seccion, claves in secciones.items():
+        valores = datos[seccion]
+        if (not isinstance(valores, dict) or set(valores) != claves
+                or not all(type(valor) is int and valor > 0 for valor in valores.values())):
+            raise CatalogoError(
+                f'{ruta.name}: «{seccion}» lleva justo {", ".join(sorted(claves))}, enteros '
+                'mayores que 0')
+    return datos
+
+
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
     """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
 
@@ -226,3 +243,4 @@ def _guardar(filas, fila, fichero):
 # Al final, cuando ya está definido todo lo que usa: un fichero mal escrito no deja arrancar.
 HISTORIA = leer_historia()
 MURALLA = leer_muralla()
+INCURSION = leer_incursion()
