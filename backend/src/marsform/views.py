@@ -82,7 +82,7 @@ NOT_ADJACENT = (
 IN_FOG = 'Esa celda está en la niebla: gana terreno hasta llegar a ella.'
 GAME_HERE = 'Ya hay una partida abierta en esa celda'
 NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están jugando o averiados'
-BAD_SQUAD = 'Elige de 1 a {} autómatas libres'
+BAD_SQUAD = 'Elige de 1 a {maximo} autómatas libres'
 NO_GAME = 'Esa partida ya no está abierta'
 GAME_REFUSED = {
     muralla.ALTURAS: 'Faltan las alturas de los tramos, de 0 a 1',
@@ -1109,7 +1109,7 @@ def start_game(request):
         chassis = [soldier.soldier_type.key for soldier, _ in free]
         chosen = muralla.elegir(chassis, wanted, reglas=MURALLA)
         if chosen is None:
-            return Response({'error': BAD_SQUAD.format(MURALLA['escuadra'])}, status=400)
+            return Response({'error': BAD_SQUAD.format(maximo=MURALLA['escuadra'])}, status=400)
         crew = [free[i] for i in chosen]
         player.escuadra = muralla.recordar(chassis, chosen, reglas=MURALLA)
         player.save(update_fields=['escuadra'])
