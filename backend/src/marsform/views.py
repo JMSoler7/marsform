@@ -28,7 +28,7 @@ from .models import (
 from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_de_planeta, parte,
     planeta, poblacion, reservas, talleres, toma, terraformacion, zonas)
 from .serializers import (
-    blueprint_levels, cuadrilla_libre, serialize_blueprint, serialize_briefing,
+    blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint, serialize_briefing,
     serialize_game,
     serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
     serialize_story,
@@ -82,6 +82,7 @@ NOT_ADJACENT = (
 IN_FOG = 'Esa celda está en la niebla: gana terreno hasta llegar a ella.'
 GAME_HERE = 'Ya hay una partida abierta en esa celda'
 NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están jugando o averiados'
+BAD_SQUAD = 'Elige de 1 a {maximo} autómatas libres'
 NO_GAME = 'Esa partida ya no está abierta'
 GAME_REFUSED = {
     muralla.ALTURAS: 'Faltan las alturas de los tramos, de 0 a 1',
@@ -1027,7 +1028,8 @@ def get_briefing(request):
     if parcel.owner_id is not None:
         return Response({'error': ALREADY_TAKEN}, status=400)
 
-    return Response(serialize_briefing(parcel, player))
+    wanted = request.query_params.get('escuadra')
+    return Response(serialize_briefing(parcel, player, wanted.split(',') if wanted else None))
 
 
 @api_view(['POST'])
@@ -1075,8 +1077,10 @@ def _game_at(player, x, y):
 def start_game(request):
     """Empezar a jugar la conquista de una celda (`docs/diseno.md` §18).
 
-    Entran **todos los autómatas libres**, que quedan ocupados hasta que se termine. Devuelve la
-    semilla, la dificultad, las alturas de las que se parte y los autómatas.
+    Entran los de `escuadra` (una lista de chasis, uno por autómata, todos libres y como mucho los
+    de `muralla.json`), que quedan ocupados hasta que se termine; sin ella, la propuesta (ver
+    `motor.muralla.proponer`). Devuelve la semilla, la dificultad, las alturas de las que se parte y
+    los autómatas.
     """
     x, y, error = _target_coords(request)
     if error:
@@ -1095,9 +1099,20 @@ def start_game(request):
     if running is not None:
         return Response({'error': GAME_HERE, 'partida': running.pk}, status=400)
 
-    crew = cuadrilla_libre(soldiers)
-    if not crew:
+    free = cuadrilla_libre(soldiers)
+    if not free:
         return Response({'error': NO_FREE_AUTOMATA}, status=400)
+    wanted = request.data.get('escuadra')
+    if wanted is None:
+        crew = escuadra_propuesta(free, player)
+    else:
+        chassis = [soldier.soldier_type.key for soldier, _ in free]
+        chosen = muralla.elegir(chassis, wanted, reglas=MURALLA)
+        if chosen is None:
+            return Response({'error': BAD_SQUAD.format(maximo=MURALLA['escuadra'])}, status=400)
+        crew = [free[i] for i in chosen]
+        player.escuadra = muralla.recordar(chassis, chosen, reglas=MURALLA)
+        player.save(update_fields=['escuadra'])
 
     heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
     seed = player.map_seed
@@ -2051,6 +2066,7 @@ def reset_game(request):
     player.money = fields.get_field('money').default
     player.stipend = fields.get_field('stipend').default
     player.unlocked = []
+    player.escuadra = {}
     player.xp = 0
     player.colonos = 0
     player.gente_de_umbrales = {}

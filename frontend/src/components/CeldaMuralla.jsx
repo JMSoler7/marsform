@@ -3,8 +3,9 @@ import AutomatonArt from './AutomatonArt'
 import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
+import { chassisCount } from '../game/chasis'
 import { formatLeft } from '../game/clock'
-import { automatasLibres, primerRegreso } from '../game/muralla/libres'
+import { automatasLibres, libresPorChasis, primerRegreso } from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
 import { bichos } from '../game/dificultad'
@@ -14,7 +15,7 @@ import { useIntro } from '../hooks/useIntro'
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con qué hay
  * dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
-export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer }) {
+export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer, onSquad }) {
   const entrar = useRef(null)
   useIntro(entrar)
   const partida = briefing?.partida
@@ -30,6 +31,13 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   const sinLibres = libres === 0 && !abiertas
   const averiados = (player?.soldiers ?? []).reduce(
     (total, one) => total + Number(one.averiados ?? 0), 0)
+  // Quién entra, y cuántos como mucho: lo dice el servidor. Solo se enseña si hay algo que elegir.
+  const elegidos = briefing.escuadra?.chasis ?? []
+  const tope = briefing.escuadra?.max ?? 0
+  const clases = libresPorChasis(player)
+  const seElige = !fuera && !sinLibres && !abiertas && elegidos.length > 0
+    && (clases.length > 1 || libres > tope || elegidos.length < Math.min(tope, libres))
+  const entran = elegidos.length || libres
   const levantado = muroLevantado(parcel)
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   // Todos averiados: el botón enseña solo el icono y el tiempo.
@@ -37,12 +45,12 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   if (sinLibres) {
     boton = 'Sin autómatas libres'
   } else if (!abiertas && levantado === 0) {
-    boton += ` · ${libres}`
+    boton += ` · ${entran}`
   }
   const conCuantos = !sinLibres && !abiertas && levantado === 0
   let etiqueta
   if (reparando) etiqueta = `Averiados · ${formatLeft(regreso)}`
-  else if (conCuantos) etiqueta = `Conquistar · ${libres} ${libres === 1 ? 'autómata' : 'autómatas'}`
+  else if (conCuantos) etiqueta = `Conquistar · ${entran} ${entran === 1 ? 'autómata' : 'autómatas'}`
   else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
@@ -85,6 +93,11 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           </span>
         )}
       </div>
+      {seElige && (
+        <Escuadra
+          clases={clases} elegidos={elegidos} tope={tope} disabled={busy} onChange={onSquad}
+        />
+      )}
       {!fuera && (
         <button
           ref={entrar}
@@ -111,6 +124,46 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           {averiados} {averiados === 1 ? 'averiado' : 'averiados'} · {formatLeft(regreso)}
         </p>
       )}
+    </div>
+  )
+}
+
+/** Cuántos de cada chasis entran, entre los libres. */
+function Escuadra({ clases, elegidos, tope, disabled, onChange }) {
+  const lleno = elegidos.length >= tope
+  return (
+    <div className="escuadra" role="group" aria-label={`Escuadra: ${elegidos.length} de ${tope}`}>
+      {clases.map(({ chasis, role, level, libres }) => {
+        const van = elegidos.filter((one) => one === chasis).length
+        const nombre = chassisCount(role, 1)
+        const sinEl = [...elegidos]
+        sinEl.splice(sinEl.lastIndexOf(chasis), 1)
+        return (
+          <div key={chasis} className={`escuadra-uno${van > 0 ? ' va' : ''}`} data-chasis={chasis}>
+            <span role="img" aria-label={nombre} title={nombre}>
+              <AutomatonArt size={32} level={level} chasis={chasis} />
+            </span>
+            <span className="escuadra-cuantos">
+              <button
+                type="button" aria-label={`${nombre}: uno menos`}
+                disabled={disabled || van === 0 || elegidos.length === 1}
+                onClick={() => onChange(sinEl)}
+              >
+                −
+              </button>
+              <output aria-label={`${nombre}: ${van} de ${libres}`}>{van}</output>
+              <button
+                type="button" aria-label={`${nombre}: uno más`}
+                disabled={disabled || lleno || van >= libres}
+                onClick={() => onChange([...elegidos, chasis])}
+              >
+                +
+              </button>
+            </span>
+          </div>
+        )
+      })}
+      <span className="escuadra-total" aria-hidden="true">{elegidos.length}/{tope}</span>
     </div>
   )
 }

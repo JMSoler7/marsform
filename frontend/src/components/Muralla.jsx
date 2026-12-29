@@ -93,7 +93,9 @@ export default function Muralla({
         document.fonts.load("80px 'Share Tech Mono'").catch(() => {}),
       ])
       for (const vieja of player.conquistas ?? []) await cierraVieja(vieja)
-      const res = await api.post('/marsform/conquista/empezar/', { x: celda.x, y: celda.y })
+      const res = await api.post('/marsform/conquista/empezar/', {
+        x: celda.x, y: celda.y, escuadra: celda.escuadra,
+      })
       onPlayer(res.data.player)
       setPartida({
         id: res.data.partida,
@@ -665,7 +667,7 @@ export function Averias({ caidos, vuelven }) {
 
 /**
  * La tarjeta de un autómata en la barra: su icono con el número sobre su color, la habilidad (lista, recargando,
- * averiado o parado) y la vida. El nombre va en el `title` y en la etiqueta accesible.
+ * averiado o parado) y la vida. Sin sitio para el nombre, queda en el `title` y en la etiqueta.
  */
 function Tarjeta({ b, n, elegida, onPointerDown }) {
   const caido = b.down || b.parado
@@ -689,6 +691,7 @@ function Tarjeta({ b, n, elegida, onPointerDown }) {
           <i style={{ background: COLORES[b.chasis] }}>{n}</i>
         </span>
         <span className="muralla-datos">
+          <span className="muralla-nombre">{b.nombre}</span>
           <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
             {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
             <b>{estado}</b>

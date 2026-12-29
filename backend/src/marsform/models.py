@@ -147,6 +147,8 @@ class Player(models.Model):
     # El interruptor de «Pruebas»: cómo se despeja. Ver `motor.niebla`.
     con_incursiones = models.BooleanField(
         default=True, help_text='Si la niebla se despeja con incursiones')
+    # La última escuadra elegida para la muralla. Ver `motor.muralla.recordar`.
+    escuadra = models.JSONField(default=dict, blank=True)
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
         default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')

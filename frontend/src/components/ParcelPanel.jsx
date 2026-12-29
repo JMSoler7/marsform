@@ -32,7 +32,7 @@ export default function ParcelPanel({
   onUpgrade, onShowBuildings, onCancel, onRush,
   colony,
   // Entrar a jugar la conquista de la celda (`Muralla`).
-  onConquer,
+  onConquer, onSquad,
   onAttach, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
@@ -78,6 +78,7 @@ export default function ParcelPanel({
           <CeldaMuralla
             briefing={briefing} parcel={parcel} player={player} busy={busy}
             onConquer={() => onConquer(selected)}
+            onSquad={(chasis) => onSquad?.(selected, chasis)}
           />
         )}
       </>

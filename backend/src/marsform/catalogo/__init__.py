@@ -158,9 +158,11 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     datos = leer_json(ruta)
     secciones = {
         'alturas_iniciales', 'dificultad', 'duracion', 'averia', 'por_nivel',
-        'recarga_minima', 'brigada', 'automatas', 'tirador'}
+        'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
+    if type(datos['escuadra']) is not int or datos['escuadra'] < 1:
+        raise CatalogoError(f'{ruta.name}: «escuadra» es cuántos autómatas entran, desde 1')
     alturas = datos['alturas_iniciales']
     if not alturas or not all(0 <= altura < 1 for altura in alturas):
         raise CatalogoError(f'{ruta.name}: «alturas_iniciales» van de 0 a menos de 1')

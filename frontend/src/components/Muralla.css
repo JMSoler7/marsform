@@ -284,7 +284,15 @@
   color: #1c1410;
 }
 .muralla-tarjetas .down .muralla-icono-automata { filter: saturate(0.4) brightness(0.75); }
-.muralla-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.muralla-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.muralla-nombre {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* La habilidad: en ámbar si está lista; si no, se va llenando y dice lo que falta. */
 .muralla-estado {
   position: relative;
@@ -313,8 +321,8 @@
 .muralla-vida { display: block; height: 7px; background: #000; overflow: hidden; }
 .muralla-vida s { display: block; height: 100%; background: var(--visor-vida); }
 .muralla-vida s.poca { background: var(--visor-alerta); }
-/* Justo de ancho (cuatro autómatas a 1280): todo un poco más prieto, para que quepan el nombre más
-   largo y «Espacio». */
+/* Justo de ancho (cuatro autómatas a 1280): todo un poco más prieto, para que quepan la habilidad
+   más larga y «Espacio». */
 @container (min-width: 200px) and (max-width: 229px) {
   .muralla-tarjeta { gap: 7px; padding: 0 5px; }
   .muralla-icono-automata, .muralla-icono-automata canvas { width: 36px !important; height: 36px !important; }
@@ -336,6 +344,7 @@
   .muralla-icono-automata canvas { position: absolute; top: 0; right: 0; width: 19px !important; height: 19px !important; }
   .muralla-tarjetas i { position: static; }
   .muralla-datos { flex: none; gap: 2px; }
+  .muralla-nombre { display: none; }
   .muralla-estado {
     height: 29px;
     padding: 0 2px;

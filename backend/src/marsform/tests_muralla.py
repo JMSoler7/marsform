@@ -5,7 +5,7 @@ import subprocess
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
-from unittest import skipUnless
+from unittest import mock, skipUnless
 
 from django.contrib.auth.models import User
 from django.db import connection
@@ -87,6 +87,34 @@ class MotorTests(SimpleTestCase):
     def test_con_menos_muro_por_hacer_se_puede_ganar_antes(self):
         casi = self.dificultad(1, alturas=[1, 1, 1, 1, 1, 1, 0.5])
         self.assertLess(casi['duracion_minima'], self.dificultad(1)['duracion_minima'])
+
+    def test_la_escuadra_propuesta_no_pasa_del_tope(self):
+        libres = ['raso'] * 5 + ['cryo']
+        self.assertEqual(muralla.proponer(libres, {}, reglas=MURALLA), [0, 1, 2, 3])
+        self.assertEqual(muralla.proponer(libres, {}, reglas={'escuadra': 8}), [0, 1, 2, 3, 4, 5])
+
+    def test_sale_la_ultima_escuadra_y_entra_otro_por_el_que_falta(self):
+        recordada = {'chasis': ['raso', 'cryo', 'cryo', 'rodillo'], 'corta': False}
+        libres = ['raso', 'raso', 'cryo', 'rodillo', 'mortero']
+        # Falta una Nevera: entra el primero de los que quedan.
+        self.assertEqual(muralla.proponer(libres, recordada, reglas=MURALLA), [0, 1, 2, 3])
+
+    def test_una_escuadra_corta_sigue_corta_y_una_llena_se_completa(self):
+        libres = ['raso', 'raso', 'cryo', 'rodillo']
+        corta = muralla.recordar(libres, [2, 3], reglas=MURALLA)
+        self.assertEqual(corta, {'chasis': ['cryo', 'rodillo'], 'corta': True})
+        self.assertEqual(muralla.proponer(libres, corta, reglas=MURALLA), [2, 3])
+        # Con solo dos libres, llevar los dos no es elegir menos: luego entran hasta cuatro.
+        llena = muralla.recordar(['raso', 'raso'], [0, 1], reglas=MURALLA)
+        self.assertFalse(llena['corta'])
+        self.assertEqual(muralla.proponer(libres, llena, reglas=MURALLA), [0, 1, 2, 3])
+
+    def test_que_escuadra_se_puede_pedir(self):
+        libres = ['raso'] * 5 + ['cryo']
+        self.assertEqual(muralla.elegir(libres, ['cryo', 'raso'], reglas=MURALLA), [0, 5])
+        for pedida in ([], ['raso'] * 5, ['cryo', 'cryo'], ['rodillo'], 'raso', [1], None):
+            with self.subTest(pedida=pedida):
+                self.assertIsNone(muralla.elegir(libres, pedida, reglas=MURALLA))
 
     def test_el_nivel_sube_las_estadisticas(self):
         uno = muralla.estadisticas('raso', 1, Decimal('1.2'), reglas=MURALLA)
@@ -262,6 +290,100 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('niebla', response.json()['error'])
         self.assertFalse(ConquistaJugada.objects.exists())
+
+    def taller(self, chasis, x, y=4):
+        parcel = Parcel.objects.create(
+            planeta=Planeta.de(self.player), owner=self.player, x=x, y=y,
+            blueprint=BuildingBlueprint.objects.get(key=chasis), level=1)
+        Soldier.objects.get_or_create(parcel=parcel)
+
+    def con_cinco_libres(self):
+        """Los Trípodes del aterrizaje, una Nevera, una Oruga y un Rodillo."""
+        for x, chasis in enumerate(('cryo', 'mortero', 'rodillo'), 3):
+            self.taller(chasis, x)
+
+    def empezar_con(self, escuadra, x=1, y=1):
+        return self.client.post(
+            API + 'conquista/empezar/', {'x': x, 'y': y, 'escuadra': escuadra},
+            content_type='application/json')
+
+    def informe(self, escuadra=None):
+        params = {'x': 1, 'y': 1, **({'escuadra': ','.join(escuadra)} if escuadra else {})}
+        return self.client.get(API + 'parcels/briefing/', params).json()
+
+    def libres(self):
+        return sum(one['slots'] - one['out'] for one in self.jugador()['soldiers'])
+
+    def chasis_de(self, partida):
+        return sorted(one['chasis'] for one in partida['automatas'])
+
+    def test_entran_cuatro_como_mucho_y_los_demas_siguen_libres(self):
+        self.con_cinco_libres()
+        antes = self.libres()
+        self.assertGreater(antes, 4)
+        self.assertEqual(self.informe()['escuadra']['max'], 4)
+        self.assertEqual(len(self.informe()['escuadra']['chasis']), 4)
+
+        partida = self.empezada()
+
+        self.assertEqual(len(partida['automatas']), 4)
+        self.assertEqual(self.libres(), antes - 4)
+        # Los que no entraron sirven para otra celda.
+        self.assertEqual(len(self.empezada(-1, 1)['automatas']), antes - 4)
+
+    def test_se_elige_quien_entra_y_la_horda_es_la_suya(self):
+        self.con_cinco_libres()
+        elegida = ['cryo', 'mortero']
+        informe = self.informe(elegida)
+        self.assertEqual(sorted(informe['escuadra']['chasis']), elegida)
+        self.assertLess(informe['partida']['horda'], self.informe()['partida']['horda'])
+
+        response = self.empezar_con(elegida)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(self.chasis_de(response.json()), elegida)
+        self.assertEqual(response.json()['dificultad']['horda'], informe['partida']['horda'])
+
+    def test_ni_mas_de_cuatro_ni_ninguno_que_no_este_libre(self):
+        self.con_cinco_libres()
+        for pedida in (['raso', 'raso', 'cryo', 'mortero', 'rodillo'], ['cryo', 'cryo'],
+                       ['zumbador'], [], 'raso'):
+            with self.subTest(pedida=pedida):
+                self.assertEqual(self.empezar_con(pedida).status_code, 400)
+        self.assertFalse(ConquistaJugada.objects.exists())
+        # Tampoco uno que está jugando en otra celda.
+        self.assertEqual(self.empezar_con(['cryo']).status_code, 201)
+        self.assertEqual(self.empezar_con(['cryo'], -1, 1).status_code, 400)
+
+    def test_la_escuadra_se_recuerda_y_un_averiado_no_la_cambia(self):
+        self.con_cinco_libres()
+        elegida = ['cryo', 'raso', 'rodillo']
+        partida = self.empezar_con(elegida).json()
+        nevera = next(one['id'] for one in partida['automatas'] if one['chasis'] == 'cryo')
+        response = self.terminar(partida, False, duracion=0, caidos=[nevera])
+        self.assertEqual(response.status_code, 200, response.content)
+
+        # Con la Nevera averiada entra otro en su sitio.
+        segunda = self.empezada()
+        self.assertEqual(len(segunda['automatas']), 3)
+        self.assertNotIn('cryo', self.chasis_de(segunda))
+        self.terminar(segunda, False, duracion=0)
+
+        # Arreglada, vuelve a salir puesta.
+        self.adelantar(200)
+        self.assertEqual(sorted(self.informe()['escuadra']['chasis']), elegida)
+
+    def test_una_partida_abierta_con_mas_de_cuatro_termina_con_los_suyos(self):
+        self.con_cinco_libres()
+        with mock.patch.dict(MURALLA, escuadra=8):
+            partida = self.empezada()
+        self.assertGreater(len(partida['automatas']), 4)
+
+        caidos = [one['id'] for one in partida['automatas']]
+        response = self.terminar(partida, False, duracion=0, caidos=caidos)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Averia.objects.count(), len(caidos))
 
     def test_una_partida_por_celda_y_los_automatas_no_se_repiten(self):
         partida = self.empezada()

@@ -656,7 +656,7 @@ unos 93 s de juego).
   los que caen. Combos al llevarse varios.
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
-  se fija al empezar y crece con el anillo y con la brigada que entra. Son muchos y débiles de uno
+  se fija al empezar y crece con el anillo y con la brigada que entra (hasta la de referencia). Son muchos y débiles de uno
   en uno, y el Trípode dispara en ráfaga. Vienen en oleadas muy seguidas (cada 2 segundos, más o
   menos), aunque no se cierre ningún tramo.
 - **La horda que espera es una masa que rodea la celda** (el dueño, 28/12/2026, #607), por los tres
@@ -700,9 +700,14 @@ La mira es el cursor, y su aro enseña el calor del arma.
 ### Las reglas en la partida grande
 
 - **Siempre jugando.** No hay conquista por espera. Cada celda, una partida.
-- **Juegas con los autómatas que tienes** libres en la colonia, a su nivel: subir talleres y
-  poner cocheras se nota dentro de la partida (más máquinas, más vida, más daño, recargas más
-  cortas). Un chasis nuevo es una habilidad nueva en la partida.
+- **Juegas con los autómatas que tienes** libres en la colonia, a su nivel: subir talleres se
+  nota dentro de la partida (más vida, más daño, recargas más cortas). Un chasis nuevo es una
+  habilidad nueva en la partida.
+- **Entran cuatro como mucho, y los eliges tú** (el dueño, 29/12/2026, #703: con muchos, «el asedio
+  se convierte en un paseo e ingobernable»). En la ficha de la celda, de qué chasis y cuántos, entre
+  los libres. Sale puesta la última escuadra elegida; por cada uno averiado entra otro, y al
+  repararse vuelve. Conquistar sigue siendo un clic. Los que no entran siguen libres, de recambio:
+  las cocheras sirven para eso. El tope es `escuadra`, en `catalogo/muralla.json`.
 - **Dificultad a la vista antes de entrar**: la celda dice qué hay (cuántos bichos, de qué tipo,
   si hay gigante) y qué da. Crece con el anillo y con lo que tenga la celda (nidos, gigantes,
   terreno), y algunas celdas son un reto de verdad. El jugador decide si se atreve.

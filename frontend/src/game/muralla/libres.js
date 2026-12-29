@@ -6,6 +6,19 @@ export function automatasLibres(player) {
     (total, one) => total + Math.max(0, Number(one.slots ?? 0) - Number(one.out ?? 0)), 0)
 }
 
+/** Los libres de cada chasis: `{ chasis, role, level, libres }`, sin los que no tienen ninguno. */
+export function libresPorChasis(player) {
+  const clases = new Map()
+  for (const one of player?.soldiers ?? []) {
+    const libres = Math.max(0, Number(one.slots ?? 0) - Number(one.out ?? 0))
+    if (libres === 0 || !one.type) continue
+    const { key, role } = one.type
+    const clase = clases.get(key) ?? { chasis: key, role, level: one.level, libres: 0 }
+    clases.set(key, { ...clase, libres: clase.libres + libres })
+  }
+  return [...clases.values()]
+}
+
 /** Segundos hasta que vuelve el primer autómata averiado, o `null` si no hay ninguno. */
 export function primerRegreso(player) {
   const esperas = (player?.soldiers ?? [])
