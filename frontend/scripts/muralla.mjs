@@ -324,6 +324,8 @@ async function juega(base, tamano) {
       // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
       await page.keyboard.press('p')
       await page.locator('.muralla-pausa').waitFor()
+      // Con `falla` ya se ha ganado una: la pausa los sigue enseñando.
+      await compruebaMandos(page)
       const parada = await page.evaluate(() => window.__muralla.J.S.t)
       await pide('player/skip-clock/', { seconds: 90 })
       await page.waitForTimeout(500)
@@ -523,6 +525,15 @@ async function otraVez(page, pide, foto, jugada, vieja) {
   await boton.waitFor()
 }
 
+/** La pausa enseña los seis mandos, cada uno con su tecla. */
+async function compruebaMandos(page) {
+  const filas = await page.locator('.muralla-pausa li').allTextContents()
+  assert.deepEqual(filas, [
+    'Disparar Clic izquierdo', 'Mover Clic derecho', 'Habilidad Espacio, Q',
+    'Cambiar 1–9, clic derecho', 'Pausa P, Esc', 'Silencio M',
+  ], 'los mandos en la pausa')
+}
+
 /**
  * En pausa no corre el tiempo ni entran órdenes; se entra con `P` o `Esc`, al perder el foco o al
  * ocultar la pestaña, y el clic con el que se sigue no manda nada.
@@ -551,7 +562,7 @@ async function compruebaPausa(page, tamano, foto) {
 
   await page.keyboard.press('p')
   await velo.waitFor()
-  assert.equal(await velo.textContent(), 'Pausa')
+  await compruebaMandos(page)
   const antes = await estado()
   await page.keyboard.press('2')
   await page.keyboard.press('Space')
@@ -559,11 +570,20 @@ async function compruebaPausa(page, tamano, foto) {
   assert.deepEqual(await estado(), antes, 'en pausa avanza la partida o entra una orden')
   await foto('2-pausa')
   await sigue()
+  assert.equal(await page.locator('.muralla-pausa li').count(), 0, 'los mandos siguen al reanudar')
+
+  // Con el botón de la barra, lo mismo; y un clic sobre la propia lista también reanuda.
+  await page.locator('.muralla-botones').getByRole('button', { name: 'Pausa' }).click()
+  await velo.waitFor()
+  await compruebaMandos(page)
+  await velo.locator('ul').click()
+  await velo.waitFor({ state: 'detached' })
 
   // Esc pausa y reanuda; repetido, no se rinde ni pide confirmarlo.
   for (let i = 0; i < 2; i++) {
     await page.keyboard.press('Escape')
     await velo.waitFor()
+    await compruebaMandos(page)
     await page.keyboard.press('Escape')
     await velo.waitFor({ state: 'detached' })
   }

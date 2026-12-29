@@ -339,27 +339,53 @@
   box-sizing: content-box;
   border: 2px solid var(--visor-borde);
 }
-/* El velo tapa el juego y las tarjetas; la palabra va en su placa. */
+/* El velo tapa el juego y las tarjetas; la palabra y los mandos van en sus placas. */
 .muralla-pausa {
   position: absolute;
   z-index: 1;
   inset: 0;
-  width: 100%;
-  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   background: rgba(7, 16, 26, 0.55);
-  font: inherit;
   cursor: pointer;
 }
-.muralla-pausa span {
-  display: inline-block;
-  padding: 16px 56px;
+.muralla-pausa button,
+.muralla-pausa ul {
   clip-path: var(--visor-corte);
   background: var(--visor-velo);
+}
+.muralla-pausa button {
+  padding: 16px 56px;
+  border: 0;
   color: var(--visor-ambar);
+  font: inherit;
   font-weight: 700;
   font-size: 42px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+}
+/* La esquina cortada se come el contorno de fuera: el foco va por dentro. */
+.muralla-pausa button:focus-visible { outline: 2px solid var(--visor-cian); outline-offset: -5px; }
+.muralla-pausa ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 320px;
+  margin: 0;
+  padding: 16px 24px;
+  list-style: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+.muralla-pausa li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
 /* El combo y la ayuda, abajo a la izquierda, sobre la colonia y por debajo del tirador: ni tapan
    la barra ni a los que llegan. */
@@ -406,8 +432,9 @@
   padding: 0;
   list-style: none;
 }
+.muralla-ayuda kbd { margin-left: 4px; }
+.muralla-pausa kbd,
 .muralla-ayuda kbd {
-  margin-left: 4px;
   padding: 1px 6px;
   border: 1px solid var(--visor-filo);
   background: var(--visor-boton);
