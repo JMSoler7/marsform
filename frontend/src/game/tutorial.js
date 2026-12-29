@@ -92,23 +92,26 @@ export const CHAIN = [
  */
 const NIEBLA_DE_SIEMPRE = 'Ganar una celda despeja las de alrededor.'
 const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
+const MAPA_DE_SIEMPRE = 'Cada taller trae una máquina nueva.'
+const MAPA_DE_NIDOS = 'Destruye nidos para llegar a los talleres enterrados: traen máquinas nuevas.'
 
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
-  ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
+  ['Subir el taller', 'Cada serie hace más fuerte a su autómata; algunas traen otro.'],
   ['Niebla', NIEBLA_DE_SIEMPRE],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
-  ['El mapa', 'Cada taller trae una máquina nueva.'],
+  ['El mapa', MAPA_DE_SIEMPRE],
 ]
 
 /** La tarjeta `index` del repaso, o `null` si ya no quedan. `ack` es la siguiente. */
 export function reviewStep(index, incursiones) {
   if (index == null || index >= REVIEW.length) return null
   const [title, siempre] = REVIEW[index]
-  const text = incursiones && siempre === NIEBLA_DE_SIEMPRE ? NIEBLA_DE_NIDOS : siempre
+  const conNidos = { [NIEBLA_DE_SIEMPRE]: NIEBLA_DE_NIDOS, [MAPA_DE_SIEMPRE]: MAPA_DE_NIDOS }
+  const text = (incursiones && conNidos[siempre]) || siempre
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
@@ -165,7 +168,8 @@ export function tutorialStep(state) {
         return { ...FOG, text, goal: total() - 3 }
       }
       if (read < READ_MARS) return { ...MARS, goal: total() - 2 }
-      return { ...LAST, goal: total() - 1 }
+      const text = player.con_incursiones ? MAPA_DE_NIDOS : LAST.text
+      return { ...LAST, text, goal: total() - 1 }
     }
     /*
      * **Si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
@@ -321,7 +325,7 @@ const UPGRADE = {
   key: 'upgrade',
   target: '[data-coach="upgrade"]',
   title: 'Sube el taller',
-  text: 'Súbelo: tu Trípode será más fuerte.',
+  text: 'Súbelo: ganas otro Trípode.',
 }
 
 /*
