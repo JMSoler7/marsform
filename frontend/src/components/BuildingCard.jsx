@@ -75,11 +75,11 @@ export default function BuildingCard({
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
   // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
-  // el suyo, y sin ella el más corto, con un «desde» delante.
+  // el suyo, y sin ella el más corto, con un «+» detrás.
   const byRing = blueprint.build_seconds_by_ring
   const exact = byRing && target ? byRing[cellRing(target.x, target.y)] : null
   const duration = byRing && exact == null
-    ? `desde ${formatLeft(blueprint.build_seconds)}`
+    ? `${formatLeft(blueprint.build_seconds)}+`
     : formatLeft(exact ?? blueprint.build_seconds)
   // Los de apoyo no producen nada: su detalle no habla de producción.
   const makes = !!blueprint.produces
@@ -106,6 +106,8 @@ export default function BuildingCard({
   const locked = !!sealed || taken || !supported || !free
   // A quién llevar si falta caudal.
   const fix = !sealed && !taken && !supported ? flowFix(short, blueprints) : null
+  // Lo que ya dice el botón de falta no se repite en la línea de consumo.
+  const drain = upkeep.filter(([key]) => key !== fix?.key)
 
   // Por qué no se puede, dicho en el detalle. Se dice lo que hay que arreglar primero.
   const reason = needs ? `${needs}.`
@@ -272,10 +274,14 @@ export default function BuildingCard({
             <button
               type="button"
               className="btn btn-block"
+              aria-label={capitalize(missingFlows([fix.key]))}
               // El clic no puede llegar a la ficha, que la plegaría.
               onClick={(event) => { event.stopPropagation(); onShowSources?.(fix.source.key) }}
             >
-              {capitalize(missingFlows([fix.key]))}{'\u00a0'}›
+              Falta
+              <ResourceIcon resource={fix.key} size={13} />
+              {/* Los botones van en mayúsculas; la unidad, no. */}
+              <span className="btn-tiempo">{formatAmount(perHour(blueprint.upkeep_lvl1[fix.key]))}/h{'\u00a0'}›</span>
             </button>
           ) : reason && <p className="build-card-reason">{reason}</p>}
           {/* Sin fila de precio en la ficha, el precio se dice aquí. */}
@@ -291,10 +297,10 @@ export default function BuildingCard({
                 ▲ {formatAmount(perHour(blueprint.rate_lvl1))}/h
               </span>
             )}
-            {upkeep.length > 0 && (
+            {drain.length > 0 && (
               <span className="tags">
                 <span style={{ color: '#E0684C' }}>▼</span>
-                {upkeep.map(([key, rate]) => {
+                {drain.map(([key, rate]) => {
                   const meta = resourceMeta(key)
                   const lacking = short.some(([missing]) => missing === key)
                   return (

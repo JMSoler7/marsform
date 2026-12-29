@@ -1300,6 +1300,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* El botón que sustituye a la frase deja el mismo aire bajo ella. */
 .build-card-detail > .btn { margin-bottom: 7px; }
+/* El color del recurso no se lee sobre el dorado del botón: va sobre fondo oscuro. */
+.build-card-detail > .btn .res-icon { padding: 2px; border-radius: 3px; background: rgba(26, 18, 15, 0.85); }
 
 /* El «?», en la esquina del dibujo. */
 .build-card-info,

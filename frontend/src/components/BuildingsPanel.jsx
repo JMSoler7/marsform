@@ -123,7 +123,7 @@ export default function BuildingsPanel({
 }
 
 /**
- * Por qué está bloqueada una ficha, para juntarlas: un caudal (el del botón «Falta luz ›» del
+ * Por qué está bloqueada una ficha, para juntarlas: un caudal (el del botón «Falta ⚡ ›» del
  * detalle), un candado, ya levantada o sin cuadrilla. Si solo falta dinero no hay causa que poner: ya
  * lo dice el precio en rojo, y van delante. `rank` es el orden de los grupos.
  */
