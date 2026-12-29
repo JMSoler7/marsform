@@ -3,7 +3,6 @@ import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 import LevelTable from './LevelTable'
 import AutomatonArt from './AutomatonArt'
-import RoleBadge from './RoleBadge'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
 import ReserveFix from './ReserveFix'
@@ -269,7 +268,6 @@ function BuildingPanel({
           {(showLevel || green) && (
             <p className="card-sub" style={{ color: output.color }}>
               {showLevel && `${isPost ? 'Serie' : 'Nivel'} ${parcel.level}`}
-              {isPost && soldier && <RoleBadge role={soldier.role} size={18} />}
               {green && (
                 <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
                   <Glyph name="sprout" size={13} />

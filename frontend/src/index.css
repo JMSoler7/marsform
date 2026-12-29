@@ -1360,7 +1360,7 @@ button.alarm:hover { filter: brightness(1.2); }
   .family-grid .build-card-info { width: 20px; height: 20px; right: 0; bottom: 0; }
 }
 
-.card-sub:has(.role-badge, .green-mark) {
+.card-sub:has(.green-mark) {
   display: flex;
   align-items: center;
   gap: 6px;
