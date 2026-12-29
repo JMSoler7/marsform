@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "La muralla: entran cuatro autómatas como mucho, y los eliges tú",
+    "texto": "En la muralla entran cuatro autómatas como mucho: ahora los eliges tú antes de conquistar, y los demás quedan de recambio.",
+    "pr": 709,
+    "issue": 703
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Los gigantes llevan barra de vida",
     "texto": "Los gigantes llevan barra de vida: cada golpe se nota, y el Cañonazo mucho más.",
     "pr": 708,
