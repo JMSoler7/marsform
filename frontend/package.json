@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "capturas": "node scripts/capturas.mjs",
     "iconos": "node scripts/iconos.mjs",
+    "hornea": "node scripts/hornea.mjs",
     "pwa": "node scripts/pwa.mjs",
     "muralla": "node scripts/muralla.mjs",
     "muralla:mide": "node scripts/muralla-mide.mjs"

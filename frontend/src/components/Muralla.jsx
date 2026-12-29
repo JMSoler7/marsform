@@ -5,6 +5,7 @@ import { useIntro } from '../hooks/useIntro'
 import { useTicker } from '../hooks/useTicker'
 import { enciendeSonido, silencia, silenciado } from '../game/muralla/sonido'
 import { COLORES } from '../game/muralla/colores'
+import AutomatonArt from './AutomatonArt'
 import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
 import { automatasLibres } from '../game/muralla/libres'
 import { formatLeft } from '../game/clock'
@@ -602,7 +603,7 @@ function Averias({ caidos, vuelven }) {
 }
 
 /**
- * La tarjeta de un autómata en la barra: su número sobre su color, la habilidad (lista, recargando,
+ * La tarjeta de un autómata en la barra: su icono con el número sobre su color, la habilidad (lista, recargando,
  * averiado o parado) y la vida. El nombre va en el `title` y en la etiqueta accesible.
  */
 function Tarjeta({ b, n, elegida, onPointerDown }) {
@@ -622,7 +623,10 @@ function Tarjeta({ b, n, elegida, onPointerDown }) {
       onPointerDown={onPointerDown}
     >
       <span className="muralla-tarjeta">
-        <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+        <span className="muralla-icono-automata">
+          <AutomatonArt size={42} chasis={b.chasis} level={b.nivel} />
+          <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+        </span>
         <span className="muralla-datos">
           <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
             {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
@@ -649,7 +653,7 @@ function foto(J) {
     muro: Math.round(J.prog() * 100),
     bots: J.bots.map((b) => ({
       id: b.id, chasis: b.chasis, nombre: b.nombre, accion: b.accion, habilidad: b.habilidad,
-      down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0, falta: b.c,
+      nivel: b.nivel, down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0, falta: b.c,
       vida: b.hp / b.max,
     })),
   }
