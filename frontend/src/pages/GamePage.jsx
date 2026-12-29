@@ -1382,6 +1382,8 @@ export default function GamePage() {
             onLoot={() => {
               setSelected(null)
               setDockOpen(false)
+              // Cerrado, ☰ sigue montado fuera de la pantalla: se desmonta también.
+              setSection(SECTIONS.BUILD)
               setArmed(null)
               setLoot('entrada')
             }}

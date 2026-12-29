@@ -24,24 +24,31 @@
   padding: 0;
   list-style: none;
 }
-.saqueo-destinos li {
+.saqueo-destinos li { display: flex; }
+/* La tarjeta entera es el botón. */
+.saqueo-destino {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 14px;
   padding: 16px 18px;
-  border: 1px solid var(--visor-linea);
+  border: 2px solid var(--visor-linea);
   background: var(--visor-chapa);
+  color: var(--visor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.saqueo-destinos li.is-arriba { border: 2px solid var(--visor-ambar); }
-.saqueo-destinos h3 { margin: 0; font-size: 24px; }
-.saqueo-destinos p { margin: 0; }
-.saqueo-destinos .btn { margin-top: 8px; }
-.saqueo-trae { font-size: 19px; font-weight: 700; color: var(--visor-ambar); }
-.saqueo-trae.hielo { color: var(--visor-cian); }
-.saqueo-trae.metales { color: #ff9a76; }
-.saqueo-trae.minerales { color: #b9f2a0; }
-.saqueo-cuanto { display: flex; flex-direction: column; font-family: var(--cifras); font-size: 22px; }
-.saqueo-nivel { margin-top: auto !important; color: var(--visor-tenue); }
+.saqueo-destino.is-arriba { border-color: var(--visor-ambar); }
+.saqueo-destino:hover { border-color: var(--visor-cian); background: var(--visor-boton); }
+.saqueo-destino:focus-visible { outline: 3px solid var(--visor-cian); outline-offset: 2px; }
+.saqueo-nombre { font-size: 24px; }
+.saqueo-cuanto { display: flex; flex-direction: column; gap: 6px; font-family: var(--cifras); font-size: 22px; font-weight: 700; }
+.saqueo-cuanto > span { display: flex; align-items: center; gap: 8px; }
+.saqueo-nivel { margin-top: auto; color: var(--visor-tenue); }
+.saqueo-destino.is-arriba .saqueo-nivel { color: var(--visor-alerta); font-weight: 700; }
+.muralla .saqueo-cerrar { display: grid; place-items: center; width: 46px; padding: 0; }
 .saqueo-escolta { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* En la barra: el impulso, la nave y la bodega. */
