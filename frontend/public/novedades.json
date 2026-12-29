@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Mapa: fuera las marcas de yacimiento de encima de los edificios",
+    "texto": "El mapa se ve más limpio: los yacimientos que hay bajo tus edificios solo aparecen al señalar el edificio o al usar la Perforadora.",
+    "pr": 682,
+    "issue": 680
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Tutorial: construir se enseña pulsando la ficha y la celda, no arrastrando",
     "texto": "El tutorial ya enseña a construir con dos clics: primero la ficha del edificio y después la celda marcada.",
     "pr": 679,
