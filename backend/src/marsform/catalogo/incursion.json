@@ -1,0 +1,4 @@
+{
+  "tuneles": {"base": 3, "cada_niveles": 3, "max": 6},
+  "duracion": {"minima": 10, "maxima": 600, "margen": 5}
+}

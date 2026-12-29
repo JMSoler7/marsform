@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from . import levels, support, terrain
 from .motor import (
-    construccion, economia, niebla, planeta, planos, poblacion, reservas, talleres, terraformacion, toma)
+    construccion, economia, niebla, planeta, planos, poblacion, reservas, talleres, terraformacion, toma,
+    zonas)
 from .motor.planos import RATE, scaled_amounts
 from .motor.tramos import segundos_en_marcha
 
@@ -347,6 +348,10 @@ class Player(models.Model):
             vigias=propias.filter(
                 blueprint__key=support.WATCHTOWER, level__gte=1).values_list('x', 'y'),
             ajustes=settings)
+
+    def reparto(self):
+        """Las zonas de la niebla del planeta que se mira. Ver `motor.zonas`."""
+        return zonas.reparto(self.map_seed, terrain.world_radius(self.cuerpo_actual))
 
     def knows(self, blueprint):
         """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
@@ -1275,8 +1280,9 @@ class Soldier(models.Model):
 
     @property
     def playing_count(self):
-        """Cuántas copias suyas están en una conquista jugada sin terminar."""
-        return self.conquistas.filter(conquista__resultado=ConquistaJugada.ABIERTA).count()
+        """Cuántas copias suyas están en una conquista o una incursión sin terminar."""
+        return (self.conquistas.filter(conquista__resultado=ConquistaJugada.ABIERTA).count()
+                + self.incursiones.filter(incursion__resultado=Incursion.ABIERTA).count())
 
     @property
     def broken_count(self):
@@ -1378,6 +1384,73 @@ class Averia(models.Model):
 
     class Meta:
         ordering = ('hasta', 'id')
+
+
+class ZonaDeNiebla(models.Model):
+    """Lo que se guarda de una zona de la niebla: que está despejada o los túneles sellados.
+
+    El reparto en zonas no se guarda (`motor.zonas`): una zona se apunta por la celda de su nido, y
+    solo tiene fila cuando hay algo que contar.
+    """
+
+    planeta = models.ForeignKey(Planeta, related_name='zonas', on_delete=models.CASCADE)
+    x = models.IntegerField()
+    y = models.IntegerField()
+    despejada_en = models.DateTimeField(null=True, blank=True)
+    # Los índices de los túneles sellados, desde 0.
+    sellados = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        unique_together = ('planeta', 'x', 'y')
+
+    def __str__(self):
+        return f'Zona de ({self.x},{self.y}) en {self.planeta}'
+
+
+class Incursion(models.Model):
+    """Una incursión al nido de una zona. Como `ConquistaJugada`: la partida corre en el navegador
+    y aquí queda con qué se empezó y cómo acabó.
+    """
+
+    ABIERTA = ''
+    GANADA = 'won'
+    PERDIDA = 'lost'
+    CADUCADA = 'expired'
+
+    player = models.ForeignKey(Player, related_name='incursiones', on_delete=models.CASCADE)
+    zona = models.ForeignKey(ZonaDeNiebla, related_name='incursiones', on_delete=models.CASCADE)
+    semilla = models.PositiveBigIntegerField()
+    # Congelados al empezar.
+    anillo = models.PositiveIntegerField()
+    nivel = models.PositiveIntegerField()
+    tuneles = models.PositiveIntegerField()
+    resultado = models.CharField(max_length=12, blank=True, default=ABIERTA)
+    iniciada_en = models.DateTimeField()
+    terminada_en = models.DateTimeField(null=True, blank=True)
+    # Segundos de juego que dice el cliente.
+    duracion = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('iniciada_en', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['zona'], condition=models.Q(resultado=''),
+                name='una_incursion_abierta_por_zona'),
+        ]
+
+    def __str__(self):
+        return f'Incursión a ({self.zona.x},{self.zona.y}) de {self.player}'
+
+
+class IncursionAutomata(models.Model):
+    """Una máquina dentro de una incursión. Una fila por plaza."""
+
+    incursion = models.ForeignKey(Incursion, related_name='automatas', on_delete=models.CASCADE)
+    soldier = models.ForeignKey(Soldier, related_name='incursiones', on_delete=models.CASCADE)
+    caido = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ('id',)
 
 
 class Expedicion(models.Model):
