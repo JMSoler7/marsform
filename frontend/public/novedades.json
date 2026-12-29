@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Diseño: los autómatas del mapa con tinta y la muralla «Presa»",
+    "texto": "Los autómatas del mapa, sus iconos y la muralla con sus torres se ven ahora como en la batalla, también los muros que dejaste a medias.",
+    "pr": 673,
+    "issue": 657
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Diseño: acceso, registro y carga, «Visor»",
     "texto": "La pantalla de acceso, el registro y la bajada a una celda estrenan aspecto, con una noche entre los bichos al fondo.",
     "pr": 672,
