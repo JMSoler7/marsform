@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Mapa: Construir, Conquistar y Subir con el teclado",
+    "texto": "En el mapa ya puedes usar las teclas 1, 2 y 3 para Construir, Conquistar y Subir.",
+    "pr": 685,
+    "issue": 684
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Mapa: fuera las marcas de yacimiento de encima de los edificios",
     "texto": "El mapa se ve más limpio: los yacimientos que hay bajo tus edificios solo aparecen al señalar el edificio o al usar la Perforadora.",
     "pr": 682,
