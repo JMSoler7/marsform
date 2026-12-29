@@ -3,6 +3,7 @@ import random
 import shutil
 import subprocess
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest import skipUnless
 
@@ -19,6 +20,7 @@ from .models import (
     Averia, BuildingBlueprint, Incursion, Parcel, Planeta, Player, Soldier, ZonaDeNiebla,
 )
 from .motor import incursion, zonas
+from .serializers import serialize_blueprint
 
 API = '/api/marsform/'
 ATERRIZAJE = (0, 1)
@@ -342,6 +344,19 @@ class InterruptorTests(ApiBase):
         self.assertLessEqual(self.conocidas() - antes, {(x, y)})
         detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
         self.assertEqual(set(detalle[0]), {'depositos', 'gigantes', 'nidos'})
+
+    def test_la_ficha_de_la_vigia_dice_lo_que_hace_segun_el_interruptor(self):
+        vigia = BuildingBlueprint.objects.get(key='vigia')
+
+        def descripcion():
+            self.player.refresh_from_db()
+            return serialize_blueprint(vigia, self.player, factor=Decimal('1'))['description']
+
+        self.assertNotIn('despeja', descripcion().lower())
+        self.poner(False)
+        self.assertEqual(descripcion(), vigia.description)
+        self.poner(True)
+        self.assertNotIn('despeja', descripcion().lower())
 
     def test_apagado_se_comporta_como_antes_y_sin_nidos(self):
         estado = self.poner(False)
