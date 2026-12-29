@@ -53,7 +53,7 @@ anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve
 - [x] 11. Bichos y nidos del mapa, a juego con los nuevos.
 - [x] 12. Autómatas del mapa y sus iconos: A, «Tinta», en el juego (#657).
 - [x] 13. Muralla y torres del mapa: C, «Presa», y los tramos a medias (#657).
-- [ ] 14. Edificios (33 en el catálogo), por familias.
+- [x] 14. Edificios (33 en el catálogo): A, «Blindados», en el mapa y en «Construir» (#658).
 - [x] 15. Interfaz de la partida: tarjetas, mira, avisos, victoria y derrota: B, «Visor», en el juego (#655).
 - [x] 16. Entrada al juego: acceso, registro y carga: B, «Visor», en el juego (#656).
 - [x] 17. Tipografía propia: Chakra Petch y Share Tech Mono, dentro del juego (#655).

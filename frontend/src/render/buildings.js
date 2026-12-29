@@ -1,36 +1,19 @@
 /**
  * Los edificios de la colonia.
  *
- * Ley I de la dirección: nada de lo que hay en el mapa es un icono. Cada uno de estos es una
- * cosa que alguien ha construido, con estructura, juntas, chatarra alrededor y sombra
- * proyectada en la misma dirección que todo lo demás.
- *
- * ### Cómo están hechos
- *
- * Cuatro reglas, y son las que hacen que las seis piezas parezcan del mismo set:
- *
- * 1. **Un solo sol, a 315°.** La faceta clara va siempre arriba-izquierda. Lo aplica el
- *    ayudante `plate` de `shapes.js`, así que no se decide pieza a pieza.
- * 2. **Silueta con tinta gruesa, detalle con tinta fina.** Es lo que da la jerarquía a
- *    cualquier escala: primero se lee la forma, después la textura.
- * 3. **Tres valores por material.** Sombra, base y luz. Un material plano lee como relleno de
- *    celda, que es justo de donde venimos.
- * 4. **Cada edificio tiene una silueta inconfundible.** Un mástil inclinado, una torre de
- *    celosía, una bóveda, un tejado a dos aguas, una tienda, un cono. Si hay que distinguirlos
- *    a 48 px, la diferencia tiene que estar en el contorno y no en el color.
- *
- * Todas las medidas van en `u`, que es la celda escalada, así que el set entero crece y
- * decrece junto y ningún edificio se sale de tono al cambiar el zoom.
+ * Los 33 del catálogo son «Blindados»: naves de acero con el borde del tejado del color de su
+ * familia. Se modelan en 3D (`game/muralla/edificios.js`), el horno saca de ellos imágenes con
+ * contorno de tinta (`piezas3d.js`), como las de la muralla, y aquí solo se colocan. Lo que se dibuja
+ * a mano en 2D es el Núcleo y lo que dice el estado de cada celda: aro de familia, zócalo y galones
+ * del nivel, chatarra, obra y parado.
  */
 
-import { drawAutomaton } from './automata'
 import { familyRim, familyTag } from './families'
 import { P } from './palette'
+import { pintaPieza, piezaEncajada } from './piezas3d'
 import {
-  bolt, contactShadow, ink, plate, poly, roundRect, tierMarks, tierPad, workBar,
+  contactShadow, ink, plate, poly, tierMarks, tierPad, workBar,
 } from './shapes'
-import { WORK_PAINTERS } from './works'
-import { FACTORY_PAINTERS } from './factories'
 import { h01 } from './terrain'
 
 /**
@@ -74,23 +57,6 @@ export function buildingSpot(x, y, tile, span = 1) {
 
 /* ─────────────────────────────── ayudantes locales ─────────────────────────────── */
 
-/** Una tubería con juntas, para conectar cosas y dar densidad al conjunto. */
-function pipe(ctx, x1, y1, x2, y2, width, colour) {
-  ctx.strokeStyle = P.ink
-  ctx.lineWidth = width + 2
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(x1, y1)
-  ctx.lineTo(x2, y2)
-  ctx.stroke()
-  ctx.strokeStyle = colour
-  ctx.lineWidth = width
-  ctx.beginPath()
-  ctx.moveTo(x1, y1)
-  ctx.lineTo(x2, y2)
-  ctx.stroke()
-}
-
 /** Bidones y cajas al pie: lo que convierte un edificio en un edificio *usado*. */
 function clutter(ctx, cx, base, u, seed) {
   const box = (bx, by, s, colour, light) => {
@@ -113,298 +79,6 @@ function clutter(ctx, cx, base, u, seed) {
     ctx.lineTo(cx + 41 * u, base - 5 * u)
     ctx.stroke()
   }
-}
-
-/* ─────────────────────────────── la placa solar ─────────────────────────────── */
-
-/**
- * Un seguidor solar: bastidor inclinado sobre mástil, con contrapeso y caseta de control.
- *
- * El panel se lee por el **reflejo de cielo**, que es un degradado diagonal de dos tonos más
- * un destello: un rectángulo azul plano parecía una pizarra.
- */
-function solar(ctx, cx, base, u, g) {
-  const w = 40 * u * g
-  const h = 46 * u * g
-  contactShadow(ctx, cx, base + 3 * u, w * 1.2, w * 0.32)
-
-  // Caseta de control con su lámpara.
-  plate(ctx, cx + w * 0.42, base - 22 * u, 22 * u, 22 * u, 3 * u, P.metal, P.metalHi,
-    Math.max(1.6, 2.6 * u))
-  ctx.fillStyle = '#8FD4E0'
-  ctx.beginPath()
-  ctx.arc(cx + w * 0.42 + 15 * u, base - 16 * u, 2.6 * u, 0, Math.PI * 2)
-  ctx.fill()
-  bolt(ctx, cx + w * 0.42 + 4 * u, base - 18 * u, 1.4 * u)
-
-  // Mástil y contrapeso.
-  plate(ctx, cx - 3.5 * u, base - h * 0.62, 7 * u, h * 0.62, 2 * u, '#5E5A55', '#8C867F',
-    Math.max(1.5, 2.2 * u))
-  plate(ctx, cx - 9 * u, base - h * 0.6, 18 * u, 7 * u, 2 * u, '#4A4642', '#736D66',
-    Math.max(1.4, 2 * u))
-
-  // Bastidor del panel, inclinado.
-  const frame = [
-    [cx - w, base - h * 0.55],
-    [cx - w * 0.42, base - h * 1.2],
-    [cx + w * 0.94, base - h * 1.2],
-    [cx + w * 0.36, base - h * 0.55],
-  ]
-  poly(ctx, frame)
-  ctx.fillStyle = '#2C3752'
-  ctx.fill()
-
-  // Celdas: dos filas de tres, con sus mullions. Es lo que dice «panel» y no «cristal».
-  ctx.save()
-  poly(ctx, frame)
-  ctx.clip()
-  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 3; col++) {
-      const t0 = col / 3
-      const t1 = (col + 1) / 3
-      const top0 = lerp(frame[1], frame[2], t0)
-      const top1 = lerp(frame[1], frame[2], t1)
-      const bot0 = lerp(frame[0], frame[3], t0)
-      const bot1 = lerp(frame[0], frame[3], t1)
-      const a = lerp(top0, bot0, row / 2 + 0.04)
-      const b = lerp(top1, bot1, row / 2 + 0.04)
-      const c = lerp(top1, bot1, (row + 1) / 2 - 0.04)
-      const d = lerp(top0, bot0, (row + 1) / 2 - 0.04)
-      poly(ctx, [a, b, c, d])
-      // La fila de arriba coge el cielo, la de abajo queda en sombra: eso es el reflejo.
-      ctx.fillStyle = row === 0 ? '#5D75A8' : '#3B4A6E'
-      ctx.fill()
-    }
-  }
-  // Destello: una cuña clara cruzando las celdas de arriba.
-  ctx.globalAlpha = 0.4
-  poly(ctx, [
-    lerp(frame[1], frame[2], 0.08), lerp(frame[1], frame[2], 0.34),
-    lerp(lerp(frame[1], frame[2], 0.26), lerp(frame[0], frame[3], 0.26), 0.5),
-    lerp(lerp(frame[1], frame[2], 0.02), lerp(frame[0], frame[3], 0.02), 0.5),
-  ])
-  ctx.fillStyle = '#C9DCF2'
-  ctx.fill()
-  ctx.globalAlpha = 1
-  // Polvo acumulado en el canto bajo.
-  ctx.globalAlpha = 0.35
-  ctx.fillStyle = P.oxideLo
-  poly(ctx, [frame[0], frame[3],
-    lerp(frame[3], frame[2], 0.12), lerp(frame[0], frame[1], 0.12)])
-  ctx.fill()
-  ctx.globalAlpha = 1
-  ctx.restore()
-
-  poly(ctx, frame)
-  ink(ctx, Math.max(2, 3.2 * u))
-
-  // Cable al suelo.
-  pipe(ctx, cx + w * 0.3, base - h * 0.58, cx + w * 0.44, base - 20 * u, 2.4 * u, '#2E2C2A')
-}
-
-/* ─────────────────────────────── el banco ─────────────────────────────── */
-
-/** Cámara acorazada: zócalo de piedra, pilastras, puerta con volante y cartel colgado. */
-function banco(ctx, cx, base, u, g) {
-  const w = 38 * u * g
-  const h = 42 * u * g
-  contactShadow(ctx, cx, base + 3 * u, w * 1.25, w * 0.32)
-
-  // Cajas fuertes fuera, con su candado.
-  ;[0, 1].forEach((i) => {
-    plate(ctx, cx + w * (0.78 + i * 0.36), base - (16 - i * 4) * u, 15 * u, (16 - i * 4) * u,
-      2 * u, '#6E6A66', '#9C978F', Math.max(1.4, 2 * u))
-    ctx.fillStyle = P.amber
-    ctx.beginPath()
-    ctx.arc(cx + w * (0.78 + i * 0.36) + 7.5 * u, base - (9 - i * 2) * u, 2 * u, 0, Math.PI * 2)
-    ctx.fill()
-  })
-
-  // Zócalo de piedra con sillares.
-  plate(ctx, cx - w * 0.88, base - 12 * u, w * 1.76, 13 * u, 2 * u, '#8A7F70', '#B3A897',
-    Math.max(1.6, 2.4 * u))
-  ctx.strokeStyle = 'rgba(28,20,16,.3)'
-  ctx.lineWidth = Math.max(0.9, 1.3 * u)
-  for (let i = 1; i < 4; i++) {
-    const bx = cx - w * 0.88 + (w * 1.76) * (i / 4)
-    ctx.beginPath()
-    ctx.moveTo(bx, base - 12 * u)
-    ctx.lineTo(bx, base)
-    ctx.stroke()
-  }
-
-  // Cuerpo y pilastras.
-  plate(ctx, cx - w * 0.8, base - h * 0.76, w * 1.6, h * 0.66, 2 * u, P.wood, P.woodHi,
-    Math.max(1.8, 2.8 * u))
-  ;[-0.62, 0.62].forEach((f) => {
-    plate(ctx, cx + w * f - 5 * u, base - h * 0.76, 10 * u, h * 0.66, 1.5 * u,
-      '#9C7150', '#C29570', Math.max(1.3, 1.9 * u))
-  })
-
-  // Puerta acorazada con volante.
-  plate(ctx, cx - 13 * u, base - 30 * u, 26 * u, 30 * u, 3 * u, '#4A3324', '#6E4F38',
-    Math.max(1.6, 2.4 * u))
-  ctx.strokeStyle = P.metalHi
-  ctx.lineWidth = Math.max(1.5, 2.2 * u)
-  ctx.beginPath()
-  ctx.arc(cx, base - 16 * u, 6.5 * u, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.moveTo(cx - 6.5 * u, base - 16 * u)
-  ctx.lineTo(cx + 6.5 * u, base - 16 * u)
-  ctx.moveTo(cx, base - 22.5 * u)
-  ctx.lineTo(cx, base - 9.5 * u)
-  ctx.stroke()
-
-  // Tejado a dos aguas en azul de facción, con alero.
-  poly(ctx, [
-    [cx - w * 0.98, base - h * 0.72],
-    [cx, base - h * 1.18],
-    [cx + w * 0.98, base - h * 0.72],
-  ])
-  ctx.fillStyle = P.mine
-  ctx.fill()
-  ink(ctx, Math.max(1.9, 3 * u))
-  poly(ctx, [
-    [cx - w * 0.98, base - h * 0.72],
-    [cx, base - h * 1.18],
-    [cx - w * 0.24, base - h * 0.72],
-  ])
-  ctx.globalAlpha = 0.55
-  ctx.fillStyle = P.mineHi
-  ctx.fill()
-  ctx.globalAlpha = 1
-  // Tejas: tres líneas paralelas al faldón.
-  ctx.strokeStyle = 'rgba(28,20,16,.3)'
-  ctx.lineWidth = Math.max(1, 1.4 * u)
-  for (let i = 1; i <= 3; i++) {
-    const t = i / 4
-    ctx.beginPath()
-    ctx.moveTo(cx - w * 0.98 * (1 - t), base - h * (0.72 + 0.46 * t))
-    ctx.lineTo(cx + w * 0.98 * (1 - t), base - h * (0.72 + 0.46 * t))
-    ctx.stroke()
-  }
-
-  // Cartel colgado con la moneda.
-  ctx.strokeStyle = P.ink
-  ctx.lineWidth = Math.max(1.2, 1.8 * u)
-  ctx.beginPath()
-  ctx.moveTo(cx - w * 0.5, base - h * 0.74)
-  ctx.lineTo(cx - w * 0.5, base - h * 0.62)
-  ctx.stroke()
-  plate(ctx, cx - w * 0.5 - 11 * u, base - h * 0.62, 22 * u, 14 * u, 2 * u, P.amber, '#F2CE78',
-    Math.max(1.4, 2 * u))
-  ctx.strokeStyle = 'rgba(28,20,16,.7)'
-  ctx.lineWidth = Math.max(1.2, 1.8 * u)
-  ctx.beginPath()
-  ctx.arc(cx - w * 0.5, base - h * 0.62 + 7 * u, 4 * u, 0, Math.PI * 2)
-  ctx.stroke()
-}
-
-/* ─────────────────────────────── el taller ─────────────────────────────── */
-
-/**
- * El taller de un autómata. Lo que hay en la celda es **una máquina y el sitio donde se monta**.
- *
- * Es la decisión de diseño más fuerte que tiene el juego - una unidad es un edificio, y subir el
- * edificio es subir la unidad - y el arte tiene que defenderla. Antes esto era una tienda de
- * campaña con una persona dentro, y esa era la parte que no cuadraba: la colonia son once
- * personas y ninguna sale del muro. Ahora es un **taller**: pórtico, banco de trabajo, cables al
- * suelo y el chasis aparcado dentro. Ver `docs/automatas.md`.
- *
- * La máquina es la misma de la batalla: si el autómata del mapa y el del combate no se
- * reconocieran como el mismo, el taller dejaría de leer como su casa. Y el nivel del taller **es** la serie que fabrica, así que subirlo se ve en la
- * propia máquina.
- */
-function workshop(ctx, cx, base, u, g, level, role) {
-  const w = 34 * u * g
-
-  contactShadow(ctx, cx, base + 3 * u, w * 1.35, w * 0.32)
-
-  // ── la losa: el taller está anclado al suelo, no acampado ──
-  ctx.fillStyle = '#8A8578'
-  poly(ctx, [
-    [cx - w * 1.05, base - 2 * u],
-    [cx + w * 0.95, base - 2 * u],
-    [cx + w * 0.8, base + 8 * u],
-    [cx - w * 0.9, base + 8 * u],
-  ])
-  ctx.fill()
-  ink(ctx, Math.max(1.4, 2 * u))
-
-  // ── el pórtico, detrás: dos columnas, una viga y el polipasto colgando ──
-  //
-  // Es la silueta que dice «taller» desde lejos y la única pieza vertical del conjunto. Va
-  // **detrás** de la máquina a propósito: lo que el jugador tiene que reconocer de un vistazo es
-  // qué chasis vive aquí, y el pórtico es el marco, no el asunto.
-  ;[-1, 1].forEach((side) => {
-    plate(ctx, cx + side * w * 0.86 - 4 * u, base - 46 * u, 8 * u, 46 * u, 2 * u,
-      P.metal, P.metalHi, Math.max(1.5, 2.2 * u))
-  })
-  plate(ctx, cx - w * 0.96, base - 52 * u, w * 1.92, 8 * u, 2.5 * u,
-    '#6E6A66', '#9A948C', Math.max(1.6, 2.4 * u))
-  // ── el pertrecho del taller, solo con la celda grande ──
-  //
-  // Polipasto, banco, bidón y cable. Es lo que cuenta que aquí se **monta** algo, y lo que dice
-  // que un autómata no come: consume luz y material. Pero son cuatro objetos pequeños alrededor
-  // de la máquina, y a tamaño de ficha o de mapa alejado competían con ella por el mismo sitio:
-  // los seis talleres acababan siendo la misma mancha de chatarra. El chasis es la información;
-  // esto es el ambiente, y el ambiente es lo primero que se cae.
-  if (u > 0.6) {
-    ctx.strokeStyle = P.ink
-    ctx.lineWidth = Math.max(1.2, 1.7 * u)
-    ctx.beginPath()
-    ctx.moveTo(cx + w * 0.4, base - 45 * u)
-    ctx.lineTo(cx + w * 0.4, base - 32 * u)
-    ctx.stroke()
-    poly(ctx, [
-      [cx + w * 0.4 - 3 * u, base - 32 * u],
-      [cx + w * 0.4 + 3 * u, base - 32 * u],
-      [cx + w * 0.4, base - 26 * u],
-    ])
-    ctx.fillStyle = P.metalHi
-    ctx.fill()
-    ink(ctx, Math.max(1, 1.4 * u))
-
-    plate(ctx, cx - w * 1.02, base - 24 * u, 24 * u, 22 * u, 2 * u,
-      '#5E5A55', '#8C867E', Math.max(1.4, 2 * u))
-    ;[0, 1].forEach((i) => {
-      ctx.strokeStyle = 'rgba(28,20,16,.5)'
-      ctx.lineWidth = Math.max(1, 1.3 * u)
-      ctx.beginPath()
-      ctx.moveTo(cx - w * 0.98, base - (18 - i * 8) * u)
-      ctx.lineTo(cx - w * 0.98 + 18 * u, base - (18 - i * 8) * u)
-      ctx.stroke()
-    })
-    plate(ctx, cx + w * 0.7, base - 21 * u, 14 * u, 19 * u, 4 * u,
-      '#4E5A62', '#7E8B94', Math.max(1.4, 2 * u))
-    ctx.strokeStyle = 'rgba(28,20,16,.4)'
-    ctx.lineWidth = Math.max(1, 1.3 * u)
-    ctx.beginPath()
-    ctx.moveTo(cx + w * 0.7, base - 14 * u)
-    ctx.lineTo(cx + w * 0.7 + 14 * u, base - 14 * u)
-    ctx.stroke()
-
-    ctx.strokeStyle = '#3A4452'
-    ctx.lineWidth = Math.max(1.4, 2 * u)
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(cx - w * 0.86, base - 40 * u)
-    ctx.quadraticCurveTo(cx - w * 0.6, base - 14 * u, cx - w * 0.34, base - 3 * u)
-    ctx.stroke()
-  }
-
-  // ── la máquina, delante y grande ──
-  //
-  // Es la imagen sacada del 3D de la batalla (`automata.js`), sobre una casilla virtual centrada
-  // en el taller. Y con **el nivel del taller**, que se nota en lo que la máquina lleva encima.
-  const cell = w * 2.4
-  ctx.save()
-  ctx.translate(cx - cell * 0.5, base - cell * 0.78 + 3 * u)
-  // El centro de la casilla, que es lo que `drawAutomaton` espera ahora: recibe un punto.
-  drawAutomaton(ctx, 0.5, 0.5, cell, { role, level })
-  ctx.restore()
 }
 
 /* ─────────────────────────────── el Núcleo ─────────────────────────────── */
@@ -539,9 +213,7 @@ function core(ctx, cx, base, u) {
 /**
  * Qué chasis vive en cada taller.
  *
- * **Un solo sitio lo dice**, y de aquí salen las dos cosas que dependen de ello: el painter que
- * dibuja la máquina y la chapa que anuncia su función. Cuando estaban en dos tablas, añadir un
- * chasis significaba acordarse de tocar las dos.
+ * **Un solo sitio lo dice**: lo usan el mapa, el sector y el tramo del nivel.
  *
  * Las claves `raso`, `cryo` y `mortero` se quedan como están - viven en el bootstrap y en el
  * catálogo - aunque lo que el jugador lea sea Trípode, Nevera y Oruga.
@@ -583,22 +255,39 @@ export function tierOf(kind, level) {
   return Math.max(1, Math.min(5, 1 + Math.ceil(((level - 1) * 4) / Math.max(1, top - 1))))
 }
 
+/**
+ * Lo que mide en el lienzo una unidad del 3D, en unidades `u` de dibujo: una nave de 3,1 ocupa algo
+ * menos de dos tercios de su celda.
+ */
+const UNIDAD = 30
+/** Cuántas unidades del 3D queda el centro de la planta por encima del pie: así cae dentro del aro. */
+const APOYO = 0.5
+
+/** Las claves del catálogo, todas con imagen. */
+const EDIFICIOS = [
+  'solar', 'piezas', 'refrigerante', 'explosivos', 'opticas', 'hidraulica', 'remaches',
+  ...Object.keys(WORKSHOP_ROLE),
+  'banco', 'recolector', 'almacen', 'grua', 'depuradora', 'cochera', 'bunker', 'arsenal', 'vigia',
+  'cargas', 'bateria', 'calefactor', 'extractor', 'perforadora', 'acopio', 'condensador',
+  'invernadero', 'vivienda', 'huerto_exterior', 'puerto',
+]
+
+/** El pincel de un edificio del catálogo: su sombra y su imagen. */
+const blindado = (kind) => (ctx, cx, base, u, g) => {
+  const unidad = u * UNIDAD * g
+  const y = base - APOYO * unidad
+  pintaPieza(ctx, `edificio-${kind}-sombra`, cx, y, unidad)
+  pintaPieza(ctx, `edificio-${kind}`, cx, y, unidad)
+}
+
 const PAINTERS = {
-  solar,
-  banco,
   core,
-  // Las seis fábricas de la escalera de componentes, que son **una familia**: la misma nave con
-  // distinto producto. Aquí estaban el pozo de hielo y el huerto, que se fueron con el agua y la
-  // comida. Su arte sigue en el historial de git, que
-  // es donde tiene que estar el arte de un edificio que ya no existe.
-  ...FACTORY_PAINTERS,
-  // Los doce que no producen — recolector, grúa, almacén, depuradora, arsenal, búnker, vigía, silo
-  // de cargas, batería, cochera, calefactor y extractor — viven en su propio módulo: son doce siluetas y mezclarlas aquí
-  // haría de este archivo una lista de mil líneas donde no se encuentra nada. Ver `works.js`.
-  ...WORK_PAINTERS,
-  ...Object.fromEntries(Object.entries(WORKSHOP_ROLE).map(([key, role]) => [
-    key, (c, x, b, u, g, l) => workshop(c, x, b, u, g, l, role),
-  ])),
+  ...Object.fromEntries(EDIFICIOS.map((kind) => [kind, blindado(kind)])),
+}
+
+/** El retrato de un edificio del catálogo, llenando un cuadrado de `lado`: para las fichas. */
+export function drawRetrato(ctx, kind, lado) {
+  if (EDIFICIOS.includes(kind)) piezaEncajada(ctx, `edificio-${kind}`, lado / 2, lado / 2, lado * 0.96)
 }
 
 /**
@@ -651,10 +340,8 @@ export function drawWorks(ctx, options) {
 
   // ── la grúa ──
   //
-  // Aquí había un **andamio**: cuatro pies de madera y tres tablones dibujados a mano por delante
-  // del edificio. Era feo y era redundante — el juego ya tiene una grúa dibujada, con su celosía, su
-  // contrapeso y su palé colgando, y una grúa **es** el dibujo universal de «esto se está
-  // construyendo». Así que la obra usa la grúa que ya existe, a media escala y a un lado.
+  // La obra usa la grúa del catálogo, a media escala y a un lado: es el dibujo universal de «esto
+  // se está construyendo».
   //
   // El lado sale del hash de la celda: dos obras seguidas con la grúa en el mismo sitio se leen como
   // un patrón, y este mapa se pelea con los patrones en todas partes.
@@ -728,16 +415,14 @@ export function drawTags(ctx, options) {
  * en `render/automata.js`, que no puede importar de aquí sin cerrar un ciclo. Así que se le pasa el
  * pincel. Ver `drawCache`.
  *
- * `size` es la altura de referencia que usa el dibujo de enterrado, y los pinceles de aquí piden
- * la unidad de celda: la conversión es la misma que hace `drawBuilding`, con el nivel 1 puesto,
- * porque lo que hay ahí fuera está sin estrenar.
+ * `size` es la altura de referencia que usa el dibujo de enterrado. Sale en gris y sin sombra: la
+ * del suelo la pone `drawCache`.
  */
 export function buildingPainter(kind) {
-  const painter = PAINTERS[kind]
-  if (!painter) return null
+  if (!EDIFICIOS.includes(kind)) return null
   return (ctx, cx, base, size) => {
-    const u = (size / 28.8) * FILL
-    painter(ctx, cx, base, u, 1 + LEVEL_GROWTH, 1)
+    const unidad = (size / 28.8) * FILL * UNIDAD * (1 + LEVEL_GROWTH)
+    pintaPieza(ctx, `edificio-${kind}`, cx, base - APOYO * unidad, unidad, true)
   }
 }
 

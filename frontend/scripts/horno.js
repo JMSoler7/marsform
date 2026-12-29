@@ -1,6 +1,6 @@
 /**
  * El horno: corre dentro del navegador (ver `hornea.mjs`) y saca de las piezas 3D de la batalla las
- * imágenes que el mapa pinta en 2D: autómatas, muralla, torre y tramos a medias.
+ * imágenes que el mapa pinta en 2D: autómatas, muralla, torre, tramos a medias y edificios.
  *
  * Cámara recta, inclinada, con contorno negro donde cambian la profundidad o la orientación. El
  * suelo del mapa es cuadrado y el de la cámara no: lo que corre hacia el fondo se modela
@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import { COLORES } from '../src/game/muralla/colores'
 import { cuerpoAutomata } from '../src/game/muralla/automatas'
+import { EDIFICIOS, modeloEdificio } from '../src/game/muralla/edificios'
 import { tramos, WH } from '../src/game/muralla/geometria'
 import { brillo, M, malla } from '../src/game/muralla/modelos'
 import { coronaGeo, muroEntero, torreGeo, tramoGeo } from '../src/game/muralla/muralla'
@@ -96,6 +97,10 @@ const automatas = () => Object.keys(COLORES).flatMap((chasis) => [1, 2, 3].map((
   b.rotation.y = -0.75
   // La sombra, aparte: el icono no la lleva y así la máquina llena la chapa.
   return { nombre: `${chasis}-${nivel}`, o: b, aparte: true }
+}))
+
+const edificios = () => EDIFICIOS.map((clave) => ({
+  nombre: `edificio-${clave}`, o: modeloEdificio(clave, MAT), aparte: true,
 }))
 
 /** El plató: la luz, el suelo que recoge las sombras y el revelado con tinta. */
@@ -251,6 +256,7 @@ export function hornea() {
   lados().forEach((p) => una(p, ppuMuro, 3.2))
   una({ nombre: 'torre', o: torre(), aparte: true }, ppuMuro, 3.2)
   mediosMuros().forEach((p) => una(p, ppuMuro, 3.2))
+  edificios().forEach((p) => una(p, ppuMuro, 3.2))
 
   // La hoja: por estantes, de más altas a más bajas.
   const ANCHO = 2048
@@ -265,7 +271,7 @@ export function hornea() {
     }
     p.en = [x, y]
     const sombra = p.nombre.endsWith('-sombra')
-    const ppu = (/^(muro|torre|tramo)/.test(p.nombre) ? ppuMuro : PPU_AUTOMATA) / (sombra ? 2 : 1)
+    const ppu = (/^(muro|torre|tramo|edificio)/.test(p.nombre) ? ppuMuro : PPU_AUTOMATA) / (sombra ? 2 : 1)
     piezas[p.nombre] = [x, y, p.w, p.h, +p.ax.toFixed(1), +p.ay.toFixed(1), +ppu.toFixed(3)]
     x += p.w + 2
     fila = Math.max(fila, p.h)

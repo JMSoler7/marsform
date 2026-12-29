@@ -1,5 +1,5 @@
 /**
- * Los autómatas en 2D: en el mapa, en su icono y medio enterrados.
+ * Los autómatas en 2D: en su icono y medio enterrados en el mapa.
  *
  * La máquina es la misma de la batalla («Militar», con contorno de tinta), sacada del 3D a imagen
  * (`piezas3d.js`). Aquí solo se coloca. Ver `docs/automatas.md`.
@@ -18,17 +18,6 @@ export const CHASIS_DE = {
 }
 /** Hay dibujo para los niveles 1, 2 y del 3 en adelante. */
 const nombreDe = (chasis, nivel) => `${chasis}-${Math.max(1, Math.min(3, nivel || 1))}`
-
-/**
- * Un autómata en el mapa. `x` e `y` van en casillas y son un punto, no una casilla: los pies quedan
- * un poco por debajo de él.
- */
-export function drawAutomaton(ctx, x, y, tile, { level = 1, role = 'shooter' } = {}) {
-  const nombre = nombreDe(CHASIS_DE[role] ?? 'raso', level)
-  const [px, py] = [x * tile, y * tile + tile * 0.2]
-  pintaPieza(ctx, `${nombre}-sombra`, px, py, tile * 0.26)
-  pintaPieza(ctx, nombre, px, py, tile * 0.26)
-}
 
 /** El icono: el autómata sobre una chapa redonda que llena un cuadrado de `lado`. */
 export function drawIcono(ctx, lado, chasis, nivel = 1) {
