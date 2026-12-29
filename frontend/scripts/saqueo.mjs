@@ -127,8 +127,10 @@ async function juega(base) {
   await cierraAvisos()
 
   const entrada = page.locator('.saqueo-entrada')
-  const salir = async (i) => {
-    await entrada.locator('.saqueo-destinos li').nth(i).getByRole('button', { name: 'Salir' }).click()
+  const salir = async (i, conIntro = false) => {
+    const tarjeta = entrada.locator('.saqueo-destinos li button').nth(i)
+    if (conIntro) await tarjeta.press('Enter')
+    else await tarjeta.click()
     await page.waitForFunction(() => window.__saqueo && !window.__saqueo.J.S.fin)
     await page.evaluate(() => window.__saqueo.parar())
   }
@@ -178,10 +180,23 @@ async function juega(base) {
   }
 
   // ── la entrada ────────────────────────────────────────────────────────
+  // Con ☰ abierto: al salir al saqueo se cierra, y al volver al mapa sigue cerrado.
+  await page.locator('.barra-botones').getByRole('button', { name: /Ayuda|Menú|☰/ }).click()
+  await page.locator('.dock:not(.is-collapsed)').waitFor()
+  await page.keyboard.press('4')
+  await entrada.locator('.saqueo-destinos li').first().waitFor()
+  assert.equal(await page.locator('.dock:not(.is-collapsed)').count(), 0, '☰ sigue abierto')
+  assert.equal(await page.locator('.dock .console-body button').count(), 0, '☰ sigue montado')
+  await page.getByRole('button', { name: 'Volver al mapa' }).click()
+  assert.equal(await page.locator('.dock:not(.is-collapsed)').count(), 0, '☰ ha vuelto')
   await page.keyboard.press('4')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   await page.waitForTimeout(500)
   await foto('1-entrada')
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.waitForTimeout(500)
+  await foto('1-entrada-1920')
+  await page.setViewportSize({ width: 1280, height: 800 })
 
   // ── salir e irse con parte ────────────────────────────────────────────
   await salir(0)
@@ -198,7 +213,7 @@ async function juega(base) {
   // ── vaciarlo entero, en un destino con material ───────────────────────
   await page.getByRole('button', { name: 'Otro saqueo' }).click()
   await entrada.locator('.saqueo-destinos li').first().waitFor()
-  await salir(1)
+  await salir(1, true)
   const entero = await acaba(5)
   await foto('6-campo-vacio')
   assert.equal(entero.vetas, 6)

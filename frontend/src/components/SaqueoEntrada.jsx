@@ -4,6 +4,8 @@ import { cuadrillaDeSaqueo, ESCOLTA } from '../game/incursion/escolta'
 import { useEscape } from '../hooks/useEscape'
 import { formatAmount, resourceMeta } from '../game/resources'
 import AutomatonArt from './AutomatonArt'
+import Glyph from './Glyph'
+import ResourceIcon from './ResourceIcon'
 import './Muralla.css'
 import './Saqueo.css'
 
@@ -40,27 +42,49 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
       <div className="saqueo-hoja">
         <header>
           <h2>Saqueo</h2>
-          <button type="button" className="btn" title="Esc" onClick={onClose}>Volver al mapa</button>
+          <button
+            type="button"
+            className="btn saqueo-cerrar"
+            title="Esc"
+            aria-label="Volver al mapa"
+            onClick={onClose}
+          >
+            <Glyph name="close" size={18} />
+          </button>
         </header>
         {error && <p className="alarm">{error}</p>}
         <ul className="saqueo-destinos">
-          {oferta?.destinos.map((one, i) => (
-            <li key={`${one.recurso}-${one.tipo}`} className={one.arriba ? 'is-arriba' : undefined}>
-              <h3>{one.nombre}</h3>
-              <p className={`saqueo-trae ${one.recurso}`}>
-                {one.recurso === 'monedas' ? 'Monedas' : resourceMeta(one.recurso).label}
-              </p>
-              <p className="saqueo-cuanto">
-                {one.recurso !== 'monedas' && <b>{formatAmount(one.material)} t</b>}
-                <b>{formatAmount(one.monedas)} monedas</b>
-              </p>
-              <p>{one.lema}</p>
-              <p className="saqueo-nivel">Nivel {one.nivel}{one.arriba && ' · peligroso'}</p>
-              <button type="button" className="btn btn-go" onClick={() => onGo(i, elegidos && ids)}>
-                Salir
-              </button>
-            </li>
-          ))}
+          {oferta?.destinos.map((one, i) => {
+            const monedas = formatAmount(one.monedas)
+            const material = one.recurso !== 'monedas' && `${formatAmount(one.material)} t`
+            const nombreLargo = [
+              one.nombre,
+              material && `${material} de ${resourceMeta(one.recurso).label.toLowerCase()}`,
+              `${monedas} monedas`,
+              `nivel ${one.nivel}`,
+              one.arriba && 'peligroso',
+            ].filter(Boolean).join(', ')
+            return (
+              <li key={`${one.recurso}-${one.tipo}`}>
+                <button
+                  type="button"
+                  className={`saqueo-destino${one.arriba ? ' is-arriba' : ''}`}
+                  title={one.lema}
+                  aria-label={nombreLargo}
+                  onClick={() => onGo(i, elegidos && ids)}
+                >
+                  <b className="saqueo-nombre">{one.nombre}</b>
+                  <span className="saqueo-cuanto">
+                    {material && (
+                      <span><ResourceIcon resource={one.recurso} size={22} />{material}</span>
+                    )}
+                    <span><ResourceIcon resource="money" size={22} />{monedas}</span>
+                  </span>
+                  <span className="saqueo-nivel">Nv {one.nivel}</span>
+                </button>
+              </li>
+            )
+          })}
         </ul>
         <div className="saqueo-escolta" role="group" aria-label="Con quién sales">
           <span className="nido-automata is-lider" title="Trípode, tú">
