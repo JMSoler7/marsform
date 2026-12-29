@@ -7,6 +7,35 @@
  * olvido. Los componentes irán migrando aquí; el mapa ya lo está.
  */
 
+/* Las letras van dentro del juego, con su licencia (`letras/OFL-*.txt`): nada se pide fuera. */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./letras/chakra-petch-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./letras/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./letras/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Share Tech Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./letras/share-tech-mono-latin-400-normal.woff2") format("woff2");
+}
+
 :root {
   /* El mundo — óxido cálido. Los mismos valores que render/palette.js. */
   --oxide: #C97A4A;
@@ -44,7 +73,29 @@
   --fast: 120ms;
   --normal: 220ms;
 
-  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* Las letras: Chakra Petch para títulos y texto, Share Tech Mono para las cifras. */
+  --letra: "Chakra Petch", "Trebuchet MS", system-ui, sans-serif;
+  --cifras: "Share Tech Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* «Visor», la pantalla del casco: azul noche, líneas finas y ámbar. */
+  --visor-noche: #0b1420;
+  --visor-chapa: #122231;
+  --visor-boton: #16303f;
+  --visor-linea: #35586c;
+  --visor-borde: #2f5a6e;
+  --visor-filo: #4c8aa0;
+  --visor-cian: #7df0ff;
+  --visor-hielo: #bff3ff;
+  --visor-texto: #e2f6fc;
+  --visor-tenue: #9cc3d0;
+  --visor-ambar: #ffb03a;
+  --visor-vida: #6ff0b4;
+  --visor-alerta: #ff8064;
+  --visor-bichos: #d4f04a;
+  --visor-carga: #5e4a3e;
+  --visor-velo: rgba(11, 20, 32, 0.88);
+  /* La esquina cortada de botones y avisos. */
+  --visor-corte: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 
   /* Ancho del panel acoplado, y cuánto sitio le deja al mapa. Se separan porque al
      colapsar el panel sigue midiendo lo mismo (se desliza fuera) pero deja de ocupar. */
@@ -75,7 +126,7 @@ body {
   overflow: hidden;
   background: #150f0e;
   color: var(--paper);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--letra);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -92,7 +143,7 @@ button:disabled {
    dígito, y bailaban todos. */
 .tabular,
 .mono {
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
 }
 
@@ -145,7 +196,7 @@ button:disabled {
   border-radius: 5px;
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
   color: var(--ink);
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -174,7 +225,7 @@ button:disabled {
   border-radius: 4px;
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 3px 0 rgba(0, 0, 0, 0.35);
   cursor: pointer;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
@@ -254,7 +305,7 @@ button:disabled {
 }
 
 .stencil {
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -323,13 +374,13 @@ button:disabled {
 .hud-tip {
   margin: 0;
   padding: 5px 10px;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   color: var(--ink);
 }
 
 .res-fig {
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
   font-size: 14px;
   font-weight: 700;
@@ -338,7 +389,7 @@ button:disabled {
 }
 
 .res-trend {
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
   font-size: 9.5px;
   font-weight: 700;
@@ -377,7 +428,7 @@ button:disabled {
   min-width: 100%;
   margin: 0;
   padding: 0 10px 6px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 11px;
   color: var(--paper-dim);
 }
@@ -525,7 +576,7 @@ button:disabled {
   justify-content: space-between;
   column-gap: 8px;
   padding: 0 4px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--paper);
@@ -552,7 +603,7 @@ button:disabled {
 
 .hud-planet {
   padding: 6px 10px;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--paper);
@@ -769,7 +820,7 @@ button:disabled {
   border-radius: 5px;
   box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 3px 0 #6b4a2c;
   cursor: pointer;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -969,7 +1020,7 @@ button:disabled {
 
 .card-sub {
   margin: 3px 0 0;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 10.5px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -978,7 +1029,7 @@ button:disabled {
 
 .card-level {
   margin-left: auto;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 17px;
   font-weight: 700;
   color: #ffb894;
@@ -986,7 +1037,7 @@ button:disabled {
 
 .section-title {
   margin: 0 0 8px;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1005,7 +1056,7 @@ button:disabled {
 
 .stat-label {
   flex-shrink: 0;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1019,7 +1070,7 @@ button:disabled {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--paper);
@@ -1038,7 +1089,7 @@ button:disabled {
 
 .stat-gain {
   color: #FFB894;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
   font-size: 12.5px;
   font-weight: 700;
@@ -1145,7 +1196,7 @@ button.alarm:hover { filter: brightness(1.2); }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   font-weight: 700;
@@ -1180,7 +1231,7 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .chain-arrow {
   color: var(--paper-faint);
-  font-family: var(--mono);
+  font-family: var(--cifras);
 }
 
 .clickable {
@@ -1327,7 +1378,7 @@ button.alarm:hover { filter: brightness(1.2); }
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 700;
@@ -1535,7 +1586,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .notice-eyebrow {
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -1588,7 +1639,7 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 7px 9px;
   background: var(--hud-well);
   border-radius: 5px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 11px;
   color: var(--paper-dim);
 }
@@ -1747,7 +1798,7 @@ button.alarm:hover { filter: brightness(1.2); }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 10px;
   color: #D9A94A;
   white-space: nowrap;
@@ -1763,7 +1814,7 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 3px;
   padding-left: 6px;
   border-left: 1px solid rgba(230, 201, 164, 0.3);
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 11px;
   color: var(--paper-dim);
 }
@@ -1816,7 +1867,7 @@ button.alarm:hover { filter: brightness(1.2); }
   border: 2px solid #6b4a8a;
   border-radius: 5px;
   cursor: pointer;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 10px;
   letter-spacing: 0.04em;
   transition: transform var(--fast) var(--ease-out);
@@ -1896,7 +1947,7 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 2px 7px;
   border: 1px solid currentColor;
   border-radius: 5px;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11.5px;
   font-weight: 700;
   color: #E0A33A;
@@ -2043,7 +2094,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .stock-count {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2110,7 +2161,7 @@ button.alarm:hover { filter: brightness(1.2); }
 /* Sobre la chapa: tinta arriba, que es donde es clara, y papel abajo, donde oscurece. */
 .door-title {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 24px;
   letter-spacing: 0.08em;
   text-align: center;
@@ -2362,7 +2413,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .coach-count {
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 9.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2403,7 +2454,7 @@ button.alarm:hover { filter: brightness(1.2); }
   align-items: center;
   gap: 5px;
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2431,7 +2482,7 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 8px 0;
   border: 0;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -2445,7 +2496,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .ladder {
   width: 100%;
   border-collapse: collapse;
-  font-family: var(--mono);
+  font-family: var(--cifras);
   font-size: 11.5px;
   color: var(--paper-dim);
 }
@@ -2608,11 +2659,11 @@ button.alarm:hover { filter: brightness(1.2); }
 /* ═══════════════════════════ la brigada ═══════════════════════════ */
 
 /* Las máquinas en puntos: lleno, trabajando; rojo y tachado, averiada; hueco, en casa. */
-.dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--paper); }
+.dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--cifras); font-size: 11px; color: var(--paper); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
 .dot.is-out { background: var(--amber); }
 .dot.is-broken { border-color: #E5604D; background: linear-gradient(45deg, transparent 38%, #E5604D 38% 62%, transparent 62%); }
-.fleet-state { font-family: var(--mono); font-size: 11px; color: var(--paper); }
+.fleet-state { font-family: var(--letra); font-size: 11px; color: var(--paper); }
 
 .fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
 .fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }

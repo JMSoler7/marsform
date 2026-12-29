@@ -130,7 +130,7 @@ export function workBar(ctx, cx, y, tile, { share = 0, seconds = null } = {}) {
   // Con un suelo de 11 px: en el móvil y con el mapa alejado tiene que seguir leyéndose.
   const fontSize = Math.max(11, tile * 0.12)
   ctx.save()
-  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  ctx.font = `${fontSize}px 'Share Tech Mono', monospace`
   const textW = label ? ctx.measureText(label).width : 0
   const pad = tile * 0.05
   const gap = label ? pad : 0

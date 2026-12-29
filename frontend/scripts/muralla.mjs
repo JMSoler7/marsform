@@ -551,7 +551,7 @@ async function compruebaPausa(page, tamano, foto) {
 
   await page.keyboard.press('p')
   await velo.waitFor()
-  assert.equal(await velo.innerText(), 'Pausa')
+  assert.equal(await velo.textContent(), 'Pausa')
   const antes = await estado()
   await page.keyboard.press('2')
   await page.keyboard.press('Space')

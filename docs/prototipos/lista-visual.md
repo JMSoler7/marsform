@@ -54,9 +54,9 @@ anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve
 - [ ] 12. Autómatas del mapa y sus iconos, a juego con el 3D.
 - [ ] 13. Muralla y torres del mapa.
 - [ ] 14. Edificios (33 en el catálogo), por familias.
-- [ ] 15. Interfaz de la partida: tarjetas, mira, avisos, victoria y derrota.
+- [x] 15. Interfaz de la partida: tarjetas, mira, avisos, victoria y derrota: B, «Visor», en el juego (#655).
 - [ ] 16. Entrada al juego: acceso, registro y carga.
-- [ ] 17. Tipografía propia.
+- [x] 17. Tipografía propia: Chakra Petch y Share Tech Mono, dentro del juego (#655).
 
 ## Más adelante
 - [ ] 18. Ceniza: sus siete castas, terreno y luz (la variante C «Mantis» puede servir).
