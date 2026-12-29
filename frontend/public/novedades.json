@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Diseño: los 33 edificios «Blindados»",
+    "texto": "Los edificios de la colonia son ahora naves blindadas, con el tejado rematado en color y una pieza encima que dice a qué se dedica cada una.",
+    "pr": 674,
+    "issue": 658
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Diseño: los autómatas del mapa con tinta y la muralla «Presa»",
     "texto": "Los autómatas del mapa, sus iconos y la muralla con sus torres se ven ahora como en la batalla, también los muros que dejaste a medias.",
     "pr": 673,
