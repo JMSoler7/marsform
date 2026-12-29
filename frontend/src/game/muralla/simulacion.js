@@ -335,7 +335,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const s = segs.filter((o) => !o.lock).map((o) => [o, cerca(o, b.x, b.z)[2]])
         .sort((a, c) => a[1] - c[1])[0]
       if (!s || s[1] > 4.5) {
-        di('Acércala a un hueco', 1.2)
+        di('Sin hueco', 1.2)
         return
       }
       const g = s[0]
@@ -388,7 +388,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       o.senuelo = 0
       tiembla(0.6)
       emite('caido', { bot: o.i })
-      di(`${o.nombre} ha caído. Acércate a repararlo`, 2.4)
+      di(`${o.nombre}: avería`, 2.4)
     }
   }
 
@@ -1124,7 +1124,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     // La partida no puede durar más de lo que admite el servidor.
     if (!S.end && S.t > dificultad.duracion_maxima - 10) {
       acaba(false)
-      di('Se ha hecho de noche', 3)
+      di('Noche cerrada', 3)
     }
     if (S.end) S.end += dt
   }
