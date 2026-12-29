@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Tutorial: el taller da otro Trípode y las máquinas se buscan en los nidos",
+    "texto": "El tutorial ya cuenta que subir el taller te da otro Trípode y que, con las incursiones, se destruyen nidos para llegar a los talleres enterrados en la niebla.",
+    "pr": 714,
+    "issue": 713
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Mapa del sector (▦): fuera las rayas de anillo y el número suelto",
     "texto": "El mapa del sector se ve más limpio: desaparecen las rayas que lo cruzaban y el número suelto de arriba.",
     "pr": 711,
