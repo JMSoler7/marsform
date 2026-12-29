@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import catalogo
+from . import nidos
 from . import support
 from . import terrain
 from .models import (
@@ -256,7 +257,12 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
         'key': blueprint.key,
         'name': blueprint.name,
         'icon': blueprint.icon,
-        'description': blueprint.description,
+        'description': (
+            niebla.descripcion_de_vigia(
+                blueprint.description,
+                incursiones=player.con_niebla and player.con_incursiones)
+            if player is not None and blueprint.key == support.WATCHTOWER
+            else blueprint.description),
         'kind': blueprint.kind,
         'familia': blueprint.familia,
         'produces': blueprint.produces,
@@ -690,14 +696,17 @@ def serialize_player(player, parcels=None, soldiers=None):
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('pk', 'parcel__x', 'parcel__y')
         ],
-        # Y las incursiones, por lo mismo: `x` e `y` son las del nido.
+        # Y las incursiones, por lo mismo: `x` e `y` son las del nido. `sellados`, los túneles que
+        # ya lo estaban, que hay que devolver al cerrarla.
         'incursiones': [
-            {'incursion': pk, 'x': x, 'y': y}
-            for pk, x, y in player.incursiones.filter(
+            {'incursion': pk, 'x': x, 'y': y, 'sellados': sellados}
+            for pk, x, y, sellados in player.incursiones.filter(
                 resultado='', zona__planeta__cuerpo=player.cuerpo_actual,
-            ).values_list('pk', 'zona__x', 'zona__y')
+            ).values_list('pk', 'zona__x', 'zona__y', 'zona__sellados')
         ],
         'niebla': serialize_fog(player),
+        # El interruptor de «Pruebas»: cómo se despeja la niebla.
+        'con_incursiones': player.con_incursiones,
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works, world=world,
             reserves=reserves),
@@ -759,6 +768,7 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
             x, y, player.map_seed, player.cuerpo_actual),
         en_niebla=hidden,
         dificultad_en=difficulty,
+        nidos=nidos.fichas(player),
         now=now,
         ajustes=settings,
     )
@@ -803,6 +813,8 @@ def serialize_fog(player):
             [x, y] for x, y in sorted(conocidas, key=lambda c: (c[1], c[0]))
             if terrain.in_world(x, y, cuerpo)],
         'pistas': hints,
+        # Los nidos a tiro; sin incursiones, ninguno.
+        'nidos': nidos.fichas(player, conocidas),
     }
 
 

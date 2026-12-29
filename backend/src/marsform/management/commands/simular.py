@@ -37,6 +37,8 @@ class Command(BaseCommand):
                                  'entero: para ver los umbrales que tardan semanas.')
         parser.add_argument('--ritmo', action='store_true',
                             help='Medir las esperas del jugador conectado (ver `docs/ritmo.md`).')
+        parser.add_argument('--sin-incursiones', action='store_true',
+                            help='Ganar terreno despeja, sin incursiones.')
         parser.add_argument('--json', action='store_true', help='El resumen, en JSON.')
 
     def handle(self, *args, **options):
@@ -53,6 +55,8 @@ class Command(BaseCommand):
         if dias is not None and not (math.isfinite(dias) and 0 < dias <= 365):
             raise CommandError('Los días van de más de 0 a 365.')
 
+        incursiones = not options['sin_incursiones']
+
         if options['ritmo']:
             if cada is not None or dias is not None:
                 raise CommandError('--ritmo es del jugador conectado: sin --cada ni --dias.')
@@ -60,11 +64,11 @@ class Command(BaseCommand):
             return
 
         if partidas is None and not options['json']:
-            self._una(simulador.simular(semilla, radio, cada, dias))
+            self._una(simulador.simular(semilla, radio, cada, dias, incursiones))
             return
 
         resumen = simulador.resumir([
-            simulador.simular(s, radio, cada, dias)
+            simulador.simular(s, radio, cada, dias, incursiones)
             for s in range(semilla, semilla + (partidas or 1))])
         if options['json']:
             self.stdout.write(json.dumps(resumen, indent=2, ensure_ascii=False))

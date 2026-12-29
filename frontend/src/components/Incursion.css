@@ -1,0 +1,41 @@
+/* La incursión usa la piel de la muralla (`Muralla.css`): aquí, solo lo suyo. */
+
+/* Adónde hay que ir, la carga o la cuenta atrás. */
+.incursion-meta {
+  flex: none;
+  box-sizing: border-box;
+  height: 60px;
+  min-width: 190px;
+  margin-left: auto;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--visor-chapa);
+  color: var(--visor-ambar);
+  font-family: var(--cifras);
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.incursion-meta.apura { color: #ff2a18; }
+.incursion .muralla-tarjetas > button { cursor: default; }
+.incursion .muralla-ayuda.incursion-ayuda { font-size: 22px; }
+.incursion-ayuda kbd {
+  padding: 2px 10px;
+  border: 1px solid var(--visor-filo);
+  background: var(--visor-boton);
+  font: inherit;
+  color: var(--visor-hielo);
+}
+/* Te están dando. */
+.incursion-dano {
+  position: absolute;
+  inset: var(--barra) 0 0;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 120px 30px #ff2a18;
+}
+@media (prefers-reduced-motion: reduce) {
+  .incursion-dano { display: none; }
+}

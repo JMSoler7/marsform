@@ -14,6 +14,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import nidos
 from . import support
 from . import terrain
 from . import visor
@@ -90,13 +91,13 @@ GAME_REFUSED = {
     muralla.CAIDOS: 'Los autómatas caídos no son de esta partida',
 }
 NOT_IN_RANGE = 'Ese nido no está a tiro'
+NO_LEADER = 'El Trípode no está libre'
+BAD_ESCORT = 'Esa escolta no está libre'
 RAID_HERE = 'Ya hay una incursión abierta a ese nido'
 NO_RAID = 'Esa incursión ya no está abierta'
 RAID_REFUSED = {
     incursion.TUNELES: 'Los túneles sellados no cuadran con la incursión',
     incursion.DURACION: 'La duración no cuadra con la incursión',
-    incursion.SIN_SELLAR: 'La incursión no está ganada: quedan túneles por sellar',
-    incursion.SELLADOS: 'Con todos los túneles sellados, la incursión está ganada',
     incursion.CAIDOS: 'Los autómatas caídos no son de esta incursión',
 }
 
@@ -199,27 +200,10 @@ def _tick(player):
 
 
 def _keep_watch(player):
-    """Apuntar lo que ven las torres de vigía: mudada o derribada la torre, se queda visto."""
-    if not player.con_niebla:
-        return
-    towers = support.watchtowers(player.active_parcels())
-    if not towers:
-        return
-    seen = {
-        (x, y) for x, y in niebla.a_la_vista_de_las_vigias(towers)
-        if terrain.in_world(x, y, player.cuerpo_actual)}
-    xs, ys = [x for x, _ in seen], [y for _, y in seen]
-    rows = {
-        (p.x, p.y): p
-        for p in player.celdas().filter(x__range=(min(xs), max(xs)), y__range=(min(ys), max(ys)))}
-    Parcel.objects.filter(
-        pk__in=[p.pk for cell, p in rows.items() if cell in seen and not p.reconocida],
-    ).update(reconocida=True)
-    missing = seen - set(rows)
-    if missing:
-        world = Planeta.de(player)
-        Parcel.objects.bulk_create(
-            [Parcel(planeta=world, x=x, y=y, reconocida=True) for x, y in sorted(missing)])
+    """Apuntar lo que despejan las torres de vigía: mudada o derribada la torre, se queda visto."""
+    if player.con_niebla:
+        player.recordar(niebla.despejan_las_vigias(
+            support.watchtowers(player.active_parcels()), incursiones=player.con_incursiones))
 
 
 def _expire_games(player, now):
@@ -1203,36 +1187,6 @@ def finish_game(request):
 # ── las incursiones ───────────────────────────────────────────────────────
 
 
-def _raid_map(player):
-    """El reparto en zonas, las filas guardadas por celda de nido y los índices a tiro. Sin niebla
-    no hay nidos."""
-    mapa = player.reparto()
-    saved = {(row.x, row.y): row for row in Planeta.de(player).zonas.all()}
-    if not player.con_niebla:
-        return mapa, saved, []
-    cleared = {
-        mapa.de[cell] for cell, row in saved.items() if row.despejada_en and cell in mapa.de}
-    return mapa, saved, zonas.a_tiro(mapa, despejadas=cleared, colonia=player.cells_held())
-
-
-def _nest_card(player, mapa, saved, index):
-    """Lo que se sabe de un nido: dónde está, su nivel, la pista y los túneles."""
-    zone = mapa.zonas[index]
-    x, y = zone.nido
-    level = incursion.nivel(zonas.anillo(x, y))
-    seed, cuerpo = player.map_seed, player.cuerpo_actual
-    row = saved.get(zone.nido)
-    return {
-        'x': x, 'y': y, 'nivel': level,
-        'pista': incursion.pista(
-            yacimientos={terrain.yacimiento(cx, cy, seed, cuerpo) for cx, cy in zone.celdas},
-            gigante=any(terrain.is_guarded(cx, cy, seed) for cx, cy in zone.celdas)),
-        'tuneles': incursion.tuneles(level, reglas=INCURSION),
-        'sellados': row.sellados if row else [],
-        'celdas': sorted(zone.celdas),
-    }
-
-
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
@@ -1240,8 +1194,39 @@ def list_nests(request):
     """Los nidos a tiro del planeta que se mira."""
     player = _player_for_update(request.user)
     _tick(player)
-    mapa, saved, in_range = _raid_map(player)
-    return Response([_nest_card(player, mapa, saved, index) for index in in_range])
+    return Response(nidos.fichas(player))
+
+
+def _raid_crew(soldiers, chosen):
+    """Quién entra en una incursión: tú con un Trípode y hasta `incursion.ESCOLTA` más.
+
+    `chosen` son los `id` de los autómatas elegidos para la escolta (repetido, dos plazas del mismo
+    taller), o `None` para que entren los primeros libres. Devuelve `(cuadrilla, error)`.
+    """
+    free = cuadrilla_libre(soldiers)
+    if not free:
+        return None, NO_FREE_AUTOMATA
+    is_leader = lambda soldier: soldier.soldier_type.key == incursion.LIDER
+    leader = next((one for one in free if is_leader(one[0])), None)
+    if leader is None:
+        # En un planeta sin Trípode manda el primero que haya.
+        if any(one.soldier_type and is_leader(one) for one in soldiers):
+            return None, NO_LEADER
+        leader = free[0]
+    free.remove(leader)
+    if chosen is None:
+        return [leader, *free[:incursion.ESCOLTA]], None
+    if (not isinstance(chosen, list) or len(chosen) > incursion.ESCOLTA
+            or not all(type(one) is int for one in chosen)):
+        return None, BAD_ESCORT
+    crew = [leader]
+    for pk in chosen:
+        found = next((one for one in free if one[0].pk == pk), None)
+        if found is None:
+            return None, BAD_ESCORT
+        free.remove(found)
+        crew.append(found)
+    return crew, None
 
 
 @api_view(['POST'])
@@ -1250,8 +1235,9 @@ def list_nests(request):
 def start_raid(request):
     """Empezar una incursión al nido de la zona de la celda `x`, `y`.
 
-    Como `start_game`: entran todos los autómatas libres, que quedan ocupados hasta que se termine.
-    Devuelve la semilla, el nivel, los túneles (cuántos y cuáles ya sellados) y los autómatas.
+    Entran tú y la `escolta` elegida (ver `_raid_crew`), que quedan ocupados hasta que se termine.
+    Devuelve la semilla, el nivel, los túneles (cuántos y cuáles ya sellados), si es la primera y
+    los autómatas, con el tuyo delante.
     """
     x, y = _coords(request)
     if x is None:
@@ -1259,21 +1245,23 @@ def start_raid(request):
 
     player = _player_for_update(request.user)
     now, active, soldiers = _tick(player)
-    mapa, saved, in_range = _raid_map(player)
+    seen = player.conocidas()
+    mapa, saved, in_range = nidos.a_tiro(player, seen)
     index = mapa.de.get((x, y))
     if index not in in_range:
         return Response({'error': NOT_IN_RANGE}, status=400)
-    card = _nest_card(player, mapa, saved, index)
+    card = nidos.ficha(player, mapa, saved, index, conocidas=seen, torres=[])
     zone = ZonaDeNiebla.objects.get_or_create(
         planeta=Planeta.de(player), x=card['x'], y=card['y'])[0]
     running = zone.incursiones.filter(resultado=Incursion.ABIERTA).first()
     if running is not None:
         return Response({'error': RAID_HERE, 'incursion': running.pk}, status=400)
 
-    crew = cuadrilla_libre(soldiers)
-    if not crew:
-        return Response({'error': NO_FREE_AUTOMATA}, status=400)
+    crew, error = _raid_crew(soldiers, request.data.get('escolta'))
+    if error:
+        return Response({'error': error}, status=400)
 
+    first = not player.incursiones.filter(resultado=Incursion.GANADA).exists()
     seed = player.map_seed
     raid = Incursion.objects.create(
         player=player, zona=zone, iniciada_en=now,
@@ -1289,7 +1277,7 @@ def start_raid(request):
     return Response({
         'incursion': raid.pk, 'x': card['x'], 'y': card['y'], 'semilla': raid.semilla,
         'nivel': raid.nivel, 'tuneles': raid.tuneles, 'sellados': zone.sellados,
-        'automatas': automata, 'tirador': muralla.tirador(reglas=MURALLA),
+        'primera': first, 'automatas': automata,
         'player': serialize_player(player, active),
     }, status=201)
 
@@ -1301,8 +1289,8 @@ def finish_raid(request):
     """Entregar una incursión. Pide `incursion`, `ganada`, `sellados` (todos los túneles sellados,
     también los de antes), `duracion` y `caidos` (los `id` de autómata que dio `start_raid`).
 
-    Ganada, la zona queda despejada. Perdida o retirada, guarda los túneles sellados y los caídos se
-    averían, como en la muralla.
+    Ganada, la zona queda despejada y vista. Perdida o retirada, guarda los túneles sellados y los
+    caídos se averían, como en la muralla.
     """
     raid_id, won = request.data.get('incursion'), request.data.get('ganada')
     if type(raid_id) is not int or type(won) is not bool:
@@ -1311,13 +1299,13 @@ def finish_raid(request):
     player = _player_for_update(request.user)
     now, _, _ = _tick(player)
     raid = player.incursiones.filter(
-        pk=raid_id, resultado=Incursion.ABIERTA).select_related('zona').first()
+        pk=raid_id, resultado=Incursion.ABIERTA).select_related('zona__planeta').first()
     if raid is None:
         return Response({'error': NO_RAID}, status=400)
 
     units = {unit.pk: unit for unit in raid.automatas.all()}
     result = incursion.revisar(
-        ganada=won, sellados=request.data.get('sellados'), antes=raid.zona.sellados,
+        sellados=request.data.get('sellados'), antes=raid.zona.sellados, ganada=won,
         tuneles=raid.tuneles, duracion=request.data.get('duracion'),
         caidos=request.data.get('caidos', []), automatas=units,
         transcurrido=(now - raid.iniciada_en).total_seconds(), reglas=INCURSION)
@@ -1335,7 +1323,11 @@ def finish_raid(request):
     raid.zona.save(update_fields=['sellados', 'despejada_en'])
 
     repair = muralla.segundos_de_averia(raid.anillo, reglas=MURALLA)
-    if not won:
+    if won:
+        with player.en(raid.zona.planeta.cuerpo):
+            mapa = player.reparto()
+            player.recordar(mapa.zonas[mapa.de[raid.zona.x, raid.zona.y]].celdas)
+    else:
         until = now + timedelta(seconds=repair)
         for pk in result.caidos:
             units[pk].caido = True
@@ -1348,6 +1340,24 @@ def finish_raid(request):
         'averia_segundos': repair,
         'player': serialize_player(player, player.active_parcels()),
     })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def set_raids(request):
+    """El interruptor «Incursiones» de los ajustes: `activas`. Es de cada partida."""
+    wanted = request.data.get('activas')
+    if type(wanted) is not bool:
+        return Response({'error': 'Falta si se encienden'}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    if player.con_incursiones != wanted:
+        player.poner_incursiones(wanted)
+        player.save(update_fields=['con_incursiones'])
+        # Al apagarlas, lo que las torres ya alcanzaban se apunta ahora.
+        _keep_watch(player)
+    return Response({'player': serialize_player(player)})
 
 
 @api_view(['GET'])
@@ -1872,6 +1882,8 @@ def skip_clock(request):
     # Las partidas abiertas y las averías.
     for game in player.conquistas.filter(resultado=ConquistaJugada.ABIERTA):
         ConquistaJugada.objects.filter(pk=game.pk).update(iniciada_en=game.iniciada_en - jump)
+    for raid in player.incursiones.filter(resultado=Incursion.ABIERTA):
+        Incursion.objects.filter(pk=raid.pk).update(iniciada_en=raid.iniciada_en - jump)
     for broken in Averia.objects.filter(soldier__parcel__owner=player):
         Averia.objects.filter(pk=broken.pk).update(hasta=broken.hasta - jump)
 

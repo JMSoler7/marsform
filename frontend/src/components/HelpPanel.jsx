@@ -3,7 +3,9 @@ import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
 import { MANDOS } from '../game/muralla/mandos'
 
-export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogout, busy }) {
+export default function HelpPanel({
+  config, player, onRaids, onReset, onNews, onTutorial, onLogout, busy,
+}) {
   const debugShown = useDebugShown()
 
   return (
@@ -27,6 +29,24 @@ export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogou
           </button>
         )}
       </div>
+
+      {/* Para comparar jugando las dos formas de despejar la niebla (§19). */}
+      {player?.niebla && (
+        <div className="help-tools" role="group" aria-label="Pruebas">
+          <p className="help-section">Pruebas</p>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!player.con_incursiones}
+            className="btn help-switch"
+            disabled={busy}
+            onClick={() => onRaids(!player.con_incursiones)}
+          >
+            <span>Incursiones</span>
+            <strong>{player.con_incursiones ? 'Encendido' : 'Apagado'}</strong>
+          </button>
+        </div>
+      )}
 
       {/* Solo donde el servidor concede las herramientas: en los demás no habría nada que enseñar. */}
       {config?.debug?.tools && (

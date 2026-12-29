@@ -22,6 +22,7 @@ urlpatterns = [
     path('incursion/nidos/', views.list_nests, name='nests'),
     path('incursion/empezar/', views.start_raid, name='raid-start'),
     path('incursion/terminar/', views.finish_raid, name='raid-finish'),
+    path('player/incursiones/', views.set_raids, name='set-raids'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),

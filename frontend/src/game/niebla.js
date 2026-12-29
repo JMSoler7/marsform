@@ -22,6 +22,11 @@ export function hintAt(player, x, y) {
   return (player?.niebla?.pistas ?? []).find((one) => one.x === x && one.y === y) ?? null
 }
 
+/** El nido a tiro que hay en (x, y), o `null`. Sin incursiones no hay ninguno. */
+export function nestAt(player, x, y) {
+  return (player?.niebla?.nidos ?? []).find((one) => one.x === x && one.y === y) ?? null
+}
+
 /** La pista en una frase corta, para la ficha. */
 export function hintText(hint) {
   if (hint?.brillo && hint.veta) return 'Algo brilla y asoma una veta.'

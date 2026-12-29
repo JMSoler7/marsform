@@ -16,7 +16,8 @@ import {
   OPENING_SECONDS, drawFog, drawHint, drawOpening, drawUnknown, drawVignette,
 } from '../render/fog'
 import { paintBeyond } from '../render/sector'
-import { hintAt, inFog, knownCells } from '../game/niebla'
+import { hintAt, inFog, knownCells, nestAt } from '../game/niebla'
+import { drawNests } from '../render/nidos'
 import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
   GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetFrame,
@@ -130,6 +131,9 @@ function originHidden(canvas, camera, origin) {
   })
 }
 
+// Lo que tarda la apertura en pasar de un anillo al siguiente, en partes de `OPENING_SECONDS`.
+const WAVE_DELAY = 0.22
+
 export default function MapCanvas({
   parcels, username, player, config, selected, onSelect, onDropBuild, onRelocate,
   origin, armed = null, onDisarm, focus = null, hint = null, onHintRect,
@@ -151,9 +155,13 @@ export default function MapCanvas({
   onWorld,
   // Con otra pantalla encima (la conquista jugada), no se pinta.
   paused = false,
+  // El nido que se acaba de destruir, `{x, y}`: su zona se abre desde él.
+  openFrom = null,
 }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
+  const openFromRef = useRef(openFrom)
+  openFromRef.current = openFrom
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
   const [size, setSize] = useState({ w: 800, h: 600 })
@@ -660,7 +668,10 @@ export default function MapCanvas({
       if (before && memory.seed === seed && [...before].every((key) => s.known.has(key))) {
         const cells = [...s.known].filter((key) => !before.has(key))
           .map((key) => key.split(',').map(Number))
-        if (cells.length > 0) memory.opening = { cells, at: clock }
+        const source = openFromRef.current
+        const from = source && cells.some(([x, y]) => `${x},${y}` === `${source.x},${source.y}`)
+          ? source : null
+        if (cells.length > 0) memory.opening = { cells, from, at: clock }
       } else {
         memory.opening = null
       }
@@ -669,19 +680,27 @@ export default function MapCanvas({
     }
     const { opening } = memory
     if (!opening) return
-    const t = (clock - opening.at) / OPENING_SECONDS
-    if (t >= 1) {
-      memory.opening = null
-      return
-    }
-    // El polvo se aparta de la celda propia más cercana, que es la recién ganada.
-    const away = opening.cells.map(([x, y]) => {
-      const [from] = (s.mine?.cells ?? [s.origin]).slice().sort(
-        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+    // Desde un nido, por anillos: primero él y luego cada vez más lejos.
+    const waves = new Map()
+    for (const [x, y] of opening.cells) {
+      // Sin nido, el polvo se aparta de la celda propia más cercana, que es la recién ganada.
+      const from = opening.from ?? (s.mine?.cells ?? [s.origin]).slice().sort(
+        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
       const length = Math.hypot(x - from.x, y - from.y) || 1
-      return { x, y, dx: (x - from.x) / length, dy: (y - from.y) / length }
-    })
-    drawOpening(ctx, away, tile, Math.max(0, t))
+      const wave = opening.from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? Math.round(Math.hypot(x - from.x, y - from.y)) : 0
+      if (!waves.has(wave)) waves.set(wave, [])
+      waves.get(wave).push({ x, y, dx: (x - from.x) / length, dy: (y - from.y) / length })
+    }
+    const t = (clock - opening.at) / OPENING_SECONDS
+    let left = false
+    for (const [wave, cells] of waves) {
+      const own = t - wave * WAVE_DELAY
+      if (own >= 1) continue
+      left = true
+      drawOpening(ctx, cells, tile, Math.max(0, own))
+    }
+    if (!left) memory.opening = null
   }
 
   function draw(ctx, clock) {
@@ -1128,6 +1147,8 @@ export default function MapCanvas({
         (x, y) => s.enclosed.has(cellKey(x, y)), clock)
       ;(s.player?.niebla?.pistas ?? []).forEach((hint) => drawHint(ctx, hint, tile, clock))
       drawReveal(ctx, s, tile, clock)
+      drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock,
+        (x, y) => inFog(s.known, x, y))
       // La silueta de la segunda máquina, **encima de la niebla**: la meta a la vista (#683).
       const goal = segundaMaquina(s.config, s.player)
       if (goal && inFog(s.known, goal.x, goal.y)) {
@@ -1165,7 +1186,8 @@ export default function MapCanvas({
       || inFog(s.known, s.selected.x, s.selected.y))) {
       selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
     }
-    if (s.hover && !s.relocating && hintAt(s.player, s.hover.x, s.hover.y)) {
+    if (s.hover && !s.relocating && (hintAt(s.player, s.hover.x, s.hover.y)
+      || nestAt(s.player, s.hover.x, s.hover.y))) {
       targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
     }
 
@@ -1536,8 +1558,9 @@ export default function MapCanvas({
       return
     }
     if (drag.current.moved) return
-    // De la niebla solo se pulsa aquello de lo que se intuye algo.
-    if (!isVisible(cell.x, cell.y) && !hintAt(player, cell.x, cell.y)) return
+    // De la niebla solo se pulsa aquello de lo que se intuye algo, y los nidos a tiro.
+    if (!isVisible(cell.x, cell.y) && !hintAt(player, cell.x, cell.y)
+      && !nestAt(player, cell.x, cell.y)) return
     // Fuera del sector no hay celda que seleccionar. El servidor también lo rechaza, pero abrir
     // un panel para que conteste «ahí no hay nada» sería enseñar un error que se podía evitar.
     if (!inWorld(cell.x, cell.y, config, origin)) return

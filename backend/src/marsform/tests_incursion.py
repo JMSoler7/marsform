@@ -3,11 +3,17 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import nidos
 from .catalogo import INCURSION
-from .models import Averia, Incursion, Planeta, Player, ZonaDeNiebla
+from .models import (
+    Averia, BuildingBlueprint, Incursion, Parcel, Planeta, Player, Soldier, ZonaDeNiebla,
+)
 from .motor import incursion, zonas
 
 API = '/api/marsform/'
@@ -111,7 +117,7 @@ class ZonasTests(SimpleTestCase):
 
 
 @override_settings(GAME_NIEBLA=True)
-class ApiTests(TestCase):
+class ApiBase(TestCase):
 
     def setUp(self):
         user = User.objects.create_user(username='incursion', password='incursion123')
@@ -153,6 +159,10 @@ class ApiTests(TestCase):
             'duracion': duracion, 'caidos': list(caidos),
         }, content_type='application/json')
 
+
+@override_settings(GAME_NIEBLA=True)
+class ApiTests(ApiBase):
+
     def test_los_nidos_a_tiro_dicen_nivel_y_pista(self):
         nidos = self.nidos()
 
@@ -175,13 +185,20 @@ class ApiTests(TestCase):
         self.assertEqual(estado['soldiers'][0]['out'], len(partida['automatas']))
         self.assertEqual(
             estado['incursiones'],
-            [{'incursion': partida['incursion'], 'x': partida['x'], 'y': partida['y']}])
+            [{'incursion': partida['incursion'], 'x': partida['x'], 'y': partida['y'],
+              'sellados': []}])
         # Sin nadie libre no hay otra incursión ni conquista.
         otra = self.empezar(self.nidos()[1])
         self.assertEqual(otra.status_code, 400)
         self.assertIn('libre', otra.json()['error'])
         repetida = self.empezar(partida)
         self.assertEqual(repetida.json()['incursion'], partida['incursion'])
+
+    def test_sellar_los_tuneles_no_es_obligatorio(self):
+        partida = self.empezada()
+        self.adelantar(60)
+
+        self.assertEqual(self.terminar(partida, True, sellados=[0]).status_code, 200)
 
     def test_no_se_empieza_una_que_no_esta_a_tiro(self):
         a_tiro = {(n['x'], n['y']) for n in self.nidos()}
@@ -241,10 +258,7 @@ class ApiTests(TestCase):
 
     def test_un_final_que_no_cuadra_deja_la_incursion_abierta(self):
         partida = self.empezada()
-        todos = list(range(partida['tuneles']))
         for cambios in (
-                {'ganada': True, 'sellados': [0]},
-                {'ganada': False, 'sellados': todos},
                 {'ganada': False, 'sellados': [partida['tuneles']]},
                 {'ganada': False, 'sellados': [0, 0]},
                 {'ganada': True, 'duracion': 60},  # no ha pasado ese rato
@@ -266,3 +280,158 @@ class ApiTests(TestCase):
         self.assertFalse(Incursion.objects.exists())
         self.assertFalse(ZonaDeNiebla.objects.exists())
         self.assertFalse(Planeta.objects.filter(zonas__isnull=False).exists())
+
+
+@override_settings(GAME_NIEBLA=True)
+class InterruptorTests(ApiBase):
+    """Las dos formas de despejar, cambiando de una a otra."""
+
+    def poner(self, activas):
+        response = self.client.post(
+            API + 'player/incursiones/', {'activas': activas}, content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()['player']
+
+    def conocidas(self, jugador=None):
+        return {tuple(c) for c in (jugador or self.jugador())['niebla']['conocidas']}
+
+    def propia(self, x, y, **campos):
+        Parcel.objects.update_or_create(
+            planeta=Planeta.de(self.player), x=x, y=y,
+            defaults={'owner': self.player, **campos})
+
+    def test_nace_encendido_y_solo_se_ve_la_casa(self):
+        estado = self.jugador()
+
+        self.assertTrue(estado['con_incursiones'])
+        casa = self.player.reparto().zonas[zonas.CASA].celdas
+        self.assertEqual(self.conocidas(estado), set(casa))
+        self.assertTrue(estado['niebla']['nidos'])
+
+    def test_ganar_una_celda_no_despeja_las_vecinas(self):
+        antes = self.conocidas()
+        self.propia(0, -1)
+
+        self.assertEqual(self.conocidas(), antes)
+
+    def test_la_vigia_no_despeja_pero_dice_que_hay(self):
+        antes = self.conocidas()
+        nido = self.nidos()[0]
+        x, y = nido['celdas'][0]
+        self.propia(x, y, level=1, blueprint=BuildingBlueprint.objects.get(key='vigia'))
+
+        self.assertLessEqual(self.conocidas() - antes, {(x, y)})
+        detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
+        self.assertEqual(set(detalle[0]), {'depositos', 'gigantes', 'nidos'})
+
+    def test_apagado_se_comporta_como_antes_y_sin_nidos(self):
+        estado = self.poner(False)
+
+        self.assertFalse(estado['con_incursiones'])
+        self.assertEqual(estado['niebla']['nidos'], [])
+        self.assertEqual(self.nidos(), [])
+        self.assertEqual(self.empezar({'x': 9, 'y': 9}).status_code, 400)
+        self.assertIn((0, 2), self.conocidas(estado))
+        self.propia(5, 5)
+        self.assertLessEqual(
+            {(x, y) for x in (4, 5, 6) for y in (4, 5, 6)}, self.conocidas())
+
+    def test_cambiar_varias_veces_no_tapa_nada_ni_pierde_zonas_ni_tuneles(self):
+        partida = self.empezada()
+        self.adelantar(60)
+        self.assertEqual(self.terminar(partida, True, sellados=[]).status_code, 200)
+        segunda = self.empezada()
+        self.adelantar(60)
+        self.assertEqual(self.terminar(segunda, False, sellados=[1]).status_code, 200)
+        guardado = list(ZonaDeNiebla.objects.order_by('pk').values(
+            'x', 'y', 'despejada_en', 'sellados'))
+        visto = self.conocidas()
+
+        celda = 3
+        for activas in (False, True, False, True):
+            estado = self.poner(activas)
+            ahora = self.conocidas(estado)
+            self.assertLessEqual(visto, ahora, activas)
+            # Ganar terreno a mitad, que sin incursiones despeja.
+            self.propia(celda, celda)
+            celda += 2
+            visto = self.conocidas()
+            self.assertLessEqual(ahora, visto)
+            self.assertEqual(
+                list(ZonaDeNiebla.objects.order_by('pk').values(
+                    'x', 'y', 'despejada_en', 'sellados')), guardado)
+            # Siempre hay forma de avanzar: un nido a tiro, o una celda conocida junto a la colonia.
+            if activas:
+                self.assertTrue(self.nidos())
+            else:
+                libres = {
+                    c for p in self.player.cells_held() for c in pegadas(*p)
+                } - self.player.cells_held() - {(0, 0)}
+                self.assertTrue(libres & visto)
+
+    def test_una_zona_medio_vista_conserva_su_nido(self):
+        self.poner(False)
+        self.poner(True)
+        conocidas = self.conocidas()
+        for nido in self.nidos():
+            self.assertEqual(
+                nido['despeja'], len([c for c in nido['celdas'] if tuple(c) not in conocidas]))
+            self.assertGreater(nido['despeja'], 0)
+
+    def test_con_un_solo_automata_se_entra(self):
+        soldado = Soldier.objects.get(parcel__owner=self.player)
+        # De las dos plazas del taller de partida, una averiada.
+        Averia.objects.create(soldier=soldado, hasta=timezone.now() + timedelta(hours=1))
+
+        partida = self.empezada()
+
+        self.assertEqual([a['chasis'] for a in partida['automatas']], ['raso'])
+        self.assertTrue(partida['primera'])
+
+    def test_la_escolta_se_elige_y_tiene_tope(self):
+        nido = self.nidos()[0]
+        response = self.client.post(
+            API + 'incursion/empezar/', {'x': nido['x'], 'y': nido['y'], 'escolta': [999999]},
+            content_type='application/json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('escolta', response.json()['error'])
+
+    def test_la_franja_propone_el_nido(self):
+        opciones = self.jugador()['ahora']['opciones']
+
+        nidos = [o for o in opciones if o['tipo'] == 'incursion']
+        self.assertEqual(len(nidos), 1)
+        self.assertIn((nidos[0]['x'], nidos[0]['y']), {(n['x'], n['y']) for n in self.nidos()})
+
+
+class MigracionTests(TransactionTestCase):
+
+    def migrar(self, destino):
+        executor = MigrationExecutor(connection)
+        executor.migrate([('marsform', destino)])
+        executor.loader.build_graph()
+        return executor.loader.project_state([('marsform', destino)]).apps
+
+    def test_una_partida_empezada_no_pierde_nada_y_tiene_un_nido_a_tiro(self):
+        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
+        self.addCleanup(self.migrar, ultima)
+        antes = self.migrar('0032_incursion_zonadeniebla_incursionautomata_and_more')
+        user = antes.get_model('auth', 'User').objects.create(username='empezada')
+        player = antes.get_model('marsform', 'Player').objects.create(
+            user_id=user.pk, con_niebla=True)
+        planeta = antes.get_model('marsform', 'Planeta').objects.create(
+            partida=player, semilla=5, temperatura=0, presion=0, oxigeno=0, agua=0)
+        for x, y in ((0, 1), (1, 2), (2, 3)):
+            antes.get_model('marsform', 'Parcel').objects.create(
+                planeta=planeta, x=x, y=y, owner=player)
+        veia = {
+            (x + dx, y + dy) for x, y in ((0, 0), (0, 1), (1, 2), (2, 3))
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+        self.migrar(ultima)
+
+        partida = Player.objects.get(user_id=user.pk)
+        self.assertTrue(partida.con_incursiones)
+        self.assertLessEqual(veia, partida.conocidas())
+        self.assertTrue(nidos.fichas(partida))

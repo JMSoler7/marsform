@@ -1,4 +1,5 @@
-"""La niebla (`docs/diseno.md` §13): ganar terreno despeja."""
+"""La niebla (`docs/diseno.md` §13) con las incursiones apagadas: ganar terreno despeja. Las
+incursiones y el interruptor, en `tests_incursion`."""
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
@@ -21,7 +22,9 @@ def cuadrado(x, y, pasos):
 class MotorTests(SimpleTestCase):
 
     def conocidas(self, propias=(), vistas=(), vigias=()):
-        return niebla.conocidas(propias=propias, vistas=vistas, vigias=vigias, ajustes=settings)
+        return niebla.conocidas(
+            propias=propias, vistas=vistas, vigias=vigias, casa=(), incursiones=False,
+            ajustes=settings)
 
     def test_al_empezar_se_ven_la_muralla_y_sus_vecinas(self):
         self.assertEqual(
@@ -51,6 +54,8 @@ class ApiTests(TestCase):
         response = self.client.get(API + 'player/')
         self.assertEqual(response.status_code, 200, response.content)
         self.player = Player.objects.get(user=user)
+        self.player.con_incursiones = False
+        self.player.save(update_fields=['con_incursiones'])
 
     def jugador(self):
         response = self.client.get(API + 'player/')

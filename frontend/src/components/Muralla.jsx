@@ -651,7 +651,7 @@ export default function Muralla({
  * Los caídos y lo que falta para que vuelvan; cuando vuelven, nada. Sin hora (el servidor no ha
  * guardado la partida), solo cuántos son.
  */
-function Averias({ caidos, vuelven }) {
+export function Averias({ caidos, vuelven }) {
   useTicker(250)
   const quedan = vuelven ? (vuelven - Date.now()) / 1000 : null
   if (quedan !== null && quedan <= 0) return null

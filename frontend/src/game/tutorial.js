@@ -90,21 +90,25 @@ export const CHAIN = [
  * **El repaso**, para «Volver a ver el tutorial» en una colonia que ya ha pasado la apertura: ahí no
  * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
  */
+const NIEBLA_DE_SIEMPRE = 'Ganar una celda despeja las de alrededor.'
+const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
+
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace a su autómata más fuerte.'],
-  ['Niebla', 'Ganar una celda despeja las de alrededor.'],
+  ['Niebla', NIEBLA_DE_SIEMPRE],
   ['Marte', 'Calefactor, gas y agua lo cambian.'],
   ['El mapa', 'Cada taller trae una máquina nueva.'],
 ]
 
 /** La tarjeta `index` del repaso, o `null` si ya no quedan. `ack` es la siguiente. */
-export function reviewStep(index) {
+export function reviewStep(index, incursiones) {
   if (index == null || index >= REVIEW.length) return null
-  const [title, text] = REVIEW[index]
+  const [title, siempre] = REVIEW[index]
+  const text = incursiones && siempre === NIEBLA_DE_SIEMPRE ? NIEBLA_DE_NIDOS : siempre
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
@@ -156,7 +160,10 @@ export function tutorialStep(state) {
   if (CHAIN.every((link) => built.has(link.key))) {
     const post = mine.find((parcel) => parcel.soldier)
     if (Number(post?.level ?? 1) > 1) {
-      if (read < READ_FOG) return { ...FOG, goal: total() - 3 }
+      if (read < READ_FOG) {
+        const text = player.con_incursiones ? NIEBLA_DE_NIDOS : FOG.text
+        return { ...FOG, text, goal: total() - 3 }
+      }
       if (read < READ_MARS) return { ...MARS, goal: total() - 2 }
       return { ...LAST, goal: total() - 1 }
     }
@@ -326,7 +333,7 @@ const FOG = {
   closing: true,
   ack: READ_FOG,
   title: 'Niebla',
-  text: 'Ganar una celda despeja las de alrededor.',
+  text: NIEBLA_DE_SIEMPRE,
 }
 
 const MARS = {

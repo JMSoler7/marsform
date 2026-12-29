@@ -107,6 +107,11 @@ function biomeAt(latX, latY, origin) {
   return pick < 0.3 ? 'dune' : pick < 0.52 ? 'basalt' : pick < 0.68 ? 'oxide' : null
 }
 
+/** El terreno de una celda (`'dune'`, `'basalt'`, `'ice'`, `'oxide'` o `null`): el del punto de la
+ * retícula que le cae más cerca, que es el que se ve pintado. */
+export const biomeOfCell = (x, y, origin) => (
+  biomeAt(Math.round(x / LATTICE), Math.round(y / LATTICE), origin))
+
 function paintBiomes(ctx, originCellX, originCellY, cells, origin) {
   const px = (cx) => (cx - originCellX) * BASE
   const py = (cy) => (cy - originCellY) * BASE
