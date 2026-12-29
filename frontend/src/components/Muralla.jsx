@@ -81,6 +81,7 @@ export default function Muralla({
         id: res.data.partida,
         J: reglas.crearPartida(res.data),
         semilla: res.data.semilla,
+        anillo: res.data.dificultad.anillo,
         crearEscena: dibujo.crearEscena,
         dibujaMinimapa: minimapa.dibujaMinimapa,
       })
@@ -116,7 +117,9 @@ export default function Muralla({
   useEffect(() => {
     if (!partida) return undefined
     const { J } = partida
-    const dibujo = partida.crearEscena(lienzo.current, J, { semilla: partida.semilla })
+    const dibujo = partida.crearEscena(lienzo.current, J, {
+      semilla: partida.semilla, anillo: partida.anillo,
+    })
     escena.current = dibujo
     let raf = 0
     let antes = performance.now()
