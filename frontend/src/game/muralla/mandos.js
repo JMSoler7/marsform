@@ -1,4 +1,4 @@
-/** Los mandos de la muralla (§18), para ☰ y para la pausa: etiqueta y tecla, sin frases. */
+/** Los mandos de la muralla (§18), para la pausa: etiqueta y tecla, sin frases. */
 export const MANDOS = [
   ['Disparar', 'Clic izquierdo'],
   ['Mover', 'Clic derecho'],
