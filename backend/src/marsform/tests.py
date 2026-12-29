@@ -1801,18 +1801,9 @@ class WorldTests(ColonyTests):
                 self.assertTrue(terrain.in_world(x, y))
 
 
-@override_settings(GAME_APERTURA_CELDAS=0)
 class WorksTests(ColonyTests):
-    """La obra: el reloj de la colonia, y la cuadrilla que lo lleva.
-
-    Lo que estas pruebas fijan es la parte del diseño que se rompería sin darse cuenta. Los tiempos
-    concretos no: ésos se tocan. Que **una obra no produzca hasta terminar**, que **ya consuma**, y
-    que **la cuadrilla sea un cuello de botella real**, sí.
-
-    **Sin la apertura.** Con la cadena a medias construir es instantáneo y el primer ascenso del
-    taller también —ver `construccion.opening_build` y `opening_upgrade`— así que estas pruebas no
-    tendrían obra que medir: lo que fijan es el reloj de una partida en marcha. Se apaga con
-    `GAME_APERTURA_CELDAS=0`. La apertura tiene sus propias pruebas en `ConqueredGroundTests`.
+    """Levantar es al momento, salvo lo que tiene reloj (hoy, el Puerto). De una obra en marcha se
+    fija que **no produzca hasta terminar** y que **ya consuma**.
     """
 
     def order(self, key='solar'):
@@ -1879,13 +1870,8 @@ class WorksTests(ColonyTests):
         self.assertFalse(parcel.working)
         self.assertEqual(parcel.pending_level, 0)
 
-    @override_settings(GAME_CREWS=4)
     def test_a_unique_building_cannot_be_ordered_twice(self):
-        """Y una obra a medias cuenta: si no, se lanzan dos y al terminar hay dos.
-
-        Con cuadrillas de sobra a propósito: lo que se prueba es la unicidad, y si la segunda obra
-        se rechazara por falta de cuadrilla la prueba pasaría sin comprobar nada.
-        """
+        """El segundo se rechaza. Que una obra a medias también cuenta se prueba en `tests_motor`."""
         self.grant_economy()
         # Se marca único aquí: el que lo era de serie, el arsenal, está retirado.
         BuildingBlueprint.objects.filter(key='banco').update(unique=True)
@@ -2598,19 +2584,13 @@ class ChargeTests(ColonyTests):
 
 
 @override_settings(GAME_DEBUG_TOOLS=True)
-@override_settings(GAME_APERTURA_CELDAS=0)
 class InstantWorkTests(ColonyTests):
-    """El interruptor de obra instantánea: construir al momento, sin obra y sin cuadrilla.
+    """El interruptor de obra instantánea: construir al momento también lo que tiene reloj.
 
-    Existe porque probar un edificio de conquista cuesta seis horas de reloj. Lo que estas pruebas
+    Existe porque probar el Puerto cuesta seis horas de reloj. Lo que estas pruebas
     fijan no es la comodidad, es **la puerta**: el cliente pide y el servidor concede. Con las
     herramientas apagadas, la cabecera no vale nada — y eso es lo único de aquí que importaría si
     alguna vez esto sale de una máquina de desarrollo.
-
-    **Sin la apertura.** Mientras la cadena no está en pie construir ya es instantáneo, y el primer
-    ascenso del taller también —ver `construccion.opening_build` y `opening_upgrade`— así que en una
-    colonia recién aterrizada no habría nada que distinguir: el interruptor y la apertura harían lo
-    mismo. Con las dos apagadas, lo que se mide es el interruptor.
     """
 
     def empty(self):

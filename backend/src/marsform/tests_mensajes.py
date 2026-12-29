@@ -1,8 +1,7 @@
 """Los mensajes que llegan al jugador: ninguno sale con las llaves sin rellenar (#323).
 
-El fallo que motiva esto: dos constantes `NO_CREW` en `views.py`, y la segunda, que era una
-plantilla, tapaba a la primera. Construir con las cuadrillas ocupadas contestaba «Esta obra pide
-{trades}…».
+El fallo que motiva esto: dos constantes con el mismo nombre en `views.py`, y la segunda, que era
+una plantilla, tapaba a la primera: el jugador leía «Esta obra pide {trades}…».
 """
 
 import ast
@@ -77,25 +76,12 @@ class PlantillasTests(SimpleTestCase):
 
 
 @override_settings(GAME_NIEBLA=False)
-class SinCuadrillaTests(ColonyTests):
-    """Las dos respuestas de «no hay cuadrilla», pedidas como las pide el juego."""
+class SinAutomataTests(ColonyTests):
+    """La respuesta de «no hay autómata libre», pedida como la pide el juego."""
 
     def assertRellenado(self, mensaje):
         self.assertNotIn('{', mensaje)
         self.assertNotIn('}', mensaje)
-
-    def test_construir_con_las_cuadrillas_ocupadas(self):
-        with self.grant_power():
-            self.player.money = 100000
-            self.player.save()
-            for _ in range(10):
-                parcela = self.grant_parcel()
-                respuesta = self.post(
-                    'parcels/build/', x=parcela.x, y=parcela.y, blueprint='solar')
-                if 'error' in respuesta:
-                    break
-        self.assertEqual(respuesta.get('error'), views.NO_BUILD_CREW)
-        self.assertRellenado(respuesta['error'])
 
     def test_conquistar_sin_automata_libre(self):
         # La primera partida se lleva todas las plazas; la segunda ya no encuentra ninguna.
