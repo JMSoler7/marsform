@@ -20,6 +20,9 @@ export const YO = {
   radio: 4.6, golpe: 95, salto: 2.2,
 }
 export const CARGA = { pone: 13, cerca: 5.5 }
+// Lo que aguanta un túnel; lo que le quita un cañonazo tuyo (con el Trípode sin mejorar, dos lo
+// sellan) y cualquier otro estallido; y a qué distancia se avisa de cómo se sella.
+export const TUNEL = { vida: 260, canonazo: 130, estallido: 70, aviso: 14 }
 // La cuenta atrás: lo que se tarda andando en volver, con este margen, y unos segundos de más.
 export const CUENTA = { margen: 1.7, extra: 3, primera: 14 }
 const TOPE = 80
@@ -42,7 +45,7 @@ export function crearIncursion(datos) {
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const S = {
     t: 0, fase: 'ida', carga: 0, cuenta: 0, fin: null, muertos: 0, temblor: 0,
-    recambio: !!C.desvio, oleada: 0, emboscadas: new Set(),
+    recambio: !!C.desvio, oleada: 0, avisado: false, emboscadas: new Set(),
   }
   const mando = { x: 0, z: 0, ax: 10, az: 0, fuego: false, canon: false, salto: false }
   const hace = (o) => ({
@@ -71,7 +74,7 @@ export function crearIncursion(datos) {
   let orden = null
   const sellados = new Set(datos.sellados)
   const tuneles = C.tuneles.slice(0, datos.tuneles).map(([x, z], i) => ({
-    i, x, z, hp: 260, max: 260, sale: 1, vivos: 0, sellado: sellados.has(i),
+    i, x, z, hp: TUNEL.vida, max: TUNEL.vida, sale: 1, vivos: 0, sellado: sellados.has(i), estallidos: 0,
   }))
   let bichos = []
   let proyectiles = []
@@ -153,7 +156,7 @@ export function crearIncursion(datos) {
     emite('sellado', { x: t.x, z: t.z })
     emite('di', { texto: 'Túnel sellado', s: 1.4 })
   }
-  function estalla(x, z, r, n) {
+  function estalla(x, z, r, n, aTunel = TUNEL.estallido) {
     emite('estallido', { x, z, r })
     S.temblor = max(S.temblor, 0.45)
     for (const b of bichos) {
@@ -165,7 +168,9 @@ export function crearIncursion(datos) {
       hiere(b, n * (q < r * 0.5 ? 1 : 0.65), (b.x - x) / (q || 1), (b.z - z) / (q || 1))
     }
     for (const t of tuneles) {
-      if (!t.sellado && hypot(t.x - x, t.z - z) < r + 1.5) danaTunel(t, 70 * yo.serie)
+      if (t.sellado || hypot(t.x - x, t.z - z) >= r + 1.5) continue
+      t.estallidos++
+      danaTunel(t, aTunel * yo.serie)
     }
     despierta(x, z, 16)
   }
@@ -219,7 +224,7 @@ export function crearIncursion(datos) {
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
     if (quien?.d) hiere(quien, dano, dx, dz)
     if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
-    else if (quien) danaTunel(quien, dano * 0.35)
+    if (quien && !quien.d) danaTunel(quien, dano * 0.35)
   }
 
   function mueveYo(dt) {
@@ -291,6 +296,7 @@ export function crearIncursion(datos) {
     proyectiles.push({
       x0: m.x, z0: m.z, x1: x, z1: z, t: 0, dura: 0.25 + lejos * 0.022,
       golpe: YO.golpe * m.serie, radio: YO.radio * m.area,
+      aTunel: m.yo ? TUNEL.canonazo : TUNEL.estallido,
     })
     emite('canonazo', { x: m.x, z: m.z, a: atan2(z - m.z, x - m.x) })
   }
@@ -529,6 +535,13 @@ export function crearIncursion(datos) {
     }
   }
 
+  /** Cómo se sella, una sola vez: con el primer túnel abierto que tengas cerca. */
+  function avisa() {
+    if (S.avisado || !tuneles.some((t) => !t.sellado && hypot(t.x - yo.x, t.z - yo.z) < TUNEL.aviso)) return
+    S.avisado = true
+    emite('di', { texto: 'Séllalo a cañonazos: dejarán de salir', s: 4 })
+  }
+
   function mision(dt) {
     const q = hypot(yo.x - nx, yo.z - nz)
     if (S.recambio && hypot(yo.x - C.desvio[0], yo.z - C.desvio[1]) < 2.4) {
@@ -577,11 +590,12 @@ export function crearIncursion(datos) {
       mueveYo(dt)
       escolta.forEach((m, i) => mueveEscolta(m, i, dt))
       if (!S.fin) salen(dt)
+      if (!S.fin) avisa()
       if (!S.fin) mision(dt)
     }
     for (const p of proyectiles) {
       p.t += dt / p.dura
-      if (p.t >= 1) estalla(p.x1, p.z1, p.radio, p.golpe)
+      if (p.t >= 1) estalla(p.x1, p.z1, p.radio, p.golpe, p.aTunel)
     }
     proyectiles = proyectiles.filter((p) => p.t < 1)
     if (S.fin !== 'ganas') for (const b of bichos) if (!b.dead) mueveBicho(b, dt)
