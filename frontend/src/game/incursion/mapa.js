@@ -5,7 +5,7 @@
  */
 import { azar } from '../muralla/geometria.js'
 
-const { hypot, min, max, sin, cos, atan2, floor, PI } = Math
+const { abs, hypot, min, max, sin, cos, atan2, floor, PI } = Math
 
 export const FORMAS = ['pasillo', 'salas', 'horquilla', 'anillo']
 // Los que duermen en un cañón entero, antes de contar el nivel y la escolta.
@@ -13,6 +13,9 @@ const DORMIDOS = 120
 const EN_EMBOSCADA = 52
 // El nivel a partir del cual el cañón ya no se alarga más.
 const NIVEL_LARGO = 7
+// Lo que hay como poco de un túnel a una emboscada y a una grieta: con lo que se desperdigan al
+// salir, nada asoma a menos de 7 de un túnel.
+export const LEJOS = { emboscada: 12, grieta: 10 }
 
 /**
  * Un plano vacío y con qué se va llenando. `nodos` son `[x, z, medio ancho]`, y el 0 es la salida,
@@ -78,7 +81,8 @@ function pasillo(R, k) {
   })
   for (let i = 3; i < n; i += 2) P.duermen(eje[i], 1.3)
   P.duermen(P.nido, 3, -1, 0, 9)
-  for (const i of [3, n - 2, 6, n, 1, 5]) P.tunel(eje[i], P.nodos[eje[i]][1] < 0 ? -PI / 2 : PI / 2)
+  // Con ocho tramos, `n - 2` es el 6: dos túneles no comparten sitio, o sellar uno no se notaría.
+  for (const i of [3, n - 2, n === 8 ? 7 : 6, n, 1, 5]) P.tunel(eje[i], P.nodos[eje[i]][1] < 0 ? -PI / 2 : PI / 2)
   P.emboscadas = 6
   return P
 }
@@ -226,7 +230,8 @@ const PLANOS = { pasillo, salas, horquilla, anillo }
 /** Qué forma le toca a un nido: la dice su semilla. */
 export const formaDe = (semilla) => FORMAS[floor(azar(semilla ^ 0x5a1a)() * FORMAS.length)]
 
-export function creaCanon(semilla, { primera = false, nivel = 1 } = {}) {
+/** `tuneles`, cuántos de los del plano se abren en esta partida. */
+export function creaCanon(semilla, { primera = false, nivel = 1, tuneles = 6 } = {}) {
   const R = azar(semilla)
   const lado = R() < 0.5 ? -1 : 1
   const forma = primera ? 'corta' : formaDe(semilla)
@@ -341,12 +346,57 @@ export function creaCanon(semilla, { primera = false, nivel = 1 } = {}) {
     })
     camino.push(a === i ? b : a)
   }
-  const emboscadas = [...new Set(Array.from({ length: plan.emboscadas }, (_, i) => (
-    camino[1 + floor(((i + 0.5) * (camino.length - 2)) / plan.emboscadas)])))]
+  const bocas = plan.tuneles.map(([i, dx, dz]) => desde(i, dx, dz))
+  const libre = (x, z, q) => bocas.slice(0, tuneles).every(([tx, tz]) => hypot(tx - x, tz - z) >= q)
+
+  // Las emboscadas, repartidas por el camino de vuelta y lejos de los túneles, para que no parezca
+  // que salen de ellos. La que no cabe en su sitio se corre por el camino; si no cabe en ninguno,
+  // se quita.
+  const hasta = [0]
+  for (let i = 1; i < camino.length; i++) hasta.push(hasta[i - 1] + D[camino[i - 1]][camino[i]])
+  const largo = hasta.at(-1)
+  /** El punto que está a `s` del nido, andando. */
+  function enCamino(s) {
+    const i = max(1, hasta.findIndex((q) => q >= s))
+    const [ax, az] = nodos[camino[i - 1]]
+    const [bx, bz] = nodos[camino[i]]
+    const t = (s - hasta[i - 1]) / (hasta[i] - hasta[i - 1])
+    return [ax + (bx - ax) * t, az + (bz - az) * t]
+  }
+  const puestas = []
+  const quiere = [...new Set(Array.from({ length: plan.emboscadas }, (_, i) => (
+    hasta[1 + floor(((i + 0.5) * (camino.length - 2)) / plan.emboscadas)])))]
+  for (const s of quiere) {
+    for (let q = 0; q < largo; q++) {
+      const cabe = [s + q, s - q].find((o) => o >= nido[2] && o <= largo - 9
+        && puestas.every((p) => abs(p - o) >= 10) && libre(...enCamino(o), LEJOS.emboscada))
+      if (cabe === undefined) continue
+      puestas.push(cabe)
+      break
+    }
+  }
+  const emboscadas = puestas.map(enCamino)
 
   // Por dónde se llega al nido: la horda sale por los otros tres lados, y el gigante duerme detrás.
   const llegada = atan2(nodos[camino[1]][1] - nido[1], nodos[camino[1]][0] - nido[0])
   const alNido = (g, q) => [nido[0] + cos(llegada + g) * q, nido[1] + sin(llegada + g) * q]
+
+  // Las grietas, lo mismo: cada una en su lado y, si ahí hay un túnel, girada o más adentro.
+  const grietas = []
+  for (const lado0 of [PI, PI / 2, -PI / 2]) {
+    buscar: for (let giro = 0; giro <= PI; giro += PI / 16) {
+      for (const g of [lado0 + giro, lado0 - giro]) {
+        for (const q of [nido[2] - 2.5, nido[2] - 5]) {
+          const [x, z] = alNido(g, q)
+          if (!libre(x, z, LEJOS.grieta) || grietas.some(([a, b]) => hypot(a - x, b - z) < 6)) continue
+          grietas.push([x, z])
+          break buscar
+        }
+      }
+    }
+  }
+  // Con el nido rodeado de túneles, del nido mismo.
+  if (!grietas.length) grietas.push([nido[0], nido[1]])
 
   const pesos = plan.grupos.reduce((n, g) => n + (g.peso ?? 0), 0)
   return {
@@ -359,13 +409,13 @@ export function creaCanon(semilla, { primera = false, nivel = 1 } = {}) {
     desvio: plan.desvio == null ? null : nodos[plan.desvio],
     camino,
     vuelta: D[plan.nido][0],
-    tuneles: plan.tuneles.map(([i, dx, dz]) => desde(i, dx, dz)),
+    tuneles: bocas,
     grupos: plan.grupos.map(({ i, dx, dz, r, peso, n, gordos }) => {
       const [x, z] = desde(i, dx, dz)
       const todos = n ?? Math.round((DORMIDOS * peso) / pesos)
       return { x, z, r, n: todos, gordos: gordos ?? Math.round(todos * 0.25) }
     }),
-    grietas: [PI, PI / 2, -PI / 2].map((g) => alNido(g, nido[2] - 2.5)),
+    grietas,
     guardian: alNido(PI + 0.45 * lado, nido[2] * 0.55),
     emboscadas,
     enEmboscada: Math.round(EN_EMBOSCADA / plan.emboscadas),

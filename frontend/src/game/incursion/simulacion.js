@@ -20,9 +20,14 @@ export const YO = {
   radio: 4.6, golpe: 95, salto: 2.2,
 }
 export const CARGA = { pone: 13, cerca: 5.5 }
-// Lo que aguanta un túnel; lo que le quita un cañonazo tuyo (con el Trípode sin mejorar, dos lo
-// sellan) y cualquier otro estallido; y a qué distancia se avisa de cómo se sella.
-export const TUNEL = { vida: 260, canonazo: 130, estallido: 70, aviso: 14 }
+// Lo que aguanta un túnel y lo que le quitan, sea cual sea el taller: tu cañonazo (dos lo sellan) y
+// tus balas (unos 10 s disparando). Si apuntas a `mira` o menos de él, una parte (`traspasa`) le
+// llega aunque la pare un bicho. La escolta ayuda poco y nunca lo baja de `tope`: sola no lo sella,
+// y un cañonazo tuyo tampoco después de ella. `aviso`, a qué distancia se dice cómo se sella.
+export const TUNEL = {
+  vida: 260, canonazo: 130, bala: 2.7, mira: 2.5, traspasa: 0.8,
+  estallido: 20, escolta: 1, tope: 0.6, aviso: 14,
+}
 // La cuenta atrás: lo que se tarda andando en volver, con este margen, y unos segundos de más.
 export const CUENTA = { margen: 1.7, extra: 3, primera: 14 }
 const TOPE = 80
@@ -32,7 +37,7 @@ export function crearIncursion(datos) {
   const rr = (a, b) => a + R() * (b - a)
   const primera = !!datos.primera
   const nivel = max(1, datos.nivel)
-  const C = creaCanon(datos.semilla, { primera, nivel })
+  const C = creaCanon(datos.semilla, { primera, nivel, tuneles: datos.tuneles })
   const [nx, nz] = C.nido
   // Con menos escolta, menos bichos: entrando solo también se puede.
   const acompanado = [0.65, 0.85, 1][min(2, datos.automatas.length - 1)]
@@ -88,6 +93,8 @@ export function crearIncursion(datos) {
       cebo: null, think: 0, sale: tunel || !dormido ? 0.5 : 0, meta: [x, z], golpe: 0,
     }
     C.encierra(b, d.r * 0.6)
+    // Dónde ha salido.
+    b.cuna = [b.x, b.z]
     bichos.push(b)
     if (tunel) tunel.vivos++
     return b
@@ -149,8 +156,8 @@ export function crearIncursion(datos) {
     S.fin = fin
     emite('fin', { ganada: fin === 'ganas' })
   }
-  function danaTunel(t, n) {
-    t.hp -= n
+  function danaTunel(t, n, mio) {
+    t.hp -= mio ? n : min(n, max(0, t.hp - t.max * TUNEL.tope))
     if (t.hp > 0 || t.sellado) return
     t.sellado = true
     emite('sellado', { x: t.x, z: t.z })
@@ -170,7 +177,7 @@ export function crearIncursion(datos) {
     for (const t of tuneles) {
       if (t.sellado || hypot(t.x - x, t.z - z) >= r + 1.5) continue
       t.estallidos++
-      danaTunel(t, aTunel * yo.serie)
+      danaTunel(t, aTunel, aTunel === TUNEL.canonazo)
     }
     despierta(x, z, 16)
   }
@@ -203,6 +210,11 @@ export function crearIncursion(datos) {
     let t = 1
     let quien = null
     while (t < YO.alcance && C.pared(x0 + dx * t, z0 + dz * t).d < 0) t += 0.8
+    // Los túneles abiertos que cruza el tiro antes de la pared.
+    const cruza = tuneles.filter((u) => {
+      const a = (u.x - x0) * dx + (u.z - z0) * dz
+      return !u.sellado && a > 0 && a < t && abs((u.x - x0) * dz - (u.z - z0) * dx) < 1.3
+    })
     for (const b of bichos) {
       if (b.dead) continue
       const a = (b.x - x0) * dx + (b.z - z0) * dz
@@ -212,10 +224,9 @@ export function crearIncursion(datos) {
         quien = b
       }
     }
-    for (const u of tuneles) {
-      if (u.sellado) continue
+    for (const u of cruza) {
       const a = (u.x - x0) * dx + (u.z - z0) * dz
-      if (a > 0 && a < t && abs((u.x - x0) * dz - (u.z - z0) * dx) < 1.3) {
+      if (a < t) {
         t = a
         quien = u
       }
@@ -224,7 +235,14 @@ export function crearIncursion(datos) {
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
     if (quien?.d) hiere(quien, dano, dx, dz)
     if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
-    if (quien && !quien.d) danaTunel(quien, dano * 0.35)
+    // Con la cadencia salen más balas: cada una le quita menos al túnel.
+    const boca = m.yo ? TUNEL.bala / m.prisa : TUNEL.escolta
+    if (quien && !quien.d) danaTunel(quien, boca, m.yo)
+    // Los que salen no le hacen de escudo al que apuntas.
+    else if (m.yo) {
+      const u = cruza.find((o) => hypot(o.x - mando.ax, o.z - mando.az) < TUNEL.mira)
+      if (u) danaTunel(u, boca * TUNEL.traspasa, true)
+    }
   }
 
   function mueveYo(dt) {
@@ -519,20 +537,19 @@ export function crearIncursion(datos) {
       S.oleada -= dt
       if (S.oleada <= 0 && vivos < TOPE - 8) {
         S.oleada = (huye ? 1.2 : 1.7) * flojo
-        const [x, z] = C.grietas[floor(R() * 3)]
+        const [x, z] = C.grietas[floor(R() * C.grietas.length)]
         for (let i = 0; i < cuantos(huye ? 6 : 7); i++) nace(R() < 0.2 ? 1 : 0, x + rr(-2, 2), z + rr(-2, 2))
         emite('sale', { x, z })
       }
     }
     // En la huida, en cada paso hay unos cuantos que salen del suelo por delante.
     if (!huye) return
-    for (const i of C.emboscadas) {
-      const [x, z] = C.nodos[i]
-      if (S.emboscadas.has(i) || hypot(x - yo.x, z - yo.z) > 17) continue
+    C.emboscadas.forEach(([x, z], i) => {
+      if (S.emboscadas.has(i) || hypot(x - yo.x, z - yo.z) > 17) return
       S.emboscadas.add(i)
       for (let k = 0; k < cuantos(C.enEmboscada); k++) nace(k % 4 === 3 ? 1 : 0, x + rr(-3, 3), z + rr(-3, 3))
-      emite('sale', { x, z })
-    }
+      emite('brota', { x, z })
+    })
   }
 
   /** Cómo se sella, una sola vez: con el primer túnel abierto que tengas cerca. */

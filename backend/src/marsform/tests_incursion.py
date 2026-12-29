@@ -42,6 +42,13 @@ class CanonesTests(SimpleTestCase):
             capture_output=True, text=True, timeout=600)
         self.assertEqual(hecho.returncode, 0, hecho.stderr)
 
+    def test_nada_nace_junto_a_un_tunel_sellado_y_sellar_cuesta_lo_mismo(self):
+        """Lo que comprueba, en `scripts/incursion-tuneles.mjs` (#728)."""
+        hecho = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'incursion-tuneles.mjs')],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(hecho.returncode, 0, hecho.stderr)
+
 
 class ZonasTests(SimpleTestCase):
 
