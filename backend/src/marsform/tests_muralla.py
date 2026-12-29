@@ -728,6 +728,29 @@ class ChoquesTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class PiedraTests(SimpleTestCase):
+    """Una piedra no deja a nadie sin salir (#753), en la simulación de verdad
+    (`muralla-piedra.mjs`).
+    """
+
+    def test_el_que_tiene_una_piedra_donde_le_toca_salir_acaba_saliendo(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-piedra.mjs')],
+            input=json.dumps({'caso': caso(('raso', 'raso'), 4, partidas=0), 'partidas': 40}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        for quien in ('gigante', 'menudo'):
+            self.assertIsNotNone(medida[quien], medida)
+            self.assertLess(medida[quien], 10, medida)
+        # En la punta de la masa da la vuelta.
+        self.assertTrue(medida['extremos'], medida)
+        # Ninguna celda se queda abierta.
+        self.assertEqual((medida['agotadas'], medida['fuera']), (0, 0), medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class CampoTests(SimpleTestCase):
     """El campo «Cañones» (#653), en el dibujo de verdad (`muralla-campo.mjs`)."""
 
