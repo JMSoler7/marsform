@@ -42,6 +42,8 @@ const PAGINAS = [
   // Una partida nueva: la Nevera en la niebla, con su silueta en el mapa y su chapa en el sector.
   { nombre: 'niebla-nevera', url: 'mapcheck.html?still&fresh&niebla&dock=closed&sel=no', lista: marcada },
   { nombre: 'niebla-nevera-sector', url: 'mapcheck.html?still&fresh&niebla&sector&dock=closed&sel=no', lista: marcada },
+  // El sector de una colonia grande con niebla: el encuadre crece con ella.
+  { nombre: 'niebla-grande-sector', url: 'mapcheck.html?still&big&niebla&sector&dock=closed&sel=no', lista: marcada },
   // La ficha de la celda: libre encima de la muralla, libre debajo y el Núcleo.
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },
@@ -101,7 +103,7 @@ const PAGINAS = [
   { nombre: 'colonia-vivienda', url: 'mapcheck.html?still&sincolonos&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   // «Construir» con todo el catálogo: ninguna pestaña puede necesitar scroll.
   { nombre: 'construir', url: 'mapcheck.html?still&avanzada&plantas&sel=no', lista: marcada, sinScroll: true },
-  // El sector (▦): lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
+  // El sector (▦) sin niebla: lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
   { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
   { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },
   // La brigada: un autómata jugando y otro averiado, y la ficha de una celda dura.

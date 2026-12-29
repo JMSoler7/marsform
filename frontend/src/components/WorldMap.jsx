@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import api from '../api/client'
 import { segundaMaquina } from '../game/convoy'
+import { encuadre } from '../game/encuadre'
 import { cacheMap, inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/niebla'
 import { WORKSHOP_ROLE } from '../render/buildings'
@@ -10,14 +11,17 @@ import RoleBadge from './RoleBadge'
 import { useEscape } from '../hooks/useEscape'
 
 /**
- * **El sector entero, en pequeño**: cómo vas.
+ * **El mapa del sector, en pequeño**: cómo vas.
  *
  * > «Quiero un botón que abra un mapa y que me muestre el mapa entero en pequeño, para yo ver cómo
  * > voy del juego.»
  *
  * El mapa de jugar viaja por ventanas —un radio alrededor de la cámara— porque el sector son 10.201
  * celdas y pintarlas todas a 96 píxeles no cabe en ninguna pantalla. Esto es la otra pregunta: no
- * *dónde pongo esto* sino **cuánto llevo**, y para eso hace falta todo el sector y ningún detalle.
+ * *dónde pongo esto* sino **cuánto llevo**, y para eso hace falta todo lo conocido y ningún detalle.
+ *
+ * El cuadro no enseña el sector entero, sino lo conocido, lo tuyo y las máquinas que faltan, con un
+ * margen y la niebla en el borde (#681). Ver `game/encuadre`.
  *
  * ### Qué se dibuja, y qué no
  *
@@ -38,6 +42,7 @@ import { useEscape } from '../hooks/useEscape'
 
 const YOURS = '#6B8E4E' // suelo, edificios, talleres y obras
 const GROUND = '#8A5A38'
+const FOG = '#4E3627'
 const BEYOND = '#231A14'
 
 export default function WorldMap({
@@ -65,13 +70,43 @@ export default function WorldMap({
     load()
   }, [open, load])
 
+  // Lo que se enseña: lo usan el dibujo, las chapas y `jump`.
+  const view = useMemo(() => {
+    if (!data) return null
+    const radius = Number(data.radius ?? 50)
+    const sector = { world: { radius } }
+    const origin = [config?.origin?.x ?? 0, config?.origin?.y ?? 0]
+    const known = knownCells(player)
+
+    // Los chasis que aún no tienes y que la niebla deja ver, más la segunda máquina, que se ve
+    // siempre (#683). La misma regla que el mapa grande.
+    const missing = []
+    const seed = player?.map_seed
+    if (seed != null) {
+      const unlocked = new Set(player?.unlocked ?? [])
+      const goal = segundaMaquina(config, player)?.key
+      cacheMap(config?.caches?.bands ?? [], Number(seed)).forEach((key, cell) => {
+        const role = WORKSHOP_ROLE[key]
+        const [x, y] = cell.split(',').map(Number)
+        if (!role || unlocked.has(key)) return
+        if (!inWorld(x, y, sector, config?.origin) || (key !== goal && inFog(known, x, y))) return
+        missing.push({ key, role, x, y })
+      })
+    }
+
+    const frame = encuadre(known, [
+      origin, ...(data.cells ?? []), ...missing.map((one) => [one.x, one.y]),
+    ])
+    return { radius, sector, origin, known, missing, frame }
+  }, [data, config, player])
+
   // El dibujo, a los píxeles que de verdad ocupa el lienzo: se ve a `min(640px, 70vh)` y uno
   // dibujado más pequeño y estirado sale borroso. Se repinta si cambia ese lado (la ventana).
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !data) return undefined
-    const radius = Number(data.radius ?? 50)
-    const side = radius * 2 + 1
+    if (!canvas || !view) return undefined
+    const { radius, sector, origin, known, frame } = view
+    const { side } = frame
 
     const draw = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -84,65 +119,55 @@ export default function WorldMap({
       // El borde izquierdo (o de arriba) de la columna `i`, en píxeles enteros: sin costuras.
       const edge = (i) => Math.round((i * size) / side)
       const paint = (x, y, margin = 0) => {
-        const left = edge(x + radius)
-        const top = edge(y + radius)
+        const left = edge(x - frame.x)
+        const top = edge(y - frame.y)
         ctx.fillRect(
           left - margin, top - margin,
-          edge(x + radius + 1) - left + margin * 2, edge(y + radius + 1) - top + margin * 2,
+          edge(x - frame.x + 1) - left + margin * 2, edge(y - frame.y + 1) - top + margin * 2,
         )
       }
 
-      // El fondo: lo que hay fuera del sector, y dentro el regolito.
+      // El fondo: lo que hay fuera del sector. Dentro, regolito o niebla.
       ctx.fillStyle = BEYOND
       ctx.fillRect(0, 0, size, size)
-      ctx.fillStyle = GROUND
-      ctx.fillRect(0, 0, size, size)
+      for (let x = frame.x; x < frame.x + side; x++) {
+        for (let y = frame.y; y < frame.y + side; y++) {
+          if (!inWorld(x, y, sector, config?.origin)) continue
+          ctx.fillStyle = inFog(known, x, y) ? FOG : GROUND
+          paint(x, y)
+        }
+      }
 
       // Lo tuyo.
       ctx.fillStyle = YOURS
       ;(data.cells ?? []).forEach(([x, y]) => paint(x, y))
 
       // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
+      // Los que caen fuera del encuadre no se ven.
       const line = Math.max(1, Math.round(dpr))
       ctx.strokeStyle = 'rgba(20,14,11,.35)'
       ctx.lineWidth = line
+      const [ox, oy] = origin
       for (let ring = 10; ring <= radius; ring += 10) {
-        const from = edge(radius - ring)
-        const width = edge(radius + ring + 1) - from
-        ctx.strokeRect(from + line / 2, from + line / 2, width, width)
+        const left = edge(ox - ring - frame.x)
+        const top = edge(oy - ring - frame.y)
+        ctx.strokeRect(
+          left + line / 2, top + line / 2,
+          edge(ox + ring + 1 - frame.x) - left, edge(oy + ring + 1 - frame.y) - top,
+        )
       }
       ctx.fillStyle = '#FFE7A8'
-      paint(config?.origin?.x ?? 0, config?.origin?.y ?? 0, line)
+      paint(ox, oy, line)
     }
 
     const observer = new ResizeObserver(draw)
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [open, data, config])
+  }, [open, data, view, config])
 
   if (!open) return null
 
   const owned = Number(data?.owned ?? 0)
-
-  const radius = Number(data?.radius ?? 50)
-  const side = radius * 2 + 1
-
-  // Los chasis que aún no tienes y que la niebla deja ver, más la segunda máquina, que se ve
-  // siempre (#683). La misma regla que el mapa grande.
-  const missing = []
-  const seed = player?.map_seed
-  if (data && seed != null) {
-    const unlocked = new Set(player?.unlocked ?? [])
-    const known = knownCells(player)
-    const goal = segundaMaquina(config, player)?.key
-    cacheMap(config?.caches?.bands ?? [], Number(seed)).forEach((key, cell) => {
-      const role = WORKSHOP_ROLE[key]
-      const [x, y] = cell.split(',').map(Number)
-      if (!role || unlocked.has(key)) return
-      if (!inWorld(x, y, config, config?.origin) || (key !== goal && inFog(known, x, y))) return
-      missing.push({ key, role, x, y })
-    })
-  }
 
   const go = (x, y) => {
     onGo?.(x, y)
@@ -152,12 +177,13 @@ export default function WorldMap({
   /** Llevar la cámara del mapa grande a donde se pulse aquí. */
   const jump = (event) => {
     const canvas = canvasRef.current
-    if (!canvas || !data) return
+    if (!canvas || !view) return
+    const { sector, frame } = view
     const box = canvas.getBoundingClientRect()
     // Cada celda ocupa un tramo entero desde su borde izquierdo: se trunca, no se redondea.
-    const x = Math.floor(((event.clientX - box.left) / box.width) * side) - radius
-    const y = Math.floor(((event.clientY - box.top) / box.height) * side) - radius
-    if (!inWorld(x, y, config, config?.origin)) return
+    const x = Math.floor(((event.clientX - box.left) / box.width) * frame.side) + frame.x
+    const y = Math.floor(((event.clientY - box.top) / box.height) * frame.side) + frame.y
+    if (!inWorld(x, y, sector, config?.origin)) return
     go(x, y)
   }
 
@@ -185,14 +211,14 @@ export default function WorldMap({
           <div className="world-sheet">
             <canvas ref={canvasRef} className="world-canvas" onClick={jump} />
             {/* Las chapas van encima del lienzo y no dentro: miden 16 px se escale como se escale. */}
-            {missing.map((one) => (
+            {view?.missing.map((one) => (
               <button
                 type="button"
                 key={one.key}
                 className="world-chassis"
                 style={{
-                  left: `${((one.x + radius + 0.5) / side) * 100}%`,
-                  top: `${((one.y + radius + 0.5) / side) * 100}%`,
+                  left: `${((one.x - view.frame.x + 0.5) / view.frame.side) * 100}%`,
+                  top: `${((one.y - view.frame.y + 0.5) / view.frame.side) * 100}%`,
                 }}
                 onClick={() => go(one.x, one.y)}
                 aria-label={soldierTypes?.find((t) => t.key === one.key)?.name ?? one.key}
