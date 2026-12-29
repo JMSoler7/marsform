@@ -46,10 +46,29 @@ export function Botones({ combate, acabada, children }) {
   )
 }
 
-/** Un autómata en la barra: tú, con la recarga del cañón; los que te siguen, con su vida. */
-export function Tarjeta({ a }) {
+/**
+ * Un autómata en la barra: tú, con la recarga del cañón (y la del impulso, de 0 a 1, si se da); los
+ * que te siguen, una ficha pequeña con el retrato y la vida, o lo que falta para levantarlos.
+ */
+export function Tarjeta({ a, impulso }) {
+  const etiqueta = [a.nombre, a.estado].filter(Boolean).join(': ')
+  if (!a.yo) {
+    return (
+      <button type="button" className={`combate-ficha${a.caido ? ' caida' : ''}`} tabIndex={-1} aria-label={etiqueta}>
+        <span className="muralla-icono-automata">
+          <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />
+        </span>
+        <span className="muralla-vida">
+          <s
+            className={!a.caido && a.vida < 0.35 ? 'poca' : ''}
+            style={{ width: `${(a.caido ? a.carga : a.vida) * 100}%` }}
+          />
+        </span>
+      </button>
+    )
+  }
   return (
-    <button type="button" className={a.yo ? 'sel' : ''} tabIndex={-1} aria-label={[a.nombre, a.estado].filter(Boolean).join(': ')}>
+    <button type="button" className="sel combate-yo" tabIndex={-1} aria-label={etiqueta}>
       <span className="muralla-tarjeta">
         <span className="muralla-icono-automata">
           <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />
@@ -65,6 +84,11 @@ export function Tarjeta({ a }) {
           <span className="muralla-vida">
             <s className={a.vida < 0.35 ? 'poca' : ''} style={{ width: `${a.vida * 100}%` }} />
           </span>
+          {impulso != null && (
+            <span className={`combate-impulso${impulso >= 1 ? ' lista' : ''}`}>
+              <u style={{ width: `${Math.max(0, Math.min(1, impulso)) * 100}%` }} />
+            </span>
+          )}
         </span>
       </span>
     </button>

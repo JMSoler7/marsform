@@ -51,9 +51,8 @@
 .muralla .saqueo-cerrar { display: grid; place-items: center; width: 46px; padding: 0; }
 .saqueo-escolta { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* En la barra: el impulso, la nave y la bodega. */
+/* En la barra: la nave y la bodega. */
 .saqueo .muralla-tarjetas > button { cursor: default; }
-.saqueo-salto,
 .saqueo-nave,
 .saqueo-bodega {
   flex: none;
@@ -69,8 +68,6 @@
   font: inherit;
   white-space: nowrap;
 }
-.saqueo-salto { opacity: 0.45; }
-.saqueo-salto.lista { opacity: 1; }
 .saqueo kbd { font-family: var(--letra); font-size: 14px; }
 .saqueo-nave { position: relative; width: 170px; justify-content: space-between; font-weight: 700; cursor: pointer; }
 .saqueo-nave b, .saqueo-nave kbd { position: relative; }
