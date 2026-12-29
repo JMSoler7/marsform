@@ -521,7 +521,7 @@ export default function GamePage() {
   /*
    * **Un paso que señala el mapa lo despeja**: la ventana de la celda y, en estrecho, la consola y la
    * hoja de situación lo tapan, y la máscara no deja cerrarlas a mano. En ancho la ventana sale
-   * al soltar un edificio y puede caer justo encima de la celda que toca pulsar.
+   * al plantar un edificio y puede caer justo encima de la celda que toca pulsar.
    */
   useEffect(() => {
     if (step?.target !== 'map') return
@@ -1238,7 +1238,9 @@ export default function GamePage() {
                 goals={player?.planeta?.metas}
                 crewsFree={Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)}
                 loaded={!!player}
-                target={buildTarget}
+                // En el paso «ficha y después celda» del tutorial, pulsar la ficha la coge aunque
+                // la celda ya esté elegida (se llega así de ganarla): si no, construiría de un clic.
+                target={step?.targets ? null : buildTarget}
                 busy={busy}
                 armed={armed}
                 pointed={pointed}
