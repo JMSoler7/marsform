@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Tutorial: en el cierre, la tarjeta de «Marte» se cambia por una que ilumina «Saqueo»",
+    "texto": "El tutorial ahora te enseña dónde está el saqueo, para salir a por monedas y material.",
+    "pr": 744,
+    "issue": 743
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Cuando falta dinero o material, la ficha lleva al saqueo",
     "texto": "Si no te llegan las monedas o el material para construir o subir de nivel, un botón «Saqueo» te lleva directo a buscarlos.",
     "pr": 742,
