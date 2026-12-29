@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "☰: fuera la lista de mandos",
+    "texto": "El botón ☰ ya no enseña la lista de mandos; los de cada partida se ven al pausarla.",
+    "pr": 722,
+    "issue": 720
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Muralla, incursión y taller: fuera nombres repetidos, frases de carga y la chapa del oficio",
     "texto": "Menos texto repetido: las tarjetas de la muralla ya no llevan el nombre, las pantallas de carga solo el título y la barra, la incursión empieza sin cartel y la ficha del taller pierde la chapa redonda.",
     "pr": 719,
