@@ -9,6 +9,7 @@ import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/saqueo/cierra
 import CargaCelda from './CargaCelda'
 import { Botones, Campo, Pausa, Tarjeta, tarjetas } from './Combate'
 import { Averias } from './Muralla'
+import ResourceIcon from './ResourceIcon'
 import './Muralla.css'
 import './Incursion.css'
 import './Saqueo.css'
@@ -159,10 +160,7 @@ export default function Saqueo({
       {hud && !fin && (
         <>
           <div className="saqueo-mision">
-            <span>{hud.meta}</span>
-            <span className="saqueo-vetas">
-              {hud.vetas.map((clase, i) => <i key={i} className={clase} />)}
-            </span>
+            <Vetas vetas={hud.vetas} texto={hud.vetasTexto} />
             <span className={`saqueo-ruido ${hud.ruido.clase}`}>
               {hud.ruido.texto}
               <span><s style={{ width: `${hud.ruido.lleno * 100}%` }} /></span>
@@ -198,17 +196,32 @@ export default function Saqueo({
           {botin && (
             <>
               <p className="saqueo-botin">
-                <b>+{formatAmount(botin.monedas)} monedas</b>
+                <span>
+                  <b role="img" aria-label={`+${formatAmount(botin.monedas)} monedas`}>
+                    <ResourceIcon resource="money" size={26} />+{formatAmount(botin.monedas)}
+                  </b>
+                  {botin.perdido > 0 && (
+                    <s role="img" aria-label={`Perdido: ${formatAmount(botin.perdido)} monedas`}>
+                      −{formatAmount(botin.perdido)}
+                    </s>
+                  )}
+                </span>
                 {botin.recurso !== 'monedas' && (
-                  <b>+{formatAmount(botin.material)} t de {resourceMeta(botin.recurso).label.toLowerCase()}</b>
+                  <b
+                    role="img"
+                    aria-label={`+${formatAmount(botin.material)} t de ${resourceMeta(botin.recurso).label.toLowerCase()}`}
+                  >
+                    <ResourceIcon resource={botin.recurso} size={26} />+{formatAmount(botin.material)} t
+                  </b>
                 )}
               </p>
               {botin.no_cabe > 0 && (
                 <p className="alarm">Almacén lleno: se pierden {formatAmount(botin.no_cabe)} t</p>
               )}
-              {botin.extra > 0 && <p>+{formatAmount(botin.extra)} monedas por vaciar el campo</p>}
-              {botin.perdido > 0 && <p>Se pierden {formatAmount(botin.perdido)} monedas</p>}
-              <p>Vetas vaciadas: <span className="muralla-cifra">{botin.vetas}</span> de 6</p>
+              <Vetas
+                vetas={J.vetas.map((v) => ({ clase: v.vacia ? 'hecha' : '' }))}
+                texto={`Vetas vaciadas: ${botin.vetas} de ${J.vetas.length}`}
+              />
             </>
           )}
           {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
@@ -224,7 +237,7 @@ export default function Saqueo({
               ref={botin ? undefined : principal}
               type="button" className={botin ? 'btn' : 'btn btn-go'} onClick={onClose}
             >
-              Volver al mapa
+              Mapa
             </button>
           </div>
         </div>
@@ -234,8 +247,21 @@ export default function Saqueo({
 }
 
 function titulo(J, botin) {
-  if (J.S.fin !== 'ganas') return 'Tu Trípode ha caído'
+  if (J.S.fin !== 'ganas') return 'Trípode caído'
   return botin?.pleno ? 'Campo vacío' : 'Botín a salvo'
+}
+
+/** Las seis casillas; la que se está picando se va llenando. */
+function Vetas({ vetas, texto }) {
+  return (
+    <span className="saqueo-vetas" role="img" aria-label={texto}>
+      {vetas.map((v, i) => (
+        <i key={i} className={v.clase}>
+          {v.lleno != null && <u style={{ width: `${v.lleno * 100}%` }} />}
+        </i>
+      ))}
+    </span>
+  )
 }
 
 /** Las flechas: de dónde viene la horda y dónde está la nave si no se ve. */
@@ -259,24 +285,20 @@ function flechas(J) {
   return out
 }
 
-/** Los primeros viajes, una frase que dice qué toca. */
+/** Los primeros viajes, unas palabras que dicen qué toca. */
 function consejo(J) {
   const { S } = J
-  if (S.nave) {
-    return S.nave.falta > 0
-      ? `Aguanta ${Math.ceil(S.nave.falta)} s y súbete en el círculo azul`
-      : 'Entra en el círculo azul para irte'
-  }
-  if (S.picando) return S.hordas || S.vacias ? null : 'Quédate al lado: el botín cae en la bodega'
-  if (!S.vacias) return 'Ve a una veta: la 1 es la más fácil y la 6, la que más vale'
-  return 'Sigue con otra veta, o pulsa F para irte con lo que llevas'
+  if (S.nave) return 'Al círculo azul'
+  if (S.picando) return S.hordas || S.vacias ? null : 'Quédate al lado'
+  if (!S.vacias) return 'Ve a una veta'
+  return 'Otra veta, o F'
 }
 
 /** Lo que enseña la pantalla, copiado de la partida unas cuantas veces por segundo. */
 function foto(J, hechos, primeros) {
   const { S, yo } = J
   const n = S.nave
-  const nave = !n ? { estado: 'libre', texto: 'Irme en la nave' }
+  const nave = !n ? { estado: 'libre', texto: 'Nave' }
     : n.falta > 0
       ? { estado: 'viene', texto: 'La nave viene', cuenta: `${Math.ceil(n.falta)} s`, carga: 1 - n.falta / n.tarda }
       : { estado: 'lista', texto: 'Súbete ya', cuenta: `${Math.ceil(n.espera)} s` }
@@ -287,10 +309,13 @@ function foto(J, hechos, primeros) {
     nave,
     monedas: Math.floor(S.monedas),
     material: J.recurso === 'monedas' ? null : Math.floor(S.material),
-    meta: S.picando
+    vetasTexto: S.picando
       ? `Picando la ${S.picando.i + 1}: ${Math.round(S.picando.pica * 100)} %`
       : `Vetas: ${S.vacias} de ${J.vetas.length}`,
-    vetas: J.vetas.map((v) => `${v.vacia ? 'hecha' : ''} ${S.picando === v ? 'aqui' : ''}`),
+    vetas: J.vetas.map((v) => ({
+      clase: `${v.vacia ? 'hecha' : ''} ${S.picando === v ? 'aqui' : ''}`,
+      lleno: S.picando === v && !v.vacia ? v.pica : null,
+    })),
     ruido: {
       clase: viene ? 'viene' : S.ruido > 0.7 ? 'alto' : '',
       texto: n ? 'Os oyen' : S.viene ? 'Horda' : 'Ruido',
