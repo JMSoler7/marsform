@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Cuando falta dinero o material, la ficha lleva al saqueo",
+    "texto": "Si no te llegan las monedas o el material para construir o subir de nivel, un botón «Saqueo» te lleva directo a buscarlos.",
+    "pr": 742,
+    "issue": 740
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Saqueo: barra, consejos y resumen con la mitad de palabras",
     "texto": "El saqueo se lee de un vistazo: menos texto en pantalla, la veta que picas se llena en su casilla y el resumen enseña lo ganado y lo perdido con iconos y cifras.",
     "pr": 739,
