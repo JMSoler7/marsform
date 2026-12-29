@@ -8,6 +8,7 @@ import { COLORES } from '../game/muralla/colores'
 import AutomatonArt from './AutomatonArt'
 import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/muralla/cierraVieja'
 import { automatasLibres } from '../game/muralla/libres'
+import { MANDOS } from '../game/muralla/mandos'
 import { formatLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
 import CargaCelda from './CargaCelda'
@@ -499,14 +500,17 @@ export default function Muralla({
             <p className="muralla-mensaje" role="status">{pausa ? '' : mensaje}</p>
           </div>
 
-          {/* Tapa el juego y las tarjetas: el clic que sigue no llega a ninguno. */}
+          {/* Tapa el juego y las tarjetas: el clic que sigue no llega a ninguno. El clic en cualquier
+              punto, botón incluido, sube hasta aquí; el botón es el que sigue con el teclado. */}
           {pausa && !acabada && (
-            <button
-              type="button" className="muralla-pausa" onClick={seguir}
-              onContextMenu={(e) => e.preventDefault()}
-            >
-              <span>Pausa</span>
-            </button>
+            <div className="muralla-pausa" onClick={seguir} onContextMenu={(e) => e.preventDefault()}>
+              <button type="button">Pausa</button>
+              <ul aria-label="Mandos">
+                {MANDOS.map(([etiqueta, tecla]) => (
+                  <li key={etiqueta}>{etiqueta} <kbd>{tecla}</kbd></li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {hud.combo > 2 && (

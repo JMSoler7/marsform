@@ -1,16 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
-
-/** Los mandos de la muralla, siempre a la vista: etiqueta y tecla, sin frases. */
-const CONTROLS = [
-  ['Disparar', 'Clic izquierdo'],
-  ['Mover', 'Clic derecho'],
-  ['Habilidad', 'Espacio, Q'],
-  ['Cambiar', '1–9, clic derecho'],
-  ['Pausa', 'P, Esc'],
-  ['Silencio', 'M'],
-]
+import { MANDOS } from '../game/muralla/mandos'
 
 export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogout, busy }) {
   const debugShown = useDebugShown()
@@ -18,7 +9,7 @@ export default function HelpPanel({ config, onReset, onNews, onTutorial, onLogou
   return (
     <div>
       <ul className="list help-keys" aria-label="Mandos">
-        {CONTROLS.map(([label, value]) => (
+        {MANDOS.map(([label, value]) => (
           <li key={label}><strong>{label}</strong> · {value}</li>
         ))}
       </ul>
