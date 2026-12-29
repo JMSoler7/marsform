@@ -23,6 +23,7 @@ from . import terrain
 from . import bootstrap
 from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
+from .equilibrio import equilibrio
 from .serializers import serialize_briefing
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Parcel, Planeta, Player,
@@ -3095,6 +3096,7 @@ class ProducerLadderTests(ColonyTests):
                 # ...y rinde **más del doble** por unidad de lo que come.
                 self.assertGreater(last, first * 2)
 
+    @equilibrio
     def test_expanding_is_cheaper_in_coins_and_dearer_in_land(self):
         """Las dos caras de la decisión, para que nadie arregle una sin ver la otra.
 
@@ -3385,7 +3387,8 @@ class BuriedBuildingTests(ColonyTests):
 
 @override_settings(GAME_STIPEND_RATE=Decimal('0.1'))
 class CobroSoloTests(ColonyTests):
-    """Las monedas de los bancos y la subvención van solas a la cartera, sin tope (#451, #457)."""
+    """Las monedas de los bancos y la subvención van solas a la cartera (#451, #457), hasta un tope
+    desde la última partida (#726)."""
 
     def bank_with_coins(self, stored='0'):
         parcel = self.grant_parcel()
@@ -3395,7 +3398,7 @@ class CobroSoloTests(ColonyTests):
         parcel.save()
         return parcel
 
-    def test_tras_ocho_horas_fuera_todo_lo_producido_esta_en_la_cartera(self):
+    def test_tras_ocho_horas_fuera_esta_en_la_cartera_hasta_el_tope(self):
         # Con 300 en el banco y 150 de subvención guardados de cuando se cobraba a mano.
         bank = self.bank_with_coins('300')
         Player.objects.filter(pk=self.player.pk).update(stipend=Decimal('150'))
@@ -3410,11 +3413,10 @@ class CobroSoloTests(ColonyTests):
         bank.refresh_from_db()
         self.assertEqual(bank.stored, Decimal('0'))
         self.assertEqual(self.player.stipend, Decimal('0'))
-        ritmo = bank.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE
-        # Con margen para lo que tarda la propia prueba.
-        self.assertAlmostEqual(
-            float(self.player.money - before), float(450 + ritmo * ausencia), delta=5)
-        self.assertAlmostEqual(float(answer['ingreso_monedas']), float(ritmo), places=4)
+        # Lo guardado, entero; y de lo nuevo, el tope.
+        tope = self.player.topes_pasivos()[0]
+        self.assertEqual(self.player.money - before, 450 + tope)
+        self.assertEqual(Decimal(answer['ingreso_monedas']), 0)
 
     def test_un_banco_sin_energia_no_produce(self):
         bank = self.bank_with_coins('300')

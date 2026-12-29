@@ -1,12 +1,13 @@
 """La economía de la colonia: caudal, margen, estipendio, cargas y monedas.
 
 **Dos clases de recurso, y solo una se guarda** (ver `models.Resource`). El dinero son existencias:
-lo que producen los bancos y la subvención del Núcleo pasa solo a la cartera, sin tope. Los demás son
+lo que producen los bancos y la subvención del Núcleo pasa solo a la cartera, hasta un tope desde la
+última partida jugada (ver `saqueo.topes_pasivos`). Los demás son
 caudal: se producen y se consumen a la vez, y lo único que importa es si la producción cubre el consumo.
 
 ### Qué tienen que tener los objetos
 
-* **La colonia:** `money`, `stipend` y `last_tick_at`.
+* **La colonia:** `money`, `stipend`, `last_tick_at` y, con `tope`, `de_bancos`.
 * **La parcela:** `x`, `y`, `level`, `stored`, `blueprint_id` y `blueprint`.
 * **El plano:** `key`, `produces`, `rate_at(nivel)` y `upkeep_at(nivel)`.
 
@@ -179,8 +180,11 @@ def elapsed_seconds(colony, now):
     return elapsed if elapsed >= MIN_TICK_SECONDS else ZERO
 
 
-def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado=None):
-    """Poner la colonia al día: los bancos y la subvención pasan a `colony.money`, sin tope.
+def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado=None, tope=None):
+    """Poner la colonia al día: los bancos y la subvención pasan a `colony.money`.
+
+    Con `tope`, entre los dos no meten más que eso desde la última partida: lo que va entrando se
+    apunta en `colony.de_bancos`, y lo que pasa del tope se pierde. Sin él, no hay límite.
 
     Lo que quedara guardado en `colony.stipend` o en el `stored` de un banco, de cuando se cobraba a
     mano, pasa también en la primera puesta al día.
@@ -200,7 +204,15 @@ def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado
         return []
     colony.last_tick_at = now
 
-    colony.money += (colony.stipend + stipend_rate * elapsed).quantize(CENTS, rounding=ROUND_DOWN)
+    def entra(cantidad):
+        cantidad = cantidad.quantize(CENTS, rounding=ROUND_DOWN)
+        if tope is not None:
+            cantidad = max(ZERO, min(cantidad, tope - colony.de_bancos))
+            colony.de_bancos += cantidad
+        return cantidad
+
+    # Lo que ya estaba guardado sin cobrar es del jugador: no cuenta para el tope.
+    colony.money += colony.stipend.quantize(CENTS, rounding=ROUND_DOWN) + entra(stipend_rate * elapsed)
     colony.stipend = ZERO
 
     touched = []
@@ -227,7 +239,7 @@ def advance(colony, parcels, now, *, stipend_rate, verdes=frozenset(), trabajado
         made = (parcel.blueprint.rate_at(parcel.level)
                 * trabajado.get((parcel.x, parcel.y), elapsed)
                 * terraformacion.rendimiento(parcel, verdes))
-        colony.money += (parcel.stored + made).quantize(CENTS, rounding=ROUND_DOWN)
+        colony.money += parcel.stored.quantize(CENTS, rounding=ROUND_DOWN) + entra(made)
         if parcel.stored:
             parcel.stored = ZERO
             touched.append(parcel)

@@ -25,7 +25,9 @@ export default function Reserves({ reserves, bar = false }) {
     + `${formatAmount(reserve.techo)} ${reserve.unidad}`
     + (reserve.llena
       ? ' · almacén lleno: una nave de acopio sube el techo'
-      : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)
+      : reserve.parada
+        ? ' · Lleno: juega una partida'
+        : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)
 
   return (
     <div className="well hud-reserves">

@@ -285,8 +285,12 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 - **Lo principal es jugar.** MarsForm es un juego de gestión para sentarse 30–60 minutos
   seguidos, con decisiones todo el rato: cómo repartir la brigada, qué conquistar, qué construir
   y qué subir. Las esperas son de segundos a pocos minutos.
-- **El progreso offline es un regalo, no el motor.** Si cierras, la colonia sigue produciendo y
-  al volver eres un poco más rico. Pero **nada del juego te obliga a esperar ni a volver**: ni
+- **El progreso offline es un regalo, no el motor.** Con el juego cerrado, bancos (y subvención) y
+  perforadoras siguen un rato y se paran al llegar a un tope pequeño: es **un extra con tope**, y al
+  volver eres un poco más rico (el dueño, 29/12/2026, #726). El tope cuenta desde la última partida
+  jugada (celda, incursión o saqueo), entre todos los de cada clase, y vale unos dos o tres saqueos
+  de tu nivel; más niveles de banco o de perforadora lo suben algo. Lo que ya tienes no se quita.
+  Pero **nada del juego te obliga a esperar ni a volver**: ni
   temporizadores pensados para traerte de vuelta, ni recompensas por conectarte cada X horas,
   ni límites diarios, ni esperas que solo se saltan pagando.
 - **Lo que suene a idle se revisa.** Curvas que se disparan con el anillo, recursos que solo
@@ -814,6 +818,8 @@ Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave
 - **Cuánto paga:** se mide contra la siguiente mejora del taller del Trípode. Irse con tres o cuatro
   vetas da una parte clara de ella; vaciar el campo, casi toda. Lo que no cabe en el almacén se
   pierde, y se dice.
+- **Es la fuente fuerte; bancos y perforadoras, un extra con tope** (§9). Jugando seguido, a ojo,
+  una quinta parte de las monedas sale de los bancos.
 - **Sin peso, sin viajes con la carga y sin túneles:** se probaron o se pensaron, y el dueño los
   descartó.
 

@@ -102,6 +102,20 @@ class ApiTests(TestCase):
             'material': material, 'duracion': 120, 'caidos': [], **datos,
         }, content_type='application/json')
 
+    def test_un_saqueo_vuelve_a_poner_en_marcha_bancos_y_perforadoras(self):
+        hace_un_mes = timezone.now() - timedelta(days=30)
+        Player.objects.filter(pk=self.player.pk).update(last_tick_at=hace_un_mes)
+        lleno = self.jugador()
+        banco = lleno['pasivo']['monedas']
+        self.assertEqual(Decimal(banco['lleva']), Decimal(banco['tope']))
+        self.assertEqual(Decimal(lleno['ingreso_monedas']), 0)
+
+        partida = self.empezada()
+        self.adelantar()
+        vuelta = self.terminar(partida, fin='retirada').json()['player']
+        self.assertEqual(Decimal(vuelta['pasivo']['monedas']['lleva']), 0)
+        self.assertGreater(Decimal(vuelta['ingreso_monedas']), 0)
+
     def cobrado(self, partida, **datos):
         antes = Decimal(self.jugador()['money'])
         self.adelantar()

@@ -218,7 +218,7 @@ def leer_saqueo(ruta=DIRECTORIO / 'saqueo.json'):
     """Las cifras del saqueo. Ver `motor.saqueo`."""
     datos = leer_json(ruta)
     claves = {'vetas', 'pica', 'tipos', 'arriba', 'nivel_por_fuerza', 'bichos',
-              'monedas_con_material', 'material', 'salva', 'pleno', 'duracion'}
+              'monedas_con_material', 'material', 'pasivo', 'salva', 'pleno', 'duracion'}
     if not isinstance(datos, dict) or set(datos) != claves:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(claves))}')
     if len(datos['vetas']) != 6 or len(datos['pica']) != 6:
