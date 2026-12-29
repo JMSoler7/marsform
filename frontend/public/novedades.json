@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "La muralla: avisos de batalla de una a tres palabras",
+    "texto": "Los avisos de batalla en la muralla son ahora de pocas palabras y tapan menos, y si ya has ganado alguna vez no sale saludo al empezar.",
+    "pr": 699,
+    "issue": 694
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Mapa del sector (▦): encuadrar lo conocido",
     "texto": "El mapa del sector ahora se acerca a lo que conoces, con la niebla alrededor, así tu colonia se ve grande y se distingue hacia dónde crecer.",
     "pr": 693,
