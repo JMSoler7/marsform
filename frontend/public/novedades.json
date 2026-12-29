@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Diseño: acceso, registro y carga, «Visor»",
+    "texto": "La pantalla de acceso, el registro y la bajada a una celda estrenan aspecto, con una noche entre los bichos al fondo.",
+    "pr": 672,
+    "issue": 656
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Diseño: la interfaz de la batalla, «Visor», con su letra",
     "texto": "La batalla estrena la pantalla del casco, azul noche y ámbar, con nueve autómatas a la vista en una fila, y todo el juego cambia de letra.",
     "pr": 671,
