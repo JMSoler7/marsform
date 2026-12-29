@@ -27,6 +27,11 @@ const GUARDAR_MS = 2000
 // Se apunta al ganar la primera partida: desde entonces, los mandos no se explican más. La clave
 // cambió con los mandos de ratón (#587): quien ya había ganado los ve otra vez.
 const CLAVE_GANADA = 'marsform.muralla_ganada_raton'
+// Cada mando deja de explicarse la primera vez que se usa (#686).
+const CLAVES_USADO = {
+  disparar: 'marsform.muralla_disparo_usado',
+  mover: 'marsform.muralla_mover_usado',
+}
 
 /**
  * «La muralla avanza» a pantalla completa (`docs/diseno.md` §18): pide la partida al servidor, la
@@ -48,9 +53,15 @@ export default function Muralla({
   // La misma pausa para el bucle, que no puede esperar a que React repinte.
   const enPausa = useRef(false)
   const [mudo, setMudo] = useState(silenciado)
-  // Los mandos a la vista: solo con ratón y teclado, y hasta la primera victoria.
-  const [ayuda] = useState(
-    () => !window.matchMedia('(pointer: coarse)').matches && !localStorage.getItem(CLAVE_GANADA))
+  // Los mandos a la vista: solo con ratón y teclado, hasta usarlos o hasta la primera victoria.
+  const [ayuda, setAyuda] = useState(() => {
+    const explica = !window.matchMedia('(pointer: coarse)').matches
+      && !localStorage.getItem(CLAVE_GANADA)
+    return {
+      disparar: explica && !localStorage.getItem(CLAVES_USADO.disparar),
+      mover: explica && !localStorage.getItem(CLAVES_USADO.mover),
+    }
+  })
   const lienzo = useRef(null)
   const escena = useRef(null)
   const dedo = useRef(null)
@@ -381,13 +392,22 @@ export default function Muralla({
   const automataEn = (p, radio) => J.bots.find((b) => b.i !== J.mando.sel
     && [p, p.tiro].some((q) => Math.hypot(b.x - q.x, b.z - q.z) < radio))
 
+  const usado = (mando) => {
+    if (!ayuda[mando]) return
+    localStorage.setItem(CLAVES_USADO[mando], '1')
+    setAyuda((antes) => ({ ...antes, [mando]: false }))
+  }
+
   // Con ratón: el izquierdo dispara y el derecho mueve o elige. Se mira qué botones hay apretados
   // (`e.buttons`) y no cuál avisa: con uno pulsado, el navegador no vuelve a dar `pointerdown`.
   const raton = (e, p) => {
     const ahora = e.buttons & 3
     const nuevos = ahora & ~botones.current
     botones.current = ahora
-    if (nuevos & 1) J.mando.pulso = true
+    if (nuevos & 1) {
+      J.mando.pulso = true
+      usado('disparar')
+    }
     J.mando.fuego = !!(ahora & 1)
     if (nuevos & 2) {
       const tocado = automataEn(p, 1.4)
@@ -395,6 +415,8 @@ export default function Muralla({
       else {
         J.manda()
         J.mando.sujeta = true
+        // Averiado, el elegido no se mueve: no cuenta.
+        if (!J.bots[J.mando.sel]?.down) usado('mover')
       }
     }
     if (!(ahora & 2)) J.mando.sujeta = false
@@ -552,11 +574,11 @@ export default function Muralla({
             </p>
           )}
 
-          {ayuda && !acabada && (
+          {(ayuda.disparar || ayuda.mover) && !acabada && (
             <div className="muralla-ayuda">
               <ul aria-label="Mandos">
-                <li>Disparar <kbd>Clic izquierdo</kbd></li>
-                <li>Mover <kbd>Clic derecho</kbd></li>
+                {ayuda.disparar && <li>Disparar <kbd>Clic izquierdo</kbd></li>}
+                {ayuda.mover && <li>Mover <kbd>Clic derecho</kbd></li>}
               </ul>
             </div>
           )}
