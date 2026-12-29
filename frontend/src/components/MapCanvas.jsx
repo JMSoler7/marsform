@@ -16,7 +16,7 @@ import {
 } from '../render/fog'
 import { paintBeyond } from '../render/sector'
 import { hintAt, inFog, knownCells } from '../game/niebla'
-import { colonyMask, drawHolding, wallSide } from '../render/holdings'
+import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
   GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetFrame,
 } from '../render/overlay'
@@ -790,8 +790,8 @@ export default function MapCanvas({
     // El nido dejó de estar en cada celda. Uno por celda empapelaba el mapa - veinte montículos
     // repartidos por el desierto se leen como retícula, que es justo lo que la ley II quita - y
     // además gastaba en decorado el único sitio donde el mapa podía decir «aquí hay algo». Ahora
-    // el nido marca las **celdas de jefe**, que son raras y están repartidas; el resto del suelo
-    // libre lleva bichos rondando, que es lo que dice «esto está infestado» sin construir nada.
+    // el nido marca las **celdas de jefe**, que son raras y están repartidas. Bichos solo lleva el
+    // suelo libre que toca la colonia; que el resto está infestado lo dice el propio terreno.
     const free = []
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
@@ -816,7 +816,8 @@ export default function MapCanvas({
         // `drawProwlers`. Se pregunta por el **recinto** y no por la propiedad, que es lo que
         // mete al Núcleo dentro.
         const mask = colonyMask(s.enclosed, x, y, cellKey)
-        free.push({ x, y, mask, toward: wallSide(mask, x, y) })
+        const fuera = mask ? mascaraFuera(s.enclosed, x, y, cellKey) : 0
+        free.push({ x, y, mask, fuera, toward: wallSide(mask, x, y) })
       }
     }
 
@@ -913,14 +914,13 @@ export default function MapCanvas({
 
     // La infestación entera - bichos sueltos, parches de enjambre y la oleada que cruza el
     // campo - la reparte `render/swarm.js` desde un presupuesto de sprites por fotograma. Aquí
-    // solo se le dice qué celdas hay libres y dónde está la cámara, que es lo que necesita para
-    // decidir a quién le toca el detalle bueno.
+    // solo se le dice qué celdas hay libres; él se queda con las que tocan la colonia.
     //
     // Los trepadores vuelven sin pintar: van *encima* de la muralla, así que hay que dibujar la
     // piedra primero. Es el único momento en el que un bicho queda por delante de ella.
     const stopBugs = span('bichos')
     const swarm = drawInfestation(ctx, {
-      cells: free, tile, clock, lod, dpr, camera: { x: c.x, y: c.y },
+      cells: free, tile, clock, lod, dpr,
     })
 
     // ── la cacería ──────────────────────────────────────────────────
