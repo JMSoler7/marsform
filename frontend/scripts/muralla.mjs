@@ -475,7 +475,7 @@ async function juega(base, tamano) {
     // El catálogo está abierto y el tour ya pide colocar la ficha.
     const ficha = page.locator('[data-coach="build-solar"]')
     await ficha.waitFor()
-    await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
+    await page.getByText('Pulsa la ficha y después la celda marcada.').waitFor()
     await foto('9-construir')
     // La celda elegida está en el centro del mapa: pulsar ahí la deja como está.
     const lienzo = await page.locator('.map-canvas').boundingBox()
@@ -494,18 +494,27 @@ async function juega(base, tamano) {
     })
     await foto('9-barra')
     await page.locator('.barra [data-coach="tab-build"]').click()
-    await page.getByText('Arrastra la ficha a la celda marcada.').waitFor()
-    // Escape ha soltado la celda: se vuelve a pulsar, en el segundo aro (el primero es la ficha).
-    await page.locator('.coach-ring').nth(1).waitFor()
-    await page.waitForTimeout(500)
-    const aro = await page.locator('.coach-ring').nth(1).boundingBox()
-    await page.mouse.click(aro.x + aro.width / 2, aro.y + aro.height / 2)
-    // Pulsar la ficha solo construye con una celda elegida: la placa tiene que caer en la ganada.
-    await ficha.click()
-    await page.waitForResponse((res) => res.url().includes('/parcels/build/') && res.ok())
+    await page.getByText('Pulsa la ficha y después la celda marcada.').waitFor()
+    // Dos clics: la ficha y la celda, en el segundo aro (el primero es la ficha).
+    const dosClics = async (plano) => {
+      await page.locator(`[data-coach="build-${plano}"]`).click()
+      await page.locator(`[data-coach="build-${plano}"].is-armed`).waitFor()
+      await page.locator('.coach-ring').nth(1).waitFor()
+      await page.waitForTimeout(500)
+      const aro = await page.locator('.coach-ring').nth(1).boundingBox()
+      const obra = page.waitForResponse((res) => res.url().includes('/parcels/build/'))
+      await page.mouse.click(aro.x + aro.width / 2, aro.y + aro.height / 2)
+      assert.ok((await obra).ok(), `no se levanta ${plano}`)
+      // El tour avanza: ya no pide este edificio.
+      await page.locator(`[data-coach="build-${plano}"]`)
+        .and(page.locator('.is-armed')).waitFor({ state: 'detached' })
+    }
+    await dosClics('solar')
     const despues = await pide('map/?cx=0&cy=0&radius=3')
     const celda = despues.find((p) => p.x === conquistada.x && p.y === conquistada.y)
-    assert.ok(celda?.blueprint, 'la celda ganada no queda elegida')
+    assert.equal(celda?.blueprint, 'solar', 'la placa no cae en la celda ganada')
+    await page.locator('.coach-title', { hasText: 'Otra celda' }).waitFor()
+    await foto('9-despues')
     await pide('player/tutorial/', { activo: false })
   }
   // Otra celda, con el guardado fallando. Ganada una, los mandos ya no salen.

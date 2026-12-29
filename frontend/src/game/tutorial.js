@@ -272,20 +272,19 @@ function buildStep(link, state, empty, step) {
     }
   }
   /*
-   * **Arrastrar, no pulsar.** La ficha del catálogo se puede pulsar cuando hay una parcela vacía
-   * seleccionada, y es un atajo; lo que hay que aprender es el arrastre, que funciona siempre y es
-   * cómo se construye el resto de la partida. Así que el tour no selecciona la celda —sin selección
-   * el atajo no existe— e ilumina **las dos cosas**: la ficha de donde sale y la celda donde cae.
+   * **La ficha y después la celda**, que es cómo se construye en escritorio: pulsar la ficha coge el
+   * edificio y el clic en el mapa lo planta (arrastrar también vale). Se iluminan las dos cosas, y
+   * en este paso la ficha se coge aunque la celda ya esté elegida (ver `GamePage`): si no, el
+   * primer clic construiría y la tarjeta pediría un segundo que sobra.
    */
-  const pronoun = link.article === 'un' ? 'lo' : 'la'
   return {
-    key: `build:${link.key}:drag`,
+    key: `build:${link.key}:place`,
     targets: [`[data-coach="build-${link.key}"]`, 'map'],
     at: { x: empty.x, y: empty.y },
     title: cap(link.name),
     text: first
-      ? 'Arrastra la ficha a la celda marcada.'
-      : `${cap(link.why)}. Arrástra${pronoun} a la celda marcada.`,
+      ? 'Pulsa la ficha y después la celda marcada.'
+      : `${cap(link.why)}. Pulsa la ficha y después la celda marcada.`,
   }
 }
 

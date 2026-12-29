@@ -42,9 +42,8 @@ export default function Coach({ step, mapRect, onAck, onDismiss }) {
 
   /*
    * **Puede haber más de un objetivo.** El paso de construir ilumina dos cosas a la vez —la ficha
-   * del catálogo y la celda donde hay que soltarla— porque lo que enseña es un arrastre, y un
-   * arrastre tiene origen y destino. Con un solo agujero, el destino quedaba debajo de la máscara y
-   * no se podía soltar ahí.
+   * del catálogo y la celda donde va— porque se pulsa una y después la otra. Con un solo agujero,
+   * la celda quedaría debajo de la máscara y no se podría pulsar.
    */
   useEffect(() => {
     if (!step) {
