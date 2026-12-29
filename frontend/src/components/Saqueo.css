@@ -72,7 +72,7 @@
 .saqueo-salto { opacity: 0.45; }
 .saqueo-salto.lista { opacity: 1; }
 .saqueo kbd { font-family: var(--letra); font-size: 14px; }
-.saqueo-nave { position: relative; width: 210px; justify-content: space-between; font-weight: 700; cursor: pointer; }
+.saqueo-nave { position: relative; width: 170px; justify-content: space-between; font-weight: 700; cursor: pointer; }
 .saqueo-nave b, .saqueo-nave kbd { position: relative; }
 .saqueo-nave u { position: absolute; inset: 0 auto 0 0; background: #1f6f86; }
 .saqueo-nave:disabled { cursor: default; }
@@ -99,16 +99,17 @@
   pointer-events: none;
 }
 .saqueo-vetas { display: flex; gap: 6px; }
-.saqueo-vetas i { width: 30px; height: 9px; border: 1px solid var(--visor-linea); background: #000; }
+.saqueo-vetas i { width: 30px; height: 13px; border: 1px solid var(--visor-linea); background: #000; }
 .saqueo-vetas i.hecha { background: var(--visor-ambar); border-color: var(--visor-ambar); }
 .saqueo-vetas i.aqui { outline: 2px solid var(--visor-cian); outline-offset: 1px; }
+.saqueo-vetas u { display: block; height: 100%; background: var(--visor-ambar); }
 .saqueo-ruido { display: flex; align-items: center; gap: 10px; width: 100%; color: var(--visor-tenue); }
 .saqueo-ruido > span { flex: 1; height: 13px; background: #000; }
 .saqueo-ruido s { display: block; height: 100%; background: var(--visor-cian); }
 .saqueo-ruido.alto s { background: var(--visor-ambar); }
 .saqueo-ruido.viene { color: var(--visor-alerta); }
 .saqueo-ruido.viene s { background: var(--visor-alerta); }
-.saqueo-arriba { top: calc(var(--barra) + 104px); }
+.saqueo-arriba { top: calc(var(--barra) + 82px); }
 .saqueo-flecha {
   position: absolute;
   left: 50%;
@@ -126,4 +127,8 @@
 .saqueo-flecha svg { width: 58px; height: 58px; filter: drop-shadow(0 0 4px #000); }
 .saqueo-flecha.azul { color: var(--visor-cian); }
 .saqueo .muralla-ayuda.saqueo-consejo { font-size: 20px; }
-.saqueo-botin { display: flex; flex-direction: column; font-family: var(--cifras); font-size: 28px; color: var(--visor-ambar); }
+.saqueo-botin { display: flex; flex-direction: column; align-items: center; font-family: var(--cifras); color: var(--visor-ambar); }
+.muralla-panel.saqueo-final .saqueo-botin { font-size: 30px; }
+.saqueo-botin > span { display: flex; align-items: center; gap: 14px; }
+.saqueo-botin b { display: flex; align-items: center; gap: 8px; }
+.saqueo-botin s { color: var(--visor-alerta); }

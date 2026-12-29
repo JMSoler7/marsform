@@ -169,8 +169,8 @@ async function juega(base) {
     const despues = await jugador()
     const entra = Number(despues.money) - Number(antes.money)
     assert.ok(Math.abs(entra - botin.monedas) < 2, `cartera +${entra}, botín ${botin.monedas}`)
-    const texto = (await page.locator('.saqueo-final').innerText()).replace(/[.\s]/g, '')
-    assert.ok(texto.toLowerCase().includes(`+${botin.monedas}monedas`), texto)
+    const texto = (await page.locator('.saqueo-botin b').first().innerText()).replace(/[.\s]/g, '')
+    assert.equal(texto, `+${botin.monedas}`)
     if (botin.recurso !== 'monedas') {
       const subido = reserva(despues, botin.recurso) - reserva(antes, botin.recurso)
       assert.ok(Math.abs(subido - botin.material) < 0.5, `almacén +${subido}, botín ${botin.material}`)
@@ -202,6 +202,15 @@ async function juega(base) {
   await salir(0)
   await hasta('J.S.t > 4', 2)
   await foto('2-campo')
+  // Con la partida parada, cambiar el tamaño borra el lienzo: primero se espera y luego se pinta.
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.waitForTimeout(500)
+  await hasta('J.S.t > 5', 2)
+  await foto('2-campo-1920')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.waitForTimeout(500)
+  await hasta('J.S.picando && J.S.picando.pica > 0.4', 2)
+  await foto('2-picando')
   await hasta('J.S.viene && !J.S.nave && J.S.viene.falta < 2.8', 2)
   await foto('3-horda')
   await hasta('J.S.nave && J.S.nave.falta < 0.8', 2)
@@ -238,7 +247,7 @@ async function juega(base) {
   assert.ok(Math.abs(caida.monedas - total * 0.2) <= 1, 'se salva una quinta parte')
 
   // ── sin Trípode en pie, se sale igual ─────────────────────────────────
-  await page.getByRole('button', { name: 'Volver al mapa' }).click()
+  await page.getByRole('button', { name: 'Mapa', exact: true }).click()
   await page.keyboard.press('4')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   await page.waitForTimeout(500)

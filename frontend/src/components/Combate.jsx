@@ -49,17 +49,19 @@ export function Botones({ combate, acabada, children }) {
 /** Un autómata en la barra: tú, con la recarga del cañón; los que te siguen, con su vida. */
 export function Tarjeta({ a }) {
   return (
-    <button type="button" className={a.yo ? 'sel' : ''} tabIndex={-1} aria-label={`${a.nombre}: ${a.estado}`}>
+    <button type="button" className={a.yo ? 'sel' : ''} tabIndex={-1} aria-label={[a.nombre, a.estado].filter(Boolean).join(': ')}>
       <span className="muralla-tarjeta">
         <span className="muralla-icono-automata">
           <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />
         </span>
         <span className="muralla-datos">
-          <span className={`muralla-estado${a.lista ? ' lista' : ''}${a.caido ? ' caido' : ''}`}>
-            {!a.lista && <u style={{ width: `${a.carga * 100}%` }} />}
-            <b>{a.estado}</b>
-            {a.lista && a.yo && <kbd>Espacio</kbd>}
-          </span>
+          {a.estado && (
+            <span className={`muralla-estado${a.lista ? ' lista' : ''}${a.caido ? ' caido' : ''}`}>
+              {!a.lista && <u style={{ width: `${a.carga * 100}%` }} />}
+              <b>{a.estado}</b>
+              {a.lista && a.yo && <kbd>Espacio</kbd>}
+            </span>
+          )}
           <span className="muralla-vida">
             <s className={a.vida < 0.35 ? 'poca' : ''} style={{ width: `${a.vida * 100}%` }} />
           </span>
@@ -80,8 +82,8 @@ export function tarjetas(J) {
     },
     ...J.escolta.map((m) => ({
       id: m.id, chasis: m.chasis, nombre: m.nombre, nivel: m.nivel, caido: m.down,
-      // Caída, se levanta si te quedas a su lado.
-      estado: m.down ? 'Acércate' : m.nombre, carga: m.down ? m.rev / 2 : 0, vida: m.hp / m.max,
+      // En pie, solo retrato y vida. Caída, se levanta si te quedas a su lado.
+      estado: m.down ? 'Acércate' : null, carga: m.down ? m.rev / 2 : 0, vida: m.hp / m.max,
     })),
   ]
 }
