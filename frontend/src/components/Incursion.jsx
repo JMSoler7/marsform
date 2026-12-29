@@ -225,8 +225,6 @@ export default function Incursion({
     }
     avanza(PASO, PASO)
     repinta()
-    setMensaje('Llega al nido')
-    reloj = setTimeout(() => setMensaje(''), 3000)
     raf = requestAnimationFrame(fotograma)
     // Cambiar el tamaño borra el lienzo: en pausa hay que volver a pintarlo.
     const repintaQuieto = () => { if (enPausa.current) dibujo.mide() }
@@ -463,7 +461,7 @@ export default function Incursion({
       )}
 
       {!hud && !error && (
-        <CargaCelda titulo="Bajando al cañón…" texto="Llega al nido, pon la carga y sal." />
+        <CargaCelda titulo="Bajando al cañón…" />
       )}
 
       {hud && !fin && (

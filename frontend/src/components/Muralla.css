@@ -126,7 +126,6 @@
     var(--visor-noche) url("../pages/entrada.webp") 60% 50% / cover;
 }
 .muralla-carga h2 { margin: 0; font-size: 34px; line-height: 1.1; text-transform: uppercase; }
-.muralla-carga p { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.35; }
 .muralla-segmentos { display: flex; gap: 5px; }
 .muralla-segmentos i { position: relative; flex: 1; height: 18px; background: #1d3b4b; }
 .muralla-segmentos i::after {
@@ -285,14 +284,6 @@
 }
 .muralla-tarjetas .down .muralla-icono-automata { filter: saturate(0.4) brightness(0.75); }
 .muralla-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.muralla-nombre {
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 /* La habilidad: en ámbar si está lista; si no, se va llenando y dice lo que falta. */
 .muralla-estado {
   position: relative;
@@ -344,7 +335,6 @@
   .muralla-icono-automata canvas { position: absolute; top: 0; right: 0; width: 19px !important; height: 19px !important; }
   .muralla-tarjetas i { position: static; }
   .muralla-datos { flex: none; gap: 2px; }
-  .muralla-nombre { display: none; }
   .muralla-estado {
     height: 29px;
     padding: 0 2px;
@@ -358,7 +348,7 @@
   .muralla-estado kbd { position: absolute; top: 2px; right: 26px; font-size: 12px; color: var(--visor-ambar); }
   .muralla-vida { height: 5px; }
 }
-/* Recargando y sin sitio para el nombre, quedan los segundos. */
+/* Recargando y muy estrecho, quedan los segundos. */
 @container (max-width: 130px) {
   .muralla-estado:not(.lista, .caido) b { display: none; }
 }
