@@ -1,0 +1,47 @@
+.conquistas { position: fixed; inset: 0; overflow: auto; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 28px 24px; background: #0b1420; color: #e2f6fc; font-family: 'Chakra Petch', 'Trebuchet MS', sans-serif; }
+.conquistas header { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.conquistas h1 { margin: 0; font-size: 44px; line-height: 1.05; font-weight: 700; color: #e2f6fc; }
+.conquistas p { margin: 0; font-size: 19px; color: #9cc3d0; }
+.conquistas .acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+.conquistas .acciones .btn { min-height: 50px; padding: 0 24px; font-size: 19px; }
+.conquistas .nivel { display: flex; }
+.conquistas .nivel button { min-height: 44px; padding: 0 26px; border: 1px solid #35586c; background: none; color: #bff3ff; font: 600 18px 'Chakra Petch', sans-serif; cursor: pointer; }
+.conquistas .nivel button + button { border-left: 0; }
+.conquistas .nivel button[aria-pressed='true'] { background: #ffb03a; color: #0b1420; }
+.conquistas .cartas { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; width: min(1180px, 100%); }
+.conquistas .carta { display: grid; gap: 6px; align-content: start; padding: 14px 16px 16px; border: 1px solid #35586c; background: #122232; color: inherit; text-align: left; font: 500 16px/1.3 'Chakra Petch', sans-serif; cursor: pointer; }
+.conquistas .carta:hover, .conquistas .carta:focus-visible { border-color: #7df0ff; background: #18304a; outline: none; }
+.conquistas .carta strong { font-size: 24px; line-height: 1.1; margin-top: 6px; }
+.conquistas .carta span { color: #9cc3d0; min-height: 2.6em; }
+.conquistas .carta em { font-style: normal; color: #ffb03a; font-size: 15px; }
+.conquistas dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 30px; margin: 0; font-size: 16px; }
+.conquistas dl div { display: flex; gap: 8px; }
+.conquistas dt { color: #7df0ff; }
+.conquistas dd { margin: 0; }
+.plano { display: block; width: 100%; height: 190px; background: #2a1420; }
+.plano .suelo { stroke: #a8562f; stroke-linecap: round; }
+.plano .claro { fill: #a8562f; }
+.plano .roca { fill: #4a1f1a; }
+.plano .nido { fill: #b6e03a; }
+.plano .muro { stroke: #7df0ff; stroke-width: 1.2; stroke-dasharray: 3 2; }
+.plano .pilon { fill: #7df0ff; stroke: #0b1420; stroke-width: 1; }
+.plano .ruta { fill: none; stroke: #ffb03a; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.plano .maquina { fill: #ffb03a; stroke: #0b1420; stroke-width: 1; }
+.plano .jefe { fill: #1a0d12; stroke: #ff5a3c; stroke-width: 1.6; }
+.cq-salir { min-height: 44px; }
+.conquista .combate-ficha { position: relative; cursor: pointer !important; }
+.conquista .combate-ficha[aria-pressed='true'] { outline: 3px solid #ffb03a; outline-offset: -3px; }
+.conquista .combate-ficha kbd { position: absolute; left: 3px; top: 3px; z-index: 1; min-width: 18px; padding: 0 3px; background: #0b1420; color: #e2f6fc; font: 700 14px/18px 'Chakra Petch', sans-serif; text-align: center; }
+.conquista .combate-ficha kbd.guardia { background: #7df0ff; color: #0b1420; }
+.cq-mision { min-width: 300px; }
+.cq-mision strong { font-size: 22px; line-height: 1.15; }
+.cq-mision.alerta strong { color: #ffb03a; }
+.cq-mision .saqueo-vetas i.hecha { background: #7df0ff; border-color: #7df0ff; }
+.cq-mision .saqueo-vetas i.mal { background: #ff3a24; border-color: #ff3a24; }
+.cq-barra { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 10px; width: 100%; }
+.cq-barra em { font-style: normal; font-size: 15px; color: #9cc3d0; }
+.cq-barra > span { height: 13px; background: #000; }
+.cq-barra s { display: block; height: 100%; background: #ffb03a; }
+.cq-barra.vida s { background: #6ff0b4; }
+.cq-barra.vida s.poca { background: #ff3a24; }
+.conquista .cq-arriba { top: calc(var(--barra) + 116px); }

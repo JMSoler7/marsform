@@ -43,14 +43,16 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     recarga: a.recarga, velocidad: a.velocidad,
   })
   const yo = hace({
-    ...de(jefe), yo: true, chasis: 'raso', nombre: 'Trípode', x: 0, z: 0,
+    ...de(jefe), yo: true, chasis: 'raso', nombre: 'Trípode', x: reglas.salida?.[0] ?? 0, z: reglas.salida?.[1] ?? 0,
     max: YO.vida * de(jefe).serie * de(jefe).blindaje, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
   })
-  const escolta = resto.slice(0, 2).map((a, i) => hace({
-    ...de(a), x: -3, z: i ? 2.5 : -2.5,
+  const escolta = resto.slice(0, reglas.escolta ?? 2).map((a, i) => hace({
+    ...de(a), x: (reglas.salida?.[0] ?? 0) - 3 - (i > 1 ? 2 : 0), z: (reglas.salida?.[1] ?? 0) + [-2.5, 2.5, 0][i],
     max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie * de(a).blindaje,
   }))
   const todos = [yo, ...escolta]
+  // Adónde está mandado cada uno de los que te siguen, y la última orden.
+  const ordenes = []
   let orden = null
   let bichos = []
   let proyectiles = []
@@ -95,6 +97,10 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     if (b.hp <= 0) muere(b, dx, dz)
   }
   function hiereA(m, n, sala) {
+    if (m.cosa) {
+      reglas.golpea(m, n, sala)
+      return
+    }
     if (m.down || S.fin || (m.yo && yo.impulso > 0)) return
     m.hp -= reglas.dano(n, sala)
     m.calma = 0
@@ -152,7 +158,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     const z0 = m.z + dz * 1.2
     let t = 1
     let quien = null
-    while (t < YO.alcance && C.pared(x0 + dx * t, z0 + dz * t).d < 0) t += 0.8
+    while (t < YO.alcance && (C.paraTiros ?? C.pared)(x0 + dx * t, z0 + dz * t).d < 0) t += 0.8
     const cruza = reglas.cruzan?.(x0, z0, dx, dz, t) ?? []
     for (const b of bichos) {
       if (b.dead) continue
@@ -237,7 +243,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       reglas.alCanonear?.()
       const d = min(q, ALCANCE.canonazo)
       let k = 1
-      while (k < d && C.pared(yo.x + (dx / q) * k, yo.z + (dz / q) * k).d < -0.3) k += 0.5
+      while (k < d && (C.paraTiros ?? C.pared)(yo.x + (dx / q) * k, yo.z + (dz / q) * k).d < -0.3) k += 0.5
       obus(yo, yo.x + (dx / q) * min(k, d), yo.z + (dz / q) * min(k, d))
     }
     mando.canon = false
@@ -289,12 +295,13 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       return
     }
     // Detrás de ti, uno a cada lado, o donde los hayas mandado.
-    const lado = i ? 1 : -1
-    const meta = orden
-      ? { x: orden.x + lado * 1.4 * sin(orden.a), z: orden.z + lado * 1.4 * cos(orden.a) }
+    const lado = [-1, 1, 0][i]
+    const manda = ordenes[i]
+    const meta = manda
+      ? { x: manda.x + lado * 1.4 * sin(manda.a), z: manda.z + lado * 1.4 * cos(manda.a) }
       : {
-        x: yo.x - cos(yo.a) * 2.2 - sin(yo.a) * 2.7 * lado,
-        z: yo.z - sin(yo.a) * 2.2 + cos(yo.a) * 2.7 * lado,
+        x: yo.x - cos(yo.a) * (lado ? 2.2 : 4) - sin(yo.a) * 2.7 * lado,
+        z: yo.z - sin(yo.a) * (lado ? 2.2 : 4) + cos(yo.a) * 2.7 * lado,
       }
     C.encierra(meta, 1)
     const q = hypot(meta.x - m.x, meta.z - m.z)
@@ -322,9 +329,16 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
         cerca = b
       }
     }
+    for (const o of reglas.blancos?.() ?? []) {
+      const d = hypot(o.x - m.x, o.z - m.z) - o.r
+      if (d < c - 3) {
+        c = d
+        cerca = o
+      }
+    }
     if (cerca) {
       m.a = atan2(cerca.z - m.z, cerca.x - m.x)
-      if (m.cd <= 0 && C.recto(m.x, m.z, cerca.x, cerca.z, 0)) {
+      if (m.cd <= 0 && (C.ve ?? C.recto)(m.x, m.z, cerca.x, cerca.z, 0)) {
         m.cd = (m.chasis === 'raso' ? 0.22 : 0.34) / m.prisa
         m.fire = 0.08
         tiro(m, cos(m.a), sin(m.a), 4 * m.serie)
@@ -362,7 +376,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       b.stun -= dt
       return
     }
-    let m = b.cebo?.m ?? null
+    let m = b.cebo?.m ?? reglas.elige?.(b) ?? null
     if (!m) {
       let q = Infinity
       for (const o of todos) {
@@ -383,16 +397,16 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
           b.bite = 1.3
           emite('pisoton', { x: b.x, z: b.z })
           S.temblor = max(S.temblor, 0.5)
-          for (const o of todos) if (hypot(o.x - b.x, o.z - b.z) < 5.6) hiereA(o, b.d.d)
+          for (const o of todos.concat(reglas.cosas?.() ?? [])) if (hypot(o.x - b.x, o.z - b.z) < 5.6 + (o.cosa ? o.r : 0)) hiereA(o, b.d.d)
         }
         return
       }
       b.bite -= dt
-      if (q < 4.4 && b.bite <= 0) {
+      if (q < 3.5 + (m.r ?? 0.9) && b.bite <= 0) {
         b.wind = 0.95
         return
       }
-    } else if (q < b.d.r + 1.15) {
+    } else if (q < b.d.r + (m.r ?? 0.9) + 0.25) {
       b.a = atan2(m.z - b.z, m.x - b.x)
       b.bite -= dt
       if (b.bite <= 0) {
@@ -436,12 +450,12 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
           a.z += dz * k
         }
       }
-      for (const m of todos) {
+      for (const m of todos.concat(reglas.cosas?.() ?? [])) {
         if (m.down) continue
         const dx = a.x - m.x
         const dz = a.z - m.z
         const q = hypot(dx, dz) || 0.01
-        const l = a.d.r + 0.8
+        const l = a.d.r + (m.r ?? 0.8)
         if (q < l) {
           a.x += (dx / q) * (l - q)
           a.z += (dz / q) * (l - q)
@@ -452,7 +466,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   }
 
   return {
-    yo, escolta, todos, nace, despierta, hiere,
+    yo, escolta, todos, nace, despierta, hiere, hiereA, ordenes,
     get bichos() { return bichos },
     get proyectiles() { return proyectiles },
     get orden() { return orden },
@@ -474,14 +488,17 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       separa()
     },
     /** La escolta: a un punto, o contigo (sin nada). */
-    manda(x, z) {
+    manda(x, z, i) {
       if (x === undefined) {
         orden = null
+        if (i === undefined) ordenes.length = 0
+        else ordenes[i] = undefined
         return
       }
       const p = { x, z, a: yo.a }
       C.encierra(p, 1.5)
       orden = p
+      escolta.forEach((_, k) => { if (i === undefined || i === k) ordenes[k] = p })
       emite('orden', { x: p.x, z: p.z })
     },
   }

@@ -16,6 +16,7 @@ const SUENA = {
   gigante: 'rugido', oleada: 'oleada', caida: 'caida', levanta: 'metal', recambio: 'metal',
   sellado: 'romper', brota: 'aplasta', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera',
   senuelo: 'senuelo', puesta: 'puesta', trozo: 'impacto', vacia: 'metal', llama: 'senuelo', aterriza: 'estallido',
+  encendido: 'puesta', apagado: 'romper', brama: 'rugido', embiste: 'embestida', derrumbado: 'romper', pata: 'romper', aturdido: 'aplasta', despejado: 'romper', cae: 'aplasta', rebota: 'rebota',
 }
 
 /**

@@ -130,7 +130,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
    * El suelo, que sube en escalones donde empieza la pared. `xs` y `zs`, hasta dónde llega el mapa;
    * `tenida`, el color de una de cada dos franjas; `sombra(x, z)`, de 0 a 1, lo oscuro del suelo.
    */
-  function suelo({ xs, zs, tenida, sombra }) {
+  function suelo({ xs, zs, tenida, sombra, abismo, pared = canon.pared }) {
     limites = [xs, zs]
     const [x0, x1] = [Math.min(...xs) - 34, Math.max(...xs) + 34]
     const [z0, z1] = [Math.min(...zs) - 40, Math.max(...zs) + 30]
@@ -147,15 +147,16 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       const x = p.getX(i) + rr(-0.25, 0.25)
       const z = p.getZ(i) + rr(-0.25, 0.25)
       const n = ruido(x, z)
-      const w = canon.pared(x, z)
+      const w = pared(x, z)
       const d = w.d + n * 0.5
       const e = max(0, d) / 2.1
       const k = floor(e)
       const f = min(1, (e - k) * 3.2)
       // La pared de delante, la que tiene el cañón detrás, más baja: no tapa.
-      const delante = d <= 0 ? 0 : min(1, max(0, (w.d - canon.pared(x, z - 1).d - 0.1) * 5))
+      const delante = d <= 0 ? 0 : min(1, max(0, (w.d - pared(x, z - 1).d - 0.1) * 5))
       const alto = d <= 0 ? n * 0.1 : min(9, (k + f) * 2.1) * (1 - 0.45 * delante)
-      p.setXYZ(i, x, alto, z)
+      const cae = abismo && d > 0 ? min(15, (k + f) * 3) : 0
+      p.setXYZ(i, x, cae ? -cae : alto, z)
       if (d <= 0.1) {
         K.set('#b07a58').lerp(claro, min(1, max(0, n * 0.6 + 0.4)))
           .lerp(hondo, min(0.8, sombra(x, z) * 1.1))
@@ -164,6 +165,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
         K.set(BANDAS[banda % BANDAS.length])
         if (tenida && banda % 2 === 0) K.lerp(tinte, tenida[1])
         K.multiplyScalar(f < 1 ? 0.5 : 0.72)
+        if (cae) K.lerp(hondo, min(0.93, cae / 13))
       }
       K.toArray(c, i * 3)
     }
@@ -177,7 +179,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
     for (let i = 0; i < 700 && piedras.length < 130; i++) {
       const x = rr(x0 + 20, x1 - 20)
       const z = rr(z0 + 20, z1 - 20)
-      const { d } = canon.pared(x, z)
+      const { d } = pared(x, z)
       if (d <= -1.3 || d >= 0.4) continue
       const s = rr(0.25, 0.9)
       piedras.push(pon(tinta(ico(s, 0), BANDAS[i % 6]), x, s * 0.3, z, 1, 0.8, 1, rr(0, 3), rr(0, 3), 0))
