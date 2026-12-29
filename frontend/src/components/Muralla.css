@@ -83,6 +83,34 @@
 
 .muralla-espera { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; font-size: 18px; }
 
+/* La vida de los gigantes, encima del lienzo (`game/muralla/barras.js`, que la coloca). */
+.muralla-barras { position: absolute; overflow: hidden; pointer-events: none; }
+.muralla-gigante {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 120px;
+  height: 12px;
+  border: 1px solid var(--visor-cian);
+  background: var(--visor-noche);
+  box-shadow: 0 0 0 1px var(--visor-hondo);
+}
+.muralla-gigante[hidden] { display: none; }
+/* Dentro, con un hilo de fondo alrededor: la estela en claro y, encima, la vida. */
+.muralla-gigante i,
+.muralla-gigante s { position: absolute; left: 1px; top: 1px; bottom: 1px; }
+.muralla-gigante i { background: #fff; }
+.muralla-gigante s { background: var(--visor-ambar); }
+/* Golpe gordo: la barra entera se enciende. */
+.muralla-gigante b {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 10px 2px #fff;
+  opacity: 0;
+}
+
 /* La carga de la celda, sobre la imagen de la entrada. No se sabe cuánto falta: los segmentos se
    encienden en ola, sin porcentaje. Solo se anima la opacidad, que sigue mientras se monta el 3D. */
 .muralla-carga {

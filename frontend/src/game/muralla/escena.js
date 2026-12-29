@@ -14,6 +14,7 @@ import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
 import { cuerpoAutomata } from './automatas'
+import { crearBarras } from './barras'
 import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
 import { crearCierre, dibujaColonia } from './invernaderos'
@@ -112,6 +113,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
 
   const mat = materiales()
   const fx = crearEfectos(scene)
+  // En una imagen fija no hay marcas de juego.
+  const barrasGigantes = toma ? null : crearBarras(lienzo, { calma })
   // El decorado sale de la semilla: la misma celda se ve siempre igual.
   const S0 = azar(semilla ^ 0x5eed)
   const sr = (a, b) => a + S0() * (b - a)
@@ -813,6 +816,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     mide() {
       mide()
       comp.render()
+      barrasGigantes?.pinta(cam, J.bugs, 0, (b) => dentro(b.x, b.z))
     },
     /** El punto del suelo que hay bajo un punto de la pantalla y, en `tiro`, adonde va el arma. */
     apunta(clientX, clientY) {
@@ -853,9 +857,11 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       }
       calidad(real)
       comp.render()
+      barrasGigantes?.pinta(cam, J.bugs, dt, (b) => dentro(b.x, b.z))
     },
     cierra() {
       removeEventListener('resize', mide)
+      barrasGigantes?.cierra()
       for (const geo of hechas.values()) {
         geo.cuerpo?.dispose()
         geo.luz?.dispose()

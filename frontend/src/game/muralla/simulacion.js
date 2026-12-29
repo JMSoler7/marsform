@@ -301,6 +301,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     for (const b of bugs) {
       const q = hypot(b.x - x, b.z - z) || 0.1
       if (q < r + b.d.s) {
+        // La barra de vida del gigante distingue así el cañonazo de una bala.
+        b.estallidos = (b.estallidos ?? 0) + 1
         golpea(b, d * (1 - (q / r) * 0.4), (b.x - x) / q, (b.z - z) / q, f * (1.2 - (q / r) * 0.5), 9)
       }
     }

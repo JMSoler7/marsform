@@ -77,7 +77,7 @@ export function crearIncursion(datos) {
     const d = CASTAS[k]
     const b = {
       uid: ++serie, k, d, x, z, a: rr(-PI, PI), dormido, tunel, sp: rr(0.9, 1.12), ph: rr(0, 6),
-      hp: d.hp * aguante, run: false, bite: 0.8, stun: 0, wind: 0, dead: false, fz: 0, lento: 0,
+      hp: d.hp * aguante, hp0: d.hp * aguante, run: false, bite: 0.8, stun: 0, wind: 0, dead: false, fz: 0, lento: 0,
       cebo: null, think: 0, sale: tunel || !dormido ? 0.5 : 0, meta: [x, z], golpe: 0,
     }
     C.encierra(b, d.r * 0.6)
@@ -155,7 +155,10 @@ export function crearIncursion(datos) {
     for (const b of bichos) {
       if (b.dead) continue
       const q = hypot(b.x - x, b.z - z)
-      if (q < r + b.d.r) hiere(b, n * (q < r * 0.5 ? 1 : 0.65), (b.x - x) / (q || 1), (b.z - z) / (q || 1))
+      if (q >= r + b.d.r) continue
+      // La barra de vida del gigante distingue así el cañonazo de una bala.
+      b.estallidos = (b.estallidos ?? 0) + 1
+      hiere(b, n * (q < r * 0.5 ? 1 : 0.65), (b.x - x) / (q || 1), (b.z - z) / (q || 1))
     }
     for (const t of tuneles) {
       if (!t.sellado && hypot(t.x - x, t.z - z) < r + 1.5) danaTunel(t, 70 * yo.serie)

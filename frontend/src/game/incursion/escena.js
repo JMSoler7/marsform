@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { cuerpoAutomata } from '../muralla/automatas'
+import { crearBarras } from '../muralla/barras'
 import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from '../muralla/bichos'
 import { COLORES } from '../muralla/colores'
 import { crearEfectos } from '../muralla/efectos'
@@ -86,6 +87,9 @@ export function crearEscena(lienzo, J) {
 
   const mat = materiales()
   const fx = crearEfectos(scene)
+  const barras = crearBarras(lienzo, { calma })
+  // Aquí el gigante está metido en faena cuando despierta.
+  const despierto = (b) => !b.dormido
   const restos = crearRestos(scene, () => 0)
   const R = azar(31)
   const rr = (a, b) => a + R() * (b - a)
@@ -543,6 +547,7 @@ export function crearEscena(lienzo, J) {
       fx.avanza(dt)
       calidad(real)
       comp.render()
+      barras.pinta(cam, J.bichos, dt, despierto)
     },
     /** El cañón entero visto desde arriba, para las capturas. */
     entera() {
@@ -569,6 +574,7 @@ export function crearEscena(lienzo, J) {
     mide() {
       mide()
       comp.render()
+      barras.pinta(cam, J.bichos, 0, despierto)
     },
     /** El punto del suelo que hay bajo un punto de la pantalla. */
     apunta(x, y) {
@@ -579,6 +585,7 @@ export function crearEscena(lienzo, J) {
     },
     cierra() {
       removeEventListener('resize', mide)
+      barras.cierra()
       scene.traverse((o) => {
         o.geometry?.dispose()
         for (const m of [].concat(o.material ?? [])) {
