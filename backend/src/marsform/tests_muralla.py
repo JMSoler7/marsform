@@ -824,6 +824,31 @@ class TiradorTests(SimpleTestCase):
         self.assertGreater(self.medida['gigante'], 0.7, self.medida)
 
 
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class AlcanceTests(SimpleTestCase):
+    """Hasta dónde llegan el Cañonazo y el Congelar (#701), en la simulación de verdad
+    (`muralla-alcance.mjs`).
+    """
+
+    def test_el_canonazo_llega_a_veinte_y_congelar_sigue_en_quince(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-alcance.mjs')],
+            input=json.dumps(caso(('raso', 'cryo'), 1, partidas=0)),
+            capture_output=True, text=True, check=True, timeout=120)
+        medida = json.loads(salida.stdout)
+
+        canonazo, congelar = medida['canonazo'], medida['congelar']
+        self.assertAlmostEqual(canonazo['lejos'], 20, places=2)
+        self.assertAlmostEqual(congelar['lejos'], 15, places=2)
+        # Desde el centro de la celda se llega a cualquier hueco y algo más allá.
+        self.assertGreater(canonazo['lejos'], medida['poste'] + 3, medida)
+        # Apuntando cerca cae donde se apunta.
+        self.assertAlmostEqual(canonazo['cerca'], 8, places=2)
+        # Aun al máximo, el obús no se hace esperar.
+        self.assertLess(canonazo['vuelo'], 0.65, medida)
+
+
 class FichaDelTallerTests(TestCase):
     """La vida y el daño que enseña la ficha del taller son los de la partida."""
 

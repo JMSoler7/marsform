@@ -5,7 +5,7 @@
  *
  * `datos` es lo que contesta `incursion/empezar`. Las cifras, sin equilibrar: a ojo.
  */
-import { azar } from '../muralla/geometria.js'
+import { ALCANCE, azar } from '../muralla/geometria.js'
 import { creaCanon } from './mapa.js'
 
 const { hypot, atan2, cos, sin, min, max, PI, sign, abs, sqrt, floor, ceil } = Math
@@ -248,7 +248,7 @@ export function crearIncursion(datos) {
     if (yo.cd < 0) yo.cd = 0
     if (mando.canon && yo.canon <= 0) {
       yo.canon = yo.recarga
-      const d = min(q, 19)
+      const d = min(q, ALCANCE.canonazo)
       let k = 1
       while (k < d && C.pared(yo.x + (dx / q) * k, yo.z + (dz / q) * k).d < -0.3) k += 0.5
       obus(yo, yo.x + (dx / q) * min(k, d), yo.z + (dz / q) * min(k, d))
