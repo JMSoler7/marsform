@@ -131,6 +131,9 @@ class ApiTests(TestCase):
         self.assertEqual(celdas[(0, 1)]['estado'], 'conquistada')
 
     def test_las_pistas_no_dan_cifras_ni_tipo(self):
+        # Semilla fija: con algunas, al azar, no hay ninguna pista alrededor y no habría qué mirar.
+        # La 3 da brillo y veta.
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=3)
         niebla_ = self.jugador()['niebla']
         conocidas = {tuple(c) for c in niebla_['conocidas']}
         seed = self.player.map_seed
