@@ -20,6 +20,7 @@ from .construccion import TALLER_KIND
 
 SIN_TALLER = 'sin_taller'
 NO_TOCA = 'no_toca'
+LLENO = 'lleno'
 
 
 class Rechazo(NamedTuple):
@@ -121,10 +122,20 @@ def talleres_al_lado(parcela, parcelas):
     ]
 
 
-def anfitrion_de_cochera(parcela, parcelas, elegido=None):
+def cocheras_de(taller, parcelas):
+    """Las cocheras adheridas a un taller, con las que están a medias."""
+    return [
+        other for other in parcelas
+        if other.blueprint_id and other.blueprint.key == support.GARAGE
+        and other.attached_to_id == taller.pk
+    ]
+
+
+def anfitrion_de_cochera(parcela, parcelas, elegido=None, cupo=None):
     """A qué taller se adhiere una cochera puesta en `parcela`. Devuelve el taller o un `Rechazo`.
 
-    `parcelas` son las terminadas de la colonia, con sus cocheras. Con `elegido` —unas
+    `parcelas` son las de la colonia, terminadas o en obra, con sus cocheras, y `cupo(taller)`, cuántas
+    admite cada uno: una por mejora que le sirva. Con `elegido` —unas
     coordenadas `(x, y)`— manda el jugador, y lo único que se comprueba es que ese taller esté de
     verdad ahí al lado. Sin él se elige **el que menos cocheras tenga**, que es la respuesta útil
     por defecto: quien pone una cochera en la esquina entre dos talleres normalmente la quiere para
@@ -136,9 +147,17 @@ def anfitrion_de_cochera(parcela, parcelas, elegido=None):
     hosts = talleres_al_lado(parcela, parcelas)
     if not hosts:
         return Rechazo(SIN_TALLER)
+    def cabe(host):
+        return cupo is None or len(cocheras_de(host, parcelas)) < cupo(host)
+
     if elegido is not None:
         picked = next((host for host in hosts if (host.x, host.y) == elegido), None)
-        return Rechazo(NO_TOCA) if picked is None else picked
+        if picked is None:
+            return Rechazo(NO_TOCA)
+        return picked if cabe(picked) else Rechazo(LLENO)
+    hosts = [host for host in hosts if cabe(host)]
+    if not hosts:
+        return Rechazo(LLENO)
     taken = Counter(
         other.attached_to_id for other in parcelas
         if other.blueprint_id and other.blueprint.key == support.GARAGE and other.level >= 1

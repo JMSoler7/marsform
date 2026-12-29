@@ -123,7 +123,8 @@ class Player(models.Model):
     # Y no afloja la presión que este número existía para crear: la colonia aterriza con **una sola
     # parcela**, así que el dinero no compra edificios si no hay dónde ponerlos. Lo que aprieta en la
     # apertura es el terreno, y eso no lo toca la cartera.
-    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('2000'))
+    # Con margen para el primer ascenso del tutorial, que ya da una máquina (#704).
+    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('2800'))
     stipend = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'),
                                  help_text='Origin stipend accrued but not yet claimed')
     # Los chasis que esta colonia ya sabe fabricar, por clave de blueprint.
@@ -149,6 +150,9 @@ class Player(models.Model):
         default=True, help_text='Si la niebla se despeja con incursiones')
     # La última escuadra elegida para la muralla. Ver `motor.muralla.recordar`.
     escuadra = models.JSONField(default=dict, blank=True)
+    # El aviso de que las cocheras cambiaron (#704), pendiente de cerrar: `quitadas` y `devuelto`.
+    # Lo pone la migración 0036; vacío, no hay aviso.
+    aviso_cocheras = models.JSONField(default=dict, blank=True)
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
         default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')
@@ -309,15 +313,14 @@ class Player(models.Model):
         if not homes:
             return []
         soldiers = list(Soldier.objects.filter(parcel_id__in=homes))
-        # Las cocheras se sellan aquí, con las parcelas ya cargadas: una plaza más para el taller
-        # que tenga una pegada. Hacerlo en el modelo costaría una consulta por autómata.
+        # Las cocheras se sellan aquí, con las parcelas ya cargadas: las mejoras de cada taller. Hacerlo en el modelo costaría una consulta por autómata.
         #
         # Y con **todas** las parcelas activas, no con las de los talleres: una cochera no es un
         # taller, así que `homes` no la contiene y mirar ahí era no ver ninguna nunca.
         around = self.active_parcels() if parcels is None else parcels
         for soldier in soldiers:
             soldier.parcel = homes[soldier.parcel_id]
-            soldier.extra_slots = support.garage_bonus(soldier.parcel, around)
+            soldier.mejoras = support.mejoras(soldier.parcel, around)
         return soldiers
 
     @property
@@ -964,6 +967,9 @@ class Parcel(models.Model):
     attached_to = models.ForeignKey(
         'self', null=True, blank=True, related_name='annexes', on_delete=models.SET_NULL,
         help_text='El edificio del que esta parcela es un anexo (cocheras)')
+    mejora = models.CharField(
+        max_length=12, blank=True, default='',
+        help_text='La mejora que da esta cochera a su taller. Ver `catalogo/muralla.json`')
 
     class Meta:
         unique_together = ('planeta', 'x', 'y')
@@ -1078,6 +1084,7 @@ class Parcel(models.Model):
         self.level = 0
         self.stored = Decimal('0')
         self.attached_to = None
+        self.mejora = ''
 
     def capture(self, player, now):
         # You take the ground, not the building on it. Nothing on the map should be
@@ -1240,9 +1247,8 @@ class Soldier(models.Model):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Lo que añade una cochera pegada. Nulo quiere decir «todavía no se sabe»; ver
-        # `extra_slots`, que lo resuelve preguntando si nadie lo ha sellado antes.
-        self._extra_slots = None
+        # Las mejoras de sus cocheras. Nulo quiere decir «todavía no se sabe»; ver `mejoras`.
+        self._mejoras = None
 
     def __str__(self):
         return f'{self.soldier_type.name} lv{self.level} at ({self.parcel.x},{self.parcel.y})'
@@ -1272,44 +1278,24 @@ class Soldier(models.Model):
 
     @property
     def slots(self):
-        """Cuántas copias de este autómata caben en un tablero.
-
-        Dos al nivel 1 en el Trípode, una en los demás, y sube en los hitos del taller. Más lo que
-        añada una cochera pegada, que es la única forma de tener más máquinas sin subir de nivel:
-        la cantidad se compra con terreno y la calidad con dinero.
-        """
-        return int(self.abilities['slots']) + self.extra_slots
+        """Cuántas copias de este autómata caben en un tablero. Las da el nivel de su taller."""
+        return int(self.abilities['slots'])
 
     @property
-    def extra_slots(self):
-        """Las plazas que añade una cochera pegada a su taller.
+    def mejoras(self):
+        """Las que le dan las cocheras de su taller, `{key: nivel}`.
 
         Se deja **sellar desde fuera** por `Player.soldiers`, que ya tiene las parcelas de la colonia
-        cargadas: así el caso normal no hace ninguna consulta. Cuando nadie lo ha sellado —un soldado
-        traído por su cuenta— se pregunta a la base de datos y se guarda en la instancia, que son
-        seis consultas diminutas como mucho y nunca una por celda del mapa.
+        cargadas; si nadie lo ha hecho, se pregunta a la base y se guarda en la instancia.
         """
-        if self._extra_slots is None:
-            # **Cuántas, no si hay.** Las cocheras se apilan (ver `support.GARAGE_SLOTS`), así que
-            # esto cuenta; con `exists()` seis cocheras daban una plaza y el jugador no se enteraba.
-            #
-            # Y se pregunta por **las que son suyas** (`attached_to`), no por las que tiene al lado.
-            # Aquí había un cuadrado de 3×3 alrededor del taller, y con él una cochera puesta entre
-            # dos talleres salía en las dos cuentas: una compra, dos plazas.
-            #
-            # Y **la suma de sus niveles**, no cuántas hay: desde que se amplían, una cochera de
-            # nivel 3 vale tres plazas. Ver `support.garage_bonus`, que hace la misma cuenta con las
-            # parcelas ya cargadas.
-            self._extra_slots = support.GARAGE_SLOTS * (Parcel.objects.filter(
-                attached_to=self.parcel,
-                blueprint__key=support.GARAGE,
-                level__gte=1,
-            ).aggregate(models.Sum('level'))['level__sum'] or 0)
-        return self._extra_slots
+        if self._mejoras is None:
+            self._mejoras = support.mejoras(
+                self.parcel, self.parcel.annexes.select_related('blueprint'))
+        return self._mejoras
 
-    @extra_slots.setter
-    def extra_slots(self, value):
-        self._extra_slots = int(value)
+    @mejoras.setter
+    def mejoras(self, value):
+        self._mejoras = value
 
     @property
     def playing_count(self):

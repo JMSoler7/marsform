@@ -706,8 +706,8 @@ La mira es el cursor, y su aro enseña el calor del arma.
 - **Entran cuatro como mucho, y los eliges tú** (el dueño, 29/12/2026, #703: con muchos, «el asedio
   se convierte en un paseo e ingobernable»). En la ficha de la celda, de qué chasis y cuántos, entre
   los libres. Sale puesta la última escuadra elegida; por cada uno averiado entra otro, y al
-  repararse vuelve. Conquistar sigue siendo un clic. Los que no entran siguen libres, de recambio:
-  las cocheras sirven para eso. El tope es `escuadra`, en `catalogo/muralla.json`.
+  repararse vuelve. Conquistar sigue siendo un clic. Los que no entran siguen libres, de recambio.
+  El tope es `escuadra`, en `catalogo/muralla.json`.
 - **Dificultad a la vista antes de entrar**: la celda dice qué hay (cuántos bichos, de qué tipo,
   si hay gigante) y qué da. Crece con el anillo y con lo que tenga la celda (nidos, gigantes,
   terreno), y algunas celdas son un reto de verdad. El jugador decide si se atreve.
@@ -723,9 +723,29 @@ La mira es el cursor, y su aro enseña el calor del arma.
 
 ### Lo que no cambia
 
-La economía, los edificios, los planetas. Las máquinas siguen
-saliendo de talleres y cocheras; lo que cambia es para qué: ya no se «mandan» a una obra, se
-juega con ellas.
+La economía, los edificios, los planetas. Las máquinas ya no se «mandan» a una obra: se juega con
+ellas.
+
+### El taller da los autómatas y las cocheras los mejoran
+
+Decidido el 29/12/2026 por el dueño (#704: con las cocheras se juntaban más de 40 autómatas).
+
+- **El número lo da el nivel del taller.** El del Trípode empieza con dos y suma uno en cada uno de
+  los dos niveles siguientes: cuatro. Los demás chasis, uno y otro más adelante. Los niveles que dan
+  máquina cuestan bastante más (`precio`, en los hitos de `catalogo/chasis.json`).
+- **Cada cochera da una mejora a todos los de su taller.** Se elige al construirla y se puede
+  cambiar. Cada mejora va una vez por taller, y su fuerza la da el nivel de la cochera (1 a 5).
+
+  | mejora | qué hace | a quién |
+  | --- | --- | --- |
+  | Blindaje | más vida | todos |
+  | Cadencia | ráfagas más rápidas | Trípode |
+  | Doble disparo | cada tiro alcanza a un segundo bicho | Trípode |
+  | Recarga | la habilidad vuelve antes | todos |
+  | Carga pesada | la habilidad abarca más | todos |
+
+- Se ven en el cuerpo del autómata y en su disparo, y sus cifras salen en la ficha del taller. No
+  cuentan para la dificultad. Las cifras, en `catalogo/muralla.json`, puestas a ojo.
 
 ---
 

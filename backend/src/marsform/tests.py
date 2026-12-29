@@ -518,12 +518,12 @@ class ViableOpeningTests(ColonyTests):
         post.refresh_from_db()
         self.assertEqual(post.level, 5)
 
-        # La mitad que se abre: el hito del 5 da una plaza más.
+        # La mitad que se abre: los hitos del 2 y del 3 dan una plaza más cada uno.
         soldier = self.player.soldiers()[0]
-        # Tres, no dos: el Trípode ya sale con dos plazas, así que lo que el nivel 5 añade es la
-        # tercera. Lo que esta prueba fija no es la cifra sino de **dónde** sale la máquina nueva:
-        # de un nivel del taller y no de una segunda parcela, que es lo que se rechaza arriba.
-        self.assertEqual(soldier.slots, 3)
+        # Cuatro: el Trípode ya sale con dos. Lo que esta prueba fija es de **dónde** salen las
+        # nuevas: de los niveles del taller y no de una segunda parcela, que es lo que se rechaza
+        # arriba.
+        self.assertEqual(soldier.slots, 4)
 
 
 class RelocationTests(ColonyTests):
@@ -2019,8 +2019,7 @@ class SupportTests(ColonyTests):
         """Una cochera terminada **del** taller `host`, en la casilla de al lado que se diga.
 
         Con el dueño puesto, que es lo que la hace parte del taller. Se pasa por aquí y no por `put`
-        porque una cochera sin `attached_to` no es una cochera a medias: es una cochera de nadie, y
-        confundir las dos cosas es lo que hacía que una puesta entre dos talleres diera dos plazas.
+        porque una cochera sin `attached_to` no es una cochera a medias: es una cochera de nadie.
         """
         parcel = self.put('cochera', at=Parcel.objects.create(
             x=host.x + dx, y=host.y + dy, owner=self.player))
@@ -2067,110 +2066,44 @@ class SupportTests(ColonyTests):
 
     # ── la cochera ───────────────────────────────────────────────────────
 
-    def test_a_garage_gives_the_workshop_it_touches_one_more_slot(self):
-        post = self.player.parcels.get(blueprint__key='raso')
-        before = self.player.soldiers()[0].slots
-
-        self.garage(post, 1, 0)
-        self.assertEqual(self.player.soldiers()[0].slots, before + support.GARAGE_SLOTS)
-
-    def test_garages_stack_and_the_cap_is_the_geometry(self):
-        """**Cada cochera pegada al taller es una plaza**, y el tope son las ocho de alrededor.
-
-        Aquí se fijaba lo contrario —dos cocheras valían una— con el argumento de que si apilaran, la
-        jugada óptima sería rodear el taller de cocheras. Y el problema es que la regla **no se veía**
-        en ninguna parte: un jugador puso seis alrededor de su Trípode, gastó seis celdas y trece mil
-        monedas, y siguió desplegando cuatro máquinas sin un solo aviso.
-
-        Rodear un taller de cocheras es una jugada legítima mirada de cerca: ocho celdas que no son
-        bancos ni fábricas. Así que apilan, y lo que había que arreglar era que se contaran — y que el mapa lo enseñe.
-        """
-        post = self.player.parcels.get(blueprint__key='raso')
-        before = self.player.soldiers()[0].slots
-        corners = ((1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1), (-1, 1))
-        for n, offset in enumerate(corners, start=1):
-            self.garage(post, *offset)
-            self.assertEqual(
-                self.player.soldiers()[0].slots, before + support.GARAGE_SLOTS * n,
-                f'la cochera número {n} no ha dado su plaza')
-
-        # Y la novena no cabe pegada: el tope es la geometría, no un número escrito. Aquí ni se
-        # intenta adherir, porque no toca — el servidor la rechazaría; ver `GarageTests`.
-        self.put('cochera', at=Parcel.objects.create(
-            x=post.x + 2, y=post.y, owner=self.player))
-        self.assertEqual(self.player.soldiers()[0].slots,
-                         before + support.GARAGE_SLOTS * len(corners))
-
-        # Y el jugador puede auditarlo: la ficha del autómata dice **cuántas plazas son de cochera**.
-        # Sin esa cifra la regla es invisible, que es exactamente lo que la hizo costar trece mil
-        # monedas a alguien.
-        entry = next(s for s in self.get('player/')['soldiers'] if s['role'] == 'shooter')
-        self.assertEqual(entry['garage'], support.GARAGE_SLOTS * len(corners))
-        self.assertEqual(entry['slots'], before + entry['garage'])
+    def mejoras(self):
+        return {unit.soldier_type.role: unit.mejoras for unit in self.player.soldiers()}
 
     def test_a_garage_that_belongs_to_nobody_does_nothing(self):
-        """Una cochera sin taller no da plazas — ni la que está lejos ni la que quedó huérfana.
-
-        El estado existe de verdad: el taller de al lado se mudó a la otra punta de la ciudad, o dejó
-        de ser un taller. Lo que no puede pasar es que una cochera de nadie siga dando plazas.
-        """
+        """Una cochera sin taller no mejora nada, ni la que está lejos ni la que quedó huérfana."""
         post = self.player.parcels.get(blueprint__key='raso')
-        before = self.player.soldiers()[0].slots
-        self.put('cochera', at=Parcel.objects.create(
-            x=post.x + 7, y=post.y + 7, owner=self.player))
-        self.assertEqual(self.player.soldiers()[0].slots, before)
-
-        # Y una pegada, pero sin dueño: la adyacencia ya no cuenta para nada.
-        self.put('cochera', at=Parcel.objects.create(
-            x=post.x + 1, y=post.y, owner=self.player))
-        self.assertEqual(self.player.soldiers()[0].slots, before)
+        for x in (post.x + 7, post.x + 1):
+            parcel = self.put('cochera', at=Parcel.objects.create(x=x, y=post.y, owner=self.player))
+            parcel.mejora = 'blindaje'
+            parcel.save()
+        self.assertEqual(self.mejoras()['shooter'], {})
 
     def test_a_garage_between_two_workshops_only_feeds_one(self):
-        """La compra de dos por el precio de una, que es lo que arregló `attached_to`.
-
-        Con la adyacencia, una cochera en la esquina entre el Trípode y la Nevera daba una plaza a
-        cada uno: ocho celdas bien puestas duplicaban dos parques por el precio de uno, y nada en la
-        pantalla lo decía. Ahora la cochera es de **un** taller.
-        """
+        """Una cochera es de **un** taller, aunque toque dos."""
         post = self.player.parcels.get(blueprint__key='raso')
         other = self.put('cryo', at=Parcel.objects.create(
             x=post.x + 2, y=post.y, owner=self.player))
         Soldier.objects.create(parcel=other)
-        slots = {unit.soldier_type.role: unit.slots for unit in self.player.soldiers()}
 
         shared = self.garage(post, 1, 0)
+        shared.mejora = 'blindaje'
+        shared.save()
         self.assertEqual(max(abs(shared.x - other.x), abs(shared.y - other.y)), 1,
                          'la cochera toca los dos talleres')
 
-        after = {unit.soldier_type.role: unit.slots for unit in self.player.soldiers()}
-        self.assertEqual(after['shooter'], slots['shooter'] + support.GARAGE_SLOTS)
-        self.assertEqual(after['freezer'], slots['freezer'],
-                         'la cochera es del Trípode: la Nevera no gana nada')
-
-    def test_the_extra_slot_can_actually_be_sent_out(self):
-        """La prueba que importa: la plaza de más sirve para mandar una máquina de más."""
-        post = self.player.parcels.get(blueprint__key='raso')
-        before = self.player.soldiers()[0].slots
-        self.garage(post, 1, 0)
-        soldier = self.player.soldiers()[0]
-        self.assertEqual(soldier.slots, before + support.GARAGE_SLOTS)
-
-        x, y = self.frontier_cell()
-        game = self.post('conquista/empezar/', x=x, y=y)
-        self.assertNotIn('error', game)
-        self.assertEqual(len(game['automatas']), soldier.slots)
+        self.assertEqual(self.mejoras(), {'shooter': {'blindaje': 1}, 'freezer': {}})
 
     def test_a_garage_still_under_construction_gives_nothing(self):
         """Una obra no hace nada todavía, igual que el resto de los edificios de apoyo."""
         post = self.player.parcels.get(blueprint__key='raso')
-        before = self.player.soldiers()[0].slots
         parcel = Parcel.objects.create(x=post.x + 1, y=post.y, owner=self.player)
         parcel.blueprint = BuildingBlueprint.objects.get(key='cochera')
         parcel.attached_to = post
+        parcel.mejora = 'blindaje'
         parcel.start_work(1, timezone.now())
         parcel.save()
 
-        self.assertEqual(self.player.soldiers()[0].slots, before)
+        self.assertEqual(self.mejoras()['shooter'], {})
 
 class FootprintTests(ColonyTests):
     """Los edificios que no caben en una celda. Hoy no hay ninguno en el catálogo, así que se
@@ -2426,7 +2359,7 @@ class GarageTests(ColonyTests):
 
     Lo que se fija aquí es la pertenencia, que es una sola frase con cuatro consecuencias: se
     construye tocando un taller, es de **uno** solo, se muda con él, y se puede cambiar de dueño sin
-    derribarla. Las plazas que da están en `SupportTests`; esto es de quién es.
+    derribarla. Lo que dan está en `tests_cocheras`; esto es de quién es.
 
     El fallo que lo trajo: con la adyacencia, una cochera plantada en la esquina entre dos talleres
     daba una plaza a cada uno. Una compra, dos plazas, y ni una palabra en pantalla.
@@ -2477,9 +2410,9 @@ class GarageTests(ColonyTests):
                 parcel.save()
         return answer
 
-    def slots_of(self, key):
+    def mejoras_of(self, key):
         parcel = self.player.parcels.get(blueprint__key=key)
-        return next(unit for unit in self.player.soldiers() if unit.parcel_id == parcel.pk).slots
+        return next(u for u in self.player.soldiers() if u.parcel_id == parcel.pk).mejoras
 
     # ── se construye tocando un taller ───────────────────────────────────
 
@@ -2536,47 +2469,9 @@ class GarageTests(ColonyTests):
         self.assertEqual(
             self.player.parcels.get(x=post.x + 1, y=post.y).attached_to_id, other.pk)
 
-    def test_a_garage_that_touches_two_only_pays_for_one(self):
-        """La cuenta, que es el fallo que empezó todo esto."""
-        post = self.post_parcel
-        self.second_workshop(2, 0)
-        before = (self.slots_of('raso'), self.slots_of('cryo'))
-        self.assertNotIn('error', self.build_garage(post.x + 1, post.y))
-
-        after = (self.slots_of('raso'), self.slots_of('cryo'))
-        self.assertEqual(sum(after) - sum(before), support.GARAGE_SLOTS,
-                         'una compra, una plaza')
-
     # ── se puede cambiar de taller ───────────────────────────────────────
 
     # ── y se amplían ─────────────────────────────────────────────────────
-
-    def test_a_level_of_garage_is_a_slot(self):
-        """Cada nivel de una cochera es **una plaza más**, no una plaza mejor.
-
-        > «Quizás deberíamos poder ampliar las cocheras (exponencialmente supongo)?»
-
-        Es lo único que se puede comprar cuando las ocho casillas de alrededor ya están puestas, que
-        es donde acaba toda colonia madura: medida la partida que lo pidió, los seis talleres tenían
-        sus ocho cocheras y 58 plazas, con la geometría como único freno.
-        """
-        base = self.slots_of('raso')
-        self.build_garage(self.post_parcel.x + 1, self.post_parcel.y)
-        garage = self.player.parcels.get(x=self.post_parcel.x + 1, y=self.post_parcel.y)
-        self.assertEqual(self.slots_of('raso'), base + 1)
-
-        for level in range(2, 6):
-            answer = self.post('parcels/upgrade/', x=garage.x, y=garage.y)
-            self.assertNotIn('error', answer, f'nivel {level}')
-            garage.refresh_from_db()
-            if garage.working:
-                garage.finish_work()
-                garage.save()
-            self.assertEqual(garage.level, level)
-            self.assertEqual(
-                self.slots_of('raso'), base + level,
-                f'una cochera de nivel {level} tiene que dar {level} plazas',
-            )
 
     def test_the_garage_ladder_is_a_real_sink(self):
         """A ×3 por nivel, y esa cifra es el punto.
@@ -2592,7 +2487,7 @@ class GarageTests(ColonyTests):
         self.assertEqual(garage.max_level, 5)
         self.assertEqual([str(p) for p in precios],
                          ['2200', '6600', '19800', '59400', '178200'])
-        # Y el caudal sube con el nivel: las plazas se pagan también con lo que de verdad escasea.
+        # Y el caudal sube con el nivel: las mejoras se pagan también con lo que de verdad escasea.
         self.assertGreater(
             garage.upkeep_at(5)['energy'], garage.upkeep_at(1)['energy'] * 3,
             'el consumo de una cochera al tope tiene que doler',
@@ -2613,14 +2508,15 @@ class GarageTests(ColonyTests):
     def test_a_garage_can_change_workshop(self):
         post = self.post_parcel
         other = self.second_workshop(2, 0)
-        self.build_garage(post.x + 1, post.y, attach={'x': post.x, 'y': post.y})
-        self.assertEqual(self.slots_of('raso'), 2 + support.GARAGE_SLOTS)
+        self.build_garage(post.x + 1, post.y, attach={'x': post.x, 'y': post.y},
+                          mejora='blindaje')
+        self.assertEqual(self.mejoras_of('raso'), {'blindaje': 1})
 
         answer = self.post('parcels/attach/',
                            x=post.x + 1, y=post.y, to={'x': other.x, 'y': other.y})
         self.assertNotIn('error', answer)
-        self.assertEqual(self.slots_of('cryo'), 1 + support.GARAGE_SLOTS)
-        self.assertEqual(self.slots_of('raso'), 2, 'la plaza se va con la cochera')
+        self.assertEqual(self.mejoras_of('cryo'), {'blindaje': 1})
+        self.assertEqual(self.mejoras_of('raso'), {}, 'la mejora se va con la cochera')
 
     def test_a_garage_only_changes_to_a_workshop_it_touches(self):
         post = self.post_parcel
@@ -2660,12 +2556,14 @@ class GarageTests(ColonyTests):
             'parcels/relocate/',
             **{'from': {'x': post.x, 'y': post.y}, 'to': {'x': far.x, 'y': far.y}}))
         post = self.player.parcels.get(blueprint__key='raso')
-        corners = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
-        for dx, dy in corners:
-            self.assertNotIn('error', self.build_garage(post.x + dx, post.y + dy,
-                                                        attach={'x': post.x, 'y': post.y}))
-        full = self.slots_of('raso')
-        self.assertEqual(full, 2 + support.GARAGE_SLOTS * len(corners))
+        # Las cinco que le caben al Trípode, una por mejora.
+        corners = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))
+        keys = ('blindaje', 'cadencia', 'doble', 'recarga', 'carga')
+        for (dx, dy), mejora in zip(corners, keys):
+            self.assertNotIn('error', self.build_garage(
+                post.x + dx, post.y + dy, attach={'x': post.x, 'y': post.y}, mejora=mejora))
+        full = self.mejoras_of('raso')
+        self.assertEqual(full, dict.fromkeys(keys, 1))
 
         # Sitio para el bloque entero, a la otra punta.
         landing = (post.x + 10, post.y + 10)
@@ -2689,7 +2587,7 @@ class GarageTests(ColonyTests):
             self.assertIsNone(
                 self.player.parcels.get(x=post.x + dx, y=post.y + dy).blueprint_id,
                 f'la casilla {dx},{dy} de origen tiene que quedar vacía')
-        self.assertEqual(self.slots_of('raso'), full, 'las plazas se mudan con el bloque')
+        self.assertEqual(self.mejoras_of('raso'), full, 'las mejoras se mudan con el bloque')
 
     def test_the_block_can_shuffle_over_its_own_cells(self):
         """Correr el conjunto una casilla: lo que deja atrás cuenta como libre."""
@@ -2731,7 +2629,6 @@ class GarageTests(ColonyTests):
         self.assertEqual(annexe.blueprint.key, 'cochera')
         self.assertEqual(annexe.attached_to_id, moved.pk)
         self.assertIsNone(self.player.parcels.get(x=post.x, y=post.y).blueprint_id)
-        self.assertEqual(self.slots_of('raso'), 2 + support.GARAGE_SLOTS)
 
     def test_a_workshop_does_not_move_where_its_garages_do_not_fit(self):
         """Y no se mueve **nada**: medio bloque mudado no es un edificio."""
@@ -2766,7 +2663,6 @@ class GarageTests(ColonyTests):
         moved = self.player.parcels.get(x=post.x, y=post.y + 1)
         self.assertEqual(moved.blueprint.key, 'cochera')
         self.assertEqual(moved.attached_to_id, post.pk, 'sigue siendo del mismo taller')
-        self.assertEqual(self.slots_of('raso'), 2 + support.GARAGE_SLOTS)
 
     def test_a_cancelled_garage_belongs_to_nobody(self):
         """Lo que se cancela no existe, así que no es parte de nada."""
@@ -3310,7 +3206,8 @@ class ProducerLadderTests(ColonyTests):
             blueprint = BuildingBlueprint.objects.get(key=key)
             self.assertEqual(blueprint.output_growth, blueprint.level_growth, key)
         raso = BuildingBlueprint.objects.get(key='raso')
-        self.assertEqual(raso.cost_at(1)['money'].quantize(Decimal('1')), Decimal('567'))
+        # Con el recargo de los niveles que dan máquina: 567 por dos.
+        self.assertEqual(raso.cost_at(1)['money'].quantize(Decimal('1')), Decimal('1134'))
 
     def test_rushing_an_upgrade_costs_more_the_higher_it_is(self):
         """La válvula del juego tardío: dinero por tiempo, y sin pasar por la cuadrilla.

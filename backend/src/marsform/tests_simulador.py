@@ -34,8 +34,10 @@ class PlazasTests(SimpleTestCase):
     def test_las_plazas_suben_con_el_nivel_del_taller(self):
         tripode = simulador.Partida(semilla=1, radio=2).maquinas[0]
         self.assertEqual((tripode.parcela.level, tripode.slots), (1, 2))
-        tripode.parcela.level = 3
+        tripode.parcela.level = 2
         self.assertEqual(tripode.slots, 3)
+        tripode.parcela.level = 3
+        self.assertEqual(tripode.slots, 4)
 
 
 class SinDecisionesTests(SimpleTestCase):
@@ -566,6 +568,7 @@ class RitmoTests(SimpleTestCase):
         self.assertEqual(una.esperas, otra.esperas)
         self.assertEqual(una.decisiones, otra.decisiones)
 
+    @equilibrio
     def test_las_esperas_van_seguidas_y_dentro_de_la_partida(self):
         # Un mapa que dé para horas: en los pequeños se juega de seguido y no se espera nunca.
         (partida,) = ritmo.jugar([1], radio=8)

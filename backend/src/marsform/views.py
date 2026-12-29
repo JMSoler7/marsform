@@ -58,7 +58,11 @@ RETIRED_BUILDING = 'Este edificio está retirado.'
 # construye tocando uno, se muda con él y solo da plaza a ése. Los tres mensajes dicen la misma
 # regla desde los tres sitios donde se puede romper. Ver `models.Parcel.attached_to`.
 GARAGE_NEEDS_HOST = ('Una cochera es parte de un taller: tiene que tocar uno. Ponla en una casilla '
-                     'pegada al taller cuyas máquinas quieras doblar.')
+                     'pegada al taller cuyas máquinas quieras mejorar.')
+GARAGE_HOST_FULL = 'Ese taller ya tiene todas sus mejoras'
+BAD_UPGRADE = 'Esa mejora no le sirve a este taller'
+UPGRADE_TAKEN = 'Ese taller ya tiene esa mejora'
+
 GARAGE_NOT_TOUCHING = 'Esa casilla no toca ese taller'
 NOT_A_GARAGE = 'Eso no es una cochera'
 NOT_A_WORKSHOP = 'Eso no es un taller'
@@ -905,6 +909,22 @@ def _footprint(player, parcel, side):
     return ground
 
 
+def _garage_slots(host):
+    """Cuántas cocheras admite un taller: una por mejora que le sirva a su chasis."""
+    return len(muralla.mejoras_de(host.soldier_type.key, reglas=MURALLA))
+
+
+def _bad_upgrade(mejora, host, parcels, garage):
+    """Por qué la cochera `garage` no puede dar `mejora` al taller `host`, o `None` si puede."""
+    serves = muralla.mejoras_de(host.soldier_type.key, reglas=MURALLA)
+    if mejora not in [one['key'] for one in serves]:
+        return BAD_UPGRADE
+    if any(other.mejora == mejora and other.pk != garage.pk
+           for other in talleres.cocheras_de(host, parcels)):
+        return UPGRADE_TAKEN
+    return None
+
+
 def _garage_host(parcel, choice, parcels):
     """A qué taller se adhiere una cochera puesta en esta casilla, o `ValueError` con el motivo.
 
@@ -918,11 +938,12 @@ def _garage_host(parcel, choice, parcels):
             picked = int(choice.get('x')), int(choice.get('y'))
         except (AttributeError, TypeError, ValueError):
             raise ValueError('Faltan coordenadas del taller')
-    host = talleres.anfitrion_de_cochera(parcel, parcels, picked)
+    host = talleres.anfitrion_de_cochera(parcel, parcels, picked, cupo=_garage_slots)
     if isinstance(host, talleres.Rechazo):
         raise ValueError({
             talleres.SIN_TALLER: GARAGE_NEEDS_HOST,
             talleres.NO_TOCA: GARAGE_NOT_TOUCHING,
+            talleres.LLENO: GARAGE_HOST_FULL,
         }[host.motivo])
     return host
 
@@ -1416,11 +1437,18 @@ def build_on_parcel(request):
     # sin taller no haría absolutamente nada y cobrarla sería vender humo — que es lo que pasaba
     # cuando la regla era la adyacencia: se podía plantar una en medio del campo.
     host = None
+    mejora = ''
     if blueprint.key == support.GARAGE:
+        # Con las que están en obra: ocupan su sitio en el taller desde que se compran.
+        around = [*active, *player.works()]
         try:
-            host = _garage_host(parcel, request.data.get('attach'), active)
+            host = _garage_host(parcel, request.data.get('attach'), around)
         except ValueError as bad:
             return Response({'error': str(bad)}, status=400)
+        # La mejora se puede pedir ya o elegir después en su ficha.
+        mejora = request.data.get('mejora') or ''
+        if mejora and (error := _bad_upgrade(mejora, host, around, parcel)):
+            return Response({'error': error}, status=400)
 
     # Y la **huella**: un edificio de 2×2 pide su cuadrado, y se comprueba antes de cobrar. La
     # esquina que se pulsa es la de arriba a la izquierda y crece hacia la derecha y hacia abajo —
@@ -1446,6 +1474,7 @@ def build_on_parcel(request):
     construccion.levantar(
         parcel, blueprint, anfitrion=host, activas=active, celdas=player.terreno().count(), now=now,
         instantanea=instant, ajustes=settings, estado=Planeta.de(player), pagado=price.coste)
+    parcel.mejora = mejora
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
     # aunque la obra no haya terminado, porque lo que está ocupado es **el suelo**. Ver
@@ -1670,7 +1699,7 @@ def relocate_building(request):
     moves = [(source, target)] + [(annexe, rows[(annexe.x + dx, annexe.y + dy)])
                                   for annexe in block]
     carried = [
-        (landing, mover.blueprint, mover.level, mover.stored)
+        (landing, mover.blueprint, mover.level, mover.stored, mover.mejora)
         for mover, landing in moves
     ]
     for mover, _ in moves:
@@ -1678,19 +1707,21 @@ def relocate_building(request):
         mover.level = 0
         mover.stored = Decimal('0')
         mover.attached_to = None
+        mover.mejora = ''
         mover.save()
 
     # Segunda pasada: los destinos, ya con todo el bloque descargado.
-    for landing, blueprint, level, stored in carried:
+    for landing, blueprint, level, stored, mejora in carried:
         landing.blueprint = blueprint
         landing.level = level
         landing.stored = stored
+        landing.mejora = mejora
     # Y las cocheras vuelven a colgar del taller **en su casilla nueva**. Una cochera que se muda
     # sola vuelve a colgar del taller de siempre, que no se ha movido.
-    for landing, _, _, _ in carried[1:]:
+    for landing, *_ in carried[1:]:
         landing.attached_to = target
     target.attached_to = host
-    for landing, _, _, _ in carried:
+    for landing, *_ in carried:
         landing.save()
     if soldier is not None:
         soldier.parcel = target
@@ -1741,8 +1772,15 @@ def attach_garage(request):
         return Response({'error': GARAGE_NOT_TOUCHING}, status=400)
 
     before = garage.attached_to
+    mine = list(player.terreno().select_related('blueprint__soldier_type'))
+    if garage.attached_to_id != host.pk:
+        if len(talleres.cocheras_de(host, mine)) >= _garage_slots(host):
+            return Response({'error': GARAGE_HOST_FULL}, status=400)
+        # La mejora se va con ella salvo que allí no sirva o ya la tengan: entonces se elige otra.
+        if garage.mejora and _bad_upgrade(garage.mejora, host, mine, garage):
+            garage.mejora = ''
     garage.attached_to = host
-    garage.save(update_fields=['attached_to'])
+    garage.save(update_fields=['attached_to', 'mejora'])
 
     around = player.active_parcels()
     # El taller de antes también cambia: pierde la plaza y pierde el anexo, así que viaja en la
@@ -1753,6 +1791,49 @@ def attach_garage(request):
     parcels = [
         serialize_parcel(parcel, player, colony=around, verdes=verdes) for parcel in touched]
     return Response({'player': serialize_player(player), 'parcels': parcels})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def set_garage_upgrade(request):
+    """Elegir o cambiar la mejora de una cochera (`mejora`). Gratis y sin obra, también a medias."""
+    x, y = _coords(request)
+    player = _player_for_update(request.user)
+    _tick(player)
+    try:
+        garage = _get_owned_parcel(player, x, y)
+    except Parcel.DoesNotExist:
+        return Response({'error': 'No tienes esa parcela'}, status=404)
+    if garage.blueprint_id is None or garage.blueprint.key != support.GARAGE:
+        return Response({'error': NOT_A_GARAGE}, status=400)
+    mine = list(player.terreno().select_related('blueprint__soldier_type'))
+    host = next((one for one in mine if one.pk == garage.attached_to_id), None)
+    if host is None:
+        return Response({'error': GARAGE_NEEDS_HOST}, status=400)
+    mejora = request.data.get('mejora')
+    if error := _bad_upgrade(mejora, host, mine, garage):
+        return Response({'error': error}, status=400)
+    garage.mejora = mejora
+    garage.save(update_fields=['mejora'])
+
+    around = player.active_parcels()
+    return Response({
+        'player': serialize_player(player),
+        'parcel': serialize_parcel(garage, player, colony=around),
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def close_garage_notice(request):
+    """Dar por leído el aviso de que las cocheras cambiaron."""
+    player = _player_for_update(request.user)
+    _, parcels, soldiers = _tick(player)
+    player.aviso_cocheras = {}
+    player.save(update_fields=['aviso_cocheras'])
+    return Response({'player': serialize_player(player, parcels, soldiers)})
 
 
 @api_view(['POST'])

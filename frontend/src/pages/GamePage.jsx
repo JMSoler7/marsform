@@ -13,6 +13,7 @@ import ThresholdNotice from '../components/ThresholdNotice'
 import FindNotice from '../components/FindNotice'
 import MachineNotice from '../components/MachineNotice'
 import CrewNotice from '../components/CrewNotice'
+import GarageNotice from '../components/GarageNotice'
 import { newMachines, newPeople } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
@@ -400,7 +401,7 @@ export default function GamePage() {
     return () => clearTimeout(timer)
   }, [lootToast, findHidden])
 
-  // Una máquina nueva (cochera terminada, hito del taller), con la misma espera.
+  // Una máquina nueva (un nivel del taller que la da), con la misma espera.
   const [machineToast, setMachineToast] = useState(null)
   const seenMachines = useRef(null)
   useEffect(() => {
@@ -699,7 +700,9 @@ export default function GamePage() {
     )
     if (ok && !sticky) setArmed(null)
     if (ok && !sticky) {
-      if (!step) setSelected(null)
+      // La cochera se queda con su ficha abierta: falta elegir la mejora.
+      if (blueprint === 'cochera') setSelected({ x, y })
+      else if (!step) setSelected(null)
       if (!step || oneSlot) setDockOpen(false)
     }
     return ok
@@ -742,7 +745,7 @@ export default function GamePage() {
    * Cambiar de taller una cochera.
    *
    * Gratis y sin obra, como la mudanza: lo que cambia es de quién es, no dónde está. Responde con
-   * las dos celdas —la cochera y el taller nuevo— porque las plazas del taller cambian con ella.
+   * las dos celdas —la cochera y el taller nuevo— porque el mapa dibuja la unión.
    */
   const handleAttach = async (garage, host) => {
     setBusy(true)
@@ -757,6 +760,14 @@ export default function GamePage() {
       setBusy(false)
     }
   }
+
+  /** Elegir o cambiar la mejora de una cochera. */
+  const handleMejora = (garage, mejora) => workAction(
+    () => api.post('/marsform/parcels/mejora/', { ...garage, mejora }),
+  )
+
+  /** Cerrar el aviso de lo que cambió con las cocheras. */
+  const handleCloseNotice = () => workAction(() => api.post('/marsform/player/aviso/'))
 
   /** Una petición que puede devolver el jugador, una parcela o las dos. */
   const workAction = async (request) => {
@@ -1136,6 +1147,9 @@ export default function GamePage() {
       )}
 
       <div className="avisos">
+        {player?.aviso_cocheras && (
+          <GarageNotice notice={player.aviso_cocheras} busy={busy} onClose={handleCloseNotice} />
+        )}
         {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
         {lootToast && !findHidden && (
           <div className="aviso-explorador riveted aviso-botin" role="status">
@@ -1295,6 +1309,7 @@ export default function GamePage() {
             onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
             onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}
+            onMejora={handleMejora}
             onShowBuildings={() => {
               setSection(SECTIONS.BUILD)
               setDockOpen(true)

@@ -12,9 +12,10 @@
     "power_growth": "1.200",
     "milestones": {
       "1": {"slots": 2},
-      "3": {"reach": "4", "slots": 3},
+      "2": {"slots": 3, "precio": "2"},
+      "3": {"reach": "4", "slots": 4, "precio": "4"},
       "10": {"targets": 2},
-      "12": {"reach": "5", "slots": 4},
+      "12": {"reach": "5"},
       "20": {"targets": 3}
     },
     "deploy_cost": "40.00",
@@ -34,7 +35,7 @@
     "milestones": {
       "4": {"reach": "4"},
       "7": {"chill_factor": "3"},
-      "10": {"slots": 2},
+      "10": {"slots": 2, "precio": "3"},
       "14": {"chill_ticks": 6},
       "18": {"reach": "5"}
     },
@@ -55,7 +56,7 @@
     "milestones": {
       "4": {"cadence": 5},
       "8": {"splash": "2.8"},
-      "11": {"slots": 2},
+      "11": {"slots": 2, "precio": "3"},
       "15": {"cadence": 4},
       "19": {"splash": "4.2"}
     },
@@ -76,7 +77,7 @@
     "milestones": {
       "5": {"spot": 2},
       "9": {"reach": "5"},
-      "13": {"slots": 2},
+      "13": {"slots": 2, "precio": "3"},
       "17": {"reach": "6"}
     },
     "deploy_cost": "45.00",
@@ -95,8 +96,7 @@
     "power_growth": "1.200",
     "milestones": {
       "6": {"reach": "2.5"},
-      "11": {"slots": 2},
-      "16": {"slots": 3}
+      "11": {"slots": 2, "precio": "3"}
     },
     "deploy_cost": "70.00",
     "order": 50
@@ -114,9 +114,8 @@
     "power_growth": "1.200",
     "milestones": {
       "5": {"cadence": 3},
-      "9": {"slots": 2},
-      "13": {"cadence": 2},
-      "17": {"slots": 3}
+      "9": {"slots": 2, "precio": "3"},
+      "13": {"cadence": 2}
     },
     "deploy_cost": "55.00",
     "order": 60

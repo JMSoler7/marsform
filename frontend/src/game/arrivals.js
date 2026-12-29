@@ -1,6 +1,6 @@
 /**
  * Máquinas nuevas entre dos sincronizaciones: talleres que ya se tenían y ahora pueden sacar más a la
- * vez (una cochera terminada o ampliada, o un hito del taller). Ver `MachineNotice`.
+ * vez (un nivel del taller que da máquina). Ver `MachineNotice`.
  *
  * `before` y `now` son `{ key, soldiers }`; `key` distingue partida y planeta. Un taller que antes no
  * estaba no cuenta: eso es un chasis nuevo y tiene su propio cartel.

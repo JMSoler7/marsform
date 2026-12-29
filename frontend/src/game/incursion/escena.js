@@ -305,8 +305,8 @@ export function crearEscena(lienzo, J) {
   // ---------- los autómatas ----------
   const cuerpos = [J.yo, ...J.escolta].map((m) => {
     const g = new THREE.Group()
-    const sano = cuerpoAutomata(m.chasis, mat, m.nivel)
-    const roto = cuerpoAutomata(m.chasis, mat, m.nivel, true)
+    const sano = cuerpoAutomata(m.chasis, mat, m.nivel, false, m.mejoras)
+    const roto = cuerpoAutomata(m.chasis, mat, m.nivel, true, m.mejoras)
     g.add(sano.b, roto.b)
     if (m.yo) g.scale.setScalar(1.12)
     scene.add(g)

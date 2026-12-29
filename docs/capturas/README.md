@@ -36,3 +36,6 @@ una partida recién empezada no sale ninguna.
 `538-gigante-*.png` y `538-libre-*.png`: la ficha de una celda libre con gigante y sin él (#538), en
 1280×800 y 1920×1080. Las de 1280 salen de `npm --prefix frontend run capturas -- escritorio
 celda-gigante celda-libre`.
+
+`704-*-1280.png`: la ficha de la cochera al elegir mejora, la del taller del Trípode con las suyas y
+sus Trípodes mejorados en la batalla (#704).

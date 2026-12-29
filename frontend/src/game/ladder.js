@@ -17,7 +17,7 @@ export function milestoneLabel(key, value) {
 }
 
 /**
- * Las plazas que da el chasis en un nivel, sin contar cocheras: manda el último hito alcanzado, y
+ * Las plazas que da el chasis en un nivel: manda el último hito alcanzado, y
  * sin ninguno es una. La misma cuenta que `motor.talleres.abilities_at`; la escalera llega ordenada.
  */
 export function slotsAt(ladder, level) {

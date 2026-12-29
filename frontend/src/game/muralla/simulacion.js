@@ -87,9 +87,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       i, id: a.id, chasis: a.chasis, nivel: a.nivel ?? 1, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
       accion: a.habilidad?.nombre ?? 'Construye',
       // El señuelo: hasta dónde atrae, cuánto dura y lo que le queda.
-      radio: a.habilidad?.radio ?? 0, dura: a.habilidad?.duracion ?? 0, senuelo: 0,
+      radio: (a.habilidad?.radio ?? 0) * (a.area ?? 1), senuelo: 0,
+      dura: (a.habilidad?.duracion ?? 0) * (a.habilidad?.key === 'atraer' ? a.area ?? 1 : 1),
+      // Las mejoras de sus cocheras: cuáles lleva (se ven), la parte del tiro que se lleva un segundo
+      // bicho y cuánto más abarca la habilidad.
+      mejoras: a.mejoras ?? {}, doble: a.doble ?? 0, area: a.area ?? 1,
       // La barrera: lo larga y ancha que es y a cuánto deja la marcha de quien la cruza.
-      largo: a.habilidad?.largo ?? 0, ancho: a.habilidad?.ancho ?? 0, freno: a.habilidad?.freno ?? 1,
+      largo: (a.habilidad?.largo ?? 0) * (a.area ?? 1), ancho: (a.habilidad?.ancho ?? 0) * (a.area ?? 1),
+      freno: a.habilidad?.freno ?? 1,
       max: a.vida, hp: a.vida, dano: a.dano, disparo: a.disparo, cadencia: a.cadencia ?? 0,
       cd: a.recarga, v: a.velocidad,
       // Lo que tira del muro cuando hay varios repartiéndoselo.
@@ -322,6 +327,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const L = min(q, ALCANCE[b.habilidad])
       shells.push({
         uid: ++serie, hielo, dano: b.dano, x: b.x, z: b.z, tx: b.x + dx * L, tz: b.z + dz * L,
+        r: (hielo ? 4 : 3.3) * b.area,
         cx: b.x, cy: 1.6, cz: b.z, t: 0,
         // El obús vuela más tenso: a su alcance de 20 no puede tardar tanto que ya no haya nadie.
         d: 0.22 + L * (hielo ? 0.025 : 0.018),
@@ -596,7 +602,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       b.tx = b.x
       b.tz = b.z
       for (const o of bugs) {
-        if (b.hitS.has(o) || hypot(o.x - b.x - b.dx, o.z - b.z - b.dz) >= 1.7 + o.d.s * 0.9) continue
+        if (b.hitS.has(o) || hypot(o.x - b.x - b.dx, o.z - b.z - b.dz) >= 1.7 * b.area + o.d.s * 0.9) continue
         b.hitS.add(o)
         const s = (o.x - b.x) * -b.dz + (o.z - b.z) * b.dx
         const l = clamp(s * 0.45, -0.7, 0.7)
@@ -696,9 +702,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.fire += 1 / b.cadencia
           b.kick = 0.3
           golpea(o, b.disparo, (o.x - b.x) / (q || 1), (o.z - b.z) / (q || 1), 0, 0, true)
-          emite('disparo', {
-            de: [b.x + cos(b.aim) * 1.75, b.y + 2.17, b.z + sin(b.aim) * 1.75], a: [o.x, o.d.s * 1.1, o.z],
-          })
+          const de = [b.x + cos(b.aim) * 1.75, b.y + 2.17, b.z + sin(b.aim) * 1.75]
+          emite('disparo', { de, a: [o.x, o.d.s * 1.1, o.z] })
+          if (b.doble) segundoTiro(b, o, de)
         }
       } else b.aim = b.a
     }
@@ -706,6 +712,24 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       for (const o of bugs) if (hypot(o.x - b.x, o.z - b.z) < 4.6) o.slow = 0.12
     }
     b.mv = mv
+  }
+
+  /** Doble disparo: el tiro alcanza además al bicho más pegado al primero. */
+  function segundoTiro(b, primero, de) {
+    let o = null
+    let q = 5
+    for (const e of bugs) {
+      if (e === primero || e.dead || e.fly) continue
+      const n = hypot(e.x - primero.x, e.z - primero.z)
+      if (n < q) {
+        q = n
+        o = e
+      }
+    }
+    if (!o) return
+    const l = hypot(o.x - b.x, o.z - b.z) || 1
+    golpea(o, b.disparo * b.doble, (o.x - b.x) / l, (o.z - b.z) / l, 0, 0, true)
+    emite('disparo', { de: [de[0], de[1] + 0.36, de[2]], a: [o.x, o.d.s * 1.1, o.z] })
   }
 
   function disparos(dt) {
@@ -716,12 +740,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       s.cz = lerp(s.z, s.tz, t)
       s.cy = 1.6 + sin(t * PI) * 3.6 - t * 1.3
       if (t < 1) return true
-      if (!s.hielo) estalla(s.cx, s.cz, 3.3, s.dano, 15)
+      if (!s.hielo) estalla(s.cx, s.cz, s.r, s.dano, 15)
       else {
         emite('hielo', { x: s.cx, z: s.cz })
         let n = 0
         for (const b of bugs) {
-          if (hypot(b.x - s.cx, b.z - s.cz) < 4 + b.d.s * 0.6) {
+          if (hypot(b.x - s.cx, b.z - s.cz) < s.r + b.d.s * 0.6) {
             b.fz = b.k === 2 ? 1.9 : 3.6
             b.wind = 0
             n++

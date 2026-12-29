@@ -341,8 +341,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     const color = COLORES[b.chasis] ?? '#efe8dc'
     const g = new THREE.Group()
     // Los dos cuerpos, hechos de entrada: caer o levantarse solo cambia cuál se ve.
-    const sano = cuerpoAutomata(b.chasis, mat, b.nivel)
-    const roto = cuerpoAutomata(b.chasis, mat, b.nivel, true)
+    const sano = cuerpoAutomata(b.chasis, mat, b.nivel, false, b.mejoras)
+    const roto = cuerpoAutomata(b.chasis, mat, b.nivel, true, b.mejoras)
     roto.b.visible = false
     g.add(sano.b, roto.b)
     const halo = fx.discoPlano(fx.aro, true)
@@ -684,7 +684,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     const hielo = b.habilidad === 'congelar'
     const L = min(q, hielo ? ALCANCE.congelar : ALCANCE.canonazo)
     miraR.position.set(b.x + (dx / q) * L, 0.3, b.z + (dz / q) * L)
-    miraR.scale.setScalar(hielo ? 4 : 3.3)
+    miraR.scale.setScalar((hielo ? 4 : 3.3) * b.area)
     miraR.material.color.set(bots[b.i].color)
     miraR.material.opacity = 0.6
     if (b.habilidad === 'barrera') {
@@ -699,7 +699,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     }
     miraL.position.set(b.x, 0.3, b.z)
     miraL.rotation.y = -atan2(dz, dx)
-    miraL.scale.set(12.2, 1, 2.8)
+    miraL.scale.set(12.2, 1, 2.8 * b.area)
   }
 
   /** Lo que se mueve en un autómata en pie. */

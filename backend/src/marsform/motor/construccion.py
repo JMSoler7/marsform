@@ -446,6 +446,7 @@ def cancelar(parcela, *, ya_hay=0):
     if parcela.level < 1:
         parcela.blueprint = None
         parcela.attached_to = None
+        parcela.mejora = ''
     return Devolucion(recursos)
 
 

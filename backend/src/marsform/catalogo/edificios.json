@@ -417,7 +417,7 @@
     "key": "cochera",
     "name": "Cochera",
     "icon": "🏗️",
-    "description": "Una máquina más a la vez",
+    "description": "Mejora los autómatas del taller",
     "kind": "support",
     "familia": "maquinas",
     "produces": null,
