@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "La torre de vigía: la ficha dice lo que hace con las incursiones",
+    "texto": "Una comprobación nueva asegura que la descripción de la torre de vigía cambia según estén encendidas o apagadas las incursiones.",
+    "pr": 715,
+    "issue": 712,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Tutorial: el taller da otro Trípode y las máquinas se buscan en los nidos",
     "texto": "El tutorial ya cuenta que subir el taller te da otro Trípode y que, con las incursiones, se destruyen nidos para llegar a los talleres enterrados en la niebla.",
     "pr": 714,
