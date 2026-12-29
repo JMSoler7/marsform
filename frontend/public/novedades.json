@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Incursión: en la huida, nada sale de un túnel sellado, y sellar cuesta siempre lo mismo",
+    "texto": "En la incursión, los túneles sellados ya no tienen bichos saliendo al lado, las emboscadas rajan el suelo y sellar cuesta siempre dos cañonazos o unos diez segundos de disparos.",
+    "pr": 730,
+    "issue": 728
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Incursión: los túneles, con barra de vida, y fuera el aviso falso de «Túnel sellado»",
     "texto": "En las incursiones, cada túnel tiene ahora su barra de vida y se sella con dos cañonazos; además, ya no sale «Túnel sellado» al matar bichos.",
     "pr": 729,
