@@ -320,9 +320,9 @@ async function juega(base, tamano) {
       ;[celda] = (await pide('player/')).conquistas
       assert.equal(await page.locator('.muralla-sonido').getAttribute('aria-pressed'), 'true',
         'el silencio no se recuerda en otra partida')
-      if (falla) {
-        assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos vuelven tras ganar')
-      }
+      // Usados los dos en la primera partida, no vuelven; ni tras ganar.
+      assert.equal(await page.locator('.muralla-ayuda').count(), 0, 'los mandos usados vuelven')
+      if (intento === 1 && !falla) await foto('3-segunda')
       // Más de un minuto en pausa (el reloj del servidor sigue): la partida se gana igual.
       await page.keyboard.press('p')
       await page.locator('.muralla-pausa').waitFor()
@@ -675,6 +675,11 @@ async function compruebaRaton(page, tamano, segunda, donde, foto) {
   const espera = (f, mensaje) => page.waitForFunction(f, null, { timeout: 20000 })
     .catch(() => assert.fail(mensaje))
 
+  // Cada mando explicado se quita al usarlo.
+  const filas = () => page.locator('.muralla-ayuda li').allTextContents()
+  assert.deepEqual(await filas(), ['Disparar Clic izquierdo', 'Mover Clic derecho'])
+  await foto('2-mandos')
+
   // Izquierdo mantenido: dispara y los autómatas no se mueven.
   const antes = await donde()
   await page.mouse.move(width * 0.5, height * 0.5)
@@ -683,12 +688,14 @@ async function compruebaRaton(page, tamano, segunda, donde, foto) {
   await espera(() => window.__muralla.J.tirador.calor > 0.1, 'el clic izquierdo no dispara')
   await page.locator('.muralla-mira').waitFor()
   assert.deepEqual(await donde(), antes, 'el clic izquierdo mueve al autómata')
+  assert.deepEqual(await filas(), ['Mover Clic derecho'], 'disparar no quita su fila')
   await foto('2-tiroteo')
 
   // Sin soltarlo, el derecho manda al autómata y lo lleva; y se sigue disparando.
   await page.mouse.down({ button: 'right' })
   const primera = await donde()
   assert.notDeepEqual(primera, antes, 'el clic derecho no mueve al autómata')
+  await page.locator('.muralla-ayuda').waitFor({ state: 'detached' })
   await page.mouse.move(width * 0.6, height * 0.35, { steps: 4 })
   await espera(() => {
     const { J } = window.__muralla
