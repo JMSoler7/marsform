@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Ficha de celda: cuántos entran se dice una sola vez",
+    "texto": "En la ficha de una celda, cuando eliges quién entra, ya no se repite el número de autómatas: se ve en los contadores y el botón dice solo «Conquistar».",
+    "pr": 750,
+    "issue": 747
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Saqueo e incursión: la escolta en fichas pequeñas, sin la caja «Impulso»",
     "texto": "En el saqueo y la incursión, tu escolta ocupa ahora fichas pequeñas y claras, y la recarga del impulso se ve dentro de tu propia tarjeta.",
     "pr": 749,
