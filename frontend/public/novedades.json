@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "El taller da los autómatas y las cocheras los mejoran",
+    "texto": "El taller da ahora los autómatas y cada cochera les pone una mejora a elegir (blindaje, cadencia, doble disparo, recarga o carga pesada); las cocheras que sobraban se han devuelto en monedas.",
+    "pr": 710,
+    "issue": 704
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La muralla: entran cuatro autómatas como mucho, y los eliges tú",
     "texto": "En la muralla entran cuatro autómatas como mucho: ahora los eliges tú antes de conquistar, y los demás quedan de recambio.",
     "pr": 709,
