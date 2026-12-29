@@ -27,30 +27,30 @@ export default function LoginPage() {
 
   return (
     <div className="door">
-      <form className="door-plate plate riveted" onSubmit={handleSubmit}>
+      <div className="door-column">
         <h1 className="door-title">MarsForm</h1>
-        <p className="door-subtitle">Inicia sesión para seguir terraformando</p>
+        <form className="door-plate" onSubmit={handleSubmit}>
+          <p className="door-subtitle">Inicia sesión para seguir terraformando</p>
 
-        <div className="well door-fields">
-          <label className="stencil" htmlFor="door-user">Usuario</label>
+          <label htmlFor="door-user">Usuario</label>
           <input id="door-user" className="door-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
 
-          <label className="stencil" htmlFor="door-password">Contraseña</label>
+          <label htmlFor="door-password">Contraseña</label>
           <input id="door-password" className="door-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
 
-        {error && <p className="alarm door-error" role="alert">{error}</p>}
+          {error && <p className="alarm door-error" role="alert">{error}</p>}
 
-        <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Entrando...' : 'Entrar'}
-        </button>
+          <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
+            {submitting ? 'Entrando...' : 'Entrar'}
+          </button>
 
-        <p className="door-footer">
-          ¿No tienes cuenta? <Link to="/register">Crea una</Link>
-        </p>
+          <p className="door-footer">
+            ¿No tienes cuenta? <Link to="/register">Crea una</Link>
+          </p>
 
-        <ReloadButton />
-      </form>
+          <ReloadButton />
+        </form>
+      </div>
     </div>
   )
 }

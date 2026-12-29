@@ -35,8 +35,11 @@ const rr = (a, b) => a + R() * (b - a)
 /**
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
  * pantalla a suelo, y adonde va el arma) y `cierra()`.
+ *
+ * `toma` es para sacar una imagen fija (`scripts/entrada.mjs`): otra cámara (`desde`, `a`, `fov`),
+ * lo que cambie de la luz de noche (`luz`) y sin las marcas de juego. La partida no la usa.
  */
-export function crearEscena(lienzo, J, { semilla, anillo }) {
+export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -47,8 +50,8 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
   ren.toneMapping = THREE.ACESFilmicToneMapping
   const scene = new THREE.Scene()
   const cam = new THREE.PerspectiveCamera(CAMARA.fov, 1, 1, 200)
-  const CP = new THREE.Vector3(...CAMARA.desde)
-  const CL = new THREE.Vector3(...CAMARA.a)
+  const CP = new THREE.Vector3(...(toma?.desde ?? CAMARA.desde))
+  const CL = new THREE.Vector3(...(toma?.a ?? CAMARA.a))
   const hemi = new THREE.HemisphereLight()
   scene.add(hemi)
   const sol = new THREE.DirectionalLight()
@@ -58,7 +61,7 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
   sol.shadow.bias = -0.0006
   sol.shadow.normalBias = 0.04
   scene.add(sol)
-  const luz = LUCES[luzDe(semilla, anillo)]
+  const luz = toma ? { ...LUCES.noche, ...toma.luz } : LUCES[luzDe(semilla, anillo)]
   ponLuz(luz, { scene, ren, hemi, sol })
   const comp = new EffectComposer(ren)
   comp.addPass(new RenderPass(scene, cam))
@@ -97,7 +100,7 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
     comp.setPixelRatio(ren.getPixelRatio())
     comp.setSize(w, h)
     cam.aspect = w / juego
-    cam.fov = angulo(w / juego, juego)
+    cam.fov = toma?.fov ?? angulo(w / juego, juego)
     if (arriba) cam.setViewOffset(w, juego, 0, -arriba, w, h)
     else cam.clearViewOffset()
     cam.updateProjectionMatrix()
@@ -834,7 +837,11 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
       temblor = max(0, temblor - real * 2.2)
       const k = calma ? 0 : temblor * temblor * 0.35
       cam.position.set(CP.x + rr(-k, k), CP.y + rr(-k, k), CP.z + rr(-k, k))
-      cam.lookAt(CL.x + rr(-k, k) * 0.5, 0, CL.z)
+      cam.lookAt(CL.x + rr(-k, k) * 0.5, toma?.a[1] ?? 0, CL.z)
+      if (toma) {
+        miraR.visible = miraL.visible = false
+        for (const v of bots) v.chapa.visible = v.halo.visible = false
+      }
       calidad(real)
       comp.render()
     },

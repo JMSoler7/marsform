@@ -33,31 +33,31 @@ export default function RegisterPage() {
 
   return (
     <div className="door">
-      <form className="door-plate plate riveted" onSubmit={handleSubmit}>
+      <div className="door-column">
         <h1 className="door-title">MarsForm</h1>
-        <p className="door-subtitle">Crea tu cuenta de colono</p>
+        <form className="door-plate" onSubmit={handleSubmit}>
+          <p className="door-subtitle">Crea tu cuenta de colono</p>
 
-        <div className="well door-fields">
-          <label className="stencil" htmlFor="door-user">Usuario</label>
+          <label htmlFor="door-user">Usuario</label>
           <input id="door-user" className="door-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
 
-          <label className="stencil" htmlFor="door-password">Contraseña</label>
+          <label htmlFor="door-password">Contraseña</label>
           <input id="door-password" className="door-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <p className="note">Mínimo 8 caracteres</p>
-        </div>
 
-        {error && <p className="alarm door-error" role="alert">{error}</p>}
+          {error && <p className="alarm door-error" role="alert">{error}</p>}
 
-        <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Creando...' : 'Crear cuenta'}
-        </button>
+          <button className="btn btn-go btn-block door-submit" type="submit" disabled={submitting}>
+            {submitting ? 'Creando...' : 'Crear cuenta'}
+          </button>
 
-        <p className="door-footer">
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
-        </p>
+          <p className="door-footer">
+            ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+          </p>
 
-        <ReloadButton />
-      </form>
+          <ReloadButton />
+        </form>
+      </div>
     </div>
   )
 }
