@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
-import { MANDOS } from '../game/muralla/mandos'
 
 export default function HelpPanel({
   config, player, onRaids, onReset, onNews, onTutorial, onLogout, busy,
@@ -10,12 +9,6 @@ export default function HelpPanel({
 
   return (
     <div>
-      <ul className="list help-keys" aria-label="Mandos">
-        {MANDOS.map(([label, value]) => (
-          <li key={label}><strong>{label}</strong> · {value}</li>
-        ))}
-      </ul>
-
       <div className="help-tools">
         {onTutorial && (
           <button type="button" className="btn" onClick={onTutorial} disabled={busy}>Tutorial</button>
