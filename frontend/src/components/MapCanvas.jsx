@@ -22,6 +22,7 @@ import {
 } from '../render/overlay'
 import { P } from '../render/palette'
 import { count, drawPerfOverlay, frame, span, togglePerf } from '../render/perf'
+import { useDebugShown } from '../game/debug'
 import { chassisPainter, drawCache } from '../render/automata'
 import {
   drawClimbers, drawInfestation, drawKills, drawRaiders, drawRemains, planHunt,
@@ -627,9 +628,12 @@ export default function MapCanvas({
     canvas.style.height = `${size.h}px`
   }, [size.w, size.h])
 
-  // `p` enciende y apaga el contador de rendimiento. Se ignora si el foco está en un campo de
-  // texto, que es lo que separa un atajo de un teclado que se come las letras.
+  // `p` enciende y apaga el contador de rendimiento, solo con las herramientas de depuración a la
+  // vista. Se ignora si el foco está en un campo de texto, que es lo que separa un atajo de un teclado
+  // que se come las letras.
+  const debugShown = useDebugShown()
   useEffect(() => {
+    if (!debugShown) return undefined
     const onKey = (e) => {
       if (e.key !== 'p' || e.metaKey || e.ctrlKey || e.altKey) return
       const tag = e.target?.tagName
@@ -638,7 +642,7 @@ export default function MapCanvas({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [debugShown])
 
   /* ─────────────────────────── el dibujo ─────────────────────────── */
 

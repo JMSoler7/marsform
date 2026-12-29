@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { automatasLibres, primerRegreso } from '../game/muralla/libres'
+import { VENTANAS } from '../hooks/useIntro'
 import { RUNNING_GLYPHS, runningText, textOf } from './FranjaAhora'
 import Glyph from './Glyph'
+
+// Con el foco aquí, un número es algo que se escribe.
+const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
 
 /**
  * **La barra de abajo** del escritorio: Construir, Conquistar, Subir, ▦ y ☰, siempre en el mismo
@@ -12,6 +16,8 @@ import Glyph from './Glyph'
  * opción se quedan apagados; si «Conquistar» lo está porque todos los autómatas están averiados,
  * enseña cuánto tarda en volver el primero. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
  * catálogo de «Construir», que va pegado a los botones.
+ *
+ * Las teclas 1, 2 y 3 pulsan «Construir», «Conquistar» y «Subir».
  */
 export default function BarraAcciones({
   player, onGo, building, helpOpen, onBuild, onWorld, onHelp, bandeja,
@@ -38,6 +44,23 @@ export default function BarraAcciones({
     return () => clearInterval(timer)
   }, [ticking])
 
+  // Se pulsa el propio botón: apagado, el clic no llega. Ni con una ventana delante ni con el foco
+  // del tutorial puesto (su máscara, ver `Coach`).
+  const keyed = useRef({})
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      const button = keyed.current[e.key]
+      if (!button || e.target?.closest?.(CAMPOS)) return
+      if (document.querySelector(`${VENTANAS}, .coach-mask`)) return
+      e.preventDefault()
+      button.click()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const keyRef = (key) => (node) => { keyed.current[key] = node }
+
   const since = player?._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
   const leftOf = (one) => formatLeft(one.segundos - since)
 
@@ -45,15 +68,16 @@ export default function BarraAcciones({
    * Un botón de «Ahora»: su opción. Con `wait` (segundos), apagado y con la cuenta atrás. El verbo
    * se queda debajo, sin verse, para que el botón no cambie de ancho.
    */
-  const action = (tipo, verb, glyph, wait = null) => {
+  const action = (key, tipo, verb, glyph, wait = null) => {
     const option = options.find((one) => one.tipo === tipo)
     let label = option ? textOf(option).join(': ') : verb
     if (wait != null) label = `Averiados · ${formatLeft(wait)}`
     return (
       <button
+        ref={keyRef(key)}
         type="button"
         className="franja-item barra-accion"
-        title={label}
+        title={`${label} (${key})`}
         aria-label={label}
         disabled={!option}
         onClick={() => onGo?.(option)}
@@ -94,8 +118,10 @@ export default function BarraAcciones({
       {bandeja}
       <nav className="plate barra-botones" aria-label="Qué puedes hacer">
         <button
+          ref={keyRef('1')}
           type="button"
           className={`franja-item${building ? ' is-on' : ''}`}
+          title="Construir (1)"
           onClick={onBuild}
           aria-expanded={building}
           // El asidero del tutorial. Ver `game/tutorial.js`.
@@ -104,8 +130,8 @@ export default function BarraAcciones({
           <Glyph name="build" size={18} />
           <b>Construir</b>
         </button>
-        {action('conquistar', 'Conquistar', 'flag', repair)}
-        {action('subir', 'Subir', 'upgrade')}
+        {action('2', 'conquistar', 'Conquistar', 'flag', repair)}
+        {action('3', 'subir', 'Subir', 'upgrade')}
         <button
           type="button"
           className="franja-item barra-icono"
