@@ -1,5 +1,13 @@
 /** El anillo de la celda: siete tramos pegados a la muralla. Lo usan las reglas y el dibujo. */
-export const P = [[-12, -9], [-4, -10.6], [5, -10.2], [12, -5.2], [12, 5.2], [5, 10.2], [-4, 10.6], [-12, 9]]
+const CELDA = [[-12, -9], [-4, -10.6], [5, -10.2], [12, -5.2], [12, 5.2], [5, 10.2], [-4, 10.6], [-12, 9]]
+export const P = CELDA.slice()
+/** El mapa que se juega (`mapas.js`), o `null` si es la celda de siempre. */
+export let mapa = null
+/** Cambia la forma de la celda. Hay que llamarla antes de crear la partida y su escena. */
+export function ponMapa(m) {
+  mapa = m ?? null
+  P.splice(0, P.length, ...(mapa?.P ?? CELDA))
+}
 /** Desde dónde mira la cámara de `escena.js`, adónde y con qué ángulo de arriba abajo, en grados. */
 export const CAMARA = { desde: [4, 31, 28], a: [4, 0, 1.2], fov: 38 }
 /** La proporción (ancho entre alto) del lienzo que se supone mientras no se sepa: 16:9 sin la barra. */
@@ -84,16 +92,22 @@ export function cerca(s, x, z) {
   return [px, pz, hypot(x - px, z - pz)]
 }
 
-/** Los siete tramos, sin altura todavía. */
-export function tramos() {
+/** Todos los lados que no son la colonia. `lado` es su número en `P`; `i`, el de tramo. */
+function lados() {
   return P.slice(0, -1).map((a, i) => {
     const b = P[i + 1]
     const len = hypot(b[0] - a[0], b[1] - a[1])
     const dx = (b[0] - a[0]) / len
     const dz = (b[1] - a[1]) / len
     return {
-      i, a, b, len, dx, dz, mx: (a[0] + b[0]) / 2, mz: (a[1] + b[1]) / 2,
+      i, lado: i, a, b, len, dx, dz, mx: (a[0] + b[0]) / 2, mz: (a[1] + b[1]) / 2,
       giro: -atan2(dz, dx),
     }
   })
 }
+
+/** Los tramos que se levantan, sin altura todavía. */
+export const tramos = () => lados().filter((s) => !mapa?.roca.includes(s.lado)).map((s, i) => ({ ...s, i }))
+/** Los lados que son pared de roca: paran siempre. */
+export const paredes = () => lados().filter((s) => mapa?.roca.includes(s.lado))
+  .map((s) => ({ ...s, i: -1, h: 1, lock: true, roca: true }))

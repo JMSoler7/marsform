@@ -194,7 +194,9 @@ export function crearMasa({ semilla, total, gigantes }) {
     },
     /** Corre un sitio a lo largo, para el que no puede salir de donde está. */
     aparta(o, dt) {
-      o.u = clamp(o.u + ((o.u < 0.5 ? 1 : -1) * DESPRENDE * dt) / borde.largo)
+      // Siempre hacia el mismo lado: si no, en el centro va y viene sin salir nunca.
+      o.va ??= o.u < 0.5 ? 1 : -1
+      o.u = clamp(o.u + (o.va * DESPRENDE * dt) / borde.largo)
     },
   }
 }

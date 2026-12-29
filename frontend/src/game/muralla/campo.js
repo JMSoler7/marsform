@@ -33,16 +33,16 @@ export function luzDe(semilla, anillo = 1) {
 export const lejania = (anillo) => clamp((anillo - 1) / (ULTIMO - 1))
 
 // Los ocho lados: los siete tramos y la muralla de la colonia.
-const LADOS = P.map((a, i) => {
+const losLados = () => P.map((a, i) => {
   const b = P[(i + 1) % P.length]
   const len = hypot(b[0] - a[0], b[1] - a[1])
   return { a, len, dx: (b[0] - a[0]) / len, dz: (b[1] - a[1]) / len }
 })
-/** Lo que falta hasta el muro de la celda desde fuera; dentro, nada. */
-const alMuro = (x, z) => (dentro(x, z) ? 0 : min(...LADOS.map((s) => cerca(s, x, z)[2])))
 
 export function campo(semilla, anillo = 1) {
   const t = lejania(anillo)
+  const LADOS = losLados()
+  const alMuro = (x, z) => (dentro(x, z) ? 0 : min(...LADOS.map((s) => cerca(s, x, z)[2])))
   const R = azar(semilla ^ 0xca707)
   const grandes = piedras(semilla).filter((o) => o.r)
 
@@ -63,7 +63,7 @@ export function campo(semilla, anillo = 1) {
 
   // Cada vez más piedras grandes se levantan en chimenea: por su índice en `piedras`, lo alta que es.
   const chimeneas = new Map()
-  for (const o of grandes) {
+  for (const o of grandes.filter((q) => !q.alto)) {
     const toca = R() < t
     const alto = 2 + R() * 3
     if (toca) chimeneas.set(o.i, alto)

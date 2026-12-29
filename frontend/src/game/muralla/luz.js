@@ -31,6 +31,12 @@ export const LUCES = {
   },
 }
 
+LUCES.cerrada = {
+  fondo: '#04060c', niebla: [44, 100], hemi: ['#5a78c0', '#1a1424', 0.3],
+  sol: ['#7f9ce0', 0.22, [-20, 28, -18]], expo: 1.15,
+  bichos: { color: '#8fb4ff', fuerza: 0.03, base: 0, niebla: 1, ojos: 0.5 },
+}
+
 export function ponLuz(luz, { scene, ren, hemi, sol }) {
   scene.background = new THREE.Color(luz.fondo)
   scene.fog = new THREE.Fog(luz.fondo, ...luz.niebla)

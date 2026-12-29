@@ -8,7 +8,8 @@
  * manda.
  */
 import { choca, crearCaminos, cruza, salto } from './caminos'
-import { ALCANCE, ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
+import { ALCANCE, ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, paredes, ponMapa, PUESTO, seVe, tramos, WH } from './geometria'
+import { MAPAS } from './mapas'
 import { crearMasa } from './masa'
 import { piedras } from './piedras'
 
@@ -64,7 +65,9 @@ const DESPIDE = [14, 8]
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
 
-export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
+export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma, mapa: cual }) {
+  const mapa = MAPAS[cual] ?? null
+  ponMapa(mapa)
   const R = azar(semilla)
   const rr = (a, b) => a + R() * (b - a)
 
@@ -81,7 +84,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     ...s, h: alturas[s.i] >= 0.99 ? 1 : alturas[s.i], lock: alturas[s.i] >= 0.99, flash: 0,
   }))
   const bots = automatas.map((a, i) => {
-    const [x, z] = salida(i)
+    const [x, z] = mapa?.salidas?.[i] ?? salida(i)
     return {
       // El nivel del taller solo se ve: sus cifras ya vienen hechas.
       i, id: a.id, chasis: a.chasis, nivel: a.nivel ?? 1, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
@@ -116,13 +119,16 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   let muros = []
   let redondos = []
   let trazado = -1
+  const fijos = paredes()
+  // Los tramos que tocan cada esquina.
+  const pegados = P.map((_, i) => segs.filter((s) => s.lado === i || s.lado === i - 1))
   function repasa() {
     const clave = segs.reduce((a, s) => a | (s.h >= ASOMA ? 1 << s.i : 0), 0)
     if (clave === trazado) return
     trazado = clave
-    muros = segs.filter((s) => s.h >= ASOMA)
+    muros = segs.filter((s) => s.h >= ASOMA).concat(fijos)
     const postes = P.flatMap(([x, z], i) => {
-      const asoma = i === 0 || i === P.length - 1 || segs[i - 1].h >= ASOMA || segs[i].h >= ASOMA
+      const asoma = i === 0 || i === P.length - 1 || pegados[i].some((s) => s.h >= ASOMA)
       return asoma ? [{ x, z, r: 0.7 }] : []
     })
     redondos = rocas.concat(postes)
@@ -300,8 +306,82 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     }
   }
 
+  // Los túneles de «Suelo hueco»: se abren dentro de la celda y sueltan parte de la horda.
+  const hueco = mapa?.tuneles
+  const tuneles = []
+  if (hueco) {
+    const T = azar(semilla ^ 0x70e1)
+    for (let k = 0; tuneles.length < hueco.cuando.length && k < 900; k++) {
+      const x = -6 + T() * 18
+      const z = -8 + T() * 16
+      if (!dentro(x, z) || segs.some((s) => cerca(s, x, z)[2] < 3.4)
+        || rocas.some((o) => hypot(o.x - x, o.z - z) < o.r + 2)
+        || tuneles.some((o) => hypot(o.x - x, o.z - z) < (k < 600 ? 7.5 : 5))) continue
+      const aguante = hueco.balas * (arma?.dano ?? 10)
+      const o = {
+        uid: `tunel-${tuneles.length}`, i: tuneles.length, x, z, y: 0, r: 1.5, d: { s: 1.2 }, barra: true,
+        hp: aguante, hp0: aguante, estallidos: 0, avisa: 0, abierto: false, sellado: false, sale: 0.3,
+        get dead() { return !this.abierto || this.sellado },
+      }
+      tuneles.push(o)
+    }
+  }
+  function danaTunel(o, d) {
+    if (o.dead || S.end) return
+    o.hp -= d
+    if (o.hp > 0.5) return
+    o.hp = 0
+    o.sellado = true
+    tiembla(0.8)
+    emite('sellado', { x: o.x, z: o.z })
+    di('Túnel sellado', 1.4)
+  }
+  function socava(dt) {
+    const salida = total ? (total - masa.esperan.length) / total : 1
+    for (const o of tuneles) {
+      if (o.sellado) continue
+      if (!o.abierto) {
+        if (salida < hueco.cuando[o.i]) continue
+        if (!o.avisa) {
+          emite('cruje', { x: o.x, z: o.z })
+          di('¡Bajo tus pies!', 2)
+        }
+        o.avisa += dt
+        if (o.avisa < hueco.aviso) continue
+        o.abierto = true
+        tiembla(0.8)
+        emite('revienta', { x: o.x, z: o.z })
+      }
+      o.sale -= dt
+      if (o.sale > 0) continue
+      o.sale = hueco.cada
+      for (let n = 0; n < hueco.suelta; n++) {
+        const sitio = masa.esperan.find((q) => q.orden === null)
+        if (!sitio || bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) >= dificultad.tope) break
+        masa.saca(sitio)
+        const g = R() * PI * 2
+        const b = bicho(R() < 0.15 ? 1 : 0, o.x + cos(g) * 1.1, o.z + sin(g) * 1.1)
+        // Salen de un brinco.
+        Object.assign(b, { fly: true, vx: cos(g) * 4, vz: sin(g) * 4, vy: 9, hitBy: new Set([b]), brota: true })
+        emite('asoma', { x: b.x, z: b.z })
+      }
+    }
+  }
+
+  // El foco de «Noche cerrada»: alumbra adonde apunta el arma.
+  const foco = mapa?.foco
+  const alumbra = (b) => hypot(b.x - mando.tiro.x, b.z - mando.tiro.z) < foco.radio + b.d.s * 0.5
+  const seDistingue = (b) => !foco || alumbra(b) || b.fz > 0
+    || bots.some((o) => !o.down && hypot(o.x - b.x, o.z - b.z) < foco.lampara)
+
   function estalla(x, z, r, d, f) {
     tiembla(0.7)
+    for (const o of tuneles) {
+      if (hypot(o.x - x, o.z - z) < r + o.r) {
+        o.estallidos++
+        danaTunel(o, o.hp0 / 2)
+      }
+    }
     emite('estallido', { x, z, r })
     for (const b of bugs) {
       const q = hypot(b.x - x, b.z - z) || 0.1
@@ -449,7 +529,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     if (i < 0) {
       // Nadie de la cola tiene sitio: sale en su lugar otro de la masa.
       const otro = masa.esperan.find((o) => o.orden === null && cabe(o))
-      if (!otro) return false
+      if (!otro) {
+        // No queda quien lo releve: los de la cola se corren a lo largo hasta donde quepan.
+        for (const o of saliendo) {
+          o.va ??= o.destino < 0.5 ? 1 : -1
+          o.destino = clamp(o.destino + o.va * 0.003)
+        }
+        return false
+      }
       otro.orden = saliendo[0].orden
       otro.destino = saliendo[0].destino
       saliendo[0].orden = null
@@ -497,6 +584,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         }
       }
     }
+    for (const u of tuneles) if (hypot(u.x - x, u.z - z) < u.r + 0.3) danaTunel(u, arma.dano)
     emite('tiro', { a, dio: !!o })
   }
 
@@ -689,7 +777,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       let o = null
       let q = 10
       for (const e of bugs) {
-        if (e.dead || e.fly) continue
+        if (e.dead || e.fly || !seDistingue(e)) continue
         const n = hypot(e.x - b.x, e.z - b.z)
         if (n < q) {
           q = n
@@ -894,7 +982,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         b.rz += dt * 6
         rebota(b)
         for (const o of bugs) {
-          if (!o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
+          if (!b.brota && !o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
             && hypot(o.x - b.x, o.z - b.z) < (o.d.s + d.s) * 1.25) {
             b.hitBy.add(o)
             const v = hypot(b.vx, b.vz) || 1
@@ -911,7 +999,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.rx = 0
           b.rz = 0
           emite('aterriza', { x: b.x, z: b.z })
-          golpea(b, 8)
+          if (b.brota) b.brota = false
+          else golpea(b, 8)
         }
         continue
       }
@@ -1048,7 +1137,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
           if (b.lejos && seVe(masa.vista, b.x, b.z)) b.lejos = false
           const trote = b.lejos ? 1 + TROTE * max(0, masa.vista.aspecto - ASPECTO) : 1
-          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : trote)
+          // De noche, el foco los deslumbra; a oscuras corren más. Al gigante le da igual.
+          const noche = !foco || grande || S.end ? 1 : alumbra(b) ? foco.frena : foco.oscuras
+          const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * noche * (ultimos && !S.end ? PRISA : trote)
           b.x += dx * v * dt
           b.z += dz * v * dt
         }
@@ -1118,6 +1209,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     // Antes de que salga nadie: el que sale lo hace desde donde está en este paso.
     masa.paso(dt)
     if (!S.end) llegada(dt)
+    if (!S.end) socava(dt)
     for (const b of bots) autómata(b, dt, vivos)
     if (tirador) dispara(dt)
     disparos(dt)
@@ -1149,6 +1241,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       acaba(false)
       di('Os han comido', 3)
     }
+    if (mapa && !S.dicho && S.t > 0.4) {
+      S.dicho = true
+      di(mapa.aviso, 3.4)
+    }
     // La partida no puede durar más de lo que admite el servidor.
     if (!S.end && S.t > dificultad.duracion_maxima - 10) {
       acaba(false)
@@ -1171,7 +1267,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   }
 
   return {
-    S, segs, bots, mando, sucesos, dificultad, tirador,
+    S, segs, bots, mando, sucesos, dificultad, tirador, mapa, tuneles, seDistingue,
     castas: CASTAS,
     get bugs() { return bugs },
     get shells() { return shells },

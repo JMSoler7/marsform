@@ -150,7 +150,7 @@ function tanque(c) {
  * Para que se lean de noche y con polvo: un reborde de luz en los cantos (`color` y `fuerza`; `base`
  * es lo que se aclara el cuerpo entero) y menos niebla que el resto (`niebla`, de 0 a 1).
  */
-function resalta(m, { color, fuerza, base, niebla }) {
+function resalta(m, { color, fuerza, base, niebla, ojos = 0 }) {
   const u = {
     reborde: { value: new THREE.Color(color).multiplyScalar(fuerza) },
     rebordeBase: { value: base },
@@ -164,7 +164,10 @@ uniform float nieblaBicho;
 ${s.fragmentShader}`
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float canto = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-  totalEmissiveRadiance += reborde * (rebordeBase + canto * canto);`)
+  totalEmissiveRadiance += reborde * (rebordeBase + canto * canto);
+  #ifdef USE_COLOR
+  if (vColor.r > 2.0) totalEmissiveRadiance += vColor.rgb * ${ojos.toFixed(2)};
+  #endif`)
       .replace('#include <fog_fragment>',
         'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, '
         + 'nieblaBicho * smoothstep(fogNear, fogFar, vFogDepth));')

@@ -47,7 +47,12 @@ export function dibujaMinimapa(lienzo, J) {
   c.fillStyle = J.S.ganada ? '#3f7a3c' : '#8e3f2499'
   c.fill()
 
+  // Los peñascos y los túneles del mapa.
+  for (const o of J.mapa?.rocas ?? []) disco(c, o.x, o.z, o.r, '#6b3a2c')
   pintaTramos(c, J, px)
+  for (const o of J.tuneles) {
+    if (o.avisa && !o.sellado) disco(c, o.x, o.z, 6 * px, o.abierto ? '#160b0c' : '#00000000', '#ff3018', 2.5 * px)
+  }
   pintaBichos(c, J, px)
 
   for (const b of J.bots) {
@@ -85,13 +90,15 @@ function pintaTramos(c, J, px) {
  * sale de la masa sea el mismo punto. Los gigantes, también los que esperan, más grandes.
  */
 function pintaBichos(c, J, px) {
-  const grandes = J.masa.gigantes.slice()
+  // De noche, solo lo que se ve.
+  const noche = !!J.mapa?.foco
+  const grandes = noche ? [] : J.masa.gigantes.slice()
   // Los menudos y gordos, cuadrados: con cientos, pintar redondeles cuesta el triple.
   c.fillStyle = BICHO
   const punto = (o, r) => c.fillRect(o.x - r, o.z - r, 2 * r, 2 * r)
-  for (const o of J.masa.esperan) punto(o, PUNTO[0] * px)
+  if (!noche) for (const o of J.masa.esperan) punto(o, PUNTO[0] * px)
   for (const b of J.bugs) {
-    if (b.dead) continue
+    if (b.dead || (noche && !J.seDistingue(b))) continue
     if (b.k === 2) grandes.push(b)
     else punto(b, PUNTO[b.k] * px)
   }

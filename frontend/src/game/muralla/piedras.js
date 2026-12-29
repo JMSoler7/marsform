@@ -3,7 +3,7 @@
  * dibujo (`escena.js`): la que se ve es la que choca. `r` es el radio con el que choca; las
  * piedrecitas, con `r` a cero, son solo adorno.
  */
-import { azar, cerca, tramos } from './geometria'
+import { azar, cerca, mapa, tramos } from './geometria'
 
 const { hypot, min } = Math
 
@@ -22,11 +22,14 @@ export function piedras(semilla) {
   const S0 = azar(semilla ^ 0x5eed)
   const sr = (a, b) => a + S0() * (b - a)
   const anillo = tramos()
-  const lista = []
+  // Los peñascos del mapa, con `alto`.
+  const lista = (mapa?.rocas ?? []).map((o, k) => ({ i: 1000 + k, s: o.r, o: k, sy: 1, sz: 1, giro: [0, 0, 0], ...o }))
+  const propias = lista.slice()
   for (let i = 0; i < 95; i++) {
     const x = sr(-10, 50)
     const z = sr(-34, 20)
     if (hypot((x - 1) / 17, z / 14) < 1) continue
+    if (propias.some((q) => hypot(q.x - x, q.z - z) < q.r + 1)) continue
     const s = sr(0.25, 1.5) * (S0() < 0.12 ? 2 : 1)
     const o = S0() * 99
     const sy = sr(0.6, 1)

@@ -28,6 +28,7 @@ import { piedras } from './piedras'
 import { crearRestos } from './restos'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
+import { crearExtras } from './extras'
 import { SONIDOS } from './sonido'
 
 const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
@@ -62,7 +63,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   sol.shadow.bias = -0.0006
   sol.shadow.normalBias = 0.04
   scene.add(sol)
-  const luz = toma ? { ...LUCES.noche, ...toma.luz } : LUCES[luzDe(semilla, anillo)]
+  const luz = toma ? { ...LUCES.noche, ...toma.luz } : LUCES[J.mapa?.luz ?? luzDe(semilla, anillo)]
   ponLuz(luz, { scene, ren, hemi, sol })
   const comp = new EffectComposer(ren)
   comp.addPass(new RenderPass(scene, cam))
@@ -180,7 +181,26 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   {
     const g = []
     // Las rocas salen de `piedras.js`, que es con lo que se choca.
-    for (const { i, x, z, s, o, sy, sz, giro, r } of piedras(semilla)) {
+    for (const { i, x, z, s, o, sy, sz, giro, r, alto } of piedras(semilla)) {
+      // Los peñascos del mapa, en estratos.
+      if (alto) {
+        const q = chimeneaGeo(0, 0, r, alto)
+        const v = q.attributes.position
+        for (let j = 0; j < v.count; j++) {
+          const [X, Y, Z] = [v.getX(j), v.getY(j), v.getZ(j)]
+          const k = 0.8 + 0.42 * ruido(X * 0.9 + i * 7, Z * 0.9 + Y * 1.1 + i)
+          v.setXYZ(j, X * k, Y * (0.86 + 0.3 * ruido(X + i, Z * 0.8)), Z * k)
+        }
+        q.computeVertexNormals()
+        g.push(pon(q, x, -0.3, z, 1, 1, 1, 0, i * 1.7))
+        // Cascotes al pie, para que no se vean los huecos entre peñascos.
+        for (let j = 0; j < 5; j++) {
+          const a = i * 2.1 + j * 1.26
+          const s1 = 0.5 + ruido(i, j) * 0.9
+          g.push(tinta(pon(ico(1, 0), x + cos(a) * r * 0.86, 0.2, z + sin(a) * r * 0.86, s1 * 1.2, s1, s1, i, j, a), ROCA[(i + j) % ROCA.length]))
+        }
+        continue
+      }
       if (canones.chimeneas.has(i)) {
         g.push(chimeneaGeo(x, z, r, canones.chimeneas.get(i)))
         continue
@@ -411,6 +431,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     }
   }
 
+  const extras = crearExtras({ scene, J, fx, mat, calma })
+
   // ---------- bichos y proyectiles ----------
   const molde = moldesDeBicho(luz.bichos)
   const vivos = new Map()
@@ -526,6 +548,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   /** Lo que ha pasado desde el último fotograma, en luz y sonido. */
   function cuenta(e) {
     const seg = e.seg != null ? J.segs[e.seg] : null
+    extras.cuenta(e)
     switch (e.tipo) {
       case 'tiro':
         fx.bala(boca(), e.a, e.dio)
@@ -762,7 +785,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
         + (atrae ? 2.5 + sin(J.S.t * 14) * 2 : 0)
     })
     P.forEach((_, i) => {
-      const h = i === 0 || i === P.length - 1 ? 1 : max(J.segs[i - 1].h, J.segs[i].h)
+      const h = i === 0 || i === P.length - 1 ? 1 : J.segs.reduce((a, s) => (s.lado === i || s.lado === i - 1 ? max(a, s.h) : a), 0)
       alturaPoste[i] = lerp(alturaPoste[i], (h - 1) * (WH + 0.7), min(1, dt * 8))
       ponePoste(i)
     })
@@ -816,7 +839,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     mide() {
       mide()
       comp.render()
-      barrasGigantes?.pinta(cam, J.bugs, 0, (b) => dentro(b.x, b.z))
+      barrasGigantes?.pinta(cam, J.bugs.concat(J.tuneles), 0, (b) => dentro(b.x, b.z))
     },
     /** El punto del suelo que hay bajo un punto de la pantalla y, en `tiro`, adonde va el arma. */
     apunta(clientX, clientY) {
@@ -841,6 +864,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       pintaTirador(dt)
       pintaBichos(dt)
       pintaBarreras()
+      extras.pinta(dt)
       pintaMuros(dt)
       restos.avanza(dt, J.segs)
       fx.avanza(dt)
@@ -857,7 +881,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       }
       calidad(real)
       comp.render()
-      barrasGigantes?.pinta(cam, J.bugs, dt, (b) => dentro(b.x, b.z))
+      barrasGigantes?.pinta(cam, J.bugs.concat(J.tuneles), dt, (b) => dentro(b.x, b.z))
     },
     cierra() {
       removeEventListener('resize', mide)
