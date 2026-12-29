@@ -46,7 +46,8 @@ export default function CeldaMuralla({
   const reparando = sinLibres && regreso != null
   if (sinLibres) {
     boton = 'Sin autómatas libres'
-  } else if (!abiertas && levantado === 0) {
+  } else if (!abiertas && levantado === 0 && !seElige) {
+    // Con los contadores a la vista, cuántos entran ya está dicho.
     boton += ` · ${entran}`
   }
   const conCuantos = !sinLibres && !abiertas && levantado === 0
@@ -124,7 +125,7 @@ export default function CeldaMuralla({
           data-coach="conquer"
         >
           {boton}
-          {conCuantos && <Glyph name="maquinas" size={14} />}
+          {conCuantos && !seElige && <Glyph name="maquinas" size={14} />}
         </button>
       )}
       {!fuera && !sinLibres && regreso != null && averiados > 0 && (
@@ -171,7 +172,6 @@ function Escuadra({ clases, elegidos, tope, disabled, onChange }) {
           </div>
         )
       })}
-      <span className="escuadra-total" aria-hidden="true">{elegidos.length}/{tope}</span>
     </div>
   )
 }
