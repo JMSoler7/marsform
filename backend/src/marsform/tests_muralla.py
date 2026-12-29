@@ -14,6 +14,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import terrain
 from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
 from .equilibrio import equilibrio
 from .models import (
@@ -626,6 +627,22 @@ class CampoTests(SimpleTestCase):
         for clave in ('tuneles', 'chimeneas'):
             self.assertLess(cerca[clave], medio[clave], medida)
             self.assertLess(medio[clave], lejos[clave], medida)
+
+    def test_cada_celda_tiene_su_luz_y_la_mitad_son_de_dia(self):
+        """Las tres luces de la batalla (#654), con las semillas que da el servidor."""
+        celdas = [terrain.cell_hash(x + 7, y + 49) for x in range(-20, 20) for y in range(-20, 20)]
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-campo.mjs')],
+            input=json.dumps({'semillas': 0, 'anillos': [], 'celdas': celdas}),
+            capture_output=True, text=True, check=True, timeout=300)
+        luces = json.loads(salida.stdout)['luces']
+
+        # Junto a la colonia, donde está la primera celda que se juega, siempre de día.
+        self.assertEqual(set(luces['1']), {'dia'})
+        partes = {luz: luces['2'].count(luz) / len(celdas) for luz in ('dia', 'noche', 'tormenta')}
+        self.assertAlmostEqual(partes['dia'], 0.5, delta=0.06, msg=partes)
+        self.assertAlmostEqual(partes['noche'], 0.25, delta=0.06, msg=partes)
+        self.assertAlmostEqual(partes['tormenta'], 0.25, delta=0.06, msg=partes)
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),

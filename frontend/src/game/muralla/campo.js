@@ -1,6 +1,6 @@
 /**
- * Dónde van los cráteres, los túneles y las chimeneas de «Cañones», según la semilla y el anillo.
- * Sin dibujo (`canones.js`).
+ * Lo que de una celda sale de su semilla y de su anillo, sin dibujo: dónde van los cráteres, los
+ * túneles y las chimeneas de «Cañones» (`canones.js`) y qué luz le toca (`luz.js`).
  *
  * Los cráteres y los túneles no chocan. Las chimeneas son piedras de las que ya paran
  * (`piedras.js`), con otra forma: no hay obstáculos nuevos.
@@ -16,6 +16,18 @@ const ULTIMO = 10
 const LIBRE = 4.6
 /** Lo que asoma el reborde por fuera del hoyo. */
 export const REBORDE = 0.62
+
+/**
+ * La luz de una celda: `dia`, `noche` o `tormenta`, siempre la misma porque sale de su semilla. Más
+ * o menos la mitad de día, y el resto a partes iguales. Las del primer anillo, de día: entre ellas
+ * está siempre la primera que se juega. Es ambiente: no cambia nada de la partida.
+ */
+export function luzDe(semilla, anillo = 1) {
+  if (anillo <= 1) return 'dia'
+  const u = azar(semilla ^ 0x1f2e)()
+  if (u < 0.5) return 'dia'
+  return u < 0.75 ? 'noche' : 'tormenta'
+}
 
 /** De 0, junto a la colonia, a 1, en los anillos lejanos. */
 export const lejania = (anillo) => clamp((anillo - 1) / (ULTIMO - 1))

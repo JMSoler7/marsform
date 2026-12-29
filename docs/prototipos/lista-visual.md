@@ -46,7 +46,7 @@ anillo lejano). Hace falta un caso de partida: `scripts/propuestas.mjs` lo sirve
 - [x] 6. Efectos: disparos, explosiones, hielo, sangre, restos en el suelo.
 - [x] 7. El campo: suelo, rocas, nidos y túneles, según el terreno y el anillo: A, «Cañones» (#653).
 - [x] 8. La colonia del fondo y el momento de cerrar la celda: A, «Invernaderos» (#653).
-- [ ] 9. Luz y ambiente: día, noche, tormenta de polvo.
+- [x] 9. Luz y ambiente: A1 día, A2 noche con focos y A3 tormenta de polvo, una por celda (#654).
 - [ ] 10. Más bichos: volador, artillero de plasma, excavador, reina. Cambian las reglas.
 
 ## El mapa y la consola (2D)
