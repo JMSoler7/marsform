@@ -17,6 +17,8 @@ import './Muralla.css'
 
 // Lo que tarda en salir el resumen, para ver cómo se cierra (o cómo caen).
 const ESPERA_FIN = { ganada: 4.2, perdida: 2.2 }
+// Ganada, a partir de cuándo una pulsación salta el cierre: antes puede ser de quien aún disparaba.
+const SALTA_DESDE = 1
 // Cuánto hay que arrastrar el dedo, o dejarlo quieto, para que el autómata lo siga.
 const ARRASTRE_PX = 10
 const ARRASTRE_MS = 250
@@ -133,6 +135,35 @@ export default function Muralla({
     let reloj = null
     let mandado = false
     let relojFin = null
+    let relojSalta = null
+    // Una pulsación nueva da el cierre por visto. Lo que ya estaba apretado no vuelve a dar
+    // `mousedown`, y las teclas vienen con `repeat`. Se escucha `mousedown` y no `pointerdown`, que
+    // no avisa del izquierdo con el derecho apretado.
+    const salta = (e) => {
+      const vale = e.type === 'mousedown'
+        ? e.button === 0
+        : (e.key === 'Enter' || e.code === 'Space')
+          && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey
+      if (!vale) return
+      // Que no pulse nada más, ni aquí ni en el mapa.
+      e.preventDefault()
+      e.stopPropagation()
+      acaba()
+    }
+    const escuchaSalto = () => {
+      window.addEventListener('mousedown', salta, true)
+      window.addEventListener('keydown', salta, true)
+    }
+    const dejaSalto = () => {
+      clearTimeout(relojSalta)
+      window.removeEventListener('mousedown', salta, true)
+      window.removeEventListener('keydown', salta, true)
+    }
+    const acaba = () => {
+      clearTimeout(relojFin)
+      dejaSalto()
+      setFin(true)
+    }
     const guarda = () => {
       if (!terminada.current) guardaAMedias(partida.id, J.resultado())
     }
@@ -163,8 +194,9 @@ export default function Muralla({
         if (J.S.ganada) localStorage.setItem(CLAVE_GANADA, '1')
         envia()
         // Por reloj y no por fotogramas: en un móvil lento el resumen tardaría una eternidad.
-        relojFin = setTimeout(
-          () => setFin(true), (J.S.ganada ? ESPERA_FIN.ganada : ESPERA_FIN.perdida) * 1000)
+        relojFin = setTimeout(acaba, (J.S.ganada ? ESPERA_FIN.ganada : ESPERA_FIN.perdida) * 1000)
+        // Perdida no se salta: una pulsación de más daría a «Otra vez».
+        if (J.S.ganada) relojSalta = setTimeout(escuchaSalto, SALTA_DESDE * 1000)
       }
     }
     const fotograma = (ahora) => {
@@ -227,6 +259,7 @@ export default function Muralla({
       cancelAnimationFrame(raf)
       clearTimeout(reloj)
       clearTimeout(relojFin)
+      dejaSalto()
       window.removeEventListener('resize', repintaQuieto)
       clearInterval(cadaTanto)
       window.removeEventListener('pagehide', guarda)
