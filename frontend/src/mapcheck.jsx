@@ -1011,6 +1011,7 @@ function Harness() {
           }
         }}
         armed={armed}
+        onDisarm={() => setArmed(null)}
         sheet={sheet && dockOpen}
         building={tray}
         mandos={apaisado || (narrow && showColumn)}

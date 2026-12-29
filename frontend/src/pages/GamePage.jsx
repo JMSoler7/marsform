@@ -1018,6 +1018,7 @@ export default function GamePage() {
         // La ficha que se está plantando a clics, si hay alguna: el mapa marca la casilla bajo el
         // cursor en verde o en rojo, igual que mientras se arrastra. Ver `MapCanvas`.
         armed={armed}
+        onDisarm={() => setArmed(null)}
         focus={focus}
         // Con la hoja del catálogo abierta, el mapa aparta la celda elegida de debajo.
         sheet={sheet && dockOpen}
