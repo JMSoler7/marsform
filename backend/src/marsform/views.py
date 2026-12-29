@@ -1277,7 +1277,7 @@ def start_raid(request):
     return Response({
         'incursion': raid.pk, 'x': card['x'], 'y': card['y'], 'semilla': raid.semilla,
         'nivel': raid.nivel, 'tuneles': raid.tuneles, 'sellados': zone.sellados,
-        'primera': first, 'automatas': automata,
+        'primera': first, 'pista': card['pista'], 'automatas': automata,
         'player': serialize_player(player, active),
     }, status=201)
 

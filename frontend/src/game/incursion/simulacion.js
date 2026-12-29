@@ -19,16 +19,18 @@ export const YO = {
   vida: 120, cadencia: 0.09, alcance: 27, dano: 5.5, calor: 0.021, enfria: 0.42, bloqueo: 1.3,
   radio: 4.6, golpe: 95, salto: 2.2,
 }
-export const CARGA = { pone: 13, cuenta: 28, cerca: 5.5 }
+export const CARGA = { pone: 13, cerca: 5.5 }
+// La cuenta atrás: lo que se tarda andando en volver, con este margen, y unos segundos de más.
+export const CUENTA = { margen: 1.7, extra: 3, primera: 14 }
 const TOPE = 80
 
 export function crearIncursion(datos) {
   const R = azar(datos.semilla ^ 0x1c5)
   const rr = (a, b) => a + R() * (b - a)
   const primera = !!datos.primera
-  const C = creaCanon(datos.semilla, primera)
-  const [nx, nz] = C.nido
   const nivel = max(1, datos.nivel)
+  const C = creaCanon(datos.semilla, { primera, nivel })
+  const [nx, nz] = C.nido
   // Con menos escolta, menos bichos: entrando solo también se puede.
   const acompanado = [0.65, 0.85, 1][min(2, datos.automatas.length - 1)]
   const cuantos = (n) => max(1, Math.round(n * acompanado * min(1.6, 1 + 0.1 * (nivel - 1))
@@ -39,7 +41,7 @@ export function crearIncursion(datos) {
   const sucesos = []
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const S = {
-    t: 0, fase: 'ida', carga: 0, cuenta: CARGA.cuenta, fin: null, muertos: 0, temblor: 0,
+    t: 0, fase: 'ida', carga: 0, cuenta: 0, fin: null, muertos: 0, temblor: 0,
     recambio: !!C.desvio, oleada: 0, emboscadas: new Set(),
   }
   const mando = { x: 0, z: 0, ax: 10, az: 0, fuego: false, canon: false, salto: false }
@@ -61,6 +63,7 @@ export function crearIncursion(datos) {
     ...de(a), x: -3, z: i ? 2.5 : -2.5, max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie,
   }))
   const todos = [yo, ...escolta]
+  S.cuenta = C.vuelta / yo.velocidad * CUENTA.margen + (primera ? CUENTA.primera : CUENTA.extra)
   let orden = null
   const sellados = new Set(datos.sellados)
   const tuneles = C.tuneles.slice(0, datos.tuneles).map(([x, z], i) => ({
@@ -92,7 +95,7 @@ export function crearIncursion(datos) {
       nace(i < n ? 0 : 1, g.x + cos(a) * q, g.z + sin(a) * q, true)
     }
   }
-  const gigante = primera ? null : nace(2, nx + 7, nz - 3 * C.lado, true)
+  const gigante = primera ? null : nace(2, ...C.guardian, true)
 
   function despierta(x, z, r) {
     for (const b of bichos) {
@@ -476,7 +479,7 @@ export function crearIncursion(datos) {
         emite('sale', { x: t.x, z: t.z })
       }
     }
-    if (S.fase === 'carga' || (huye && yo.x > nx * 0.7)) {
+    if (S.fase === 'carga' || (huye && hypot(yo.x - nx, yo.z - nz) < 35)) {
       S.oleada -= dt
       if (S.oleada <= 0 && vivos < TOPE - 8) {
         S.oleada = (huye ? 1.2 : 1.7) * flojo
@@ -491,7 +494,7 @@ export function crearIncursion(datos) {
       const [x, z] = C.nodos[i]
       if (S.emboscadas.has(i) || hypot(x - yo.x, z - yo.z) > 17) continue
       S.emboscadas.add(i)
-      for (let k = 0; k < cuantos(13); k++) nace(k > 9 ? 1 : 0, x + rr(-3, 3), z + rr(-3, 3))
+      for (let k = 0; k < cuantos(C.enEmboscada); k++) nace(k % 4 === 3 ? 1 : 0, x + rr(-3, 3), z + rr(-3, 3))
       emite('sale', { x, z })
     }
   }
@@ -557,7 +560,7 @@ export function crearIncursion(datos) {
   }
 
   return {
-    S, canon: C, yo, escolta, tuneles, mando, sucesos, paso, primera,
+    S, canon: C, pista: datos.pista ?? null, yo, escolta, tuneles, mando, sucesos, paso, primera,
     get bichos() { return bichos },
     get proyectiles() { return proyectiles },
     get orden() { return orden },

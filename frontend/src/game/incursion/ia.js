@@ -29,7 +29,8 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
       ex = (azar() - 0.5) * k * 2
       ez = (azar() - 0.5) * k * 2
     }
-    const tunel = J.tuneles.find((t) => !t.sellado && Math.hypot(t.x - yo.x, t.z - yo.z) < 16)
+    const tunel = J.tuneles.find((t) => !t.sellado && Math.hypot(t.x - yo.x, t.z - yo.z) < 21
+      && canon.recto(yo.x, yo.z, t.x, t.z, 0))
     const meta = S.fase === 'huida' ? canon.salida : canon.nido
     const [gx, gz] = canon.rumbo(yo, { x: meta[0], z: meta[1] })
     let mx = gx - yo.x
@@ -39,7 +40,8 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
     mz /= l
     const prisa = S.fase === 'huida'
     if (S.fase === 'carga' && Math.hypot(yo.x - canon.nido[0], yo.z - canon.nido[1]) < 4) mx = mz = 0
-    if (!prisa && cerca && q < 12) {
+    // Tras un recodo no hay a qué pararse a disparar: se sigue andando.
+    if (!prisa && cerca && q < 12 && canon.recto(yo.x, yo.z, cerca.x, cerca.z, 0)) {
       // Con bichos encima recula; con ellos a tiro, se para.
       const k = q < 6 ? -0.9 : 0
       if (S.fase !== 'carga') {
