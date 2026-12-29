@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Tabla de «Series» y «Niveles»: solo las cuatro cercanas",
+    "texto": "Las tablas de «Series» y «Niveles» enseñan solo tu nivel y los tres siguientes, y en los talleres marcan cuál te da otro autómata.",
+    "pr": 724,
+    "issue": 721
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "☰: fuera la lista de mandos",
     "texto": "El botón ☰ ya no enseña la lista de mandos; los de cada partida se ven al pausarla.",
     "pr": 722,
