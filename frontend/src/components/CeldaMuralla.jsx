@@ -15,7 +15,9 @@ import { useIntro } from '../hooks/useIntro'
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con qué hay
  * dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
-export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer, onSquad }) {
+export default function CeldaMuralla({
+  briefing, parcel, player, busy, onConquer, onSquad, onLoot,
+}) {
   const entrar = useRef(null)
   useIntro(entrar)
   const partida = briefing?.partida
@@ -40,7 +42,7 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   const entran = elegidos.length || libres
   const levantado = muroLevantado(parcel)
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
-  // Todos averiados: el botón enseña solo el icono y el tiempo.
+  // Todos averiados: en vez de «Conquistar», el saqueo, que se juega igual (§20).
   const reparando = sinLibres && regreso != null
   if (sinLibres) {
     boton = 'Sin autómatas libres'
@@ -49,8 +51,7 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
   }
   const conCuantos = !sinLibres && !abiertas && levantado === 0
   let etiqueta
-  if (reparando) etiqueta = `Averiados · ${formatLeft(regreso)}`
-  else if (conCuantos) etiqueta = `Conquistar · ${entran} ${entran === 1 ? 'autómata' : 'autómatas'}`
+  if (conCuantos) etiqueta = `Conquistar · ${entran} ${entran === 1 ? 'autómata' : 'autómatas'}`
   else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
@@ -98,7 +99,19 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           clases={clases} elegidos={elegidos} tope={tope} disabled={busy} onChange={onSquad}
         />
       )}
-      {!fuera && (
+      {!fuera && reparando && (
+        <button
+          ref={entrar}
+          type="button"
+          className="btn btn-go btn-block"
+          title="Intro"
+          onClick={onLoot}
+        >
+          <Glyph name="chest" size={14} />
+          Saqueo
+        </button>
+      )}
+      {!fuera && !reparando && (
         <button
           ref={entrar}
           type="button"
@@ -110,12 +123,7 @@ export default function CeldaMuralla({ briefing, parcel, player, busy, onConquer
           data-conquistar
           data-coach="conquer"
         >
-          {reparando ? (
-            <>
-              <Glyph name="maquinas" size={14} />
-              <span className="btn-tiempo">{formatLeft(regreso)}</span>
-            </>
-          ) : boton}
+          {boton}
           {conCuantos && <Glyph name="maquinas" size={14} />}
         </button>
       )}

@@ -1236,6 +1236,10 @@ export default function GamePage() {
           onParcel={applyParcel}
           onClose={closeConquest}
           onWon={showConquest}
+          onLoot={() => {
+            closeConquest()
+            handleLoot()
+          }}
           onRetry={() => {
             // La elegida ya está guardada: de nuevo entra la propuesta, con los que sigan libres.
             setConquista(({ x, y }) => ({ x, y }))

@@ -39,7 +39,7 @@ const CLAVES_USADO = {
  * build, que solo se baja al entrar aquí.
  */
 export default function Muralla({
-  celda, player, onClose, onWon, onRetry, onPlayer, onParcel,
+  celda, player, onClose, onWon, onRetry, onLoot, onPlayer, onParcel,
 }) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
@@ -484,6 +484,9 @@ export default function Muralla({
   const caidos = fin && !J.S.ganada ? J.bots.filter((b) => b.down).length : 0
   // Otra partida en la misma celda: perdida, ya guardada y con quien entrar.
   const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
+  // Perdida, ya guardada y sin nadie en pie: queda el saqueo, con el Trípode de repuesto (§20).
+  // Antes de guardar, `player` aún cuenta como ocupados a los que jugaban.
+  const sinNadie = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) === 0
 
   return (
     <div className={`muralla${fin ? ' muralla-entera' : ''}`} role="dialog" aria-label="La muralla avanza">
@@ -608,20 +611,19 @@ export default function Muralla({
       {resumen && (
         <div className="muralla-panel">
           <h2 className={J.S.ganada ? undefined : 'perdida'}>
-            {J.S.ganada ? 'La celda es tuya' : 'La muralla queda a medias'}
+            {J.S.ganada ? 'La celda es tuya' : `Muro al ${Math.round(J.prog() * 100)} %`}
           </h2>
-          <p>
-            {J.S.ganada ? 'Cerrada en ' : 'Muro: '}
-            <span className="muralla-cifra">
-              {J.S.ganada ? `${Math.round(J.S.duracion)} s` : `${Math.round(J.prog() * 100)} %`}
-            </span>
-          </p>
+          {J.S.ganada && (
+            <p>
+              Cerrada en <span className="muralla-cifra">{`${Math.round(J.S.duracion)} s`}</span>
+            </p>
+          )}
           {envio?.botin > 0 && (
             <p className="muralla-botin">
               <span className="muralla-cifra">+{formatAmount(envio.botin)}</span> monedas
             </p>
           )}
-          {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
+          {caidos > 0 && !sinNadie && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
           {envio?.error && <p className="alarm">{envio.error}</p>}
           <div className="muralla-acciones">
             {envio?.reintentar && (
@@ -634,13 +636,21 @@ export default function Muralla({
                 Otra vez
               </button>
             )}
+            {sinNadie && (
+              <button
+                ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onLoot}
+              >
+                <Glyph name="chest" size={14} />
+                Saqueo
+              </button>
+            )}
             <button
-              ref={otraVez ? undefined : principal}
-              type="button" className={otraVez ? 'btn' : 'btn btn-go'}
-              title={otraVez ? undefined : 'Intro'}
+              ref={otraVez || sinNadie ? undefined : principal}
+              type="button" className={otraVez || sinNadie ? 'btn' : 'btn btn-go'}
+              title={otraVez || sinNadie ? undefined : 'Intro'}
               disabled={!envio} onClick={onClose}
             >
-              {envio ? 'Volver al mapa' : 'Guardando…'}
+              {!envio ? 'Guardando…' : J.S.ganada ? 'Volver al mapa' : 'Mapa'}
             </button>
           </div>
         </div>

@@ -246,8 +246,8 @@ async function juega(base, tamano) {
   // El muro tal como estaba al retirarse.
   const retirado = await page.evaluate(() => window.__muralla.J.resultado().alturas)
   if (!tamano.opciones.hasTouch) await otraVez(page, pide, foto, jugada, retirado)
-  assert.match(await page.locator('.muralla-panel').innerText(), /Muro: \d+ %/)
-  await page.getByRole('button', { name: 'Volver al mapa' }).click()
+  assert.match(await page.locator('.muralla-panel').innerText(), /Muro al \d+ %/i)
+  await page.getByRole('button', { name: 'Mapa', exact: true }).click()
   let jugador = await pide('player/')
   assert.equal(jugador.conquistas.length, 0, 'la partida perdida sigue abierta')
   await abreFicha()
@@ -418,9 +418,9 @@ async function juega(base, tamano) {
         await page.locator('.muralla').waitFor({ state: 'detached' })
         break
       }
-      await page.getByRole('button', { name: 'Volver al mapa' }).waitFor()
+      await page.getByRole('button', { name: 'Mapa', exact: true }).waitFor()
       assert.equal(await page.locator('.muralla-panel .alarm').count(), 0, 'el servidor rechaza el final')
-      // Intro pulsa el botón principal, sea «Otra vez» o «Volver al mapa».
+      // Intro pulsa el botón principal, sea «Otra vez», «Saqueo» o «Mapa».
       const principal = page.locator('.muralla-panel .btn-go')
       await page.locator('.muralla-panel .btn-go:enabled').waitFor()
       assert.equal(await principal.getAttribute('title'), 'Intro')
@@ -435,7 +435,7 @@ async function juega(base, tamano) {
         assert.equal(pedidas, antes + 1, 'Intro en «Otra vez» no abre una partida')
         await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
         await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
-        await page.getByRole('button', { name: 'Volver al mapa' }).click()
+        await page.getByRole('button', { name: 'Mapa', exact: true }).click()
       } else {
         await page.locator('.muralla').waitFor({ state: 'detached' })
       }
