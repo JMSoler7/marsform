@@ -8,7 +8,6 @@ import { formatAmount, perHour, resourceMeta } from '../game/resources'
 import { buildState, flowFix, missingFlows } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
-import { cellRing } from '../game/terrain'
 
 function capitalize(text) {
   return text ? text[0].toUpperCase() + text.slice(1) : text
@@ -28,7 +27,7 @@ function capitalize(text) {
  * (`detail`, `onDetail`).
  */
 export default function BuildingCard({
-  blueprint, wallet, headroom, target, busy, crewsFree = 1, armed = false,
+  blueprint, wallet, headroom, target, busy, armed = false,
   onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, blueprints,
   mini = false, detail = false, onDetail,
 }) {
@@ -74,20 +73,13 @@ export default function BuildingCard({
   // Aquí llegan productores y edificios de apoyo. Los talleres de los autómatas no: no se
   // construyen, se encuentran por el mapa. Ver `views.list_blueprints`.
   const output = resourceMeta(blueprint.produces)
-  // Lo que tarda la obra. En una colonia grande depende del anillo: con una parcela elegida se dice
-  // el suyo, y sin ella el más corto, con un «+» detrás.
-  const byRing = blueprint.build_seconds_by_ring
-  const exact = byRing && target ? byRing[cellRing(target.x, target.y)] : null
-  const duration = byRing && exact == null
-    ? `${formatLeft(blueprint.build_seconds)}+`
-    : formatLeft(exact ?? blueprint.build_seconds)
+  // Solo lo que tarda (el Puerto) dice su tiempo; lo demás está al momento.
+  const duration = blueprint.build_seconds > 0 ? formatLeft(blueprint.build_seconds) : null
   // Los de apoyo no producen nada: su detalle no habla de producción.
   const makes = !!blueprint.produces
-  // Las condiciones para levantarlo, que son las mismas que cuenta la chapa de la pestaña. La
-  // cuadrilla libre es la que convierte el tiempo de obra en una decisión: con una sola, empezar
-  // esto es no empezar lo otro.
-  const { can, sealed, affordable, short, taken, free } = buildState(
-    blueprint, { wallet, headroom, crewsFree, goals })
+  // Las condiciones para levantarlo, que son las mismas que cuenta la chapa de la pestaña.
+  const { can, sealed, affordable, short, taken } = buildState(
+    blueprint, { wallet, headroom, goals })
   const needs = sealed ? `Necesita ${sealed.name.toLowerCase()}` : null
   /*
    * Aquí vivía `known`, el estado de «esto todavía no lo sabes construir»: la ficha salía atenuada,
@@ -103,7 +95,7 @@ export default function BuildingCard({
   const missing = missingFlows(short.map(([key]) => key))
   const ready = !!target && can && !busy
   // Lo que no se arregla con dinero. El precio que no llega ya sale en rojo.
-  const locked = !!sealed || taken || !supported || !free
+  const locked = !!sealed || taken || !supported
   // A quién llevar si falta caudal.
   const fix = !sealed && !taken && !supported ? flowFix(short, blueprints) : null
   // Lo que ya dice el botón de falta no se repite en la línea de consumo.
@@ -113,7 +105,6 @@ export default function BuildingCard({
   const reason = needs ? `${needs}.`
     : taken ? 'La colonia solo puede tener uno.'
     : !supported ? capitalize(missing)
-    : !free ? 'Todas tus cuadrillas están ocupadas.'
     // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
     // En la bandeja no hace falta: pulsar la ficha la coge y el mapa marca dónde cabe.
     : affordable && !target && !mini ? 'Elige parcela'
@@ -150,7 +141,7 @@ export default function BuildingCard({
       data-coach={`build-${blueprint.key}`}
       /*
        * La ficha es el asa de arrastre; MapCanvas lee esta clave al soltar. Y **se puede arrastrar
-       * siempre**: antes se bloqueaba cuando faltaba cuadrilla o caudal, y una tarjeta que no se
+       * siempre**: antes se bloqueaba cuando faltaba caudal, y una tarjeta que no se
        * levanta del sitio no comunica una regla, comunica una avería. Si el arrastre no era legal,
        * lo dice el servidor al soltarla —con su frase, en la consola— que es una respuesta.
        */
@@ -250,10 +241,9 @@ export default function BuildingCard({
         <div className="build-card-cause" {...opener}>
           {sealed ? <Glyph name="lock" size={18} />
             : taken ? <Glyph name="check" size={18} />
-            : !supported ? short.map(([key]) => (
+            : short.map(([key]) => (
               <ResourceIcon key={key} resource={key} size={18} />
-            ))
-              : <Glyph name="pause" size={18} />}
+            ))}
         </div>
       ) : (
         <div className="build-card-cost">
@@ -316,10 +306,12 @@ export default function BuildingCard({
                 })}
               </span>
             )}
-            <span className="build-card-time">
-              <Glyph name="clock" size={12} />
-              {duration}
-            </span>
+            {duration && (
+              <span className="build-card-time">
+                <Glyph name="clock" size={12} />
+                {duration}
+              </span>
+            )}
           </div>
           {!sealed && !taken && (
             <ReserveFix

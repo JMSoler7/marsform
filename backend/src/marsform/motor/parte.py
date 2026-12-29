@@ -87,7 +87,7 @@ def parte(antes, ahora, *, segundos, minimo_segundos, cuerpo, enterrados=frozens
     """Lo que ha cambiado entre dos fotos, o `None` si no toca enseñar nada.
 
     `segundos` son los que han pasado desde la primera. No sale si son menos de `minimo_segundos`
-    o si no hay nada que contar. Los almacenes llenos y las cuadrillas paradas no son cambios: los
+    o si no hay nada que contar. Los almacenes llenos no son cambios: los
     añade quien llama a un parte que ya sale.
 
     `umbrales` son las claves de los de `cuerpo` que se han cruzado entre una foto y otra.

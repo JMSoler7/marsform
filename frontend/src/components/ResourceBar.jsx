@@ -4,14 +4,13 @@ import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { closeDetail, useDetail } from '../hooks/useDetail'
 import { useEscape } from '../hooks/useEscape'
 import { useTicker } from '../hooks/useTicker'
-import Glyph from './Glyph'
 import { ReloadButton } from './News'
 import ResourceIcon from './ResourceIcon'
 
 /**
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
- * Lo que sobra de cada caudal, las cuadrillas libres y las monedas. Nada más:
+ * Lo que sobra de cada caudal y las monedas. Nada más:
  * las reservas entran como `children` en escritorio; en el móvil van, con el planeta, en
  * `SituationColumn`.
  *
@@ -30,8 +29,7 @@ import ResourceIcon from './ResourceIcon'
  *
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
  * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
- * línea bajo la fila (en el móvil no hay `title`). Las cuadrillas enseñan las libres y, al lado, los
- * colonos que hay de los que piden la siguiente, cuando ya hay algún módulo.
+ * línea bajo la fila (en el móvil no hay `title`).
  *
  * Se fueron el indicador de parque y el de estabilidad de la colonia. El del parque
  * repetía lo que ya cuentan los talleres, y encima medía puntos de vida, que ya no
@@ -44,16 +42,12 @@ import ResourceIcon from './ResourceIcon'
 export default function ResourceBar({ player, spotlight = null, onSpotlight, children }) {
   // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`. Las monedas
   // encienden los bancos sin globo.
-  const { open: picked, toggle, other } = useDetail('bar')
+  const { open: picked, other } = useDetail('bar')
   const lamp = spotlight === 'money' ? null : spotlight
   const open = lamp ?? picked
   const tapMap = (key) => {
     closeDetail()
     onSpotlight?.(spotlight === key ? null : key)
-  }
-  const tapOwn = (key) => {
-    onSpotlight?.(null)
-    toggle(key)
   }
   // Al abrirse el detalle de otro panel, se apaga lo encendido aquí.
   useEffect(() => {
@@ -71,19 +65,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
 
   // El sector: cuánto mundo llevas de cuánto mundo hay. Sin `config` todavía, se enseña el
   // contador a secas — es lo que había antes — y la barra aparece cuando llega el total.
-  // Las cuadrillas, que son el reloj de la colonia.
-  const crews = Number(player?.crews ?? 0)
-  const busyCrews = Number(player?.crews_busy ?? 0)
-  // Los colonos que hay y los que hacen falta para la siguiente cuadrilla.
-  const settlers = Number(player?.poblacion?.colonos ?? 0)
-  const missingSettlers = Number(player?.poblacion?.para_otra_cuadrilla ?? 0)
-  // Sin módulos ni colonos, todavía no salen.
-  const housed = settlers > 0 || Number(player?.poblacion?.plazas ?? 0) > 0
-  const nextCrewAt = missingSettlers > 0 && housed ? settlers + missingSettlers : 0
-  const forNext = nextCrewAt
-    ? `${settlers}/${nextCrewAt} colonos para la próxima cuadrilla`
-    : ''
-
   // Lo que dice cada pozo al tocarlo: corto, en una línea. La frase entera va en `spoken`.
   const flows = FLOW_ORDER.filter((key) => (
     // La electricidad siempre: es el suelo de todo y el módulo de aterrizaje ya la produce.
@@ -91,13 +72,10 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
     // aterriza ya consume piezas, y eso pintaba un déficit sin que se hubiera construido nada.
     key === 'energy' || Number(production[key] ?? 0) > 0
   ))
-  const details = {
-    crews: `Cuadrillas libres ${crews - busyCrews}/${crews}${forNext ? ` · ${forNext}` : ''}`,
-  }
+  const details = {}
   // Lo que oye un lector de pantalla.
   const spoken = {
     money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
-    crews: `Obras: ${busyCrews} de ${crews} cuadrillas ocupadas${forNext ? ` · ${forNext}` : ''}`,
   }
   flows.forEach((key) => {
     const { label } = resourceMeta(key)
@@ -137,32 +115,6 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
             </button>
           )
         })}
-
-        {/*
-          Las cuadrillas: cuántas quedan libres y, al lado, lo que les falta a los colonos para otra.
-
-          Va en la fila de arriba porque es del mismo orden que la energía o el dinero — decide lo
-          que se puede empezar ahora mismo — y porque con una sola cuadrilla es la cifra que el
-          jugador consulta más veces: «¿está libre?».
-        */}
-        {crews > 0 && (
-          <button
-            type="button"
-            className={`well res is-tap hud-crews${busyCrews >= crews ? ' is-busy' : ''}`}
-            aria-label={spoken.crews}
-            aria-expanded={open === 'crews'}
-            onClick={() => tapOwn('crews')}
-            title={details.crews}
-          >
-            <Glyph name="build" size={16} />
-            <Figure value={crews - busyCrews} />
-            {nextCrewAt > 0 && (
-              <span className="res-next">
-                <Glyph name="poblacion" size={13} />{settlers}/{nextCrewAt}
-              </span>
-            )}
-          </button>
-        )}
 
         {/* El dinero, aparte: se guarda, así que lleva la cantidad.
             Y se pulsa como los demás: enciende los bancos, que es de donde sale. */}

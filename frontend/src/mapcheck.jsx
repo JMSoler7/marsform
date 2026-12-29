@@ -525,12 +525,12 @@ if (obras) {
   parcels.set('2,1', {
     x: 2, y: 1, owner: ME, blueprint: 'banco', blueprint_name: 'Banco', familia: 'dinero',
     blueprint_kind: 'producer', resource: 'money', level: 0,
-    rate: '0.2', building: { to: 1, left: 1800, total: 3600, rush: '900' }, _syncedAt: now,
+    rate: '0.2', building: { to: 1, left: 1800, total: 3600 }, _syncedAt: now,
   })
   parcels.set('2,2', {
     x: 2, y: 2, owner: ME, blueprint: 'vigia', blueprint_name: 'Torre de vigía', familia: 'obra',
     blueprint_kind: 'support', resource: null, level: 0,
-    rate: '0', building: { to: 1, left: 13000, total: 14400, rush: '4200' }, _syncedAt: now,
+    rate: '0', building: { to: 1, left: 13000, total: 14400 }, _syncedAt: now,
   })
 }
 
@@ -664,8 +664,8 @@ const PLAYER = {
       tope_de_etapa: done >= 4 ? 4 : water ? 2 : 1,
       metas: [
         ['agua_liquida', 'Agua líquida', { presion: '6' }, 2, [NAMES.invernadero], {}],
-        ['primera_escarcha', 'Primera escarcha', { presion: '9' }, 1, [], { duracion_obras: '0.9' }],
-        ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_obras: '0.8' }],
+        ['primera_escarcha', 'Primera escarcha', { presion: '9' }, 1, [], { duracion_averias: '0.9' }],
+        ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_averias: '0.8' }],
         ['primeras_plantas', 'Primeras plantas', { temperatura: '-46', agua: '14' }, 4, ['Puerto'], {}],
         ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1, [], {}],
       ].map(([key, name, minimos, tope_de_etapa, desbloquea, efecto], i) => ({
@@ -691,7 +691,7 @@ const PLAYER = {
     colonos: params.has('sincolonos') ? 0 : 6,
     plazas: params.has('sinplazas') ? 0 : 6, plazas_por_modulo: 6,
     precio_modulo: { money: params.has('sinplazas') ? '1200' : '1800' },
-    cuadrillas: 0, para_otra_cuadrilla: 9,
+    mecanicos: 0,
   },
   // Las reservas, como las manda `serialize_reserves`: una llena, para ver el aviso.
   reservas: [
@@ -704,11 +704,6 @@ const PLAYER = {
     ...(params.has('sinreservas')
       ? { cantidad: '0', por_hora: '0', llena: false } : { cantidad, por_hora: rate, llena }),
   })),
-  // Las cuadrillas: dos, una ocupada, para ver el indicador en su estado normal.
-  crews: 2,
-  // `?sincuadrilla` deja las dos ocupadas: es el catálogo cuando no se puede construir nada, que
-  // es el caso en el que un gesto tiene que contestar algo. Ver `BuildingCard`.
-  crews_busy: params.has('sincuadrilla') ? 2 : 1,
   // Producción y consumo por hora, como los manda el servidor.
   // Tres pozos de caudal y no siete: la barra solo enseña los componentes que la colonia toca, y
   // esta ciudad de prueba tiene fábrica de piezas y de refrigerante. Ver `ResourceBar`.
@@ -1195,7 +1190,6 @@ function Harness() {
                 reservas={shown.reservas}
                 headroom={shown.headroom}
                 goals={shown.planeta?.metas}
-                crewsFree={Number(shown.crews ?? 1) - Number(shown.crews_busy ?? 0)}
                 loaded
                 target={parcel?.owner === ME && parcel.level < 1 ? selected : null}
                 busy={false}
@@ -1226,7 +1220,7 @@ function Harness() {
       {/* `?cuadrilla`: el aviso de una nave que trae una cuadrilla nueva. */}
       {params.has('cuadrilla') && (
         <div className="avisos">
-          <CrewNotice count={1} />
+          <CrewNotice people={6} mechanics={1} />
         </div>
       )}
       {/* `?llegada`: el aviso de una cochera recién terminada, con la función de verdad. */}
@@ -1279,7 +1273,6 @@ const REPORT = {
     texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
   }],
   llenos: ['Hielo'],
-  cuadrillas_libres: 1,
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Harness />)

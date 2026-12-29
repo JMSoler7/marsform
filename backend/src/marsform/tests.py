@@ -1166,8 +1166,8 @@ class CapacityTests(ColonyTests):
         # Y el precio de ensanchar no está en monedas: son celdas, que se pagan con obra.
         self.assertGreater(copies, 10)
 
-    def test_the_ladder_of_a_producer_is_gated_on_money_and_a_crew(self):
-        """Y sigue pasando por la puerta de delante: precio, cuadrilla y techo."""
+    def test_the_ladder_of_a_producer_goes_up_at_once(self):
+        """Y sigue pasando por la puerta de delante: precio y techo."""
         self.player.money = Decimal('100000')
         self.player.save()
         with self.grant_power():
@@ -1179,8 +1179,8 @@ class CapacityTests(ColonyTests):
 
             self.assertNotIn('error', answer)
             parcel.refresh_from_db()
-            self.assertTrue(parcel.working, 'subir de nivel es una obra, no un cambio de cifra')
-            self.assertEqual(parcel.pending_level, 2)
+            self.assertFalse(parcel.working)
+            self.assertEqual(parcel.level, 2)
 
     def test_a_workshop_still_levels(self):
         """Y el taller sí, que es donde va todo el dinero de la colonia."""
@@ -1290,27 +1290,6 @@ class ConqueredGroundTests(ColonyTests):
             self.assertGreaterEqual(max(abs(x), abs(y)), 2)
             self.assertIsNone(terrain.cache_key(x, y, seed))
 
-    def test_the_opening_builds_are_instant(self):
-        """Y los edificios de la apertura no tardan nada, que era el poste largo.
-
-        El tour pide cuatro celdas y cuatro edificios, y los edificios eran una hora larga en fila
-        con una sola cuadrilla. Primero se dividieron por la prisa y se les puso un tope de dos
-        minutos; ocho minutos de barra en la única parte del juego que hay que aprender siguen siendo
-        demasiados. Ver `construccion.opening_build`.
-        """
-        fresh = self.player.active_parcels()
-        self.assertEqual(construccion.opening_build(3600, fresh, 1, settings), 0)
-        self.assertEqual(construccion.opening_build(60, fresh, 1, settings), 0)
-
-        # Con la cadena en pie, los relojes de verdad.
-        for key in construccion.CHAIN:
-            parcel = self.grant_parcel()
-            parcel.blueprint = BuildingBlueprint.objects.get(key=key)
-            parcel.level = 1
-            parcel.save()
-        done = self.player.active_parcels()
-        self.assertEqual(construccion.opening_build(3600, done, 5, settings), 3600)
-
     def test_and_the_build_endpoint_uses_it(self):
         """La regla no vale de nada si el extremo que planta el edificio no la aplica."""
         parcel = self.grant_parcel()
@@ -1370,36 +1349,22 @@ class ConqueredGroundTests(ColonyTests):
         self.assertEqual(bank.stored, Decimal('0'))
         self.assertGreater(self.player.money, before - upgrade + bank.blueprint.rate_at(1) * 3500)
 
-    def test_the_last_step_of_the_tour_is_not_nine_minutes_of_barra(self):
-        """Y el ascenso del último paso **no se espera**.
-
-        Construir en la apertura ya era instantáneo, pero subir el taller no: son nueve minutos de
-        obra, y la prisa de la apertura está apagada justo entonces porque vive de que falte un
-        eslabón de la cadena. Así que el tour hacía todo al momento y se quedaba clavado en el paso
-        final, esperando más de lo que dura el resto del tutorial junto.
-
-        El segundo ascenso del mismo taller sí tarda: ahí ya no se está aprendiendo, y el tiempo de
-        obra es lo que hace que el ejército y la economía se peleen por la misma cuadrilla.
-        """
+    def test_no_upgrade_waits(self):
+        """Ni el ascenso del tour ni los siguientes dejan obra."""
         post = self.play_the_tour()
         answer = self.post('parcels/upgrade/', x=post.x, y=post.y)
         self.assertNotIn('error', answer, f'el tour no puede subir el taller: {answer}')
-        post.refresh_from_db()
-        self.assertEqual(post.level, 2)
-        self.assertIsNone(post.ready_at, 'el ascenso del tour se quedó en obra')
-
-        # Y el siguiente vuelve al reloj de siempre. Con caudal regalado: el tour deja la colonia
-        # al borde de su presupuesto de electricidad —una placa da sesenta y entre taller, banco y
-        # fábrica se van casi cien— así que el segundo ascenso de verdad pide otra placa antes. Eso
-        # es economía y se mide en otro sitio; aquí se mide el reloj.
         self.player.refresh_from_db()
         self.player.money = Decimal('100000')
         self.player.save(update_fields=['money'])
+        self.player.earn('metales', Decimal('5000'))
+        self.player.earn('minerales', Decimal('5000'))
+        self.player.earn('hielo', Decimal('5000'))
         with self.grant_power():
-            self.post('parcels/upgrade/', x=post.x, y=post.y)
+            answer = self.post('parcels/upgrade/', x=post.x, y=post.y)
+        self.assertNotIn('error', answer)
         post.refresh_from_db()
-        self.assertEqual(post.level, 2, 'el segundo ascenso también salió gratis de reloj')
-        self.assertIsNotNone(post.ready_at)
+        self.assertEqual((post.level, post.ready_at), (3, None))
 
     def test_a_workshop_can_move_house_with_its_machine_playing(self):
         """Un taller se muda aunque su máquina esté en una partida: la partida guarda la máquina,
@@ -1526,24 +1491,20 @@ class ConqueredGroundTests(ColonyTests):
 
     @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_clock_jump_finishes_a_building(self):
-        """Y una obra de construcción que faltaba menos de un minuto, termina.
+        """Y una obra de construcción que faltaba menos de un minuto, termina."""
+        BuildingBlueprint.objects.filter(key='solar').update(build_seconds=60)
+        parcel = self.grant_parcel()
+        self.player.money = Decimal('20000')
+        self.player.save()
+        answer = self.post('parcels/build/', x=parcel.x, y=parcel.y, blueprint='solar')
+        self.assertNotIn('error', answer)
+        parcel.refresh_from_db()
+        self.assertTrue(parcel.working)
 
-        Es el caso por el que existe el botón: mirar lo que pasa **después** de una obra sin
-        esperarla. Con la prisa de la apertura apagada, para medir el reloj de verdad.
-        """
-        with override_settings(GAME_APERTURA_CELDAS=0):
-            parcel = self.grant_parcel()
-            self.player.money = Decimal('20000')
-            self.player.save()
-            answer = self.post('parcels/build/', x=parcel.x, y=parcel.y, blueprint='solar')
-            self.assertNotIn('error', answer)
-            parcel.refresh_from_db()
-            self.assertTrue(parcel.working, 'una placa tiene que tardar quince segundos')
-
-            self.post('player/skip-clock/')
-            parcel.refresh_from_db()
-            self.assertEqual(parcel.level, 1)
-            self.assertFalse(parcel.working)
+        self.post('player/skip-clock/')
+        parcel.refresh_from_db()
+        self.assertEqual(parcel.level, 1)
+        self.assertFalse(parcel.working)
 
     @override_settings(GAME_DEBUG_TOOLS=False)
     def test_the_clock_does_not_move_without_the_tools(self):
@@ -1840,18 +1801,9 @@ class WorldTests(ColonyTests):
                 self.assertTrue(terrain.in_world(x, y))
 
 
-@override_settings(GAME_APERTURA_CELDAS=0)
 class WorksTests(ColonyTests):
-    """La obra: el reloj de la colonia, y la cuadrilla que lo lleva.
-
-    Lo que estas pruebas fijan es la parte del diseño que se rompería sin darse cuenta. Los tiempos
-    concretos no: ésos se tocan. Que **una obra no produzca hasta terminar**, que **ya consuma**, y
-    que **la cuadrilla sea un cuello de botella real**, sí.
-
-    **Sin la apertura.** Con la cadena a medias construir es instantáneo y el primer ascenso del
-    taller también —ver `construccion.opening_build` y `opening_upgrade`— así que estas pruebas no
-    tendrían obra que medir: lo que fijan es el reloj de una partida en marcha. Se apaga con
-    `GAME_APERTURA_CELDAS=0`. La apertura tiene sus propias pruebas en `ConqueredGroundTests`.
+    """Levantar es al momento, salvo lo que tiene reloj (hoy, el Puerto). De una obra en marcha se
+    fija que **no produzca hasta terminar** y que **ya consuma**.
     """
 
     def order(self, key='solar'):
@@ -1866,12 +1818,21 @@ class WorksTests(ColonyTests):
         parcel.refresh_from_db()
         return parcel, answer
 
-    def test_building_starts_a_work_instead_of_a_building(self):
+    def test_building_is_immediate(self):
         parcel, answer = self.order()
         self.assertNotIn('error', answer)
-        self.assertEqual(parcel.level, 0, 'el edificio no puede existir todavía')
-        self.assertEqual(parcel.pending_level, 1)
-        self.assertTrue(parcel.working)
+        self.assertEqual((parcel.level, parcel.working), (1, False))
+
+    def test_a_blueprint_with_a_clock_starts_a_work(self):
+        """Hoy solo el Puerto."""
+        self.assertEqual(
+            list(BuildingBlueprint.objects.exclude(build_seconds=0).values_list(
+                'key', 'build_seconds')),
+            [('puerto', 6 * 3600)])
+        BuildingBlueprint.objects.filter(key='solar').update(build_seconds=60)
+        parcel, answer = self.order()
+        self.assertNotIn('error', answer)
+        self.assertEqual((parcel.level, parcel.pending_level), (0, 1))
         self.assertGreater(parcel.build_left(), 0)
 
     def test_a_work_produces_nothing_and_still_consumes(self):
@@ -1883,6 +1844,7 @@ class WorksTests(ColonyTests):
         """
         with self.grant_power():
             before = self.player.throughput()
+            BuildingBlueprint.objects.filter(key='piezas').update(build_seconds=60)
             _, answer = self.order('piezas')
             self.assertNotIn('error', answer)
             after = self.player.throughput()
@@ -1908,79 +1870,8 @@ class WorksTests(ColonyTests):
         self.assertFalse(parcel.working)
         self.assertEqual(parcel.pending_level, 0)
 
-    def test_one_crew_means_one_work_at_a_time(self):
-        """El cuello de botella *es* el diseño: subir un taller y poner un banco compiten."""
-        self.assertEqual(self.player.crews(), 1)
-        self.order()
-        self.grant_parcel()
-        parcel, answer = self.order()
-        self.assertIn('error', answer)
-        self.assertFalse(parcel.working)
-
-    def test_a_crane_buys_another_crew(self):
-        """La grúa ya no se compra: se encuentra. Lo que se prueba aquí sigue siendo su efecto."""
-        self.grant_economy()
-        self.grant_building('grua')
-        self.player.refresh_from_db()
-        self.assertEqual(self.player.crews(), 2)
-
-        self.order()
-        _, answer = self.order()
-        self.assertNotIn('error', answer, 'con dos cuadrillas caben dos obras')
-
-    def test_cancelling_gives_the_money_back_and_frees_the_cell(self):
-        before = self.player.money
-        parcel, _ = self.order()
-        self.assertLess(Player.objects.get(pk=self.player.pk).money, before)
-
-        answer = self.post('parcels/cancel/', x=parcel.x, y=parcel.y)
-        self.assertNotIn('error', answer)
-        parcel.refresh_from_db()
-        self.assertFalse(parcel.working)
-        self.assertIsNone(parcel.blueprint_id, 'la parcela vuelve a estar vacía')
-        self.assertEqual(Player.objects.get(pk=self.player.pk).money, before)
-
-    def test_cancelling_an_upgrade_leaves_the_building_alone(self):
-        post = self.player.parcels.get(blueprint__key='raso')
-        self.player.money = Decimal('100000')
-        self.player.save()
-        with self.grant_power():
-            self.post('parcels/upgrade/', x=post.x, y=post.y)
-        self.post('parcels/cancel/', x=post.x, y=post.y)
-
-        post.refresh_from_db()
-        self.assertEqual(post.level, 1, 'sigue siendo lo que era')
-        self.assertIsNotNone(post.blueprint_id)
-        self.assertFalse(post.working)
-
-    def test_rushing_costs_money_and_finishes_it(self):
-        self.grant_economy()
-        parcel, answer = self.order('banco')
-        self.assertNotIn('error', answer)
-        price = parcel.rush_price()
-        self.assertGreater(price, 0, 'apurar tiene que costar algo')
-
-        before = Player.objects.get(pk=self.player.pk).money
-        answer = self.post('parcels/rush/', x=parcel.x, y=parcel.y)
-        self.assertNotIn('error', answer)
-        parcel.refresh_from_db()
-        self.assertEqual(parcel.level, 1)
-        self.assertLess(Player.objects.get(pk=self.player.pk).money, before)
-
-    def test_rushing_is_deliberately_bad_value(self):
-        """Apurar del todo cuesta más que el edificio: es una emergencia, no una costumbre."""
-        self.grant_economy()
-        parcel, _ = self.order('banco')
-        cost = Decimal(parcel.blueprint.cost_at(0)['money'])
-        self.assertGreater(parcel.rush_price(), cost)
-
-    @override_settings(GAME_CREWS=4)
     def test_a_unique_building_cannot_be_ordered_twice(self):
-        """Y una obra a medias cuenta: si no, se lanzan dos y al terminar hay dos.
-
-        Con cuadrillas de sobra a propósito: lo que se prueba es la unicidad, y si la segunda obra
-        se rechazara por falta de cuadrilla la prueba pasaría sin comprobar nada.
-        """
+        """El segundo se rechaza. Que una obra a medias también cuenta se prueba en `tests_motor`."""
         self.grant_economy()
         # Se marca único aquí: el que lo era de serie, el arsenal, está retirado.
         BuildingBlueprint.objects.filter(key='banco').update(unique=True)
@@ -1988,17 +1879,6 @@ class WorksTests(ColonyTests):
         self.assertNotIn('error', answer)
         _, second = self.order('banco')
         self.assertEqual(second.get('error'), views.ONLY_ONE)
-
-    def test_a_level_takes_longer_the_higher_it_goes(self):
-        """El tiempo crece con el nivel, pero más despacio que el coste."""
-        workshop = BuildingBlueprint.objects.get(key='raso')
-        times = [workshop.build_time(level) for level in range(1, 21)]
-        self.assertEqual(times, sorted(times))
-        self.assertGreater(times[-1], times[0] * 10)
-
-        costs = [Decimal(workshop.cost_at(level)['money']) for level in range(1, 21)]
-        # La comparación que importa: al final de la escalera manda el dinero y no el reloj.
-        self.assertGreater(costs[-1] / costs[0], Decimal(times[-1]) / Decimal(times[0]))
 
 
 class SupportTests(ColonyTests):
@@ -2044,12 +1924,15 @@ class SupportTests(ColonyTests):
         depuradora = BuildingBlueprint.objects.get(key='depuradora').upkeep_at(1)['energy']
         self.assertEqual(after, before + depuradora - relief)
 
-    def test_a_crane_is_a_crew(self):
-        self.assertEqual(self.player.crews(), settings.GAME_CREWS)
+    def test_a_crane_shortens_breakdowns(self):
+        def factor():
+            return support.factor_averias(self.player.active_parcels(), 0)
+
+        self.assertEqual(factor(), 1)
         self.put('grua')
-        self.assertEqual(self.player.crews(), settings.GAME_CREWS + 1)
+        self.assertEqual(factor(), support.GRUA_REPARA)
         self.put('grua')
-        self.assertEqual(self.player.crews(), settings.GAME_CREWS + 2)
+        self.assertEqual(factor(), support.GRUA_REPARA ** 2)
 
     # ── los cinco de conquista ───────────────────────────────────────────
 
@@ -2665,21 +2548,6 @@ class GarageTests(ColonyTests):
         self.assertEqual(moved.blueprint.key, 'cochera')
         self.assertEqual(moved.attached_to_id, post.pk, 'sigue siendo del mismo taller')
 
-    def test_a_cancelled_garage_belongs_to_nobody(self):
-        """Lo que se cancela no existe, así que no es parte de nada."""
-        post = self.post_parcel
-        parcel = self.free(post.x + 1, post.y)
-        parcel.blueprint = BuildingBlueprint.objects.get(key='cochera')
-        parcel.attached_to = post
-        parcel.start_work(1, timezone.now())
-        parcel.save()
-
-        answer = self.post('parcels/cancel/', x=parcel.x, y=parcel.y)
-        self.assertNotIn('error', answer)
-        parcel.refresh_from_db()
-        self.assertIsNone(parcel.attached_to_id)
-        self.assertIsNone(parcel.blueprint_id)
-
     def test_razing_a_workshop_frees_its_garages(self):
         """Un anexo de una celda vacía daría plazas a un autómata que no existe."""
         post = self.post_parcel
@@ -2716,19 +2584,13 @@ class ChargeTests(ColonyTests):
 
 
 @override_settings(GAME_DEBUG_TOOLS=True)
-@override_settings(GAME_APERTURA_CELDAS=0)
 class InstantWorkTests(ColonyTests):
-    """El interruptor de obra instantánea: construir al momento, sin obra y sin cuadrilla.
+    """El interruptor de obra instantánea: construir al momento también lo que tiene reloj.
 
-    Existe porque probar un edificio de conquista cuesta seis horas de reloj. Lo que estas pruebas
+    Existe porque probar el Puerto cuesta seis horas de reloj. Lo que estas pruebas
     fijan no es la comodidad, es **la puerta**: el cliente pide y el servidor concede. Con las
     herramientas apagadas, la cabecera no vale nada — y eso es lo único de aquí que importaría si
     alguna vez esto sale de una máquina de desarrollo.
-
-    **Sin la apertura.** Mientras la cadena no está en pie construir ya es instantáneo, y el primer
-    ascenso del taller también —ver `construccion.opening_build` y `opening_upgrade`— así que en una
-    colonia recién aterrizada no habría nada que distinguir: el interruptor y la apertura harían lo
-    mismo. Con las dos apagadas, lo que se mide es el interruptor.
     """
 
     def empty(self):
@@ -2757,34 +2619,19 @@ class InstantWorkTests(ColonyTests):
         self.assertEqual(post.level, 2)
         self.assertFalse(post.working)
 
-    def test_instant_ignores_the_crew(self):
-        """Es la mitad del interruptor: una cuadrilla ocupada no puede frenar nada."""
-        first = self.empty()
-        self.post('parcels/build/', x=first.x, y=first.y, blueprint='solar')
-        first.refresh_from_db()
-        self.assertTrue(first.working, 'la cuadrilla queda ocupada')
-
-        second = self.grant_parcel()
-        answer = self.post_instant(
-            'parcels/build/', x=second.x, y=second.y, blueprint='solar')
-        self.assertNotIn('error', answer)
-        second.refresh_from_db()
-        self.assertEqual(second.level, 1)
-
     def test_turning_it_on_clears_the_queue(self):
-        """Si no, encender el interruptor deja la cuadrilla ocupada con lo último que se lanzó."""
+        BuildingBlueprint.objects.filter(key='solar').update(build_seconds=60)
         parcel = self.empty()
         self.post('parcels/build/', x=parcel.x, y=parcel.y, blueprint='solar')
 
-        answer = self.client.get(
-            '/api/marsform/player/', HTTP_X_MARSFORM_INSTANT='1').json()
-        self.assertEqual(answer['crews_busy'], 0)
+        self.client.get('/api/marsform/player/', HTTP_X_MARSFORM_INSTANT='1')
         parcel.refresh_from_db()
         self.assertEqual(parcel.level, 1)
 
     @override_settings(GAME_DEBUG_TOOLS=False)
     def test_without_the_server_switch_the_header_is_just_a_header(self):
         """La prueba que de verdad importa. El cliente puede pedir; conceder es del servidor."""
+        BuildingBlueprint.objects.filter(key='solar').update(build_seconds=60)
         parcel = self.empty()
         self.post_instant('parcels/build/', x=parcel.x, y=parcel.y, blueprint='solar')
 
@@ -3211,30 +3058,6 @@ class ProducerLadderTests(ColonyTests):
         # Con el recargo de los niveles que dan máquina: 567 por dos.
         self.assertEqual(raso.cost_at(1)['money'].quantize(Decimal('1')), Decimal('1134'))
 
-    def test_rushing_an_upgrade_costs_more_the_higher_it_is(self):
-        """La válvula del juego tardío: dinero por tiempo, y sin pasar por la cuadrilla.
-
-        `rush_price` se mide contra `cost_at(level)`, así que abrir la escalera de los productores
-        enciende este sumidero solo. Antes valía cero para ellos, porque no tenían precio de
-        subida.
-        """
-        cheap = self.producer()
-        self.upgrade_without_settling(cheap)
-        low = cheap.rush_price()
-        # La cuadrilla es una, así que hay que liberarla antes de lanzar la segunda obra. Que haya
-        # que hacerlo *es* el otro freno de la escalera, y de paso el motivo por el que apurar
-        # existe: es la única forma de comprar la cuadrilla.
-        self.settle_works()
-
-        dear = self.producer()
-        Parcel.objects.filter(pk=dear.pk).update(level=8)
-        dear.refresh_from_db()
-        self.upgrade_without_settling(dear)
-        high = dear.rush_price()
-
-        self.assertGreater(low, 0)
-        self.assertGreater(high, low * 10)
-
     def upgrade_without_settling(self, parcel):
         """Lanza la obra y la deja corriendo: apurar solo tiene precio mientras queda obra."""
         answer = self.post('parcels/upgrade/', x=parcel.x, y=parcel.y)
@@ -3325,15 +3148,13 @@ class BuriedBuildingTests(ColonyTests):
         return parcel
 
     def test_a_found_crane_arrives_already_standing(self):
-        """No se aprende: se gana el que está plantado ahí, y da cuadrilla desde el minuto uno."""
-        before = self.player.crews()
-
+        """No se aprende: se gana el que está plantado ahí, y repara desde el minuto uno."""
         parcel = self.take('grua')
 
         self.assertEqual(parcel.blueprint.key, 'grua')
         self.assertEqual(parcel.level, 1)
         self.player.refresh_from_db()
-        self.assertEqual(self.player.crews(), before + 1)
+        self.assertLess(support.factor_averias(self.player.active_parcels(), 0), 1)
         # Y **no** entra en lo aprendido: aprender es para los chasis, de los que hay uno de cada.
         self.assertNotIn('grua', self.player.unlocked)
 

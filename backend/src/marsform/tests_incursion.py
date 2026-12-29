@@ -3,7 +3,6 @@ import random
 import shutil
 import subprocess
 from datetime import timedelta
-from decimal import Decimal
 from pathlib import Path
 from unittest import skipUnless
 
@@ -357,7 +356,7 @@ class InterruptorTests(ApiBase):
 
         def descripcion():
             self.player.refresh_from_db()
-            return serialize_blueprint(vigia, self.player, factor=Decimal('1'))['description']
+            return serialize_blueprint(vigia, self.player)['description']
 
         self.assertNotIn('despeja', descripcion().lower())
         self.poner(False)

@@ -12,7 +12,7 @@ from .common import STORAGES
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "GENERATE")
 DEBUG = True
-# Las herramientas de depuración del juego: construir al momento, sin obra y sin cuadrilla. Ver
+# Las herramientas de depuración del juego: construir también el Puerto al momento. Ver
 # `GAME_DEBUG_TOOLS` en common.py — el interruptor lo enseña el mapa, pero lo concede el servidor.
 GAME_DEBUG_TOOLS = True
 ALLOWED_HOSTS = ["*"]

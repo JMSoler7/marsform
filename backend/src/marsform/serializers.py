@@ -13,7 +13,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, planeta, planos,
+    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, planeta,
     poblacion, reservas, terraformacion, toma)
 
 
@@ -84,13 +84,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         data['building'] = {
             'to': parcel.pending_level,
             'left': parcel.build_left(moment),
-            'total': (construccion.duracion_total(parcel, ajustes=settings)
-                      if parcel.blueprint_id else 0),
-            # Lo que cuesta terminarla ahora. **Lo calcula el servidor**, aunque el cliente tenga
-            # todos los datos para hacerlo: si lo calculara él serían dos fórmulas que hay que
-            # mantener iguales, y el día que discreparan el botón enseñaría un precio y el
-            # servidor cobraría otro.
-            'rush': str(parcel.rush_price(moment)),
+            'total': construccion.duracion_total(parcel) if parcel.blueprint_id else 0,
         }
 
     # El suelo libre lleva su defensa, que es la medida de lo que paga.
@@ -110,8 +104,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
     # quién es (su ficha, y la rampa que el mapa dibuja hasta el taller) y el taller dice qué se
     # lleva consigo (el fantasma del bloque al mudarlo, que es 3×3 cuando está rodeado).
     #
-    # Va con la obra incluida —`level` 0— porque la pertenencia se decide al comprar: mientras la
-    # cuadrilla trabaja, la rampa ya enseña a qué taller se está pegando esa cochera.
+    # Va con la obra incluida —`level` 0— porque la pertenencia se decide al comprar: aunque esté
+    # en obra, la rampa ya enseña a qué taller se está pegando esa cochera.
     #
     # Y se resuelven **desde `colony`**, que quien pregunta por el mapa ya trae cargada: esta función
     # se llama una vez por celda, así que un `parcel.annexes.all()` aquí serían cientos de consultas
@@ -243,20 +237,14 @@ def blueprint_levels(blueprint):
     return rows
 
 
-def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
+def serialize_blueprint(blueprint, player=None):
     """Una entrada del menú de construcción.
 
     Con `player`, además dice si esta colonia **puede** levantarla: los talleres nacen bloqueados
     y se desbloquean tomando el depósito donde está su chasis, y de los que ya tiene solo cabe
     uno. Sin `player` — el catálogo público — se describe la pieza y nada más.
 
-    `factor` es el del planeta sobre las duraciones (ver `planeta.factor_obras`).
     """
-    def tiempo(anillo):
-        return planeta.segundos_de_obra(
-            planos.tiempo_de_obra(blueprint, 0, anillo=anillo, celdas=owned, ajustes=settings),
-            factor)
-
     data = {
         'key': blueprint.key,
         'name': blueprint.name,
@@ -282,25 +270,9 @@ def serialize_blueprint(blueprint, player=None, colony=None, owned=0, factor=1):
         # La `key` del umbral del planeta que pide, o vacío. Si está cruzado lo dice `metas`.
         'pide_umbral': blueprint.pide_umbral,
         'unique': blueprint.unique,
-        # Lo que tarda la obra. Va en la ficha de construir porque es la mitad de la decisión: un
-        # banco de una hora y un almacén de cuarenta y cinco minutos compiten por la misma
-        # cuadrilla, y sin el tiempo delante esa comparación no se puede hacer.
-        # **Lo que va a tardar de verdad**, con la prisa de la apertura puesta si la colonia
-        # todavía no se sostiene: la ficha del catálogo dice «1 m» y la obra dura diez segundos, y
-        # una ficha que promete otra cosa que el reloj es la peor clase de mentira — la que el
-        # jugador descubre justo cuando estaba aprendiendo. Ver `construccion.opening_build`.
-        'build_seconds': (
-            construccion.opening_build(tiempo(1), colony, owned, settings)
-            if colony is not None
-            else planeta.segundos_de_obra(blueprint.build_seconds, factor)
-        ),
+        # Lo que tarda la obra: cero, al momento. Solo el Puerto tarda.
+        'build_seconds': blueprint.build_seconds,
     }
-    # Pasadas las celdas de los tiempos cortos la duración depende de dónde se ponga, y la ficha no
-    # lo sabe: van las de todos los anillos, y `build_seconds` es la del primero, la más corta.
-    if colony is not None and owned > settings.GAME_BUILD_SHORT_CELLS:
-        data['build_seconds_by_ring'] = {
-            anillo: tiempo(anillo)
-            for anillo in range(1, terrain.world_radius(player.cuerpo_actual) + 1)}
     if player is not None:
         data['locked'] = not player.knows(blueprint)
         # Una obra a medias cuenta como tenido: si no, el menú ofrecería un segundo arsenal
@@ -512,7 +484,7 @@ def serialize_planet(world):
                 'desbloquea': unlocks.get(umbral['key'], []),
                 # La gente que trae al cruzarlo.
                 'colonos': umbral['colonos'],
-                # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_obras`.
+                # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_averias`.
                 'efecto': {key: str(valor) for key, valor in umbral['efecto'].items()},
                 # Solo en el gran hito: al cruzarlo, las personas pueden salir de la muralla.
                 **({'sale_de_la_muralla': True} if umbral.get('sale_de_la_muralla') else {}),
@@ -621,9 +593,8 @@ def serialize_population(player, parcels):
         # Sube con cada módulo, así que no vale el del catálogo.
         'precio_modulo': serialize_amounts(
             construccion.coste_de_levantar(modulo, player.modulos_de_vivienda())),
-        # Las cuadrillas que pone la gente (ya contadas en `crews`) y lo que falta para otra.
-        'cuadrillas': poblacion.cuadrillas(player.colonos),
-        'para_otra_cuadrilla': poblacion.para_otra_cuadrilla(player.colonos),
+        # Los mecánicos que forman los colonos: acortan las averías (ver `reparacion`).
+        'mecanicos': poblacion.mecanicos(player.colonos),
     }
 
 
@@ -706,10 +677,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         # El margen **de día**, que es con el que se construye: la web decide con él qué se puede
         # levantar. Lo que pasa en este turno está en `production` y `consumption`.
         'headroom': serialize_rates(player.headroom(parcels, de_dia=True)),
-        # **Las cuadrillas.** Cuántas obras puede llevar a la vez y cuántas lleva. Es una cifra de
-        # estado de la partida, del orden de las monedas: decide lo que se puede empezar ahora.
-        'crews': support.crews(parcels, player.colonos),
-        'crews_busy': len(works),
+        # El tanto por ciento que se acortan las averías: grúas, colonos y umbrales.
+        'reparacion': round((1 - support.factor_averias(parcels, player.colonos, world)) * 100),
         'buildings': len(parcels),
         'parcels_owned': owned,
         # The whole army, one entry per soldier. There is no head count to send separately:
@@ -766,7 +735,6 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         activas=parcels,
         obras=works,
         maquinas=[_Machine(s.pk, s.soldier_type, s.slots, s.busy_count) for s in soldiers],
-        colonos=player.colonos,
         modulos=player.modulos_de_vivienda(),
         monedas=player.money,
         margen=player.headroom(parcels, de_dia=True),

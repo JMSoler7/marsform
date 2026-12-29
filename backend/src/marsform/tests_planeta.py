@@ -384,7 +384,7 @@ def cuerpo_de_prueba(key, *, presion, minimo, tope, tope_del_umbral):
         'tope_de_etapa': tope,
         'umbrales': [{
             'key': f'umbral_de_{key}', 'name': f'Umbral de {key}', 'minimos': {'presion': minimo},
-            'tope_de_etapa': tope_del_umbral, 'efecto': {'duracion_obras': '0.5'},
+            'tope_de_etapa': tope_del_umbral, 'efecto': {'duracion_averias': '0.5'},
         }],
     }
 
@@ -422,7 +422,7 @@ class CuerposTests(SimpleTestCase):
         self.assertEqual(planeta.cruzados(dos), [])
         self.assertEqual((planeta.tope_de_etapa(uno), planeta.tope_de_etapa(dos)), (2, 3))
         self.assertEqual(
-            (planeta.factor_obras(uno), planeta.factor_obras(dos)), (Decimal('0.5'), 1))
+            (planeta.factor_averias(uno), planeta.factor_averias(dos)), (Decimal('0.5'), 1))
 
         dos.presion = Decimal('10')
         self.assertEqual([u['key'] for u in planeta.cruzados(dos)], ['umbral_de_dos'])

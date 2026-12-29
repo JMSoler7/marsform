@@ -17,7 +17,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 15,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 10
@@ -40,7 +40,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 45,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 21
@@ -63,7 +63,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 22
@@ -86,7 +86,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 75,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 23
@@ -109,7 +109,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 90,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 24
@@ -132,7 +132,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 105,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 25
@@ -155,7 +155,7 @@
     "output_growth": "1.750",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 120,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 26
@@ -178,7 +178,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 35
@@ -201,7 +201,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 36
@@ -224,7 +224,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 37
@@ -247,7 +247,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 38
@@ -270,7 +270,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 39
@@ -293,7 +293,7 @@
     "output_growth": "1.350",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 60,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 20,
     "order": 40
@@ -316,7 +316,7 @@
     "output_growth": "1.360",
     "upkeep_growth": "1.250",
     "unique": false,
-    "build_seconds": 150,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 10,
     "order": 40
@@ -339,7 +339,7 @@
     "output_growth": "1.400",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 120,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 45
@@ -362,7 +362,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 90,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 50
@@ -371,7 +371,7 @@
     "key": "grua",
     "name": "Grúa",
     "icon": "🏗️",
-    "description": "Una obra más a la vez",
+    "description": "Averías más cortas",
     "kind": "support",
     "familia": "obra",
     "produces": null,
@@ -385,7 +385,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 120,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 55
@@ -408,7 +408,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 150,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 60
@@ -431,7 +431,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 5,
     "order": 70
@@ -454,7 +454,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 150,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 80
@@ -477,7 +477,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 85
@@ -500,7 +500,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 90
@@ -523,7 +523,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": true,
-    "build_seconds": 210,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 95
@@ -546,7 +546,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 240,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 100
@@ -570,7 +570,7 @@
     "upkeep_growth": null,
     "aporte_planeta": {"temperatura": "0.1"},
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 102
@@ -594,7 +594,7 @@
     "upkeep_growth": null,
     "aporte_planeta": {"presion": "0.2"},
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 104
@@ -618,7 +618,7 @@
     "upkeep_growth": null,
     "extrae_por_hora": "300.00",
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 106
@@ -642,7 +642,7 @@
     "upkeep_growth": null,
     "sube_techo": "2100.00",
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 108
@@ -666,7 +666,7 @@
     "upkeep_growth": null,
     "aporte_planeta": {"agua": "0.1"},
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 105
@@ -691,7 +691,7 @@
     "aporte_planeta": {"oxigeno": "0.1"},
     "pide_umbral": "agua_liquida",
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 107
@@ -714,7 +714,7 @@
     "output_growth": "1.600",
     "upkeep_growth": null,
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 109
@@ -738,7 +738,7 @@
     "upkeep_growth": null,
     "pide_umbral": "aire_respirable",
     "unique": false,
-    "build_seconds": 180,
+    "build_seconds": 0,
     "footprint": 1,
     "max_level": 1,
     "order": 110

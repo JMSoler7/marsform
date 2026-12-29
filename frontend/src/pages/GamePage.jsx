@@ -432,14 +432,14 @@ export default function GamePage() {
   const seenPeople = useRef(null)
   const settlers = player?.poblacion
     && player.poblacion.colonos - player.poblacion.colonos_de_umbral
-  const peopleCrews = player?.poblacion?.cuadrillas
+  const mechanics = player?.poblacion?.mecanicos
   useEffect(() => {
     if (settlers == null || document.hidden) return
-    const now = { key: player.map_seed, people: Number(settlers), crews: Number(peopleCrews) }
+    const now = { key: player.map_seed, people: Number(settlers), mechanics: Number(mechanics) }
     const fresh = newPeople(seenPeople.current, now)
     seenPeople.current = now
     if (fresh) setPeopleToast(fresh)
-  }, [settlers, peopleCrews, player?.map_seed])
+  }, [settlers, mechanics, player?.map_seed])
   useEffect(() => {
     if (!peopleToast || findHidden) return undefined
     const timer = setTimeout(() => setPeopleToast(null), TOAST_MS)
@@ -1337,8 +1337,6 @@ export default function GamePage() {
             onShowSources={handleShowSources}
             blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}
-            onCancel={withSelected(({ x, y }) => api.post('/marsform/parcels/cancel/', { x, y }))}
-            onRush={withSelected(({ x, y }) => api.post('/marsform/parcels/rush/', { x, y }))}
             onAttach={handleAttach}
             onMejora={handleMejora}
             onShowBuildings={() => {
@@ -1396,7 +1394,6 @@ export default function GamePage() {
                 reservas={player?.reservas}
                 headroom={player?.headroom}
                 goals={player?.planeta?.metas}
-                crewsFree={Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)}
                 loaded={!!player}
                 // En el paso «ficha y después celda» del tutorial, pulsar la ficha la coge aunque
                 // la celda ya esté elegida (se llega así de ganarla): si no, construiría de un clic.

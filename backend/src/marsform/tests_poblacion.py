@@ -2,15 +2,14 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import simulador, support, views
+from . import catalogo, simulador, support, views
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import construccion, planeta, planos, poblacion
+from .motor import construccion, muralla, planeta, planos, poblacion
 from .tests_motor import ParcelaDeObra
 
 def bloque(ancho, alto, nivel=3):
@@ -142,12 +141,12 @@ class ApiColonosTests(TestCase):
         self.vivienda(level=0, pending_level=1, ready_at=timezone.now() - timedelta(hours=13))
         self.assertEqual(self.consultar()['poblacion']['colonos'], PLAZAS)
 
-    def test_con_tres_modulos_hay_una_cuadrilla_mas(self):
+    def test_con_tres_modulos_hay_un_mecanico(self):
         for x in (4, 5, 6):
             self.vivienda(x, 5, level=1)
         datos = self.consultar()
         self.assertEqual(datos['poblacion']['colonos'], 3 * PLAZAS)
-        self.assertEqual(datos['crews'], settings.GAME_CREWS + 1)
+        self.assertEqual((datos['poblacion']['mecanicos'], datos['reparacion']), (1, 10))
 
     def test_el_siguiente_modulo_cuesta_mas_tambien_con_el_anterior_en_obra(self):
         self.assertEqual(self.consultar()['poblacion']['precio_modulo']['money'], '1200')
@@ -157,17 +156,8 @@ class ApiColonosTests(TestCase):
         self.assertAlmostEqual(antes - self.dinero(), 1200, delta=5)
         self.assertEqual(respuesta.json()['player']['poblacion']['precio_modulo']['money'], '1800')
 
-    def test_cancelar_devuelve_lo_que_se_pago(self):
-        self.vivienda(4, 5, level=1)
-        self.consultar()
-        antes = self.dinero()
-        self.vivienda(level=0, pending_level=1, ready_at=timezone.now() + timedelta(hours=1))
-        respuesta = self.pedir('cancel', x=5, y=5)
-        self.assertEqual(respuesta.status_code, 200, respuesta.json())
-        self.assertAlmostEqual(self.dinero() - antes, 1800, delta=5)
-
     def test_el_segundo_y_el_tercero_se_pagan_mas_caros_que_el_primero(self):
-        Player.objects.filter(pk=self.player.pk).update(colonos=30)  # Tres cuadrillas.
+        Player.objects.filter(pk=self.player.pk).update(colonos=30)
         pagado = []
         for x in (4, 5, 6):
             antes = self.dinero()
@@ -176,17 +166,6 @@ class ApiColonosTests(TestCase):
             pagado.append(antes - self.dinero())
         for cuanto, esperado in zip(pagado, (1200, 1800, 2700)):
             self.assertAlmostEqual(cuanto, esperado, delta=5)
-
-    def test_cancelar_el_primero_con_otro_en_obra_devuelve_lo_que_costo_el_primero(self):
-        Player.objects.filter(pk=self.player.pk).update(colonos=15)  # Dos cuadrillas.
-        for x in (4, 5):
-            respuesta = self.pedir('build', x=x, y=5, blueprint=poblacion.VIVIENDA)
-            self.assertEqual(respuesta.status_code, 200, respuesta.json())
-        for x, esperado in ((4, 1200), (5, 1800)):
-            antes = self.dinero()
-            respuesta = self.pedir('cancel', x=x, y=5)
-            self.assertEqual(respuesta.status_code, 200, respuesta.json())
-            self.assertAlmostEqual(self.dinero() - antes, esperado, delta=5)
 
     def test_los_modulos_de_otro_planeta_no_encarecen(self):
         marte = Planeta.de(self.player)
@@ -198,31 +177,14 @@ class ApiColonosTests(TestCase):
         self.assertEqual(self.player.cuerpo_actual, marte.cuerpo)
         self.assertEqual(self.player.modulos_de_vivienda(), 0)
 
-    def test_acelerar_la_obra_trae_a_la_gente_en_la_misma_respuesta(self):
+    def test_levantar_un_modulo_trae_a_la_gente_en_la_misma_respuesta(self):
         self.consultar()
-        self.vivienda(level=0, pending_level=1, ready_at=timezone.now() + timedelta(minutes=2))
-        respuesta = self.pedir('rush', x=5, y=5)
+        respuesta = self.pedir('build', x=5, y=5, blueprint=poblacion.VIVIENDA)
         self.assertEqual(respuesta.status_code, 200, respuesta.json())
         self.assertEqual(respuesta.json()['player']['poblacion']['colonos'], PLAZAS)
 
-    def test_los_colonos_dan_una_cuadrilla_mas_para_construir(self):
-        Player.objects.filter(pk=self.player.pk).update(colonos=15)
-        datos = self.consultar()
-        self.assertEqual(datos['crews'], settings.GAME_CREWS + 1)
-        self.assertEqual(
-            (datos['poblacion']['cuadrillas'], datos['poblacion']['para_otra_cuadrilla']), (1, 15))
 
-        libres = [(4, 5), (5, 5), (6, 5), (4, 6)]
-        for x, y in libres[:settings.GAME_CREWS + 1]:
-            respuesta = self.pedir('build', x=x, y=y, blueprint='solar')
-            self.assertEqual(respuesta.status_code, 200, respuesta.json())
-        x, y = libres[settings.GAME_CREWS + 1]
-        respuesta = self.pedir('build', x=x, y=y, blueprint='solar')
-        self.assertEqual(respuesta.status_code, 400, respuesta.json())
-        self.assertEqual(len(self.player.works()), settings.GAME_CREWS + 1)
-
-
-class CuadrillasDeColonosTests(SimpleTestCase):
+class MecanicosTests(SimpleTestCase):
 
     def setUp(self):
         self.planos = planos.leer()
@@ -230,35 +192,20 @@ class CuadrillasDeColonosTests(SimpleTestCase):
     def gruas(self, cuantas):
         return [ParcelaDeObra(x, 0, self.planos[support.CREW], level=1) for x in range(cuantas)]
 
-    def test_una_cuadrilla_por_cada_quince_sumada_a_las_de_las_gruas(self):
-        for gruas in (0, 2):
-            for colonos, extra in ((0, 0), (14, 0), (15, 1), (29, 1), (30, 2)):
-                with self.subTest(gruas=gruas, colonos=colonos):
-                    self.assertEqual(
-                        support.crews(self.gruas(gruas), colonos),
-                        settings.GAME_CREWS + gruas + extra)
-
-    def test_lo_que_falta_para_la_siguiente(self):
+    def test_un_mecanico_por_cada_quince_colonos(self):
         self.assertEqual(
-            [poblacion.para_otra_cuadrilla(n) for n in (0, 14, 15, 29, 30)], [15, 1, 15, 1, 15])
+            [poblacion.mecanicos(n) for n in (0, 14, 15, 29, 30)], [0, 0, 1, 1, 2])
 
-    def test_el_motor_deja_abrir_la_obra_de_mas_y_rechaza_la_siguiente(self):
-        solar = self.planos['solar']
-        en_pie = ParcelaDeObra(9, 9, solar, level=1)
-        obras = [ParcelaDeObra(x, 1) for x in range(settings.GAME_CREWS)]
+    def test_las_gruas_y_los_mecanicos_acortan_las_averias_con_suelo(self):
+        uno = support.factor_averias(self.gruas(1), 15)
+        self.assertEqual(uno, support.GRUA_REPARA * support.MECANICO_REPARA)
+        self.assertEqual(
+            support.factor_averias(self.gruas(4), 900), support.SUELO_DE_AVERIA)
 
-        def motivos(colonos):
-            levantar = construccion.puede_levantar(
-                ParcelaDeObra(0, 2), solar, activas=[en_pie], obras=obras, sabe=True,
-                colonos=colonos)
-            subir = construccion.puede_subir(
-                en_pie, activas=[en_pie], obras=obras, colonos=colonos)
-            return [r and r.motivo for r in (levantar, subir)]
-
-        self.assertEqual(motivos(14), [construccion.SIN_CUADRILLA] * 2)
-        self.assertEqual(motivos(15), [None, None])
-        obras.append(ParcelaDeObra(5, 1))
-        self.assertEqual(motivos(15), [construccion.SIN_CUADRILLA] * 2)
+    def test_la_averia_dura_menos(self):
+        entera = muralla.segundos_de_averia(3, reglas=catalogo.MURALLA)
+        corta = muralla.segundos_de_averia(3, reglas=catalogo.MURALLA, factor=Decimal('0.5'))
+        self.assertEqual(corta, round(entera / 2))
 
 
 class GenteDeUmbralTests(SimpleTestCase):

@@ -59,8 +59,8 @@ que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca n
 Después de terraformar, levanta módulos de vivienda, uno cada vez, en cuanto puede pagar el siguiente
 (cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`, que también dicen la que trae
 cada umbral del planeta; de cada
-partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Los colonos ponen cuadrillas
-de obra, y el jugador las usa como las demás.
+partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Los colonos forman mecánicos, que
+acortan las averías.
 
 ### El planeta
 
@@ -90,7 +90,7 @@ arregla: ahorrar de una sesión a otra no es estar atascado.
 ### El rato sin decisiones (jugador conectado)
 
 El tiempo en el que el jugador **no puede** levantar ni subir nada, ni jugar una partida, mirado con las reglas del motor y no con lo que decide el jugador simulado: un
-almacén que nunca compraría también es una decisión. Cancelar y acelerar no cuentan. Jugar una
+almacén que nunca compraría también es una decisión. Jugar una
 partida no es rato sin decisiones.
 
 ### Anillo a anillo
@@ -176,7 +176,6 @@ class Parcela:
     pending_level: int = 0
     ready_at: datetime = None
     obra_segundos: int = 0
-    obra_coste: dict = None
     attached_to: object = None
     attached_to_id: int = None
     stored: Decimal = ZERO
@@ -577,8 +576,7 @@ class Partida:
         parcela = self._solar_para(plano, clase)
         if parcela is None or construccion.puede_levantar(
                 parcela, plano, activas=self.activas(), obras=self.obras(),
-                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta,
-                colonos=self.colonos):
+                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta):
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen(),
@@ -588,16 +586,13 @@ class Partida:
                 return self._sostener(precio.faltas, vistos)
             return False
         self._pagar(precio)
-        construccion.levantar(
-            parcela, plano, activas=self.activas(), celdas=len(self.parcelas), now=self.now,
-            ajustes=settings, estado=self.planeta)
+        construccion.levantar(parcela, plano, now=self.now)
         self._cambio()
         return True
 
     def _subir(self, parcela, vistos=()):
         """Subir un nivel. Devuelve si se ha empezado algo."""
-        if construccion.puede_subir(
-                parcela, activas=self.activas(), obras=self.obras(), colonos=self.colonos):
+        if construccion.puede_subir(parcela):
             return False
         precio = construccion.precio_de_subir(
             parcela, monedas=self.cartera.money, margen=self.margen(),
@@ -607,9 +602,7 @@ class Partida:
                 return self._sostener(precio.faltas, vistos)
             return False
         self._pagar(precio)
-        construccion.subir(
-            parcela, celdas=len(self.parcelas), now=self.now, ajustes=settings,
-            estado=self.planeta)
+        construccion.subir(parcela)
         self._cambio()
         return True
 
@@ -876,7 +869,8 @@ class Partida:
             return
         self.avances[juego.celda] = juego.avance
         hasta = self.now + timedelta(seconds=muralla.segundos_de_averia(
-            terrain.cell_ring(*juego.celda), reglas=catalogo.MURALLA))
+            terrain.cell_ring(*juego.celda), reglas=catalogo.MURALLA,
+            factor=support.factor_averias(self.activas(), self.colonos, self.planeta)))
         for maquina in juego.caidos:
             maquina.busy_count += 1
             self.averias.append((maquina, hasta))
@@ -961,8 +955,6 @@ class Partida:
     def _precios_posibles(self):
         """Los precios de lo que se podría levantar o subir teniendo con qué pagarlo."""
         activas, obras = self.activas(), self.obras()
-        if construccion.sin_cuadrilla(activas, obras, self.colonos):
-            return []
         # Sin límite de dinero ni de reservas: aquí solo interesa si las demás reglas dejan.
         sobrado = Decimal('Infinity')
         de_sobra = dict.fromkeys(reservas.CLASES, sobrado)
@@ -977,8 +969,7 @@ class Partida:
             libre = self._solar_para(plano)
             if libre is None or plano.key == support.GARAGE or construccion.puede_levantar(
                     libre, plano, activas=activas, obras=obras, sabe=self._sabe(plano),
-                    yacimiento=self.yacimiento(libre), estado=self.planeta,
-                    colonos=self.colonos):
+                    yacimiento=self.yacimiento(libre), estado=self.planeta):
                 continue
             precios.append(construccion.precio_de_levantar(
                 plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra,
@@ -987,8 +978,7 @@ class Partida:
         iguales = {
             (p.blueprint.key, p.level): p for p in activas if not construccion.en_marcha(p)}
         for parcela in iguales.values():
-            if not construccion.puede_subir(
-                    parcela, activas=activas, obras=obras, colonos=self.colonos):
+            if not construccion.puede_subir(parcela):
                 precios.append(construccion.precio_de_subir(
                     parcela, monedas=sobrado, margen=self.margen(), existencias=de_sobra))
 
@@ -1059,9 +1049,6 @@ class Partida:
         despues = poblacion.avanzar(
             self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()),
             de_umbral=sum(self.gente_de_umbrales.values()))
-        # Una cuadrilla más cambia lo que se puede decidir.
-        if poblacion.cuadrillas(despues.colonos) != poblacion.cuadrillas(self.colonos):
-            self._cambio()
         self.colonos = despues.colonos
         if despues.llegadas and self.resultado.primer_colono is None:
             self.resultado.primer_colono = int(

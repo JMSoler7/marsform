@@ -1,21 +1,21 @@
-"""Las obras de construcción: levantar, subir, cancelar y acelerar.
+"""Las obras de construcción: levantar y subir.
 
 (La conquista se juega: ver `muralla.py`.)
 
+**Se construye y se mejora al momento**, en cuanto se paga. La excepción es un plano con
+`build_seconds` —hoy solo el Puerto—, que deja una obra en marcha.
+
 Aquí están las decisiones; cargar, cobrar, guardar y escribir las frases de error es cosa de las
-vistas. Las cifras de configuración llegan en `ajustes`, un objeto con las `GAME_*`, y la hora en
-`now`.
+vistas. La hora llega en `now`.
 
 ### Qué tienen que tener los objetos
 
-* **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `obra_segundos`, `obra_coste`,
-  `blueprint`, `blueprint_id`, `attached_to` y
-  `attached_to_id`.
-* **El plano:** lo que pide `planos.py`, y además `key`, `kind`, `produces`, `unique`, `max_level`
-  y los métodos `rate_at`, `upkeep_at` y `cost_at`.
+* **La parcela:** `x`, `y`, `level`, `pending_level`, `ready_at`, `obra_segundos`, `blueprint`,
+  `blueprint_id`, `attached_to` y `attached_to_id`.
+* **El plano:** lo que pide `planos.py`, y además `key`, `kind`, `produces`, `unique`, `max_level`,
+  `build_seconds` y los métodos `rate_at`, `upkeep_at` y `cost_at`.
 
-`activas` son las parcelas **terminadas** de la colonia, `obras`, las que tienen una obra en marcha, y
-`colonos`, los que han llegado a los módulos (ponen cuadrillas, ver `support.crews`).
+`activas` son las parcelas **terminadas** de la colonia y `obras`, las que tienen una obra en marcha.
 
 Levantar y subir se preguntan en dos pasos, porque entre medias la vista hace cosas suyas (elegir el
 taller de una cochera, buscar el hueco de un edificio grande, cobrar el silo): primero
@@ -23,15 +23,14 @@ taller de una cochera, buscar el hueco de un edificio grande, cobrar el silo): p
 """
 
 from datetime import timedelta
-from decimal import ROUND_UP, Decimal
+from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import economia, planeta, planos, poblacion
+from . import economia, planeta, poblacion
 from .reservas import CLASES
 
 ZERO = Decimal('0')
-WHOLE = Decimal('1')
 
 # La clave de `models.BuildingKind.SOLDIER`, que el motor no puede importar. Una prueba la vigila.
 TALLER_KIND = 'soldier'
@@ -51,7 +50,6 @@ SUELO_CUBIERTO = 'suelo_cubierto'
 PLANO_DESCONOCIDO = 'plano_desconocido'
 YA_HAY_UNO = 'ya_hay_uno'
 YA_HAY_PUERTO = 'ya_hay_puerto'
-SIN_CUADRILLA = 'sin_cuadrilla'
 ES_UN_TALLER = 'es_un_taller'
 ENTERRADO = 'enterrado'
 SIN_APRENDER = 'sin_aprender'
@@ -61,7 +59,6 @@ NIVEL_MAXIMO = 'nivel_maximo'
 SIN_DINERO = 'sin_dinero'
 SIN_RESERVAS = 'sin_reservas'
 SIN_CAUDAL = 'sin_caudal'
-SIN_OBRA = 'sin_obra'
 SIN_YACIMIENTO = 'sin_yacimiento'
 SIN_UMBRAL = 'sin_umbral'
 
@@ -95,30 +92,6 @@ def segundos_restantes(parcela, now):
     return max(0, int((parcela.ready_at - now).total_seconds()))
 
 
-def aprendiendo(parcels, owned, ajustes):
-    """Si la colonia está todavía en el tutorial: le falta un eslabón de la cadena (`CHAIN`) y
-    tiene como mucho `GAME_APERTURA_CELDAS` celdas."""
-    standing = {
-        parcel.blueprint.key for parcel in parcels
-        if parcel.blueprint_id and parcel.level >= 1
-    }
-    return bool(set(CHAIN) - standing) and owned <= ajustes.GAME_APERTURA_CELDAS
-
-
-def opening_build(seconds, parcels, owned, ajustes):
-    """Lo que tarda una obra de construcción: cero mientras la colonia está aprendiendo, para que el
-    tutorial no sea mirar barras."""
-    return 0 if aprendiendo(parcels, owned, ajustes) else int(seconds)
-
-
-def opening_upgrade(seconds, owned, post, level, ajustes):
-    """Cero para el primer ascenso de un taller en la apertura, que es el último paso del tutorial
-    y llega con la cadena ya montada."""
-    if post and int(level) == 1 and owned <= ajustes.GAME_APERTURA_CELDAS:
-        return 0
-    return int(seconds)
-
-
 def empezar(parcela, nivel, now, segundos):
     """Poner una obra en marcha hacia `nivel`."""
     parcela.pending_level = nivel
@@ -137,14 +110,9 @@ def terminar(parcela):
     parcela.ready_at = None
 
 
-def duracion_total(parcela, *, ajustes):
-    """Lo que dura entera la obra en marcha.
-
-    Es lo que se apuntó al empezarla: las celdas de la colonia cambian mientras tanto, así que no
-    se puede volver a calcular. Las obras empezadas antes de apuntarlo tenían los tiempos cortos.
-    """
-    return parcela.obra_segundos or planos.build_time(
-        parcela.blueprint, parcela.level, crecimiento=ajustes.GAME_BUILD_GROWTH)
+def duracion_total(parcela):
+    """Lo que dura entera la obra en marcha: lo que se apuntó al empezarla."""
+    return parcela.obra_segundos or int(parcela.blueprint.build_seconds)
 
 
 def consumo_pendiente(parcela):
@@ -170,24 +138,6 @@ def consumo_pendiente(parcela):
     return delta
 
 
-def precio_de_acelerar(parcela, now, *, ajustes):
-    """Lo que cuesta terminar la obra ahora mismo, en monedas.
-
-    Lo que queda de obra, en proporción del coste en monedas de lo que se está construyendo, por
-    `GAME_RUSH_FACTOR`. **Mal precio a propósito**: es una salida de emergencia y un sumidero de
-    dinero, no una costumbre. Y escala solo, porque se mide contra el coste del propio edificio.
-    """
-    quedan = segundos_restantes(parcela, now)
-    if not quedan or parcela.blueprint_id is None:
-        return ZERO
-    total = max(1, duracion_total(parcela, ajustes=ajustes))
-    monedas = Decimal(parcela.blueprint.cost_at(parcela.level).get(economia.MONEY, ZERO))
-    parte = Decimal(quedan) / Decimal(total)
-    return (monedas * parte * ajustes.GAME_RUSH_FACTOR).quantize(WHOLE, rounding=ROUND_UP)
-
-
-# ── levantar y subir ─────────────────────────────────────────────────────────
-
 def tiene_ya(parcelas, plano):
     """Si entre estas parcelas hay uno de estos, **contando las obras a medias**.
 
@@ -199,11 +149,6 @@ def tiene_ya(parcelas, plano):
         and (parcela.level >= 1 or en_marcha(parcela))
         for parcela in parcelas
     )
-
-
-def sin_cuadrilla(activas, obras, colonos):
-    """Si todas las cuadrillas están ocupadas."""
-    return len(obras) >= support.crews(activas, colonos)
 
 
 def cabe_en(plano, yacimiento):
@@ -224,12 +169,11 @@ def falta_umbral(plano, estado):
     return plano.pide_umbral
 
 
-def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, yacimiento=None,
-                   estado=None, colonos=0):
+def puede_levantar(parcela, plano, *, activas, obras, sabe, yacimiento=None, estado=None):
     """Si en esta parcela se puede levantar este plano, sin mirar todavía el precio.
 
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
-    construirlo (ver `Player.knows`). `instantanea` es la obra de depuración, que no usa cuadrilla.
+    construirlo (ver `Player.knows`).
     `yacimiento` es la clase que hay bajo la parcela (ver `terrain.yacimiento`), o `None`.
     `estado` es el del planeta, para los planos que piden un umbral cruzado.
 
@@ -250,8 +194,6 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, instantanea=False, y
         return Rechazo(SIN_UMBRAL, umbral=umbral)
     if plano.unique and tiene_ya([*activas, *obras], plano):
         return Rechazo(YA_HAY_PUERTO if plano.key == PUERTO else YA_HAY_UNO)
-    if not instantanea and sin_cuadrilla(activas, obras, colonos):
-        return Rechazo(SIN_CUADRILLA)
     # Un taller no se construye: se encuentra. Y lo mismo lo que está enterrado.
     if plano.kind == TALLER_KIND:
         return Rechazo(ES_UN_TALLER)
@@ -333,7 +275,7 @@ def precio_de_levantar(plano, *, monedas, margen, existencias=None, ya_hay=0):
     )
 
 
-def puede_subir(parcela, *, activas, obras, instantanea=False, colonos=0):
+def puede_subir(parcela):
     """Si este edificio puede subir de nivel, sin mirar todavía el precio."""
     if parcela.level < 1 or parcela.blueprint_id is None:
         return Rechazo(SIN_CONSTRUCCION)
@@ -341,8 +283,6 @@ def puede_subir(parcela, *, activas, obras, instantanea=False, colonos=0):
         return Rechazo(NIVEL_MAXIMO)
     if en_marcha(parcela):
         return Rechazo(OBRA_EN_MARCHA)
-    if not instantanea and sin_cuadrilla(activas, obras, colonos):
-        return Rechazo(SIN_CUADRILLA)
     return None
 
 
@@ -367,95 +307,23 @@ def precio_de_subir(parcela, *, monedas, margen, existencias=None):
         consumo=consumo, aporte=aporte)
 
 
-def levantar(parcela, plano, *, anfitrion=None, activas, celdas, now, instantanea=False, ajustes,
-             estado=None, pagado=None):
-    """Empezar a levantar `plano` en la parcela. Ya preguntado y cobrado.
+def levantar(parcela, plano, *, anfitrion=None, now, instantanea=False):
+    """Levantar `plano` en la parcela. Ya preguntado y cobrado.
 
-    `anfitrion` es el taller del que pasa a ser parte una cochera, y `celdas`, cuántas tiene la
-    colonia. El edificio no existe hasta que la obra termina (nivel 0), salvo en la apertura, donde
-    es instantánea: ver `opening_build`. `estado` es el del planeta, que puede acortar la
-    obra (ver `planeta.factor_obras`). `pagado` es lo que se ha cobrado, que se apunta para
-    devolver eso mismo si se cancela.
+    `anfitrion` es el taller del que pasa a ser parte una cochera. El edificio está en el acto,
+    salvo que el plano tenga `build_seconds`: entonces no existe hasta que la obra termina (nivel 0).
+    `instantanea` es la obra de depuración, que tampoco espera a ésos.
     """
     parcela.blueprint = plano
-    parcela.obra_coste = (
-        None if pagado is None else {clave: str(cuanto) for clave, cuanto in pagado.items()})
     # La pertenencia se decide al comprar, no al terminar.
     parcela.attached_to = anfitrion
-    segundos = opening_build(
-        planos.tiempo_de_obra(
-            plano, 0, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
-            ajustes=ajustes),
-        activas, celdas, ajustes)
-    segundos = planeta.segundos_de_obra(segundos, planeta.factor_obras(estado))
+    segundos = int(plano.build_seconds)
     if instantanea or segundos <= 0:
         parcela.level = 1
     else:
         empezar(parcela, 1, now, segundos)
 
 
-def subir(parcela, *, celdas, now, instantanea=False, ajustes, estado=None):
-    """Empezar a subir un nivel. Ya preguntado y cobrado.
-
-    El edificio **sigue funcionando mientras sube**: el nivel no se toca hasta que la obra acaba.
-    El primer ascenso de un taller en la apertura es instantáneo: ver `opening_upgrade`.
-    """
-    plano = parcela.blueprint
-    segundos = opening_upgrade(
-        planos.tiempo_de_obra(
-            plano, parcela.level, anillo=terrain.cell_ring(parcela.x, parcela.y), celdas=celdas,
-            ajustes=ajustes),
-        celdas, plano.kind == TALLER_KIND, parcela.level, ajustes)
-    segundos = planeta.segundos_de_obra(segundos, planeta.factor_obras(estado))
-    if instantanea or segundos <= 0:
-        parcela.level += 1
-    else:
-        empezar(parcela, parcela.level + 1, now, segundos)
-
-
-# ── parar y acelerar ─────────────────────────────────────────────────────────
-
-class Devolucion(NamedTuple):
-    """Lo que hay que devolver al cancelar."""
-
-    recursos: dict
-
-
-def cancelar(parcela, *, ya_hay=0):
-    """Parar la obra. Devuelve una `Devolucion` con lo pagado entero, o un `Rechazo`.
-
-    No hay nada que ganar empezando una obra y cancelándola, así que cobrar por ello sería cobrar
-    por un error de clic. Lo que sí se pierde es el tiempo que llevaba.
-
-    Al levantar se devuelve lo que se apuntó al empezar: el precio del módulo de vivienda cambia con
-    los que se levanten o se cancelen después. Las obras empezadas antes de apuntarlo se calculan
-    con `ya_hay`, los **otros** módulos del planeta (ver `coste_de_levantar`).
-    """
-    if not en_marcha(parcela):
-        return Rechazo(SIN_OBRA)
-    if parcela.level >= 1:
-        recursos = parcela.blueprint.cost_at(parcela.level)
-    elif parcela.obra_coste is not None:
-        recursos = {clave: Decimal(cuanto) for clave, cuanto in parcela.obra_coste.items()}
-    else:
-        recursos = coste_de_levantar(parcela.blueprint, ya_hay)
-    parcela.ready_at = None
-    parcela.pending_level = 0
-    # Si lo que se cancela es un edificio que todavía no existía, la parcela vuelve a estar vacía.
-    # Y si era una cochera, deja de pertenecer a su taller.
-    if parcela.level < 1:
-        parcela.blueprint = None
-        parcela.attached_to = None
-        parcela.mejora = ''
-    return Devolucion(recursos)
-
-
-def acelerar(parcela, *, monedas, now, ajustes):
-    """Terminar la obra ya, si hay con qué pagarlo. Devuelve un `Precio` o un `Rechazo`."""
-    if not en_marcha(parcela):
-        return Rechazo(SIN_OBRA)
-    precio = precio_de_acelerar(parcela, now, ajustes=ajustes)
-    if monedas < precio:
-        return Rechazo(SIN_DINERO)
-    terminar(parcela)
-    return Precio({economia.MONEY: precio})
+def subir(parcela):
+    """Subir un nivel, en el acto. Ya preguntado y cobrado."""
+    parcela.level += 1

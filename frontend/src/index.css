@@ -1839,21 +1839,9 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* Las cuadrillas. En ámbar cuando están todas ocupadas: es el único indicador de la fila que
    señala un tope alcanzado, y el color es el mismo que lleva la obra en el mapa y en el panel. */
-.hud-crews { --res: #D9A94A; }
 /* Los colonos que hay de los que piden la siguiente cuadrilla: por detrás de las libres. */
-.res-next {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding-left: 6px;
-  border-left: 1px solid rgba(230, 201, 164, 0.3);
-  font-family: var(--cifras);
-  font-size: 11px;
-  color: var(--paper-dim);
-}
 /* Sin cuadrilla libre el paréntesis dice «(0)», que es la respuesta, y se enciende en ámbar: no es
    un error de la colonia como faltar caudal, es una espera. */
-.hud-crews.is-busy .res-fig { color: var(--amber); }
 
 /* Sin animaciones. Lo usa el arnés de capturas con `?still`: el navegador headless congela el
    reloj de CSS y las animaciones se quedan en su primer fotograma, que en las que empiezan
@@ -2444,12 +2432,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 /* Apurar y cancelar, en una fila: la ficha de una obra tiene que ser baja en el móvil. */
-.work-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  padding-bottom: 3px;
-}
 
 /* ═══════════════════════════ el tutorial ═══════════════════════════
  *

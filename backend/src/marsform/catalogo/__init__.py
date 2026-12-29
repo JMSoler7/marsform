@@ -12,9 +12,6 @@ con su valor de ahí, que es el mismo en todas las bases.
 Se carga solo al acabar `migrate` (ver `apps.py`) y a mano con `manage.py cargar_catalogo`.
 Ver `docs/diseno.md` §10.
 
-`tiempos.json` son los relojes de conquistar y construir: lo lee
-`settings/common.py`.
-
 Aquí está también `yacimientos.json`, las
 clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
 el fragmento de la historia que revela cada umbral de `planeta.json` y cada hito de `HITOS`: se lee

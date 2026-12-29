@@ -1,12 +1,11 @@
 """El motor: colonias montadas en memoria, sin base de datos (`SimpleTestCase`)."""
 import ast
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from pathlib import Path
 
-from django.conf import settings
 from django.test import SimpleTestCase
 
 from . import support, terrain
@@ -176,16 +175,14 @@ class RelojTests(SimpleTestCase):
 
 
 class ObrasDeConstruccionTests(SimpleTestCase):
-    """Levantar, subir, cancelar y acelerar, con los planos del catálogo."""
+    """Levantar y subir, con los planos del catálogo."""
 
     PLANOS = planos.leer()
 
     def setUp(self):
         self.solar = self.PLANOS['solar']
         self.piezas = self.PLANOS['piezas']
-        # Más celdas que las de la apertura, así que las obras no son instantáneas, y no tantas como
-        # para que duren horas.
-        self.celdas = settings.GAME_BUILD_SHORT_CELLS
+        self.puerto = self.PLANOS['puerto']
         self.margen = economia.headroom(
             [], origin_power=Decimal('1'), origin_parts=Decimal('1'))
 
@@ -193,11 +190,7 @@ class ObrasDeConstruccionTests(SimpleTestCase):
         return ParcelaDeObra(0, 0, self.solar, level=level)
 
     def levantar(self, parcela, plano):
-        construccion.levantar(
-            parcela, plano, activas=[], celdas=self.celdas, now=AHORA, ajustes=settings)
-
-    def segundos(self, plano, nivel):
-        return plano.build_time(nivel, crecimiento=settings.GAME_BUILD_GROWTH)
+        construccion.levantar(parcela, plano, now=AHORA)
 
     def test_levantar(self):
         parcela = ParcelaDeObra(0, 0)
@@ -208,29 +201,35 @@ class ObrasDeConstruccionTests(SimpleTestCase):
         self.assertEqual(precio, construccion.Precio({'money': Decimal('120')}))
 
         self.levantar(parcela, self.solar)
-        fin = AHORA + timedelta(seconds=self.segundos(self.solar, 0))
-        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (0, 1, fin))
+        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (1, 0, None))
+
+    def test_el_puerto_tarda_seis_horas(self):
+        parcela = ParcelaDeObra(0, 0)
+        self.levantar(parcela, self.puerto)
+        self.assertEqual(
+            (parcela.level, parcela.pending_level, parcela.ready_at),
+            (0, 1, AHORA + timedelta(hours=6)))
         construccion.terminar(parcela)
         self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (1, 0, None))
 
+    def test_solo_el_puerto_tiene_reloj(self):
+        self.assertEqual(
+            {key: plano.build_seconds for key, plano in self.PLANOS.items() if plano.build_seconds},
+            {'puerto': 6 * 3600})
+
     def test_subir(self):
         parcela = self.solar_en_pie()
-        self.assertIsNone(construccion.puede_subir(parcela, activas=[parcela], obras=[]))
+        self.assertIsNone(construccion.puede_subir(parcela))
         precio = construccion.precio_de_subir(
             parcela, monedas=Decimal('1000'), margen=self.margen)
         self.assertEqual(precio.coste, self.solar.cost_at(1))
 
-        construccion.subir(parcela, celdas=self.celdas, now=AHORA, ajustes=settings)
-        # Sigue en su nivel mientras sube.
-        self.assertEqual((parcela.level, parcela.pending_level), (1, 2))
-        construccion.terminar(parcela)
-        self.assertEqual(parcela.level, 2)
+        construccion.subir(parcela)
+        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (2, 0, None))
 
     def test_no_se_sube_por_encima_del_tope(self):
         parcela = self.solar_en_pie(level=self.solar.max_level)
-        self.assertEqual(
-            construccion.puede_subir(parcela, activas=[parcela], obras=[]).motivo,
-            construccion.NIVEL_MAXIMO)
+        self.assertEqual(construccion.puede_subir(parcela).motivo, construccion.NIVEL_MAXIMO)
 
     def test_sin_dinero(self):
         self.assertEqual(
@@ -238,31 +237,15 @@ class ObrasDeConstruccionTests(SimpleTestCase):
                 self.solar, monedas=Decimal('119'), margen=self.margen).motivo,
             construccion.SIN_DINERO)
 
-    def test_sin_cuadrilla(self):
-        ocupada = ParcelaDeObra(1, 0)
-        self.levantar(ocupada, self.solar)
-        en_pie = self.solar_en_pie()
-        self.assertEqual(
-            construccion.puede_levantar(
-                ParcelaDeObra(2, 0), self.solar, activas=[en_pie], obras=[ocupada],
-                sabe=True).motivo,
-            construccion.SIN_CUADRILLA)
-        self.assertEqual(
-            construccion.puede_subir(en_pie, activas=[en_pie], obras=[ocupada]).motivo,
-            construccion.SIN_CUADRILLA)
-        # Una grúa es una cuadrilla más.
-        grua = ParcelaDeObra(3, 0, self.PLANOS[support.CREW], level=1)
-        self.assertIsNone(
-            construccion.puede_subir(en_pie, activas=[en_pie, grua], obras=[ocupada]))
-
     def test_un_edificio_unico_cuenta_la_obra_a_medias(self):
-        unico = replace(self.PLANOS[support.STORE], unique=True)
         obra = ParcelaDeObra(1, 0)
-        self.levantar(obra, unico)
+        self.levantar(obra, self.puerto)
         self.assertEqual(
             construccion.puede_levantar(
-                ParcelaDeObra(2, 0), unico, activas=[], obras=[obra], sabe=True).motivo,
-            construccion.YA_HAY_UNO)
+                ParcelaDeObra(2, 0), self.puerto, activas=[], obras=[obra], sabe=True,
+                estado=None).motivo,
+            construccion.SIN_UMBRAL)
+        self.assertTrue(construccion.tiene_ya([obra], self.puerto))
 
     def test_sin_caudal(self):
         margen = economia.headroom([], origin_power=Decimal('0'), origin_parts=Decimal('0'))
@@ -278,114 +261,8 @@ class ObrasDeConstruccionTests(SimpleTestCase):
             rechazo.faltas,
             {'energy': self.piezas.upkeep_at(2)['energy'] - self.piezas.upkeep_at(1)['energy']})
 
-    def test_cancelar_una_obra_nueva_deja_la_parcela_vacia(self):
-        parcela = ParcelaDeObra(0, 0)
-        self.levantar(parcela, self.solar)
-        self.assertEqual(
-            construccion.cancelar(parcela).recursos, {'money': Decimal('120')})
-        self.assertEqual(
-            (parcela.blueprint, parcela.pending_level, parcela.ready_at), (None, 0, None))
-        self.assertEqual(construccion.cancelar(parcela).motivo, construccion.SIN_OBRA)
-
-    def test_cancelar_una_subida_deja_el_edificio(self):
-        parcela = self.solar_en_pie()
-        construccion.subir(parcela, celdas=self.celdas, now=AHORA, ajustes=settings)
-        self.assertEqual(construccion.cancelar(parcela).recursos, self.solar.cost_at(1))
-        self.assertEqual((parcela.blueprint, parcela.level), (self.solar, 1))
-
-    def test_acelerar(self):
-        parcela = ParcelaDeObra(0, 0)
-        self.levantar(parcela, self.solar)
-        precio = Decimal('120') * settings.GAME_RUSH_FACTOR
-        self.assertEqual(
-            construccion.precio_de_acelerar(parcela, AHORA, ajustes=settings), precio)
-
-        self.assertEqual(
-            construccion.acelerar(
-                parcela, monedas=precio - 1, now=AHORA, ajustes=settings).motivo,
-            construccion.SIN_DINERO)
-        self.assertTrue(construccion.en_marcha(parcela))
-
-        self.assertEqual(
-            construccion.acelerar(parcela, monedas=precio, now=AHORA, ajustes=settings),
-            construccion.Precio({'money': precio}))
-        self.assertEqual((parcela.level, parcela.ready_at), (1, None))
-
     def test_la_clase_de_los_talleres_es_la_del_modelo(self):
         self.assertEqual(construccion.TALLER_KIND, BuildingKind.SOLDIER.value)
-
-
-class TiemposDeObraTests(SimpleTestCase):
-
-    PLANOS = planos.leer()
-
-    def segundos(self, plano, desde, *, celdas, anillo=1):
-        return planos.tiempo_de_obra(
-            plano, desde, anillo=anillo, celdas=celdas, ajustes=settings)
-
-    def test_hasta_12_celdas_los_tiempos_de_siempre(self):
-        for plano in self.PLANOS.values():
-            for desde in range(plano.max_level):
-                for celdas in (1, 12):
-                    self.assertEqual(
-                        self.segundos(plano, desde, celdas=celdas, anillo=5),
-                        plano.build_time(desde, crecimiento=settings.GAME_BUILD_GROWTH))
-
-    def test_con_13_o_mas_de_un_minuto_a_media_hora(self):
-        for plano in self.PLANOS.values():
-            for desde in range(plano.max_level):
-                for anillo in range(1, settings.GAME_WORLD_RADIUS + 1):
-                    segundos = self.segundos(plano, desde, celdas=13, anillo=anillo)
-                    self.assertGreaterEqual(segundos, 60)
-                    # Al levantar, nunca menos de lo que pide el plano (el puerto).
-                    tope = max(30 * 60, plano.build_seconds) if desde == 0 else 30 * 60
-                    self.assertLessEqual(segundos, tope)
-
-    def test_lo_cercano_son_minutos_y_no_hay_salto_entre_anillos(self):
-        taller = self.PLANOS['raso']
-        por_anillo = [self.segundos(taller, 2, celdas=13, anillo=a) for a in range(1, 11)]
-        self.assertLess(por_anillo[2], 5 * 60)
-        for antes, despues in zip(por_anillo, por_anillo[1:]):
-            self.assertLessEqual(despues, antes * 1.3)
-
-    def test_crecen_con_el_nivel_y_con_el_anillo(self):
-        taller = self.PLANOS['raso']
-        por_nivel = [self.segundos(taller, desde, celdas=13, anillo=3) for desde in range(15)]
-        por_anillo = [self.segundos(taller, 4, celdas=13, anillo=a) for a in range(1, 21)]
-        for tiempos in (por_nivel, por_anillo):
-            # Crecen sin parar hasta la media hora y ahí se quedan.
-            antes_del_tope = [t for t in tiempos if t < 30 * 60]
-            self.assertEqual(antes_del_tope, sorted(set(antes_del_tope)))
-            self.assertEqual(tiempos, sorted(tiempos))
-
-    def test_en_el_anillo_20_una_obra_de_nivel_alto_no_pasa_de_media_hora(self):
-        taller = self.PLANOS['raso']
-        self.assertEqual(self.segundos(taller, 14, celdas=13, anillo=20), 30 * 60)
-
-    def test_levantar_y_subir_usan_el_anillo_de_la_parcela(self):
-        solar = self.PLANOS['solar']
-        parcela = ParcelaDeObra(3, -2)
-        construccion.levantar(
-            parcela, solar, activas=[], celdas=13, now=AHORA, ajustes=settings)
-        segundos = self.segundos(solar, 0, celdas=13, anillo=3)
-        self.assertEqual(parcela.ready_at, AHORA + timedelta(seconds=segundos))
-        construccion.terminar(parcela)
-
-        construccion.subir(parcela, celdas=13, now=AHORA, ajustes=settings)
-        segundos = self.segundos(solar, 1, celdas=13, anillo=3)
-        self.assertEqual(parcela.ready_at, AHORA + timedelta(seconds=segundos))
-
-    def test_acelerar_una_obra_cuesta_como_mucho_lo_de_siempre(self):
-        solar = self.PLANOS['solar']
-        parcela = ParcelaDeObra(1, 0)
-        construccion.levantar(
-            parcela, solar, activas=[], celdas=13, now=AHORA, ajustes=settings)
-        entero = Decimal('120') * settings.GAME_RUSH_FACTOR
-        self.assertEqual(
-            construccion.precio_de_acelerar(parcela, AHORA, ajustes=settings), entero)
-        mitad = AHORA + (parcela.ready_at - AHORA) / 2
-        self.assertEqual(
-            construccion.precio_de_acelerar(parcela, mitad, ajustes=settings), entero / 2)
 
 
 class MotorPuroTests(SimpleTestCase):

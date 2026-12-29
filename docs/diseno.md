@@ -73,7 +73,7 @@ que el juego crezca solo (sección 10).
 | `direccion-artistica.md` | **Todo lo visual**: las siete leyes, la paleta «Óxido y Verde», el HUD de equipo de campaña, el sol a 315°, la jerarquía por contorno y saturación, el presupuesto de rendimiento | Los apéndices del asedio. La frase de S-07 de que los productores no suben de nivel (ya lo hacían, `edificios-y-obra.md` §11) |
 | `automatas.md` | La ficción de la colonia, los seis chasis y sus motes, «un chasis se encuentra, no se compra», las series del taller | Nada de lo que cuelga del asedio |
 | `la-brigada.md` | Nada: es la historia de la conquista por espera | La obra por oficios entera: la conquista se juega (sección 18) |
-| `edificios-y-obra.md` | Las cuatro reglas de los edificios de apoyo, la cola de obra con cuadrillas, cancelar y acelerar, las curvas de coste (×1,35) contra tiempo (×1,22), la escalera de los productores | Los tiempos de §5 (segundos a minutos) y el tamaño del sector de §15 como final del juego |
+| `edificios-y-obra.md` | Las cuatro reglas de los edificios de apoyo, la curva de coste (×1,35), la escalera de los productores | La obra con reloj entera (tiempos, cuadrillas, cancelar y acelerar, §9) y el tamaño del sector de §15 como final del juego |
 | `cerraduras-y-llaves.md` | **El principio**: cada celda pide una herramienta, no más fuerza; ningún rasgo hace a nada invulnerable; cada cerradura tiene al menos dos llaves. Es la gramática del contenido nuevo (sección 7) | Los números, que eran del asedio |
 | `el-automata.md` | Nada | El robot, la Fragua y la arena: se quitan (sección 2) |
 | `mas-automatas-y-tablero.md` | Nada | Es del tablero del asedio |
@@ -200,8 +200,8 @@ Las once personas son, hoy, el límite de la colonia: perder una es perder «un 
 
 - Cuando el planeta se vuelve más habitable, **llegan colonos**: naves de la Tierra que sólo
   aterrizan si hay casillas habitables, viviendas y comida.
-- Cada persona aumenta la capacidad: más cuadrillas de obra, más talleres atendidos, y, después
-  del gran hito, oficios fuera de la muralla.
+- Cada persona aumenta la capacidad: más mecánicos, que acortan las averías, más talleres
+  atendidos, y, después del gran hito, oficios fuera de la muralla.
 - Once que se convierten en cincuenta y luego en doscientas es la curva larga del juego: se
   cuenta en semanas, no en horas.
 
@@ -284,7 +284,12 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 
 - **Lo principal es jugar.** MarsForm es un juego de gestión para sentarse 30–60 minutos
   seguidos, con decisiones todo el rato: cómo repartir la brigada, qué conquistar, qué construir
-  y qué subir. Las esperas son de segundos a pocos minutos.
+  y qué subir.
+- **El reloj mueve el mundo; tu fuerza sale de jugar** (el dueño, 29/12/2026, #727). Construir y
+  mejorar es inmediato en cuanto se paga. La única obra con reloj es levantar el Puerto (6 horas).
+  Con reloj siguen también Marte, la noche y las tormentas, la nave a Ceniza y los averiados. La
+  grúa y los colonos no dan obras en paralelo: reparan, y acortan las averías, igual que los
+  umbrales del planeta.
 - **El progreso offline es un regalo, no el motor.** Con el juego cerrado, bancos (y subvención) y
   perforadoras siguen un rato y se paran al llegar a un tope pequeño: es **un extra con tope**, y al
   volver eres un poco más rico (el dueño, 29/12/2026, #726). El tope cuenta desde la última partida
@@ -302,10 +307,10 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 
 ### Qué quiere decir
 
-- **Una sesión puede durar media hora o una hora** y en toda ella hay cosas que hacer: casi
-  siempre hay algo a punto de acabar y algo que decidir.
-- **Las esperas normales son de segundos a pocos minutos**: construir, subir de nivel,
-  conquistar una celda cercana.
+- **Una sesión puede durar media hora o una hora** y en toda ella hay cosas que hacer y algo
+  que decidir.
+- **Construir y subir de nivel no se esperan.** Lo que se espera es corto: que se repare un
+  autómata averiado.
 - **Lo largo es poco y es grande**: un hito del planeta, una celda lejana, una nave de colonos.
   Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
 - **La terraformación sigue siendo lenta**, pero se ve moverse mientras juegas.
@@ -316,7 +321,7 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 
 1. **Nunca se espera sin poder hacer nada.** Es la regla que manda. Si todo lo que hay en
    marcha tarda más de unos minutos, al jugador le faltan cosas que hacer: hay que dárselas
-   (más obras en paralelo, tareas cortas, cosas que decidir), no alargar la espera.
+   (tareas cortas, cosas que decidir), no alargar la espera.
 2. **Las esperas crecen poco a poco con el avance y con la distancia**, nunca de golpe. El paso
    de un anillo al siguiente no puede ser un muro.
 3. **Volver tiene premio, pero no volver no tiene castigo.**

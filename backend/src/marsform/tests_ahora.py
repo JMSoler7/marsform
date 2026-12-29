@@ -51,12 +51,12 @@ class Maquina:
 
 
 def colonia(**cambios):
-    """Una colonia con una placa, un solar vacío, una cuadrilla y una máquina libres."""
+    """Una colonia con una placa, un solar vacío y una máquina libre."""
     placa = Parcela(0, 1, PLACA, level=1, pk=1)
     solar = Parcela(1, 1, pk=2)
     datos = {
         'parcelas': [placa, solar], 'activas': [placa], 'obras': [],
-        'maquinas': [Maquina(Chasis())], 'colonos': 0,
+        'maquinas': [Maquina(Chasis())],
         'monedas': Decimal('100000'), 'margen': {}, 'existencias': {}, 'semilla': 1,
     }
     datos.update(cambios)
@@ -92,7 +92,7 @@ def opciones(una, planos_=(PLACA,)):
 
 class MotorTests(SimpleTestCase):
 
-    def test_con_una_cuadrilla_libre_y_algo_pagable(self):
+    def test_con_algo_pagable(self):
         que = opciones(colonia())
         self.assertEqual((que['construir'].x, que['construir'].y), (1, 1))
         self.assertEqual(que['construir'].plano, 'solar')
@@ -109,13 +109,13 @@ class MotorTests(SimpleTestCase):
         # Conquistar no cuesta monedas.
         self.assertIn('conquistar', que)
 
-    def test_con_todo_ocupado_no_hay_obras_que_ofrecer(self):
+    def test_una_obra_en_marcha_no_frena_las_demas(self):
         obra = Parcela(1, 1, PLACA, pending_level=1, ready_at=AHORA + timedelta(hours=1), pk=2)
         placa = Parcela(0, 1, PLACA, level=1, pk=1)
         que = opciones(colonia(
             parcelas=[placa, obra, Parcela(-1, 1, pk=3)], activas=[placa], obras=[obra],
             maquinas=[Maquina(Chasis(), busy_count=2)]))
-        self.assertEqual(que, {})
+        self.assertEqual(list(que), ['construir'])
 
     def test_conquistar_senala_el_chasis_que_falta_aunque_haya_otra_mas_blanda(self):
         nevera = CATALOGO['cryo']

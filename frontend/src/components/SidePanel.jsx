@@ -59,7 +59,6 @@ export default function SidePanel({
   // En estrecho, la ayuda abierta.
   const full = narrow && !collapsed && !isBuildSection(section)
   const wallet = walletOf(player)
-  const crewsFree = Number(player?.crews ?? 1) - Number(player?.crews_busy ?? 0)
   const goals = player?.planeta?.metas
 
   return (
@@ -115,7 +114,6 @@ export default function SidePanel({
             coached={coached}
             collapsed={collapsed}
             loaded={!!player}
-            crewsFree={crewsFree}
             onBuild={onBuild}
             onArm={onArm}
             goals={goals}

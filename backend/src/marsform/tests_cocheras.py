@@ -159,17 +159,6 @@ class CocherasTests(ColonyTests):
         for one in game['automatas']:
             self.assertEqual((one['vida'], one['mejoras']), (round(base * 1.6), {'blindaje': 3}))
 
-    def test_cancelar_la_obra_quita_la_mejora(self):
-        cell = self.libre(1, 0)
-        cell.blueprint = BuildingBlueprint.objects.get(key='cochera')
-        cell.attached_to = self.taller
-        cell.mejora = 'blindaje'
-        cell.start_work(1, timezone.now())
-        cell.save()
-        self.post('parcels/cancel/', x=cell.x, y=cell.y)
-        cell.refresh_from_db()
-        self.assertEqual(cell.mejora, '')
-
 
 class RepartoTests(ColonyTests):
     """La migración 0036 con una partida llena de cocheras."""

@@ -180,24 +180,16 @@ def cruzados(estado):
     ]
 
 
-def factor_obras(estado):
-    """Por cuánto se multiplica la duración de una obra que se empiece ahora.
+def factor_averias(estado):
+    """Por cuánto se multiplica lo que dura una avería, por los umbrales cruzados.
 
     Sin `estado`, ningún umbral está cruzado.
     """
     factor = Decimal('1')
     if estado is not None:
         for umbral in cruzados(estado):
-            factor *= umbral['efecto'].get('duracion_obras', Decimal('1'))
+            factor *= umbral['efecto'].get('duracion_averias', Decimal('1'))
     return factor
-
-
-def segundos_de_obra(segundos, factor):
-    """Los segundos de una construcción con el factor puesto. Lo instantáneo sigue siéndolo, y lo
-    que no lo era dura al menos un segundo."""
-    if segundos <= 0:
-        return 0
-    return max(1, int((segundos * factor).to_integral_value(rounding=ROUND_HALF_UP)))
 
 
 def tope_de_etapa(estado):

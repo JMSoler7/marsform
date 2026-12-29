@@ -101,37 +101,6 @@ def cost_at(plano, current_level):
     return coste
 
 
-def build_time(plano, current_level, *, crecimiento):
-    """Segundos de obra para pasar de `current_level` al siguiente.
-
-    `crecimiento` es `GAME_BUILD_GROWTH`.
-    """
-    if current_level < 1:
-        return int(plano.build_seconds)
-    return int(plano.build_seconds * (crecimiento ** current_level))
-
-
-def tiempo_de_obra(plano, current_level, *, anillo, celdas, ajustes):
-    """Segundos que tarda de verdad la obra en una colonia de `celdas` celdas.
-
-    Hasta `GAME_BUILD_SHORT_CELLS`, lo que da `build_time`. Con más, de `GAME_BUILD_MIN_SECONDS` a
-    `GAME_BUILD_MAX_SECONDS`, multiplicando por nivel y por `anillo` de la parcela, salvo que
-    el plano pida más al levantarlo (el puerto): entonces manda el plano. Las obras
-    instantáneas de la apertura se deciden aparte (`construccion.opening_build`).
-    """
-    if celdas <= ajustes.GAME_BUILD_SHORT_CELLS:
-        return build_time(plano, current_level, crecimiento=ajustes.GAME_BUILD_GROWTH)
-    segundos = int(
-        ajustes.GAME_BUILD_MIN_SECONDS
-        * ajustes.GAME_BUILD_LEVEL_GROWTH ** current_level
-        * ajustes.GAME_BUILD_RING_GROWTH ** max(0, anillo - 1)
-    )
-    segundos = min(segundos, ajustes.GAME_BUILD_MAX_SECONDS)
-    if current_level < 1:
-        return max(segundos, int(plano.build_seconds))
-    return segundos
-
-
 @dataclass(frozen=True)
 class Plano:
     """Un plano del catálogo, sin base de datos."""
@@ -185,9 +154,6 @@ class Plano:
 
     def cost_at(self, current_level):
         return cost_at(self, current_level)
-
-    def build_time(self, current_level, *, crecimiento):
-        return build_time(self, current_level, crecimiento=crecimiento)
 
 
 def leer(ruta=FICHERO):

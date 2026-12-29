@@ -13,12 +13,12 @@ export const FAMILY_ORDER = [
 /**
  * **Si un plano se puede levantar ahora**, y si no, por qué. Es el criterio de la franja
  * (`motor.ahora`) sin la parcela: sin umbral pendiente, pagable, sostenible, no repetido si es único
- * y con cuadrilla libre. Lo usan la ficha, la chapa de la pestaña y el orden del catálogo.
+ *. Lo usan la ficha, la chapa de la pestaña y el orden del catálogo.
  *
  * Devuelve `{ can, sealed, affordable, short, taken, free }`: `sealed` es el umbral que falta (o
  * nada) y `short`, los pares `[recurso, consumo]` que la colonia no puede sostener.
  */
-export function buildState(blueprint, { wallet, headroom, crewsFree, goals }) {
+export function buildState(blueprint, { wallet, headroom, goals }) {
   // Sale del planeta que llega con cada sincronización, así que se desbloquea solo al cruzarlo.
   const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
   const affordable = canAfford(wallet, blueprint.build_cost)
@@ -36,9 +36,8 @@ export function buildState(blueprint, { wallet, headroom, crewsFree, goals }) {
     return after < 0 && after < spare
   })
   const taken = !!blueprint.built
-  const free = crewsFree > 0
-  const can = !sealed && affordable && short.length === 0 && !taken && free
-  return { can, sealed, affordable, short, taken, free }
+  const can = !sealed && affordable && short.length === 0 && !taken
+  return { can, sealed, affordable, short, taken }
 }
 
 /** El orden dentro de una familia: las que se pueden, las que no y las que piden un umbral. */
