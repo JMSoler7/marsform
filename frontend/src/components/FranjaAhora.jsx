@@ -12,6 +12,7 @@ export function textOf(option) {
     case 'conquistar': return [
       'Conquistar', [cells, resumen(option.dificultad)].filter(Boolean).join(': '),
     ]
+    case 'incursion': return ['Incursión', `al nido (${option.x}, ${option.y})`]
     case 'almacen': return [
       'Almacén lleno', option.reservas.map((name) => name.toLowerCase()).join(', '),
     ]
@@ -22,13 +23,13 @@ export function textOf(option) {
 /** El verbo corto del botón. */
 const SHORT_VERBS = {
   construir: 'Construir', subir: 'Subir', conquistar: 'Conquistar',
-  almacen: 'Lleno',
+  almacen: 'Lleno', incursion: 'Incursión',
 }
 
 /** El icono de cada botón en la columna. */
 const OPTION_GLYPHS = {
   construir: 'build', subir: 'upgrade', conquistar: 'flag',
-  almacen: 'warn',
+  almacen: 'warn', incursion: 'flag',
 }
 
 /** Cuántos botones caben en la columna y en la hoja; salen los primeros, en el orden del servidor. */

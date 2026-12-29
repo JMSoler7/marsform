@@ -36,14 +36,16 @@ import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import Muralla from '../components/Muralla'
+import Incursion from '../components/Incursion'
 import Escudo from '../components/Escudo'
 import { enciendeSonido } from '../game/muralla/sonido'
 import { cierraVieja } from '../game/muralla/cierraVieja'
+import { cierraVieja as cierraIncursion } from '../game/incursion/cierraVieja'
 import WorldMap from '../components/WorldMap'
 import DebugStock from '../components/DebugStock'
 import { useDebugShown } from '../game/debug'
 import { liveLeft, repairLeft } from '../game/clock'
-import { inFog, knownCells } from '../game/niebla'
+import { inFog, knownCells, nestAt } from '../game/niebla'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
@@ -118,6 +120,9 @@ export default function GamePage() {
   const [spotlight, setSpotlight] = useState(null)
   // La celda que se está jugando en «La muralla avanza», o `null`.
   const [conquista, setConquista] = useState(null)
+  // La incursión que se está jugando, `{ nido, escolta }`, y el nido recién destruido.
+  const [raid, setRaid] = useState(null)
+  const [openFrom, setOpenFrom] = useState(null)
   // Recién ganada una celda: el escudo contra la batalla y las monedas que ha dado.
   const [shield, setShield] = useState(false)
   const [lootToast, setLootToast] = useState(null)
@@ -158,7 +163,7 @@ export default function GamePage() {
   // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.
   useEffect(() => {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
-  }, [player?.parcels_owned, player?.planeta?.umbrales?.length])
+  }, [player?.parcels_owned, player?.planeta?.umbrales?.length, player?.con_incursiones])
 
   /** Ask the server what taking this cell involves. */
   const loadBriefing = useCallback(async (x, y) => {
@@ -181,16 +186,18 @@ export default function GamePage() {
     return () => clearInterval(interval)
   }, [refreshPlayer, loadMap])
 
-  // Una partida de la muralla que se quedó abierta (se recargó o se cerró el navegador) se cierra al
+  // Una partida (de la muralla o una incursión) que se quedó abierta (se recargó o se cerró el navegador) se cierra al
   // cargar, para que vuelvan sus autómatas. Solo una vez: más tarde podría ser la que se está jugando.
   const oldGamesChecked = useRef(false)
   useEffect(() => {
     if (!player || oldGamesChecked.current) return
     oldGamesChecked.current = true
     const open = player.conquistas ?? []
-    if (open.length === 0) return
+    const raids = player.incursiones ?? []
+    if (open.length === 0 && raids.length === 0) return
     const close = async () => {
       for (const game of open) await cierraVieja(game)
+      for (const one of raids) await cierraIncursion(one)
       // El mapa también: la celda puede haber ganado tramos.
       await Promise.all([refreshPlayer(), loadMap()])
     }
@@ -330,7 +337,7 @@ export default function GamePage() {
     }
   }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
   // Con la ventana de vuelta o una conquista delante, el aviso espera: no se gasta sin verse.
-  const thresholdHidden = returnOpen || !!conquista
+  const thresholdHidden = returnOpen || !!conquista || !!raid
   useEffect(() => {
     if (!thresholdToast || thresholdHidden) return undefined
     const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
@@ -354,7 +361,7 @@ export default function GamePage() {
     seenFinds.current = now
     if (fresh.length > 0) setFindToast(fresh)
   }, [parcels])
-  const findHidden = returnOpen || !!discovery || !!conquista
+  const findHidden = returnOpen || !!discovery || !!conquista || !!raid
   useEffect(() => {
     if (!findToast || findHidden) return undefined
     const timer = setTimeout(() => setFindToast(null), TOAST_MS)
@@ -487,7 +494,9 @@ export default function GamePage() {
     const timer = setInterval(() => setWaitTick((tick) => tick + 1), 1000)
     return () => clearInterval(timer)
   }, [waiting])
-  const popup = !!selected && opensDetail(selectedAction)
+  // Un nido tiene su ficha aunque la celda sea un solar.
+  const popup = !!selected
+    && (opensDetail(selectedAction) || !!nestAt(player, selected.x, selected.y))
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -741,6 +750,21 @@ export default function GamePage() {
     }
   }
 
+  /** El interruptor «Incursiones» (§19): cambia cómo se despeja la niebla, sin recargar. */
+  const saveRaids = async (activas) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.post('/marsform/player/incursiones/', { activas })
+      syncPlayer(res.data.player)
+      await loadMap()
+    } catch (e) {
+      setError(e.response?.data?.error || 'No se ha podido cambiar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   /** Entrar a jugar la celda. El sonido se abre aquí, con el gesto del jugador. */
   const handleConquer = (cell) => {
     enciendeSonido()
@@ -780,6 +804,31 @@ export default function GamePage() {
     } else {
       setDockOpen(false)
     }
+  }
+
+  /** Bajar al cañón del nido. */
+  const handleRaid = (nido, escolta) => {
+    enciendeSonido()
+    setError(null)
+    setRaid({ nido: { x: nido.x, y: nido.y }, escolta })
+  }
+
+  /** De vuelta al mapa, sobre el nido. */
+  const closeRaid = () => {
+    const cell = raid.nido
+    setRaid(null)
+    setSelected(null)
+    setBriefing(null)
+    setFocus({ ...cell, at: Date.now() })
+    refreshPlayer().catch(() => {})
+    loadMap().catch(() => {})
+  }
+
+  /** Ganada: sin resumen, al mapa, y la zona se abre desde el nido. */
+  const winRaid = () => {
+    setOpenFrom(raid.nido)
+    closeRaid()
+    setShield(true)
   }
 
   /** Mandar la expedición desde el Puerto. Ver `views.send_expedition`. */
@@ -888,6 +937,16 @@ export default function GamePage() {
   const handleGoNow = (option) => {
     setError(null)
     setArmed(null)
+    // Un nido: su ficha, sobre el mapa.
+    if (option.tipo === 'incursion') {
+      setSelected({ x: option.x, y: option.y })
+      setToBuild(null)
+      setBriefing(null)
+      setFocus({ x: option.x, y: option.y, at: Date.now() })
+      document.activeElement?.blur?.()
+      setDockOpen(false)
+      return
+    }
     // Un almacén lleno: lo que hay que abrir es el catálogo, en la nave de acopio.
     if (option.x == null) {
       point(option.plano)
@@ -975,7 +1034,7 @@ export default function GamePage() {
   // En horizontal es el carril de la derecha (o su franja), y la ficha y la consola la sustituyen. En
   // escritorio no hay columna: `MarteCompacto`, las reservas junto a los pozos y `BarraAcciones`.
   const showColumn = apaisado ? !popup && !dockOpen
-    : narrow && !step && !reviewStep(review) && !popup && !dockOpen
+    : narrow && !step && !reviewStep(review, player.con_incursiones) && !popup && !dockOpen
 
   // En escritorio «Construir» es la bandeja sobre la barra, y el panel lateral solo la ayuda.
   const tray = !oneSlot && dockOpen && isBuildSection(section)
@@ -1002,7 +1061,8 @@ export default function GamePage() {
       }}
     >
       <MapCanvas
-        paused={!!conquista}
+        paused={!!conquista || !!raid}
+        openFrom={openFrom}
         spotlight={spotlight}
         footprints={footprints}
         onWorld={() => setWorld(true)}
@@ -1035,7 +1095,7 @@ export default function GamePage() {
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <Pista />
       {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
-      <DiscoveryNotice soldier={conquista ? null : discovery} onClose={() => setDiscovery(null)} />
+      <DiscoveryNotice soldier={conquista || raid ? null : discovery} onClose={() => setDiscovery(null)} />
 
       {/* Al volver: el parte de la colonia y, plegadas, las novedades del juego. */}
       {returnOpen && (
@@ -1064,7 +1124,7 @@ export default function GamePage() {
       <WallNotice
         planet={player?.planeta}
         seed={player?.map_seed}
-        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista}
+        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista || !!raid}
       />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
@@ -1072,7 +1132,8 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen || conquista ? null : reviewStep(review) ?? step}
+        step={returnOpen || conquista || raid ? null
+          : reviewStep(review, player.con_incursiones) ?? step}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
         onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
@@ -1114,6 +1175,19 @@ export default function GamePage() {
           onParcel={applyParcel}
           onClose={closeConquest}
           onWon={showConquest}
+          onRetry={() => setIntento((n) => n + 1)}
+        />
+      )}
+
+      {raid && player && (
+        <Incursion
+          key={intento}
+          nido={raid.nido}
+          escolta={raid.escolta}
+          player={player}
+          onPlayer={syncPlayer}
+          onClose={closeRaid}
+          onWon={winRaid}
           onRetry={() => setIntento((n) => n + 1)}
         />
       )}
@@ -1179,6 +1253,7 @@ export default function GamePage() {
             busy={busy}
             briefing={briefing}
             onConquer={handleConquer}
+            onRaid={handleRaid}
             onSendExpedition={handleSendExpedition}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             colony={parcels}
@@ -1216,6 +1291,7 @@ export default function GamePage() {
           onReset={handleReset}
           onNews={news.reread}
           onTutorial={replayTutorial}
+          onRaids={saveRaids}
           collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
           barra={!oneSlot}

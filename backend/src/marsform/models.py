@@ -144,6 +144,9 @@ class Player(models.Model):
     # quedan con todo reconocido.
     con_niebla = models.BooleanField(
         default=False, help_text='Si esta partida tiene celdas en la niebla')
+    # El interruptor de «Pruebas»: cómo se despeja. Ver `motor.niebla`.
+    con_incursiones = models.BooleanField(
+        default=True, help_text='Si la niebla se despeja con incursiones')
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
         default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')
@@ -347,7 +350,36 @@ class Player(models.Model):
             vistas=self.celdas().filter(reconocida=True).values_list('x', 'y'),
             vigias=propias.filter(
                 blueprint__key=support.WATCHTOWER, level__gte=1).values_list('x', 'y'),
+            casa=self.reparto().zonas[zonas.CASA].celdas if self.con_incursiones else (),
+            incursiones=self.con_incursiones,
             ajustes=settings)
+
+    def recordar(self, celdas):
+        """Apuntar como vistas estas celdas `(x, y)` del planeta que se mira: ya no se tapan."""
+        seen = {(x, y) for x, y in celdas if terrain.in_world(x, y, self.cuerpo_actual)}
+        if not seen:
+            return
+        xs, ys = [x for x, _ in seen], [y for _, y in seen]
+        rows = {
+            (p.x, p.y): p
+            for p in self.celdas().filter(x__range=(min(xs), max(xs)), y__range=(min(ys), max(ys)))}
+        Parcel.objects.filter(
+            pk__in=[p.pk for cell, p in rows.items() if cell in seen and not p.reconocida],
+        ).update(reconocida=True)
+        missing = seen - set(rows)
+        if missing:
+            world = Planeta.de(self)
+            Parcel.objects.bulk_create(
+                [Parcel(planeta=world, x=x, y=y, reconocida=True) for x, y in sorted(missing)])
+
+    def poner_incursiones(self, activas):
+        """Cambiar cómo se despeja la niebla. Lo que se ve ahora se apunta antes: cambiar no tapa
+        nada, en ningún planeta. No guarda la partida."""
+        if self.con_niebla:
+            for cuerpo in self.cuerpos():
+                with self.en(cuerpo):
+                    self.recordar(self.conocidas())
+        self.con_incursiones = activas
 
     def reparto(self):
         """Las zonas de la niebla del planeta que se mira. Ver `motor.zonas`."""
@@ -875,8 +907,7 @@ class Parcel(models.Model):
         help_text='El planeta al que pertenece esta celda')
     owner = models.ForeignKey(Player, null=True, blank=True, related_name='parcels', on_delete=models.SET_NULL)
     conquered_at = models.DateTimeField(null=True, blank=True)
-    # Si ya se ha visto y no se puede volver a calcular: lo que ha despejado una vigía o un
-    # explorador de cuando los había. Ver `motor.niebla`.
+    # Si ya se ha visto y no se puede volver a calcular. Ver `motor.niebla`.
     reconocida = models.BooleanField(default=False)
     blueprint = models.ForeignKey(BuildingBlueprint, null=True, blank=True, on_delete=models.SET_NULL)
     level = models.IntegerField(default=0)

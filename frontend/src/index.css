@@ -1744,6 +1744,30 @@ button.alarm:hover { filter: brightness(1.2); }
 .help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 .help-tools .help-switch { justify-content: space-between; gap: 8px; }
+.help-section { width: 100%; margin: 0; color: var(--paper-faint); text-transform: uppercase; }
+
+/* La ficha de un nido y con quién se entra. */
+.nido-despeja { margin: 6px 0 0; font-size: 19px; font-weight: 700; }
+.nido-detalle { margin: 6px 0 0; font-size: 13px; }
+.nido-escolta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.nido-automata {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+  padding: 4px 6px;
+  border: 2px solid var(--hud-edge);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nido-automata:not(.is-on, .is-lider) { opacity: 0.45; }
+.nido-automata.is-on { border-color: var(--visor-cian); }
+.nido-automata.is-lider { border-color: var(--visor-ambar); cursor: default; }
 
 .avisos {
   position: fixed;

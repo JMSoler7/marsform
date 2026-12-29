@@ -125,7 +125,7 @@ from django.conf import settings
 from . import bootstrap, calibracion, catalogo, support, terrain
 from .models import Player
 from .motor import (construccion, economia, muralla, obras_de_planeta, planeta, planos,
-                    poblacion, reservas, talleres, terraformacion, toma)
+                    poblacion, reservas, talleres, terraformacion, toma, zonas)
 
 ZERO = Decimal('0')
 
@@ -134,6 +134,8 @@ INICIO = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
 #: El paso más largo del reloj, en segundos.
 PASO_MAXIMO = 600
+# Lo que dura una incursión, contada de juego.
+SEGUNDOS_DE_INCURSION = 150
 
 #: El plano que se levanta cuando no hay ningún taller que subir ya mismo.
 BANCO = 'banco'
@@ -220,6 +222,8 @@ class EnJuego:
     # Si se pierde: lo que queda levantado, de 0 (intacta) a 1, y las máquinas caídas.
     avance: float
     caidos: list
+    # En una incursión, la zona que despeja (`motor.zonas`); en una conquista, `None`.
+    zona: int = None
 
 
 @dataclass
@@ -263,6 +267,7 @@ class Resultado:
 
     semilla: int
     radio: int
+    incursiones: int = 0
     # Cuándo quedó entero cada anillo, y cuándo se encontró cada chasis.
     anillos: dict = field(default_factory=dict)
     # El tramo de cada uno de los primeros anillos completados: `{anillo: Tramo}`.
@@ -349,8 +354,13 @@ class TramoEnCurso:
 class Partida:
     """La colonia simulada."""
 
-    def __init__(self, semilla, radio, cada=None, dias=None):
+    def __init__(self, semilla, radio, cada=None, dias=None, incursiones=True):
         self.cada = cada
+        # Con incursiones solo se juega lo que se ha despejado (`motor.niebla`).
+        self.incursiones = incursiones
+        self.mapa = zonas.reparto(semilla, radio)
+        self.despejadas = set()
+        self.vistas = set(self.mapa.zonas[zonas.CASA].celdas)
         self.hasta = None if dias is None else INICIO + timedelta(days=dias)
         self.semilla = semilla
         self.radio = radio
@@ -508,8 +518,17 @@ class Partida:
     def objetivos(self):
         """La frontera, de lo más cercano y blando a lo más lejano y duro."""
         return sorted(
-            self.frontera,
+            (c for c in self.frontera if not self.incursiones or c in self.vistas),
             key=lambda c: (terrain.cell_ring(*c), self.defensa(*c), c))
+
+    def nido(self):
+        """La zona en la que toca hacer incursión, o `None`: la más cercana a tiro."""
+        if not self.incursiones:
+            return None
+        cubiertas = self.despejadas | {
+            i for i, zona in enumerate(self.mapa.zonas) if zona.celdas <= self.vistas}
+        tiro = zonas.a_tiro(self.mapa, despejadas=cubiertas, colonia=set(self.parcelas))
+        return min(tiro, key=lambda i: (zonas.anillo(*self.mapa.zonas[i].nido), i), default=None)
 
     def defensa(self, x, y):
         if (x, y) not in self._defensas:
@@ -799,7 +818,7 @@ class Partida:
             return False
         celda, _ = self._objetivo()
         if celda is None:
-            return False
+            return self._empezar_incursion()
         brigada = self._libres_para_jugar()
         gana, medido = self.pronostico(*celda, brigada)
         self.intentos[celda] += 1
@@ -824,8 +843,25 @@ class Partida:
         self.resultado.segundos_jugando += segundos
         return True
 
+    def _empezar_incursion(self):
+        """Sin celda que jugar, se despeja: la incursión se da por ganada."""
+        zona = self.nido() if self._libres_para_jugar() else None
+        if zona is None:
+            return False
+        self.en_juego = EnJuego(
+            self.mapa.zonas[zona].nido, self.now + timedelta(seconds=SEGUNDOS_DE_INCURSION), True,
+            0.0, [], zona)
+        self.resultado.incursiones += 1
+        self.resultado.segundos_jugando += SEGUNDOS_DE_INCURSION
+        return True
+
     def _acabar_partida(self):
         juego, self.en_juego = self.en_juego, None
+        if juego.zona is not None:
+            self.despejadas.add(juego.zona)
+            self.vistas |= self.mapa.zonas[juego.zona].celdas
+            self._cambio()
+            return
         if juego.ganada:
             self.resultado.ganadas += 1
             self.avances.pop(juego.celda, None)
@@ -913,7 +949,7 @@ class Partida:
 
     def _puede_jugar(self):
         return (self.en_juego is None and any(m.slots > m.busy_count for m in self.maquinas)
-                and bool(self.frontera))
+                and bool(self.objetivos() or self.nido() is not None))
 
     def _precios_posibles(self):
         """Los precios de lo que se podría levantar o subir teniendo con qué pagarlo."""
@@ -1197,13 +1233,13 @@ class Partida:
         return resultado
 
 
-def simular(semilla, radio, cada=None, dias=None):
+def simular(semilla, radio, cada=None, dias=None, incursiones=True):
     """Una partida entera. Con los mismos argumentos, el mismo resultado.
 
     `cada` son las horas entre sesiones; sin él, el jugador está conectado todo el rato. Con `dias`,
     la partida no acaba antes de ese día.
     """
-    return Partida(semilla, radio, cada, dias).jugar()
+    return Partida(semilla, radio, cada, dias, incursiones).jugar()
 
 
 # ── muchas partidas ───────────────────────────────────────────────────────
@@ -1306,6 +1342,7 @@ def resumir(resultados):
         },
         'conquista': {
             'partidas': _cifras([r.partidas for r in resultados]),
+            'incursiones': _cifras([r.incursiones for r in resultados]),
             'porcentaje_ganadas': _cifras(
                 [100 * r.ganadas / r.partidas for r in resultados if r.partidas]),
             'horas_jugando': _cifras([r.segundos_jugando / 3600 for r in resultados]),

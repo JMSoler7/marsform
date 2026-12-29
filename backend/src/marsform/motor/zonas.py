@@ -117,8 +117,12 @@ def reparto(semilla, radio):
             destino = min(vecinas, key=lambda i: (len(zonas[i]), i))
             zonas[destino].add(celda)
             de[celda] = destino
-        # En un sector de radio 3 o más siempre hay alguna zona al lado.
-        assert len(sueltas) < len(retales)
+        # En un sector de radio 3 o más siempre hay alguna zona al lado; en uno menor, casa se los
+        # queda.
+        if len(sueltas) == len(retales):
+            zonas[CASA].update(sueltas)
+            de.update((celda, CASA) for celda in sueltas)
+            break
         retales = sueltas
 
     hechas = tuple(

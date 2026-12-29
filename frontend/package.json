@@ -11,6 +11,8 @@
     "iconos": "node scripts/iconos.mjs",
     "hornea": "node scripts/hornea.mjs",
     "pwa": "node scripts/pwa.mjs",
+    "incursion": "node scripts/incursion-ia.mjs",
+    "incursion:navegador": "node scripts/incursion.mjs",
     "muralla": "node scripts/muralla.mjs",
     "muralla:mide": "node scripts/muralla-mide.mjs"
   },

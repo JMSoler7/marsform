@@ -130,7 +130,11 @@ export default function BarraAcciones({
           <Glyph name="build" size={18} />
           <b>Construir</b>
         </button>
-        {action('2', 'conquistar', 'Conquistar', 'flag', repair)}
+        {/* Sin celda que conquistar y con un nido a tiro, el botón lleva a la incursión. */}
+        {!options.some((one) => one.tipo === 'conquistar')
+          && options.some((one) => one.tipo === 'incursion')
+          ? action('2', 'incursion', 'Incursión', 'flag')
+          : action('2', 'conquistar', 'Conquistar', 'flag', repair)}
         {action('3', 'subir', 'Subir', 'upgrade')}
         <button
           type="button"

@@ -23,6 +23,7 @@ CONSTRUIR = 'construir'
 SUBIR = 'subir'
 CONQUISTAR = 'conquistar'
 ALMACEN = 'almacen'
+INCURSION = 'incursion'
 
 # Con un sobrante de este caudal de tantas veces lo que da un productor de nivel 1, no se recomienda
 # ni levantar ni subir otro. Solo cambia lo que se señala: la orden se sigue aceptando.
@@ -31,6 +32,7 @@ SOBRA_DESDE = 5
 # La serie del taller de partida que da la tercera plaza (ver `catalogo/chasis.json`). Mientras no
 # llegue a ella, su ascenso se señala antes que otro más barato.
 TRIPODE = 'raso'
+PAPEL_DEL_TRIPODE = 'shooter'
 SERIE_TERCERA_PLAZA = 3
 
 VECINAS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
@@ -222,6 +224,24 @@ def conquistar(colonia, *, planos, sabe, en_niebla, dificultad_en, ajustes):
     return Opcion(CONQUISTAR, x, y, cuantas=len(posibles), dificultad=partida)
 
 
+def incursionar(colonia, nidos):
+    """El nido al que entrar, o `None`: el de menos nivel y, a igualdad, el más cercano. `nidos` son
+    las fichas de los que están a tiro. Hace falta quien mande: un Trípode libre o, donde no hay
+    ninguno, cualquiera.
+    """
+    quien = [m for m in colonia.maquinas if m.soldier_type]
+    jefes = [m for m in quien if m.soldier_type.role == PAPEL_DEL_TRIPODE] or quien
+    if not nidos or not any(m.slots > m.busy_count for m in jefes):
+        return None
+    tomadas = colonia.celdas() or {(0, 0)}
+
+    def lejos(nido):
+        return min(max(abs(nido['x'] - x), abs(nido['y'] - y)) for x, y in tomadas)
+
+    nido = min(nidos, key=lambda n: (n['nivel'], lejos(n), n['x'], n['y']))
+    return Opcion(INCURSION, nido['x'], nido['y'], cuantas=len(nidos))
+
+
 def almacen(colonia, planos):
     """Las reservas llenas, o `None`. No señala celda: el techo se sube levantando otra nave de
     acopio, así que lleva a su plano en el catálogo.
@@ -252,10 +272,11 @@ def _una_obra(colonia, planos, levantar, ascenso):
     return levantar or ascenso
 
 
-def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, now, ajustes):
+def opciones(
+        colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, now, ajustes, nidos=()):
     """Todo lo que se puede hacer ahora, como lista de `Opcion`. Vacía si no hay nada.
 
-    El orden es el de la pantalla, que solo enseña las primeras: conquistar, una
+    El orden es el de la pantalla, que solo enseña las primeras: conquistar, la incursión, una
     obra (construir o subir, nunca las dos) y el almacén.
 
     `planos` es el catálogo; `sabe(plano)`, si la colonia sabe construirlo; y las tres funciones de
@@ -265,6 +286,7 @@ def opciones(colonia, *, planos, sabe, yacimiento_en, en_niebla, dificultad_en, 
         conquistar(
             colonia, planos=planos, sabe=sabe, en_niebla=en_niebla, dificultad_en=dificultad_en,
             ajustes=ajustes),
+        incursionar(colonia, nidos),
         _una_obra(
             colonia, planos,
             construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),

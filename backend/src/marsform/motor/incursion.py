@@ -7,6 +7,10 @@ Las cifras llegan en `reglas`, el contenido de `catalogo/incursion.json`.
 import math
 from typing import NamedTuple
 
+# Quién manda (tú) y cuántos te siguen como mucho.
+LIDER = 'raso'
+ESCOLTA = 2
+
 # ── las pistas de lo que hay en una zona ─────────────────────────────────────
 
 GIGANTE = 'gigante'
@@ -17,8 +21,6 @@ DEPOSITO = 'deposito'
 
 TUNELES = 'tuneles'
 DURACION = 'duracion'
-SIN_SELLAR = 'sin_sellar'
-SELLADOS = 'sellados'
 CAIDOS = 'caidos'
 
 
@@ -59,17 +61,13 @@ def revisar(*, ganada, sellados, antes, tuneles, duracion, caidos, automatas, tr
     """Si lo que cuenta el cliente al terminar se puede creer. Devuelve un `Final` o un `Rechazo`.
 
     Como `muralla.revisar`, es una validación mínima. `antes` son los túneles que ya estaban
-    sellados, que no se pueden perder; `tuneles`, cuántos tiene el nido.
+    sellados, que no se pueden perder; `tuneles`, cuántos tiene el nido. Sellarlos es cosa del
+    jugador: se gana y se pierde con cualquier número.
     """
     if (not isinstance(sellados, list) or not all(type(t) is int for t in sellados)
             or len(set(sellados)) != len(sellados)
             or not set(antes) <= set(sellados) <= set(range(tuneles))):
         return Rechazo(TUNELES)
-    if ganada and len(sellados) < tuneles:
-        return Rechazo(SIN_SELLAR)
-    if not ganada and len(sellados) == tuneles:
-        return Rechazo(SELLADOS)
-
     limites = reglas['duracion']
     if (type(duracion) not in (int, float) or not math.isfinite(duracion) or duracion < 0
             or duracion > min(limites['maxima'], transcurrido + limites['margen'])):

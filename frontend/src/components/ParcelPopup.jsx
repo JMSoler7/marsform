@@ -1,5 +1,7 @@
 import Glyph from './Glyph'
+import NidoPanel from './NidoPanel'
 import ParcelPanel from './ParcelPanel'
+import { inFog, knownCells, nestAt } from '../game/niebla'
 
 /**
  * **La celda elegida, en su propia ventana.**
@@ -32,7 +34,11 @@ import ParcelPanel from './ParcelPanel'
  * `onAssign`—, cada uno apagando un botón en silencio, sin error y sin aviso. Un intermediario que
  * no enumera no puede olvidarse de ninguno.
  */
-export default function ParcelPopup({ onClose, ...panel }) {
+export default function ParcelPopup({ onClose, onRaid, ...panel }) {
+  const { x, y } = panel.selected
+  // Un nido a tiro tiene su ficha; en la niebla no hay nada más que contar.
+  const nido = nestAt(panel.player, x, y)
+  const tapada = inFog(knownCells(panel.player), x, y)
   return (
     <div className="plate riveted parcel-pop">
       <button
@@ -45,7 +51,18 @@ export default function ParcelPopup({ onClose, ...panel }) {
         <Glyph name="close" size={12} />
       </button>
       <div className="well pop-body">
-        <ParcelPanel {...panel} />
+        {nido && (
+          <NidoPanel
+            key={`${x},${y}`}
+            nido={nido}
+            player={panel.player}
+            config={panel.config}
+            busy={panel.busy}
+            onEnter={onRaid}
+            conConquista={!tapada && !panel.parcel?.owner}
+          />
+        )}
+        {!(nido && tapada) && <ParcelPanel {...panel} />}
       </div>
     </div>
   )

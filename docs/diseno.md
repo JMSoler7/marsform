@@ -41,6 +41,7 @@
 - [16. Lo que ha visto el dueño jugando](#16-lo-que-ha-visto-el-dueño-jugando)
 - [17. La interfaz: menos es más](#17-la-interfaz-menos-es-más)
 - [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
+- [19. La incursión al nido](#19-la-incursión-al-nido)
 
 ---
 
@@ -100,8 +101,8 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
 
 Tomadas el 24/12/2026:
 
-7. **Hay niebla.** Más allá de lo conocido no se sabe qué hay. No se explora: ganar terreno
-   despeja (cambiado el 28/12/2026, sección 13).
+7. **Hay niebla.** Más allá de lo conocido no se sabe qué hay. No se explora con esperas: se
+   despeja jugando, destruyendo nidos (cambiado el 29/12/2026, secciones 13 y 19).
 8. **El planeta también se pisa, en 3D.** El juego web es la consola de la colonia; el 3D es lo
    que ve un autómata ahí fuera. **Todo se puede jugar solo con la consola**: el 3D acelera y
    descubre, nunca es obligatorio (sección 14).
@@ -404,7 +405,7 @@ noche.
 | **3. La población** | Colonos, viviendas, comida, el gran hito de salir de la muralla | La curva larga |
 | **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
 | **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
-| **6. La niebla** (puede ir ya, en paralelo a la fase 2) | La niebla en el mapa, que se despeja al ganar terreno (sección 13) | Cada conquista descubre algo |
+| **6. La niebla** (puede ir ya, en paralelo a la fase 2) | La niebla en el mapa, que se despeja con incursiones (secciones 13 y 19) | Cada conquista descubre algo |
 | **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata y ayudar en una obra (sección 14) | El planeta que transformas, visto desde dentro |
 
 ---
@@ -431,9 +432,10 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 
 ## 13. La niebla
 
-> **Decidido el 28/12/2026** por el dueño: «la mecánica de reconocer la veo como muy tonta». Era
-> pulsar un botón y esperar, sin nada que decidir. **El explorador se retira: al ganar una celda se
-> despejan sus vecinas.**
+> **Decidido el 29/12/2026** por el dueño: la incursión es la forma de despejar la niebla, «pero en
+> lugar de una sola celda, varias, para que no se sienta tan repetitivo». Sustituye a «al ganar una
+> celda se despejan sus vecinas» (28/12/2026), que se puede volver a poner con un interruptor para
+> compararlas jugando.
 
 De las celdas en la niebla no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay
 debajo).
@@ -444,16 +446,31 @@ debajo).
 | **Conocida** | el terreno, los bichos, si hay depósito | jugar su conquista (§18) si toca la colonia |
 | **Conquistada** | todo | construir, como ahora |
 
-- **Se conoce** lo que está a un paso (diagonales incluidas) de una celda tuya o de la muralla
-  inicial. Lo conocido no vuelve a la niebla.
-- **Se ve al ganar:** al volver al mapa, la niebla de las vecinas se abre alrededor de la celda
-  conquistada, sin ventanas y sin alargar la vuelta.
-- **La torre de vigía ve más lejos:** despeja lo que haya a tres pasos. Si se pierde o se derriba,
-  lo que ya se vio se queda visto.
+- **La niebla se reparte en zonas** de varias celdas, cada una con su nido. El reparto sale de la
+  semilla. La zona de la colonia se ve desde el principio y no tiene nido.
+- **Se despeja destruyendo el nido** (§19): se abre la zona entera, desde el nido y sin ventanas.
+  Ganar una celda no despeja las vecinas. Lo visto no vuelve a la niebla.
+- **Los nidos a tiro se ven sobre la niebla**, con el contorno de lo que tapan: los de las zonas
+  pegadas a lo conocido. Mientras quede niebla, hay alguno.
+- **La torre de vigía no despeja:** de las zonas a tres pasos dice qué hay antes de entrar
+  (terrenos, depósitos y bichos).
 - **En la niebla se intuyen cosas:** en las celdas pegadas a lo conocido se ve un brillo si hay
   nido o gigante y una veta si hay depósito. Sin cifras ni tipo. Más allá, niebla sin más.
   «Gigante» es el que guarda lo enterrado: desde el tercer anillo toda celda trae el suyo, y ése
   no brilla.
+
+### El interruptor
+
+«Incursiones», en ☰, bajo «Pruebas». Es de cada partida, se guarda en el servidor, empieza
+encendido y se cambia cuando se quiera. Es provisional: el dueño elegirá una de las dos formas.
+
+- **Encendido:** lo de arriba.
+- **Apagado:** como antes. Se conoce lo que está a un paso de una celda tuya o de la muralla
+  inicial, la vigía despeja a tres pasos y no hay nidos ni textos de incursiones.
+- **Cambiarlo nunca tapa nada** en ninguno de los dos sentidos. Las zonas despejadas y los túneles
+  sellados se conservan.
+
+La regla se decide en `motor/niebla.py`; la interfaz la sabe por `player.con_incursiones`.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 
@@ -705,3 +722,40 @@ La economía, los edificios, los planetas. Las máquinas siguen
 saliendo de talleres y cocheras; lo que cambia es para qué: ya no se «mandan» a una obra, se
 juega con ellas.
 
+---
+
+## 19. La incursión al nido
+
+> **Decidido el 29/12/2026** por el dueño, después de jugar el prototipo (rama
+> `prototipo-incursion`): le ha «gustado mucho». Cómo se despeja la niebla, en la §13.
+
+Entras en un cañón con tus autómatas, llegas al nido, pones la carga y sales antes de que reviente.
+
+- **Se ve desde arriba**, con los bichos, los efectos, el sonido y los autómatas de la muralla.
+- **Tres fases:** la **ida** (se puede pasar de puntillas entre los que duermen; el tiro
+  despierta), la **carga** (hay que quedarse junto al nido mientras sale la horda) y la **huida**
+  (cuenta atrás hasta la salida).
+- **Los túneles sueltan bichos** hasta que se sellan a tiros. Sellarlos no es obligatorio y
+  **los sellados se quedan sellados** para el siguiente intento.
+- **Llevas tú el Trípode** y te siguen hasta dos autómatas de los libres, a elegir, con sus
+  cifras según el taller. La habilidad de cada uno va en su versión más simple y la usan solos.
+  Entrando solo, o con uno, hay menos bichos. En un planeta sin Trípode manda el primero que haya.
+- **La primera es corta y fácil** y explica los mandos sobre la marcha, sin ventanas.
+- **Ganada:** revienta el cañón, se vuelve directo al mapa, sin resumen, y la zona se abre.
+- **Perdida o retirada** (cae tu Trípode, o no sales a tiempo): los caídos quedan averiados unos
+  minutos y se puede volver a intentar.
+
+| mando | qué hace |
+| --- | --- |
+| **W A S D** o las flechas | andar |
+| **Clic izquierdo** mantenido | dispara |
+| **Espacio** o **Q** | cañonazo, hacia el ratón |
+| **Mayús** | impulso |
+| **Clic derecho** / **E** | la escolta va ahí / vuelve contigo |
+| **P** o **Esc**, **M** | pausa y silencio |
+
+El izquierdo dispara y Espacio lanza la habilidad, como en la muralla.
+
+El nivel del nido crece con el anillo. Las cifras están puestas a ojo, sin equilibrar: las reglas
+en `frontend/src/game/incursion/simulacion.js` y los túneles y la duración en
+`catalogo/incursion.json`. El servidor comprueba lo mínimo del resultado, como en la muralla.
