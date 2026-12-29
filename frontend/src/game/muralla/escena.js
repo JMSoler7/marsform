@@ -350,7 +350,7 @@ export function crearEscena(lienzo, J, { semilla, anillo }) {
         x.arc(64, 64, 54, 0, 7)
         x.fill()
         x.fillStyle = '#1b0d14'
-        x.font = '800 74px system-ui,sans-serif'
+        x.font = "400 80px 'Share Tech Mono', monospace"
         x.textAlign = 'center'
         x.textBaseline = 'middle'
         x.fillText(i + 1, 64, 70)

@@ -73,6 +73,8 @@ export default function Muralla({
       const [reglas, dibujo, minimapa] = await Promise.all([
         import('../game/muralla/simulacion'), import('../game/muralla/escena'),
         import('../game/muralla/minimapa'),
+        // La letra de las chapas con número del 3D se pinta una sola vez: tiene que estar ya.
+        document.fonts.load("80px 'Share Tech Mono'").catch(() => {}),
       ])
       for (const vieja of player.conquistas ?? []) await cierraVieja(vieja)
       const res = await api.post('/marsform/conquista/empezar/', { x: celda.x, y: celda.y })
@@ -439,8 +441,10 @@ export default function Muralla({
 
       {!partida && !error && <p className="muralla-espera" role="status">Bajando a la celda…</p>}
 
+      {(error || resumen) && <div className="muralla-velo" />}
+
       {error && (
-        <div className="muralla-panel plate riveted">
+        <div className="muralla-panel">
           <p className="alarm">{error}</p>
           <button type="button" className="btn btn-go" onClick={onClose}>Volver al mapa</button>
         </div>
@@ -461,13 +465,13 @@ export default function Muralla({
                   onClick={pausa ? seguir : pausar}
                   aria-label="Pausa" aria-pressed={pausa} title="Pausa (Esc)"
                 >
-                  <Glyph name={pausa ? 'play' : 'pause'} size={18} />
+                  <Glyph name={pausa ? 'play' : 'pause'} size={20} />
                 </button>
                 <button
                   type="button" className="btn muralla-icono muralla-sonido" onClick={alternaSilencio}
                   aria-label="Silencio" aria-pressed={mudo} title="Silencio (M)"
                 >
-                  <Glyph name={mudo ? 'silencio' : 'sonido'} size={18} />
+                  <Glyph name={mudo ? 'silencio' : 'sonido'} size={20} />
                 </button>
               </div>
               <div className="muralla-tarjetas">
@@ -498,11 +502,15 @@ export default function Muralla({
               type="button" className="muralla-pausa" onClick={seguir}
               onContextMenu={(e) => e.preventDefault()}
             >
-              Pausa
+              <span>Pausa</span>
             </button>
           )}
 
-          {hud.combo > 2 && <p className="muralla-combo">×{hud.combo}<small>de golpe</small></p>}
+          {hud.combo > 2 && (
+            <p className="muralla-combo">
+              <span className="muralla-cifra">×{hud.combo}</span><small>de golpe</small>
+            </p>
+          )}
 
           {ayuda && !acabada && (
             <div className="muralla-ayuda">
@@ -532,34 +540,43 @@ export default function Muralla({
       {fin && !resumen && !envio && <p className="muralla-espera" role="status">Guardando…</p>}
 
       {resumen && (
-        <div className="muralla-panel plate riveted">
-          <h2>{J.S.ganada ? 'La celda es tuya' : 'La muralla queda a medias'}</h2>
+        <div className="muralla-panel">
+          <h2 className={J.S.ganada ? undefined : 'perdida'}>
+            {J.S.ganada ? 'La celda es tuya' : 'La muralla queda a medias'}
+          </h2>
           <p>
-            {J.S.ganada
-              ? `Cerrada en ${Math.round(J.S.duracion)} s`
-              : `Muro: ${Math.round(J.prog() * 100)} %`}
+            {J.S.ganada ? 'Cerrada en ' : 'Muro: '}
+            <span className="muralla-cifra">
+              {J.S.ganada ? `${Math.round(J.S.duracion)} s` : `${Math.round(J.prog() * 100)} %`}
+            </span>
           </p>
-          {envio?.botin > 0 && <p className="muralla-botin">+{formatAmount(envio.botin)} monedas</p>}
+          {envio?.botin > 0 && (
+            <p className="muralla-botin">
+              <span className="muralla-cifra">+{formatAmount(envio.botin)}</span> monedas
+            </p>
+          )}
           {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
           {envio?.error && <p className="alarm">{envio.error}</p>}
-          {envio?.reintentar && (
-            <button type="button" className="btn" onClick={envia}>Reintentar</button>
-          )}
-          {otraVez && (
+          <div className="muralla-acciones">
+            {envio?.reintentar && (
+              <button type="button" className="btn" onClick={envia}>Reintentar</button>
+            )}
+            {otraVez && (
+              <button
+                ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onRetry}
+              >
+                Otra vez
+              </button>
+            )}
             <button
-              ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onRetry}
+              ref={otraVez ? undefined : principal}
+              type="button" className={otraVez ? 'btn' : 'btn btn-go'}
+              title={otraVez ? undefined : 'Intro'}
+              disabled={!envio} onClick={onClose}
             >
-              Otra vez
+              {envio ? 'Volver al mapa' : 'Guardando…'}
             </button>
-          )}
-          <button
-            ref={otraVez ? undefined : principal}
-            type="button" className={otraVez ? 'btn' : 'btn btn-go'}
-            title={otraVez ? undefined : 'Intro'}
-            disabled={!envio} onClick={onClose}
-          >
-            {envio ? 'Volver al mapa' : 'Guardando…'}
-          </button>
+          </div>
         </div>
       )}
     </div>
@@ -576,8 +593,8 @@ function Averias({ caidos, vuelven }) {
   if (quedan !== null && quedan <= 0) return null
   return (
     <p className="muralla-averias">
-      {caidos} {caidos === 1 ? 'averiado' : 'averiados'}
-      {quedan !== null && ` · ${formatLeft(quedan)}`}
+      <span className="muralla-cifra">{caidos}</span> {caidos === 1 ? 'averiado' : 'averiados'}
+      {quedan !== null && <span className="muralla-cifra">{` · ${formatLeft(quedan)}`}</span>}
     </p>
   )
 }
@@ -602,16 +619,18 @@ function Tarjeta({ b, n, elegida, onPointerDown }) {
       title={b.nombre}
       onPointerDown={onPointerDown}
     >
-      <i style={{ background: COLORES[b.chasis] }}>{n}</i>
-      <span className="muralla-datos">
-        <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
-          {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
-          <b>{estado}</b>
-          {lista && elegida && <kbd>Espacio</kbd>}
-          {!lista && !caido && <em>{Math.ceil(b.falta)} s</em>}
-        </span>
-        <span className="muralla-vida">
-          <s className={b.vida < 0.35 ? 'poca' : ''} style={{ width: `${b.vida * 100}%` }} />
+      <span className="muralla-tarjeta">
+        <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+        <span className="muralla-datos">
+          <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
+            {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
+            <b>{estado}</b>
+            {lista && elegida && <kbd>Espacio</kbd>}
+            {!lista && !caido && <em>{Math.ceil(b.falta)} s</em>}
+          </span>
+          <span className="muralla-vida">
+            <s className={b.vida < 0.35 ? 'poca' : ''} style={{ width: `${b.vida * 100}%` }} />
+          </span>
         </span>
       </span>
     </button>
