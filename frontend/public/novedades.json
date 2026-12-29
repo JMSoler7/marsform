@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Incursión: al poner la bomba, que el nido no tape y se vea cuánto falta",
+    "texto": "Al poner la bomba, el nido ya no tapa la vista, un anillo marca dónde quedarte y ves sobre la bomba los segundos que faltan.",
+    "pr": 735,
+    "issue": 733
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "El saqueo (3): construir y mejorar, al momento",
     "texto": "Construir y mejorar ya es al momento (solo el Puerto tarda), y las grúas y los colonos ahora hacen que tus autómatas averiados vuelvan antes.",
     "pr": 734,
