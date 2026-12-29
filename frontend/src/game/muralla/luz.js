@@ -31,6 +31,10 @@ export const LUCES = {
   },
 }
 
+LUCES.frente = {
+  fondo: '#e39a62', niebla: [36, 92], hemi: ['#ffdcb8', '#7a4048', 1.5],
+  sol: ['#ffe2b0', 2.8, [26, 30, -22]], expo: 1,
+}
 LUCES.cerrada = {
   fondo: '#04060c', niebla: [44, 100], hemi: ['#5a78c0', '#1a1424', 0.3],
   sol: ['#7f9ce0', 0.22, [-20, 28, -18]], expo: 1.15,

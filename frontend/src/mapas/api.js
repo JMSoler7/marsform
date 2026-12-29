@@ -2,7 +2,7 @@
 import { MAPAS } from '../game/muralla/mapas'
 import D from './datos.json'
 
-export const eleccion = { mapa: 'desfiladero', nivel: 'normal', semilla: null }
+export const eleccion = { mapa: 'frente', nivel: 'normal', semilla: null }
 export const player = {
   conquistas: [],
   soldiers: [{ type: { key: 'raso', role: 'raso' }, level: 3, slots: 4, out: 0 }],

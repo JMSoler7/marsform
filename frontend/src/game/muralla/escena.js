@@ -52,8 +52,9 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   ren.toneMapping = THREE.ACESFilmicToneMapping
   const scene = new THREE.Scene()
   const cam = new THREE.PerspectiveCamera(CAMARA.fov, 1, 1, 200)
-  const CP = new THREE.Vector3(...(toma?.desde ?? CAMARA.desde))
-  const CL = new THREE.Vector3(...(toma?.a ?? CAMARA.a))
+  const detras = J.mapa?.camara
+  const CP = new THREE.Vector3(...(toma?.desde ?? detras?.desde ?? CAMARA.desde))
+  const CL = new THREE.Vector3(...(toma?.a ?? detras?.a ?? CAMARA.a))
   const hemi = new THREE.HemisphereLight()
   scene.add(hemi)
   const sol = new THREE.DirectionalLight()
@@ -102,7 +103,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     comp.setPixelRatio(ren.getPixelRatio())
     comp.setSize(w, h)
     cam.aspect = w / juego
-    cam.fov = toma?.fov ?? angulo(w / juego, juego)
+    cam.fov = toma?.fov ?? detras?.fov ?? angulo(w / juego, juego)
     if (arriba) cam.setViewOffset(w, juego, 0, -arriba, w, h)
     else cam.clearViewOffset()
     cam.updateProjectionMatrix()
@@ -217,7 +218,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sy, s * sz, ...giro),
         ROCA[i % ROCA.length]))
     }
-    for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
+    for (const [x, z, r, h] of detras ? [] : [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
       let y = 0
       for (let k = 0; k < 4; k++) {
         const hh = h / 4
@@ -833,6 +834,27 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   // El arma apunta a la altura de un cuerpo, no al suelo: se dispara a lo que se ve.
   const cuerpos = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.7)
   const enCuerpos = new THREE.Vector3()
+  // Desde detrás, el suelo se ve casi de canto: se apunta al bicho que haya bajo la mira y, si no
+  // hay ninguno, al suelo, sin pasarse de lejos.
+  let enMira = false
+  function apuntaDeCara() {
+    enMira = true
+    const { origin: o, direction: d } = rayo.ray
+    const hasta = (y) => (d.y < -0.02 ? min((o.y - y) / -d.y, 75) : 75)
+    const en = (t) => ({ x: o.x + d.x * t, z: o.z + d.z * t })
+    let mejor = null
+    for (const b of J.bugs) {
+      if (b.dead) continue
+      const [bx, by, bz] = [b.x - o.x, b.y + b.d.s * 1.3 - o.y, b.z - o.z]
+      const t = bx * d.x + by * d.y + bz * d.z
+      const lejos = hypot(bx - d.x * t, by - d.y * t, bz - d.z * t)
+      // El margen crece con la distancia: de lejos son cuatro píxeles.
+      // Entre varios, el más centrado.
+      const k = lejos / (b.d.s * 1.3 + t * 0.012)
+      if (t > 0 && k < (mejor?.k ?? 1)) mejor = { k, x: b.x, z: b.z }
+    }
+    return { ...en(hasta(0)), tiro: mejor ? { x: mejor.x, z: mejor.z } : en(hasta(0.7)) }
+  }
 
   return {
     /** Vuelve a medir el lienzo y lo pinta: cambiar de tamaño lo borra. */
@@ -846,6 +868,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       const r = lienzo.getBoundingClientRect()
       v2.set(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2)
       rayo.setFromCamera(v2, cam)
+      if (detras) return apuntaDeCara()
       if (!rayo.ray.intersectPlane(suelo, punto) || !rayo.ray.intersectPlane(cuerpos, enCuerpos)) {
         return null
       }
@@ -860,6 +883,11 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     /** Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. */
     pinta(dt, real) {
       for (const e of J.sucesos) cuenta(e)
+      // Con el ratón quieto, los bichos siguen pasando por la mira.
+      if (detras && enMira && !J.S.end) {
+        rayo.setFromCamera(v2, cam)
+        J.mando.tiro = apuntaDeCara().tiro
+      }
       pintaAutomatas(dt)
       pintaTirador(dt)
       pintaBichos(dt)

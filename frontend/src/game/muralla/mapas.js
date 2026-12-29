@@ -27,6 +27,25 @@ export const MAPAS = {
       roca(26.3, 9.5, 2.8, 2.3),
     ],
   },
+  frente: {
+    nombre: 'El frente', lema: 'Desde detrás del arma: la horda te viene de cara', aviso: 'Vienen de frente', luz: 'frente',
+    P: [[-12, -13], [3, -13.5], [6, -6.8], [7, 0], [6, 6.8], [3, 13.5], [-12, 13]],
+    roca: [0, 5],
+    alturas: [0, 0, 0, 0],
+    salidas: [[3, -3], [3, 3.5], [1, -8], [1, 8.5]],
+    // Detrás del tirador, por encima del hombro.
+    camara: { desde: [-21, 10.2, 3.4], a: [12, 0, 0], fov: 50 },
+    // La horda espera solo enfrente, a lo lejos.
+    vista: { zN: -24, zS: 24, hwN: 46, hwS: 46, aspecto: 1.9, tramo: [0.39, 0.61] },
+    horda: 1.3, tope: 1.5,
+    rocas: [
+      roca(-9.5, -16.6, 3, 5), roca(-4, -17, 3.2, 6.5), roca(1.6, -17.4, 3.3, 5.5), roca(7, -18.6, 3.4, 7.5), roca(13, -20.6, 3.8, 6),
+      roca(20, -22.6, 4.2, 9), roca(28, -24.5, 4.6, 7), roca(-9.5, 16.8, 3, 4), roca(-4, 17.2, 3.2, 5.5), roca(1.6, 17.6, 3.3, 7),
+      roca(7, 18.8, 3.4, 5.5), roca(13, 20.8, 3.8, 8), roca(20, 22.8, 4.2, 6.5), roca(28, 24.6, 4.6, 9.5),
+      // Dos peñascos en medio que parten la carga.
+      roca(22, -5.5, 2.2, 3.2), roca(29, 7, 2.6, 4),
+    ],
+  },
   hueco: {
     nombre: 'Suelo hueco', lema: 'Se abren túneles dentro. Dos cañonazos los sellan', aviso: 'El suelo suena a hueco',
     luz: 'tormenta',
@@ -35,7 +54,7 @@ export const MAPAS = {
     alturas: [0.4, 0.2, 0, 0, 0, 0.2, 0.4],
     // Qué parte de la horda ha salido ya cuando se abre cada uno; el aviso, en segundos; lo que
     // aguantan, en balas del tirador; cada cuánto sueltan y cuántos.
-    tuneles: { cuando: [0.1, 0.36, 0.62], aviso: 2.4, balas: 60, cada: 2.6, suelta: 4 },
+    tuneles: { cuando: [0.1, 0.36, 0.62], aviso: 2.4, balas: 60, cada: 1.5, suelta: 4, cupo: 12 },
   },
   noche: {
     nombre: 'Noche cerrada', lema: 'Tu foco los alumbra y los frena. A oscuras, corren', aviso: 'Alumbra con el ratón',

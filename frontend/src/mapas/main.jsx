@@ -12,7 +12,7 @@ const SIEMPRE = {
   P: [[-12, -9], [-4, -10.6], [5, -10.2], [12, -5.2], [12, 5.2], [5, 10.2], [-4, 10.6], [-12, 9]], roca: [], rocas: [],
 }
 const TODOS = { ...MAPAS, siempre: SIEMPRE }
-const ORDEN = ['desfiladero', 'hueco', 'noche', 'siempre']
+const ORDEN = ['frente', 'hueco', 'noche', 'siempre']
 const CLAVE = 'marsform.mapas_prototipo'
 const lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) ?? {} } catch { return {} } }
 const q = new URLSearchParams(location.search)
@@ -35,7 +35,7 @@ function Plano({ id }) {
 
 function App() {
   const [juega, setJuega] = useState(q.has('mapa') ? 1 : 0)
-  const [mapa, setMapa] = useState(q.get('mapa') ?? 'desfiladero')
+  const [mapa, setMapa] = useState(q.get('mapa') ?? 'frente')
   const [nivel, setNivel] = useState(q.get('nivel') ?? lee().nivel ?? 'normal')
   const [ganado, setGanado] = useState(false)
   const [hechos, setHechos] = useState(() => lee().hechos ?? {})

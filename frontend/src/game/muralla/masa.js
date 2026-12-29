@@ -47,7 +47,7 @@ function contorno(vista, margen, radio) {
 }
 
 /** Deja en `o.x` y `o.z` el punto de la «U» a `u`, `fuera` unidades más allá de lo que se ve. */
-function punto(borde, u, fuera, o = {}) {
+function enBorde(borde, u, fuera, o = {}) {
   let s = clamp(u) * borde.largo
   let i = 0
   // Con `u` = 1 el redondeo puede dejar algo de más: se queda al final del último.
@@ -60,7 +60,9 @@ function punto(borde, u, fuera, o = {}) {
   return o
 }
 
-export function crearMasa({ semilla, total, gigantes }) {
+/** `tramo`, qué parte de la «U» ocupa: `[de, a]`; sin él, entera. */
+export function crearMasa({ semilla, total, gigantes, tramo = [0, 1] }) {
+  const punto = (b, u, fuera, o) => enBorde(b, tramo[0] + (tramo[1] - tramo[0]) * clamp(u), fuera, o)
   const R = azar(semilla ^ 0x6d61)
   let vista = campo()
   let meta = vista

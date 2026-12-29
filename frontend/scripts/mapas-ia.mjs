@@ -13,17 +13,17 @@ for (let k = 1; k <= n; k++) {
   const J = crearPartida({ ...structuredClone(D[nivel]), tirador: D.tirador, alturas: MAPAS[mapa]?.alturas ?? D.alturas, semilla: k * 7919, mapa })
   const estado = {}
   const juega = torpe ? T.juegaTorpe : juegaPaso
-  let pico = 0, sellados = 0, quieto = 0
+  let pico = 0, asoman = 0, sellados = 0, quieto = 0
   const antes = new Map()
   while (!J.S.end && J.S.t < 300) {
     juega(J, estado)
     // La IA también sella: si hay un túnel abierto cerca, el cañonazo es para él.
-    const u = J.tuneles.find((o) => !o.dead)
+    const u = !process.env.NOSELLA && J.tuneles.find((o) => !o.dead)
     if (u) for (const b of J.bots) if (b.habilidad === 'canonazo' && !b.down && b.c <= 0 && Math.hypot(b.x - u.x, b.z - u.z) < 19 && (!torpe || J.S.t % 2 < 0.02)) {
       const m = { x: J.mando.x, z: J.mando.z }; Object.assign(J.mando, { x: u.x, z: u.z }); J.habilidad(b); Object.assign(J.mando, m)
     }
     J.paso(1 / 60)
-    for (const e of J.sucesos) if (e.tipo === 'sellado') sellados++
+    for (const e of J.sucesos) { if (e.tipo === 'sellado') sellados++; if (e.tipo === 'asoma') asoman++ }
     J.sucesos.length = 0
     pico = Math.max(pico, J.bugs.filter((b) => !b.dead).length)
     if (Math.round(J.S.t * 60) % 240 === 0) for (const b of J.bugs) {
@@ -33,9 +33,9 @@ for (let k = 1; k <= n; k++) {
       antes.set(b.uid, [b.x, b.z])
     }
   }
-  filas.push({ g: J.S.ganada, t: J.S.duracion ?? J.S.t, pico, sellados, quieto, caidos: J.bots.filter((b) => b.down).length, restan: J.restan })
+  filas.push({ g: J.S.ganada, t: J.S.duracion ?? J.S.t, pico, asoman, sellados, quieto, caidos: J.bots.filter((b) => b.down).length, restan: J.restan })
 }
 const med = (k) => (filas.reduce((a, f) => a + Number(f[k]), 0) / n).toFixed(1)
-console.log(mapa.padEnd(12), nivel, torpe ?? 'ia', `gana ${filas.filter((f) => f.g).length}/${n} · ${med('t')} s · pico ${med('pico')} · sellados ${med('sellados')} · quietos ${med('quieto')} · caídos ${med('caidos')} · restan ${med('restan')}`)
+console.log(mapa.padEnd(12), nivel, torpe ?? 'ia', `gana ${filas.filter((f) => f.g).length}/${n} · ${med('t')} s · pico ${med('pico')} · asoman ${med('asoman')} · sellados ${med('sellados')} · quietos ${med('quieto')} · caídos ${med('caidos')} · restan ${med('restan')}`)
 await v.close()
 process.exit(0)
