@@ -130,11 +130,10 @@ export default function Saqueo({
             <>
               <Botones combate={combate} acabada={acabado} />
               <div className="muralla-tarjetas">
-                {hud.automatas.map((a) => <Tarjeta key={a.id} a={a} />)}
+                {hud.automatas.map((a) => (
+                  <Tarjeta key={a.id} a={a} impulso={a.yo ? hud.salto : null} />
+                ))}
               </div>
-              <span className={`saqueo-salto${hud.salto >= 1 ? ' lista' : ''}`}>
-                Impulso <kbd>Mayús</kbd>
-              </span>
               <button
                 type="button" className={`saqueo-nave ${hud.nave.estado}`} onClick={llama}
                 disabled={hud.nave.estado !== 'libre' || acabado}
