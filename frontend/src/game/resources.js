@@ -47,22 +47,17 @@ export function missingText(cost, wallet) {
 }
 
 /**
- * A qué edificio llevar cuando una reserva impide pagar un precio: `{ key, label }`, o `null`.
+ * A dónde llevar cuando no se puede pagar un precio: `{ key, label }`, o `null` si alcanza.
  *
- * `reservas` son las del jugador. La perforadora, si de la que falta no entra nada; la nave de
- * acopio, si el precio no cabe en el techo. Si está entrando y cabe solo hay que esperar, y lo que
- * falte de monedas no cuenta. Sale uno solo, y sin entrada va antes que sin sitio.
+ * `reservas` son las del jugador. La nave de acopio, si el precio no cabe en el techo, porque
+ * saquear no lo arregla; si faltan monedas o una reserva, el saqueo. Sale uno solo.
  */
-export function reserveFix(cost, reservas) {
-  const missing = (reservas ?? []).filter(
-    (reserve) => Number(cost?.[reserve.key] ?? 0) > Number(reserve.cantidad))
-  if (missing.some((reserve) => Number(reserve.por_hora) === 0)) {
-    return { key: 'perforadora', label: 'Perforadora' }
-  }
-  if (missing.some((reserve) => Number(cost[reserve.key]) > Number(reserve.techo))) {
+export function reserveFix(cost, wallet, reservas) {
+  if (!cost || canAfford(wallet, cost)) return null
+  if ((reservas ?? []).some((reserve) => Number(cost[reserve.key] ?? 0) > Number(reserve.techo))) {
     return { key: 'acopio', label: 'Nave de acopio' }
   }
-  return null
+  return { key: 'saqueo', label: 'Saqueo' }
 }
 
 /**

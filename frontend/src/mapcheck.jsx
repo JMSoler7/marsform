@@ -33,7 +33,7 @@
  *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida)
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
- *   ?falta=perforadora|acopio  las subidas y la Depuradora piden una reserva que no entra, o más de
+ *   ?falta=saqueo|acopio  las subidas y la Depuradora piden una reserva que no hay, o más de
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
@@ -768,9 +768,9 @@ if (params.has('avanzada')) BLUEPRINTS.push(
   { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
 )
 
-// `?falta`: un precio que no se puede pagar por una reserva. Ver `reserveFix`. De minerales no hay
-// ni entra nada, y 2.600 t de metales no caben bajo el techo de 2.400.
-const SHORT = { perforadora: { minerales: '40' }, acopio: { metales: '2600' } }[params.get('falta')]
+// `?falta`: un precio que no se puede pagar. Ver `reserveFix`. De minerales no hay ninguno, y
+// 2.600 t de metales no caben bajo el techo de 2.400.
+const SHORT = { saqueo: { minerales: '40' }, acopio: { metales: '2600' } }[params.get('falta')]
 if (SHORT) {
   parcels.forEach((p) => {
     if (p.next_upgrade_cost) p.next_upgrade_cost = { ...p.next_upgrade_cost, ...SHORT }
@@ -1112,6 +1112,7 @@ function Harness() {
           <ParcelPopup
             onClose={() => setSelected(null)}
             onShowSources={showSources}
+            onLoot={() => {}}
             blueprints={BLUEPRINTS}
             selected={selected}
             parcel={world.get(key)}
@@ -1159,6 +1160,7 @@ function Harness() {
           busy={false}
           buildTarget={parcel?.owner === ME && parcel.level < 1 ? selected : null}
           onShowSources={showSources}
+          onLoot={() => {}}
           onBuild={() => {}}
           onLogout={() => {}}
           onReset={() => {}}
@@ -1197,6 +1199,7 @@ function Harness() {
                 pointed={pointed}
                 coached={lesson?.key?.match(/^build:([^:]+):/)?.[1]}
                 onShowSources={showSources}
+                onLoot={() => {}}
                 onBuild={() => {}}
                 onArm={setArmed}
               />
