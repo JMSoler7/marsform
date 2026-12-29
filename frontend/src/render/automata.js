@@ -279,3 +279,15 @@ export function drawCache(ctx, x, y, tile, painter, clock = 0) {
   ctx.fill()
   ctx.restore()
 }
+
+/**
+ * La silueta de un chasis que está en la niebla: el mismo pincel que `drawCache`, apagado y sin
+ * nada de la celda (ni duna, ni sombra, ni óptica).
+ */
+export function drawFarCache(ctx, x, y, tile, painter) {
+  if (!painter) return
+  ctx.save()
+  ctx.globalAlpha = 0.6
+  painter(ctx, x * tile + tile / 2, y * tile + tile * 0.66, tile * 0.3)
+  ctx.restore()
+}

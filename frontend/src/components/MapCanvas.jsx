@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
+import { segundaMaquina } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import {
@@ -23,7 +24,7 @@ import {
 import { P } from '../render/palette'
 import { count, drawPerfOverlay, frame, span, togglePerf } from '../render/perf'
 import { useDebugShown } from '../game/debug'
-import { chassisPainter, drawCache } from '../render/automata'
+import { chassisPainter, drawCache, drawFarCache } from '../render/automata'
 import {
   drawClimbers, drawInfestation, drawKills, drawRaiders, drawRemains, planHunt,
 } from '../render/swarm'
@@ -832,11 +833,8 @@ export default function MapCanvas({
     // pasan por encima, así que se lee como algo que lleva años ahí y no como un objeto colocado
     // sobre ellos.
     //
-    // Y **fuera del filtro de visibilidad**. Hay una en todo el mapa, así que encontrarla es el
-    // juego, y un juego de buscar necesita que haya algo que se pueda llegar a ver: dibujada
-    // también bajo la niebla, la bruma la deja en una silueta con un destello dentro. Eso no
-    // cuenta nada que la niebla deba esconder — de quién es una celda y qué hay construido siguen
-    // siendo secreto — porque esto sale de las coordenadas, como el resto del paisaje.
+    // Y **solo en celdas conocidas**: lo que hay en la niebla no se sabe. La excepción es la
+    // segunda máquina (#683), que se pinta aparte, encima de la niebla.
     /*
      * Y solo lo que todavía no es tuyo. Dos reglas distintas, porque hay dos premios distintos:
      *
@@ -1130,6 +1128,11 @@ export default function MapCanvas({
         (x, y) => s.enclosed.has(cellKey(x, y)), clock)
       ;(s.player?.niebla?.pistas ?? []).forEach((hint) => drawHint(ctx, hint, tile, clock))
       drawReveal(ctx, s, tile, clock)
+      // La silueta de la segunda máquina, **encima de la niebla**: la meta a la vista (#683).
+      const goal = segundaMaquina(s.config, s.player)
+      if (goal && inFog(s.known, goal.x, goal.y)) {
+        drawFarCache(ctx, goal.x, goal.y, tile, chassisPainter(goal.role))
+      }
       ctx.restore()
     } else {
       drawFog(ctx, view, SIGHT)

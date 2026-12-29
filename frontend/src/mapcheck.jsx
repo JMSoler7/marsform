@@ -7,7 +7,8 @@
  *
  *   ?tab=…    la sección de la consola, en castellano: construir | ayuda
  *   ?niebla   la niebla del servidor: lo que está a un paso de la colonia y, en la niebla, pistas
- *             (brillo, veta y las dos). Con `?sel=` se mira la ventana de cada una
+ *             (brillo, veta y las dos). Con `?sel=` se mira la ventana de cada una. Con `&fresh`, la
+ *             Nevera queda en la niebla y se ve su silueta (con `&tienes=cryo`, no)
  *   ?sel=x,y  la celda elegida, que es lo que abre su popup (ver `ParcelPopup`); `?sel=no`, ninguna
  *   ?mano=k   una ficha cogida: el modo de plantar a clics, con su marca en el catálogo
  *   ?avanzada el catálogo entero, con las fábricas y lo que piden los hitos
