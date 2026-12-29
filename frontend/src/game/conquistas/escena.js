@@ -1,15 +1,15 @@
-/** PROTOTIPO. El dibujo de las tres conquistas a pie, sobre el escenario de la incursión. */
+/** PROTOTIPO. El dibujo de las conquistas a pie, sobre el escenario de la incursión. */
 import * as THREE from 'three'
 import { crearEscenario } from '../incursion/escenario'
-import { cuerpoBicho, moldesDeBicho, visteBicho, animaBicho } from '../muralla/bichos'
 import { COLORES } from '../muralla/colores'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
-import { JEFE, PILON } from './simulacion'
+import { crearLotes } from './lotes'
+import { PILON } from './simulacion'
 
 const { PI, cos, sin, min, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
-const TENIDA = { mesetas: ['#e0a63a', 0.35], crater: ['#5d7a2c', 0.4], oruga: ['#8a4a6a', 0.35], caza: ['#4a2c5c', 0.5] }
+const TENIDA = { enjambre: ['#5d7a2c', 0.4], blindados: ['#5a6f86', 0.5], gemelos: ['#5c2c5c', 0.5], oruga: ['#b07a3a', 0.35] }
 
 export function crearEscena(lienzo, J) {
   const { M, S, modo } = J
@@ -22,59 +22,41 @@ export function crearEscena(lienzo, J) {
   const bocas = [
     ...(modo.pilones ?? []).map((p) => barra(p, `p${p.i}`, 2, () => p.down)),
     ...(modo.oruga ? [barra(modo.oruga, 'oruga', 2, () => modo.oruga.down)] : []),
-    ...(modo.derrumbes ?? []).map((o) => barra(o, `d${o.i}`, 1.6, () => o.roto || !o.cerca)),
   ]
-  const E = crearEscenario(lienzo, J, { bocas })
+  const E = crearEscenario(lienzo, J, { bocas, crearLotes: /lotes=0/.test(location.search) ? undefined : crearLotes })
   const { scene, mat, fx, rr, disco, polvo } = E
+  const junto = (x, z, l, r) => l.reduce((a, o) => max(a, 1 - hypot(x - o.x, z - o.z) / r), 0)
   E.suelo({
-    xs: T0.xs, zs: T0.zs, tenida: TENIDA[J.sitio], pared: T0.base, abismo: M.abismo,
-    sombra: (x, z) => (M.nido ? max(0, 1 - hypot(x, z) / 13) : (sin(x * 0.09) * sin(z * 0.13) + 1) * 0.18),
+    xs: T0.xs, zs: T0.zs, tenida: TENIDA[J.sitio], pared: T0.base,
+    sombra: (x, z) => max((sin(x * 0.09) * sin(z * 0.13) + 1) * 0.14, junto(x, z, modo.nidos ?? [], 14), junto(x, z, modo.madrigueras ?? [], 6) * 0.7),
   })
 
-  // ---------- rocas ----------
-  const rocas = new Map()
-  const roca = (p) => {
-    const [x, z, r] = p
+  // ---------- rocas y nidos ----------
+  malla(scene, une(T0.penas.flatMap(([x, z, r]) => varios(5, (i) => pon(tinta(ico(r * (i ? rr(0.45, 0.65) : 1), 1), BANDAS[(i + floor(abs(x))) % 6]),
+    x + (i ? cos(i * 1.6) * r * 0.65 : 0), i ? rr(0.2, 0.8) : r * 0.55, z + (i ? sin(i * 1.6) * r * 0.65 : 0), 1, i ? 0.8 : 1.25, 1, rr(0, 3), rr(0, 3))))), mat.VC)
+  const nidos = (modo.nidos ?? []).map((o) => {
     const g = new THREE.Group()
-    malla(g, une(varios(5, (i) => pon(tinta(ico(r * (i ? rr(0.45, 0.65) : 1), 1), BANDAS[(i + floor(abs(x))) % 6]),
-      i ? cos(i * 1.6) * r * 0.65 : 0, i ? rr(0.2, 0.8) : r * 0.55, i ? sin(i * 1.6) * r * 0.65 : 0, 1, i ? 0.8 : 1.25, 1, rr(0, 3), rr(0, 3)))), mat.VC)
-    g.position.set(x, 0, z)
+    g.position.set(o.x, 0, o.z)
     scene.add(g)
-    rocas.set(p, g)
-  }
-  for (const p of T0.penas) if (!M.nido || p[0] || p[1]) roca(p)
-  if (M.nido) {
-    malla(scene, une(varios(14, (i) => pon(tinta(ico(i ? rr(1.2, 2.2) : 4.2, 1), ['#3a1f2a', '#4a2a22', '#2a1520'][i % 3]),
-      i ? cos(i * 0.48) * 3.9 : 0, i ? 0.5 : 1, i ? sin(i * 0.48) * 3.9 : 0, 1, i ? 0.9 : 0.8, 1, rr(0, 3), rr(0, 3)))), mat.VC)
-    malla(scene, une(varios(9, (i) => pon(tinta(ico(0.7, 1), '#fff'), cos(i * 0.7) * 3.4, 2.6 + (i % 3) * 0.5, sin(i * 0.7) * 3.4))), brillo('#8fd01a', 0.8), false)
-  }
-  for (const [x, z] of M.nidos ?? []) if (!M.nido) {
-    malla(scene, une(varios(9, (i) => pon(tinta(ico(rr(0.7, 1.4), 1), i % 2 ? '#3a1f2a' : '#4a2a22'), x + cos(i * 0.7) * 2.6, 0.2, z + sin(i * 0.7) * 2.6, 1, 0.9, 1, rr(0, 3)))), mat.VC)
-    malla(scene, new THREE.CircleGeometry(2.3, 20).rotateX(-PI / 2).translate(x, 0.16, z), brillo('#6f9a10', 0.7), false)
-  }
-
-  // ---------- puentes ----------
-  if (M.abismo) {
-    const tablas = []
-    for (const [ax, az, bx, bz, w] of T0.pasos) {
-      const l = hypot(bx - ax, bz - az)
-      const a = atan2(bz - az, bx - ax)
-      for (let s = 0; s < l; s += 1.15) {
-        const [x, z] = [ax + cos(a) * s, az + sin(a) * s]
-        const d = T0.base(x, z).d
-        if (d < -1) continue
-        tablas.push(C('#8f959e', 1, 0.3, w * 2, x, -0.02, z, 0, -a), C('#5a636c', 1.15, 0.5, 0.3, x - sin(a) * w, 0.2, z + cos(a) * w, 0, -a),
-          C('#5a636c', 1.15, 0.5, 0.3, x + sin(a) * w, 0.2, z - cos(a) * w, 0, -a))
-        if (floor(s / 1.15) % 4 === 0) tablas.push(C('#e0a33a', 0.3, 0.9, 0.35, x - sin(a) * w, 0.4, z + cos(a) * w, 0, -a), C('#e0a33a', 0.3, 0.9, 0.35, x + sin(a) * w, 0.4, z - cos(a) * w, 0, -a))
-      }
-    }
-    malla(scene, une(tablas), mat.VC)
-  }
+    const q = o.r * 0.85
+    malla(g, une(varios(14, (i) => pon(tinta(ico(i ? rr(1.2, 2.1) : o.r * 0.9, 1), ['#3a1f2a', '#4a2a22', '#2a1520'][i % 3]),
+      i ? cos(i * 0.48) * q : 0, i ? 0.4 : 0.6, i ? sin(i * 0.48) * q : 0, 1, i ? 0.8 : 0.7, 1, rr(0, 3), rr(0, 3)))), mat.VC)
+    const luz = brillo('#8fd01a', 0.8)
+    malla(g, une(varios(9, (i) => tinta(pon(ico(0.62, 1), cos(i * 0.7) * q * 0.75, o.r * 0.55 + (i % 3) * 0.4, sin(i * 0.7) * q * 0.75), '#fff'))), luz, false)
+    return { g, luz }
+  })
+  const huecos = (modo.madrigueras ?? []).map((o) => {
+    malla(scene, une(varios(10, (i) => pon(tinta(ico(rr(0.6, 1.2), 1), i % 2 ? '#3a1f2a' : '#4a2a22'), o.x + cos(i * 0.63) * 2.3, 0.15, o.z + sin(i * 0.63) * 2.3, 1, 0.8, 1, rr(0, 3)))), mat.VC)
+    const luz = brillo('#8fb01a', 0.7)
+    malla(scene, new THREE.CircleGeometry(1.9, 20).rotateX(-PI / 2).translate(o.x, 0.2, o.z), luz, false)
+    return luz
+  })
 
   // ---------- la colonia, detrás ----------
-  if (!M.abismo) for (const [dz, r] of [[-9, 3.4], [0, 4.6], [9, 3.2]]) {
-    malla(scene, new THREE.SphereGeometry(r, 18, 9, 0, PI * 2, 0, PI / 2).translate(M.casa, 1.5, M.salida[1] + dz),
-      new THREE.MeshStandardMaterial({ color: '#6fbf5a', emissive: '#3f9a3a', emissiveIntensity: 0.7, flatShading: true }))
+  const cupula = new THREE.MeshStandardMaterial({ color: '#6fbf5a', emissive: '#3f9a3a', emissiveIntensity: 0.7, flatShading: true })
+  const zc = modo.oruga ? 0 : M.salida[1]
+  for (const [dz, r] of modo.oruga ? [[-18, 3], [-8, 3.8], [4, 4.6], [16, 3.4]] : [[-9, 3.4], [0, 4.6], [9, 3.2]]) {
+    malla(scene, new THREE.SphereGeometry(r, 18, 9, 0, PI * 2, 0, PI / 2).translate(M.casa, modo.oruga ? 0 : 1.5, zc + dz), cupula)
   }
 
   const anillo = (r, color, orden = 4) => {
@@ -85,7 +67,7 @@ export function crearEscena(lienzo, J) {
     return m
   }
 
-  // ---------- pilones y muro ----------
+  // ---------- pilones y muros de luz ----------
   const pilones = (modo.pilones ?? []).map((p) => {
     const g = new THREE.Group()
     g.position.set(p.x, 0, p.z)
@@ -107,58 +89,70 @@ export function crearEscena(lienzo, J) {
     g.position.set((m.a[0] + m.b[0]) / 2, 0, (m.a[1] + m.b[1]) / 2)
     g.rotation.y = -atan2(m.b[1] - m.a[1], m.b[0] - m.a[0])
     scene.add(g)
-    const alto = 3
-    malla(g, new THREE.BoxGeometry(l, alto, 0.14).translate(0, alto / 2, 0), new THREE.MeshBasicMaterial({ color: '#4fd8f0', transparent: true, opacity: 0.3, depthWrite: false, fog: false }), false)
-    malla(g, une([0.35, 1.7, alto].map((y) => C('#fff', l, 0.12, 0.2, 0, y, 0))), brillo('#7df0ff', 2.6), false)
-    if (M.muro === 'piedra') malla(g, une(varios(ceil(l / 2), (i) => C(i % 2 ? '#b9b3a6' : '#a39d90', 1.9, 0.8, 1, -l / 2 + 1 + i * 2, 0.35, 0))), mat.VC)
+    malla(g, new THREE.BoxGeometry(l, 3, 0.14).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ color: '#4fd8f0', transparent: true, opacity: 0.2, depthWrite: false, fog: false }), false)
+    malla(g, une([0.9, 3].map((y) => C('#fff', l, 0.12, 0.2, 0, y, 0))), brillo('#7df0ff', 0.95), false)
+    malla(g, une(varios(ceil(l / 2), (i) => C(i % 2 ? '#b9b3a6' : '#a39d90', 1.9, 0.8, 1, -l / 2 + 1 + i * 2, 0.35, 0))), mat.VC)
     g.visible = false
     return g
   })
+  const presa = modo.nidos && J.D.reglas.jefe ? anillo(3.4, '#ff3018') : null
 
-  // ---------- la oruga ----------
+  // ---------- la oruga, la muralla vieja y la nueva ----------
   let oruga = null
   if (modo.oruga) {
+    /** Un tramo de muro macizo de `a` a `b`, apoyado en el suelo. */
+    const tramo = (a, b, alto, claro) => {
+      const l = hypot(b[0] - a[0], b[1] - a[1])
+      const n = max(1, Math.round(l / 1.5))
+      const w = l / n
+      const g = new THREE.Group()
+      g.position.set((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2)
+      g.rotation.y = -atan2(b[1] - a[1], b[0] - a[0])
+      scene.add(g)
+      malla(g, une(C(claro, l + 0.5, alto, 1.3, 0, alto / 2, 0), C('#8d877b', l + 0.5, 0.5, 1.8, 0, 0.25, 0), C('#e0a33a', l + 0.5, 0.16, 1.36, 0, alto - 0.35, 0),
+        varios(n, (i) => C('#a39d90', w * 0.55, 0.55, 1.3, -l / 2 + w * (i + 0.5), alto + 0.25, 0))), mat.VC)
+      return g
+    }
+    for (let z = -28; z < 28; z += 8) tramo([M.muralla, z], [M.muralla, z + 8], 3, '#9a948a')
+    const torres = modo.torres.map((o) => {
+      malla(scene, une(pon(tinta(cil(1.7, 2.1, 5, 8), '#7d786f'), o.x, 2.4, o.z), pon(tinta(cil(2.1, 1.8, 0.7, 8), '#e0a33a'), o.x, 5, o.z)), mat.VC)
+      const g = new THREE.Group()
+      g.position.set(o.x, 5.7, o.z)
+      scene.add(g)
+      malla(g, une(C('#3a4148', 1.3, 0.9, 1.3, 0, 0, 0), T('#23252a', [0.4, 0.1, 0.3], [2.4, 0.1, 0.3], 0.16), T('#23252a', [0.4, 0.1, -0.3], [2.4, 0.1, -0.3], 0.16)), mat.VC)
+      return g
+    })
+    // Por dónde irá el muro nuevo, y el muro según sube.
+    const huella = modo.tramos.map((o) => {
+      const l = hypot(o.b[0] - o.a[0], o.b[1] - o.a[1])
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(l - 0.5, 1.5).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#7df0ff', transparent: true, opacity: 0.28, depthWrite: false, fog: false }))
+      m.position.set((o.a[0] + o.b[0]) / 2, 0.2, (o.a[1] + o.b[1]) / 2)
+      m.rotation.y = -atan2(o.b[1] - o.a[1], o.b[0] - o.a[0])
+      scene.add(m)
+      return m
+    })
+    const nuevos = modo.tramos.map((o) => tramo(o.a, o.b, 2.7, '#cbc4b4'))
+
     const g = new THREE.Group()
     scene.add(g)
     malla(g, une(
       C('#e0a33a', 5, 1.7, 3, 0, 1.75, 0), C('#cfd6dc', 1.7, 1.3, 2.3, 1.4, 3.1, 0), C('#8f959e', 2.4, 0.9, 2.6, -1.2, 3, 0),
       varios(2, (k) => C('#3a4148', 5.8, 1.3, 1, 0, 0.7, k ? 1.75 : -1.75)),
       varios(12, (k) => C('#23252a', 0.3, 1.45, 1.08, -2.5 + (k >> 1), 0.7, k % 2 ? 1.75 : -1.75)),
-      T('#5a636c', [-1.5, 3.4, 0], [-4, 3.2, 0], 0.35), C('#5a636c', 0.9, 2.2, 2, -4, 1.9, 0),
       T('#8f959e', [2.6, 1.2, -1.2], [3.7, 0.4, -1.2], 0.25), T('#8f959e', [2.6, 1.2, 1.2], [3.7, 0.4, 1.2], 0.25), C('#e0a33a', 0.3, 1.2, 3.6, 3.7, 0.7, 0),
     ), mat.VC)
-    malla(g, luces(C('#fff', 0.2, 0.5, 1.9, 2.3, 3.3, 0), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, 1.2), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, -1.2)), brillo('#fff0c0', 2.6), false)
-    const baliza = malla(g, luces(B('#fff', 0.3, -1.2, 3.7, 0)), brillo('#ffb03a', 2), false)
-    const n = ceil(modo.total / 1.5)
-    const bloque = une(C('#b9b3a6', 1.52, 2.3, 1.1, 0, 1.15, 0), C('#8d877b', 1.52, 0.4, 1.4, 0, 0.2, 0), C('#e0a33a', 1.52, 0.16, 1.14, 0, 2.1, 0), C('#a39d90', 0.7, 0.5, 1.1, 0, 2.5, 0))
-    const muro = new THREE.InstancedMesh(bloque, mat.VC, n)
-    muro.castShadow = muro.receiveShadow = true
-    muro.frustumCulled = false
-    const O = new THREE.Object3D()
-    for (let i = 0; i < n; i++) {
-      const p = modo.en(i * 1.5)
-      O.position.set(p.x, 0, p.z)
-      O.rotation.y = -p.a
-      O.updateMatrix()
-      muro.setMatrixAt(i, O.matrix)
-    }
-    scene.add(muro)
-    // Por dónde irá.
-    const guia = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1.3, 3).rotateZ(-PI / 2).scale(1, 0.1, 1), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: 0.65 }), ceil(modo.total / 4))
+    malla(g, luces(C('#fff', 0.2, 0.5, 1.9, 2.3, 3.3, 0), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, 1.2), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, -1.2)), brillo('#fff0c0', 2.2), false)
+    const baliza = malla(g, luces(B('#fff', 0.35, -1.2, 3.7, 0)), brillo('#ffb03a', 2), false)
+    // Plantada, saca las patas y una torre con el haz que levanta el muro.
+    const patas = malla(g, une(varios(4, (k) => T('#e0a33a', [k < 2 ? 1.6 : -1.6, 1.4, 0], [k < 2 ? 2.9 : -2.9, 0, k % 2 ? 3.6 : -3.6], 0.28, 0.4, 8)),
+      T('#5a636c', [-1.2, 3.2, 0], [-1.2, 6.4, 0], 0.4, 0.28), C('#cfd6dc', 1.2, 0.8, 1.2, -1.2, 6.6, 0)), mat.VC)
+    const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1, 6, 1, true).rotateX(PI / 2).translate(0, 0, 0.5), brillo('#7df0ff', 3))
+    scene.add(haz)
+    const guia = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1.3, 3).rotateZ(-PI / 2).scale(1, 0.1, 1), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: 0.65 }), 8)
     guia.frustumCulled = false
     scene.add(guia)
-    const cerca = anillo(14, '#7df0ff', 3)
-    oruga = { g, muro, guia, O, cerca, baliza }
+    oruga = { g, baliza, patas, haz, guia, O: new THREE.Object3D(), huella, nuevos, torres }
   }
-  const escombros = (modo.derrumbes ?? []).map((o) => {
-    const g = new THREE.Group()
-    g.position.set(o.x, 0, o.z)
-    scene.add(g)
-    malla(g, une(varios(13, (i) => pon(tinta(ico(i ? rr(0.8, 1.5) : 2.2, 0), BANDAS[i % 6]), i ? cos(i * 0.52) * 2.3 : 0, i ? 0.5 : 1.1, i ? sin(i * 0.52) * 2.3 : 0, 1, 1, 1, rr(0, 3), rr(0, 3)))), mat.VC)
-    const aro = disco('#ffb03a', 4.4)
-    aro.position.set(o.x, 0.25, o.z)
-    return { g, aro }
-  })
   const recambios = (modo.recambios ?? []).map((o) => {
     const g = new THREE.Group()
     g.position.set(o.x, 0, o.z)
@@ -170,67 +164,56 @@ export function crearEscena(lienzo, J) {
     return { g, aro }
   })
 
-  // ---------- el jefe ----------
-  let jefe = null
-  if (modo.jefe) {
-    const molde = moldesDeBicho()
-    const v = cuerpoBicho(2, 3.3, molde)
-    scene.add(v.g)
-    const tripa = malla(v.t, tinta(pon(ico(0.62, 1), -0.1, 0.38, 0, 1.3, 0.5, 0.9), '#fff'), brillo('#ff8a1a', 1.7), false)
-    const nudos = modo.patas.map(() => {
-      const m = malla(scene, ico(1.15, 1), brillo('#ffb03a', 1.6))
-      const aro = disco('#ffb03a', 1.9)
-      return { m, aro }
-    })
-    const via = new THREE.Mesh(new THREE.PlaneGeometry(1, JEFE.r * 1.7).rotateX(-PI / 2).translate(0.5, 0, 0),
-      new THREE.MeshBasicMaterial({ color: '#ff3018', transparent: true, opacity: 0.4, depthWrite: false, fog: false, toneMapped: false }))
-    scene.add(via)
-    jefe = { v, molde, tripa, nudos, via, pisa: anillo(JEFE.pisa, '#ff3018'), b: { run: true, wind: 0, stun: 0, bite: 0.8, ph: 0, sp: 1 } }
-  }
-
   const ordenes = J.escolta.map((m) => disco(COLORES[m.chasis] ?? '#e2f6fc', 1.8))
   const elegido = disco('#ffb03a', 2.6)
-
   const piedras = (x, z, n) => {
     fx.burst(x, 1.2, z, n, BANDAS, 12, { up: 10, life: 0.9, s: 1.6 })
     polvo(x, z, 10, 2.4, '#c98a62', 3, 1.1, 0.6)
   }
   const propios = {
+    descarga({ de, a, bala }) {
+      fx.traza(de, a)
+      if (!bala) fx.burst(a[0], a[1], a[2], 5, ['#7df0ff', '#ffffff'], 6, { glow: 1, life: 0.3 })
+    },
     encendido({ x, z }) {
       fx.wave(x, z, 11, '#7df0ff', 0.8)
       fx.boomLight(x, z, '#7df0ff', E.calma ? 30 : 180)
       fx.burst(x, 4, z, 30, ['#7df0ff', '#ffffff'], 9, { glow: 1, up: 6, life: 0.8 })
     },
-    descarga({ de, a }) {
-      fx.traza(de, a)
-      fx.burst(a[0], a[1], a[2], 5, ['#7df0ff', '#ffffff'], 6, { glow: 1, life: 0.3 })
-    },
     apagado({ x, z }) {
       fx.wave(x, z, 9, '#ff3018', 0.7)
       fx.burst(x, 3, z, 30, ['#ff6a20', '#8f959e', '#23252a'], 9)
     },
-    despejado({ x, z }) { piedras(x, z, 46) },
-    derrumbado({ x, z }) { piedras(x, z, 60) },
-    cae({ x, z }) { piedras(x, z, 30) },
-    recambio({ x, z }) { fx.wave(x, z, 5, '#6ff0b4', 0.6) },
-    pata({ x, z }) { fx.burst(x, 1.4, z, 44, ['#a9d11c', '#5d7a0c', '#c2481f'], 9, { up: 8, life: 0.9, s: 1.6 }) },
-    aturdido({ x, z }) { fx.wave(x, z, 9, '#ffb03a', 0.7) },
-    rebota({ x, z }) { if (Math.random() < 0.3) fx.burst(x + rr(-2, 2), 3.4, z + rr(-2, 2), 2, ['#ffffff', '#8f959e'], 6, { glow: 1, life: 0.2 }) },
-    pisoton({ x, z }) {
-      fx.wave(x, z, modo.jefe ? JEFE.pisa : 6, '#ff5a30', 0.45)
-      fx.burst(x, 0.3, z, 30, ['#7a3a28', '#4a231d'], 11, { up: 8 })
+    cerrado({ x, z }) {
+      fx.wave(x, z, 14, '#7df0ff', 1)
+      piedras(x, z, 50)
     },
+    derrumbado({ x, z }) { piedras(x, z, 70) },
+    planta({ x, z }) {
+      fx.wave(x, z, 9, '#ffb03a', 0.8)
+      polvo(x, z, 14, 4, '#c98a62', 3, 1.2, 0.6)
+    },
+    tramo({ x, z }) {
+      fx.wave(x, z, 5, '#7df0ff', 0.5)
+      polvo(x, z, 8, 3, '#c98a62', 2.4, 0.9, 0.5)
+    },
+    recambio({ x, z }) { fx.wave(x, z, 5, '#6ff0b4', 0.6) },
   }
 
   function pinta(dt, real) {
     E.pinta(dt, real, propios, () => {
       const t = S.t
-      for (const p of T0.penas) if (!rocas.has(p) && (p[0] || p[1])) roca(p)
-      for (const [p, g] of rocas) if (!T0.penas.includes(p)) { scene.remove(g); rocas.delete(p) }
+      modo.nidos?.forEach((o, i) => {
+        nidos[i].luz.emissiveIntensity = o.cerrado ? 0 : o.despierto ? 0.9 + sin(t * 5 + i) * 0.35 : 0.35
+        nidos[i].g.scale.y = o.cerrado ? 0.45 : 1
+      })
+      modo.madrigueras?.forEach((o, i) => { huecos[i].emissiveIntensity = o.viva ? 0.7 + sin(t * 2 + i) * 0.2 : 0 })
       modo.pilones?.forEach((p, i) => {
         const v = pilones[i]
-        v.luz.emissiveIntensity = p.down ? 0.15 + p.carga * 1.5 : 2.4 + sin(t * 4 + i) * 0.3
-        v.luz.color.set(p.down ? '#30404a' : '#7df0ff')
+        const mal = !p.down && p.calma < 0.6 && t % 0.3 < 0.15
+        v.luz.emissiveIntensity = p.down ? 0.1 + p.carga * 1.6 : 1.5 + sin(t * 4 + i) * 0.2
+        v.luz.color.set(p.down ? '#2a3640' : '#7df0ff')
+        v.luz.emissive.set(mal ? '#ff3018' : p.down ? '#ffb03a' : '#7df0ff')
         v.fondo.visible = p.down
         v.lleno.visible = p.down && p.carga > 0
         v.lleno.geometry.setDrawRange(0, 6 * floor(96 * p.carga))
@@ -239,69 +222,59 @@ export function crearEscena(lienzo, J) {
         muros[i].visible = m.h > 0.02
         muros[i].scale.y = max(0.02, m.h)
       })
+      if (presa) {
+        const b = S.jefe
+        presa.visible = !!b && !b.dead && !!b.va
+        if (presa.visible) {
+          presa.position.set(b.va.x, 0.32, b.va.z)
+          presa.material.opacity = 0.4 + abs(sin(t * 6)) * 0.5
+        }
+      }
       if (oruga) {
         const o = modo.oruga
-        oruga.g.position.set(o.x, o.anda ? abs(sin(t * 13)) * 0.06 : 0, o.z)
+        const viaje = S.fase === 'viaje'
+        const construye = !viaje && !S.parada && !S.fin
+        oruga.g.position.set(o.x, viaje ? abs(sin(t * 13)) * 0.06 : 0, o.z)
         oruga.g.rotation.y = -o.a
+        oruga.g.rotation.z = o.down ? 0.25 : 0
         oruga.baliza.visible = t % 0.8 < 0.4
-        oruga.muro.count = max(0, floor((o.s - 4) / 1.5))
+        oruga.patas.visible = !viaje
         oruga.guia.count = 0
-        for (let s = ceil((o.s + 6) / 4) * 4, i = 0; s < modo.total && i < 7; s += 4, i++) {
-          const p = modo.en(s)
-          oruga.O.position.set(p.x, 0.22, p.z)
-          oruga.O.rotation.set(0, -p.a, 0)
-          oruga.O.updateMatrix()
-          oruga.guia.setMatrixAt(oruga.guia.count++, oruga.O.matrix)
+        if (viaje) {
+          for (let s = ceil((o.s + 6) / 4) * 4, i = 0; s < modo.total && i < 7; s += 4, i++) {
+            const p = modo.en(s)
+            oruga.O.position.set(p.x, 0.22, p.z)
+            oruga.O.rotation.set(0, -p.a, 0)
+            oruga.O.updateMatrix()
+            oruga.guia.setMatrixAt(oruga.guia.count++, oruga.O.matrix)
+          }
+          oruga.guia.instanceMatrix.needsUpdate = true
+          if (dt > 0 && Math.random() < dt * 14) polvo(o.x - cos(o.a) * 3, o.z - sin(o.a) * 3, 1, 1.4, '#c98a62', 1.8, 0.8, 0.4)
         }
-        oruga.guia.instanceMatrix.needsUpdate = true
-        oruga.cerca.position.set(o.x, 0.26, o.z)
-        oruga.cerca.material.opacity = S.parada === 'sola' ? 0.9 : 0.16
-        oruga.cerca.material.color.set(S.parada === 'sola' ? '#ff3018' : '#7df0ff')
-        if (dt > 0 && o.anda && Math.random() < dt * 14) polvo(o.x - cos(o.a) * 3, o.z - sin(o.a) * 3, 1, 1.4, '#c98a62', 1.8, 0.8, 0.4)
-        if (o.down) oruga.g.rotation.z = 0.25
+        modo.tramos.forEach((m, i) => {
+          oruga.nuevos[i].visible = m.h > 0.02
+          oruga.nuevos[i].scale.y = max(0.02, m.h)
+          oruga.huella[i].visible = m.h < 1
+        })
+        const actual = modo.tramos[floor(S.obra)]
+        oruga.haz.visible = construye && !!actual
+        if (oruga.haz.visible) {
+          const x = (actual.a[0] + actual.b[0]) / 2
+          const z = (actual.a[1] + actual.b[1]) / 2
+          const y = actual.h * 2.7
+          // La torre está atrás del cuerpo.
+          oruga.haz.position.set(o.x - cos(o.a) * 1.2, 6.6, o.z - sin(o.a) * 1.2)
+          oruga.haz.lookAt(x, y, z)
+          oruga.haz.scale.set(1, 1, hypot(x - oruga.haz.position.x, y - 6.6, z - oruga.haz.position.z))
+          if (dt > 0 && Math.random() < dt * 40) fx.burst(x + rr(-2, 2), y, z + rr(-2, 2), 2, ['#7df0ff', '#fff0c0'], 5, { glow: 1, life: 0.4 })
+        }
+        const cerca = (p) => { let m = null; for (const b of J.bichos) if (hypot(b.x - p.x, b.z - p.z) < 21 && (!m || hypot(b.x - p.x, b.z - p.z) < hypot(m.x - p.x, m.z - p.z))) m = b; return m }
+        if (!viaje) oruga.torres.forEach((v, i) => { const b = cerca(modo.torres[i]); if (b) v.rotation.y = -atan2(b.z - modo.torres[i].z, b.x - modo.torres[i].x) })
       }
-      modo.derrumbes?.forEach((o, i) => {
-        escombros[i].g.visible = !o.roto
-        escombros[i].g.scale.y = 0.55 + (max(0, o.hp) / o.max) * 0.45
-        escombros[i].aro.visible = !o.roto && o.cerca
-        escombros[i].aro.rotation.y = t
-      })
       modo.recambios?.forEach((o, i) => {
         recambios[i].g.visible = recambios[i].aro.visible = o.hay
         recambios[i].g.rotation.y = t
       })
-      if (jefe) {
-        const j = modo.jefe
-        const { v, b } = jefe
-        v.g.visible = j.estado !== 'muerto'
-        const tumbado = j.estado === 'aturdido'
-        jefe.vuelco = (jefe.vuelco ?? 0) + ((tumbado ? 1 : 0) - (jefe.vuelco ?? 0)) * min(1, dt * 9)
-        visteBicho(v, j.golpe > 0 ? jefe.molde.herido : jefe.molde.normal, jefe.molde)
-        Object.assign(b, { run: j.anda, wind: j.estado === 'pisa' ? max(0.01, j.q) : j.estado === 'apunta' ? 0.4 : 0, ph: b.ph + dt * (j.estado === 'embiste' ? 16 : j.anda ? 6 : tumbado ? 9 : 1.5) })
-        if (tumbado) b.run = true
-        animaBicho(v, b, tumbado ? 0 : t, dt)
-        v.g.position.set(j.x, j.estado === 'sale' ? -max(0, j.q) * 3 : jefe.vuelco * 3.6, j.z)
-        v.g.rotation.set(0, -j.a, 0)
-        // Panza arriba, con la tripa encendida.
-        v.g.rotateX(jefe.vuelco * PI * 0.86)
-        jefe.tripa.visible = jefe.vuelco > 0.3
-        modo.patas.forEach((p, i) => {
-          const n = jefe.nudos[i]
-          n.m.visible = n.aro.visible = !p.rota && !tumbado && v.g.visible && j.estado !== 'sale'
-          n.m.position.set(p.x, 1.1 + (j.anda ? abs(sin(t * 7 + i * 1.6)) * 0.5 : 0), p.z)
-          n.m.scale.setScalar(p.golpe > 0 ? 1.25 : 0.7 + 0.3 * (p.hp / p.max))
-          n.m.material.emissiveIntensity = p.golpe > 0 ? 6 : 1.6
-          n.aro.position.set(p.x, 0.25, p.z)
-        })
-        jefe.via.visible = j.estado === 'apunta' || j.estado === 'embiste'
-        jefe.via.position.set(j.x, 0.3, j.z)
-        jefe.via.rotation.y = -j.dir
-        jefe.via.scale.x = j.estado === 'embiste' ? max(1, j.q * 25) : 42
-        jefe.via.material.opacity = j.estado === 'apunta' ? 0.25 + abs(sin(t * 12)) * 0.25 : 0.25
-        jefe.pisa.visible = j.estado === 'pisa'
-        jefe.pisa.position.set(j.x, 0.3, j.z)
-        jefe.pisa.scale.setScalar(1)
-      }
       J.escolta.forEach((m, i) => {
         const o = J.ordenes[i]
         ordenes[i].visible = !!o
@@ -314,5 +287,5 @@ export function crearEscena(lienzo, J) {
       elegido.rotation.y = t * 2
     })
   }
-  return { pinta, mide: E.mide, apunta: E.apunta, cierra: E.cierra }
+  return { pinta, mide: E.mide, apunta: E.apunta, cierra: E.cierra, info: E.ren.info }
 }

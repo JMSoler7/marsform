@@ -172,7 +172,7 @@ export function useCombate(partida, modo) {
     const { prueba } = ahora.current
     if (localStorage.getItem('marsform_prueba')) {
       window[prueba] = {
-        J,
+        J, dibujo,
         parar: () => cancelAnimationFrame(raf),
         avanza: (dt, pinta = true) => {
           avanza(dt, PASO, pinta)

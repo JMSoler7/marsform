@@ -12,7 +12,7 @@ const js = de((o) => o.type === 'chunk').map((o) => o.code).join('\n').replaceAl
 const css = de((o) => o.fileName.endsWith('.css')).map((o) => o.source).join('\n')
 const html = `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MarsForm: conquistar andando</title><meta name="claude:search" content="Prototipo jugable en 3D de tres formas de conquistar una celda de Marte llevando un robot: encender pilones, escoltar una máquina que deja un muro y cazar un bicho gigante. Se elige mapa y dificultad y se juega con teclado y ratón. Juego de acción visto desde arriba."><style>${css}</style></head>
+<title>MarsForm: conquistar andando</title><meta name="claude:search" content="Prototipo jugable en 3D de cuatro formas de conquistar una celda de Marte llevando un robot: encerrar tres nidos distintos encendiendo pilones y proteger una máquina que levanta una muralla. Se elige sitio y dificultad y se juega con teclado y ratón. Juego de acción visto desde arriba."><style>${css}</style></head>
 <body><div id="root"></div><script type="module">${js}</script></body></html>`
 await writeFile(process.argv[2], html)
 console.log(Math.round(html.length / 1024), 'KB ·', de((o) => o.type === 'asset').map((o) => o.fileName).join(' '))

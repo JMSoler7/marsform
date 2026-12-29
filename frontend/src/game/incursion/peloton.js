@@ -149,7 +149,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       de: [primero.x, primero.d.s * 1.6, primero.z], a: [otro.x, otro.d.s * 1.6, otro.z],
       dio: true, yo: false,
     })
-    hiere(otro, dano, (otro.x - primero.x) / l, (otro.z - primero.z) / l)
+    hiere(otro, dano * (otro.coraza ?? 1), (otro.x - primero.x) / l, (otro.z - primero.z) / l)
   }
 
   /** Un tiro de `m` hacia (dx, dz): da en lo primero que encuentra, o en la pared. */
@@ -178,7 +178,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     }
     const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
-    if (quien?.d) hiere(quien, dano, dx, dz)
+    if (quien?.d) hiere(quien, dano * (quien.coraza ?? 1), dx, dz)
     if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
     reglas.trasTiro?.(m, quien, cruza)
   }
@@ -285,7 +285,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   function mueveEscolta(m, i, dt) {
     if (m.down) {
       if (hypot(m.x - yo.x, m.z - yo.z) < 3.2) m.rev += dt
-      else m.rev = max(0, m.rev - dt)
+      else m.rev = max(0, m.rev - dt * 0.15)
       if (m.rev > 2) {
         m.down = false
         m.hp = m.max * 0.5

@@ -1,4 +1,4 @@
-/** PROTOTIPO. Tres maneras de conquistar una celda andando: elegir, jugar y pasar a la siguiente. */
+/** PROTOTIPO. Conquistar una celda andando: tres nidos y la oruga. */
 import { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import AutomatonArt from '../components/AutomatonArt'
@@ -16,12 +16,12 @@ import '../components/Incursion.css'
 import '../components/Saqueo.css'
 import './conquistas.css'
 
-const ORDEN = ['mesetas', 'crater', 'oruga', 'caza']
+const ORDEN = ['enjambre', 'blindados', 'gemelos', 'oruga']
 const MANDOS = [
   ['Andar', 'W A S D, flechas'], ['Disparar', 'Clic izquierdo'], ['Cañonazo', 'Espacio, Q'], ['Impulso', 'Mayús'],
   ['Elegir a uno', '1, 2, 3'], ['Mandarlo a un sitio', 'Clic derecho'], ['Que vuelva', 'E'], ['Pausa', 'P, Esc'], ['Silencio', 'M'],
 ]
-const CLAVE = 'marsform.conquistas_prototipo'
+const CLAVE = 'marsform.conquistas_prototipo2'
 const lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) ?? {} } catch { return {} } }
 const q = new URLSearchParams(location.search)
 const TERRENOS = Object.fromEntries(ORDEN.map((id) => { const M = SITIOS[id].crea(7); return [id, { M, C: creaTerreno(M) }] }))
@@ -35,12 +35,13 @@ function Plano({ id }) {
       {C.pasos.map(([a, b, c, d, w], i) => <line key={i} x1={a} y1={b} x2={c} y2={d} className="suelo" strokeWidth={w * 2} />)}
       {C.claros.map(([a, b, r], i) => <circle key={i} cx={a} cy={b} r={r} className="claro" />)}
       {M.penas.map(([a, b, r], i) => <circle key={i} cx={a} cy={b} r={r} className="roca" />)}
-      {M.nidos?.map(([a, b], i) => <circle key={i} cx={a} cy={b} r="2.6" className="nido" />)}
+      {M.nidos?.map((o) => <circle key={o.z} cx={o.x} cy={o.z} r={o.r + 1} className="nido" />)}
+      {M.madrigueras?.map(([a, b]) => <circle key={a} cx={a} cy={b} r="3" className="nido" />)}
+      {M.arco && <><line x1={M.muralla} x2={M.muralla} y1="-26" y2="26" className="vieja" /><polyline points={M.arco.map((p) => p.join()).join(' ')} className="muro" fill="none" /></>}
       {M.muros?.map(([a, b], i) => <line key={i} x1={punta(a)[0]} y1={punta(a)[1]} x2={punta(b)[0]} y2={punta(b)[1]} className="muro" />)}
       {M.pilones?.map(([a, b], i) => <circle key={i} cx={a} cy={b} r="3" className="pilon" />)}
       {M.ruta && <polyline points={M.ruta.map((p) => p.join()).join(' ')} className="ruta" />}
       {M.ruta && <rect x={M.ruta[0][0] - 4} y={M.ruta[0][1] - 3} width="8" height="6" className="maquina" />}
-      {M.guarida && <circle cx={M.guarida[0]} cy={M.guarida[1]} r="6" className="jefe" />}
     </svg>
   )
 }
@@ -50,49 +51,50 @@ function flechas(J) {
   if (S.fin) return []
   const hacia = (o, texto, clase) => {
     const a = Math.atan2((o.z - yo.z) * 0.82, o.x - yo.x)
-    return { a, texto, clase, x: Math.cos(a) * Math.min(innerWidth * 0.36, 520), y: Math.sin(a) * innerHeight * 0.23 - 30 }
+    const x = Math.cos(a) * Math.min(innerWidth * 0.36, 520)
+    // Que no tape el marcador.
+    return { a, texto, clase, x, y: Math.max(Math.abs(x) < 260 ? 230 - innerHeight / 2 : -999, Math.sin(a) * innerHeight * 0.23 - 30) }
   }
   const lejos = (o) => Math.hypot(o.x - yo.x, o.z - yo.z)
   const out = []
   for (const v of S.vienen) if (lejos(v) > 12 && !out.some((f) => Math.abs(f.a - hacia(v).a) < 0.35)) out.push(hacia(v, '', ''))
-  for (const p of modo.pilones ?? []) if (!p.down && p.calma < 1.5 && lejos(p) > 14) out.push(hacia(p, 'Atacan el pilón', ''))
-  if (modo.pilones && !S.encendiendo && !J.bichos.some((b) => lejos(b) < 9)) {
+  for (const p of modo.pilones ?? []) if (!p.down && p.calma < 1.2 && p.hp < p.max * 0.8 && lejos(p) > 14) out.push(hacia(p, p.hp < p.max * 0.4 ? '¡Cae un pilón!' : 'Muerden un pilón', ''))
+  if (S.jefe && !S.jefe.dead && lejos(S.jefe) > 17) out.push(hacia(S.jefe, 'Gigante', ''))
+  if (modo.pilones && !S.encendiendo && !out.length && !modo.nidos.some((o) => !o.cerrado && o.pilones.every((p) => !p.down))) {
     const p = modo.pilones.filter((o) => o.down).sort((a, b) => lejos(a) - lejos(b))[0]
-    if (p && lejos(p) > 12) out.push(hacia(p, 'Pilón', 'azul'))
+    if (p && lejos(p) > 13) out.push(hacia(p, 'Pilón', 'azul'))
   }
-  if (modo.oruga && lejos(modo.oruga) > 13) out.push(hacia(modo.oruga, 'Oruga', 'azul'))
-  if (modo.jefe && lejos(modo.jefe) > 19) out.push(hacia(modo.jefe, 'La presa', ''))
+  if (modo.oruga && lejos(modo.oruga) > 14) out.push(hacia(modo.oruga, modo.oruga.calma < 1.2 ? 'Muerden la oruga' : 'Oruga', modo.oruga.calma < 1.2 ? '' : 'azul'))
+  if (modo.oruga && S.fase === 'viaje' && modo.oruga.hp < modo.oruga.max * 0.8) {
+    const r = modo.recambios.filter((o) => o.hay).sort((a, b) => lejos(a) - lejos(b))[0]
+    if (r && lejos(r) > 13) out.push(hacia(r, 'Recambio', 'verde'))
+  }
   return out
 }
 
 function mision(J) {
-  const { S, modo } = J
+  const { S, D, modo } = J
   if (modo.pilones) {
-    const n = modo.pilones.filter((p) => !p.down).length
-    const todos = n === modo.pilones.length
-    return {
-      texto: todos ? `Aguanta ${Math.max(0, Math.ceil(8 - S.aguanta))} s` : S.encendiendo ? 'Encendiendo: no te alejes' : 'Enciende los pilones',
-      casillas: modo.pilones.map((p) => ({ hecha: !p.down, lleno: p.down ? p.carga : null, mal: !p.down && p.calma < 1.5 })),
-    }
+    const casillas = modo.pilones.map((p, i) => ({ hecha: !p.down, lleno: p.down ? p.carga : p.hp / p.max, mal: !p.down && p.calma < 1.2, corte: modo.nidos.length > 1 && i === 3 }))
+    if (S.jefe) return { texto: 'Tumba al gigante', alerta: true, casillas, etiquetas: ['', 'Gigante'], vida: Math.max(0, S.jefe.hp / S.jefe.hp0) }
+    const o = modo.nidos.find((x) => !x.cerrado && x.pilones.every((p) => !p.down))
+    if (o) return { texto: `Que no caiga ninguno: ${Math.max(0, Math.ceil(D.reglas.aguanta - o.aguanta))} s`, casillas, alerta: true }
+    if (S.queda != null) return { texto: `¡Ciérralo! El nido te echa en ${Math.max(0, Math.ceil(S.queda))} s`, casillas, alerta: true }
+    return { texto: S.encendiendo ? 'Encendiendo: aguanta aquí' : modo.nidos.length > 1 ? `Encierra los nidos: ${modo.nidos.filter((x) => x.cerrado).length} de 2` : 'Encierra el nido', casillas }
   }
-  if (modo.oruga) {
-    return {
-      texto: S.parada === 'sola' ? 'Vuelve con la oruga' : S.parada === 'derrumbe' ? 'Rompe el derrumbe' : 'Escolta la oruga',
-      barra: S.parte, vida: modo.oruga.hp / modo.oruga.max, etiquetas: ['Muro', 'Oruga'], alerta: !!S.parada,
-    }
-  }
-  const quedan = modo.patas.filter((p) => !p.rota).length
-  return {
-    texto: S.expuesto ? '¡Dispara a la tripa!' : quedan ? 'Que choque o rómpele las patas' : 'Que choque contra las rocas',
-    vida: modo.jefe.hp / modo.jefe.max, etiquetas: ['', 'Presa'], casillas: modo.patas.map((p) => ({ hecha: p.rota, lleno: 1 - p.hp / p.max })), alerta: S.expuesto,
-  }
+  const vida = modo.oruga.hp / modo.oruga.max
+  if (S.fase === 'viaje') return { texto: 'Llévala a la muralla', barra: S.parte, vida, etiquetas: ['Camino', 'Oruga'] }
+  return { texto: S.parada ? 'La muerden: obra parada' : 'Protégela: levanta el muro', barra: S.parte, vida, etiquetas: ['Muro', 'Oruga'], alerta: S.parada }
 }
 
 function consejo(J, hechos) {
   if (!hechos.has('andar')) return ['W A S D', 'para andar']
   if (!hechos.has('disparar')) return ['Clic izquierdo', 'para disparar']
   if (!hechos.has('canon') && J.S.t > 8) return ['Espacio', 'para el cañonazo']
-  if (!hechos.has('escolta') && J.S.t > 20) return ['1, 2, 3 y clic derecho', 'para dejar a uno de guardia']
+  if (!hechos.has('escolta') && J.S.t > 14) return ['1, 2, 3 y clic derecho', 'para dejar a uno de guardia']
+  const { modo, S } = J
+  if (modo.pilones && S.t > 16 && S.t < 30) return ['Pilones seguidos', 'el muro los protege']
+  if (J.sitio === 'blindados' && S.t > 30 && S.t < 42) return ['Espacio', 'el cañonazo rompe el blindaje']
   return null
 }
 
@@ -150,7 +152,7 @@ function Partida({ id, nivel, onFin, onMenu }) {
             <strong>{hud.mision.texto}</strong>
             {hud.mision.casillas && (
               <span className="saqueo-vetas">
-                {hud.mision.casillas.map((v, i) => <i key={i} className={`${v.hecha ? 'hecha' : ''}${v.mal ? ' mal' : ''}`}>{v.lleno != null && <u style={{ width: `${v.lleno * 100}%` }} />}</i>)}
+                {hud.mision.casillas.map((v, i) => <i key={i} className={`${v.hecha ? 'viva' : ''}${v.mal ? ' mal' : ''}${v.corte ? ' corte' : ''}`}>{v.lleno != null && <u style={{ width: `${v.lleno * 100}%` }} />}</i>)}
               </span>
             )}
             {hud.mision.barra != null && <span className="cq-barra"><em>{hud.mision.etiquetas[0]}</em><span><s style={{ width: `${hud.mision.barra * 100}%` }} /></span></span>}
@@ -184,7 +186,7 @@ function Partida({ id, nivel, onFin, onMenu }) {
 
 function App() {
   const [juega, setJuega] = useState(q.get('sitio'))
-  const [nivel, setNivel] = useState(q.get('nivel') ?? lee().nivel ?? 'facil')
+  const [nivel, setNivel] = useState(q.get('nivel') ?? lee().nivel ?? 'normal')
   const [hechos, setHechos] = useState(() => lee().hechos ?? {})
   const [vez, setVez] = useState(0)
   const guarda = (o) => { try { localStorage.setItem(CLAVE, JSON.stringify({ nivel, hechos, ...o })) } catch { /* Sin sitio, no se recuerda. */ } }
@@ -204,7 +206,7 @@ function App() {
         <p>Llevas tú el Trípode y te siguen tres autómatas.</p>
       </header>
       <div className="nivel" role="group" aria-label="Dificultad">
-        {[['facil', 'Fácil'], ['normal', 'Normal']].map(([id, texto]) => (
+        {[['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([id, texto]) => (
           <button key={id} type="button" aria-pressed={nivel === id} onClick={() => { setNivel(id); guarda({ nivel: id }) }}>{texto}</button>
         ))}
       </div>

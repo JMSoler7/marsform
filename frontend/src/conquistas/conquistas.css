@@ -36,8 +36,12 @@
 .cq-mision { min-width: 300px; }
 .cq-mision strong { font-size: 22px; line-height: 1.15; }
 .cq-mision.alerta strong { color: #ffb03a; }
-.cq-mision .saqueo-vetas i.hecha { background: #7df0ff; border-color: #7df0ff; }
-.cq-mision .saqueo-vetas i.mal { background: #ff3a24; border-color: #ff3a24; }
+.cq-mision .saqueo-vetas i.viva { border-color: #7df0ff; }
+.cq-mision .saqueo-vetas i.viva u { background: #7df0ff; }
+.cq-mision .saqueo-vetas i.mal { border-color: #ff3a24; }
+.cq-mision .saqueo-vetas i.mal u { background: #ff3a24; }
+.cq-mision .saqueo-vetas i.corte { margin-left: 14px; }
+.saqueo-flecha.verde { color: #6ff0b4; }
 .cq-barra { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 10px; width: 100%; }
 .cq-barra em { font-style: normal; font-size: 15px; color: #9cc3d0; }
 .cq-barra > span { height: 13px; background: #000; }
@@ -45,3 +49,4 @@
 .cq-barra.vida s { background: #6ff0b4; }
 .cq-barra.vida s.poca { background: #ff3a24; }
 .conquista .cq-arriba { top: calc(var(--barra) + 116px); }
+.plano .vieja { stroke: #e2dccb; stroke-width: 3; }

@@ -1,73 +1,81 @@
-/** PROTOTIPO. Los cuatro sitios que se conquistan andando. */
+/** PROTOTIPO. Las celdas que se conquistan andando: tres nidos y la oruga. */
 import { azar } from '../muralla/geometria.js'
 const { cos, sin, PI, hypot } = Math
-const polar = (a, q) => [cos(a) * q, sin(a) * q]
+const polar = (a, q, x = 0, z = 0) => [x + cos(a) * q, z + sin(a) * q]
+
+/** Peñascos repartidos por un anillo, sin tapar lo de `libre` (`[x, z, hueco]`). */
+function siembra(R, cuantos, { q0, q1, r0 = 1.7, r1 = 3.4, libre }) {
+  const penas = []
+  for (let i = 0; i < 1500 && penas.length < cuantos; i++) {
+    const [x, z] = polar(R() * 6.3, q0 + R() * (q1 - q0))
+    const r = r0 + R() * (r1 - r0)
+    if (penas.some((p) => hypot(p[0] - x, p[1] - z) < p[2] + r + 4.5) || libre.some((p) => hypot(p[0] - x, p[1] - z) < p[2] + r)) continue
+    penas.push([x, z, r])
+  }
+  return penas
+}
 
 export const SITIOS = {
-  mesetas: {
-    modo: 'pilones', nombre: 'Los pilones: mesetas', lema: 'Enciende cuatro pilones entre barrancos. Solo se cruza por los puentes', color: '#c0693c',
-    crea: () => ({
-      abismo: true, muro: 'luz',
-      claros: [[-32, 0, 11], [-10, -24, 9.5], [21, -20, 10.5], [23, 17, 10.5], [-7, 22, 9.5], [4, -1, 8.5], [50, -2, 8], [6, -50, 7], [9, 48, 7]],
-      pasos: [
-        [-32, 0, -10, -24, 2.3], [-32, 0, -7, 22, 2.3], [-32, 0, 4, -1, 2.6], [4, -1, 21, -20, 2.3], [4, -1, 23, 17, 2.3],
-        [-10, -24, 21, -20, 2.1], [-7, 22, 23, 17, 2.1],
-        [50, -2, 21, -20, 2.3], [50, -2, 23, 17, 2.3], [6, -50, -10, -24, 2.3], [6, -50, 21, -20, 2.3], [9, 48, -7, 22, 2.3], [9, 48, 23, 17, 2.3],
-      ],
-      penas: [[1, -4.5, 1.6], [-13.5, -28, 1.6], [26, -24.5, 1.8], [28, 21, 1.7], [-11, 26, 1.5]],
-      salida: [-32, 0], casa: -41,
-      pilones: [[-10, -23], [22, -18], [23, 16], [-7, 21]],
-      nidos: [[50, -2], [6, -50], [9, 48]],
-      muros: [[[-39, -8], 0], [0, 1], [1, 2], [2, 3], [3, [-39, 8]]],
-    }),
-  },
-  crater: {
-    modo: 'pilones', nombre: 'Los pilones: el nido', lema: 'Cinco pilones alrededor de un nido. Enciérralo antes de que os coma', color: '#8a4229',
-    crea: (semilla) => {
-      const R = azar(semilla)
-      const pilones = Array.from({ length: 5 }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / 5), 19))
-      const penas = [[0, 0, 4.6]]
-      for (let i = 0; i < 900 && penas.length < 13; i++) {
-        const [x, z] = polar(R() * 6.3, 25 + R() * 13)
-        const r = 1.7 + R() * 1.8
-        if (x < -24 || penas.some((p) => hypot(p[0] - x, p[1] - z) < p[2] + r + 5) || pilones.some((p) => hypot(p[0] - x, p[1] - z) < r + 6)) continue
-        penas.push([x, z, r])
-      }
+  enjambre: {
+    modo: 'nido', nombre: 'El enjambre', lema: 'Un nido en medio y cinco pilones alrededor. Salen a cientos', color: '#8a4229',
+    // `ritmo`: bichos por segundo al empezar y lo que suma cada pilón; `gordos`, de cada cien.
+    reglas: { ritmo: 3.6, sube: 1.1, gordos: 0.07, tope: 130, tarda: 6, aguanta: 18 },
+    crea(semilla) {
+      const pilones = Array.from({ length: 5 }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / 5), 20))
+      const nido = [0, 0]
       return {
-        muro: 'piedra', claros: [[0, 0, 42], [-38, 0, 12]], penas, salida: [-37, 0], casa: -49,
-        pilones, nidos: [[6.5, 0], [-6.5, 0], [0, 6.5], [0, -6.5]], nido: [0, 0],
-        muros: [0, 1, 2, 3, 4].map((i) => [i, (i + 1) % 5]),
+        claros: [[0, 0, 42], [-38, 0, 12]], salida: [-37, 0], casa: -49, pilones, nidos: [{ x: 0, z: 0, r: 4.6, pilones: [0, 1, 2, 3, 4] }],
+        penas: siembra(azar(semilla), 11, { q0: 26, q1: 38, libre: [[-38, 0, 12], ...pilones.map((p) => [...p, 6])] }),
+        muros: [0, 1, 2, 3, 4].map((i) => [i, (i + 1) % 5]), nido,
+      }
+    },
+  },
+  blindados: {
+    modo: 'nido', nombre: 'Los blindados', lema: 'Pocos y acorazados. Las balas les hacen poco: a cañonazos', color: '#5a636c',
+    reglas: { ritmo: 1.15, sube: 0.4, gordos: 1, coraza: 0.45, vida: 1.4, menudos: 0.9, tope: 70, tarda: 8, aguanta: 18 },
+    crea(semilla) {
+      const c = [32, 0]
+      const angulos = [PI - 1.05, PI, PI + 1.05]
+      const pilones = angulos.map((a) => polar(a, 27, ...c))
+      return {
+        claros: [[0, 0, 40], [-38, 0, 12]], salida: [-37, 0], casa: -49, pilones, nidos: [{ x: c[0], z: c[1], r: 4.6, pilones: [0, 1, 2] }],
+        penas: siembra(azar(semilla), 9, { q0: 8, q1: 36, r0: 2.2, libre: [[-38, 0, 14], [...c, 13], ...pilones.map((p) => [...p, 7])] }),
+        muros: [[[24, 38], 0], [0, 1], [1, 2], [2, [24, -38]]],
+      }
+    },
+  },
+  gemelos: {
+    modo: 'nido', nombre: 'Los gemelos', lema: 'Dos nidos con tres pilones cada uno. Al cerrar el segundo despierta algo enorme', color: '#6b2f24',
+    reglas: { ritmo: 3.6, sube: 1.2, gordos: 0.1, tope: 120, tarda: 6, aguanta: 8, jefe: true },
+    crea(semilla) {
+      const c = [[6, -22], [6, 22]]
+      const pilones = c.flatMap(([x, z], k) => [0, 1, 2].map((i) => polar((k ? -PI / 2 : PI / 2) + i * (2 * PI / 3), 13.5, x, z)))
+      return {
+        claros: [[0, 0, 34], [6, -22, 24], [6, 22, 24], [-34, 0, 12]], salida: [-33, 0], casa: -45, pilones,
+        nidos: c.map(([x, z], k) => ({ x, z, r: 3.6, pilones: [0, 1, 2].map((i) => k * 3 + i) })),
+        penas: siembra(azar(semilla), 8, { q0: 8, q1: 33, r0: 1.6, r1: 2.6, libre: [[-34, 0, 14], [3, 0, 6], ...c.map((p) => [...p, 16]), ...pilones.map((p) => [...p, 5])] }),
+        muros: [0, 3].flatMap((k) => [[k, k + 1], [k + 1, k + 2], [k + 2, k]]),
       }
     },
   },
   oruga: {
-    modo: 'oruga', nombre: 'La oruga', lema: 'Una máquina cruza el cañón y deja el muro detrás. Escóltala hasta el final', color: '#a9582f',
-    crea: () => {
-      const ruta = [[-52, 6], [-34, 8], [-20, -8], [-2, -14], [14, -4], [18, 14], [36, 20], [52, 6], [66, -8]]
-      return {
-        ruta, salida: [-49, 2], casa: -62,
-        claros: [[-52, 6, 10], [-20, -8, 9], [-2, -14, 9], [16, 5, 10], [36, 20, 9.5], [66, -8, 11], [-6, 9, 5.5], [40, -7, 6]],
-        pasos: [...ruta.slice(1).map((p, i) => [...ruta[i], ...p, 6]), [-20, -8, -6, 9, 3], [-6, 9, 16, 5, 3], [16, 5, 40, -7, 3], [40, -7, 52, 6, 3]],
-        penas: [[-24, -13, 1.6], [2, -19, 1.8], [22, 1, 1.7], [31, 25.5, 1.6]],
-        recambios: [[-6, 9], [40, -7]],
-        sucesos: [
-          { s: 14, tipo: 'emboscada', n: 10 }, { s: 38, tipo: 'derrumbe' }, { s: 60, tipo: 'emboscada', n: 16 },
-          { s: 84, tipo: 'derrumbe' }, { s: 98, tipo: 'gigante' }, { s: 122, tipo: 'emboscada', n: 24 },
-        ],
-      }
-    },
-  },
-  caza: {
-    modo: 'caza', nombre: 'La caza', lema: 'La celda es de un solo bicho, enorme. Haz que se estrelle contra las rocas', color: '#6b2f24',
-    crea: (semilla) => {
+    modo: 'oruga', nombre: 'La oruga', lema: 'Tráela viva hasta la muralla y protégela mientras levanta la nueva', color: '#a9582f',
+    crea(semilla) {
       const R = azar(semilla)
-      const penas = []
-      for (let i = 0; i < 2000 && penas.length < 11; i++) {
-        const [x, z] = polar(R() * 6.3, 9 + R() * 21)
-        if (x < -20 || penas.some((p) => hypot(p[0] - x, p[1] - z) < 12)) continue
-        penas.push([x, z, 2.1 + R() * 0.9])
+      const lado = R() < 0.5 ? 1 : -1
+      const ruta = [[60, 14 * lado], [40, 10 * lado], [22, -9 * lado], [2, -7 * lado], [-20, 0]]
+      const radio = 22
+      const muralla = -42
+      // El muro nuevo: un arco delante del viejo, con la oruga en la punta.
+      const arco = Array.from({ length: 11 }, (_, i) => polar(-PI / 2 + (i * PI) / 10, radio, muralla, 0))
+      const madrigueras = [[36, 20 * lado, 12], [27, -20 * lado, 14], [8, 7 * lado, 15], [-6, -17 * lado, 14]]
+      const recambios = [[47, -14 * lado], [15, 25 * lado], [-3, 21 * lado]]
+      const cerca = ruta.slice(1).flatMap(([x, z], i) => Array.from({ length: 9 }, (_, k) => [ruta[i][0] + (x - ruta[i][0]) * k / 8, ruta[i][1] + (z - ruta[i][1]) * k / 8, 6.5]))
+      return {
+        ruta, arco, muralla, radio, madrigueras, recambios, salida: [55, 15 * lado], casa: -51,
+        claros: [[34, 0, 38], [0, 0, 36], [-20, 0, 36], [-47, 0, 28]],
+        penas: siembra(R, 16, { q0: 4, q1: 62, r0: 1.8, libre: [[-42, 0, 30], ...cerca, ...madrigueras.map(([x, z]) => [x, z, 6]), ...recambios.map((p) => [...p, 4])] }).filter(([x, z]) => hypot(x, z) < 34 || hypot(x - 34, z) < 36),
       }
-      return { claros: [[0, 0, 36], [-33, 0, 10]], penas, salida: [-31, 0], casa: -42, guarida: [14, 0] }
     },
   },
 }

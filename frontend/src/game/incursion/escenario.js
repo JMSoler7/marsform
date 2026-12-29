@@ -44,7 +44,7 @@ const LIMPIA = {
  * `entrado` dice de qué bicho (o boca) se enseña la barra de vida; `bocas`, lo que la lleva sin ser
  * bicho.
  */
-export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas = [] } = {}) {
+export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas = [], crearLotes } = {}) {
   const canon = J.canon
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
@@ -233,6 +233,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
 
   // ---------- los bichos ----------
   const molde = moldesDeBicho()
+  const lotes = crearLotes?.(scene, molde)
   const vivos = new Map()
   const libres = [[], [], []]
   const aviso = disco('#ff3018', 5.6 / 0.89)
@@ -241,9 +242,14 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
   function pintaBichos(dt) {
     const hay = new Set()
     aviso.visible = false
+    lotes?.empieza()
     for (const b of J.bichos) {
       // Lo que queda lejos de la cámara no se pinta.
       if (!todo && hypot(b.x - foco.x, b.z - foco.z) > 40) continue
+      if (lotes && b.k < 2) {
+        lotes.pon(b, J.S.t)
+        continue
+      }
       hay.add(b.uid)
       let v = vivos.get(b.uid)
       if (!v) {
@@ -257,6 +263,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       }
       v.g.position.set(b.x, b.sale > 0 ? -b.sale * 3 : 0, b.z)
       v.g.rotation.y = -b.a
+      if (b.escala) v.g.scale.setScalar(b.d.s * b.escala)
       visteBicho(v, b.fz > 0 ? molde.hielo : b.golpe > 0 ? molde.herido : molde.normal, molde)
       if (b.dormido) {
         v.t.rotation.set(0, 0, 0)
@@ -267,6 +274,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
         aviso.position.set(b.x, 0.35, b.z)
       }
     }
+    lotes?.acaba()
     for (const [uid, v] of vivos) {
       if (hay.has(uid)) continue
       scene.remove(v.g)
@@ -413,7 +421,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
 
   return Object.assign(escenario, {
     transparenta,
-    scene, cam, mat, fx, rr, R, calma, disco, cristales, suelo, estallido, polvo, foco,
+    ren, scene, cam, mat, fx, rr, R, calma, disco, cristales, suelo, estallido, polvo, foco,
     /**
      * Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. `propios`, lo que
      * hace la escena con sus sucesos; `propio()`, lo que mueve en cada fotograma.
