@@ -39,6 +39,9 @@ const PAGINAS = [
   // La niebla y sus pistas, con la ficha de una celda de la que se intuye algo.
   { nombre: 'niebla', url: 'mapcheck.html?still&niebla&dock=closed&sel=no', lista: marcada },
   { nombre: 'niebla-ficha', url: 'mapcheck.html?still&niebla&dock=closed&sel=0,-2', lista: marcada },
+  // Una partida nueva: la Nevera en la niebla, con su silueta en el mapa y su chapa en el sector.
+  { nombre: 'niebla-nevera', url: 'mapcheck.html?still&fresh&niebla&dock=closed&sel=no', lista: marcada },
+  { nombre: 'niebla-nevera-sector', url: 'mapcheck.html?still&fresh&niebla&sector&dock=closed&sel=no', lista: marcada },
   // La ficha de la celda: libre encima de la muralla, libre debajo y el Núcleo.
   { nombre: 'ficha-arriba', url: 'mapcheck.html?still&dock=closed&sel=0,-1', lista: marcada },
   { nombre: 'ficha-abajo', url: 'mapcheck.html?still&dock=closed&sel=0,4', lista: marcada },

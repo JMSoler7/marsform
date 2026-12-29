@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '../api/client'
+import { segundaMaquina } from '../game/convoy'
 import { cacheMap, inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/niebla'
 import { WORKSHOP_ROLE } from '../render/buildings'
@@ -126,17 +127,19 @@ export default function WorldMap({
   const radius = Number(data?.radius ?? 50)
   const side = radius * 2 + 1
 
-  // Los chasis que aún no tienes y que la niebla deja ver. La misma regla que el mapa grande.
+  // Los chasis que aún no tienes y que la niebla deja ver, más la segunda máquina, que se ve
+  // siempre (#683). La misma regla que el mapa grande.
   const missing = []
   const seed = player?.map_seed
   if (data && seed != null) {
     const unlocked = new Set(player?.unlocked ?? [])
     const known = knownCells(player)
+    const goal = segundaMaquina(config, player)?.key
     cacheMap(config?.caches?.bands ?? [], Number(seed)).forEach((key, cell) => {
       const role = WORKSHOP_ROLE[key]
       const [x, y] = cell.split(',').map(Number)
       if (!role || unlocked.has(key)) return
-      if (!inWorld(x, y, config, config?.origin) || inFog(known, x, y)) return
+      if (!inWorld(x, y, config, config?.origin) || (key !== goal && inFog(known, x, y))) return
       missing.push({ key, role, x, y })
     })
   }

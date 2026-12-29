@@ -9,8 +9,8 @@
  * ninguna razón para ir hacia ella en vez de hacia cualquier otro lado. Conquistar sin destino es
  * rellenar celdas.
  *
- * Las máquinas se dibujan en el mapa desde siempre, niebla incluida (ver `MapCanvas`), pero eso
- * solo
+ * Las máquinas se dibujan en el mapa cuando su celda se conoce (ver `MapCanvas`; a través de la
+ * niebla solo la segunda), pero eso solo
  * sirve si el jugador mira ahí. Esto es lo que le dice **que mire**: la lista de lo que falta, a
  * cuántas celdas y en qué dirección, para saber adónde ir.
  *
@@ -24,7 +24,23 @@
  * celda y qué hay construido — sino que enseña lo que la colonia ya sabría.
  */
 
+import { WORKSHOP_ROLE } from '../render/buildings'
 import { cacheMap } from './terrain'
+
+/**
+ * **La segunda máquina**: el primer chasis de las bandas de lo enterrado. Su silueta se ve a
+ * través de la niebla desde el principio (#683); la de las demás, no. `null` si ya es tuya.
+ */
+export function segundaMaquina(config, player) {
+  const bands = config?.caches?.bands ?? []
+  const key = bands.find((band) => WORKSHOP_ROLE[band.key])?.key
+  const seed = player?.map_seed
+  if (!key || seed == null || player.unlocked?.includes(key)) return null
+  const cell = [...cacheMap(bands, Number(seed))].find(([, found]) => found === key)?.[0]
+  if (!cell) return null
+  const [x, y] = cell.split(',').map(Number)
+  return { key, role: WORKSHOP_ROLE[key], x, y }
+}
 
 /** Los ocho rumbos, para poder decir «al noreste» en vez de «en (4, -5)». */
 const COMPASS = [
