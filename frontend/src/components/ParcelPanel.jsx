@@ -77,6 +77,7 @@ export default function ParcelPanel({
             briefing={briefing} parcel={parcel} player={player} busy={busy}
             onConquer={() => onConquer(selected)}
             onSquad={(chasis) => onSquad?.(selected, chasis)}
+            onLoot={onLoot}
           />
         )}
       </>
