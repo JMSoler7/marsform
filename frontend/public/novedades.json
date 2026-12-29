@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Muralla, incursión y taller: fuera nombres repetidos, frases de carga y la chapa del oficio",
+    "texto": "Menos texto repetido: las tarjetas de la muralla ya no llevan el nombre, las pantallas de carga solo el título y la barra, la incursión empieza sin cartel y la ficha del taller pierde la chapa redonda.",
+    "pr": 719,
+    "issue": 716
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La torre de vigía: la ficha dice lo que hace con las incursiones",
     "texto": "Una comprobación nueva asegura que la descripción de la torre de vigía cambia según estén encendidas o apagadas las incursiones.",
     "pr": 715,
