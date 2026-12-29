@@ -28,8 +28,8 @@ function capitalize(text) {
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, armed = false,
-  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, blueprints,
-  mini = false, detail = false, onDetail,
+  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, onLoot,
+  blueprints, mini = false, detail = false, onDetail,
 }) {
   const [own, setOwn] = useState(false)
   const open = mini ? detail : own
@@ -315,7 +315,8 @@ export default function BuildingCard({
           </div>
           {!sealed && !taken && (
             <ReserveFix
-              cost={blueprint.build_cost} reservas={reservas} onShowSources={onShowSources}
+              cost={blueprint.build_cost} wallet={wallet} reservas={reservas}
+              onShowSources={onShowSources} onLoot={supported ? onLoot : undefined}
             />
           )}
         </div>

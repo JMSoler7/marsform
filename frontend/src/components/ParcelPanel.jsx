@@ -33,8 +33,10 @@ export default function ParcelPanel({
   onAttach, onMejora, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
-  // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
+  // Del caudal que falta, o del precio que no cabe en el almacén, al catálogo. Ver `ReserveFix`.
   onShowSources,
+  // Del precio que no se puede pagar, a la entrada del saqueo.
+  onLoot,
   // El catálogo: dice qué plano produce cada caudal.
   blueprints,
 }) {
@@ -112,6 +114,7 @@ export default function ParcelPanel({
           colony={colony} market={config?.market} onAttach={onAttach} onMejora={onMejora}
           onSendExpedition={onSendExpedition}
           onShowSources={onShowSources}
+          onLoot={onLoot}
           blueprints={blueprints}
           ladder={ladders?.[parcel.blueprint] ?? null}
         />
@@ -150,7 +153,8 @@ function WorkPanel({ parcel }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onUpgrade, config,
-  onAttach, onMejora, ladder, onSendExpedition, onShowSources, blueprints,
+  onAttach, onMejora, ladder, onSendExpedition, onShowSources, onLoot,
+  blueprints,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, y el nivel del taller es su serie.
@@ -355,11 +359,12 @@ function BuildingPanel({
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
         </button>
       )}
-      {/* Con la obra en marcha no es la reserva lo que frena. */}
+      {/* Con la obra en marcha no es el precio lo que frena; sin caudal, el saqueo no lo arregla. */}
       {!parcel.building && (
         <ReserveFix
-          cost={parcel.next_upgrade_cost} reservas={player?.reservas}
+          cost={parcel.next_upgrade_cost} wallet={balances} reservas={player?.reservas}
           onShowSources={onShowSources}
+          onLoot={lacking.length === 0 ? onLoot : undefined}
         />
       )}
 

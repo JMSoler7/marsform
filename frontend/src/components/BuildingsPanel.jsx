@@ -20,7 +20,7 @@ import { FLOW_ORDER } from '../game/resources'
  */
 export default function BuildingsPanel({
   blueprints, wallet, headroom, target, busy, armed, goals, pointed, onBuild, onArm,
-  coached, collapsed, loaded, reservas, onShowSources,
+  coached, collapsed, loaded, reservas, onShowSources, onLoot,
 }) {
   // Mientras hay una ficha señalada, el orden se queda como estaba al señalarla: si cambiara (entra
   // dinero, acaba una obra), la ficha se iría de la vista.
@@ -106,6 +106,7 @@ export default function BuildingsPanel({
             wallet={wallet}
             reservas={reservas}
             onShowSources={onShowSources}
+            onLoot={onLoot}
             blueprints={blueprints}
             headroom={headroom}
             target={target}
@@ -171,7 +172,7 @@ function CauseBadge({ cause, onShowSources }) {
  */
 export function BuildingsTray({
   blueprints, wallet, headroom, target, busy, armed, goals, pointed, onBuild, onArm,
-  coached, loaded, reservas, onShowSources, error,
+  coached, loaded, reservas, onShowSources, onLoot, error,
 }) {
   const [unfolded, setUnfolded] = useState(false)
   // La ficha con el detalle abierto: solo una, que flota sobre las demás.
@@ -208,6 +209,7 @@ export function BuildingsTray({
       wallet={wallet}
       reservas={reservas}
       onShowSources={onShowSources}
+      onLoot={onLoot}
       blueprints={blueprints}
       headroom={headroom}
       target={target}

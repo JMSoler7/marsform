@@ -1055,6 +1055,16 @@ export default function GamePage() {
     if (oneSlot && popup) setSelected(null)
   }
 
+  /** La entrada del saqueo: desde la barra y desde un precio que no se puede pagar. */
+  const handleLoot = () => {
+    setSelected(null)
+    setDockOpen(false)
+    // Cerrado, ☰ sigue montado fuera de la pantalla: se desmonta también.
+    setSection(SECTIONS.BUILD)
+    setArmed(null)
+    setLoot('entrada')
+  }
+
   const withSelected = (fn) => (...args) => selected && runAction(() => fn(selected, ...args))
 
   /*
@@ -1335,6 +1345,7 @@ export default function GamePage() {
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}
             colony={parcels}
             onShowSources={handleShowSources}
+            onLoot={handleLoot}
             blueprints={blueprints}
             catalogueOpen={dockOpen && isBuildSection(section)}
             onAttach={handleAttach}
@@ -1361,6 +1372,7 @@ export default function GamePage() {
           buildTarget={buildTarget}
           armed={armed}
           onShowSources={handleShowSources}
+          onLoot={handleLoot}
           onBuild={handleBuild}
           onArm={handleArm}
           onLogout={logout}
@@ -1379,14 +1391,7 @@ export default function GamePage() {
             building={tray}
             helpOpen={panelOpen}
             onBuild={toggleBuild}
-            onLoot={() => {
-              setSelected(null)
-              setDockOpen(false)
-              // Cerrado, ☰ sigue montado fuera de la pantalla: se desmonta también.
-              setSection(SECTIONS.BUILD)
-              setArmed(null)
-              setLoot('entrada')
-            }}
+            onLoot={handleLoot}
             onWorld={() => setWorld(true)}
             onHelp={toggleHelp}
             bandeja={tray && (
@@ -1406,6 +1411,7 @@ export default function GamePage() {
                 coached={coached}
                 error={error}
                 onShowSources={handleShowSources}
+                onLoot={handleLoot}
                 onBuild={handleBuild}
                 onArm={handleArm}
               />
