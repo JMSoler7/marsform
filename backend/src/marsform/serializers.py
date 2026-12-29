@@ -748,7 +748,7 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         llenas=[one['name'] for one in reserves if one['llena']],
     )
 
-    cuadrilla = [stats for _, stats in cuadrilla_libre(soldiers)]
+    cuadrilla = [stats for _, stats in escuadra_propuesta(cuadrilla_libre(soldiers), player)]
 
     def difficulty(x, y):
         cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
@@ -838,9 +838,15 @@ def _enterrado(parcel, player):
     }
 
 
+def escuadra_propuesta(libres, player):
+    """De los `libres` (ver `cuadrilla_libre`), los que salen puestos para la siguiente partida."""
+    chasis = [soldier.soldier_type.key for soldier, _ in libres]
+    return [libres[i] for i in muralla.proponer(chasis, player.escuadra, reglas=catalogo.MURALLA)]
+
+
 def cuadrilla_libre(soldiers, *, todos=False):
-    """Los autómatas que entrarían ahora en una partida: `(soldado, estadísticas)`, uno por plaza.
-    Con `todos`, los de la colonia entera, estén libres o no.
+    """Los autómatas libres: `(soldado, estadísticas)`, uno por plaza. Con `todos`, los de la
+    colonia entera, estén libres o no.
     """
     crew = []
     for soldier in soldiers:
@@ -856,14 +862,20 @@ def cuadrilla_libre(soldiers, *, todos=False):
     return crew
 
 
-def serialize_briefing(parcel, player):
-    """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga."""
+def serialize_briefing(parcel, player, pedida=None):
+    """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga. Las cifras
+    son las de la escuadra `pedida` (chasis), o las de la propuesta si no vale o no se pide.
+    """
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
     alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
     soldiers = player.soldiers()
     # Sin nadie libre, las cifras son las de la colonia entera: la celda no cambia por las averías.
     crew = cuadrilla_libre(soldiers) or cuadrilla_libre(soldiers, todos=True)
-    cuadrilla = [stats for _, stats in crew]
+    chasis = [soldier.soldier_type.key for soldier, _ in crew]
+    elegidos = muralla.elegir(chasis, pedida, reglas=catalogo.MURALLA)
+    entran = ([crew[i] for i in elegidos] if elegidos is not None
+              else escuadra_propuesta(crew, player))
+    cuadrilla = [stats for _, stats in entran]
 
     return {
         'x': parcel.x,
@@ -892,5 +904,10 @@ def serialize_briefing(parcel, player):
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
                 cuadrilla=cuadrilla, reglas=catalogo.MURALLA),
             'alturas': alturas,
+        },
+        # Los chasis que entrarían, uno por autómata, y cuántos caben como mucho.
+        'escuadra': {
+            'chasis': [soldier.soldier_type.key for soldier, _ in entran],
+            'max': catalogo.MURALLA['escuadra'],
         },
     }

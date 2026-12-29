@@ -166,15 +166,37 @@ export default function GamePage() {
   }, [player?.parcels_owned, player?.planeta?.umbrales?.length, player?.con_incursiones])
 
   /** Ask the server what taking this cell involves. */
+  // La escuadra que se está cambiando en la ficha, sin usar todavía: `{ x, y, chasis }`.
+  const squad = useRef(null)
+  const briefingAsked = useRef(0)
   const loadBriefing = useCallback(async (x, y) => {
+    const asked = ++briefingAsked.current
+    const picked = squad.current?.x === x && squad.current?.y === y ? squad.current.chasis : null
     try {
-      const res = await api.get('/marsform/parcels/briefing/', { params: { x, y } })
-      setBriefing({ ...res.data, _syncedAt: Date.now() })
+      const res = await api.get('/marsform/parcels/briefing/', {
+        params: { x, y, escuadra: picked?.join(',') },
+      })
+      // Con varios clics seguidos, solo vale la última respuesta.
+      if (asked !== briefingAsked.current) return
+      // Si ya no se puede, el servidor contesta con su propuesta y la elegida se olvida.
+      const own = !!picked
+        && [...picked].sort().join() === [...res.data.escuadra.chasis].sort().join()
+      if (picked && !own) squad.current = null
+      setBriefing({ ...res.data, propia: own, _syncedAt: Date.now() })
     } catch {
       // Already conquered, or off the board: the panel falls back to its own estimate.
-      setBriefing(null)
+      if (asked === briefingAsked.current) setBriefing(null)
     }
   }, [])
+
+  /** Cambiar quién entra: se ve al momento, y el servidor vuelve a contar los bichos. */
+  const handleSquad = ({ x, y }, chasis) => {
+    squad.current = { x, y, chasis }
+    setBriefing((was) => was && {
+      ...was, propia: true, escuadra: { ...was.escuadra, chasis },
+    })
+    loadBriefing(x, y)
+  }
 
   // Upkeep keeps running while nothing is clicked, so re-sync periodically instead of
   // letting the client extrapolate away from the server for minutes on end.
@@ -292,6 +314,9 @@ export default function GamePage() {
     }
     wasInFog.current = selectedInFog ? selectedKey : null
   }, [selectedKey, selectedInFog, loadBriefing])
+
+  // Lo elegido y no usado no pasa de una ficha a otra.
+  useEffect(() => { squad.current = null }, [selectedKey])
 
   // La horda de la ficha depende de los autómatas libres: si cambian con ella abierta, se vuelve a
   // pedir.
@@ -769,7 +794,9 @@ export default function GamePage() {
   const handleConquer = (cell) => {
     enciendeSonido()
     setError(null)
-    setConquista({ x: cell.x, y: cell.y })
+    const own = briefing?.propia && briefing.x === cell.x && briefing.y === cell.y
+    squad.current = null
+    setConquista({ x: cell.x, y: cell.y, escuadra: own ? briefing.escuadra.chasis : undefined })
   }
 
   /** De vuelta al mapa, con la celda jugada delante. */
@@ -795,7 +822,7 @@ export default function GamePage() {
     setArmed(null)
     setToBuild(null)
     setError(null)
-    setSelected(cell)
+    setSelected({ x: cell.x, y: cell.y })
     const action = cellAction(parcel, { username: player.username, origin, ...cell })
     if (opensCatalogue(action)) {
       point()
@@ -1175,7 +1202,11 @@ export default function GamePage() {
           onParcel={applyParcel}
           onClose={closeConquest}
           onWon={showConquest}
-          onRetry={() => setIntento((n) => n + 1)}
+          onRetry={() => {
+            // La elegida ya está guardada: de nuevo entra la propuesta, con los que sigan libres.
+            setConquista(({ x, y }) => ({ x, y }))
+            setIntento((n) => n + 1)
+          }}
         />
       )}
 
@@ -1253,6 +1284,7 @@ export default function GamePage() {
             busy={busy}
             briefing={briefing}
             onConquer={handleConquer}
+            onSquad={handleSquad}
             onRaid={handleRaid}
             onSendExpedition={handleSendExpedition}
             onUpgrade={withSelected(({ x, y }) => api.post('/marsform/parcels/upgrade/', { x, y }))}

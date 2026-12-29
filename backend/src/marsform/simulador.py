@@ -786,6 +786,12 @@ class Partida:
         """Una máquina por plaza libre."""
         return [m for m in self.maquinas for _ in range(max(0, m.slots - m.busy_count))]
 
+    def _escuadra(self):
+        """Las que entran en una partida de la muralla: las libres, hasta el tope."""
+        libres = self._libres_para_jugar()
+        return [libres[i] for i in muralla.proponer(
+            [None] * len(libres), None, reglas=catalogo.MURALLA)]
+
     def _avance(self, x, y):
         return self.avances.get((x, y), 0.0)
 
@@ -800,7 +806,7 @@ class Partida:
 
     def _objetivo(self):
         """La celda que toca jugar y su probabilidad, o `(None, 0)`. Con las máquinas libres."""
-        brigada = self._libres_para_jugar()
+        brigada = self._escuadra()
         if not brigada:
             return None, 0
         mejor, probabilidad = None, -1
@@ -819,7 +825,7 @@ class Partida:
         celda, _ = self._objetivo()
         if celda is None:
             return self._empezar_incursion()
-        brigada = self._libres_para_jugar()
+        brigada = self._escuadra()
         gana, medido = self.pronostico(*celda, brigada)
         self.intentos[celda] += 1
         azar = Random(f'{self.semilla}:{celda}:{self.intentos[celda]}')

@@ -41,6 +41,52 @@ def alturas_de(guardadas, *, reglas):
     return list(iniciales)
 
 
+def elegir(libres, pedida, *, reglas):
+    """Qué plazas libres entran con la escuadra que pide el jugador. `libres` es el chasis de cada
+    plaza libre y `pedida`, el chasis de cada autómata que quiere llevar. Devuelve los índices de
+    `libres`, en su orden, o `None` si pide ninguno, más de los que caben o alguno que no está libre.
+    """
+    if (not isinstance(pedida, list) or not 0 < len(pedida) <= reglas['escuadra']
+            or not all(isinstance(chasis, str) for chasis in pedida)):
+        return None
+    elegidos = []
+    for chasis in pedida:
+        hueco = next((i for i, libre in enumerate(libres)
+                      if libre == chasis and i not in elegidos), None)
+        if hueco is None:
+            return None
+        elegidos.append(hueco)
+    return sorted(elegidos)
+
+
+def proponer(libres, recordada, *, reglas):
+    """Las plazas libres que salen puestas (índices de `libres`, en su orden): las de la última
+    escuadra elegida y, por cada una que ya no esté libre, otra. `recordada` es lo que guardó
+    `recordar`, o vacío. Se completa hasta el tope, salvo que el jugador eligiera llevar menos.
+    """
+    recordada = recordada or {}
+    quiere = recordada.get('chasis') or []
+    cuantos = min(reglas['escuadra'], len(quiere) if recordada.get('corta') else len(libres))
+    elegidos = []
+    for chasis in quiere:
+        hueco = next((i for i, libre in enumerate(libres)
+                      if libre == chasis and i not in elegidos), None)
+        if hueco is not None and len(elegidos) < cuantos:
+            elegidos.append(hueco)
+    for i in range(len(libres)):
+        if i not in elegidos and len(elegidos) < cuantos:
+            elegidos.append(i)
+    return sorted(elegidos)
+
+
+def recordar(libres, elegidos, *, reglas):
+    """Lo que se guarda de una escuadra elegida a mano. `corta`: llevaba menos de los que podía."""
+    return {
+        'chasis': [libres[i] for i in elegidos],
+        'corta': len(elegidos) < min(reglas['escuadra'], len(libres)),
+    }
+
+
 def _crece(curva, anillo):
     return min(curva['max'], curva['base'] + curva['por_anillo'] * (anillo - 1))
 
