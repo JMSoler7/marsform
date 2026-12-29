@@ -7,7 +7,7 @@
  *
  *     conquista → placa → conquista → banco → conquista → fábrica de piezas
  *                                                              ↓
- *                        el mapa ← Marte ← niebla ← sube el taller
+ *                      el mapa ← saqueo ← niebla ← sube el taller
  *
  * Cada conquista da una celda vacía y cada celda vacía pide el siguiente eslabón de la cadena, así
  * que el tour no tiene que inventarse deberes: **va detrás del bucle que el juego ya tiene**.
@@ -50,12 +50,12 @@ const STORE = 'marsform:tutorial'
 /*
  * Los pasos que no se deducen de la partida, y el valor con el que quedan atrás.
  *
- * Las tarjetas de la niebla y de Marte van entre subir el taller y terminar. Son decimales a
+ * Las tarjetas de la niebla y del saqueo van entre subir el taller y terminar. Son decimales a
  * propósito: en los navegadores ya hay guardado un 3 (terminado) que tiene que seguir queriendo
  * decir lo mismo, y un 2 de cuando había que cobrar, que queda antes de las tarjetas.
  */
 const READ_FOG = 2.4
-const READ_MARS = 2.7
+const READ_LOOT = 2.7
 const FINISHED = 3
 
 /** El tour cerrado. Lo usa el atajo de depuración, que deja la partida donde el tour la deja. */
@@ -94,6 +94,7 @@ const NIEBLA_DE_SIEMPRE = 'Ganar una celda despeja las de alrededor.'
 const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
 const MAPA_DE_SIEMPRE = 'Cada taller trae una máquina nueva.'
 const MAPA_DE_NIDOS = 'Destruye nidos para llegar a los talleres enterrados: traen máquinas nuevas.'
+const SAQUEO = 'Sal a por monedas y material.'
 
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
@@ -102,7 +103,7 @@ const REVIEW = [
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace más fuerte a su autómata; algunas traen otro.'],
   ['Niebla', NIEBLA_DE_SIEMPRE],
-  ['Marte', 'Calefactor, gas y agua lo cambian.'],
+  ['Saqueo', SAQUEO],
   ['El mapa', MAPA_DE_SIEMPRE],
 ]
 
@@ -115,8 +116,8 @@ export function reviewStep(index, incursiones) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, subir, niebla, Marte y
- * salir. */
+/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, subir, niebla, saqueo
+ * y salir. */
 export function total() {
   return CHAIN.length * 2 + 4
 }
@@ -159,7 +160,7 @@ export function tutorialStep(state) {
     mine.filter((parcel) => parcel.level >= 1 && parcel.blueprint).map((p) => p.blueprint),
   )
 
-  // ── el final: subir el taller, niebla, Marte y salir ──────────────────────
+  // ── el final: subir el taller, niebla, saqueo y salir ──────────────────────
   if (CHAIN.every((link) => built.has(link.key))) {
     const post = mine.find((parcel) => parcel.soldier)
     if (Number(post?.level ?? 1) > 1) {
@@ -167,7 +168,7 @@ export function tutorialStep(state) {
         const text = player.con_incursiones ? NIEBLA_DE_NIDOS : FOG.text
         return { ...FOG, text, goal: total() - 3 }
       }
-      if (read < READ_MARS) return { ...MARS, goal: total() - 2 }
+      if (read < READ_LOOT) return { ...LOOT, goal: total() - 2 }
       const text = player.con_incursiones ? MAPA_DE_NIDOS : LAST.text
       return { ...LAST, text, goal: total() - 1 }
     }
@@ -329,8 +330,9 @@ const UPGRADE = {
 }
 
 /*
- * Las tres tarjetas del cierre: solo se leen, sin foco, y con `closing`, que dice que ya no queda
- * nada por hacer en la partida.
+ * Las tres tarjetas del cierre: solo se leen, y con `closing`, que dice que ya no queda nada por
+ * hacer en la partida. La del saqueo además ilumina su botón de la barra, y pulsarlo cuenta como
+ * leerla (ver `GamePage`); sin barra sale sin foco.
  */
 const FOG = {
   key: 'fog',
@@ -340,12 +342,13 @@ const FOG = {
   text: NIEBLA_DE_SIEMPRE,
 }
 
-const MARS = {
-  key: 'mars',
+const LOOT = {
+  key: 'loot',
+  target: '[data-coach="loot"]',
   closing: true,
-  ack: READ_MARS,
-  title: 'Marte',
-  text: 'Calefactor, gas y agua lo cambian.',
+  ack: READ_LOOT,
+  title: 'Saqueo',
+  text: SAQUEO,
 }
 
 const LAST = {
