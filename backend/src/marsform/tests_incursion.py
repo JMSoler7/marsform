@@ -1,6 +1,10 @@
 """Las incursiones a los nidos de la niebla (issue #696)."""
 import random
+import shutil
+import subprocess
 from datetime import timedelta
+from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.db import connection
@@ -18,10 +22,23 @@ from .motor import incursion, zonas
 
 API = '/api/marsform/'
 ATERRIZAJE = (0, 1)
+FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
 
 
 def pegadas(x, y):
     return {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy}
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'el cañón se hace en JavaScript: hace falta Node y las dependencias del juego')
+class CanonesTests(SimpleTestCase):
+
+    def test_cientos_de_canones_se_pueden_andar_y_cada_forma_se_termina(self):
+        """Lo que comprueba, en `scripts/incursion-canones.mjs` (#698)."""
+        hecho = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'incursion-canones.mjs')],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(hecho.returncode, 0, hecho.stderr)
 
 
 class ZonasTests(SimpleTestCase):
@@ -179,6 +196,8 @@ class ApiTests(ApiBase):
         self.assertIsInstance(partida['semilla'], int)
         self.assertEqual(partida['tuneles'], incursion.tuneles(partida['nivel'], reglas=INCURSION))
         self.assertEqual(partida['sellados'], [])
+        # La pista de la ficha va también a la partida: se ve dentro del cañón.
+        self.assertEqual(partida['pista'], self.nidos()[0]['pista'])
         for clave in ('vida', 'dano', 'recarga', 'velocidad'):
             self.assertIn(clave, partida['automatas'][0])
         estado = self.jugador()

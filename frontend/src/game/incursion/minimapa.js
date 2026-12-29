@@ -1,7 +1,9 @@
 /** El mapa pequeño del cañón: solo se ve lo que ya se ha pisado. Lee la partida y la pinta. */
 import { COLORES } from '../muralla/colores'
 
+// Lo más que ocupa: un cañón en anillo es casi tan alto como ancho.
 const ANCHO = 260
+const ALTO = 180
 
 export function crearMinimapa(J) {
   const { nodos, aristas, nido, salida, desvio } = J.canon
@@ -11,20 +13,22 @@ export function crearMinimapa(J) {
   const z0 = Math.min(...zs) - 14
   const largo = Math.max(...xs) + 14 - x0
   const fondo = Math.max(...zs) + 14 - z0
-  const alto = Math.round((ANCHO * fondo) / largo)
+  const escala = Math.min(ANCHO / largo, ALTO / fondo)
+  const ancho = Math.round(largo * escala)
+  const alto = Math.round(fondo * escala)
   const pisados = new Set([0])
   const vistos = new Set()
 
   return function pinta(lienzo) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    if (lienzo.width !== Math.round(ANCHO * dpr)) {
-      lienzo.width = Math.round(ANCHO * dpr)
+    if (lienzo.width !== Math.round(ancho * dpr)) {
+      lienzo.width = Math.round(ancho * dpr)
       lienzo.height = Math.round(alto * dpr)
-      lienzo.style.width = `${ANCHO}px`
+      lienzo.style.width = `${ancho}px`
       lienzo.style.height = `${alto}px`
     }
     const c = lienzo.getContext('2d')
-    const k = (ANCHO * dpr) / largo
+    const k = escala * dpr
     const { yo, S } = J
     c.setTransform(k, 0, 0, k, -x0 * k, -z0 * k)
     c.fillStyle = '#07101a'
@@ -56,7 +60,8 @@ export function crearMinimapa(J) {
         punto(b.x, b.z, b.k === 2 ? 3 : 1, '#d4f04a')
       }
     }
-    if (desvio && S.recambio && pisados.has(3)) punto(desvio[0], desvio[1], 2.6, '#6ff0b4')
+    if (desvio && S.recambio && aristas.some(([i, j]) => (
+      (nodos[i] === desvio && pisados.has(j)) || (nodos[j] === desvio && pisados.has(i))))) punto(desvio[0], desvio[1], 2.6, '#6ff0b4')
     // Adónde hay que ir: al nido y, puesta la carga, a la salida.
     const meta = S.fase === 'huida' ? salida : nido
     punto(meta[0], meta[1], 3.4, '#ffb03a')

@@ -1,6 +1,7 @@
 /**
  * El dibujo de la incursión. Los bichos, los efectos, los restos y los autómatas son los de «La
- * muralla» (`../muralla/`): aquí solo está lo propio, el cañón, el nido y los túneles.
+ * muralla» (`../muralla/`): aquí solo está lo propio, el cañón, el nido, los túneles y la pista de la
+ * zona (hielo, vetas o huellas).
  */
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -20,6 +21,8 @@ import { CARGA } from './simulacion'
 
 const { PI, cos, sin, min, max, abs, hypot, floor } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
+// Con hielo o con vetas, las paredes cambian de color en una de cada dos franjas.
+const TENIDAS = { hielo: ['#a9dcea', 0.75], deposito: ['#e0a63a', 0.6] }
 // Un solo píxel inválido, y el resplandor lo extiende en un recuadro negro: se limpian antes.
 const LIMPIA = {
   uniforms: { tDiffuse: { value: null } },
@@ -87,6 +90,63 @@ export function crearEscena(lienzo, J) {
   const R = azar(31)
   const rr = (a, b) => a + R() * (b - a)
 
+  // ---------- la pista de la zona: se ve dentro ----------
+  /** Puntos del pie de la pared, repartidos, con hacia dónde queda el cañón. */
+  function alPie(cuantos) {
+    const xs = canon.nodos.map((n) => n[0])
+    const zs = canon.nodos.map((n) => n[1])
+    const hechos = []
+    for (let i = 0; i < 30000 && hechos.length < cuantos; i++) {
+      const x = rr(Math.min(...xs) - 14, Math.max(...xs) + 14)
+      const z = rr(Math.min(...zs) - 14, Math.max(...zs) + 14)
+      const w = canon.pared(x, z)
+      if (w.d < -0.6 || w.d > 0.3 || hechos.some((o) => hypot(o.x - x, o.z - z) < 4)) continue
+      hechos.push({ x, z, a: Math.atan2(w.pz - z, w.px - x) })
+    }
+    return hechos
+  }
+
+  function pintaPista() {
+    if (J.pista === 'hielo' || J.pista === 'deposito') {
+      const hielo = J.pista === 'hielo'
+      const cristales = alPie(90).map(({ x, z, a }) => varios(4, (i) => {
+        const alto = rr(1.1, i ? 2.2 : 3.6)
+        const [bx, bz] = [x + rr(-0.8, 0.8), z + rr(-0.8, 0.8)]
+        // Salen de la pared, inclinados hacia dentro.
+        return T('#fff', [bx, 0, bz], [bx + cos(a) * rr(0.2, 1.2), alto, bz + sin(a) * rr(0.2, 1.2)],
+          rr(0.25, 0.45), 0.02, 5)
+      }))
+      malla(scene, une(cristales), new THREE.MeshStandardMaterial({
+        color: hielo ? '#cdf1ff' : '#ffc24a', emissive: hielo ? '#4fb8e8' : '#ff9a10',
+        emissiveIntensity: hielo ? 0.55 : 0.75, roughness: 0.2, metalness: hielo ? 0.1 : 0.5,
+        flatShading: true,
+      }), false)
+    } else if (J.pista === 'gigante') {
+      // Huellas de tres dedos, del nido hacia la salida, a un lado y a otro.
+      const huellas = []
+      const ruta = canon.camino.map((i) => canon.nodos[i])
+      let paso = 0
+      for (let i = 1; i < ruta.length; i++) {
+        const [ax, az] = ruta[i - 1]
+        const [bx, bz] = ruta[i]
+        const largo = hypot(bx - ax, bz - az)
+        const g = Math.atan2(az - bz, ax - bx)
+        for (let q = 3; q < largo; q += 5.5) {
+          const lado = paso++ % 2 ? 1.4 : -1.4
+          const x = ax + ((bx - ax) * q) / largo - sin(g) * lado
+          const z = az + ((bz - az) * q) / largo + cos(g) * lado
+          const pieza = (d, giro, r, estira) => pon(
+            new THREE.CircleGeometry(r, 10).rotateX(-PI / 2),
+            x + cos(g + giro) * d, 0.2, z + sin(g + giro) * d, estira, 1, 1, 0, -(g + giro))
+          huellas.push(pieza(0, 0, 0.95, 1.15))
+          for (const giro of [-0.7, 0, 0.7]) huellas.push(pieza(1.6, giro, 0.34, 2))
+        }
+      }
+      malla(scene, une(huellas),
+        new THREE.MeshBasicMaterial({ color: '#2a0f14', transparent: true, opacity: 0.75 }), false)
+    }
+  }
+
   // ---------- el cañón: el suelo sube en escalones donde empieza la pared ----------
   {
     const xs = canon.nodos.map((n) => n[0])
@@ -98,6 +158,8 @@ export function crearEscena(lienzo, J) {
     const p = g.attributes.position
     const c = new Float32Array(p.count * 3)
     const K = new THREE.Color()
+    const tenida = TENIDAS[J.pista]
+    const tinte = new THREE.Color(tenida?.[0])
     const [claro, hondo] = [new THREE.Color('#d9ab80'), new THREE.Color('#2e1428')]
     const ruido = (x, z) => sin(x * 0.31 + sin(z * 0.23) * 2) * 0.5 + sin(z * 0.37 + x * 0.11) * 0.3
       + sin((x - z) * 0.9) * 0.2
@@ -110,13 +172,19 @@ export function crearEscena(lienzo, J) {
       const e = max(0, d) / 2.1
       const k = floor(e)
       const f = min(1, (e - k) * 3.2)
-      // La pared de delante, más baja: no tapa.
-      const alto = d <= 0 ? n * 0.1 : min(9, (k + f) * 2.1) * (z > w.pz + 2 ? 0.55 : 1)
+      // La pared de delante, la que tiene el cañón detrás, más baja: no tapa.
+      const delante = d <= 0 ? 0 : min(1, max(0, (w.d - canon.pared(x, z - 1).d - 0.1) * 5))
+      const alto = d <= 0 ? n * 0.1 : min(9, (k + f) * 2.1) * (1 - 0.45 * delante)
       p.setXYZ(i, x, alto, z)
       if (d <= 0.1) {
         const nido = max(0, 1 - hypot(x - canon.nido[0], z - canon.nido[1]) / 24)
         K.set('#b07a58').lerp(claro, min(1, max(0, n * 0.6 + 0.4))).lerp(hondo, min(0.8, nido * 1.1))
-      } else K.set(BANDAS[floor(alto / 1.05) % BANDAS.length]).multiplyScalar(f < 1 ? 0.5 : 0.72)
+      } else {
+        const banda = floor(alto / 1.05)
+        K.set(BANDAS[banda % BANDAS.length])
+        if (tenida && banda % 2 === 0) K.lerp(tinte, tenida[1])
+        K.multiplyScalar(f < 1 ? 0.5 : 0.72)
+      }
       K.toArray(c, i * 3)
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3))
@@ -136,6 +204,7 @@ export function crearEscena(lienzo, J) {
     }
     if (piedras.length) malla(scene, une(piedras), mat.VC)
   }
+  pintaPista()
   // La salida: el portón y una baliza.
   malla(scene, une(C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, -5), C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, 5),
     C('#6c727b', 1, 1, 11, -5.5, 5.2, 0), C('#e0a33a', 1.06, 0.35, 11.05, -5.5, 4.75, 0)), mat.METAL)
@@ -249,12 +318,14 @@ export function crearEscena(lienzo, J) {
   const vivos = new Map()
   const libres = [[], [], []]
   const aviso = disco('#ff3018', 5.6 / 0.89)
+  // Solo para las capturas del cañón entero (`incursioncheck.html`).
+  let todo = false
   function pintaBichos(dt) {
     const hay = new Set()
     aviso.visible = false
     for (const b of J.bichos) {
       // Lo que queda lejos de la cámara no se pinta.
-      if (hypot(b.x - foco.x, b.z - foco.z) > 40) continue
+      if (!todo && hypot(b.x - foco.x, b.z - foco.z) > 40) continue
       hay.add(b.uid)
       let v = vivos.get(b.uid)
       if (!v) {
@@ -471,6 +542,27 @@ export function crearEscena(lienzo, J) {
       restos.avanza(dt, [])
       fx.avanza(dt)
       calidad(real)
+      comp.render()
+    },
+    /** El cañón entero visto desde arriba, para las capturas. */
+    entera() {
+      todo = true
+      scene.fog = null
+      sol.castShadow = false
+      const xs = canon.nodos.map((n) => n[0])
+      const zs = canon.nodos.map((n) => n[1])
+      const x = (Math.min(...xs) + Math.max(...xs)) / 2
+      const z = (Math.min(...zs) + Math.max(...zs)) / 2
+      const ancho = Math.max(...xs) - Math.min(...xs) + 34
+      const fondo = Math.max(...zs) - Math.min(...zs) + 34
+      const lejos = max(fondo, ancho / cam.aspect) / (2 * Math.tan((cam.fov * PI) / 360))
+      cam.far = lejos * 2
+      cam.position.set(x, lejos, z + 0.01)
+      cam.lookAt(x, 0, z)
+      cam.updateProjectionMatrix()
+      sol.target.position.set(x, 0, z)
+      sol.position.set(x - 22, 26, z - 12)
+      pintaBichos(0)
       comp.render()
     },
     /** Vuelve a medir el lienzo y lo pinta: cambiar de tamaño lo borra. */

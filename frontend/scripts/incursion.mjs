@@ -213,7 +213,7 @@ async function juega(base) {
   }, [crearIA.toString(), azar.toString(), condicion])
   await hasta('J.S.fase === "carga" && J.S.carga > 0.3')
   await foto('4-carga')
-  await hasta('J.S.fase === "huida" && J.yo.x < J.canon.nido[0] * 0.7')
+  await hasta('J.S.fase === "huida" && Math.hypot(J.yo.x - J.canon.nido[0], J.yo.z - J.canon.nido[1]) > 30')
   await foto('5-huida')
   assert.equal(await hasta('false'), 'ganas', 'el jugador simulado no ha ganado')
 
