@@ -720,6 +720,11 @@ def serialize_player(player, parcels=None, soldiers=None):
                 resultado='', zona__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('pk', 'zona__x', 'zona__y', 'zona__sellados')
         ],
+        # Y el saqueo, si se quedó abierto.
+        'saqueos': [
+            {'saqueo': pk}
+            for pk in player.saqueos.filter(resultado='').values_list('pk', flat=True)
+        ],
         'niebla': serialize_fog(player),
         # El interruptor de «Pruebas»: cómo se despeja la niebla.
         'con_incursiones': player.con_incursiones,

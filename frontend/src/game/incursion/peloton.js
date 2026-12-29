@@ -1,0 +1,488 @@
+/**
+ * El combate a pie, sin dibujo: tú con el Trípode, los que te siguen y los bichos. Lo usan la
+ * incursión (`./simulacion.js`) y el saqueo (`../saqueo/simulacion.js`); cada una pone su mapa, sus
+ * reglas propias (túneles, vetas, ruido) y cómo se acaba.
+ */
+import { ALCANCE } from '../muralla/geometria.js'
+
+const { hypot, atan2, cos, sin, min, max, PI, sign, abs } = Math
+
+export const CASTAS = [
+  { hp: 11, v: 7, s: 0.46, d: 3, r: 0.6 },
+  { hp: 30, v: 5, s: 0.7, d: 7, r: 0.95 },
+  { hp: 800, v: 3, s: 1.9, d: 34, r: 2.6 },
+]
+export const YO = {
+  vida: 120, cadencia: 0.09, alcance: 27, dano: 5.5, calor: 0.021, enfria: 0.42, bloqueo: 1.3,
+  radio: 4.6, golpe: 95, salto: 2.2,
+}
+
+/**
+ * `C` es el mapa (`pared`, `encierra`, `recto`, `rumbo`); `R` y `rr`, el azar de la partida;
+ * `mando`, lo que se está apretando. `reglas` es lo propio de cada modo:
+ *
+ * - `dano(n, sala)`: lo que de verdad quita un golpe de `n` de un bicho de esa sala.
+ * - `acaba(fin)`: cuando cae el Trípode (`'caes'`).
+ * - `cura`: lo que repara la Remachadora por segundo, `{ yo, otro }`.
+ * - y, si hacen falta: `alMorir(b)`, `alEstallar(x, z, r, mio)`, `alDisparar()`, `alCanonear()`,
+ *   `velocidad(b)`, `cruzan(x0, z0, dx, dz, largo)` (lo que para una bala además de los bichos) y
+ *   `trasTiro(m, quien, cruzados)`.
+ */
+export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
+  const hace = (o) => ({
+    y: 0, a: 0, hp: o.max, down: false, rev: 0, calma: 9, mv: 0, fire: 0, cd: 0, hab: 3, ...o,
+  })
+  const [jefe, ...resto] = automatas
+  const de = (a) => ({
+    id: a.id, chasis: a.chasis, nombre: a.nombre, nivel: a.nivel,
+    // Lo que da el taller: la vida dice la serie; el daño y la recarga, lo suyo.
+    serie: a.serie ?? a.vida / (a.chasis === 'zumbador' ? 70 : 100),
+    // Las mejoras de sus cocheras.
+    mejoras: a.mejoras ?? {}, blindaje: a.blindaje ?? 1, prisa: a.prisa ?? 1,
+    doble: a.doble ?? 0, area: a.area ?? 1,
+    recarga: a.recarga, velocidad: a.velocidad,
+  })
+  const yo = hace({
+    ...de(jefe), yo: true, chasis: 'raso', nombre: 'Trípode', x: 0, z: 0,
+    max: YO.vida * de(jefe).serie * de(jefe).blindaje, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
+  })
+  const escolta = resto.slice(0, 2).map((a, i) => hace({
+    ...de(a), x: -3, z: i ? 2.5 : -2.5,
+    max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie * de(a).blindaje,
+  }))
+  const todos = [yo, ...escolta]
+  let orden = null
+  let bichos = []
+  let proyectiles = []
+  let serie = 0
+
+  /** Un bicho de la casta `k`, con `vida`. `extra`, lo propio de cada modo. */
+  function nace(k, x, z, dormido, vida, extra) {
+    const d = CASTAS[k]
+    const b = {
+      uid: ++serie, k, d, x, z, a: rr(-PI, PI), dormido, sp: rr(0.9, 1.12), ph: rr(0, 6),
+      hp: vida, hp0: vida, run: false, bite: 0.8, stun: 0, wind: 0, dead: false, fz: 0, lento: 0,
+      cebo: null, think: 0, sale: dormido ? 0 : 0.5, meta: [x, z], golpe: 0, ...extra,
+    }
+    C.encierra(b, d.r * 0.6)
+    // Dónde ha salido.
+    b.cuna = [b.x, b.z]
+    bichos.push(b)
+    return b
+  }
+  function despierta(x, z, r) {
+    for (const b of bichos) {
+      if (!b.dormido || hypot(b.x - x, b.z - z) >= r) continue
+      b.dormido = false
+      b.stun = rr(0.05, 0.4)
+      if (b.k === 2) {
+        emite('di', { texto: '¡Gigante!', s: 1.6 })
+        emite('gigante', { x: b.x, z: b.z })
+      }
+    }
+  }
+  function muere(b, dx = 0, dz = 0) {
+    if (b.dead) return
+    b.dead = true
+    S.muertos++
+    reglas.alMorir?.(b)
+    emite('muerte', { uid: b.uid, x: b.x, z: b.z, k: b.k, s: b.d.s, dx, dz, hielo: b.fz > 0 })
+  }
+  function hiere(b, n, dx, dz) {
+    b.hp -= n
+    b.golpe = 0.1
+    if (b.dormido) despierta(b.x, b.z, 7)
+    if (b.hp <= 0) muere(b, dx, dz)
+  }
+  function hiereA(m, n, sala) {
+    if (m.down || S.fin || (m.yo && yo.impulso > 0)) return
+    m.hp -= reglas.dano(n, sala)
+    m.calma = 0
+    if (m.yo) {
+      emite('golpe', { n })
+      S.temblor = max(S.temblor, 0.2)
+    }
+    if (m.hp > 0) return
+    m.hp = 0
+    m.down = true
+    m.rev = 0
+    emite('caida', { x: m.x, z: m.z })
+    if (m.yo) reglas.acaba('caes')
+    else emite('di', { texto: `${m.nombre} caída`, s: 2 })
+  }
+  function estalla(x, z, r, n, mio = false) {
+    emite('estallido', { x, z, r })
+    S.temblor = max(S.temblor, 0.45)
+    for (const b of bichos) {
+      if (b.dead) continue
+      const q = hypot(b.x - x, b.z - z)
+      if (q >= r + b.d.r) continue
+      // La barra de vida del gigante distingue así el cañonazo de una bala.
+      b.estallidos = (b.estallidos ?? 0) + 1
+      hiere(b, n * (q < r * 0.5 ? 1 : 0.65), (b.x - x) / (q || 1), (b.z - z) / (q || 1))
+    }
+    reglas.alEstallar?.(x, z, r, mio)
+    despierta(x, z, 16)
+  }
+
+  /** Doble disparo: el tiro salta además al bicho más pegado al primero. */
+  function segundoTiro(m, primero, dano) {
+    let otro = null
+    let q = 5
+    for (const b of bichos) {
+      if (b === primero || b.dead) continue
+      const n = hypot(b.x - primero.x, b.z - primero.z)
+      if (n < q) {
+        q = n
+        otro = b
+      }
+    }
+    if (!otro) return
+    const l = hypot(otro.x - primero.x, otro.z - primero.z) || 1
+    emite('tiro', {
+      de: [primero.x, primero.d.s * 1.6, primero.z], a: [otro.x, otro.d.s * 1.6, otro.z],
+      dio: true, yo: false,
+    })
+    hiere(otro, dano, (otro.x - primero.x) / l, (otro.z - primero.z) / l)
+  }
+
+  /** Un tiro de `m` hacia (dx, dz): da en lo primero que encuentra, o en la pared. */
+  function tiro(m, dx, dz, dano) {
+    const x0 = m.x + dx * 1.2
+    const z0 = m.z + dz * 1.2
+    let t = 1
+    let quien = null
+    while (t < YO.alcance && C.pared(x0 + dx * t, z0 + dz * t).d < 0) t += 0.8
+    const cruza = reglas.cruzan?.(x0, z0, dx, dz, t) ?? []
+    for (const b of bichos) {
+      if (b.dead) continue
+      const a = (b.x - x0) * dx + (b.z - z0) * dz
+      if (a < 0 || a > t) continue
+      if (abs((b.x - x0) * dz - (b.z - z0) * dx) < b.d.r + 0.12) {
+        t = a
+        quien = b
+      }
+    }
+    for (const u of cruza) {
+      const a = (u.x - x0) * dx + (u.z - z0) * dz
+      if (a < t) {
+        t = a
+        quien = u
+      }
+    }
+    const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
+    emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
+    if (quien?.d) hiere(quien, dano, dx, dz)
+    if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
+    reglas.trasTiro?.(m, quien, cruza)
+  }
+
+  function mueveYo(dt) {
+    let mx = mando.x
+    let mz = mando.z
+    const l = hypot(mx, mz)
+    if (l > 1) {
+      mx /= l
+      mz /= l
+    }
+    yo.salto = max(0, yo.salto - dt)
+    yo.canon = max(0, yo.canon - dt)
+    if (mando.salto && yo.salto <= 0 && l > 0.1) {
+      yo.salto = YO.salto
+      yo.impulso = 0.24
+      yo.ix = mx
+      yo.iz = mz
+      emite('impulso', { x: yo.x, z: yo.z })
+    }
+    mando.salto = false
+    if (yo.impulso > 0) {
+      yo.impulso -= dt
+      mx = yo.ix * 3.1
+      mz = yo.iz * 3.1
+    }
+    yo.x += mx * yo.velocidad * dt
+    yo.z += mz * yo.velocidad * dt
+    yo.mv = min(1, hypot(mx, mz))
+    C.encierra(yo, 1.1)
+    const dx = mando.ax - yo.x
+    const dz = mando.az - yo.z
+    const q = hypot(dx, dz) || 1
+    yo.a = atan2(dz, dx)
+    yo.cd -= dt
+    yo.fire = max(0, yo.fire - dt)
+    if (yo.bloqueo > 0) {
+      yo.bloqueo -= dt
+      yo.calor = max(0, yo.bloqueo / YO.bloqueo)
+      if (yo.bloqueo <= 0) emite('armalista')
+    } else if (mando.fuego) {
+      while (yo.cd <= 0) {
+        // Con la mejora de cadencia dispara más seguido sin calentarse antes.
+        yo.cd += YO.cadencia / yo.prisa
+        yo.fire = 0.06
+        const g = yo.a + rr(-0.035, 0.035)
+        tiro(yo, cos(g), sin(g), YO.dano * yo.serie)
+        reglas.alDisparar?.()
+        yo.calor += YO.calor / yo.prisa
+        if (yo.calor >= 1) {
+          yo.bloqueo = YO.bloqueo
+          emite('recalentada')
+          break
+        }
+      }
+      despierta(yo.x, yo.z, 13)
+    } else yo.calor = max(0, yo.calor - YO.enfria * dt)
+    if (yo.cd < 0) yo.cd = 0
+    if (mando.canon && yo.canon <= 0) {
+      yo.canon = yo.recarga
+      reglas.alCanonear?.()
+      const d = min(q, ALCANCE.canonazo)
+      let k = 1
+      while (k < d && C.pared(yo.x + (dx / q) * k, yo.z + (dz / q) * k).d < -0.3) k += 0.5
+      obus(yo, yo.x + (dx / q) * min(k, d), yo.z + (dz / q) * min(k, d))
+    }
+    mando.canon = false
+  }
+
+  function obus(m, x, z) {
+    const lejos = hypot(x - m.x, z - m.z)
+    proyectiles.push({
+      x0: m.x, z0: m.z, x1: x, z1: z, t: 0, dura: 0.25 + lejos * 0.022,
+      golpe: YO.golpe * m.serie, radio: YO.radio * m.area, mio: !!m.yo,
+    })
+    emite('canonazo', { x: m.x, z: m.z, a: atan2(z - m.z, x - m.x) })
+  }
+
+  /** La habilidad de quien te sigue, en su versión más simple. `cerca`, el bicho más a mano. */
+  function habilidad(m, cerca, c) {
+    const juntos = (x, z, r) => bichos.filter((b) => !b.dead && !b.dormido && hypot(b.x - x, b.z - z) < r)
+    if (m.hab > 0 || !cerca) return
+    if (m.chasis === 'raso' && c > 5) {
+      if (juntos(cerca.x, cerca.z, 4).length < 4) return
+      obus(m, cerca.x, cerca.z)
+    } else if (m.chasis === 'cryo' && c < 9) {
+      const grupo = juntos(cerca.x, cerca.z, 5 * m.area)
+      if (grupo.length < 4 && cerca.k !== 2) return
+      for (const b of grupo) b.fz = b.k === 2 ? 1.2 : 2.6
+      emite('hielo', { x: cerca.x, z: cerca.z })
+    } else if (m.chasis === 'rodillo' && c < 4) {
+      estalla(m.x, m.z, 4 * m.area, 45 * m.serie)
+    } else if (m.chasis === 'mortero' && c < 11) {
+      for (const b of juntos(cerca.x, cerca.z, 5 * m.area)) b.lento = 5
+      emite('barrera', { x: cerca.x, z: cerca.z })
+    } else if (m.chasis === 'zumbador' && c < 9) {
+      for (const b of juntos(m.x, m.z, 10 * m.area)) b.cebo = { m, s: 4 }
+      emite('senuelo', { x: m.x, z: m.z })
+    } else return
+    m.hab = m.recarga
+  }
+
+  function mueveEscolta(m, i, dt) {
+    if (m.down) {
+      if (hypot(m.x - yo.x, m.z - yo.z) < 3.2) m.rev += dt
+      else m.rev = max(0, m.rev - dt)
+      if (m.rev > 2) {
+        m.down = false
+        m.hp = m.max * 0.5
+        m.rev = 0
+        emite('levanta', { x: m.x, z: m.z })
+      }
+      return
+    }
+    // Detrás de ti, uno a cada lado, o donde los hayas mandado.
+    const lado = i ? 1 : -1
+    const meta = orden
+      ? { x: orden.x + lado * 1.4 * sin(orden.a), z: orden.z + lado * 1.4 * cos(orden.a) }
+      : {
+        x: yo.x - cos(yo.a) * 2.2 - sin(yo.a) * 2.7 * lado,
+        z: yo.z - sin(yo.a) * 2.2 + cos(yo.a) * 2.7 * lado,
+      }
+    C.encierra(meta, 1)
+    const q = hypot(meta.x - m.x, meta.z - m.z)
+    m.mv = 0
+    if (q > 0.7) {
+      const [gx, gz] = C.rumbo(m, meta)
+      const l = hypot(gx - m.x, gz - m.z) || 1
+      const v = min(q * 4, q > 9 ? 12 : 8.6) * dt
+      m.x += ((gx - m.x) / l) * min(v, l)
+      m.z += ((gz - m.z) / l) * min(v, l)
+      m.mv = 1
+      m.a = atan2(gz - m.z, gx - m.x)
+    }
+    C.encierra(m, 0.9)
+    m.fire = max(0, m.fire - dt)
+    m.cd -= dt
+    m.hab -= dt
+    let cerca = null
+    let c = 13
+    for (const b of bichos) {
+      if (b.dead || b.dormido) continue
+      const d = hypot(b.x - m.x, b.z - m.z)
+      if (d < c) {
+        c = d
+        cerca = b
+      }
+    }
+    if (cerca) {
+      m.a = atan2(cerca.z - m.z, cerca.x - m.x)
+      if (m.cd <= 0 && C.recto(m.x, m.z, cerca.x, cerca.z, 0)) {
+        m.cd = (m.chasis === 'raso' ? 0.22 : 0.34) / m.prisa
+        m.fire = 0.08
+        tiro(m, cos(m.a), sin(m.a), 4 * m.serie)
+      }
+      habilidad(m, cerca, c)
+    }
+    if (m.chasis === 'remachadora') {
+      for (const o of todos) {
+        if (o.down || o.hp >= o.max || o.calma <= 1.2 || hypot(o.x - m.x, o.z - m.z) >= 8) continue
+        o.hp = min(o.max, o.hp + (o.yo ? reglas.cura.yo : reglas.cura.otro) * dt)
+        if (o.yo && m.hab <= 0) {
+          m.hab = 0.35
+          emite('repara', { x: o.x, z: o.z })
+        }
+      }
+    }
+  }
+
+  function mueveBicho(b, dt) {
+    b.golpe = max(0, b.golpe - dt)
+    if (b.sale > 0) b.sale -= dt
+    b.run = false
+    if (b.fz > 0) {
+      b.fz -= dt
+      return
+    }
+    if (b.lento > 0) b.lento -= dt
+    if (b.cebo && ((b.cebo.s -= dt) <= 0 || b.cebo.m.down)) b.cebo = null
+    if (b.dormido) {
+      const r = b.k === 2 ? 8 : 7.5
+      if (todos.some((m) => !m.down && hypot(m.x - b.x, m.z - b.z) < r)) despierta(b.x, b.z, 5)
+      return
+    }
+    if (b.stun > 0) {
+      b.stun -= dt
+      return
+    }
+    let m = b.cebo?.m ?? null
+    if (!m) {
+      let q = Infinity
+      for (const o of todos) {
+        if (o.down) continue
+        const d = hypot(o.x - b.x, o.z - b.z) * (o.yo ? 0.8 : 1)
+        if (d < q) {
+          q = d
+          m = o
+        }
+      }
+    }
+    if (!m) return
+    const q = hypot(m.x - b.x, m.z - b.z)
+    if (b.k === 2) {
+      if (b.wind > 0) {
+        b.wind -= dt
+        if (b.wind <= 0) {
+          b.bite = 1.3
+          emite('pisoton', { x: b.x, z: b.z })
+          S.temblor = max(S.temblor, 0.5)
+          for (const o of todos) if (hypot(o.x - b.x, o.z - b.z) < 5.6) hiereA(o, b.d.d)
+        }
+        return
+      }
+      b.bite -= dt
+      if (q < 4.4 && b.bite <= 0) {
+        b.wind = 0.95
+        return
+      }
+    } else if (q < b.d.r + 1.15) {
+      b.a = atan2(m.z - b.z, m.x - b.x)
+      b.bite -= dt
+      if (b.bite <= 0) {
+        b.bite = 0.8
+        hiereA(m, b.d.d, b.sala)
+        emite('mordisco')
+      }
+      return
+    }
+    b.think -= dt
+    if (b.think <= 0) {
+      b.think = rr(0.2, 0.4)
+      b.meta = C.rumbo(b, m)
+    }
+    const [gx, gz] = hypot(b.meta[0] - b.x, b.meta[1] - b.z) < 1 ? [m.x, m.z] : b.meta
+    const a = atan2(gz - b.z, gx - b.x)
+    const giro = atan2(sin(a - b.a), cos(a - b.a))
+    b.a += sign(giro) * min(abs(giro), 9 * dt)
+    const v = b.d.v * b.sp * (reglas.velocidad?.(b) ?? 1) * (b.lento > 0 ? 0.4 : 1)
+    b.x += cos(b.a) * v * dt
+    b.z += sin(b.a) * v * dt
+    b.run = true
+    b.ph += dt * (b.k === 2 ? 5 : 13) * b.sp
+  }
+
+  function separa() {
+    for (let i = 0; i < bichos.length; i++) {
+      const a = bichos[i]
+      if (a.dormido) continue
+      for (let j = 0; j < bichos.length; j++) {
+        const b = bichos[j]
+        if (i === j) continue
+        const dx = a.x - b.x
+        const dz = a.z - b.z
+        const m = (a.d.r + b.d.r) * 0.85
+        if (abs(dx) > m || abs(dz) > m) continue
+        const q = hypot(dx, dz) || 0.01
+        if (q < m) {
+          const k = ((m - q) / q) * (b.k > a.k ? 0.6 : 0.3)
+          a.x += dx * k
+          a.z += dz * k
+        }
+      }
+      for (const m of todos) {
+        if (m.down) continue
+        const dx = a.x - m.x
+        const dz = a.z - m.z
+        const q = hypot(dx, dz) || 0.01
+        const l = a.d.r + 0.8
+        if (q < l) {
+          a.x += (dx / q) * (l - q)
+          a.z += (dz / q) * (l - q)
+        }
+      }
+      C.encierra(a, a.d.r * 0.6)
+    }
+  }
+
+  return {
+    yo, escolta, todos, nace, despierta, hiere,
+    get bichos() { return bichos },
+    get proyectiles() { return proyectiles },
+    get orden() { return orden },
+    /** Tu turno y el de quienes te siguen. */
+    mueve(dt) {
+      for (const m of todos) m.calma += dt
+      mueveYo(dt)
+      escolta.forEach((m, i) => mueveEscolta(m, i, dt))
+    },
+    /** Lo que sigue pasando aunque haya acabado: los obuses y los bichos. */
+    remata(dt) {
+      for (const p of proyectiles) {
+        p.t += dt / p.dura
+        if (p.t >= 1) estalla(p.x1, p.z1, p.radio, p.golpe, p.mio)
+      }
+      proyectiles = proyectiles.filter((p) => p.t < 1)
+      if (S.fin !== 'ganas') for (const b of bichos) if (!b.dead) mueveBicho(b, dt)
+      bichos = bichos.filter((b) => !b.dead)
+      separa()
+    },
+    /** La escolta: a un punto, o contigo (sin nada). */
+    manda(x, z) {
+      if (x === undefined) {
+        orden = null
+        return
+      }
+      const p = { x, z, a: yo.a }
+      C.encierra(p, 1.5)
+      orden = p
+      emite('orden', { x: p.x, z: p.z })
+    },
+  }
+}

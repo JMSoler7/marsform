@@ -19,14 +19,14 @@ from . import support
 from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .catalogo import INCURSION, MURALLA
+from .catalogo import INCURSION, MURALLA, SAQUEO
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
-    Visita, ZonaDeNiebla,
+    Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_de_planeta, parte,
-    planeta, poblacion, reservas, talleres, toma, terraformacion, zonas)
+    planeta, poblacion, reservas, saqueo, talleres, toma, terraformacion, zonas)
 from .serializers import (
     blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint, serialize_briefing,
     serialize_game,
@@ -100,6 +100,15 @@ NO_LEADER = 'El Trípode no está libre'
 BAD_ESCORT = 'Esa escolta no está libre'
 RAID_HERE = 'Ya hay una incursión abierta a ese nido'
 NO_RAID = 'Esa incursión ya no está abierta'
+RUN_OPEN = 'Ya hay un saqueo abierto'
+NO_RUN = 'Ese saqueo ya no está abierto'
+RUN_REFUSED = {
+    saqueo.FINAL: 'No se sabe cómo ha acabado el saqueo',
+    saqueo.VETAS: 'Las vetas no cuadran con el saqueo',
+    saqueo.DURACION: 'La duración no cuadra con el saqueo',
+    saqueo.BOTIN: 'El botín no cuadra con las vetas',
+    saqueo.CAIDOS: 'Los autómatas caídos no son de este saqueo',
+}
 RAID_REFUSED = {
     incursion.TUNELES: 'Los túneles sellados no cuadran con la incursión',
     incursion.DURACION: 'La duración no cuadra con la incursión',
@@ -221,6 +230,10 @@ def _expire_games(player, now):
     player.incursiones.filter(
         resultado=Incursion.ABIERTA, iniciada_en__lt=now - timedelta(seconds=limit),
     ).update(resultado=Incursion.CADUCADA, terminada_en=now)
+    limit = SAQUEO['duracion']['maxima'] + SAQUEO['duracion']['margen']
+    player.saqueos.filter(
+        resultado=Saqueo.ABIERTO, iniciada_en__lt=now - timedelta(seconds=limit),
+    ).update(resultado=Saqueo.CADUCADO, terminada_en=now)
     Averia.objects.filter(soldier__parcel__owner=player, hasta__lte=now).delete()
 
 
@@ -1378,6 +1391,220 @@ def finish_raid(request):
     })
 
 
+# ── el saqueo ─────────────────────────────────────────────────────────────
+
+
+def _loot_crew(soldiers, chosen):
+    """Quién sale a un saqueo: tú y hasta `saqueo.ESCOLTA` más, como en la incursión (`chosen`, ver
+    `_raid_crew`). Sin un Trípode libre se sale igual, con uno de repuesto que no es de la colonia:
+    `(None, estadísticas)`. Devuelve `(cuadrilla, error)`.
+    """
+    free = cuadrilla_libre(soldiers)
+    leader = next((one for one in free if one[0].soldier_type.key == saqueo.LIDER), None)
+    if leader is None:
+        base = SoldierType.objects.get(key=saqueo.LIDER)
+        leader = (None, muralla.estadisticas(base.key, 1, base.power_growth, reglas=MURALLA))
+    else:
+        free.remove(leader)
+    if chosen is None:
+        return [leader, *free[:saqueo.ESCOLTA]], None
+    if (not isinstance(chosen, list) or len(chosen) > saqueo.ESCOLTA
+            or not all(type(one) is int for one in chosen)):
+        return None, BAD_ESCORT
+    crew = [leader]
+    for pk in chosen:
+        found = next((one for one in free if one[0].pk == pk), None)
+        if found is None:
+            return None, BAD_ESCORT
+        free.remove(found)
+        crew.append(found)
+    return crew, None
+
+
+def _next_upgrade(soldiers):
+    """Lo que cuesta la siguiente mejora del taller del Trípode, `(monedas, reservas)`: de ahí sale
+    cuánto paga un saqueo. Sin taller, la primera.
+    """
+    plan = BuildingBlueprint.objects.get(key=saqueo.LIDER)
+    level = max(
+        (one.level for one in soldiers if one.soldier_type.key == saqueo.LIDER), default=1)
+    level = min(level, plan.max_level - 1)
+    growth = float(plan.level_growth) ** level
+    cost = plan.base_upgrade_cost
+    return (
+        float(cost.get(Resource.MONEY, 0)) * growth,
+        sum(float(cost[clase]) for clase in reservas.CLASES if clase in cost) * growth)
+
+
+def _loot_runs(player, soldiers, crew):
+    """Los tres destinos de ahora, con el nivel y lo que vale cada veta para esta cuadrilla."""
+    hechos = player.saqueos.filter(
+        planeta=Planeta.de(player)).exclude(resultado=Saqueo.ABIERTO).count()
+    money, material = _next_upgrade(soldiers)
+    out = saqueo.destinos(
+        semilla=player.map_seed, cuerpo=player.cuerpo_actual, hechos=hechos,
+        clases=reservas.CLASES, reglas=SAQUEO)
+    for one in out:
+        one['nivel'] = saqueo.nivel(
+            [stats['serie'] for _, stats in crew], arriba=one['arriba'], reglas=SAQUEO)
+        one['valores'] = saqueo.valores(
+            one, mejora_monedas=money, mejora_material=material, reglas=SAQUEO)
+    return out
+
+
+def _first_runs(player):
+    """Si todavía se dan consejos: en los dos primeros viajes de los que se vuelve."""
+    return player.saqueos.filter(resultado=Saqueo.GANADO).count() < 2
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def list_loot_runs(request):
+    """Los tres destinos, para la `escolta` que se dice (`?escolta=1,2`; vacía, solo tú)."""
+    player = _player_for_update(request.user)
+    _, _, soldiers = _tick(player)
+    asked = request.query_params.get('escolta')
+    chosen = None
+    if asked is not None:
+        chosen = [int(one) for one in asked.split(',') if one.isdigit()]
+    crew, error = _loot_crew(soldiers, chosen)
+    if error:
+        crew, _ = _loot_crew(soldiers, None)
+    return Response({
+        'repuesto': crew[0][0] is None,
+        'destinos': [
+            {
+                'recurso': one['recurso'], 'tipo': one['tipo'], 'arriba': one['arriba'],
+                'nivel': one['nivel'],
+                'nombre': SAQUEO['tipos'][one['tipo']]['nombre'],
+                'lema': SAQUEO['tipos'][one['tipo']]['lema'],
+                'monedas': sum(one['valores']['monedas']),
+                'material': sum(one['valores']['material']),
+            }
+            for one in _loot_runs(player, soldiers, crew)
+        ],
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def start_loot_run(request):
+    """Salir de saqueo al `destino` (0 a 2), con la `escolta` elegida (ver `_loot_crew`). No cuesta
+    nada y no hay límite de veces.
+    """
+    index = request.data.get('destino')
+    if type(index) is not int or not 0 <= index < 3:
+        return Response({'error': 'Falta el destino'}, status=400)
+
+    player = _player_for_update(request.user)
+    now, active, soldiers = _tick(player)
+    running = player.saqueos.filter(resultado=Saqueo.ABIERTO).first()
+    if running is not None:
+        return Response({'error': RUN_OPEN, 'saqueo': running.pk}, status=400)
+    crew, error = _loot_crew(soldiers, request.data.get('escolta'))
+    if error:
+        return Response({'error': error}, status=400)
+
+    target = _loot_runs(player, soldiers, crew)[index]
+    run = Saqueo.objects.create(
+        player=player, planeta=Planeta.de(player), iniciada_en=now, semilla=target['semilla'],
+        tipo=target['tipo'], recurso=target['recurso'], nivel=target['nivel'],
+        valores=target['valores'])
+    automata = []
+    for soldier, stats in crew:
+        if soldier is None:
+            automata.append(
+                {'id': 0, 'chasis': saqueo.LIDER, 'nombre': 'Trípode', 'nivel': 1, **stats})
+            continue
+        unit = SaqueoAutomata.objects.create(saqueo=run, soldier=soldier)
+        automata.append({
+            'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
+            'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
+
+    return Response({
+        'saqueo': run.pk, 'semilla': run.semilla, 'tipo': run.tipo, 'recurso': run.recurso,
+        'nivel': run.nivel, **run.valores, 'pica': SAQUEO['pica'], 'salva': SAQUEO['salva'],
+        'pleno': SAQUEO['pleno'], 'primeros': _first_runs(player), 'automatas': automata,
+        'player': serialize_player(player, active),
+    }, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def finish_loot_run(request):
+    """Volver de un saqueo. Pide `saqueo`, `fin` (`ganas`, `caes` o `retirada`), `picado` (cuánto de
+    cada veta), `monedas` y `material` (lo que había en la bodega), `duracion` y `caidos` (los `id`
+    de autómata que dio `start_loot_run`).
+
+    El botín va a la cartera y a las reservas; lo que no quepa en el almacén se pierde. Los caídos se
+    averían.
+    """
+    run_id = request.data.get('saqueo')
+    if type(run_id) is not int:
+        return Response({'error': 'Falta el saqueo'}, status=400)
+
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+    run = player.saqueos.filter(
+        pk=run_id, resultado=Saqueo.ABIERTO).select_related('planeta').first()
+    if run is None:
+        return Response({'error': NO_RUN}, status=400)
+
+    units = {unit.pk: unit for unit in run.automatas.all()}
+    fallen = request.data.get('caidos', [])
+    # El de repuesto (id 0) no es de la colonia: no se avería.
+    if isinstance(fallen, list):
+        fallen = [one for one in fallen if one != 0]
+    result = saqueo.revisar(
+        fin=request.data.get('fin'), picado=request.data.get('picado'),
+        monedas=request.data.get('monedas'), material=request.data.get('material'),
+        duracion=request.data.get('duracion'), caidos=fallen, automatas=units,
+        transcurrido=(now - run.iniciada_en).total_seconds(), valores=run.valores, reglas=SAQUEO)
+    if isinstance(result, saqueo.Rechazo):
+        return Response({'error': RUN_REFUSED[result.motivo]}, status=400)
+
+    player.earn(Resource.MONEY, Decimal(result.monedas))
+    stored = 0
+    with player.en(run.planeta.cuerpo):
+        if run.recurso != saqueo.MONEDAS and result.material:
+            row = next(one for one in serialize_reserves(Planeta.de(player))
+                       if one['key'] == run.recurso)
+            space = Decimal(row['techo']) - Decimal(row['cantidad'])
+            stored = max(0, min(result.material, int(space)))
+            if stored:
+                player.earn(run.recurso, stored)
+    player.save(update_fields=['money'])
+
+    run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
+    run.terminada_en = now
+    run.duracion = result.duracion
+    run.vetas = result.vetas
+    run.monedas = result.monedas
+    run.material = stored
+    run.save(update_fields=[
+        'resultado', 'terminada_en', 'duracion', 'vetas', 'monedas', 'material'])
+
+    repair = muralla.segundos_de_averia(run.nivel, reglas=MURALLA)
+    for pk in result.caidos:
+        units[pk].caido = True
+        units[pk].save(update_fields=['caido'])
+        Averia.objects.create(soldier_id=units[pk].soldier_id, hasta=now + timedelta(seconds=repair))
+
+    return Response({
+        'botin': {
+            'monedas': result.monedas, 'recurso': run.recurso, 'material': stored,
+            'no_cabe': result.material - stored if run.recurso != saqueo.MONEDAS else 0,
+            'perdido': result.perdido, 'extra': result.extra, 'vetas': result.vetas,
+            'pleno': result.pleno,
+        },
+        'averia_segundos': repair,
+        'player': serialize_player(player, player.active_parcels()),
+    })
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
@@ -1980,6 +2207,8 @@ def skip_clock(request):
         ConquistaJugada.objects.filter(pk=game.pk).update(iniciada_en=game.iniciada_en - jump)
     for raid in player.incursiones.filter(resultado=Incursion.ABIERTA):
         Incursion.objects.filter(pk=raid.pk).update(iniciada_en=raid.iniciada_en - jump)
+    for run in player.saqueos.filter(resultado=Saqueo.ABIERTO):
+        Saqueo.objects.filter(pk=run.pk).update(iniciada_en=run.iniciada_en - jump)
     for broken in Averia.objects.filter(soldier__parcel__owner=player):
         Averia.objects.filter(pk=broken.pk).update(hasta=broken.hasta - jump)
 

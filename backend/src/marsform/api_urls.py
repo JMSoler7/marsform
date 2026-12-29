@@ -23,6 +23,10 @@ urlpatterns = [
     path('incursion/empezar/', views.start_raid, name='raid-start'),
     path('incursion/terminar/', views.finish_raid, name='raid-finish'),
     path('player/incursiones/', views.set_raids, name='set-raids'),
+    # ── el saqueo ─────────────────────────────────────────────────────────────
+    path('saqueo/', views.list_loot_runs, name='loot-runs'),
+    path('saqueo/empezar/', views.start_loot_run, name='loot-run-start'),
+    path('saqueo/terminar/', views.finish_loot_run, name='loot-run-finish'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
     path('stock/', views.get_stock, name='stock'),

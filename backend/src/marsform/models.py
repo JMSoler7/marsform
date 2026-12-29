@@ -1301,7 +1301,8 @@ class Soldier(models.Model):
     def playing_count(self):
         """Cuántas copias suyas están en una conquista o una incursión sin terminar."""
         return (self.conquistas.filter(conquista__resultado=ConquistaJugada.ABIERTA).count()
-                + self.incursiones.filter(incursion__resultado=Incursion.ABIERTA).count())
+                + self.incursiones.filter(incursion__resultado=Incursion.ABIERTA).count()
+                + self.saqueos.filter(saqueo__resultado=Saqueo.ABIERTO).count())
 
     @property
     def broken_count(self):
@@ -1466,6 +1467,56 @@ class IncursionAutomata(models.Model):
 
     incursion = models.ForeignKey(Incursion, related_name='automatas', on_delete=models.CASCADE)
     soldier = models.ForeignKey(Soldier, related_name='incursiones', on_delete=models.CASCADE)
+    caido = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ('id',)
+
+
+class Saqueo(models.Model):
+    """Una salida a por botín (`motor.saqueo`). Como `Incursion`: la partida corre en el navegador y
+    aquí queda con qué se empezó y cómo acabó. Se cobra una sola vez.
+    """
+
+    ABIERTO = ''
+    GANADO = 'won'
+    PERDIDO = 'lost'
+    CADUCADO = 'expired'
+
+    player = models.ForeignKey(Player, related_name='saqueos', on_delete=models.CASCADE)
+    planeta = models.ForeignKey(Planeta, related_name='saqueos', on_delete=models.CASCADE)
+    semilla = models.PositiveBigIntegerField()
+    # Congelados al empezar. `valores` es lo que vale cada veta y el tope de los bichos.
+    tipo = models.CharField(max_length=20)
+    recurso = models.CharField(max_length=20)
+    nivel = models.PositiveIntegerField()
+    valores = models.JSONField()
+    resultado = models.CharField(max_length=12, blank=True, default=ABIERTO)
+    iniciada_en = models.DateTimeField()
+    terminada_en = models.DateTimeField(null=True, blank=True)
+    # Segundos de juego, vetas vaciadas y lo cobrado.
+    duracion = models.FloatField(null=True, blank=True)
+    vetas = models.PositiveIntegerField(default=0)
+    monedas = models.PositiveBigIntegerField(default=0)
+    material = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        ordering = ('iniciada_en', 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['player'], condition=models.Q(resultado=''),
+                name='un_saqueo_abierto_por_partida'),
+        ]
+
+    def __str__(self):
+        return f'Saqueo de {self.player} ({self.recurso}, nivel {self.nivel})'
+
+
+class SaqueoAutomata(models.Model):
+    """Una máquina de la colonia en un saqueo. El Trípode de repuesto no tiene fila."""
+
+    saqueo = models.ForeignKey(Saqueo, related_name='automatas', on_delete=models.CASCADE)
+    soldier = models.ForeignKey(Soldier, related_name='saqueos', on_delete=models.CASCADE)
     caido = models.BooleanField(default=False)
 
     class Meta:

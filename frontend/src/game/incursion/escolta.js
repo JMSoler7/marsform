@@ -19,3 +19,14 @@ export function cuadrilla(player) {
   const [lider] = i >= 0 ? libres.splice(i, 1) : []
   return { lider: lider ?? null, libres: lider ? libres : [] }
 }
+
+/**
+ * Lo mismo para el saqueo, que no deja a nadie fuera: sin un Trípode libre se sale con uno de
+ * repuesto (`lider`, `null`) y los libres siguen pudiendo acompañar.
+ */
+export function cuadrillaDeSaqueo(player) {
+  const libres = plazasLibres(player)
+  const i = libres.findIndex((one) => one.type?.key === LIDER)
+  const [lider] = i >= 0 ? libres.splice(i, 1) : []
+  return { lider: lider ?? null, libres }
+}

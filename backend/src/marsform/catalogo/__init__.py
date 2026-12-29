@@ -214,6 +214,21 @@ def leer_incursion(ruta=DIRECTORIO / 'incursion.json'):
     return datos
 
 
+def leer_saqueo(ruta=DIRECTORIO / 'saqueo.json'):
+    """Las cifras del saqueo. Ver `motor.saqueo`."""
+    datos = leer_json(ruta)
+    claves = {'vetas', 'pica', 'tipos', 'arriba', 'nivel_por_fuerza', 'bichos',
+              'monedas_con_material', 'material', 'salva', 'pleno', 'duracion'}
+    if not isinstance(datos, dict) or set(datos) != claves:
+        raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(claves))}')
+    if len(datos['vetas']) != 6 or len(datos['pica']) != 6:
+        raise CatalogoError(f'{ruta.name}: «vetas» y «pica» llevan una cifra por cada una de las 6')
+    for key, tipo in datos['tipos'].items():
+        if set(tipo) != {'nombre', 'lema', 'paga'}:
+            raise CatalogoError(f'{ruta.name}: «{key}» lleva justo lema, nombre y paga')
+    return datos
+
+
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
     """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
 
@@ -249,3 +264,4 @@ def _guardar(filas, fila, fichero):
 HISTORIA = leer_historia()
 MURALLA = leer_muralla()
 INCURSION = leer_incursion()
+SAQUEO = leer_saqueo()
