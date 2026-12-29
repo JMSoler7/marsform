@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Mapa del sector (▦): encuadrar lo conocido",
+    "texto": "El mapa del sector ahora se acerca a lo que conoces, con la niebla alrededor, así tu colonia se ve grande y se distingue hacia dónde crecer.",
+    "pr": 693,
+    "issue": 690
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La niebla: la silueta de la segunda máquina se ve desde el principio",
     "texto": "Desde el principio se ve entre la niebla la silueta de la Nevera, y en el mapa del sector puedes pulsarla para saber hacia dónde avanzar.",
     "pr": 692,
