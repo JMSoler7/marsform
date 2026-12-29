@@ -88,8 +88,16 @@ export function crearEscena(lienzo, J) {
   const mat = materiales()
   const fx = crearEfectos(scene)
   const barras = crearBarras(lienzo, { calma })
-  // Aquí el gigante está metido en faena cuando despierta.
-  const despierto = (b) => !b.dormido
+  // Los túneles abiertos llevan la misma barra que el gigante.
+  const bocas = J.tuneles.map((u) => ({
+    uid: `tunel-${u.i}`, barra: true, x: u.x, z: u.z, d: { s: 1 }, hp0: u.max,
+    get hp() { return u.hp },
+    get dead() { return u.sellado },
+    get estallidos() { return u.estallidos },
+  }))
+  // Aquí el gigante está metido en faena cuando despierta; el túnel, cuando lo tienes cerca.
+  const entrado = (b) => (b.barra ? hypot(b.x - J.yo.x, b.z - J.yo.z) < 18 : !b.dormido)
+  const pintaBarras = (dt) => barras.pinta(cam, [...J.bichos, ...bocas], dt, entrado)
   const restos = crearRestos(scene, () => 0)
   const R = azar(31)
   const rr = (a, b) => a + R() * (b - a)
@@ -547,7 +555,7 @@ export function crearEscena(lienzo, J) {
       fx.avanza(dt)
       calidad(real)
       comp.render()
-      barras.pinta(cam, J.bichos, dt, despierto)
+      pintaBarras(dt)
     },
     /** El cañón entero visto desde arriba, para las capturas. */
     entera() {
@@ -574,7 +582,7 @@ export function crearEscena(lienzo, J) {
     mide() {
       mide()
       comp.render()
-      barras.pinta(cam, J.bichos, 0, despierto)
+      pintaBarras(0)
     },
     /** El punto del suelo que hay bajo un punto de la pantalla. */
     apunta(x, y) {

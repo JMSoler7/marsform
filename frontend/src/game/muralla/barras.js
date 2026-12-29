@@ -1,5 +1,6 @@
 /**
- * Las barras de vida de los gigantes, con la piel «Visor», para la muralla y la incursión. No van en
+ * Las barras de vida de los gigantes (y, en la incursión, de los túneles), con la piel «Visor», para
+ * la muralla y la incursión. No van en
  * la escena 3D sino en una capa encima del lienzo: así miden lo mismo se mire desde donde se mire,
  * no las tapa nada del juego y no salen del lienzo, que empieza debajo de la barra de mandos.
  */
@@ -60,12 +61,13 @@ export function crearBarras(lienzo, { calma }) {
   return {
     /**
      * Un fotograma, con la cámara ya puesta. `bichos`, los de la partida (los gigantes son los de
-     * `k` 2); `entrado(b)` dice si ya está metido en faena, aunque nadie le haya dado.
+     * `k` 2, y lo que venga marcado con `barra`); `entrado(b)` dice si ya está metido en faena, aunque
+     * nadie le haya dado.
      */
     pinta(cam, bichos, dt, entrado) {
       const hay = new Set()
       for (const b of bichos) {
-        if (b.k !== 2 || b.dead) continue
+        if ((b.k !== 2 && !b.barra) || b.dead) continue
         let o = barras.get(b.uid)
         if (!o) {
           if (b.hp >= b.hp0 && !entrado(b)) continue
