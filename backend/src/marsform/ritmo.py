@@ -50,7 +50,6 @@ class Foto:
     """Lo que había en marcha cuando empezó una espera."""
 
     obras: list       # (nombre, nivel, segundos que le quedan)
-    cuadrilla_libre: bool
     averiadas: int
     plazas_libres: int
     plazas: int
@@ -93,8 +92,6 @@ class PartidaRitmo(simulador.Partida):
         return Foto(
             obras=[(self.nombres[p.blueprint.key], p.pending_level,
                     construccion.segundos_restantes(p, self.now)) for p in self.obras()],
-            cuadrilla_libre=not construccion.sin_cuadrilla(
-                self.activas(), self.obras(), self.colonos),
             averiadas=len(self.averias),
             plazas_libres=sum(m.slots - m.busy_count for m in self.maquinas),
             plazas=sum(m.slots for m in self.maquinas),
@@ -235,11 +232,8 @@ def causas(partida, lectura):
         foto = espera.foto
         finales[espera.acaba[0][0]] += espera.duracion
         estorbos['total'] += espera.duracion
-        for nombre, hay in (
-                ('cuadrilla', not foto.cuadrilla_libre),
-                ('plazas', foto.plazas_libres == 0)):
-            if hay:
-                estorbos[nombre] += espera.duracion
+        if foto.plazas_libres == 0:
+            estorbos['plazas'] += espera.duracion
     return finales, estorbos
 
 
@@ -322,8 +316,6 @@ def texto(resumen):
 
 def _en_marcha(foto):
     partes = [f'{n} n{nivel} ({duracion(q)})' for n, nivel, q in foto.obras]
-    if foto.cuadrilla_libre:
-        partes.append('cuadrilla libre')
     if foto.averiadas:
         partes.append(f'averiadas {foto.averiadas}')
     partes.append(f'plazas {foto.plazas_libres}/{foto.plazas}')

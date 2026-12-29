@@ -91,9 +91,12 @@ def _crece(curva, anillo):
     return min(curva['max'], curva['base'] + curva['por_anillo'] * (anillo - 1))
 
 
-def segundos_de_averia(anillo, *, reglas):
-    """Cuánto dura la avería de un autómata caído en una celda de este anillo."""
-    return _crece(reglas['averia'], anillo)
+def segundos_de_averia(anillo, *, reglas, factor=1):
+    """Cuánto dura la avería de un autómata caído en una celda de este anillo.
+
+    `factor` es lo que la acortan las reparaciones (ver `support.factor_averias`).
+    """
+    return max(1, round(_crece(reglas['averia'], anillo) * factor))
 
 
 def construir_de_referencia(anillo, *, reglas):

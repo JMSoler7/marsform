@@ -303,7 +303,7 @@ class Player(models.Model):
     def earn(self, resource, amount):
         """Ingresar monedas o reservas. De lo demás no se guarda nada.
 
-        Las reservas pueden pasar del techo: lo que se devuelve al cancelar vuelve entero.
+        Las reservas pueden pasar del techo: lo que se devuelve vuelve entero.
         """
         if resource in reservas.CLASES:
             self._move_reserves({resource: Decimal(amount)})
@@ -477,16 +477,6 @@ class Player(models.Model):
         return self.terreno().filter(
             models.Q(level__gte=1) | models.Q(ready_at__isnull=False),
             blueprint__key=poblacion.VIVIENDA).count()
-
-    def crews(self, parcels=None):
-        """Cuántas obras puede llevar a la vez esta colonia.
-
-        Una, más una por grúa y las que forman los colonos. La cuadrilla única es lo que hace que subir un taller y poner un
-        banco compitan por el mismo reloj, y ésa es la tensión que el tiempo de obra viene a crear;
-        ver el bloque de la obra en `settings/common.py`.
-        """
-        return support.crews(
-            self.active_parcels() if parcels is None else parcels, self.colonos)
 
     def finish_works(self, now):
         """Cerrar las obras que ya han vencido. Devuelve las parcelas que han cambiado.
@@ -858,9 +848,8 @@ class BuildingBlueprint(models.Model):
     # con dinero, que es lo que empuja a construir bancos.
     unique = models.BooleanField(default=False,
                                  help_text='Si la colonia solo puede tener uno de estos')
-    # Lo que tarda la obra del **primer** nivel, en segundos: un solar es un minuto y un banco una
-    # hora. De ahí para arriba crece con `GAME_BUILD_GROWTH`, en los productores igual que en los
-    # talleres — y ése es el segundo freno de la escalera, porque la cuadrilla es una.
+    # Lo que tarda la obra de levantarlo, en segundos. Cero: al momento, que es lo normal; hoy
+    # solo el Puerto tarda. Subir de nivel no espera nunca.
     build_seconds = models.PositiveIntegerField(
         default=300, help_text='Segundos de obra. En un taller, los del primer nivel')
     # **Cuántas casillas de lado ocupa.** Uno para todo lo que había; dos para los edificios grandes.
@@ -914,15 +903,6 @@ class BuildingBlueprint(models.Model):
     def cost_at(self, current_level):
         """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
         return planos.cost_at(self, current_level)
-
-    def build_time(self, current_level):
-        """Segundos de obra para pasar de `current_level` al siguiente.
-
-        Levantar de cero cuesta lo que dice el plano. Subir un nivel cuesta eso mismo crecido a
-        `GAME_BUILD_GROWTH`, que es más suave que la curva del coste: ver el bloque de la obra en
-        `settings/common.py` para por qué las dos curvas no son la misma.
-        """
-        return planos.build_time(self, current_level, crecimiento=settings.GAME_BUILD_GROWTH)
 
 
 class Parcel(models.Model):
@@ -983,6 +963,7 @@ class Parcel(models.Model):
         default=0, help_text='El nivel que tendrá al terminar la obra')
     obra_segundos = models.PositiveIntegerField(
         default=0, help_text='Lo que dura entera la obra, apuntado al empezarla')
+    # Ya no se escribe: era de cancelar obras. Lo lee la migración 0036.
     obra_coste = models.JSONField(
         null=True, blank=True,
         help_text='Lo que se pagó al levantar el edificio, para devolver eso mismo al cancelar')
@@ -1072,7 +1053,7 @@ class Parcel(models.Model):
 
     def start_work(self, level, now, seconds=None):
         """Poner una obra en marcha hacia `level`."""
-        span = self.blueprint.build_time(self.level) if seconds is None else seconds
+        span = self.blueprint.build_seconds if seconds is None else seconds
         construccion.empezar(self, level, now, span)
 
     def finish_work(self):
@@ -1082,10 +1063,6 @@ class Parcel(models.Model):
     def pending_upkeep(self):
         """El consumo que la obra va a añadir. Ver `construccion.consumo_pendiente`."""
         return construccion.consumo_pendiente(self)
-
-    def rush_price(self, now=None):
-        """Lo que cuesta terminar la obra ahora. Ver `construccion.precio_de_acelerar`."""
-        return construccion.precio_de_acelerar(self, now or timezone.now(), ajustes=settings)
 
     def max_defence(self):
         return terrain.cell_defence(self.x, self.y)

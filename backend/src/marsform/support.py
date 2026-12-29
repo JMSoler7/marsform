@@ -1,7 +1,7 @@
 """Los edificios que no producen: qué hacen, y cuánto.
 
 Ocho edificios que no encajan en «un edificio produce un recurso». Varios venían de la conquista y
-otros existen porque hay tiempo de obra. Ninguno sube de nivel salvo la cochera, así que su
+otros ayudan a la colonia. Ninguno sube de nivel salvo la cochera, así que su
 estrategia está en **cuántos pones y dónde**, no en una curva.
 
 ### Por qué están todos aquí y no repartidos
@@ -24,13 +24,11 @@ conjunto. Aquí se lee de arriba abajo, y los puntos de entrada solo llaman.
 
 from decimal import Decimal
 
-from django.conf import settings
-
-from .motor import poblacion
+from .motor import planeta, poblacion
 
 # ── quién es quién ───────────────────────────────────────────────────────────
 
-# Los tres de apoyo. No ayudan a conquistar: hacen que el reloj de la obra se lleve bien.
+# Los de apoyo. No ayudan a conquistar.
 CREW = 'grua'
 STORE = 'almacen'
 PURIFIER = 'depuradora'
@@ -63,9 +61,12 @@ ALL = LOGISTICS + CONQUEST
 
 # ── los números ──────────────────────────────────────────────────────────────
 
-# Una grúa es una cuadrilla más. No acelera nada: **construye en paralelo**, que es lo único que
-# de verdad afloja el cuello de botella cuando la cola es larga.
-CREW_EACH = 1
+# La grúa y los colonos reparan: acortan lo que duran las averías. Cada grúa y cada mecánico
+# (ver `motor.poblacion.mecanicos`) multiplican la duración, y entre todo no baja del suelo.
+# Cifras puestas a ojo.
+GRUA_REPARA = Decimal('0.85')
+MECANICO_REPARA = Decimal('0.9')
+SUELO_DE_AVERIA = Decimal('0.4')
 
 # La depuradora baja el consumo de sus vecinos. Es el único multiplicador que la economía de caudal
 # admite, y con él la forma de la ciudad importa por primera vez.
@@ -112,11 +113,13 @@ def _standing(parcels, key):
     ]
 
 
-def crews(parcels, colonos):
-    """Cuántas obras puede llevar la colonia a la vez: las de base, las de las grúas y las de los
-    `colonos` llegados."""
-    return (settings.GAME_CREWS + CREW_EACH * len(_standing(parcels, CREW))
-            + poblacion.cuadrillas(colonos))
+def factor_averias(parcels, colonos, estado=None):
+    """Por cuánto se multiplica lo que dura una avería: las grúas en pie, los mecánicos que forman
+    los `colonos` llegados y los umbrales cruzados del planeta (`estado`)."""
+    factor = (GRUA_REPARA ** len(_standing(parcels, CREW))
+              * MECANICO_REPARA ** poblacion.mecanicos(colonos)
+              * planeta.factor_averias(estado))
+    return max(SUELO_DE_AVERIA, factor)
 
 
 def adjacent(parcels, x, y, key):

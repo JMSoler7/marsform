@@ -131,6 +131,9 @@ function originHidden(canvas, camera, origin) {
   })
 }
 
+/** Lo que dura el destello de algo recién construido. */
+const BUILT_SECONDS = 1.1
+
 // Lo que tarda la apertura en pasar de un anillo al siguiente, en partes de `OPENING_SECONDS`.
 const WAVE_DELAY = 0.22
 
@@ -193,6 +196,7 @@ export default function MapCanvas({
 
   // Lo último que se ha pintado sin niebla y, si se acaba de despejar algo, qué se está abriendo.
   const revealed = useRef({ known: null, seed: null, opening: null })
+  const built = useRef({ parcels: null, world: null, levels: null, flashes: [] })
 
   // Lo que el bucle de dibujo necesita leer sin volver a suscribirse en cada cambio.
   const scene = useRef({})
@@ -703,6 +707,80 @@ export default function MapCanvas({
     if (!left) memory.opening = null
   }
 
+  /**
+   * **Lo recién construido.** Se construye al momento, así que hace falta que se note: un destello
+   * corto en lo que acaba de levantarse o de subir de nivel. Como la niebla, se compara con lo
+   * último que se pintó.
+   */
+  function drawBuilt(ctx, s, tile, clock) {
+    const memory = built.current
+    const world = `${s.player?.map_seed}:${s.player?.planeta?.cuerpo}`
+    if (memory.parcels !== s.parcels || memory.world !== world) {
+      const before = memory.world === world ? memory.levels : null
+      const levels = new Map()
+      s.parcels.forEach((parcel, key) => {
+        if (parcel.owner !== s.username) return
+        levels.set(key, {
+          kind: parcel.blueprint, level: Number(parcel.level ?? 0),
+          x: parcel.x, y: parcel.y, side: parcel.footprint ?? 1,
+        })
+      })
+      if (before) {
+        // Lo que ha desaparecido de un sitio: si sale en otro es una mudanza, no una obra.
+        const moved = [...before].filter(([key, was]) => was.level > 0
+          && (levels.get(key)?.level ?? 0) === 0).map(([, was]) => `${was.kind}:${was.level}`)
+        levels.forEach((now, key) => {
+          const was = before.get(key)
+          if (!was || now.level <= was.level) return
+          const move = was.level === 0 ? moved.indexOf(`${now.kind}:${now.level}`) : -1
+          if (move >= 0) moved.splice(move, 1)
+          else memory.flashes.push({ ...now, at: clock })
+        })
+      } else {
+        memory.flashes = []
+      }
+      memory.levels = levels
+      memory.parcels = s.parcels
+      memory.world = world
+    }
+    memory.flashes = memory.flashes.filter((flash) => clock - flash.at < BUILT_SECONDS)
+    const still = memory.flashes.length > 0
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    memory.flashes.forEach(({ x, y, side, at }) => {
+      const t = (clock - at) / BUILT_SECONDS
+      // Sin movimiento, el marco se queda quieto y solo se apaga.
+      const grow = still ? 0 : 1 - (1 - t) ** 3
+      const size = tile * side
+      const cx = (x + side / 2) * tile
+      const cy = (y + side / 2) * tile
+      const half = size * (0.5 + 0.25 * grow)
+      ctx.save()
+      // Un fogonazo sobre la casilla, que se apaga antes que el marco.
+      ctx.globalAlpha = 0.55 * Math.max(0, 1 - t * 2)
+      ctx.fillStyle = '#FFF1C2'
+      ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
+      ctx.globalAlpha = 1 - t * t
+      // El filo oscuro, para que el marco se lea también sobre la arena.
+      for (const [colour, width] of [['#2A1A10', 0.14], ['#FFD774', 0.08]]) {
+        ctx.strokeStyle = colour
+        ctx.lineWidth = Math.max(2, tile * width)
+        ctx.strokeRect(cx - half, cy - half, half * 2, half * 2)
+      }
+      // Chispas que salen del centro hacia fuera.
+      if (!still) {
+        ctx.fillStyle = '#FFF1C2'
+        const dot = Math.max(3, tile * 0.11)
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * Math.PI * 2 + 0.4
+          const reach = size * (0.15 + 0.7 * grow)
+          ctx.fillRect(cx + Math.cos(angle) * reach - dot / 2,
+            cy + Math.sin(angle) * reach - dot / 2, dot, dot)
+        }
+      }
+      ctx.restore()
+    })
+  }
+
   function draw(ctx, clock) {
     const canvas = canvasRef.current
     const s = scene.current
@@ -1081,6 +1159,7 @@ export default function MapCanvas({
       standing.forEach((b) => drawTags(ctx, {
         ...b, tile, clock, tagged: s.building || pointed.has(cellKey(b.x, b.y)),
       }))
+      drawBuilt(ctx, s, tile, clock)
     }
 
     // El disparo y la muerte, encima de todo lo del mundo: el trazador sale de dentro de la

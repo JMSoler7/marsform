@@ -145,10 +145,6 @@ DATABASES = {
 
 # Game balance constants.
 #
-# Los relojes (conquistar y construir) salen del catálogo, `catalogo/tiempos.json`: crecen
-# poco a poco con la distancia y con el nivel, sin saltos (`docs/diseno.md` §9, `docs/ritmo.md`).
-_TIEMPOS = json.loads(
-    open(os.path.join(BASE_DIR, 'catalogo', 'tiempos.json'), encoding='utf-8').read())
 # Land is taken by force, never bought. A cell's defence grows exponentially with its
 # ring (Chebyshev distance from the origin), so the eight easy cells around the centre
 # run out and the frontier gets harder by itself - no need to tax the player for
@@ -265,13 +261,10 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # veces más celdas que el 3. La prueba `test_no_band_is_out_of_reach` lo comprueba en celdas y no en
 # anillos, que es lo que de verdad se busca.
 #
-# * **Grúa, cuatro.** Cada una es una cuadrilla, o sea el reloj de la colonia: cada grúa es una
-#   obra más a la vez. Por eso no están juntas: tres cerca (una en los anillos 4-6 y dos en los
-#   2-6) y una lejos (13-17). Así el ritmo se afloja por escalones y no de golpe, y el escalón se
-#   paga siempre con la misma moneda: una obra en una celda concreta. Se dejaron de poder construir
-#   el día que se pudieron encontrar — comprar cuadrillas con dinero era comprar el ritmo del juego.
-#   La de 4-6 está donde estaba el Recolector (#470), y **en el mismo sitio de la lista**: el orden
-#   decide quién se aparta cuando dos caen en la misma celda.
+# * **Grúa, cuatro.** Cada una acorta las averías (ver `support.factor_averias`). Por eso no están
+#   juntas: tres cerca (una en los anillos 4-6 y dos en los 2-6) y una lejos (13-17). No se pueden
+#   construir: se encuentran. La de 4-6 está donde estaba el Recolector (#470), y **en el mismo
+#   sitio de la lista**: el orden decide quién se aparta cuando dos caen en la misma celda.
 # * **Vigía, tres.** Despejan niebla; no pelea, así que no mueve la frontera: lo que da es mapa. Y
 #   el mapa solo vale mientras haya mapa por ver, de ahí que la última esté en el 16-19 y no más
 #   lejos. Que sean tres y colocadas por el sorteo hace además que **mudarlas** signifique algo.
@@ -368,62 +361,15 @@ GAME_STARTING_CHASSIS = os.environ.get('GAME_STARTING_CHASSIS', 'raso')
 # presupuesto de arranque que gastar en los primeros edificios.
 GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 
-# ── La apertura ──────────────────────────────────────────────────────────────
-#
-# Mientras falte un eslabón de la cadena (placa, banco, piezas) y la colonia tenga como mucho estas
-# celdas, construir es instantáneo. Ver `motor.construccion.opening_build`.
-GAME_APERTURA_CELDAS = int(os.environ.get('GAME_APERTURA_CELDAS', '8'))
-
 # ── Las herramientas de depuración ───────────────────────────────────────────
 #
-# Con esto encendido, el juego acepta que el cliente pida **construir al momento**: sin obra y sin
-# cuadrilla. Es para desarrollar — probar una batería o un búnker de verdad cuesta seis horas de
-# reloj — y por eso el interruptor está aquí y no en el cliente: el cliente puede pedirlo, pero lo
+# Con esto encendido, el juego acepta que el cliente pida **construir al momento** también lo que
+# tarda (el Puerto). Es para desarrollar — probarlo de verdad cuesta seis horas de reloj — y por eso el interruptor está aquí y no en el cliente: el cliente puede pedirlo, pero lo
 # concede el servidor. Apagado esto, la petición se ignora y no hay forma de saltarse el reloj.
 #
 # Se enciende solo en desarrollo. `settings/development.py` lo pone a `True`; en producción, donde
 # este módulo se importa sin sobreescribirlo, se queda en `False`.
 GAME_DEBUG_TOOLS = os.environ.get('GAME_DEBUG_TOOLS', '') == '1'
-
-# ── La obra ──────────────────────────────────────────────────────────────────
-#
-# **Los edificios tardan.** Y la decisión de fondo no es cuánto tardan: es cuántas cosas se pueden
-# construir a la vez. Con obras en paralelo los tiempos son un impuesto — lanzas las doce y esperas
-# — y no cambian ninguna decisión. Con **una sola cuadrilla**, cada temporizador es una elección, y
-# en concreto ésta:
-#
-#     ¿Subo el taller del Trípode, o pongo el banco que lo va a pagar?
-#
-# Eso es lo que compra la cuadrilla única: que el ejército y la economía compitan por el mismo
-# reloj. Y es lo que convierte la Grúa en un edificio de verdad — una celda, para siempre, a cambio
-# de que esa competencia se relaje — en vez de una comodidad.
-GAME_CREWS = int(os.environ.get('GAME_CREWS', '1'))
-
-# Cuánto crece el tiempo de obra corto por nivel de taller. Más suave que el coste (1,35) a propósito, y
-# eso reparte la partida sin que las dos curvas se pisen: al principio manda el reloj — el dinero
-# del nivel 3 lo tienes antes de que la cuadrilla se libere — y al final manda el dinero, porque
-# 1,35 se despega de cualquier ingreso que se pueda montar. El tiempo cubre el tramo que el dinero
-# no frenaba.
-GAME_BUILD_GROWTH = Decimal(os.environ.get('GAME_BUILD_GROWTH', '1.22'))
-
-# **Pasadas las 12 celdas** el plano deja de contar y la obra dura `base_segundos`, multiplicados por
-# `por_nivel` en cada nivel y por `por_anillo` en cada anillo por encima del 1, sin pasar del máximo.
-GAME_BUILD_SHORT_CELLS = int(os.environ.get('GAME_BUILD_SHORT_CELLS', '12'))
-GAME_BUILD_MIN_SECONDS = int(os.environ.get(
-    'GAME_BUILD_MIN_SECONDS', str(_TIEMPOS['obra']['base_segundos'])))
-GAME_BUILD_MAX_SECONDS = int(os.environ.get(
-    'GAME_BUILD_MAX_SECONDS', str(_TIEMPOS['obra']['max_segundos'])))
-GAME_BUILD_LEVEL_GROWTH = Decimal(os.environ.get(
-    'GAME_BUILD_LEVEL_GROWTH', _TIEMPOS['obra']['por_nivel']))
-GAME_BUILD_RING_GROWTH = Decimal(os.environ.get(
-    'GAME_BUILD_RING_GROWTH', _TIEMPOS['obra']['por_anillo']))
-
-# Terminar una obra pagando. El precio es lo que queda de obra, en proporción de su coste en
-# monedas, multiplicado por esto: **a mal precio a propósito**. Es una salida de emergencia y un
-# sumidero de dinero para el juego tardío, no una costumbre. Y escala solo, porque se mide contra
-# el coste del propio edificio: apurar el nivel 19 de un taller cuesta una fortuna sin que haya que
-# ajustar nada.
-GAME_RUSH_FACTOR = Decimal(os.environ.get('GAME_RUSH_FACTOR', '3'))
 
 # Lo que cuesta mudar un edificio, en proporción a lo que costó su obra. Sin esto la ciudad se
 # reordena gratis, y entonces la geometría — que es de lo que van la depuradora, la batería y la

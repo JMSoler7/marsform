@@ -7,9 +7,9 @@ import { closeDetail, useDetail } from '../hooks/useDetail'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
 
-/** El tanto por ciento que un umbral acorta las obras, o cero. */
-function shorterWorks(goal) {
-  return Math.round((1 - Number(goal.efecto?.duracion_obras ?? 1)) * 100)
+/** El tanto por ciento que un umbral acorta las averías, o cero. */
+function shorterRepairs(goal) {
+  return Math.round((1 - Number(goal.efecto?.duracion_averias ?? 1)) * 100)
 }
 
 /** Si el planeta no se ha movido: ningún hito, y ningún parámetro que suba o tenga avance. */
@@ -163,7 +163,7 @@ export default function PlanetPanel({
   const done = !next && planet.metas.length > 0
   // Lo que el detalle del hito tiene que contar. Sin nada de esto ni historia, no hay caja.
   const tellsGoal = next
-    && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterWorks(next) > 0)
+    && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterRepairs(next) > 0)
   const hasAbout = (compact && next) || tellsGoal || done || planet.historia.length > 0
   const wallet = walletOf(player)
   // En compacto, mientras quede un hito no hay cabecera: lo suyo va en el detalle de sus barras.
@@ -182,7 +182,7 @@ export default function PlanetPanel({
               {next.desbloquea.join(', ')}
             </span>
           )}
-          {shorterWorks(next) > 0 && <span>Obras un {shorterWorks(next)} % más cortas</span>}
+          {shorterRepairs(next) > 0 && <span>Averías un {shorterRepairs(next)} % más cortas</span>}
         </p>
       )}
       {done && <p className="hud-planet-goal is-done">✓ Todos los hitos conseguidos</p>}

@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest import mock
 
 from django.apps import apps
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -122,16 +121,13 @@ class PlanosDelMotorTests(TestCase):
         self.assertEqual(set(del_motor), set(del_modelo))
         for key, plano in del_motor.items():
             modelo = del_modelo[key]
-            for campo in ('kind', 'produces', 'unique', 'footprint', 'max_level'):
+            for campo in ('kind', 'produces', 'unique', 'footprint', 'max_level', 'build_seconds'):
                 self.assertEqual(getattr(plano, campo), getattr(modelo, campo), (key, campo))
             for nivel in range(plano.max_level + 1):
                 with self.subTest(plano=key, nivel=nivel):
                     for cifra in ('rate_at', 'capacity_at', 'upkeep_at', 'cost_at'):
                         self.assertEqual(
                             getattr(plano, cifra)(nivel), getattr(modelo, cifra)(nivel), cifra)
-                    self.assertEqual(
-                        plano.build_time(nivel, crecimiento=settings.GAME_BUILD_GROWTH),
-                        modelo.build_time(nivel))
 
 
 class DescripcionesTests(TestCase):
@@ -155,7 +151,7 @@ class FamiliasTests(TestCase):
         for edificio in edificios:
             with self.subTest(edificio=edificio.key):
                 self.assertIn(edificio.familia, Familia.values)
-                self.assertEqual(serialize_blueprint(edificio, factor=Decimal('1'))['familia'], edificio.familia)
+                self.assertEqual(serialize_blueprint(edificio)['familia'], edificio.familia)
 
     def test_la_parcela_manda_la_familia(self):
         # La usan el mapa y la ficha, también con los planos que el menú no trae.

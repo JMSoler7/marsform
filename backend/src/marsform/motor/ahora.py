@@ -47,7 +47,6 @@ class Colonia:
     activas: list
     obras: list
     maquinas: list
-    colonos: int
     monedas: Decimal
     margen: dict
     existencias: dict
@@ -146,8 +145,7 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
         for parcela in solares:
             rechazo = construccion.puede_levantar(
                 parcela, plano, activas=colonia.activas, obras=colonia.obras, sabe=sabe(plano),
-                yacimiento=yacimiento_en(parcela.x, parcela.y), estado=colonia.estado,
-                colonos=colonia.colonos)
+                yacimiento=yacimiento_en(parcela.x, parcela.y), estado=colonia.estado)
             if rechazo is None and _huecos(parcela, plano, colonia, tuple(ajustes.GAME_ORIGIN)):
                 posibles.append((
                     faltan.isdisjoint(plano.aporte_planeta or ()),
@@ -176,8 +174,7 @@ def subir(colonia):
     for parcela in colonia.activas:
         if _sobra(colonia, parcela.blueprint):
             continue
-        if construccion.puede_subir(
-                parcela, activas=colonia.activas, obras=colonia.obras, colonos=colonia.colonos):
+        if construccion.puede_subir(parcela):
             continue
         precio = construccion.precio_de_subir(
             parcela, monedas=colonia.monedas, margen=colonia.margen,

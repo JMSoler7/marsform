@@ -18,7 +18,6 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { producerOf } from '../game/catalogue'
-import { isInstant } from '../game/debug'
 import { slotsAt } from '../game/ladder'
 import { useTicker } from '../hooks/useTicker'
 
@@ -27,7 +26,7 @@ export default function ParcelPanel({
   // Las escaleras de niveles, por la tabla del edificio elegido. Van aparte del catálogo
   // porque el catálogo esconde los talleres. Ver `LevelTable` y `views.list_ladders`.
   ladders,
-  onUpgrade, onShowBuildings, onCancel, onRush,
+  onUpgrade, onShowBuildings,
   colony,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer, onSquad,
@@ -61,8 +60,7 @@ export default function ParcelPanel({
   const isMine = parcel?.owner === player.username
   const isFree = !parcel?.owner
   const hasBuilding = isMine && parcel?.level >= 1
-  // Una obra en marcha manda sobre todo lo demás: mientras dura, lo único que se puede hacer con
-  // la parcela es esperar, apurar o cancelar.
+  // Una obra en marcha (el Puerto) manda sobre todo lo demás: mientras dura, solo se espera.
   const working = isMine && !!parcel?.building
   const deposit = <Yacimiento cell={selected} config={config} seed={player?.map_seed} />
 
@@ -91,17 +89,7 @@ export default function ParcelPanel({
       {!hasBuilding && !working && deposit}
 
       {working && (
-        <WorkPanel
-          parcel={parcel} balances={balances} busy={busy}
-          onCancel={onCancel} onRush={onRush}
-        />
-      )}
-
-      {/* La mejora de una cochera se elige desde que se compra. */}
-      {working && parcel.blueprint === 'cochera' && parcel.level < 1 && (
-        <MejoraPicker
-          parcel={parcel} player={player} colony={colony} busy={busy} onPick={onMejora}
-        />
+        <WorkPanel parcel={parcel} />
       )}
 
       {!working && isMine && parcel?.level < 1 && !catalogueOpen && (
@@ -132,24 +120,11 @@ export default function ParcelPanel({
   )
 }
 
-/**
- * La obra: cuánto queda, y las dos únicas cosas que se pueden hacer con ella.
- *
- * La barra y la cuenta atrás son lo mismo dicho dos veces a propósito: la cifra sirve para decidir
- * si volver luego, y la barra para ver de un vistazo si esto va o si acaba de empezar.
- *
- * **Apurar cuesta caro y se dice el precio en el botón.** Es un sumidero de dinero para el juego
- * tardío, no una forma de jugar, y esconder el precio detrás de un clic sería vender.
- */
-function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
+/** La obra en marcha: cuánto queda. */
+function WorkPanel({ parcel }) {
   const left = liveLeft(parcel)
   const done = liveProgress(parcel)
   const raising = parcel.level < 1
-  // El precio de apurar lo manda el servidor. Es el mismo dato que él va a cobrar, así que no hay
-  // dos fórmulas que puedan discrepar; lo único que envejece es el precio de una obra que sigue
-  // corriendo, y por eso baja solo en cada sincronización.
-  const rush = Number(parcel.building?.rush ?? 0)
-  const affordable = rush > 0 && Number(balances.money ?? 0) >= rush
 
   return (
     <div className="card">
@@ -169,22 +144,6 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
         <div className="track-fill" style={{ background: '#D9A94A', width: `${done * 100}%` }} />
       </div>
       <Stat icon="clock" label="Listo en" color="#D9A94A">{formatLeft(left)}</Stat>
-
-      <div className="work-actions">
-        <button
-          type="button"
-          className="btn btn-block"
-          disabled={busy || !affordable}
-          onClick={onRush}
-        >
-          <Glyph name="fast" size={13} />
-          Ya
-          <AmountTags amounts={{ money: rush }} wallet={balances} />
-        </button>
-        <button type="button" className="btn btn-block" disabled={busy} onClick={onCancel}>
-          Cancelar
-        </button>
-      </div>
     </div>
   )
 }
@@ -211,11 +170,7 @@ function BuildingPanel({
   const showLevel = isPost || parcel.level > 1 || !!parcel.next_upgrade_cost
   const lacking = upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom)
   const payable = canAfford(balances, parcel.next_upgrade_cost)
-  // Cuánto falta para que quede una cuadrilla libre; `null` si ya la hay. Con la obra en marcha
-  // en esta misma parcela el tiempo ya lo enseña su panel.
-  const crewWait = parcel.building || (config?.debug?.tools && isInstant())
-    ? null : crewLeft(player, colony)
-  const upgradable = payable && lacking.length === 0 && crewWait === null
+  const upgradable = payable && lacking.length === 0
   const upgradeLabel = `${isPost ? 'Ascender a serie' : 'Subir a nivel'} ${parcel.level + 1}`
   // Todo lo que frena la subida, para `title` y `aria-label`: en pantalla no van frases.
   const missing = [
@@ -226,7 +181,6 @@ function BuildingPanel({
   ].filter(Boolean).join(', ')
   const upgradeHint = [
     upgradeLabel,
-    crewWait !== null && `Cuadrilla libre en ${formatLeft(crewWait)}`,
     missing && `Te faltan: ${missing}`,
   ].filter(Boolean).join('. ')
   /*
@@ -396,12 +350,6 @@ function BuildingPanel({
           aria-label={upgradeHint}
           title={upgradeHint}
         >
-          {crewWait !== null && (
-            <>
-              <Glyph name="pause" size={13} />
-              {formatLeft(crewWait)}
-            </>
-          )}
           <Glyph name="upgrade" size={13} />
           {parcel.level + 1}
           <AmountTags amounts={parcel.next_upgrade_cost} wallet={balances} />
@@ -593,22 +541,6 @@ function workshopsTouching(garage, colony) {
     out.push({ x: other.x, y: other.y, name: other.blueprint_name ?? other.blueprint })
   })
   return out
-}
-
-/**
- * Los segundos hasta que quede una cuadrilla libre, o `null` si ya la hay. La misma regla que el
- * servidor (`construccion.sin_cuadrilla`): las obras de construcción contra las cuadrillas.
- */
-function crewLeft(player, colony) {
-  const over = Number(player?.crews_busy ?? 0) - Number(player?.crews ?? 1)
-  if (over < 0) return null
-  const lefts = []
-  colony?.forEach((other) => {
-    if (other.owner === player.username && other.building) lefts.push(liveLeft(other))
-  })
-  lefts.sort((a, b) => a - b)
-  // Con más obras que cuadrillas tienen que acabar varias antes de que quede una.
-  return lefts[over] ?? 0
 }
 
 /**

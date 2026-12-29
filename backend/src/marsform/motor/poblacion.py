@@ -12,8 +12,8 @@ gente que plazas.
 Lo que frena es el precio: cada módulo cuesta `ENCARECE_POR_MODULO` veces lo que el anterior del
 mismo planeta (ver `precio_de_modulo`).
 
-Cada `COLONOS_POR_CUADRILLA` colonos llegados forman una cuadrilla de obra más; la tripulación
-inicial no cuenta (ver `support.crews`).
+Cada `COLONOS_POR_MECANICO` colonos llegados forman un mecánico, que acorta las averías; la
+tripulación inicial no cuenta (ver `support.factor_averias`).
 
 Las cifras (provisionales) están en `catalogo/poblacion.json`.
 """
@@ -28,7 +28,7 @@ _CIFRAS = json.loads(FICHERO.read_text(encoding='utf-8'))
 TRIPULACION_INICIAL = _CIFRAS['tripulacion_inicial']
 PLAZAS_POR_MODULO = _CIFRAS['plazas_por_modulo']
 ENCARECE_POR_MODULO = Decimal(_CIFRAS['encarece_por_modulo'])
-COLONOS_POR_CUADRILLA = _CIFRAS['colonos_por_cuadrilla']
+COLONOS_POR_MECANICO = _CIFRAS['colonos_por_mecanico']
 
 # La clave del plano del módulo de vivienda en `edificios.json`.
 VIVIENDA = 'vivienda'
@@ -61,14 +61,10 @@ def precio_de_modulo(coste_base, ya_hay):
     }
 
 
-def cuadrillas(colonos):
-    """Las cuadrillas de obra que ponen los colonos llegados."""
-    return colonos // COLONOS_POR_CUADRILLA
-
-
-def para_otra_cuadrilla(colonos):
-    """Cuántos colonos faltan para la siguiente cuadrilla."""
-    return COLONOS_POR_CUADRILLA - colonos % COLONOS_POR_CUADRILLA
+def mecanicos(colonos):
+    """Los mecánicos que forman los colonos llegados: cada uno acorta las averías
+    (ver `support.factor_averias`)."""
+    return colonos // COLONOS_POR_MECANICO
 
 
 def de_umbrales(cruzados, ya_dados):

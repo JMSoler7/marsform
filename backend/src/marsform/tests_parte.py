@@ -2,7 +2,6 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -116,7 +115,6 @@ class ApiTests(TestCase):
         self.assertEqual(report['obras'][0]['nombre'],
                          BuildingBlueprint.objects.get(key='solar').name)
         self.assertEqual(report['celdas'], [{'x': 1, 'y': 1}])
-        self.assertEqual(report['cuadrillas_libres'], settings.GAME_CREWS)
         # Pedirlo no renueva la foto: sigue ahí hasta que se cierra.
         self.assertEqual(self.pedir()['obras'], report['obras'])
 

@@ -89,9 +89,8 @@ class CobroDeReservasTests(TestCase):
         libres = [
             (x, y) for x in range(-6, 7) for y in range(-6, 7)
             if terrain.cell_ring(x, y) >= 1 and (x, y) not in ocupadas]
-        # Luz de sobra, para que solo falte lo que se prueba. Y la cadena del tutorial en pie: sin
-        # ella las obras terminan al momento y no habría nada que cancelar. El banco no da nada, que
-        # sus monedas entran solas y aquí se compara al céntimo.
+        # Luz de sobra, para que solo falte lo que se prueba. El banco no da nada, que sus monedas
+        # entran solas y aquí se compara al céntimo.
         BuildingBlueprint.objects.filter(key='banco').update(base_rate=0)
         for celda, key in zip(libres, ('solar', 'banco', 'piezas')):
             self.parcela(celda, key, 5 if key == 'solar' else 1)
@@ -126,7 +125,7 @@ class CobroDeReservasTests(TestCase):
             respuesta.json()['error'], 'Te faltan 1 t de metales y 25 t de minerales')
         self.assertEqual(self.hay(), (50000, Decimal('24.5'), 0))
 
-    def test_se_descuentan_y_al_cancelar_vuelven_enteras(self):
+    def test_se_descuentan_al_levantar(self):
         self.dar(metales=45, minerales=35)
 
         respuesta = self.post('build', self.vacia, blueprint='depuradora')
@@ -135,9 +134,6 @@ class CobroDeReservasTests(TestCase):
         self.assertEqual(self.hay(), (48600, 20, 10))
         cantidades = {r['key']: r['cantidad'] for r in respuesta.json()['player']['reservas']}
         self.assertEqual(cantidades['metales'], '20.0000')
-
-        self.assertEqual(self.post('cancel', self.vacia).status_code, 200)
-        self.assertEqual(self.hay(), (50000, 45, 35))
 
     def test_subir_de_nivel_tambien_las_pide_y_las_cobra(self):
         banco = self.parcela((self.vacia.x, self.vacia.y + 20), 'banco', 5)
@@ -150,17 +146,6 @@ class CobroDeReservasTests(TestCase):
         self.dar(metales=coste['metales'])
         self.assertEqual(self.post('upgrade', banco).status_code, 200)
         self.assertEqual(self.hay()[1], 0)
-
-    def test_acelerar_se_paga_solo_con_monedas(self):
-        self.dar(metales=25, minerales=25)
-        self.post('build', self.vacia, blueprint='depuradora')
-
-        respuesta = self.post('rush', self.vacia)
-
-        self.assertEqual(respuesta.status_code, 200, respuesta.content)
-        monedas, metales, minerales = self.hay()
-        self.assertLess(monedas, 48600)
-        self.assertEqual((metales, minerales), (0, 0))
 
     def test_el_motor_dice_lo_que_falta_de_cada_reserva(self):
         rechazo = construccion.precio_de_levantar(

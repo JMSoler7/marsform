@@ -1,7 +1,7 @@
 """Las obras de planeta: pagar monedas para empujar un parámetro (decisión #273).
 
 Hay una por parámetro, en `catalogo/obras_de_planeta.json` (cifras provisionales). Se pagan y el
-parámetro sube al momento: no ocupan cuadrilla ni dan renta. No tienen techo, y cada compra cuesta
+parámetro sube al momento: no dan renta. No tienen techo, y cada compra cuesta
 `factor` veces la anterior. Solo se hacen en Marte.
 
 Las funciones piden el estado de `motor.planeta`, con `obras` además: `{parámetro: veces compradas}`.

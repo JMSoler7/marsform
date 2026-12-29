@@ -6,7 +6,7 @@
  *
  * ## La obra instantánea
  *
- * Con él encendido, construir y subir de nivel pasan al momento: sin obra y sin cuadrilla. Existe
+ * Con él encendido, también el Puerto se construye al momento. Existe
  * porque **probar un edificio de conquista cuesta seis horas de reloj**, y comprobar que una batería
  * ablanda lo que debe no puede depender de esperarse una tarde.
  *

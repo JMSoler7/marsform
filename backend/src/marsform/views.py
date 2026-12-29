@@ -37,8 +37,6 @@ from .serializers import (
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
 OUT_OF_WORLD = 'Ahí no hay nada: esa celda está fuera del sector'
-NO_BUILD_CREW = ('Todas tus cuadrillas están ocupadas. Espera a que acaben, o levanta una grúa para '
-                 'tener otra.')
 ALREADY_WORKING = 'Aquí ya hay una obra en marcha'
 ONLY_ONE = 'La colonia solo puede tener uno de estos'
 NO_DEPOSIT = 'Aquí no hay yacimiento: la perforadora solo se pone encima de uno'
@@ -47,7 +45,6 @@ BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue toman
 # causa y el remedio, porque las dos están en el mapa.
 NOT_LEARNED = ('Todavía no sabes construir esto: hace falta la máquina que lo consume, y está '
                'enterrada ahí fuera.')
-NO_WORK = 'Aquí no hay ninguna obra'
 # Lo que contesta una ruta de depuración cuando el servidor no las concede. Ver `_instant`.
 NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
 # Lo que se contesta a quien pide un edificio retirado. Ver `support.RETIRED`.
@@ -72,7 +69,6 @@ GARAGE_LEAVES_HOST = ('Una cochera no se separa de su taller. Muévela a otra ca
 # arreglan de formas distintas: conquistar, o hacer sitio.
 NO_ROOM_FOR_BLOCK = ('Ahí no cabe el taller con sus {count}: hacen falta las casillas de alrededor, '
                      'libres y tuyas.')
-ANNEXE_WORKING = 'Una de sus cocheras está en obra. Espera a que termine y se mudan juntas.'
 COVERED_GROUND = 'Esa casilla es el patio de un edificio grande'
 NO_ROOM_FOR_FOOTPRINT = ('Este edificio ocupa {side}×{side} casillas y no caben: hacen falta las de '
                          'la derecha y las de abajo, libres y tuyas.')
@@ -213,6 +209,13 @@ def _tick(player):
     return now, parcels, soldiers
 
 
+def _repair_seconds(player, anillo):
+    """Lo que dura la avería de quien cae ahora, con lo que la acortan las grúas, los colonos y
+    los umbrales del planeta que se mira."""
+    factor = support.factor_averias(player.active_parcels(), player.colonos, Planeta.de(player))
+    return muralla.segundos_de_averia(anillo, reglas=MURALLA, factor=factor)
+
+
 def _keep_watch(player):
     """Apuntar lo que despejan las torres de vigía: mudada o derribada la torre, se queda visto."""
     if player.con_niebla:
@@ -341,10 +344,8 @@ def get_player(request):
     # landing site here, so no account can ever be stuck without a first move.
     if needs_bootstrap(player):
         bootstrap_colony(player)
-    # Con la obra instantánea encendida **no hay obras**, ni las que ya estaban. Si no, encender el
-    # interruptor dejaría la cuadrilla ocupada media hora con lo último que se hubiera lanzado, que
-    # es justo lo que el interruptor viene a quitar de en medio. Se hace aquí, en la sincronización
-    # periódica, así que basta con encenderlo para que la cola se vacíe.
+    # Con la obra instantánea encendida **no hay obras**, ni las que ya estaban. Se hace aquí, en la
+    # sincronización periódica, así que basta con encenderlo para que se terminen.
     if _instant(request):
         # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
         _advance_planets(player, timezone.now(), player.verdes_por_cuerpo())
@@ -421,7 +422,6 @@ def get_report(request):
     report['segundos'] = seconds
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
-    report['cuadrillas_libres'] = max(0, player.crews(active) - len(player.works()))
     return Response({'parte': report})
 
 
@@ -766,9 +766,6 @@ def list_blueprints(request):
     edificios **enterrados**: la grúa y la vigía están repartidas por ahí fuera, y
     ofrecerlos aquí sería vender lo que además se regala.
 
-    La grúa es la que explica por qué el cambio importa. Era el edificio que se compraba para
-    aflojar el reloj de la obra, o sea: se compraba el ritmo del juego. Ahora una cuadrilla más
-    cuesta una obra en una celda concreta, que es la moneda con la que se paga todo lo demás.
     """
     player = _active_player(request.user)
     buildable = (BuildingBlueprint.objects
@@ -776,14 +773,7 @@ def list_blueprints(request):
                  .exclude(key__in=terrain.buried_keys()))
     # Ni los retirados. Ver `support.RETIRED`.
     buildable = buildable.exclude(key__in=support.RETIRED)
-    # La colonia, para que cada ficha diga **lo que va a tardar de verdad**: en la apertura las
-    # obras llevan prisa, y una ficha que prometa el reloj de una partida en marcha miente justo
-    # cuando el jugador está aprendiendo. Ver `operations.opening_build`.
-    colony = player.active_parcels() if player else None
-    owned = player.terreno().count() if player else 0
-    # Y el planeta, que puede acortar las obras.
-    factor = planeta.factor_obras(Planeta.de(player)) if player else 1
-    cards = [serialize_blueprint(b, player, colony, owned, factor) for b in buildable]
+    cards = [serialize_blueprint(b, player) for b in buildable]
     # **Y solo lo que ya sabe construir.** Las fábricas de la escalera salían con un candado y la
     # chapa «sin descubrir», con la idea de que el catálogo contara el juego que queda por jugar. Y
     # el sitio para eso no era éste: el mapa ya dibuja las máquinas enterradas y el parque lleva el
@@ -876,7 +866,6 @@ def _construction_refused(rejected):
             construccion.PLANO_DESCONOCIDO: 'Tipo de construcción desconocido',
             construccion.YA_HAY_UNO: ONLY_ONE,
             construccion.YA_HAY_PUERTO: 'Este planeta ya tiene un puerto: solo cabe uno',
-            construccion.SIN_CUADRILLA: NO_BUILD_CREW,
             construccion.ES_UN_TALLER: 'Los talleres no se construyen: se encuentran por el mapa',
             construccion.ENTERRADO: BURIED,
             construccion.SIN_APRENDER: NOT_LEARNED,
@@ -884,7 +873,6 @@ def _construction_refused(rejected):
             construccion.SIN_CONSTRUCCION: 'Esta parcela no tiene construcción',
             construccion.NIVEL_MAXIMO: 'Nivel máximo alcanzado',
             construccion.SIN_DINERO: INSUFFICIENT_RESOURCES,
-            construccion.SIN_OBRA: NO_WORK,
             construccion.SIN_YACIMIENTO: NO_DEPOSIT,
         }[rejected.motivo]
     return Response({'error': message}, status=400)
@@ -1212,7 +1200,7 @@ def finish_game(request):
 
     parcel = game.parcel
     loot = Decimal('0')
-    repair = muralla.segundos_de_averia(game.dificultad['anillo'], reglas=MURALLA)
+    repair = _repair_seconds(player, game.dificultad['anillo'])
     with player.en(parcel.planeta.cuerpo):
         if won:
             loot = _take_cell(parcel, player, now)
@@ -1375,7 +1363,7 @@ def finish_raid(request):
         raid.zona.despejada_en = now
     raid.zona.save(update_fields=['sellados', 'despejada_en'])
 
-    repair = muralla.segundos_de_averia(raid.anillo, reglas=MURALLA)
+    repair = _repair_seconds(player, raid.anillo)
     if won:
         with player.en(raid.zona.planeta.cuerpo):
             mapa = player.reparto()
@@ -1587,7 +1575,7 @@ def finish_loot_run(request):
     run.save(update_fields=[
         'resultado', 'terminada_en', 'duracion', 'vetas', 'monedas', 'material'])
 
-    repair = muralla.segundos_de_averia(run.nivel, reglas=MURALLA)
+    repair = _repair_seconds(player, run.nivel)
     for pk in result.caidos:
         units[pk].caido = True
         units[pk].save(update_fields=['caido'])
@@ -1651,10 +1639,8 @@ def build_on_parcel(request):
         activas=active,
         obras=player.works(),
         sabe=blueprint is not None and player.knows(blueprint),
-        instantanea=instant,
         yacimiento=terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
         estado=Planeta.de(player),
-        colonos=player.colonos,
     )
     if rejected:
         return _construction_refused(rejected)
@@ -1695,12 +1681,10 @@ def build_on_parcel(request):
         return _construction_refused(price)
 
     player.spend(price.coste)
-    # **Empieza la obra.** El edificio no existe todavía: nivel 0 hasta que la cuadrilla termine,
-    # así que no produce nada. Lo que sí hace desde este minuto es consumir — ver
+    # Está en el acto, salvo el Puerto: queda en obra, sin producir y consumiendo ya — ver
     # `Parcel.pending_upkeep`.
     construccion.levantar(
-        parcel, blueprint, anfitrion=host, activas=active, celdas=player.terreno().count(), now=now,
-        instantanea=instant, ajustes=settings, estado=Planeta.de(player), pagado=price.coste)
+        parcel, blueprint, anfitrion=host, now=now, instantanea=instant)
     parcel.mejora = mejora
     parcel.save()
     # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
@@ -1709,10 +1693,9 @@ def build_on_parcel(request):
     for cell in ground:
         cell.attached_to = parcel
         cell.save(update_fields=['attached_to'])
-    # La experiencia se cobra al empezar, con el dinero. Lo que se paga es la decisión, y esperar
-    # a que termine la obra para darla solo movería el mismo número más tarde.
+    # La experiencia se cobra con el dinero: lo que se paga es la decisión.
     player.award_xp(settings.GAME_XP_BUILD)
-    # Una obra instantánea ya trae a su gente.
+    # Una vivienda recién puesta ya trae a su gente.
     _advance_population(player, now)
     player.save()
 
@@ -1725,74 +1708,6 @@ def build_on_parcel(request):
     if host is not None:
         answer['parcels'] = [serialize_parcel(host, player, colony=around)]
     return Response(answer)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def cancel_work(request):
-    """Parar una obra y recuperar lo pagado.
-
-    **Devuelve entero lo pagado, monedas y reservas**, y no es generosidad: no hay nada que ganar
-    empezando una obra y cancelándola, así que cobrar por ello sería cobrar por un error de clic. Lo
-    que sí se pierde es el tiempo que llevaba, que es el coste de verdad.
-
-    Cancelar una obra de nivel deja el edificio como estaba, funcionando al nivel que tenía.
-    """
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    _tick(player)
-    try:
-        parcel = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    # Sin contar este, que todavía está en la cuenta.
-    refund = construccion.cancelar(parcel, ya_hay=max(0, player.modulos_de_vivienda() - 1))
-    if isinstance(refund, construccion.Rechazo):
-        return _construction_refused(refund)
-    for resource, amount in refund.recursos.items():
-        player.earn(resource, amount)
-    parcel.save()
-    player.save()
-
-    parcel_data = serialize_parcel(parcel, player, colony=player.active_parcels())
-    return Response({'player': serialize_player(player), 'parcel': parcel_data})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def rush_work(request):
-    """Terminar una obra ahora, pagando.
-
-    A mal precio a propósito: lo que queda de obra, en proporción del coste del edificio, por
-    `GAME_RUSH_FACTOR`. Es una salida de emergencia y un sumidero de dinero para el juego tardío,
-    no una forma de jugar — y escala solo, porque se mide contra el coste de lo que se construye.
-    """
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    try:
-        parcel = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    paid = construccion.acelerar(parcel, monedas=player.money, now=now, ajustes=settings)
-    if isinstance(paid, construccion.Rechazo):
-        return _construction_refused(paid)
-
-    player.spend(paid.coste)
-    parcel.save()
-    _advance_population(player, now)
-    player.save()
-
-    parcel_data = serialize_parcel(parcel, player, colony=player.active_parcels())
-    return Response({
-        'player': serialize_player(player),
-        'parcel': parcel_data,
-        'paid': str(paid.coste[Resource.MONEY.value]),
-    })
 
 
 @api_view(['POST'])
@@ -1886,9 +1801,6 @@ def relocate_building(request):
         rows.setdefault((annexe.x, annexe.y), annexe)
         for annexe in source.annexes.select_related('blueprint')
     ]
-    if any(annexe.working for annexe in block):
-        return Response({'error': ANNEXE_WORKING}, status=400)
-
     dx, dy = tx - sx, ty - sy
     # Las celdas que el bloque deja atrás: para lo que viene después están libres.
     leaving = {(sx, sy)} | {(annexe.x, annexe.y) for annexe in block}
@@ -2070,16 +1982,13 @@ def upgrade_parcel(request):
     x, y = _coords(request)
 
     player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
+    now, _, _ = _tick(player)
     try:
         parcel = _get_owned_parcel(player, x, y)
     except Parcel.DoesNotExist:
         return Response({'error': 'No tienes esa parcela'}, status=404)
 
-    instant = _instant(request)
-    rejected = construccion.puede_subir(
-        parcel, activas=active, obras=player.works(), instantanea=instant,
-        colonos=player.colonos)
+    rejected = construccion.puede_subir(parcel)
     if rejected:
         return _construction_refused(rejected)
 
@@ -2089,12 +1998,10 @@ def upgrade_parcel(request):
         return _construction_refused(price)
 
     player.spend(price.coste)
-    construccion.subir(
-        parcel, celdas=player.terreno().count(), now=now, instantanea=instant, ajustes=settings,
-        estado=Planeta.de(player))
+    construccion.subir(parcel)
     parcel.save()
     # Por nivel nuevo: subir un puesto a 5 da más que subirlo a 2, que es también lo que cuesta.
-    player.award_xp(settings.GAME_XP_UPGRADE * max(parcel.level, parcel.pending_level))
+    player.award_xp(settings.GAME_XP_UPGRADE * parcel.level)
     # Ascender un puesto es ascender al hombre que está en él, y no hace falta tocar su fila:
     # su nivel y su daño se leen del parcel, así que subir el parcel ya le ha ascendido.
     player.save()

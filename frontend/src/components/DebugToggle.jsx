@@ -10,7 +10,7 @@ import { isInstant, onInstantChange, setInstant } from '../game/debug'
  * tener interruptor, así que en producción no está.
  *
  * Y dice lo que está pasando, no lo que se puede pulsar: encendido lee «obra instantánea» en ámbar,
- * porque mientras lo esté, todo lo que el jugador vea del reloj y de las cuadrillas es mentira, y
+ * porque mientras lo esté, todo lo que el jugador vea del reloj es mentira, y
  * eso hay que tenerlo delante.
  */
 export default function DebugToggle({ config, onChange }) {
@@ -33,8 +33,8 @@ export default function DebugToggle({ config, onChange }) {
         onChange?.(next)
       }}
       title={on
-        ? 'Obra instantánea: construir y subir de nivel no tardan ni ocupan cuadrilla'
-        : 'Depuración: construir al momento, sin obra y sin cuadrilla'}
+        ? 'Obra instantánea: el Puerto tampoco tarda'
+        : 'Depuración: construir también el Puerto al momento'}
     >
       <Glyph name={on ? 'fast' : 'clock'} size={12} />
       {on ? 'obra instantánea' : 'debug: obra al momento'}

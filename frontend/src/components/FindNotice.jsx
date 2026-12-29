@@ -18,7 +18,7 @@ export default function FindNotice({ finds }) {
             {find.key === 'grua' && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>+1 obra</span>
+                <span>Averías −15 %</span>
               </>
             )}
           </div>
