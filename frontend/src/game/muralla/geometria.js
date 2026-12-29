@@ -8,6 +8,8 @@ export const ASPECTO = 1.9
 const ALTO = 5
 /** La altura de un muro terminado. */
 export const WH = 2.7
+/** Hasta dónde llegan los dos proyectiles. Lo usan las reglas, la marca de puntería y la incursión. */
+export const ALCANCE = { canonazo: 20, congelar: 15 }
 /** Dónde está el tirador: en lo alto de la muralla de la colonia, a media altura de la celda. */
 export const PUESTO = { x: -12, z: 0, y: WH + 1.7 }
 

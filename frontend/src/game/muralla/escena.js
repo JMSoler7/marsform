@@ -9,7 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
+import { ALCANCE, angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
@@ -659,18 +659,27 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       color: '#ffc53d', transparent: true, opacity: 0.28, depthWrite: false,
       blending: THREE.AdditiveBlending,
     }), false)
+  // Hasta dónde llega el Cañonazo: un aro fino alrededor de quien lo lanza.
+  const miraA = malla(scene,
+    new THREE.RingGeometry(ALCANCE.canonazo - 0.18, ALCANCE.canonazo, 160).rotateX(-PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: '#ffc53d', transparent: true, opacity: 0.45, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }), false)
   function mira() {
     const b = J.bots[J.mando.sel]
     const ok = b && b.habilidad && !J.S.end && !b.down && b.c <= 0
     const bola = ok && (b.habilidad === 'canonazo' || b.habilidad === 'congelar')
     miraR.visible = !!bola
     miraL.visible = !!ok && (b.habilidad === 'embestir' || b.habilidad === 'barrera')
+    miraA.visible = !!ok && b.habilidad === 'canonazo'
     if (!ok) return
+    miraA.position.set(b.x, 0.28, b.z)
     const dx = J.mando.x - b.x
     const dz = J.mando.z - b.z
     const q = hypot(dx, dz) || 1
     const hielo = b.habilidad === 'congelar'
-    const L = min(q, hielo ? 15 : 12)
+    const L = min(q, hielo ? ALCANCE.congelar : ALCANCE.canonazo)
     miraR.position.set(b.x + (dx / q) * L, 0.3, b.z + (dz / q) * L)
     miraR.scale.setScalar(hielo ? 4 : 3.3)
     miraR.material.color.set(bots[b.i].color)
@@ -839,7 +848,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       cam.position.set(CP.x + rr(-k, k), CP.y + rr(-k, k), CP.z + rr(-k, k))
       cam.lookAt(CL.x + rr(-k, k) * 0.5, toma?.a[1] ?? 0, CL.z)
       if (toma) {
-        miraR.visible = miraL.visible = false
+        miraR.visible = miraL.visible = miraA.visible = false
         for (const v of bots) v.chapa.visible = v.halo.visible = false
       }
       calidad(real)

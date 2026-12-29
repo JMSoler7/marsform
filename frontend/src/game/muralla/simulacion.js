@@ -8,7 +8,7 @@
  * manda.
  */
 import { choca, crearCaminos, cruza, salto } from './caminos'
-import { ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
+import { ALCANCE, ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
 import { crearMasa } from './masa'
 import { piedras } from './piedras'
 
@@ -317,10 +317,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     b.a = atan2(dz, dx)
     if (b.habilidad === 'canonazo' || b.habilidad === 'congelar') {
       const hielo = b.habilidad === 'congelar'
-      const L = min(q, hielo ? 15 : 12)
+      const L = min(q, ALCANCE[b.habilidad])
       shells.push({
         uid: ++serie, hielo, dano: b.dano, x: b.x, z: b.z, tx: b.x + dx * L, tz: b.z + dz * L,
-        cx: b.x, cy: 1.6, cz: b.z, t: 0, d: 0.22 + L * 0.025,
+        cx: b.x, cy: 1.6, cz: b.z, t: 0,
+        // El obús vuela más tenso: a su alcance de 20 no puede tardar tanto que ya no haya nadie.
+        d: 0.22 + L * (hielo ? 0.025 : 0.018),
       })
       b.kick = 1
       emite('lanza', { x: b.x + dx * 1.8, z: b.z + dz * 1.8, bot: b.i })
