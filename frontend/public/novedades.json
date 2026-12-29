@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Incursiones (2): se despeja la niebla destruyendo el nido",
+    "texto": "La niebla ahora se despeja con incursiones: baja al cañón de un nido, pon la carga, sal antes de que reviente y toda su zona se abrirá en el mapa.",
+    "pr": 705,
+    "issue": 697
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Incursiones (1): la niebla se reparte en zonas, cada una con su nido",
     "texto": "El servidor ya sabe repartir la niebla en zonas con su nido y llevar la cuenta de las incursiones, aunque todavía no se juegan.",
     "pr": 700,
