@@ -3,6 +3,7 @@ import ast
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 from pathlib import Path
 
 from django.conf import settings
@@ -138,6 +139,25 @@ class RelojTests(SimpleTestCase):
         self.assertEqual(colonia.money, Decimal('1115'))
         self.assertEqual((banco.stored, colonia.stipend), (Decimal('0'), Decimal('0')))
         self.assertEqual(colonia.last_tick_at, UNA_HORA)
+
+    def test_con_tope_se_para_hasta_la_siguiente_partida(self):
+        def dentro(ahora, colonia):
+            economia.advance(
+                colonia, [Parcela(0, 0, BANCO)], ahora, stipend_rate=Decimal('0.1'),
+                tope=Decimal('500'))
+            return colonia.money
+
+        dia, mes = (SimpleNamespace(
+            money=Decimal('0'), stipend=Decimal('0'), last_tick_at=AHORA,
+            de_bancos=Decimal('0')) for _ in range(2))
+        self.assertEqual(dentro(AHORA + timedelta(days=1), dia), Decimal('500'))
+        self.assertEqual(dentro(AHORA + timedelta(days=30), mes), Decimal('500'))
+        self.assertEqual(dentro(AHORA + timedelta(days=31), mes), Decimal('500'))
+
+        # Jugar una partida lo pone en marcha otra vez.
+        mes.de_bancos = Decimal('0')
+        self.assertEqual(
+            dentro(AHORA + timedelta(days=31, seconds=100), mes), Decimal('530'))
 
     def test_el_silo_de_cargas_fabrica_hasta_su_tope(self):
         silo = Parcela(0, 0, Plano(support.MAGAZINE))

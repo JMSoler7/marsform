@@ -109,7 +109,8 @@ tiene tramo.
 * **Las cocheras**: el jugador no las construye, así que sus autómatas van sin mejoras.
 * **La IA que calibra es sencilla**: quien juega de verdad gana más.
 
-Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`).
+Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`). El tope
+desde la última partida (`saqueo.topes_pasivos`) no se aplica: el simulador no juega saqueos.
 """
 
 from collections import Counter

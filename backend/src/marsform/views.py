@@ -239,9 +239,10 @@ def _expire_games(player, now):
 
 def _advance_planets(player, now, verdes):
     """Poner al día todos los planetas de la partida. `verdes` va por cuerpo."""
+    tope = player.topes_pasivos()[1]
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
-            _advance_planet(player, now, verdes.get(cuerpo, frozenset()))
+            _advance_planet(player, now, verdes.get(cuerpo, frozenset()), tope)
 
 
 def _land_expeditions(player, now):
@@ -273,13 +274,14 @@ def _advance_population(player, now):
         de_umbral=sum(player.gente_de_umbrales.values())).colonos
 
 
-def _advance_planet(player, now, verdes):
+def _advance_planet(player, now, verdes, tope):
     """Poner al día el planeta y las reservas de la partida y guardarlos."""
     world = Planeta.de(player)
     parcels = Planeta.parcelas_de(player)
     # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
-    reservas.avanzar(
+    player.de_perforadoras += reservas.avanzar(
         world, parcels, world.avanzado_en, now, semilla=player.map_seed,
+        libre=max(Decimal('0'), tope - player.de_perforadoras),
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
         verdes=verdes, cuerpo=world.cuerpo, ciclo=world.ciclo())
     contributions = planeta.aportes(
@@ -1206,6 +1208,7 @@ def finish_game(request):
     game.terminada_en = now
     game.duracion = result.duracion
     game.save(update_fields=['resultado', 'terminada_en', 'duracion'])
+    player.partida_jugada()
 
     parcel = game.parcel
     loot = Decimal('0')
@@ -1365,6 +1368,7 @@ def finish_raid(request):
     raid.terminada_en = now
     raid.duracion = result.duracion
     raid.save(update_fields=['resultado', 'terminada_en', 'duracion'])
+    player.partida_jugada()
 
     raid.zona.sellados = result.sellados
     if won:
@@ -1428,12 +1432,7 @@ def _next_upgrade(soldiers):
     plan = BuildingBlueprint.objects.get(key=saqueo.LIDER)
     level = max(
         (one.level for one in soldiers if one.soldier_type.key == saqueo.LIDER), default=1)
-    level = min(level, plan.max_level - 1)
-    growth = float(plan.level_growth) ** level
-    cost = plan.base_upgrade_cost
-    return (
-        float(cost.get(Resource.MONEY, 0)) * growth,
-        sum(float(cost[clase]) for clase in reservas.CLASES if clase in cost) * growth)
+    return plan.siguiente_mejora(level)
 
 
 def _loot_runs(player, soldiers, crew):
@@ -1577,6 +1576,7 @@ def finish_loot_run(request):
             if stored:
                 player.earn(run.recurso, stored)
     player.save(update_fields=['money'])
+    player.partida_jugada()
 
     run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
     run.terminada_en = now
@@ -2375,6 +2375,7 @@ def reset_game(request):
     fields = Player._meta
     player.money = fields.get_field('money').default
     player.stipend = fields.get_field('stipend').default
+    player.de_bancos = player.de_perforadoras = Decimal('0')
     player.unlocked = []
     player.escuadra = {}
     player.xp = 0

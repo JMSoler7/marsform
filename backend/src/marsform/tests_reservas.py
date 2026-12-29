@@ -69,6 +69,21 @@ def avanzar(mundo, parcelas, horas, desde=AHORA, luz=Decimal('1')):
 
 class MotorDeReservasTests(SimpleTestCase):
 
+    def test_el_tope_entre_todas_para_la_produccion_y_un_mes_da_lo_mismo_que_un_dia(self):
+        def lo_extraido(horas, trozos=1):
+            mundo, sumado = estado(), Decimal('0')
+            for i in range(trozos):
+                sumado += reservas.avanzar(
+                    mundo, [perforadora('hielo'), perforadora('metales'), nave()],
+                    AHORA + i * horas * HORA / trozos, AHORA + (i + 1) * horas * HORA / trozos,
+                    semilla=SEMILLA, origin_power=Decimal('1'), origin_parts=Decimal('1'),
+                    libre=Decimal('100') - sumado)
+            return sumado, mundo.hielo, mundo.metales
+
+        self.assertEqual(lo_extraido(24), (100, 50, 50))
+        self.assertEqual(lo_extraido(24 * 30), lo_extraido(24))
+        self.assertEqual(lo_extraido(24, trozos=288), lo_extraido(24))
+
     def test_acumulan_segun_el_tiempo_cada_una_su_clase(self):
         mundo = estado()
         avanzar(mundo, [perforadora('hielo'), perforadora('metales'), nave()], 2)
@@ -205,18 +220,29 @@ class ReservasDeLaPartidaTests(TestCase):
         self.assertEqual((datos['hielo']['por_hora'], datos['metales']['por_hora']),
                          ('0.00', '300.00'))
 
-    def test_se_construye_y_extrae_mientras_no_estas_hasta_llenarse(self):
+    def test_se_construye_y_extrae_mientras_no_estas_hasta_su_tope(self):
         self.solar(self.hielo)
         respuesta = self.construir(self.hielo, 'perforadora')
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
 
-        # Primero, que termine la obra; después, media hora de trabajo.
+        # Primero, que termine la obra; después, diez minutos de trabajo.
         antes = self.reservas(self.post('player/skip-clock/', seconds=180).json()['player'])
-        despues = self.reservas(self.post('player/skip-clock/', seconds=1800).json()['player'])
+        despues = self.reservas(self.post('player/skip-clock/', seconds=600).json()['player'])
         self.assertAlmostEqual(
-            float(despues['hielo']['cantidad']) - float(antes['hielo']['cantidad']), 150, delta=1)
+            float(despues['hielo']['cantidad']) - float(antes['hielo']['cantidad']), 50, delta=1)
 
-        lleno = self.reservas(self.post('player/skip-clock/', seconds=86400).json()['player'])
+        # Un día fuera: la perforadora se para en su tope, por debajo de lo que cabe.
+        datos = self.post('player/skip-clock/', seconds=86400).json()['player']
+        tope = float(datos['pasivo']['material']['tope'])
+        parado = self.reservas(datos)['hielo']
+        self.assertAlmostEqual(float(parado['cantidad']), tope, delta=0.01)
+        self.assertEqual((parado['parada'], parado['llena']), (True, False))
+
+        # Con varias partidas de por medio, el almacén sigue poniendo el límite total.
+        for _ in range(5):
+            Player.objects.get(pk=self.player.pk).partida_jugada()
+            datos = self.post('player/skip-clock/', seconds=86400).json()['player']
+        lleno = self.reservas(datos)
         self.assertEqual(
             (lleno['hielo']['cantidad'], lleno['hielo']['llena']), ('300.0000', True))
         self.assertFalse(lleno['metales']['llena'])

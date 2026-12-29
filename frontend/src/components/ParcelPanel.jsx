@@ -10,7 +10,7 @@ import NieblaPanel from './NieblaPanel'
 import CeldaMuralla from './CeldaMuralla'
 import { inFog, knownCells } from '../game/niebla'
 import { FAMILIES } from '../game/families'
-import { liveMoney } from '../game/economy'
+import { liveMoney, livePassive } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
 } from '../game/resources'
@@ -48,7 +48,7 @@ export default function ParcelPanel({
 
   if (origin && selected.x === origin.x && selected.y === origin.y) {
     return (
-      <OriginPanel origin={origin} config={config} />
+      <OriginPanel origin={origin} config={config} player={player} />
     )
   }
 
@@ -318,6 +318,11 @@ function BuildingPanel({
             </Stat>
           )}
         </>
+      )}
+
+      {parcel.resource === 'money' && <Passive player={player} kind="monedas" label="Bancos" />}
+      {parcel.blueprint === 'perforadora' && (
+        <Passive player={player} kind="material" label="Perforadoras" unit=" t" />
       )}
 
       {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
@@ -652,7 +657,21 @@ function SoldierStats({ soldier, next, ladder }) {
   )
 }
 
-function OriginPanel({ origin, config }) {
+/** Cuánto llevan desde la última partida los bancos o las perforadoras, entre todos, y su tope. */
+function Passive({ player, kind, label, unit = '' }) {
+  const data = livePassive(player, kind)
+  if (!data) return null
+  return (
+    <>
+      <Stat label={label}>
+        {formatAmount(data.lleva)} / {formatAmount(data.tope)}{unit}
+      </Stat>
+      {data.lleno && <p className="alarm">Lleno: juega una partida</p>}
+    </>
+  )
+}
+
+function OriginPanel({ origin, config, player }) {
   const money = resourceMeta('money')
 
   return (
@@ -667,6 +686,8 @@ function OriginPanel({ origin, config }) {
       <Stat label="Subvención" color={money.color}>
         +{formatAmount(perHour(config?.market?.stipend_rate))}/h
       </Stat>
+      {/* La subvención llena el mismo tope que los bancos. */}
+      <Passive player={player} kind="monedas" label="Acumulado" />
     </>
   )
 }

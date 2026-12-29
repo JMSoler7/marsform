@@ -16,7 +16,27 @@
 
 const since = (syncedAt) => (syncedAt ? (Date.now() - syncedAt) / 1000 : 0)
 
+/** Lo que han entrado solas desde la última sincronización, sin pasar del tope de los bancos. */
+function pending(player) {
+  const soFar = Number(player?.ingreso_monedas ?? 0) * since(player?._syncedAt)
+  const bank = player?.pasivo?.monedas
+  return bank ? Math.min(soFar, Math.max(0, Number(bank.tope) - Number(bank.lleva))) : soFar
+}
+
 /** Las monedas del monedero. No se drenan: suben solas con los bancos y la subvención. */
 export function liveMoney(player) {
-  return Number(player?.money ?? 0) + Number(player?.ingreso_monedas ?? 0) * since(player?._syncedAt)
+  return Number(player?.money ?? 0) + pending(player)
+}
+
+/**
+ * Lo que llevan los bancos (`monedas`) o las perforadoras (`material`) desde la última partida, su
+ * tope y si ya está lleno. `null` si el servidor no lo dice.
+ */
+export function livePassive(player, kind) {
+  const data = player?.pasivo?.[kind]
+  if (!data) return null
+  const tope = Number(data.tope)
+  const lleva = Number(data.lleva) + (kind === 'monedas' ? pending(player) : 0)
+  // Media moneda de margen, por los redondeos.
+  return { lleva: Math.min(lleva, tope), tope, lleno: lleva >= tope - 0.5 }
 }

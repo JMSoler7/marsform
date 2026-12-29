@@ -10,8 +10,8 @@ from django.utils import timezone
 
 from . import levels, support, terrain
 from .motor import (
-    construccion, economia, niebla, planeta, planos, poblacion, reservas, talleres, terraformacion, toma,
-    zonas)
+    construccion, economia, niebla, planeta, planos, poblacion, reservas, saqueo, talleres,
+    terraformacion, toma, zonas)
 from .motor.planos import RATE, scaled_amounts
 from .motor.tramos import segundos_en_marcha
 
@@ -141,6 +141,10 @@ class Player(models.Model):
     # dicen lo mismo acaban discrepando, y cuando lo hacen no hay forma de saber cuál miente.
     xp = models.IntegerField(default=0, help_text='Experiencia acumulada; el nivel se deriva')
     last_tick_at = models.DateTimeField(default=timezone.now)
+    # Lo que han metido solos los bancos (con la subvención) y las perforadoras desde la última
+    # partida jugada. Ver `topes_pasivos`.
+    de_bancos = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'))
+    de_perforadoras = models.DecimalField(max_digits=20, decimal_places=10, default=Decimal('0'))
     # Se decide al aterrizar (`bootstrap.bootstrap_colony`). Las partidas empezadas sin niebla se
     # quedan con todo reconocido.
     con_niebla = models.BooleanField(
@@ -244,6 +248,33 @@ class Player(models.Model):
     def balance(self, resource):
         """Lo que hay en el monedero de este recurso. Cero en todo lo que no sea dinero."""
         return self.money if resource == Resource.MONEY else ZERO
+
+    def topes_pasivos(self):
+        """Hasta dónde llenan solos los bancos y las perforadoras, `(monedas, material)`. Cuentan
+        los de todos los planetas. Ver `motor.saqueo.topes_pasivos`."""
+        from .catalogo import SAQUEO
+
+        tripode = 1
+        bancos = perforadoras = 0
+        for key, produce, extrae, nivel in self.parcels.filter(level__gte=1).values_list(
+                'blueprint__key', 'blueprint__produces', 'blueprint__extrae_por_hora', 'level'):
+            if key == saqueo.LIDER:
+                tripode = max(tripode, nivel)
+            elif produce == Resource.MONEY:
+                bancos += nivel
+            elif extrae:
+                perforadoras += nivel
+        monedas, material = BuildingBlueprint.objects.get(key=saqueo.LIDER).siguiente_mejora(tripode)
+        monedas, material = saqueo.topes_pasivos(
+            mejora_monedas=monedas, mejora_material=material, niveles_bancos=bancos,
+            niveles_perforadoras=perforadoras, reglas=SAQUEO)
+        return Decimal(monedas), Decimal(material)
+
+    def partida_jugada(self):
+        """Se ha jugado una partida (celda, incursión o saqueo): bancos y perforadoras vuelven a
+        llenar desde cero. Guarda."""
+        self.de_bancos = self.de_perforadoras = ZERO
+        self.save(update_fields=['de_bancos', 'de_perforadoras'])
 
     def reserves(self):
         """Lo que hay de cada reserva, por clase. Ver `motor.reservas`."""
@@ -560,6 +591,7 @@ class Player(models.Model):
             return []
         desde = self.last_tick_at
         cambiadas = []
+        tope = self.topes_pasivos()[0]
         suyas_de = {}
         for cuerpo in cuerpos:
             with self.en(cuerpo):
@@ -584,12 +616,16 @@ class Player(models.Model):
                 stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
                 verdes=verdes.get(cuerpo, frozenset()),
                 trabajado=trabajado,
+                tope=tope,
             ))
         return cambiadas
 
     def ingreso_monedas(self, now, parcels):
         """Las monedas por segundo que entran en la cartera: los bancos con energía de todos los
-        planetas y la subvención. `parcels` son las terminadas del planeta que se mira."""
+        planetas y la subvención. `parcels` son las terminadas del planeta que se mira. Cero con el
+        tope lleno."""
+        if self.de_bancos >= self.topes_pasivos()[0]:
+            return ZERO
         total = ZERO
         for cuerpo in self.cuerpos():
             with self.en(cuerpo):
@@ -864,6 +900,16 @@ class BuildingBlueprint(models.Model):
     def upkeep_at(self, level):
         """Lo que consume en este nivel. Ver `planos.upkeep_at` y `upkeep_growth`."""
         return planos.upkeep_at(self, level)
+
+    def siguiente_mejora(self, level):
+        """Lo que cuesta subir desde `level`, `(monedas, reservas)`, sin recargos: con el taller del
+        Trípode, la vara con la que se mide lo que paga un saqueo. En el último nivel, la
+        anterior."""
+        growth = float(self.level_growth) ** min(level, self.max_level - 1)
+        cost = self.base_upgrade_cost
+        return (
+            float(cost.get(Resource.MONEY, 0)) * growth,
+            sum(float(cost[clase]) for clase in reservas.CLASES if clase in cost) * growth)
 
     def cost_at(self, current_level):
         """Cost to go from current_level to current_level + 1 (0 means the initial build)."""

@@ -572,10 +572,13 @@ def serialize_reserves(world):
         Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
         verdes=world.partida.verdes(), cuerpo=world.cuerpo, ciclo=world.ciclo())
+    parada = world.partida.de_perforadoras >= world.partida.topes_pasivos()[1]
     return [
         {
             'key': clase['key'],
             'name': clase['name'],
+            # Las perforadoras han llegado a su tope: no entra más hasta jugar una partida.
+            'parada': parada and per_hour[clase['key']] > 0,
             'unidad': reservas.CATALOGO['unidad'],
             # Hacia abajo, como los parámetros del planeta.
             'cantidad': str(getattr(world, clase['key']).quantize(
@@ -688,6 +691,13 @@ def serialize_player(player, parcels=None, soldiers=None):
         'money': str(player.money),
         # Lo que entra solo en la cartera, por segundo: el saldo sube sin preguntar.
         'ingreso_monedas': str(player.ingreso_monedas(timezone.now(), parcels)),
+        # Lo que han metido solos desde la última partida, y su tope. Ver `Player.topes_pasivos`.
+        'pasivo': {
+            clave: {'lleva': str(lleva), 'tope': str(tope)}
+            for clave, lleva, tope in zip(
+                ('monedas', 'material'), (player.de_bancos, player.de_perforadoras),
+                player.topes_pasivos())
+        },
         # Producción y consumo **por hora**, que es la unidad en la que el jugador piensa: por
         # segundo son décimas que no dicen nada. La resta también viaja hecha, porque es la cifra
         # que decide si se puede construir y no tiene por qué calcularla el cliente.

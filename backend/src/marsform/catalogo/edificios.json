@@ -313,7 +313,7 @@
     "base_capacity": "600.00",
     "base_rate": "0.2000",
     "level_growth": "1.800",
-    "output_growth": "1.750",
+    "output_growth": "1.360",
     "upkeep_growth": "1.250",
     "unique": false,
     "build_seconds": 150,
