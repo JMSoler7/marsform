@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Saqueo e incursión: la escolta en fichas pequeñas, sin la caja «Impulso»",
+    "texto": "En el saqueo y la incursión, tu escolta ocupa ahora fichas pequeñas y claras, y la recarga del impulso se ve dentro de tu propia tarjeta.",
+    "pr": 749,
+    "issue": 746
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Sin autómatas en pie: la derrota y la ficha llevan al saqueo",
     "texto": "Si te quedas sin autómatas en pie, la derrota y la ficha de la celda te llevan directamente al saqueo en vez de dejarte esperando.",
     "pr": 748,
