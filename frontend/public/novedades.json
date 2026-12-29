@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Diseño: la interfaz de la batalla, «Visor», con su letra",
+    "texto": "La batalla estrena la pantalla del casco, azul noche y ámbar, con nueve autómatas a la vista en una fila, y todo el juego cambia de letra.",
+    "pr": 671,
+    "issue": 655
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Diseño: día, noche con focos y tormenta de polvo en la batalla",
     "texto": "Ahora hay celdas que se conquistan de día, otras de noche con focos y otras en plena tormenta de polvo.",
     "pr": 670,
