@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "La muralla: al ganar, un clic o Intro saltan el cierre",
+    "texto": "Al ganar una celda, un clic o Intro saltan el cierre y te devuelven al mapa sin esperar.",
+    "pr": 676,
+    "issue": 648
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La muralla: la pausa enseña los mandos",
     "texto": "Al pausar una partida en la muralla ahora se ven todos los mandos, por si no recuerdas cómo lanzar la habilidad o cambiar de autómata.",
     "pr": 675,
