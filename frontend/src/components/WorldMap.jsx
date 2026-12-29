@@ -97,7 +97,7 @@ export default function WorldMap({
     const frame = encuadre(known, [
       origin, ...(data.cells ?? []), ...missing.map((one) => [one.x, one.y]),
     ])
-    return { radius, sector, origin, known, missing, frame }
+    return { sector, origin, known, missing, frame }
   }, [data, config, player])
 
   // El dibujo, a los píxeles que de verdad ocupa el lienzo: se ve a `min(640px, 70vh)` y uno
@@ -105,7 +105,7 @@ export default function WorldMap({
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !view) return undefined
-    const { radius, sector, origin, known, frame } = view
+    const { sector, origin, known, frame } = view
     const { side } = frame
 
     const draw = () => {
@@ -142,20 +142,9 @@ export default function WorldMap({
       ctx.fillStyle = YOURS
       ;(data.cells ?? []).forEach(([x, y]) => paint(x, y))
 
-      // El Núcleo, y los anillos de diez en diez: es lo que convierte una mancha en una distancia.
-      // Los que caen fuera del encuadre no se ven.
+      // El Núcleo, un píxel más grande que su celda para que se vea.
       const line = Math.max(1, Math.round(dpr))
-      ctx.strokeStyle = 'rgba(20,14,11,.35)'
-      ctx.lineWidth = line
       const [ox, oy] = origin
-      for (let ring = 10; ring <= radius; ring += 10) {
-        const left = edge(ox - ring - frame.x)
-        const top = edge(oy - ring - frame.y)
-        ctx.strokeRect(
-          left + line / 2, top + line / 2,
-          edge(ox + ring + 1 - frame.x) - left, edge(oy + ring + 1 - frame.y) - top,
-        )
-      }
       ctx.fillStyle = '#FFE7A8'
       paint(ox, oy, line)
     }
@@ -166,8 +155,6 @@ export default function WorldMap({
   }, [open, data, view, config])
 
   if (!open) return null
-
-  const owned = Number(data?.owned ?? 0)
 
   const go = (x, y) => {
     onGo?.(x, y)
@@ -196,9 +183,6 @@ export default function WorldMap({
         aria-label="El sector"
       >
         <header className="world-head">
-          <p className="note world-sub">
-            <strong>{owned}</strong>
-          </p>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cerrar">
             <Glyph name="close" size={12} />
           </button>

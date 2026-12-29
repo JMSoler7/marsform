@@ -2094,7 +2094,9 @@ button.alarm:hover { filter: brightness(1.2); }
   color: var(--paper);
 }
 
-.world-sub { margin: 0; }
+/* El mapa del sector no lleva título: la cruz va en el margen derecho, sin franja propia. */
+.world-plate { max-width: min(96vw, 752px); padding-right: 52px; }
+.world-plate .world-head { position: absolute; top: 14px; right: 10px; margin: 0; }
 
 .world-board {
   display: flex;
