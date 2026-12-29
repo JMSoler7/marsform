@@ -10,7 +10,8 @@
  * (`muralla-ia.mjs`) hasta ganarla. Comprueba que el resultado ha llegado al servidor y que, sin
  * pulsar nada, se acaba en el mapa con la celda ganada centrada, elegida y con el catálogo abierto,
  * sin que lo que venga de la batalla pulse nada; en escritorio, además, que el tutorial sigue por
- * ahí. Gana otra celda con el guardado fallando. Guarda las capturas en
+ * ahí. Gana otra celda con el guardado fallando y una más, saltando en las dos el cierre (con Intro
+ * y con un clic). Guarda las capturas en
  * `frontend/capturas/muralla-*.png`. La primera entrada y la salida de cada partida perdida por la
  * IA van con Intro mantenida.
  *
@@ -295,9 +296,10 @@ async function juega(base, tamano) {
 
   /**
    * Juega la IA hasta ganar la celda que proponga «Ahora»; si pierde, sigue desde donde quedó el
-   * muro. Con `falla`, el primer intento de guardar la victoria se corta.
+   * muro. Con `falla`, el primer intento de guardar la victoria se corta. Con `salta` (`'clic'` o
+   * `'Enter'`), el cierre se salta con esa pulsación; el ratón e Intro apretados desde antes, no.
    */
-  async function gana({ tutorial = false, falla = false } = {}) {
+  async function gana({ tutorial = false, falla = false, salta = null } = {}) {
     let ganada = false
     let celda
     if (falla) {
@@ -338,6 +340,14 @@ async function juega(base, tamano) {
       // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
       if (tutorial) await pide('player/tutorial/', { activo: true })
       await pide('player/skip-clock/', { seconds: 240 })
+      if (salta) {
+        // Apretados desde antes de ganar, como quien sigue disparando.
+        const { width, height } = tamano.opciones.viewport
+        await page.mouse.move(width / 2, height / 2)
+        await page.mouse.down()
+        await page.keyboard.down('Enter')
+        await page.evaluate(() => { window.__ganadaEn = 0 })
+      }
       let estado = { end: 0, t: 0 }
       let fotografiada = false
       let ultimoHueco = false
@@ -361,6 +371,7 @@ async function juega(base, tamano) {
               break
             }
           }
+          if (M.J.S.end) window.__ganadaEn ||= performance.now()
           M.repinta()
           const huecos = M.J.segs.filter((s) => !s.lock).length
           return {
@@ -380,11 +391,20 @@ async function juega(base, tamano) {
       ganada = estado.ganada
       console.log(`  ${tamano.nombre}: intento ${intento}, ${ganada ? 'ganada' : 'perdida'} en ${Math.round(estado.t)} s`)
       console.log(`  muro: ${estado.alturas.join(' ')}`)
+      if (salta) {
+        if (ganada) await saltaCierre(page, salta)
+        else {
+          await page.mouse.up()
+          await page.keyboard.up('Enter')
+        }
+      }
       // Lo que dura el cierre, para que la captura lo enseñe.
-      await page.evaluate(() => {
-        for (let i = 0; i < 160; i++) window.__muralla?.avanza(1 / 30, i % 80 === 79)
-      })
-      await foto('5-final')
+      if (!salta || !ganada) {
+        await page.evaluate(() => {
+          for (let i = 0; i < 160; i++) window.__muralla?.avanza(1 / 30, i % 80 === 79)
+        })
+        await foto('5-final')
+      }
       if (ganada) {
         if (falla) {
           // Sin guardar, se queda en la partida con el error.
@@ -489,7 +509,12 @@ async function juega(base, tamano) {
     await pide('player/tutorial/', { activo: false })
   }
   // Otra celda, con el guardado fallando. Ganada una, los mandos ya no salen.
-  await gana({ falla: true })
+  // Con Intro se salta el cierre y queda el resumen del error, sin pulsar nada de él.
+  await gana({ falla: true, salta: 'Enter' })
+  // Y otra más: con un clic se vuelve al mapa sin esperar al cierre. Con dos celdas ganadas puede
+  // salir un aviso de la colonia que tapa el mapa: se cierra.
+  await page.addLocatorHandler(page.locator('.notice-scrim button.btn-go'), (boton) => boton.click())
+  await gana({ salta: 'clic' })
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)
   await contexto.close()
@@ -523,6 +548,28 @@ async function otraVez(page, pide, foto, jugada, vieja) {
   await page.getByRole('button', { name: 'Retirarse' }).dispatchEvent('click')
   await page.getByRole('button', { name: '¿Seguro?' }).dispatchEvent('click')
   await boton.waitFor()
+}
+
+/**
+ * Recién ganada, con el ratón e Intro apretados desde antes: pasado el primer segundo el cierre sigue,
+ * y una pulsación nueva lo acaba antes de sus 4,2 s.
+ */
+async function saltaCierre(page, salta) {
+  const desdeQueGana = () => page.evaluate(() => performance.now() - window.__ganadaEn)
+  await page.waitForFunction(() => performance.now() - window.__ganadaEn > 1500)
+  // Otra vez abajo sin haberla soltado: llega con `repeat`.
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(200)
+  assert.equal(await page.locator('.muralla-barra').count(), 1,
+    'lo que ya estaba apretado salta el cierre')
+  await page.mouse.up()
+  await page.keyboard.up('Enter')
+  if (salta === 'clic') await page.mouse.down()
+  else await page.keyboard.press(salta)
+  await page.locator('.muralla-barra').waitFor({ state: 'detached' })
+  const tardado = await desdeQueGana()
+  assert.ok(tardado < 4200, `${salta} no salta el cierre: ${Math.round(tardado)} ms`)
+  if (salta === 'clic') await page.mouse.up()
 }
 
 /** La pausa enseña los seis mandos, cada uno con su tecla. */
