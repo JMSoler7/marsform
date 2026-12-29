@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Mapa: bichos sueltos solo en las celdas pegadas a la muralla",
+    "texto": "En el mapa los bichos se juntan ahora solo en las celdas pegadas a tu muralla, las que puedes atacar, y la ciudad se ve mucho más despejada.",
+    "pr": 677,
+    "issue": 660
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La muralla: al ganar, un clic o Intro saltan el cierre",
     "texto": "Al ganar una celda, un clic o Intro saltan el cierre y te devuelven al mapa sin esperar.",
     "pr": 676,
