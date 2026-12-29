@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-29",
+    "titulo": "Diseño: el campo «Cañones» y la colonia de invernaderos",
+    "texto": "El campo de batalla ahora tiene cráteres, túneles y chimeneas de roca que aumentan cuanto más lejos está la celda, la colonia son invernaderos de cristal y, al cerrar una celda, brota un anillo de luz con semillas volando.",
+    "pr": 669,
+    "issue": 653
+  },
+  {
     "fecha": "2026-12-28",
     "titulo": "Diseño: efectos de cine bélico, con más gore",
     "texto": "La batalla se ve como una película de guerra: explosiones con humo negro, escarcha con púas y bichos que revientan y dejan el suelo y el muro perdidos de restos.",
