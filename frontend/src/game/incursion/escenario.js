@@ -201,8 +201,30 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
     if (m.yo) g.scale.setScalar(1.12)
     scene.add(g)
     const halo = disco(m.yo ? '#7df0ff' : COLORES[m.chasis] ?? '#e2f6fc', 2)
-    return { g, sano, roto, halo }
+    return { g, sano, roto, halo, siluetas: [] }
   })
+  /**
+   * La silueta de los autómatas a través de lo que los tape: se pinta solo donde hay algo delante,
+   * después de todo lo demás y antes que ellos mismos, para que no se marquen sus propias piezas.
+   */
+  function siluetas() {
+    ;[J.yo, ...J.escolta].forEach((m, i) => {
+      const material = new THREE.MeshBasicMaterial({
+        color: m.yo ? '#7df0ff' : COLORES[m.chasis] ?? '#e2f6fc',
+        depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false,
+      })
+      const piezas = []
+      cuerpos[i].g.traverse((o) => { if (o.isMesh) piezas.push(o) })
+      for (const o of piezas) {
+        o.renderOrder = 2
+        const sombra = new THREE.Mesh(o.geometry, material)
+        sombra.renderOrder = 1
+        // Cuelga de la pieza: se mueve y se esconde con ella.
+        o.add(sombra)
+        cuerpos[i].siluetas.push(sombra)
+      }
+    })
+  }
   const luzBoca = new THREE.PointLight('#ffc060', 0, 13, 1.6)
   scene.add(luzBoca)
   const marca = disco('#e2f6fc', 1.8)
@@ -377,8 +399,19 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
   const punto = new THREE.Vector3()
   const v2 = new THREE.Vector2()
 
+  /** Si se ven las siluetas; la primera vez, se hacen. */
+  let hechas = false
+  function transparenta(si) {
+    if (si && !hechas) {
+      siluetas()
+      hechas = true
+    }
+    for (const c of cuerpos) for (const o of c.siluetas) o.visible = si
+  }
+
   return Object.assign(escenario, {
-    scene, mat, fx, rr, R, calma, disco, cristales, suelo, estallido, polvo, foco,
+    transparenta,
+    scene, cam, mat, fx, rr, R, calma, disco, cristales, suelo, estallido, polvo, foco,
     /**
      * Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. `propios`, lo que
      * hace la escena con sus sucesos; `propio()`, lo que mueve en cada fotograma.

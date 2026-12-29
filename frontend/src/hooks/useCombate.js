@@ -15,7 +15,7 @@ const SUENA = {
   armalista: 'armalista', hielo: 'hielo', mordisco: 'mordisco', pisoton: 'aplasta',
   gigante: 'rugido', oleada: 'oleada', caida: 'caida', levanta: 'metal', recambio: 'metal',
   sellado: 'romper', brota: 'aplasta', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera',
-  senuelo: 'senuelo', trozo: 'impacto', vacia: 'metal', llama: 'senuelo', aterriza: 'estallido',
+  senuelo: 'senuelo', puesta: 'puesta', trozo: 'impacto', vacia: 'metal', llama: 'senuelo', aterriza: 'estallido',
 }
 
 /**
