@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Construir: la ficha de un edificio sin luz, sin datos repetidos",
+    "texto": "En Construir, cuando a un edificio le falta luz, el botón dice cuánta necesita y el dato ya no se repite; el tiempo mínimo de obra se lee como «3:00+».",
+    "pr": 691,
+    "issue": 687
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "La muralla: cada mando de la esquina se quita al usarlo",
     "texto": "En la muralla, la explicación de cada mando desaparece en cuanto lo usas y no vuelve a salir.",
     "pr": 688,
