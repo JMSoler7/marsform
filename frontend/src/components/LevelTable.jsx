@@ -47,12 +47,11 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  * No se dibuja para los edificios de un solo nivel —casi todos los de apoyo—: una tabla de una fila
  * con el precio que ya pagaste no es una tabla, es ruido con líneas.
  *
- * Y en **la cochera**, que es el único de apoyo con escalera, la
- * tercera columna son **máquinas a la vez**: no produce ningún caudal, y una columna de ceros al lado de precios
- * de seis cifras diría que ampliarla no sirve de nada.
+ * Y en **la cochera**, que es el único de apoyo con escalera, la tercera columna es **lo que da su
+ * mejora** a cada nivel (`efectos`): no produce ningún caudal.
  */
 export default function LevelTable({
-  rows, level, wallet, isPost, resource, slots = false,
+  rows, level, wallet, isPost, resource, efectos = null,
 }) {
   // Se pliega sola al abrir otra ficha: `BuildingPanel` lleva la celda de `key`.
   const [open, setOpen] = useState(false)
@@ -88,7 +87,7 @@ export default function LevelTable({
                 </>
               ) : (
                 <th className="ladder-out">
-                  {slots ? 'A la vez'
+                  {efectos ? 'Mejora'
                     : <><ResourceIcon resource={resource} size={12} /> Produce</>}
                 </th>
               )}
@@ -138,7 +137,7 @@ export default function LevelTable({
                     ? [row.vida, row.dano].map((value) => (
                       Number(value) > 0 ? Number(value).toLocaleString('es-ES') : '—'
                     ))
-                    : [slots ? row.level : `${formatAmount(perHour(row.rate))}/h`]
+                    : [efectos ? efectos[row.level - 1] ?? '—' : `${formatAmount(perHour(row.rate))}/h`]
                   ).map((value, i) => (
                     <td
                       key={i}

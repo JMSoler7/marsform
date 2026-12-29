@@ -106,7 +106,7 @@ tiene tramo.
 
 ### Lo que no se simula
 
-* **Las cocheras**: el jugador no las construye, así que las plazas son solo las del chasis.
+* **Las cocheras**: el jugador no las construye, así que sus autómatas van sin mejoras.
 * **La IA que calibra es sencilla**: quien juega de verdad gana más.
 
 Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`).

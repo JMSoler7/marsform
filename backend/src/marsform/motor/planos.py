@@ -22,6 +22,14 @@ FICHERO = Path(__file__).resolve().parent.parent / 'catalogo' / 'edificios.json'
 PRECIOS_DESDE_NIVEL = json.loads(
     (FICHERO.parent / 'reservas.json').read_text(encoding='utf-8'))['precios_desde_nivel']
 
+# Por cuánto se multiplica subir un taller al nivel que le da una máquina: `precio` en los hitos de
+# su chasis (`catalogo/chasis.json`). Por (key del taller, nivel al que se llega).
+RECARGOS = {
+    (chasis['key'], int(nivel)): Decimal(hito['precio'])
+    for chasis in json.loads((FICHERO.parent / 'chasis.json').read_text(encoding='utf-8'))
+    for nivel, hito in chasis['milestones'].items() if 'precio' in hito
+}
+
 
 def scaled_amounts(raw, multiplier=Decimal('1'), precision=WHOLE):
     """Turn a stored amount dict ({'money': '150'}) into Decimals scaled by level."""
@@ -86,7 +94,8 @@ def cost_at(plano, current_level):
     """
     if current_level < 1:
         return scaled_amounts(plano.base_build_cost)
-    coste = scaled_amounts(plano.base_upgrade_cost, plano.level_growth ** current_level)
+    recargo = RECARGOS.get((plano.key, current_level + 1), Decimal('1'))
+    coste = scaled_amounts(plano.base_upgrade_cost, plano.level_growth ** current_level * recargo)
     if current_level + 1 < PRECIOS_DESDE_NIVEL:
         return {clave: cantidad for clave, cantidad in coste.items() if clave == 'money'}
     return coste

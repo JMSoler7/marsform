@@ -183,9 +183,20 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     }
 
 
-def estadisticas(chasis, nivel, crecimiento, *, reglas):
+def mejoras_de(chasis, *, reglas):
+    """Las mejoras de cochera que le sirven a este chasis, en el orden del catálogo."""
+    return [one for one in reglas['mejoras'] if chasis in one.get('solo', [chasis])]
+
+
+def efecto(mejora, nivel):
+    """Lo que da una mejora (su entrada del catálogo) con una cochera de este nivel, en palabras."""
+    return mejora['efecto'].format(round(mejora['por_nivel'] * nivel * 100))
+
+
+def estadisticas(chasis, nivel, crecimiento, *, reglas, mejoras=None):
     """Lo que vale dentro de la partida un autómata de este chasis y nivel, o `None` si el catálogo
-    no lo tiene. `crecimiento` es el `power_growth` del chasis, con el que sube su daño.
+    no lo tiene. `crecimiento` es el `power_growth` del chasis, con el que sube su daño. `mejoras` son
+    las de sus cocheras, `{key: nivel}`; las que no le sirven no cuentan, y ninguna sube la fuerza.
     """
     base = next((one for one in reglas['automatas'] if one['key'] == chasis), None)
     if base is None:
@@ -193,17 +204,34 @@ def estadisticas(chasis, nivel, crecimiento, *, reglas):
     pasos = max(0, nivel - 1)
     suben = reglas['por_nivel']
     dano = float(crecimiento) ** pasos
+    puestas = {
+        one['key']: (mejoras or {})[one['key']]
+        for one in mejoras_de(chasis, reglas=reglas) if (mejoras or {}).get(one['key'])
+    }
+    plus = {
+        one['key']: one['por_nivel'] * puestas.get(one['key'], 0) for one in reglas['mejoras']}
+    serie = suben['vida'] ** pasos
     return {
-        'vida': round(base['vida'] * suben['vida'] ** pasos),
+        'vida': round(base['vida'] * serie * (1 + plus['blindaje'])),
         'dano': round(base['dano'] * dano, 1),
         'disparo': round(base['disparo'] * dano, 1),
         'recarga': round(
-            base['recarga'] * max(reglas['recarga_minima'], suben['recarga'] ** pasos), 2),
+            base['recarga'] * max(reglas['recarga_minima'], suben['recarga'] ** pasos)
+            * (1 - plus['recarga']), 2),
         'velocidad': round(base['velocidad'] * suben['velocidad'] ** pasos, 2),
         'construir': round(base['construir'] * suben['construir'] ** pasos, 4),
         # Disparos por segundo; 0, sin cañón.
-        'cadencia': base.get('cadencia', 0),
+        'cadencia': round(base.get('cadencia', 0) * (1 + plus['cadencia']), 2),
         'habilidad': base['habilidad'],
+        # Las mejoras puestas y sus factores: la vida que da la serie sola y la que añade el
+        # blindaje, la prisa del cañón, la parte del tiro que se lleva un segundo bicho y cuánto
+        # más abarca la habilidad.
+        'mejoras': puestas,
+        'serie': round(serie, 4),
+        'blindaje': round(1 + plus['blindaje'], 2),
+        'prisa': round(1 + plus['cadencia'], 2),
+        'doble': round(plus['doble'], 2),
+        'area': round(1 + plus['carga'], 2),
         # Lo que cuenta para la dificultad. Sube mucho menos que el daño: subir un taller tiene
         # que hacer las celdas más fáciles, no más difíciles.
         'fuerza': round(base['fuerza'] * suben['fuerza'] ** pasos, 2),

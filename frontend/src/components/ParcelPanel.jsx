@@ -33,7 +33,7 @@ export default function ParcelPanel({
   colony,
   // Entrar a jugar la conquista de la celda (`Muralla`).
   onConquer, onSquad,
-  onAttach, onSendExpedition,
+  onAttach, onMejora, onSendExpedition,
   // Con el catálogo a la vista, el solar no ofrece «Ver edificios».
   catalogueOpen,
   // Del precio en reservas, o del caudal que falta, al catálogo. Ver `ReserveFix`.
@@ -99,6 +99,13 @@ export default function ParcelPanel({
         />
       )}
 
+      {/* La mejora de una cochera se elige desde que se compra. */}
+      {working && parcel.blueprint === 'cochera' && parcel.level < 1 && (
+        <MejoraPicker
+          parcel={parcel} player={player} colony={colony} busy={busy} onPick={onMejora}
+        />
+      )}
+
       {!working && isMine && parcel?.level < 1 && !catalogueOpen && (
         <button
           type="button"
@@ -116,7 +123,7 @@ export default function ParcelPanel({
           key={`${parcel.x},${parcel.y}`}
           parcel={parcel} player={player} balances={balances} config={config}
           busy={busy} onUpgrade={onUpgrade}
-          colony={colony} market={config?.market} onAttach={onAttach}
+          colony={colony} market={config?.market} onAttach={onAttach} onMejora={onMejora}
           onSendExpedition={onSendExpedition}
           onShowSources={onShowSources}
           blueprints={blueprints}
@@ -186,7 +193,7 @@ function WorkPanel({ parcel, balances, busy, onCancel, onRush }) {
 
 function BuildingPanel({
   parcel, player, colony, market, balances, busy, onUpgrade, config,
-  onAttach, ladder, onSendExpedition, onShowSources, blueprints,
+  onAttach, onMejora, ladder, onSendExpedition, onShowSources, blueprints,
 }) {
   // El taller de un autómata no produce ningún recurso: lo que hay en la parcela es una
   // máquina, y el nivel del taller es su serie.
@@ -236,7 +243,7 @@ function BuildingPanel({
    */
   const [open, setOpen] = useState(false)
   const host = parcel.blueprint === 'cochera' ? (parcel.attached_to ?? null) : null
-  // La máquina del taller de esta cochera, para pintarla.
+  // La máquina del taller de esta cochera: dice qué mejoras le sirven.
   const machine = host
     ? (player?.soldiers ?? []).find((one) => one.x === host.x && one.y === host.y) ?? null
     : null
@@ -247,7 +254,6 @@ function BuildingPanel({
   // Sin notas que abrir no hay «?»: en una placa o un banco sin celda verde no queda ninguna.
   const hasDetail = green
     || parcel.blueprint === 'cochera'
-    || (isPost && Number(soldier?.garage ?? 0) > 0)
     || (parcel.blueprint === 'puerto' && !!player?.expedicion
       && !player.expedicion.alcanzado && player.expedicion.segundos == null)
 
@@ -277,11 +283,10 @@ function BuildingPanel({
 
       {/* Lo único que no puede esperar a que lo toquen: que no está haciendo su trabajo. */}
       {parcel.blueprint === 'cochera' && !host && <p className="alarm">Sin taller</p>}
-      {/* Cuántas máquinas da la cochera. */}
-      {machine && parcel.level >= 1 && (
-        <p className="fleet-line">
-          <Automata count={parcel.level} level={machine.level} role={machine.role} />
-        </p>
+      {host && (
+        <MejoraPicker
+          parcel={parcel} player={player} colony={colony} busy={busy} onPick={onMejora}
+        />
       )}
 
       {parcel.blueprint === 'cochera' && elsewhere.length > 0 && onAttach && (
@@ -365,6 +370,16 @@ function BuildingPanel({
       )}
 
       {/* En un taller, lo que se gana al subir va pegado al botón. */}
+      {isPost && (soldier?.mejoras?.length ?? 0) > 0 && (
+        <ul className="mejoras-taller" aria-label="Mejoras">
+          {soldier.mejoras.map((one) => (
+            <li key={one.key}>
+              <b>{one.nombre} {one.nivel}</b>
+              <span>{one.efecto}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {isPost && <SoldierStats soldier={soldier} next={next} ladder={ladder} />}
 
       {/* Subir: la flecha, el nivel al que se llega y su precio, en rojo si no llega. */}
@@ -416,9 +431,6 @@ function BuildingPanel({
                 : 'Múdala a una casilla pegada a un taller.'}
             </p>
           )}
-          {isPost && Number(soldier?.garage ?? 0) > 0 && (
-            <p className="note">De cochera: {soldier.garage}.</p>
-          )}
         </>
       )}
 
@@ -428,10 +440,51 @@ function BuildingPanel({
         wallet={balances}
         isPost={isPost}
         resource={parcel.resource}
-        // La cochera: sus niveles se leen en plazas, que es lo único que compra.
-        slots={parcel.blueprint === 'cochera'}
+        // La cochera: sus niveles se leen en lo que da la mejora que lleva puesta.
+        efectos={parcel.blueprint === 'cochera'
+          ? machine?.mejoras_posibles?.find((one) => one.key === parcel.mejora)?.efectos ?? []
+          : null}
       />
     </div>
+  )
+}
+
+/**
+ * La mejora que da una cochera a los autómatas de su taller: un botón por cada una que les sirve,
+ * con lo que daría a su nivel. Las que ya lleva otra cochera del taller salen apagadas.
+ */
+function MejoraPicker({ parcel, player, colony, busy, onPick }) {
+  const host = parcel.attached_to
+  const machine = (player?.soldiers ?? []).find((one) => one.x === host?.x && one.y === host?.y)
+  if (!machine?.mejoras_posibles) return null
+  const taken = new Set()
+  colony?.forEach((other) => {
+    if (other.mejora && other.attached_to?.x === host.x && other.attached_to?.y === host.y
+      && (other.x !== parcel.x || other.y !== parcel.y)) taken.add(other.mejora)
+  })
+  const step = Math.max(0, Number(parcel.level ?? 0) - 1)
+
+  return (
+    <>
+      {!parcel.mejora && <p className="alarm">Elige mejora</p>}
+      <div className="mejoras" role="group" aria-label="Mejora" data-testid="mejoras">
+        {machine.mejoras_posibles.map((one) => (
+          <button
+            key={one.key}
+            type="button"
+            className={`btn btn-sm mejora${parcel.mejora === one.key ? ' is-on' : ''}`}
+            aria-pressed={parcel.mejora === one.key}
+            disabled={busy || taken.has(one.key)}
+            title={taken.has(one.key) ? 'Ya la tiene este taller' : undefined}
+            onClick={() => parcel.mejora !== one.key
+              && onPick?.({ x: parcel.x, y: parcel.y }, one.key)}
+          >
+            <b>{one.nombre}</b>
+            <span>{one.efectos[step]}</span>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 

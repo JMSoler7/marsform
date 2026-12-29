@@ -232,12 +232,25 @@ const hostOf = (gx, gy) => CITY.find(
     && Math.max(Math.abs(x - gx), Math.abs(y - gy)) === 1,
 ) ?? null
 
-/** Cuántas cocheras **son** de esta celda. */
-const garagesBy = (x, y) => CITY.filter(([gx, gy, key, lvl]) => {
+/** Las cocheras de un taller, cada una con su mejora, en el orden en que salen en la ciudad. */
+const MEJORAS = [['blindaje', 'Blindaje'], ['recarga', 'Recarga'], ['carga', 'Carga pesada']]
+const garagesOf = (x, y) => CITY.filter(([gx, gy, key, lvl]) => {
   if (key !== 'cochera' || lvl < 1) return false
   const host = hostOf(gx, gy)
   return host !== null && host[0] === x && host[1] === y
-}).length
+})
+
+/** Lo que el servidor manda de un autómata en `mejoras` y `mejoras_posibles`. */
+function mejorasDe(x, y) {
+  const posibles = MEJORAS.map(([key, nombre]) => ({
+    key, nombre, efectos: [1, 2, 3, 4, 5].map((n) => `+${n * 10} %`),
+  }))
+  return {
+    mejoras_posibles: posibles,
+    mejoras: posibles.slice(0, garagesOf(x, y).length)
+      .map(({ key, nombre }) => ({ key, nombre, nivel: 1, efecto: '+10 %' })),
+  }
+}
 
 /**
  * **La escalera del nivel, en fila**: la vista donde se juzga la norma del tramo.
@@ -467,10 +480,8 @@ CITY.forEach(([x, y, key, level, stopped]) => {
         // La escalera del chasis, para la ficha: en serie 2 la siguiente da plaza y en la 1 no.
         type: { key, name: NAMES[key], icon: '', ladder: CHASSIS_LADDERS[key] ?? [] },
         reach: 2, supplied: !stopped, out: 0,
-        // Las cocheras pegadas cuentan, aquí igual que en el servidor: cada una es una plaza, y el
-        // panel las nombra. Ver `support.garage_bonus` y `paintAprons`.
-        garage: garagesBy(x, y),
-        slots: (level >= 5 ? 2 : 1) + garagesBy(x, y),
+        slots: level >= 5 ? 2 : 1,
+        ...mejorasDe(x, y),
       }
       : null,
     _syncedAt: now,
@@ -495,6 +506,8 @@ CITY.forEach(([x, y, key, level]) => {
     const host = hostOf(x, y)
     if (host) {
       parcel.attached_to = { x: host[0], y: host[1], name: NAMES[host[2]] ?? host[2] }
+      const n = garagesOf(host[0], host[1]).findIndex(([gx, gy]) => gx === x && gy === y)
+      parcel.mejora = MEJORAS[n]?.[0] ?? ''
     }
   }
   if (WORKSHOP_KEYS.has(key)) {
@@ -716,11 +729,7 @@ const PLAYER = {
     jugando: params.has('jugando') ? 1 : 0,
     averiados: params.has('averiados') ? 1 : 0,
     vuelve: params.has('averiados') ? { segundos: Number(params.get('vuelve') ?? 150) } : null,
-    // Las plazas que vienen de cochera, contadas de la propia ciudad de prueba: es lo que el
-    // servidor manda en `serialize_soldier.garage`, y lo que el panel enseña como «de ésas, dos las
-    // dan sus cocheras».
-    garage: CITY.filter(([gx, gy, key, lvl]) => key === 'cochera' && lvl >= 1
-      && Math.max(Math.abs(gx - x), Math.abs(gy - y)) === 1).length,
+    ...mejorasDe(x, y),
     type: { key: k, name: NAMES[k].replace(/^Taller (del |de la ) ?/, ''), icon: '' },
     power: String(2 * level), reach: 2,
     deployed: false, supplied: true,
@@ -744,7 +753,7 @@ const BLUEPRINTS = [
   // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, rate_lvl1: '0', max_level: 1, build_seconds: 150 },
-  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Una máquina más a la vez', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
+  { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Mejora los autómatas del taller', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
   { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
@@ -1118,8 +1127,8 @@ function Harness() {
             busy={false}
             briefing={free ? BRIEFING : null}
             onConquer={() => {}}
-            // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia y con
-            // ella la plaza, para poder ver en una captura que el botón dice la verdad.
+            // Cambiar de taller una cochera, como `views.attach_garage`: mueve la pertenencia, para
+            // poder ver en una captura que el botón dice la verdad.
             onAttach={(garage, host) => {
               const cell = parcels.get(`${garage.x},${garage.y}`)
               const before = cell.attached_to
@@ -1132,11 +1141,6 @@ function Harness() {
                 if (!at?.soldier) return
                 at.annexes = (at.annexes ?? []).filter((a) => a.x !== garage.x || a.y !== garage.y)
                 if (delta > 0) at.annexes = [...at.annexes, { x: garage.x, y: garage.y }]
-                at.soldier = {
-                  ...at.soldier,
-                  garage: (at.soldier.garage ?? 0) + delta,
-                  slots: (at.soldier.slots ?? 1) + delta,
-                }
               }
               fix(before, -1)
               fix(host, 1)

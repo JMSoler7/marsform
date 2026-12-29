@@ -132,6 +132,10 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
                 'x': host.x, 'y': host.y,
                 'name': host.blueprint.name if host.blueprint_id else None,
             }
+    # La mejora de la cochera, también a medio construir: se elige desde el primer momento.
+    if is_owner and parcel.blueprint_id and parcel.blueprint.key == support.GARAGE:
+        data['mejora'] = parcel.mejora
+
     if is_owner and parcel.blueprint_id:
         annexes = (
             [other for other in colony if other.attached_to_id == parcel.pk]
@@ -332,6 +336,10 @@ def serialize_soldier_type(soldier_type):
     }
 
 
+def _mejoras_posibles(soldier):
+    return muralla.mejoras_de(soldier.soldier_type.key, reglas=catalogo.MURALLA)
+
+
 def serialize_soldier(soldier):
     """Un soldado: quién es, dónde vive y si está libre, jugando o averiado.
 
@@ -362,10 +370,18 @@ def serialize_soldier(soldier):
         #
         # `out` son las que no se pueden usar: jugando o averiadas.
         'slots': soldier.slots,
-        # Y **cuántas de esas plazas son de cochera**, porque el jugador tiene que poder auditarlo:
-        # una cochera solo cuenta si está pegada al taller, y sin esta cifra la regla es invisible —
-        # se pueden poner seis y seguir creyendo que dan una. Ver `support.garage_bonus`.
-        'garage': soldier.extra_slots,
+        # Las mejoras que le dan sus cocheras, y las que le sirven a su chasis, con lo que daría
+        # cada una según el nivel de la cochera (1 a 5).
+        'mejoras': [
+            {'key': one['key'], 'nombre': one['nombre'], 'nivel': soldier.mejoras[one['key']],
+             'efecto': muralla.efecto(one, soldier.mejoras[one['key']])}
+            for one in _mejoras_posibles(soldier) if one['key'] in soldier.mejoras
+        ],
+        'mejoras_posibles': [
+            {'key': one['key'], 'nombre': one['nombre'],
+             'efectos': [muralla.efecto(one, nivel) for nivel in range(1, support.GARAGE_LEVELS + 1)]}
+            for one in _mejoras_posibles(soldier)
+        ],
         'out': soldier.busy_count,
         # De las de fuera, cuántas están jugando y cuántas averiadas, con lo que falta a cada una.
         'jugando': soldier.playing_count,
@@ -707,6 +723,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         'niebla': serialize_fog(player),
         # El interruptor de «Pruebas»: cómo se despeja la niebla.
         'con_incursiones': player.con_incursiones,
+        # Lo que cambió con las cocheras (#704), hasta que se cierre el aviso. `None`: nada.
+        'aviso_cocheras': player.aviso_cocheras or None,
         'ahora': serialize_now(
             player, parcels=parcels, soldiers=soldiers, works=works, world=world,
             reserves=reserves),
@@ -854,7 +872,8 @@ def cuadrilla_libre(soldiers, *, todos=False):
         if kind is None:
             continue
         stats = muralla.estadisticas(
-            kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA)
+            kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA,
+            mejoras=soldier.mejoras)
         if stats is None:
             continue
         busy = 0 if todos else soldier.busy_count

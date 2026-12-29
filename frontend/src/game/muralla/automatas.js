@@ -103,11 +103,50 @@ function hollin(g) {
   return g
 }
 
+/** Dónde cuelgan las mejoras en cada chasis: a qué altura va el casco y por dónde asoman sus lados. */
+const HUECOS = { raso: { y: 1.5, z: 0.64 }, zumbador: { y: 1.55, z: 0.66 } }
+const SUELO = { y: 0.95, z: 0.9 }
+
+/**
+ * Lo que añaden las cocheras, que crece con su nivel (`k`, de 1 a 5): blindaje, placas claras a los
+ * lados; recarga, baterías verdes detrás; carga pesada, dos bidones naranjas encima.
+ */
+function mejorado(clave, m) {
+  const { y, z } = HUECOS[clave] ?? SUELO
+  const fijo = []
+  const verde = []
+  if (m.blindaje) {
+    const k = m.blindaje
+    fijo.push(lados((s) => [C(CLARO, 0.8 + k * 0.08, 0.3 + k * 0.07, 0.12, 0, y, s * z, s * -0.2), varios(3, (i) => B(OSCURO, 0.07, -0.28 + i * 0.28, y, s * (z + 0.08), 1, 1, 1, 1))]))
+  }
+  if (m.carga) {
+    const r = 0.1 + m.carga * 0.035
+    fijo.push(lados((s) => [T('#e2731d', [-0.75, y + 0.46, s * 0.4], [-0.1, y + 0.46, s * 0.4], r, r, 9), T(NEGRO, [-0.1, y + 0.46, s * 0.4], [0.04, y + 0.46, s * 0.4], r * 0.7, 0.02, 9)]))
+  }
+  if (m.recarga) {
+    verde.push(varios(m.recarga, (i) => C('#fff', 0.14, 0.24, 0.1, -0.86, y + 0.12, (i - (m.recarga - 1) / 2) * 0.17)))
+  }
+  return { fijo, verde }
+}
+
+/** En la torreta del Trípode: tambores de munición (cadencia) y otro par de cañones (doble). */
+function armado(m) {
+  const piezas = []
+  if (m.cadencia) {
+    const r = 0.16 + m.cadencia * 0.03
+    piezas.push(lados((s) => T('#e8b53a', [-0.12, 0.08, s * 0.4], [-0.12, 0.08, s * 0.66], r, r, 12)))
+  }
+  if (m.doble) {
+    piezas.push(lados((s) => [T(OSCURO, [0, 0.48, s * 0.17], [1.5, 0.48, s * 0.17], 0.09, 0.07), T('#5fd0ff', [1.42, 0.48, s * 0.17], [1.66, 0.48, s * 0.17], 0.12, 0.12)]), C(BASE, 0.4, 0.14, 0.5, 0, 0.4, 0))
+  }
+  return piezas
+}
+
 /**
  * El cuerpo de un autómata. `torreta`, `rodillo`, `brazo` y `punta` son las piezas que se mueven.
  * El averiado (`roto`) ya viene ladeado y apagado: a ese no se le anima nada.
  */
-export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false) {
+export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false, mejoras = {}) {
   // El Trípode, y cualquier chasis que el catálogo estrene.
   const clave = CHASIS[chasis] ? chasis : 'raso'
   const c = COLORES[chasis] ?? '#efe8dc'
@@ -118,13 +157,15 @@ export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false) {
   const cuerpo = new THREE.Group()
   b.add(cuerpo)
   const o = { b }
-  malla(cuerpo, funde(d.m, galones(n, clave === 'zumbador')), mat.METAL)
+  const extra = mejorado(clave, mejoras)
+  malla(cuerpo, funde(d.m, galones(n, clave === 'zumbador'), extra.fijo), mat.METAL)
   if (!roto) malla(cuerpo, luces(d.l), brillo(d.colorLuz ?? LUZ, 1.2), false)
+  if (!roto && extra.verde.length) malla(cuerpo, luces(extra.verde), brillo('#7dff9a', 1.6), false)
   if (d.torreta) {
     o.torreta = new THREE.Group()
     o.torreta.position.y = d.torreta.y
     cuerpo.add(o.torreta)
-    malla(o.torreta, funde(d.torreta.m), mat.METAL)
+    malla(o.torreta, funde(d.torreta.m, armado(mejoras)), mat.METAL)
     if (roto) o.torreta.rotation.set(0.2, 0.7, -0.4)
   }
   if (d.rodillo) {

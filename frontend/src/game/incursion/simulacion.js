@@ -52,15 +52,19 @@ export function crearIncursion(datos) {
   const de = (a) => ({
     id: a.id, chasis: a.chasis, nombre: a.nombre, nivel: a.nivel,
     // Lo que da el taller: la vida dice la serie; el daño y la recarga, lo suyo.
-    serie: a.vida / (a.chasis === 'zumbador' ? 70 : 100),
+    serie: a.serie ?? a.vida / (a.chasis === 'zumbador' ? 70 : 100),
+    // Las mejoras de sus cocheras.
+    mejoras: a.mejoras ?? {}, blindaje: a.blindaje ?? 1, prisa: a.prisa ?? 1,
+    doble: a.doble ?? 0, area: a.area ?? 1,
     recarga: a.recarga, velocidad: a.velocidad,
   })
   const yo = hace({
     ...de(jefe), yo: true, chasis: 'raso', nombre: 'Trípode', x: 0, z: 0,
-    max: YO.vida * de(jefe).serie, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
+    max: YO.vida * de(jefe).serie * de(jefe).blindaje, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
   })
   const escolta = resto.slice(0, 2).map((a, i) => hace({
-    ...de(a), x: -3, z: i ? 2.5 : -2.5, max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie,
+    ...de(a), x: -3, z: i ? 2.5 : -2.5,
+    max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie * de(a).blindaje,
   }))
   const todos = [yo, ...escolta]
   S.cuenta = C.vuelta / yo.velocidad * CUENTA.margen + (primera ? CUENTA.primera : CUENTA.extra)
@@ -166,6 +170,27 @@ export function crearIncursion(datos) {
     despierta(x, z, 16)
   }
 
+  /** Doble disparo: el tiro salta además al bicho más pegado al primero. */
+  function segundoTiro(m, primero, dano) {
+    let otro = null
+    let q = 5
+    for (const b of bichos) {
+      if (b === primero || b.dead) continue
+      const n = hypot(b.x - primero.x, b.z - primero.z)
+      if (n < q) {
+        q = n
+        otro = b
+      }
+    }
+    if (!otro) return
+    const l = hypot(otro.x - primero.x, otro.z - primero.z) || 1
+    emite('tiro', {
+      de: [primero.x, primero.d.s * 1.6, primero.z], a: [otro.x, otro.d.s * 1.6, otro.z],
+      dio: true, yo: false,
+    })
+    hiere(otro, dano, (otro.x - primero.x) / l, (otro.z - primero.z) / l)
+  }
+
   /** Un tiro de `m` hacia (dx, dz): da en lo primero que encuentra, o en la pared. */
   function tiro(m, dx, dz, dano) {
     const x0 = m.x + dx * 1.2
@@ -193,6 +218,7 @@ export function crearIncursion(datos) {
     const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
     if (quien?.d) hiere(quien, dano, dx, dz)
+    if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
     else if (quien) danaTunel(quien, dano * 0.35)
   }
 
@@ -235,11 +261,12 @@ export function crearIncursion(datos) {
       if (yo.bloqueo <= 0) emite('armalista')
     } else if (mando.fuego) {
       while (yo.cd <= 0) {
-        yo.cd += YO.cadencia
+        // Con la mejora de cadencia dispara más seguido sin calentarse antes.
+        yo.cd += YO.cadencia / yo.prisa
         yo.fire = 0.06
         const g = yo.a + rr(-0.035, 0.035)
         tiro(yo, cos(g), sin(g), YO.dano * yo.serie)
-        yo.calor += YO.calor
+        yo.calor += YO.calor / yo.prisa
         if (yo.calor >= 1) {
           yo.bloqueo = YO.bloqueo
           emite('recalentada')
@@ -263,7 +290,7 @@ export function crearIncursion(datos) {
     const lejos = hypot(x - m.x, z - m.z)
     proyectiles.push({
       x0: m.x, z0: m.z, x1: x, z1: z, t: 0, dura: 0.25 + lejos * 0.022,
-      golpe: YO.golpe * m.serie,
+      golpe: YO.golpe * m.serie, radio: YO.radio * m.area,
     })
     emite('canonazo', { x: m.x, z: m.z, a: atan2(z - m.z, x - m.x) })
   }
@@ -276,17 +303,17 @@ export function crearIncursion(datos) {
       if (juntos(cerca.x, cerca.z, 4).length < 4) return
       obus(m, cerca.x, cerca.z)
     } else if (m.chasis === 'cryo' && c < 9) {
-      const grupo = juntos(cerca.x, cerca.z, 5)
+      const grupo = juntos(cerca.x, cerca.z, 5 * m.area)
       if (grupo.length < 4 && cerca.k !== 2) return
       for (const b of grupo) b.fz = b.k === 2 ? 1.2 : 2.6
       emite('hielo', { x: cerca.x, z: cerca.z })
     } else if (m.chasis === 'rodillo' && c < 4) {
-      estalla(m.x, m.z, 4, 45 * m.serie)
+      estalla(m.x, m.z, 4 * m.area, 45 * m.serie)
     } else if (m.chasis === 'mortero' && c < 11) {
-      for (const b of juntos(cerca.x, cerca.z, 5)) b.lento = 5
+      for (const b of juntos(cerca.x, cerca.z, 5 * m.area)) b.lento = 5
       emite('barrera', { x: cerca.x, z: cerca.z })
     } else if (m.chasis === 'zumbador' && c < 9) {
-      for (const b of juntos(m.x, m.z, 10)) b.cebo = { m, s: 4 }
+      for (const b of juntos(m.x, m.z, 10 * m.area)) b.cebo = { m, s: 4 }
       emite('senuelo', { x: m.x, z: m.z })
     } else return
     m.hab = m.recarga
@@ -341,7 +368,7 @@ export function crearIncursion(datos) {
     if (cerca) {
       m.a = atan2(cerca.z - m.z, cerca.x - m.x)
       if (m.cd <= 0 && C.recto(m.x, m.z, cerca.x, cerca.z, 0)) {
-        m.cd = m.chasis === 'raso' ? 0.22 : 0.34
+        m.cd = (m.chasis === 'raso' ? 0.22 : 0.34) / m.prisa
         m.fire = 0.08
         tiro(m, cos(m.a), sin(m.a), 4 * m.serie)
       }
@@ -554,7 +581,7 @@ export function crearIncursion(datos) {
     }
     for (const p of proyectiles) {
       p.t += dt / p.dura
-      if (p.t >= 1) estalla(p.x1, p.z1, YO.radio, p.golpe)
+      if (p.t >= 1) estalla(p.x1, p.z1, p.radio, p.golpe)
     }
     proyectiles = proyectiles.filter((p) => p.t < 1)
     if (S.fin !== 'ganas') for (const b of bichos) if (!b.dead) mueveBicho(b, dt)
