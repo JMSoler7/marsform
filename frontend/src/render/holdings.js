@@ -424,6 +424,20 @@ export function colonyMask(owned, x, y, keyOf) {
 }
 
 /**
+ * Qué vecinos de esta celda no son colonia ni la tocan, como máscara de ocho bits (orden de
+ * `SIDES`). Es por donde un bicho se saldría del anillo de celdas atacables.
+ */
+export function mascaraFuera(owned, x, y, keyOf) {
+  let mask = 0
+  for (let i = 0; i < 8; i++) {
+    const nx = x + SIDES[i][0]
+    const ny = y + SIDES[i][1]
+    if (!owned.has(keyOf(nx, ny)) && !colonyMask(owned, nx, ny, keyOf)) mask |= 1 << i
+  }
+  return mask
+}
+
+/**
  * Contra qué lado de muralla se lanzan los bichos de esta celda, o `null` si no toca ninguno.
  *
  * **Solo los cuatro lados ortogonales.** Es donde `geometry()` pone tramo de muralla: dos celdas
@@ -440,7 +454,7 @@ export function wallSide(mask, x, y) {
   return { x: dx, y: dy }
 }
 
-export function drawProwlers(ctx, x, y, tile, clock, mask, toward, seed, drawBug, cap = 3) {
+export function drawProwlers(ctx, x, y, tile, clock, mask, toward, seed, drawBug, cap = 3, fuera = 0) {
   const cx = x * tile + tile / 2
   const cy = y * tile + tile * 0.5
   const size = tile * PROWLER
@@ -497,6 +511,29 @@ export function drawProwlers(ctx, x, y, tile, clock, mask, toward, seed, drawBug
       ox += toward.x * pull
       oy += toward.y * pull
       vx += toward.x * Math.cos(argP) * PULL_SPAN * 0.5
+    }
+
+    // ── el rebote: no alejarse de la colonia ──
+    // En el borde exterior del anillo se dan la vuelta. Rebotan en vez de recortarse: recortados
+    // se quedarían en fila contra una línea que no se ve. Va antes del recorte, que manda.
+    if (((fuera & 1) && ox > diag) || ((fuera & 2) && ox < -diag)) {
+      const side = Math.sign(ox)
+      ox = side * Math.max(-diag, 2 * diag - Math.abs(ox))
+      vx = -vx
+    }
+    if (((fuera & 4) && oy > diag) || ((fuera & 8) && oy < -diag)) {
+      const side = Math.sign(oy)
+      oy = side * Math.max(-diag, 2 * diag - Math.abs(oy))
+    }
+    for (let d = 4; d < 8; d++) {
+      if (!(fuera & (1 << d))) continue
+      const dx = SIDES[d][0]
+      const dy = SIDES[d][1]
+      const outX = dx * ox - diag
+      const outY = dy * oy - diag
+      if (outX <= 0 || outY <= 0) continue
+      if (outX < outY) ox -= dx * 2 * outX
+      else oy -= dy * 2 * outY
     }
 
     // ── el recorte: aquí es donde «nunca entran» pasa de intención a hecho ──

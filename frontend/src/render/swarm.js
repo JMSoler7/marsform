@@ -6,18 +6,21 @@
  * curva posible: el mapa se ponía lento justo cuando la partida iba bien.
  *
  * La regla que gobierna este fichero es que **el coste es un presupuesto y no una consecuencia**.
- * Hay un número máximo de sprites por fotograma, se reparte por prioridades, y lo que no cabe se
- * degrada a algo más barato en vez de desaparecer. Así el desierto se ve más infestado que antes
- * *y* el fotograma está acotado, que era lo que no se podía tener a la vez.
+ * Hay un número máximo de sprites por fotograma, y lo que no cabe se degrada a algo más barato en
+ * vez de desaparecer.
+ *
+ * Y hay una regla de dónde: bichos sueltos y parches solo en las celdas libres **que se pueden
+ * atacar**, las que tocan la colonia, diagonales incluidas (la de `toca_colonia`, en el
+ * servidor). Más allá quedan el suelo infestado y los nidos: así la ciudad destaca y los bichos
+ * señalan dónde jugar.
  *
  * ### Las tres capas, de la más cara a la más barata
  *
- * 1. **Los bichos sueltos.** Artrópodos del atlas, con la coreografía de `drawProwlers`: los de
- *    la frontera asaltan la muralla, los de detrás rondan. Un `drawImage` cada uno.
+ * 1. **Los bichos sueltos.** Artrópodos del atlas, con la coreografía de `drawProwlers`: los que
+ *    tienen muralla delante la asaltan, los de las esquinas rondan. Un `drawImage` cada uno.
  * 2. **Los parches de enjambre.** Una celda entera de bichos, prerenderizada, con tres fotogramas
- *    de animación. Un `drawImage` por **celda**. Es lo que recibe una casilla cuando el
- *    presupuesto se ha gastado, y a partir de cierto zoom es lo que reciben todas: a doce píxeles
- *    nadie distingue un bicho simulado de uno horneado.
+ *    de animación. Un `drawImage` por **celda**. Es lo que recibe una casilla del anillo cuando
+ *    el presupuesto se ha gastado.
  * 3. **La cacería.** Un asaltante sale del polvo, llega a la muralla, y la máquina del taller
  *    más cercano lo revienta desde dentro: trazador, sangre, cadáver y mancha. Un puñado de
  *    sprites cada varios segundos, y es la única de las tres que **cuenta algo** — que la colonia
@@ -35,32 +38,25 @@ import {
   bugNose, drawBugSpeck, drawFallen, drawGore, drawImpact, drawStain, drawTracer,
 } from './fighters'
 import { WALL_FACE, drawProwlers } from './holdings'
-import { budgetScale, frameOverBudget } from './perf'
+import { budgetScale } from './perf'
 import { cellHash } from '../game/terrain'
 import { h01 } from './terrain'
 
 /**
- * Qué se puede permitir cada nivel de detalle.
- *
- * `budget` son sprites de bicho por fotograma y `caps` el techo por celda en cada banda de
- * prioridad — frontera, cerca de la cámara, resto. Los tres números de `caps` son la política
- * entera: la frontera se lleva casi todo porque es donde está la historia, y el fondo del mapa
- * se conforma con parches.
+ * Qué se puede permitir cada nivel de detalle: `budget` son sprites de bicho por fotograma y `cap`
+ * el techo por celda.
  */
 const POLICY = {
-  ciudad: { detail: 'full', budget: 460, caps: [8, 5, 3] },
-  region: { detail: 'speck', budget: 220, caps: [4, 2, 0] },
-  orbita: { detail: 'speck', budget: 110, caps: [2, 0, 0] },
+  ciudad: { detail: 'full', budget: 460, cap: 8 },
+  region: { detail: 'speck', budget: 220, cap: 4 },
+  orbita: { detail: 'speck', budget: 110, cap: 2 },
 }
-
-/** Radio en celdas alrededor del centro de cámara que cuenta como «cerca». */
-const NEAR = 6
 
 /* ═════════════════════════════ los parches de enjambre ═════════════════════════════ */
 
 /** Lado del parche en el atlas, en píxeles. El mismo que `BASE` del terreno, y por lo mismo. */
 const PATCH_CELL = 96
-const PATCH_VARIANTS = 8
+const PATCH_VARIANTS = 4
 const PATCH_FRAMES = 3
 /** Fotogramas por segundo del parche. Bajo a propósito: a este tamaño es un hormigueo. */
 const PATCH_FPS = 7
@@ -68,7 +64,7 @@ const PATCH_FPS = 7
 let patchSheet = null
 
 /**
- * La hoja de parches: ocho densidades × tres fotogramas.
+ * La hoja de parches: cuatro densidades × tres fotogramas.
  *
  * Cada marca es la mancha de lejos (`drawBugSpeck`) y no el bicho completo, porque el parche solo se pinta a tamaño de celda o menos. La animación no mueve a
  * los bichos de sitio: les cambia las patas y los desplaza un píxel. A esta escala el ojo lee
@@ -82,7 +78,7 @@ function patches() {
   const ctx = patchSheet.getContext('2d')
 
   for (let v = 0; v < PATCH_VARIANTS; v++) {
-    const count = 6 + Math.round(v * 1.5)
+    const count = 12 + Math.round(v * 1.5)
     for (let f = 0; f < PATCH_FRAMES; f++) {
       ctx.save()
       ctx.translate(v * PATCH_CELL, f * PATCH_CELL)
@@ -114,12 +110,8 @@ function patches() {
  * La variante la elige el hash de la celda y el fotograma va desfasado por celda: sin el desfase
  * el desierto entero parpadea al mismo tiempo y se lee como un error de vídeo.
  */
-function drawPatch(ctx, x, y, tile, clock, dense) {
-  const pick = h01(x, y, 907)
-  // Las celdas de la frontera se llevan la mitad densa de las variantes.
-  const v = Math.min(PATCH_VARIANTS - 1, Math.floor(
-    (dense ? PATCH_VARIANTS / 2 + pick * PATCH_VARIANTS / 2 : pick * PATCH_VARIANTS * 0.7),
-  ))
+function drawPatch(ctx, x, y, tile, clock) {
+  const v = Math.min(PATCH_VARIANTS - 1, Math.floor(h01(x, y, 907) * PATCH_VARIANTS))
   const f = Math.floor(clock * PATCH_FPS + h01(x, y, 908) * PATCH_FRAMES) % PATCH_FRAMES
   ctx.drawImage(
     patches(), v * PATCH_CELL, f * PATCH_CELL, PATCH_CELL, PATCH_CELL,
@@ -139,17 +131,20 @@ function drawPatch(ctx, x, y, tile, clock, dense) {
 const PAINTERS = { full: drawBug, speck: drawBugSpeck }
 
 /**
- * Dibuja la infestación de las celdas libres visibles.
+ * Dibuja la infestación de las celdas libres visibles que tocan la colonia.
  *
- * `cells` son las celdas libres a la vista, cada una con dos cosas: `mask`, qué vecinos suyos son
- * colonia — de ahí sale que un bicho no entre nunca, ver `drawProwlers` — y `toward`, el lado de
- * muralla contra el que se lanzan, o `null` si no toca ninguno. Devuelve los trepadores sin pintar: van
- * *encima* de la muralla, así que quien llama tiene que dibujar la piedra primero y pasárselos
- * después a `drawClimbers`. Que la cabeza asome por el parapeto es el punto entero de la
- * animación, y pintarlos aquí lo taparía justo en el instante que hay que ver.
+ * `cells` son las celdas libres a la vista, cada una con `mask`, qué vecinos suyos son colonia —
+ * de ahí sale que un bicho no entre nunca, ver `drawProwlers`; `toward`, el lado de muralla contra
+ * el que se lanzan, o `null` si solo toca por una esquina; y `fuera`, qué vecinos suyos quedan
+ * lejos de la colonia, para que no se alejen. Las que tienen `mask` a cero no llevan nada.
+ *
+ * Devuelve los trepadores sin pintar: van *encima* de la muralla, así que quien llama tiene que
+ * dibujar la piedra primero y pasárselos después a `drawClimbers`. Que la cabeza asome por el
+ * parapeto es el punto entero de la animación, y pintarlos aquí lo taparía justo en el instante
+ * que hay que ver.
  */
 export function drawInfestation(ctx, {
-  cells, tile, clock, lod, dpr = 1, camera,
+  cells, tile, clock, lod, dpr = 1,
 }) {
   const policy = POLICY[lod] ?? POLICY.ciudad
   const paint = PAINTERS[policy.detail]
@@ -158,38 +153,24 @@ export function drawInfestation(ctx, {
   let drawn = 0
   let patched = 0
 
-  // Tres cubos y un recorrido por cubo, en vez de ordenar: ordenar cientos de celdas cada
-  // fotograma cuesta más que lo que se ahorra dibujando.
-  const bands = [[], [], []]
-  cells.forEach((cell) => {
-    if (cell.toward) { bands[0].push(cell); return }
-    const near = Math.max(
-      Math.abs(cell.x + 0.5 - camera.x), Math.abs(cell.y + 0.5 - camera.y),
-    ) <= NEAR
-    bands[near ? 1 : 2].push(cell)
-  })
-
   const onBug = (px, py, options) => {
     if (options.climbing) { climbers.push([px, py, options]); return }
     paint(ctx, px, py, options.size, { ...options, dpr })
   }
 
-  bands.forEach((band, i) => {
-    const cap = policy.caps[i]
-    band.forEach((cell) => {
-      const give = Math.min(cap, budget)
-      const count = give > 0
-        ? drawProwlers(
-          ctx, cell.x, cell.y, tile, clock, cell.mask, cell.toward,
-          cell.x * 3 + cell.y, onBug, give,
-        )
-        : 0
-      budget -= count
-      drawn += count
-      // Una casilla sin presupuesto no se queda vacía: se lleva el parche. Vacía se leería
-      // como «aquí no hay nada», que es lo contrario de lo que dice el resto del mapa.
-      if (count === 0) { drawPatch(ctx, cell.x, cell.y, tile, clock, !!cell.toward); patched++ }
-    })
+  cells.forEach((cell) => {
+    if (!cell.mask) return
+    const give = Math.min(policy.cap, budget)
+    const count = give > 0
+      ? drawProwlers(
+        ctx, cell.x, cell.y, tile, clock, cell.mask, cell.toward,
+        cell.x * 3 + cell.y, onBug, give, cell.fuera,
+      )
+      : 0
+    budget -= count
+    drawn += count
+    // Una casilla del anillo sin presupuesto no se queda vacía: se lleva el parche.
+    if (count === 0) { drawPatch(ctx, cell.x, cell.y, tile, clock); patched++ }
   })
 
   return { climbers, detail: policy.detail, drawn, patched }
@@ -484,7 +465,7 @@ export function drawKills(ctx, shots, tile) {
  * defecto de composición.
  *
  * Lo que sí dice «esto está infestado» y se queda son las tres capas que no mienten: los bichos
- * sueltos con su vagabundeo, los parches de enjambre y las oleadas. Y de paso el fotograma se
+ * sueltos con su vagabundeo, los parches de enjambre y la cacería. Y de paso el fotograma se
  * ahorra dos rellenos de pantalla completa, que en un navegador sin aceleración eran seis
  * milisegundos.
  */
