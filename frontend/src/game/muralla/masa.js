@@ -183,6 +183,7 @@ export function crearMasa({ semilla, total, gigantes }) {
         .map(([o]) => o)
       for (const o of lista) {
         o.orden = seg.i
+        o.va = null
         o.destino = clamp(u + (o.fase / (2 * PI) - 0.5) * TROZO)
       }
       return lista
@@ -192,9 +193,17 @@ export function crearMasa({ semilla, total, gigantes }) {
       if (o.gigante) grandes.splice(grandes.indexOf(o), 1)
       else esperan = esperan.filter((otro) => otro !== o)
     },
-    /** Corre un sitio a lo largo, para el que no puede salir de donde está. */
+    /**
+     * Corre a lo largo de la masa al que no puede salir de donde está; si ya tiene orden de salir,
+     * adonde va. El sentido se fija la primera vez, para no ir y venir dentro de una piedra, y solo
+     * cambia al llegar a un extremo.
+     */
     aparta(o, dt) {
-      o.u = clamp(o.u + ((o.u < 0.5 ? 1 : -1) * DESPRENDE * dt) / borde.largo)
+      const clave = o.orden === null ? 'u' : 'destino'
+      o.va ??= o[clave] < 0.5 ? 1 : -1
+      o[clave] = clamp(o[clave] + (o.va * DESPRENDE * dt) / borde.largo)
+      if (o[clave] === 0) o.va = 1
+      else if (o[clave] === 1) o.va = -1
     },
   }
 }

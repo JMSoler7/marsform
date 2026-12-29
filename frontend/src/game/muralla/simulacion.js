@@ -441,15 +441,21 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     return b
   }
 
-  /** Sale el primero de la cola con sitio: ni en una piedra ni encima de otro, que lo apartaría de golpe. */
-  function sale() {
+  /**
+   * Sale el primero de la cola con sitio: ni en una piedra ni encima de otro, que lo apartaría de
+   * golpe. Si no lo tiene nadie, ni queda relevo en la masa, los que esperan en una piedra se corren.
+   */
+  function sale(dt) {
     const cabe = (o) => libre(o, CUERPOS[1].bulto)
       && bugs.every((b) => b.dead || hypot(o.x - b.x, o.z - b.z) >= 1)
     let i = saliendo.findIndex(cabe)
     if (i < 0) {
       // Nadie de la cola tiene sitio: sale en su lugar otro de la masa.
       const otro = masa.esperan.find((o) => o.orden === null && cabe(o))
-      if (!otro) return false
+      if (!otro) {
+        for (const o of saliendo) if (!libre(o, CUERPOS[1].bulto)) masa.aparta(o, dt)
+        return false
+      }
       otro.orden = saliendo[0].orden
       otro.destino = saliendo[0].destino
       saliendo[0].orden = null
@@ -544,7 +550,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     goteo = min(1, goteo + dt * SALEN)
     if (goteo >= 1 && saliendo.length
       && bugs.reduce((a, b) => a + (b.dead || b.k === 2 ? 0 : 1), 0) < dificultad.tope
-      && sale()) goteo--
+      && sale(dt)) goteo--
     // Los gigantes salen repartidos según sale la horda, suba o no el muro: con la última ya están
     // todos.
     const cuantos = dificultad.gigantes
