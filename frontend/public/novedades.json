@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Construir: con un edificio en la mano, el clic derecho lo suelta",
+    "texto": "Con un edificio en la mano, el clic derecho sobre el mapa lo suelta.",
+    "pr": 678,
+    "issue": 662
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Mapa: bichos sueltos solo en las celdas pegadas a la muralla",
     "texto": "En el mapa los bichos se juntan ahora solo en las celdas pegadas a tu muralla, las que puedes atacar, y la ciudad se ve mucho más despejada.",
     "pr": 677,
