@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-29",
+    "titulo": "Saqueo: la entrada, en tres tarjetas sin frases",
+    "texto": "En el saqueo, elige destino pulsando su tarjeta: se lee de un vistazo, con iconos y sin frases.",
+    "pr": 738,
+    "issue": 736
+  },
+  {
+    "fecha": "2026-12-29",
     "titulo": "Incursión: al poner la bomba, que el nido no tape y se vea cuánto falta",
     "texto": "Al poner la bomba, el nido ya no tapa la vista, un anillo marca dónde quedarte y ves sobre la bomba los segundos que faltan.",
     "pr": 735,
