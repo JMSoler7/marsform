@@ -1,5 +1,5 @@
 /**
- * Las imágenes sacadas del 3D (`npm run hornea`): autómatas, muralla y tramos a medias.
+ * Las imágenes sacadas del 3D (`npm run hornea`): autómatas, muralla, tramos a medias y edificios.
  *
  * Cada pieza se recorta de la hoja la primera vez que se pide y se guarda también a la mitad, al
  * cuarto y al octavo: se pinta siempre la primera que no sea menor que su sitio en pantalla, que es

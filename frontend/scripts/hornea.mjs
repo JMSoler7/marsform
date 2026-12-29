@@ -1,6 +1,6 @@
 /**
  * Las imágenes del mapa que salen del 3D: `src/render/piezas3d.webp` y su índice, `.json`. Van
- * versionadas; solo hay que repetirlo si cambia el dibujo de los autómatas o de la muralla:
+ * versionadas; solo hay que repetirlo si cambia el dibujo de los autómatas, de la muralla o de los edificios:
  *
  *   npm --prefix frontend run hornea
  */

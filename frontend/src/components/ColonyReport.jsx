@@ -186,7 +186,7 @@ function ReturnCard({ report, news, more, onClose, onGo }) {
                   nombre,
                   group,
                   alone ? `${nombre}, nivel ${nivel}` : `${group.length} obras de ${nombre}`,
-                  <BuildingArt kind={plano} size={40} level={nivel} />,
+                  <BuildingArt kind={plano} size={40} />,
                   alone ? `${nombre} ${nivel}` : `${nombre} ×${group.length}`,
                 )
               })}

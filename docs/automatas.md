@@ -11,7 +11,7 @@
 > habla de la ficción de la *colonia*.
 >
 > Dónde vive: `migrations/0017_automatas.py` (datos), `game/muralla/automatas.js` (los seis chasis; el mapa y los iconos usan su imagen, `render/piezas3d.js`),
-> `render/buildings.js:workshop` (el taller), `siege.py` (los tres roles nuevos) y
+> `game/muralla/edificios.js` (el taller), `siege.py` (los tres roles nuevos) y
 > `tests.py:AutomataTests`.
 
 | | |
