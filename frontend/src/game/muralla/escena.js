@@ -14,6 +14,9 @@ import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
 import { cuerpoAutomata } from './automatas'
+import { campo } from './campo'
+import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
+import { crearCierre, dibujaColonia } from './invernaderos'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
@@ -32,7 +35,7 @@ const rr = (a, b) => a + R() * (b - a)
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
  * pantalla a suelo, y adonde va el arma) y `cierra()`.
  */
-export function crearEscena(lienzo, J, { semilla }) {
+export function crearEscena(lienzo, J, { semilla, anillo }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -134,6 +137,9 @@ export function crearEscena(lienzo, J, { semilla }) {
   }
   // Lo que queda en el suelo y en el muro: el gore y las huellas de explosiones y hielo.
   const restos = crearRestos(scene, altura)
+  // Cráteres, túneles y chimeneas: más cuanto más lejos está la celda.
+  const canones = campo(semilla, anillo)
+  const [tierra, clara, sombra] = coloresDeSuelo(canones.t)
   const K = new THREE.Color()
   const GG = new THREE.PlaneGeometry(130, 90, 190, 130).rotateX(-PI / 2).translate(14, 0, -6)
   const gp = GG.attributes.position
@@ -145,8 +151,8 @@ export function crearEscena(lienzo, J, { semilla }) {
     const n = fbm(x * 0.16 + 9, z * 0.16 + 4)
     const en = dentro(x, z)
     gp.setY(i, altura(x, z))
-    const rojo = K.set('#8e3f24').lerp(new THREE.Color('#c4774f'), clamp(n * 1.3 - 0.1))
-      .lerp(new THREE.Color('#5d2a2c'), clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
+    const rojo = K.copy(tierra).lerp(clara, clamp(n * 1.3 - 0.1))
+      .lerp(sombra, clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
     const verde = new THREE.Color('#3f7a3c').lerp(new THREE.Color('#9cc25a'), n)
     ;(x < -12.2 ? verde : rojo).toArray(gc, i * 3)
     base.push({ rojo, verde, en, d: hypot(x + 12, z * 0.6) })
@@ -162,11 +168,17 @@ export function crearEscena(lienzo, J, { semilla }) {
     GG.attributes.color.needsUpdate = true
   }
 
+  malla(scene, crateresGeo(canones.crateres, altura), mat.VC)
+
   // ---------- rocas y mesas ----------
   {
     const g = []
     // Las rocas salen de `piedras.js`, que es con lo que se choca.
-    for (const { i, x, z, s, o, sy, sz, giro } of piedras(semilla)) {
+    for (const { i, x, z, s, o, sy, sz, giro, r } of piedras(semilla)) {
+      if (canones.chimeneas.has(i)) {
+        g.push(chimeneaGeo(x, z, r, canones.chimeneas.get(i)))
+        continue
+      }
       const q = ico(1, 1)
       const v = q.attributes.position
       for (let j = 0; j < v.count; j++) {
@@ -177,49 +189,21 @@ export function crearEscena(lienzo, J, { semilla }) {
         v.setXYZ(j, X * k, Y * k, Z * k)
       }
       g.push(tinta(pon(q, x, s * 0.15, z, s * 1.2, s * sy, s * sz, ...giro),
-        ['#7a3a28', '#94492f', '#5f2d2c'][i % 3]))
+        ROCA[i % ROCA.length]))
     }
     for (const [x, z, r, h] of [[34, -26, 7, 11], [46, -14, 8, 14], [20, -34, 9, 10], [2, -36, 7, 7], [45, 8, 6, 8]]) {
       let y = 0
       for (let k = 0; k < 4; k++) {
         const hh = h / 4
         g.push(tinta(pon(cil(r * (0.93 - k * 0.13), r * (1 - k * 0.13), hh, 9), x, y + hh / 2, z,
-          1, 1, 1, 0, k * 0.5), k % 2 ? '#a5502f' : '#7c3728'))
+          1, 1, 1, 0, k * 0.5), k % 2 ? ROCA[3] : ROCA[4]))
         y += hh
       }
     }
     malla(scene, mergeGeometries(g), mat.VC)
   }
 
-  // ---------- la colonia ----------
-  {
-    const g = []
-    const l = []
-    const cupulas = [[-19, -3, 3.1], [-24.5, 4, 3.6], [-18, 7.5, 2], [-26, -9, 3], [-17.5, -11, 1.7], [-20, 15, 2.6]]
-    for (const [x, z, r] of cupulas) {
-      g.push(tinta(pon(cil(r * 1.12, r * 1.2, 0.7, 20), x, 0.35, z), '#d8d2c8'))
-      g.push(tinta(pon(new THREE.SphereGeometry(r, 14, 7, 0, PI * 2, 0, PI / 2), x, 0.6, z, 1, 0.85, 1), '#f4ede0'))
-      g.push(tinta(pon(cil(0.35 * r, 0.4 * r, 0.5, 10), x, 0.6 + r * 0.84, z), '#c65f35'))
-      for (let k = 0; k < 7; k++) {
-        const a = (k / 7) * PI * 2 + 0.3
-        l.push(pon(caja(0.5, 0.42, 0.14, 0.04), x + cos(a) * r * 0.97, 1.15, z + sin(a) * r * 0.97,
-          1, 1, 1, 0, -a + PI / 2))
-      }
-    }
-    for (let i = 0; i < 70; i++) {
-      const x = sr(-32, -13.6)
-      const z = sr(-24, 20)
-      const s = sr(0.5, 1.15)
-      if (cupulas.some(([cx, cz, r]) => hypot(x - cx, z - cz) < r + 0.9)) continue
-      g.push(tinta(pon(cil(0.09, 0.14, 0.9 * s, 5), x, 0.45 * s, z), '#5a3a28'))
-      for (let k = 0; k < 3; k++) {
-        g.push(tinta(pon(ico(0.62 * s, 1), x + sr(-0.25, 0.25), (1 + k * 0.42) * s, z + sr(-0.2, 0.2), 1 - k * 0.2),
-          ['#3f8040', '#5a9c46', '#7fb84e'][k]))
-      }
-    }
-    malla(scene, mergeGeometries(g), mat.VC)
-    malla(scene, mergeGeometries(l.map((q) => (q.index ? q.toNonIndexed() : q))), brillo('#ffc468', 2), false)
-  }
+  dibujaColonia(scene, mat)
 
   // ---------- los muros ----------
   // Cada tramo se ve según su estado. Las geometrías se hacen cuando hacen falta y se guardan: el
@@ -325,6 +309,7 @@ export function crearEscena(lienzo, J, { semilla }) {
   }
 
   // ---------- el verde que brota al cerrar ----------
+  const cierre = crearCierre(scene)
   const plantas = []
   {
     const g = mergeGeometries([
@@ -768,6 +753,7 @@ export function crearEscena(lienzo, J, { semilla }) {
     postes.instanceMatrix.needsUpdate = true
     if (J.S.end && J.S.ganada) {
       reverdece(J.S.end * 9)
+      cierre(J.S.end)
       porton.position.y = -min(WH + 0.7, J.S.end * 1.6)
       for (const p of plantas) {
         const t = clamp((J.S.end * 9 - p.userData.d - 2) / 5)

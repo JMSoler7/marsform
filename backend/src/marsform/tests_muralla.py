@@ -605,6 +605,31 @@ class ChoquesTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class CampoTests(SimpleTestCase):
+    """El campo «Cañones» (#653), en el dibujo de verdad (`muralla-campo.mjs`)."""
+
+    # Lo que sale del eje del muro hacia fuera: el poste más el andamio, redondeando por arriba.
+    ANCHO_DEL_MURO = 0.9
+
+    def test_ni_crateres_ni_tuneles_ni_chimeneas_tocan_el_muro(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-campo.mjs')],
+            input=json.dumps({'semillas': 2000, 'anillos': [1, 5, 10, 20]}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        # Con el reborde y todo, ni el muro, ni los postes, ni el interior de la celda.
+        self.assertGreater(medida['hueco'], self.ANCHO_DEL_MURO, medida)
+        self.assertEqual(medida['dentro'], 0, medida)
+        # Lejos hay más túneles y chimeneas que junto a la colonia.
+        cerca, medio, lejos = (medida['anillos'][anillo] for anillo in ('1', '5', '10'))
+        for clave in ('tuneles', 'chimeneas'):
+            self.assertLess(cerca[clave], medio[clave], medida)
+            self.assertLess(medio[clave], lejos[clave], medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class HordaTests(SimpleTestCase):
     """La horda tiene un número y cada tramo cerrado suelta una oleada (#582), en la simulación
     de verdad (`muralla-horda.mjs`).
