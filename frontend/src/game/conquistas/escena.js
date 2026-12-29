@@ -9,7 +9,7 @@ import { PILON } from './simulacion'
 
 const { PI, cos, sin, min, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
-const TENIDA = { enjambre: ['#5d7a2c', 0.4], blindados: ['#5a6f86', 0.5], gemelos: ['#5c2c5c', 0.5], oruga: ['#b07a3a', 0.35] }
+const TENIDA = { nido: ['#5d7a2c', 0.4], gemelos: ['#5c2c5c', 0.5], oruga: ['#b07a3a', 0.35] }
 
 export function crearEscena(lienzo, J) {
   const { M, S, modo } = J
@@ -197,6 +197,12 @@ export function crearEscena(lienzo, J) {
       fx.wave(x, z, 5, '#7df0ff', 0.5)
       polvo(x, z, 8, 3, '#c98a62', 2.4, 0.9, 0.5)
     },
+    pulso({ x, z }) {
+      fx.wave(x, z, 10, '#7df0ff', 0.5)
+      fx.wave(x, z, 6, '#ffffff', 0.35)
+      fx.boomLight(x, z, '#7df0ff', E.calma ? 30 : 160)
+      fx.burst(x, 2, z, 40, ['#7df0ff', '#ffffff'], 13, { glow: 1, life: 0.5 })
+    },
     recambio({ x, z }) { fx.wave(x, z, 5, '#6ff0b4', 0.6) },
   }
 
@@ -204,7 +210,7 @@ export function crearEscena(lienzo, J) {
     E.pinta(dt, real, propios, () => {
       const t = S.t
       modo.nidos?.forEach((o, i) => {
-        nidos[i].luz.emissiveIntensity = o.cerrado ? 0 : o.despierto ? 0.9 + sin(t * 5 + i) * 0.35 : 0.35
+        nidos[i].luz.emissiveIntensity = o.cerrado ? 0 : o.despierto ? (o.oleada ? 1.3 + sin(t * 7 + i) * 0.4 : 0.4) : 0.3
         nidos[i].g.scale.y = o.cerrado ? 0.45 : 1
       })
       modo.madrigueras?.forEach((o, i) => { huecos[i].emissiveIntensity = o.viva ? 0.7 + sin(t * 2 + i) * 0.2 : 0 })

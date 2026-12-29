@@ -50,3 +50,11 @@
 .cq-barra.vida s.poca { background: #ff3a24; }
 .conquista .cq-arriba { top: calc(var(--barra) + 116px); }
 .plano .vieja { stroke: #e2dccb; stroke-width: 3; }
+
+/* La descarga de la oruga, bajo la misión. */
+.cq-descarga { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #0c1420e0; color: #9fb4bd; font-weight: 600; }
+.cq-descarga kbd { padding: 1px 7px; border: 1px solid currentColor; font: inherit; }
+.cq-descarga span { width: 90px; height: 6px; background: #000; }
+.cq-descarga s { display: block; height: 100%; background: #5b7884; }
+.cq-descarga.lista { color: #7df0ff; }
+.cq-descarga.lista s { background: #7df0ff; }

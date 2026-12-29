@@ -10,11 +10,16 @@ import { creaTerreno } from './terreno.js'
 const { hypot, cos, sin, min, max, PI, atan2, round, floor } = Math
 /** `ritmo`, cuántos vienen; `vida` y `dano`, lo que aguantan y muerden; `cosa`, lo que aguantan los pilones y la oruga. */
 export const NIVELES = {
-  facil: { ritmo: 0.88, vida: 1.2, dano: 0.36, cosa: 1.45 },
-  normal: { ritmo: 1, vida: 1.5, dano: 0.75, cosa: 1 },
-  dificil: { ritmo: 1.12, vida: 1.65, dano: 0.85, cosa: 1 },
+  facil: { ritmo: 0.9, vida: 1.25, dano: 0.3, cosa: 1.9 },
+  normal: { ritmo: 1.1, vida: 1.45, dano: 0.5, cosa: 1.5 },
+  dificil: { ritmo: 1.25, vida: 1.65, dano: 0.65, cosa: 1.25 },
 }
-export const PILON = { cerca: 5, vida: 300, alcance: 8 }
+/** `queda`, la carga que conserva al apagarse: volver a encenderlo cuesta la mitad. */
+export const PILON = { cerca: 5, vida: 300, alcance: 8, queda: 0.5 }
+/** El nido respira: `sube` segundos de oleada y `baja` de calma, y cuánto suelta en cada una. */
+export const RESPIRA = { sube: 11, baja: 8, fuerte: 1.5, flojo: 0.25 }
+/** La descarga de la oruga: la lanza el jugador y le quita de encima lo que la muerde. */
+export const DESCARGA = { cada: 20, r: 9.5, dano: 75 }
 export const ORUGA = { vida: 1050, anda: 1.9, tramo: 5, tramos: 10, para: 0.7 }
 
 export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) {
@@ -96,7 +101,7 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
       i, x, z, r: 1.5, cosa: true, down: true, carga: 0, hp: 0, max: PILON.vida * N.cosa, calma: 9, tiro: 0, muerden: 0, nido: null,
     }))
     cosas.push(...pilones)
-    const nidos = M.nidos.map((o) => ({ ...o, pilones: o.pilones.map((i) => pilones[i]), cerrado: false, aguanta: 0, sale: 0, despierto: false }))
+    const nidos = M.nidos.map((o) => ({ ...o, aire: 0, oleada: true, patrulla: G.patrulla, pilones: o.pilones.map((i) => pilones[i]), cerrado: false, aguanta: 0, sale: 0, despierto: false }))
     for (const o of nidos) for (const p of o.pilones) p.nido = o
     const punta = (o) => (typeof o === 'number' ? [pilones[o].x, pilones[o].z] : o)
     const muros = M.muros.map(([a, b]) => ({
@@ -109,7 +114,7 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
     const encendidos = (o) => o.pilones.filter((p) => !p.down)
 
     modo.cae = (p) => {
-      Object.assign(p, { down: true, carga: 0, hp: 0 })
+      Object.assign(p, { down: true, carga: PILON.queda, base: PILON.queda, hp: 0 })
       p.nido.aguanta = 0
       S.temblor = 0.6
       emite('apagado', { x: p.x, z: p.z })
@@ -130,9 +135,9 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
       const caben = min(n, G.tope - vivos())
       for (let i = 0; i < caben; i++) {
         const a = rr(0, PI * 2)
-        const gordo = G.coraza ? R() < 0.72 : R() < G.gordos
+        const gordo = extra.blindado || R() < G.gordos
         nace(gordo ? 1 : 0, o.x + cos(a) * (o.r + 1.2), o.z + sin(a) * (o.r + 1.2), {
-          va: objetivo(o), nido: o, ...(gordo && G.coraza ? { coraza: G.coraza, vida: G.vida } : {}), ...extra,
+          va: objetivo(o), nido: o, ...(extra.blindado ? { coraza: 0.45, vida: 1.3 } : {}), ...extra,
         })
       }
       emite('sale', { x: o.x, z: o.z })
@@ -147,10 +152,26 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
         di('El nido despierta')
         pare(o, 8 * N.ritmo)
       }
+      // Oleada y calma, por turnos.
+      o.aire += dt
+      const oleada = o.aire % (RESPIRA.sube + RESPIRA.baja) < RESPIRA.sube
+      if (oleada !== o.oleada) {
+        o.oleada = oleada
+        if (oleada) emite('oleada')
+      }
       const n = encendidos(o).length
+      if (G.patrulla) {
+        o.patrulla -= dt
+        if (o.patrulla <= 0 && n) {
+          o.patrulla = G.patrulla
+          const p = encendidos(o).sort((a, b) => a.hp - b.hp)[0]
+          pare(o, 1 + round((n + 1) * 0.6 * N.ritmo), { blindado: true, va: p })
+          di('Blindados: a cañonazos', 2.6)
+        }
+      }
       const furia = n === o.pilones.length ? 1.25 : 1
       // Cuanto más encerrado, más salen. Y sin encender nada tampoco se está quieto.
-      o.sale += dt * (G.ritmo * (nidos.some((x) => x.cerrado) ? 1.2 : 1) + G.sube * n + min(1.2, S.t / 90) + max(0, S.t - tope) / 25) * furia * N.ritmo
+      o.sale += dt * (G.ritmo * (nidos.some((x) => x.cerrado) ? 1.2 : 1) + G.sube * n + min(1.2, S.t / 90) + max(0, S.t - tope) / 25) * furia * N.ritmo * (oleada ? RESPIRA.fuerte : RESPIRA.flojo)
       if (o.sale >= 5) {
         o.sale -= 5
         pare(o, 5)
@@ -199,7 +220,7 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
           continue
         }
         if (S.encendiendo || yo.down || lejos(yo, p) > PILON.cerca) {
-          p.carga = max(0, p.carga - dt / 14)
+          p.carga = max(p.base ?? 0, p.carga - dt / 14)
           continue
         }
         if (!p.carga) {
@@ -216,7 +237,7 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
         const faltan = p.nido.pilones.length - n
         di(faltan ? `Encendido: ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`}` : G.aguanta ? '¡Que no caiga ninguno!' : 'Nido cerrado', 2.4)
         // El nido contesta.
-        if (faltan) pare(p.nido, (5 + n * 2.5) * N.ritmo * (G.coraza ? 0.5 : 1), { va: p })
+        if (faltan) pare(p.nido, (4 + n * 2) * N.ritmo, { va: p })
       }
       for (const o of nidos) {
         nidoVive(o, dt)
@@ -323,6 +344,21 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
     let relevo = 4
     let lado = 0
     let gigante = false
+    S.descarga = 0
+    /** Le quita de encima lo que la muerde. */
+    modo.descarga = () => {
+      if (S.fin || S.descarga > 0 || oruga.down) return false
+      S.descarga = DESCARGA.cada
+      S.temblor = 0.7
+      emite('pulso', { x: oruga.x, z: oruga.z })
+      for (const b of [...P.bichos]) {
+        const d = lejos(b, oruga)
+        if (b.dead || d > DESCARGA.r) continue
+        b.dormido = false
+        P.hiere(b, DESCARGA.dano * N.vida, ((b.x - oruga.x) / (d || 1)) * 3, ((b.z - oruga.z) / (d || 1)) * 3)
+      }
+      return true
+    }
     Object.assign(modo, { oruga, madrigueras, recambios, torres, en, total })
     // `obra`, tramos levantados: los pares por un extremo y los impares por el otro, hasta juntarse en la oruga.
     Object.assign(S, { fase: 'viaje', obra: 0, parada: false })
@@ -354,6 +390,9 @@ export function crearConquista({ sitio, nivel = 'normal', semilla, automatas }) 
     }
     modo.paso = (dt) => {
       oruga.calma += dt
+      S.descarga = max(0, S.descarga - dt)
+      // Quien la acompaña la repara, si nadie la muerde.
+      if (oruga.calma > 1.5 && !yo.down && lejos(yo, oruga) < 9) oruga.hp = min(oruga.max, oruga.hp + oruga.max * 0.008 * dt)
       oruga.muerden = P.bichos.reduce((n, b) => n + (b.va === oruga && lejos(b, oruga) < 8), 0)
       for (const o of recambios) {
         if (!o.hay || lejos(yo, o) > 2.8) continue

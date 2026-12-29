@@ -1,13 +1,15 @@
 /** PROTOTIPO. `node scripts/conquistas-ia.mjs SITIO NIVEL PARTIDAS TORPE|prisas` */
 import { readFileSync } from 'node:fs'
-import { crearConquista } from '../src/game/conquistas/simulacion.js'
+import { crearConquista, NIVELES } from '../src/game/conquistas/simulacion.js'
 import { crearIA } from '../src/game/conquistas/ia.js'
 const [sitio, nivel, n, torpe = 0.4] = process.argv.slice(2)
 const { automatas } = JSON.parse(readFileSync('src/mapas/datos.json', 'utf8')).normal
+// Para probar cifras: `CIFRAS='1,1.4,.6,1.3'` (ritmo, vida, daño, aguante).
+if (process.env.CIFRAS) { const [ritmo, vida, dano, cosa] = process.env.CIFRAS.split(',').map(Number); NIVELES[nivel] = { ritmo, vida, dano, cosa } }
 const filas = []; let pasos = 0; const lentos = []; let suma = 0
 for (let k = 1; k <= n; k++) {
   const J = crearConquista({ sitio, nivel, semilla: k * 7919, automatas: structuredClone(automatas) })
-  const ia = crearIA(J, torpe === 'prisas' ? { torpe: 0.5, semilla: k, prisas: true } : { torpe: +torpe, semilla: k })
+  const ia = crearIA(J, torpe === 'prisas' ? { torpe: 0.5, semilla: k, prisas: true } : { torpe: Math.abs(+torpe), semilla: k, sola: +torpe < 0 })
   const f = { pico: 0, vivos: 0, muestras: 0, apagados: 0, quietos: 0, malo: 0 }; const antes = new Map()
   while (!J.S.fin && J.S.t < 300) {
     ia(1 / 60)

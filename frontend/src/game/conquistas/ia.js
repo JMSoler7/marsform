@@ -4,7 +4,7 @@
  */
 import { azar as azarDe } from '../muralla/geometria.js'
 
-export function crearIA(J, { torpe = 0.3, semilla = 1, prisas = false } = {}) {
+export function crearIA(J, { torpe = 0.3, semilla = 1, prisas = false, sola = false } = {}) {
   const azar = azarDe(semilla)
   let ex = 0; let ez = 0; let re = 0; let enfria = false; let piensa = 0; let plan = null
   const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -34,6 +34,7 @@ export function crearIA(J, { torpe = 0.3, semilla = 1, prisas = false } = {}) {
   }
   return (dt) => {
     const { yo, S, mando, canon, modo } = J
+    if (modo.descarga && S.descarga <= 0 && modo.oruga.muerden > 3 + torpe * 4 && azar() < dt * (2 - torpe * 1.4)) modo.descarga()
     re -= dt
     piensa -= dt
     if (piensa <= 0 || !plan) { piensa = 0.2 + torpe * 0.9; plan = decide() }
@@ -73,7 +74,7 @@ export function crearIA(J, { torpe = 0.3, semilla = 1, prisas = false } = {}) {
     }
     if (yo.salto <= 0 && (n > 5 || (pega?.k === 2 && pega.wind > 0 && pd < 7)) && azar() > torpe * 0.97) mando.salto = true
     // Los que te siguen: de guardia en los encendidos, primero los más tocados.
-    if (!prisas && modo.pilones && azar() < dt * 0.7) {
+    if (!prisas && !sola && modo.pilones && azar() < dt * 0.7) {
       const on = modo.pilones.filter((p) => !p.down && !p.nido.cerrado).sort((a, b) => a.hp - b.hp)
       J.escolta.forEach((_, i) => { if (i < 2 && on[i]) { const p = on[i]; J.manda(p.x + 2.2, p.z + 1.5, i) } else if (J.ordenes[i]) J.manda(undefined, undefined, i) })
     }

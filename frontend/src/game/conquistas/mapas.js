@@ -16,37 +16,35 @@ function siembra(R, cuantos, { q0, q1, r0 = 1.7, r1 = 3.4, libre }) {
 }
 
 export const SITIOS = {
-  enjambre: {
-    modo: 'nido', nombre: 'El enjambre', lema: 'Un nido en medio y cinco pilones alrededor. Salen a cientos', color: '#8a4229',
-    // `ritmo`: bichos por segundo al empezar y lo que suma cada pilón; `gordos`, de cada cien.
-    reglas: { ritmo: 3.6, sube: 1.1, gordos: 0.07, tope: 130, tarda: 6, aguanta: 18 },
-    crea(semilla) {
-      const pilones = Array.from({ length: 5 }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / 5), 20))
-      const nido = [0, 0]
-      return {
-        claros: [[0, 0, 42], [-38, 0, 12]], salida: [-37, 0], casa: -49, pilones, nidos: [{ x: 0, z: 0, r: 4.6, pilones: [0, 1, 2, 3, 4] }],
-        penas: siembra(azar(semilla), 11, { q0: 26, q1: 38, libre: [[-38, 0, 12], ...pilones.map((p) => [...p, 6])] }),
-        muros: [0, 1, 2, 3, 4].map((i) => [i, (i + 1) % 5]), nido,
+  nido: {
+    modo: 'nido', nombre: 'El nido', lema: 'Enciérralo con pilones de luz. Respira: enciende en la calma y defiende en la oleada', color: '#8a4229',
+    // `ritmo`: bichos por segundo al empezar y lo que suma cada pilón; `gordos`, de cada cien; `patrulla`, cada cuánto salen blindados.
+    reglas: { ritmo: 3.4, sube: 1, gordos: 0.06, tope: 120, tarda: 6, aguanta: 14, patrulla: 30 },
+    /** La celda decide dónde está el nido: en medio, con cuatro o cinco pilones, o contra la pared, con tres. */
+    crea(semilla, forma = semilla % 3) {
+      const R = azar(semilla)
+      const base = { salida: [-37, 0], casa: -49 }
+      if (forma === 2) {
+        const c = [32, 0]
+        const pilones = [PI - 1.05, PI, PI + 1.05].map((a) => polar(a, 27, ...c))
+        return {
+          ...base, claros: [[0, 0, 40], [-38, 0, 12]], pilones, nidos: [{ x: c[0], z: c[1], r: 4.6, pilones: [0, 1, 2] }],
+          penas: siembra(R, 9, { q0: 8, q1: 36, r0: 2.2, libre: [[-38, 0, 14], [...c, 13], ...pilones.map((p) => [...p, 7])] }),
+          muros: [[[24, 38], 0], [0, 1], [1, 2], [2, [24, -38]]],
+        }
       }
-    },
-  },
-  blindados: {
-    modo: 'nido', nombre: 'Los blindados', lema: 'Pocos y acorazados. Las balas les hacen poco: a cañonazos', color: '#5a636c',
-    reglas: { ritmo: 1.15, sube: 0.4, gordos: 1, coraza: 0.45, vida: 1.4, menudos: 0.9, tope: 70, tarda: 8, aguanta: 18 },
-    crea(semilla) {
-      const c = [32, 0]
-      const angulos = [PI - 1.05, PI, PI + 1.05]
-      const pilones = angulos.map((a) => polar(a, 27, ...c))
+      const n = 5 - forma
+      const pilones = Array.from({ length: n }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / n), 20))
       return {
-        claros: [[0, 0, 40], [-38, 0, 12]], salida: [-37, 0], casa: -49, pilones, nidos: [{ x: c[0], z: c[1], r: 4.6, pilones: [0, 1, 2] }],
-        penas: siembra(azar(semilla), 9, { q0: 8, q1: 36, r0: 2.2, libre: [[-38, 0, 14], [...c, 13], ...pilones.map((p) => [...p, 7])] }),
-        muros: [[[24, 38], 0], [0, 1], [1, 2], [2, [24, -38]]],
+        ...base, claros: [[0, 0, 42], [-38, 0, 12]], pilones, nidos: [{ x: 0, z: 0, r: 4.6, pilones: pilones.map((_, i) => i) }],
+        penas: siembra(R, 11, { q0: 26, q1: 38, libre: [[-38, 0, 12], ...pilones.map((p) => [...p, 6])] }),
+        muros: pilones.map((_, i) => [i, (i + 1) % n]),
       }
     },
   },
   gemelos: {
     modo: 'nido', nombre: 'Los gemelos', lema: 'Dos nidos con tres pilones cada uno. Al cerrar el segundo despierta algo enorme', color: '#6b2f24',
-    reglas: { ritmo: 3.6, sube: 1.2, gordos: 0.1, tope: 120, tarda: 6, aguanta: 8, jefe: true },
+    reglas: { ritmo: 3.4, sube: 1.1, gordos: 0.1, tope: 110, tarda: 6, aguanta: 8, jefe: true },
     crea(semilla) {
       const c = [[6, -22], [6, 22]]
       const pilones = c.flatMap(([x, z], k) => [0, 1, 2].map((i) => polar((k ? -PI / 2 : PI / 2) + i * (2 * PI / 3), 13.5, x, z)))

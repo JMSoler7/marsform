@@ -1,10 +1,10 @@
-/** PROTOTIPO. Conquistar una celda andando: tres nidos y la oruga. */
+/** PROTOTIPO. Conquistar una celda andando: el nido, los gemelos y la oruga. */
 import { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import AutomatonArt from '../components/AutomatonArt'
 import { Botones, Campo, Pausa, Tarjeta, tarjetas } from '../components/Combate'
 import { useCombate } from '../hooks/useCombate'
-import { crearConquista } from '../game/conquistas/simulacion'
+import { crearConquista, DESCARGA } from '../game/conquistas/simulacion'
 import { crearEscena } from '../game/conquistas/escena'
 import { crearMinimapa } from '../game/conquistas/minimapa'
 import { SITIOS } from '../game/conquistas/mapas'
@@ -16,15 +16,15 @@ import '../components/Incursion.css'
 import '../components/Saqueo.css'
 import './conquistas.css'
 
-const ORDEN = ['enjambre', 'blindados', 'gemelos', 'oruga']
+const ORDEN = ['nido', 'gemelos', 'oruga']
 const MANDOS = [
   ['Andar', 'W A S D, flechas'], ['Disparar', 'Clic izquierdo'], ['Cañonazo', 'Espacio, Q'], ['Impulso', 'Mayús'],
-  ['Elegir a uno', '1, 2, 3'], ['Mandarlo a un sitio', 'Clic derecho'], ['Que vuelva', 'E'], ['Pausa', 'P, Esc'], ['Silencio', 'M'],
+  ['Elegir a uno', '1, 2, 3'], ['Mandarlo a un sitio', 'Clic derecho'], ['Que vuelva', 'E'], ['Descarga de la oruga', 'F'], ['Pausa', 'P, Esc'], ['Silencio', 'M'],
 ]
-const CLAVE = 'marsform.conquistas_prototipo2'
+const CLAVE = 'marsform.conquistas_prototipo3'
 const lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) ?? {} } catch { return {} } }
 const q = new URLSearchParams(location.search)
-const TERRENOS = Object.fromEntries(ORDEN.map((id) => { const M = SITIOS[id].crea(7); return [id, { M, C: creaTerreno(M) }] }))
+const TERRENOS = Object.fromEntries(ORDEN.map((id) => { const M = SITIOS[id].crea(9); return [id, { M, C: creaTerreno(M) }] }))
 
 function Plano({ id }) {
   const { M, C } = TERRENOS[id]
@@ -80,11 +80,14 @@ function mision(J) {
     const o = modo.nidos.find((x) => !x.cerrado && x.pilones.every((p) => !p.down))
     if (o) return { texto: `Que no caiga ninguno: ${Math.max(0, Math.ceil(D.reglas.aguanta - o.aguanta))} s`, casillas, alerta: true }
     if (S.queda != null) return { texto: `¡Ciérralo! El nido te echa en ${Math.max(0, Math.ceil(S.queda))} s`, casillas, alerta: true }
+    const vivo = modo.nidos.find((x) => x.despierto && !x.cerrado)
+    if (!S.encendiendo && modo.nidos.length === 1 && vivo) return { texto: vivo.oleada ? 'Oleada: defiende los pilones' : 'Calma: enciende el siguiente', casillas, alerta: vivo.oleada }
     return { texto: S.encendiendo ? 'Encendiendo: aguanta aquí' : modo.nidos.length > 1 ? `Encierra los nidos: ${modo.nidos.filter((x) => x.cerrado).length} de 2` : 'Encierra el nido', casillas }
   }
   const vida = modo.oruga.hp / modo.oruga.max
-  if (S.fase === 'viaje') return { texto: 'Llévala a la muralla', barra: S.parte, vida, etiquetas: ['Camino', 'Oruga'] }
-  return { texto: S.parada ? 'La muerden: obra parada' : 'Protégela: levanta el muro', barra: S.parte, vida, etiquetas: ['Muro', 'Oruga'], alerta: S.parada }
+  const carga = 1 - S.descarga / DESCARGA.cada
+  if (S.fase === 'viaje') return { carga, texto: 'Llévala a la muralla', barra: S.parte, vida, etiquetas: ['Camino', 'Oruga'] }
+  return { carga, texto: S.parada ? 'La muerden: obra parada' : 'Protégela: levanta el muro', barra: S.parte, vida, etiquetas: ['Muro', 'Oruga'], alerta: S.parada }
 }
 
 function consejo(J, hechos) {
@@ -94,7 +97,8 @@ function consejo(J, hechos) {
   if (!hechos.has('escolta') && J.S.t > 14) return ['1, 2, 3 y clic derecho', 'para dejar a uno de guardia']
   const { modo, S } = J
   if (modo.pilones && S.t > 16 && S.t < 30) return ['Pilones seguidos', 'el muro los protege']
-  if (J.sitio === 'blindados' && S.t > 30 && S.t < 42) return ['Espacio', 'el cañonazo rompe el blindaje']
+  if (modo.pilones && S.t > 32 && S.t < 44) return ['Espacio', 'el cañonazo rompe a los blindados']
+  if (modo.descarga && S.descarga <= 0 && !S.fin && (modo.oruga.muerden > 3 || !hechos.has('descarga'))) return ['F', 'la oruga se los quita de encima']
   return null
 }
 
@@ -103,17 +107,21 @@ function Partida({ id, nivel, onFin, onMenu }) {
     const semilla = Number(q.get('s')) || Math.floor(Math.random() * 1e9)
     const J = crearConquista({ sitio: id, nivel, semilla, automatas: structuredClone(datos.normal.automatas) })
     J.sitio = id
-    return { J, crearEscena, pintaMapa: crearMinimapa(J) }
+    return { J, aprendida: {}, crearEscena, pintaMapa: crearMinimapa(J) }
   })
-  const { J } = partida
+  const { J, aprendida } = partida
   const combate = useCombate(partida, {
     foto: (juego, hechos) => ({
       automatas: tarjetas(juego), salto: 1 - juego.yo.salto / 2.2, mision: mision(juego), flechas: flechas(juego),
-      elegido: juego.S.elegido, mandados: juego.escolta.map((_, i) => !!juego.ordenes[i]), consejo: consejo(juego, hechos),
+      elegido: juego.S.elegido, mandados: juego.escolta.map((_, i) => !!juego.ordenes[i]), consejo: ((aprendida.hechos = hechos), consejo(juego, hechos)),
     }),
     alTerminar: () => { if (J.S.fin === 'ganas') onFin() },
     espera: { ganas: 3, caes: 1.6 }, guarda: () => {},
     tecla: (codigo, juego, quieto) => {
+      if (codigo === 'KeyF' && juego.modo.descarga) {
+        if (!quieto && juego.modo.descarga()) aprendida.hechos?.add('descarga')
+        return true
+      }
       const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(codigo.replace('Numpad', 'Digit'))
       if (n < 0 || !juego.escolta[n]) return false
       if (!quieto) juego.S.elegido = juego.S.elegido === n ? null : n
@@ -158,6 +166,9 @@ function Partida({ id, nivel, onFin, onMenu }) {
             {hud.mision.barra != null && <span className="cq-barra"><em>{hud.mision.etiquetas[0]}</em><span><s style={{ width: `${hud.mision.barra * 100}%` }} /></span></span>}
             {hud.mision.vida != null && <span className="cq-barra vida"><em>{hud.mision.etiquetas[1]}</em><span><s className={hud.mision.vida < 0.35 ? 'poca' : ''} style={{ width: `${hud.mision.vida * 100}%` }} /></span></span>}
           </div>
+          {hud.mision.carga != null && (
+            <div className={`cq-descarga${hud.mision.carga >= 1 ? ' lista' : ''}`}><kbd>F</kbd> Descarga <span><s style={{ width: `${hud.mision.carga * 100}%` }} /></span></div>
+          )}
           {!pausa && hud.flechas.map((f, i) => (
             <div key={i} className={`saqueo-flecha ${f.clase}`} style={{ transform: `translate(${f.x}px, ${f.y}px)` }}>
               <svg viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${f.a}rad)` }}><path fill="currentColor" d="M5 3l15 9-15 9 4-9z" /></svg>
