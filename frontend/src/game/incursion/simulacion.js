@@ -42,7 +42,7 @@ export function crearIncursion(datos) {
   const sucesos = []
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const S = {
-    t: 0, fase: 'ida', carga: 0, cuenta: 0, fin: null, muertos: 0, temblor: 0,
+    t: 0, fase: 'ida', carga: 0, fuera: false, cuenta: 0, fin: null, muertos: 0, temblor: 0,
     recambio: !!C.desvio, oleada: 0, avisado: false, emboscadas: new Set(),
   }
   const mando = { x: 0, z: 0, ax: 10, az: 0, fuego: false, canon: false, salto: false }
@@ -173,9 +173,14 @@ export function crearIncursion(datos) {
       emite('oleada')
     }
     if (S.fase === 'carga') {
-      if (q < CARGA.cerca) S.carga = min(1, S.carga + dt / pone)
+      // Fuera de la zona la carga se para; lo puesto no se pierde.
+      S.fuera = q >= CARGA.cerca
+      if (!S.fuera) S.carga = min(1, S.carga + dt / pone)
+      // Las sumas de decimales no dan un 1 exacto: sin esto sobraría un paso.
+      if (S.carga > 1 - 1e-6) S.carga = 1
       if (S.carga >= 1) {
         S.fase = 'huida'
+        emite('puesta', { x: nx, z: nz })
         P.manda()
         S.oleada = 0.5
         emite('di', { texto: '¡Sal de aquí!', s: 2.6 })
@@ -213,6 +218,8 @@ export function crearIncursion(datos) {
     get bichos() { return P.bichos },
     get proyectiles() { return P.proyectiles },
     get orden() { return P.orden },
+    /** Los segundos de carga que se enseñan: a 0 solo cuando empieza la huida. */
+    get faltan() { return max(0, ceil((1 - S.carga) * pone - 1e-6)) },
     manda: P.manda,
     rendirse() { acaba('retirada') },
     /** Lo que se le manda al servidor. */

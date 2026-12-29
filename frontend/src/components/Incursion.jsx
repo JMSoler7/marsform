@@ -217,7 +217,7 @@ function foto(J, hechos) {
   const { S, yo } = J
   const automatas = tarjetas(J)
   const meta = S.fase === 'ida' ? 'Al nido'
-    : S.fase === 'carga' ? `Carga ${Math.round(S.carga * 100)} %`
+    : S.fase === 'carga' ? `Carga ${J.faltan} s`
       : S.cuenta.toFixed(1).replace('.', ',')
   // La primera explica los mandos de uno en uno, cuando hacen falta.
   let mando = null
@@ -233,7 +233,7 @@ function foto(J, hechos) {
     ].find(([clave, , , toca]) => toca && !hechos.has(clave))?.slice(1, 3) ?? null
   }
   return {
-    automatas, meta, mando, apura: S.fase === 'huida' && S.cuenta < 10,
+    automatas, meta, mando, apura: S.fase === 'huida' ? S.cuenta < 10 : S.fase === 'carga' && S.fuera,
     sellados: J.tuneles.filter((t) => t.sellado).length,
   }
 }

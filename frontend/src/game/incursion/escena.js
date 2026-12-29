@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { brillo, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
+import { crearAnillo } from './anillo'
 import { crearEscenario } from './escenario'
 import { CARGA } from './simulacion'
 
@@ -74,14 +75,14 @@ export function crearEscena(lienzo, J) {
   const baliza = disco('#7df0ff', 6)
   baliza.position.set(canon.salida[0], 0.25, canon.salida[1])
 
-  // El nido: el núcleo, los huevos y las costillas.
+  // El nido: el núcleo, los huevos y las costillas. Todo bajo: hay que quedarse justo aquí.
   const [nx, nz] = canon.nido
   const costillas = varios(9, (i) => {
     const a = (i / 9) * PI * 2
     const en = (r, y) => [nx + cos(a) * r, y, nz + sin(a) * r]
     return i === 4 || i === 5 ? [] : [
-      T('#3a1c30', en(4.2, 0), en(3.6, 3.2), 0.5, 0.36, 6),
-      T('#4a2440', en(3.6, 3.2), en(1.5, 5), 0.36, 0.06, 6),
+      T('#3a1c30', en(4.2, 0), en(3.7, 1.6), 0.42, 0.3, 6),
+      T('#4a2440', en(3.7, 1.6), en(2.4, 2.4), 0.3, 0.05, 6),
     ]
   })
   const huevos = varios(34, () => {
@@ -90,16 +91,31 @@ export function crearEscena(lienzo, J) {
     return B(['#c98a5a', '#a86a48', '#d9a06a'][floor(R() * 3)], rr(0.4, 0.75), nx + cos(a) * q, 0.4,
       nz + sin(a) * q, 0.85, 1.25, 0.85, 1)
   })
-  malla(scene, une(costillas, huevos), mat.METAL)
-  const nucleo = malla(scene, ico(1.9, 2), new THREE.MeshStandardMaterial({
-    color: '#4a1a2c', emissive: '#c8f04a', emissiveIntensity: 0.55, roughness: 0.25, flatShading: true,
+  // Con material propio: desde la carga se vuelven translúcidos, para que no tapen a nadie.
+  const restos = mat.METAL.clone()
+  malla(scene, une(costillas, huevos), restos)
+  const nucleo = malla(scene, ico(1.7, 2), new THREE.MeshStandardMaterial({
+    color: '#4a1a2c', emissive: '#c8f04a', emissiveIntensity: 0.3, roughness: 0.25, flatShading: true,
   }))
-  nucleo.position.set(nx, 2, nz)
-  const luzNido = new THREE.PointLight('#c8f04a', 34, 24, 1.5)
-  luzNido.position.set(nx, 4, nz)
+  nucleo.position.set(nx, 0.6, nz)
+  const luzNido = new THREE.PointLight('#c8f04a', 16, 18, 1.5)
+  luzNido.position.set(nx, 3, nz)
   scene.add(luzNido)
-  const zona = disco('#8a5a18', CARGA.cerca / 0.89)
-  zona.position.set(nx, 0.3, nz)
+  /** De 0 (macizo) a 1 (translúcido). */
+  let velo = 0
+  function vela(sube, dt) {
+    velo = max(0, min(1, velo + (sube ? dt : -dt) * 3))
+    for (const [m, hasta] of [[restos, 0.35], [nucleo.material, 0.3]]) {
+      const ve = velo > 0
+      if (m.transparent !== ve) {
+        m.transparent = ve
+        m.depthWrite = !ve
+        m.needsUpdate = true
+      }
+      m.opacity = 1 - velo * (1 - hasta)
+    }
+  }
+  const anillo = crearAnillo(lienzo, scene, { x: nx, z: nz, radio: CARGA.cerca, calma })
   const bomba = new THREE.Group()
   bomba.position.set(nx - 3.1, 0, nz + 1.2)
   scene.add(bomba)
@@ -181,10 +197,19 @@ export function crearEscena(lienzo, J) {
       fx.burst(x, 0.3, z, 30, ['#4a231d', '#b07a58', '#2e1428'], 7, { up: 13, s: 1.5 })
       J.S.temblor = max(J.S.temblor, 0.3)
     },
+    puesta({ x, z }) {
+      anillo.destella()
+      fx.wave(x, z, CARGA.cerca * 1.6, '#fff0c0', 0.7)
+      fx.boomLight(x, z, '#ffd070', calma ? 40 : 200)
+    },
     recambio({ x, z }) { fx.wave(x, z, 5, '#6ff0b4', 0.7) },
     fin({ ganada }) { if (ganada) final = 0.001 },
   }
 
+  const marcaCarga = (dt) => anillo.pinta(E.cam, dt, {
+    fase: J.S.fin ? 'fin' : J.S.fase, carga: J.S.carga, fuera: J.S.fuera, faltan: J.faltan,
+    bomba: bomba.position,
+  })
   function pinta(dt, real) {
     E.pinta(dt, real, propios, () => {
       const { S, yo } = J
@@ -204,11 +229,12 @@ export function crearEscena(lienzo, J) {
         v.luz.material.emissiveIntensity = 0.7 + sin(S.t * 3 + i) * 0.25
       })
       const late = calma ? 1 : 1 + sin(S.t * (S.fase === 'ida' ? 2 : 6)) * 0.05
-      nucleo.scale.setScalar(late)
-      nucleo.material.emissiveIntensity = 0.22 + (late - 1) * 2
-      luzNido.intensity = 34 * late
-      zona.visible = S.fase !== 'huida'
-      zona.rotation.y = S.t * 0.6
+      nucleo.scale.set(late, late * 0.7, late)
+      nucleo.material.emissiveIntensity = 0.16 + (late - 1) * 1.2
+      luzNido.intensity = 16 * late
+      vela(S.fase !== 'ida', dt)
+      // Y a los autómatas se les ve aunque se les eche la horda encima.
+      E.transparenta(S.fase !== 'ida')
       bomba.visible = S.fase !== 'ida'
       piloto.visible = S.fase === 'huida' ? S.cuenta % 0.5 > 0.25 : (S.carga * 13) % 1 > 0.5
       baliza.rotation.y = -S.t * 0.5
@@ -218,14 +244,21 @@ export function crearEscena(lienzo, J) {
         recambio.rotation.y = S.t * 0.6
       }
     })
+    marcaCarga(dt)
   }
 
   return {
     pinta,
     /** El cañón entero visto desde arriba, para las capturas. */
     entera: () => E.entera(xs, zs),
-    mide: E.mide,
+    mide() {
+      E.mide()
+      marcaCarga(0)
+    },
     apunta: E.apunta,
-    cierra: E.cierra,
+    cierra() {
+      anillo.cierra()
+      E.cierra()
+    },
   }
 }
