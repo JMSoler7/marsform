@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Tutorial: cuando toca esperar, la tarjeta lleva al saqueo",
+    "texto": "Si en el tutorial te faltan monedas o autómatas, la tarjeta te señala «Saqueo» para que sigas jugando mientras tanto.",
+    "pr": 791,
+    "issue": 788
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Nido: en las primeras partidas, decir que el pilón se enciende quedándose al lado",
     "texto": "En tus primeras partidas en un nido, un consejo te dice que el pilón se enciende quedándote a su lado.",
     "pr": 790,
