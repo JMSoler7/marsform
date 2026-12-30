@@ -24,6 +24,12 @@ for (const primera of [true, false]) {
     J.sucesos.length = 0
   }
   assert.equal(J.faltan, dura)
+  // Con la coraza entera no hay dónde poner la carga, por mucho que se esté encima.
+  for (let i = 0; i < 60; i++) paso(CARGA.cerca - 0.2)
+  assert.equal(J.S.alerta, true)
+  assert.equal(J.S.fase, 'ida')
+  assert.equal(J.S.carga, 0)
+  Object.assign(J.coraza, { hp: 0, sellado: true })
   for (let i = 0; i < 60 * 3; i++) paso(CARGA.cerca - 0.2)
   assert.equal(J.S.fase, 'carga')
   assert.equal(J.S.fuera, false)

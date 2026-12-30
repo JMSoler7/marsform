@@ -30,6 +30,9 @@ Object.assign(J.yo, { x, z })
 J.escolta.forEach((m, n) => Object.assign(m, { x: x - 3, z: z + (n ? 2.5 : -2.5) }))
 Object.assign(J.mando, { ax: ruta[i + 1][0], az: ruta[i + 1][1] })
 
+if (pide.has('alerta')) J.S.alerta = true
+if (pide.has('rota')) { J.S.alerta = true; J.coraza.hp = 0; J.coraza.sellado = true }
+if (pide.has('herida')) { J.S.alerta = true; J.coraza.hp = J.coraza.max * 0.3 }
 const escena = crearEscena(document.querySelector('canvas'), J)
 if (pide.has('arriba')) escena.entera()
 else for (let n = 0; n < 40; n++) escena.pinta(1 / 30, 0)

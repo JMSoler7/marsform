@@ -409,6 +409,9 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 8. **Más barras para el tirador**: la perforación (una bala atraviesa a más de un bicho) y el
    bombardeo (una carga que se lanza donde se apunta) se propusieron y no se han hecho (#831).
 9. **El equilibrio** de módulos, premios y precios: las cifras van a ojo.
+10. **Qué hay dentro del muro** en el mapa y detrás de la muralla en la batalla. De momento, nada: los
+    edificios sueltos se quitaron (30/12/2026). La idea que le gusta al dueño, sin decidir: las máquinas
+    conquistadas, y en la batalla, las que no te llevas.
 
 ---
 
@@ -741,12 +744,18 @@ Entras en un cañón con tus autómatas, llegas al nido, pones la carga y sales 
   (cuenta atrás hasta la salida).
 - **Los túneles sueltan bichos** hasta que se sellan a tiros. Sellarlos no es obligatorio y
   **los sellados se quedan sellados** para el siguiente intento.
-- **Llevas tú el Trípode** y te siguen hasta dos autómatas de los libres, a elegir, con sus
-  cifras según el taller. La habilidad de cada uno va en su versión más simple y la usan solos.
-  Entrando solo, o con uno, hay menos bichos. En un planeta sin Trípode manda el primero que haya.
+- **Vas tú a pie** (el dueño, 30/12/2026) y te siguen hasta tres máquinas de las libres, a elegir,
+  con sus cifras. La habilidad de cada una va en su versión más simple y la usan solas. Con menos
+  escolta hay menos bichos.
+- **Se sale por la puerta de nuestra muralla**, que cierra el cañón por detrás. El cañón es ancho;
+  los dormidos **os oyen venir** de lejos y se levantan en tropel, y cada bicho que tienes encima
+  **te frena**: solo el impulso te saca de en medio.
+- **El nido se defiende:** al acercaros os oye, se levanta entero y hay que **romperle la coraza**
+  a tiros y cañonazos (lleva barra de vida) antes de poder poner la carga. Mientras aguanta, salen
+  defensores de sus grietas.
 - **La primera es corta y fácil** y explica los mandos sobre la marcha, sin ventanas.
 - **Ganada:** revienta el cañón, se vuelve directo al mapa, sin resumen, y la zona se abre.
-- **Perdida o retirada** (cae tu Trípode, o no sales a tiempo): los caídos quedan averiados unos
+- **Perdida o retirada** (caes tú, o no sales a tiempo): los caídos quedan averiados unos
   minutos y se puede volver a intentar.
 
 | mando | qué hace |

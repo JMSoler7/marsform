@@ -1,6 +1,7 @@
 /**
- * Las reglas de la incursión, sin dibujo (`docs/diseno.md` §19): llevas un Trípode, te siguen hasta
- * dos autómatas; hay que llegar al nido, poner la carga y salir antes de que reviente. Se avanza
+ * Las reglas de la incursión, sin dibujo (`docs/diseno.md` §19): vas tú a pie, con tus máquinas de
+ * escolta; sales por la puerta de la muralla, hay que llegar al nido, romperle la coraza, poner la
+ * carga y salir antes de que reviente. Se avanza
  * con `paso(dt)`; lo que hay que enseñar se deja en `sucesos`.
  *
  * `datos` es lo que contesta `incursion/empezar`. Las cifras, sin equilibrar: a ojo.
@@ -24,6 +25,13 @@ export const TUNEL = {
 // La cuenta atrás: lo que se tarda andando en volver, con este margen, y unos segundos de más.
 export const CUENTA = { margen: 1.7, extra: 3, primera: 14 }
 const TOPE = 80
+// El nido: desde dónde os oye (y se levanta entero), lo que aguanta su coraza y lo que le quitan
+// tu cañonazo y tus balas, como a un túnel. Mientras aguanta, no hay dónde poner la carga, y de
+// sus grietas salen a defenderlo.
+export const NIDO = { oye: 30, vida: 520, primera: 240, canonazo: 130, bala: 2.7, radio: 2.8, defensa: 2.6 }
+// Los dormidos os oyen venir, y vosotros ocupáis más: no se pasa entre ellos como si nada.
+const OIDO = 17
+const ESTORBO = { cerca: 1.35, cada: 0.13, minimo: 0.4 }
 
 export function crearIncursion(datos) {
   const R = azar(datos.semilla ^ 0x1c5)
@@ -33,7 +41,7 @@ export function crearIncursion(datos) {
   const C = creaCanon(datos.semilla, { primera, nivel, tuneles: datos.tuneles })
   const [nx, nz] = C.nido
   // Con menos escolta, menos bichos: entrando solo también se puede.
-  const acompanado = [0.65, 0.85, 1][min(2, datos.automatas.length - 1)]
+  const acompanado = [0.65, 0.85, 1, 1.1][min(3, datos.automatas.length - 1)]
   const cuantos = (n) => max(1, Math.round(n * acompanado * min(1.6, 1 + 0.1 * (nivel - 1))
     * (primera ? 0.7 : 1)))
   const aguante = min(1.5, 1 + 0.06 * (nivel - 1))
@@ -43,13 +51,16 @@ export function crearIncursion(datos) {
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const S = {
     t: 0, fase: 'ida', carga: 0, fuera: false, cuenta: 0, fin: null, muertos: 0, temblor: 0,
-    recambio: !!C.desvio, oleada: 0, avisado: false, emboscadas: new Set(),
+    recambio: !!C.desvio, oleada: 0, avisado: false, emboscadas: new Set(), alerta: false, defensa: 3,
   }
   const mando = { x: 0, z: 0, ax: 10, az: 0, fuego: false, canon: false, salto: false }
   const sellados = new Set(datos.sellados)
   const tuneles = C.tuneles.slice(0, datos.tuneles).map(([x, z], i) => ({
     i, x, z, hp: TUNEL.vida, max: TUNEL.vida, sale: 1, vivos: 0, sellado: sellados.has(i), estallidos: 0,
   }))
+
+  const vidaNido = (primera ? NIDO.primera : NIDO.vida) * aguante
+  const coraza = { nido: true, x: nx, z: nz, hp: vidaNido, max: vidaNido, sellado: false, estallidos: 0 }
 
   function acaba(fin) {
     if (S.fin) return
@@ -60,6 +71,12 @@ export function crearIncursion(datos) {
     t.hp -= mio ? n : min(n, max(0, t.hp - t.max * TUNEL.tope))
     if (t.hp > 0 || t.sellado) return
     t.sellado = true
+    if (t.nido) {
+      S.temblor = max(S.temblor, 0.7)
+      emite('rota', { x: t.x, z: t.z })
+      emite('di', { texto: 'Coraza rota: pon la carga', s: 2.6 })
+      return
+    }
     emite('sellado', { x: t.x, z: t.z })
     emite('di', { texto: 'Túnel sellado', s: 1.4 })
   }
@@ -68,20 +85,22 @@ export function crearIncursion(datos) {
     automatas: datos.automatas, C, R, rr, S, mando, emite,
     reglas: {
       acaba,
-      dano: (n) => (primera ? n * 0.6 : n),
+      // Vais uno más y con más sitio: muerden más fuerte.
+      dano: (n) => (primera ? n * 0.6 : n * 1.3),
       cura: { yo: 6, otro: 4 },
       alMorir(b) { if (b.tunel) b.tunel.vivos-- },
       alEstallar(x, z, r, mio) {
-        for (const t of tuneles) {
-          if (t.sellado || hypot(t.x - x, t.z - z) >= r + 1.5) continue
+        for (const t of blancos()) {
+          if (t.sellado || hypot(t.x - x, t.z - z) >= r + (t.nido ? NIDO.radio : 1.5)) continue
           t.estallidos++
           danaTunel(t, mio ? TUNEL.canonazo : TUNEL.estallido, mio)
         }
       },
       // Los túneles abiertos que cruza el tiro antes de la pared.
-      cruzan: (x0, z0, dx, dz, largo) => tuneles.filter((u) => {
+      cruzan: (x0, z0, dx, dz, largo) => blancos().filter((u) => {
         const a = (u.x - x0) * dx + (u.z - z0) * dz
-        return !u.sellado && a > 0 && a < largo && abs((u.x - x0) * dz - (u.z - z0) * dx) < 1.3
+        return !u.sellado && a > 0 && a < largo
+          && abs((u.x - x0) * dz - (u.z - z0) * dx) < (u.nido ? NIDO.radio : 1.3)
       }),
       trasTiro(m, quien, cruza) {
         // Con la cadencia salen más balas: cada una le quita menos al túnel.
@@ -95,9 +114,16 @@ export function crearIncursion(datos) {
       },
       // En la huida corren más: no se les deja atrás del todo.
       velocidad: (b) => (S.fase === 'huida' && b.k < 2 && !primera ? 1.12 : 1),
+      personaje: true,
+      oye: primera ? 13 : OIDO,
+      mordisco: 1.6,
+      cuerpo: 1.15,
+      estorbo: primera ? null : ESTORBO,
     },
   })
   const { yo, escolta, despierta } = P
+  /** Lo que para tus tiros además de los bichos: los túneles y, cuando ya os ha oído, la coraza. */
+  function blancos() { return S.alerta ? [...tuneles, coraza] : tuneles }
   S.cuenta = C.vuelta / yo.velocidad * CUENTA.margen + (primera ? CUENTA.primera : CUENTA.extra)
 
   function nace(k, x, z, dormido = false, tunel = null) {
@@ -166,7 +192,27 @@ export function crearIncursion(datos) {
       emite('recambio', { x: C.desvio[0], z: C.desvio[1] })
       emite('di', { texto: '+50 de blindaje', s: 2 })
     }
-    if (S.fase === 'ida' && q < CARGA.cerca) {
+    // El nido os oye llegar: se levanta entero, y hasta que no le rompáis la coraza no hay carga.
+    if (!S.alerta && q < NIDO.oye && C.recto(yo.x, yo.z, nx, nz, 0)) {
+      S.alerta = true
+      S.temblor = max(S.temblor, 0.8)
+      despierta(nx, nz, C.nido[2] + 6)
+      emite('alerta', { x: nx, z: nz })
+      emite('di', { texto: 'El nido os ha oído. Rómpele la coraza', s: 3.4 })
+      emite('oleada')
+    }
+    // Solo defienden mientras estáis encima: si os retiráis, dejan de salir.
+    if (S.alerta && !coraza.sellado && S.fase === 'ida' && q < NIDO.oye + 6) {
+      S.defensa -= dt
+      const vivos = P.bichos.reduce((n, b) => n + (!b.dead && !b.dormido), 0)
+      if (S.defensa <= 0 && vivos < TOPE - 20) {
+        S.defensa = NIDO.defensa * (primera ? 1.8 : 1)
+        const [x, z] = C.grietas[floor(R() * C.grietas.length)]
+        for (let i = 0; i < cuantos(4); i++) nace(R() < 0.25 ? 1 : 0, x + rr(-2, 2), z + rr(-2, 2))
+        emite('sale', { x, z })
+      }
+    }
+    if (S.fase === 'ida' && coraza.sellado && q < CARGA.cerca) {
       S.fase = 'carga'
       despierta(nx, nz, 20)
       emite('di', { texto: 'Aguanta aquí', s: 2.4 })
@@ -214,7 +260,7 @@ export function crearIncursion(datos) {
   }
 
   return {
-    S, canon: C, pista: datos.pista ?? null, yo, escolta, tuneles, mando, sucesos, paso, primera,
+    S, canon: C, pista: datos.pista ?? null, yo, escolta, tuneles, coraza, mando, sucesos, paso, primera,
     get bichos() { return P.bichos },
     get proyectiles() { return P.proyectiles },
     get orden() { return P.orden },
@@ -228,7 +274,7 @@ export function crearIncursion(datos) {
         ganada: S.fin === 'ganas',
         sellados: tuneles.filter((t) => t.sellado).map((t) => t.i),
         duracion: S.t,
-        caidos: P.todos.filter((m) => m.down).map((m) => m.id),
+        caidos: escolta.filter((m) => m.down).map((m) => m.id),
       }
     },
   }

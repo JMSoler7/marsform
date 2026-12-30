@@ -227,7 +227,9 @@ export default function Incursion({
 function foto(J, hechos) {
   const { S, yo } = J
   const automatas = tarjetas(J)
-  const meta = S.fase === 'ida' ? 'Al nido'
+  const lejos = Math.round(Math.hypot(yo.x - J.canon.nido[0], yo.z - J.canon.nido[1]))
+  const meta = S.fase === 'ida'
+    ? (J.coraza.sellado ? 'Pon la carga' : S.alerta ? 'Rompe la coraza' : `Al nido · ${lejos} m`)
     : S.fase === 'carga' ? `Carga ${J.faltan} s`
       : S.cuenta.toFixed(1).replace('.', ',')
   // La primera explica los mandos de uno en uno, cuando hacen falta.
