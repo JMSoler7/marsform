@@ -29,9 +29,9 @@ from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_
                     oruga, pilones, planeta, poblacion, reservas, saqueo, talleres, toma,
                     terraformacion, zonas)
 from .serializers import (
-    azar_de_celda, blueprint_levels, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta,
-    serialize_blueprint, serialize_briefing, serialize_game, serialize_parcel, serialize_player,
-    serialize_reserves, serialize_soldier_type, serialize_story, tipo_de_celda)
+    azar_de_celda, azar_de_plaga, blueprint_levels, cuadrilla_libre, dificultad_de_muralla,
+    escuadra_propuesta, serialize_blueprint, serialize_briefing, serialize_game, serialize_parcel,
+    serialize_player, serialize_reserves, serialize_soldier_type, serialize_story, tipo_de_celda)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -1140,7 +1140,7 @@ def start_game(request):
         heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
         difficulty = dificultad_de_muralla(
             parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
-            alturas=heights, cuadrilla=crew_stats)
+            alturas=heights, cuadrilla=crew_stats, azar=azar_de_plaga(x, y, seed))
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
         semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty)
@@ -1156,7 +1156,9 @@ def start_game(request):
     elif kind == pilones.ORUGA:
         how = {'reglas': {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}}
     else:
-        how = {'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA)}
+        how = {
+            'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA),
+            'castas': muralla.castas(reglas=MURALLA)}
     return Response({
         'partida': game.pk, 'tipo': kind, 'x': x, 'y': y, 'semilla': game.semilla,
         'dificultad': game.dificultad, 'automatas': automata, **how,

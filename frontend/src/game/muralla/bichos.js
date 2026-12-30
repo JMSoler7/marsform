@@ -1,7 +1,9 @@
 /**
- * Los tres bichos de «La muralla»: el menudo y el gordo son guerreros (cabeza en huso, mandíbula
+ * Los bichos de «La muralla»: el menudo y el gordo son guerreros (cabeza en huso, mandíbula
  * dentada, brazos plegados por encima y patas de guadaña) y el gigante, un tanque de la misma
- * familia. Miran a +x. Con ochenta vivos a la vez, cada uno va con las piezas justas: los ojos van
+ * familia. Las tres castas de las plagas son el mismo guerrero de otro color y con lo suyo: el
+ * alado, dos alas y su sombra; el reventón, un saco a la espalda; el escupidor, la cola en alto con
+ * el veneno y la boca que se enciende. Miran a +x. Con ochenta vivos a la vez, cada uno va con las piezas justas: los ojos van
  * fundidos con el cuerpo.
  */
 import * as THREE from 'three'
@@ -105,6 +107,76 @@ function guerrero(c, { cresta, puas, brazo }) {
   }
 }
 
+/** Un ala: una lámina en punta hacia el lado `s`, con sus dos nervios. */
+function ala(s) {
+  const g = new THREE.BufferGeometry()
+  const p = [[0.45, 0, 0], [0.15, 0.25, 2.5 * s], [-0.85, 0.15, 2.9 * s], [-1.45, 0, 1.5 * s], [-0.6, 0, 0]]
+  g.setAttribute('position', new THREE.Float32BufferAttribute(
+    [1, 2, 3].flatMap((i) => [...p[0], ...p[i], ...p[i + 1]]), 3))
+  g.computeVertexNormals()
+  return g
+}
+
+/**
+ * El material propio de una casta de plaga: brilla un poco de su color, para que se distinga también
+ * de noche y con polvo.
+ */
+const propio = (color) => M('#fff', {
+  vertexColors: true, roughness: 0.3, emissive: color, emissiveIntensity: 0.28,
+})
+
+function alado() {
+  const c = BICHOS.alado
+  return {
+    ...guerrero(c, { cresta: 0.85, puas: 0, brazo: 0.95 }),
+    alas: [-1, 1].map((s) => ({ g: ala(s), s, x: 0.2, y: 2.75, z: 0.35 * s })),
+    matAla: new THREE.MeshBasicMaterial({
+      color: '#a6e4ff', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false,
+      toneMapped: false,
+    }),
+    sombra: {
+      g: new THREE.CircleGeometry(1.7, 16).rotateX(-PI / 2),
+      m: new THREE.MeshBasicMaterial({
+        color: '#0b0610', transparent: true, opacity: 0.45, depthWrite: false,
+      }),
+    },
+  }
+}
+
+function reventon() {
+  const c = BICHOS.reventon
+  return {
+    ...guerrero(c, { cresta: 0.8, puas: 0, brazo: 0.9 }),
+    saco: {
+      x: -1.25, y: 2.35, z: 0,
+      g: une(
+        bola(new THREE.Color('#9dff3c'), 0, 0, 0, 1.25, 1.1, 1.2, 0.2, 1),
+        [[0.3, 0.9, 0.5], [-0.8, 0.6, -0.3], [-0.2, 0.95, -0.6], [-1, 0.1, 0.55]]
+          .map(([x, y, z]) => bola(new THREE.Color('#f2ff9a'), x, y, z, 0.27))),
+      // Tranquilo y a punto de estallar.
+      m: M('#fff', { vertexColors: true, roughness: 0.4, emissive: '#3fae12', emissiveIntensity: 0.55 }),
+      ya: M('#fff', { vertexColors: true, emissive: '#e8ff70', emissiveIntensity: 2.6 }),
+    },
+  }
+}
+
+function escupidor() {
+  const c = BICHOS.escupidor
+  const base = guerrero(c, { cresta: 1, puas: 2, brazo: 0.8 })
+  const veneno = new THREE.Color('#e58cff')
+  return {
+    ...base,
+    // La cola en alto con la bolsa de veneno: es lo que lo distingue desde arriba.
+    cuerpo: mergeGeometries([base.cuerpo, une(
+      tramo([-0.5, 1.6, 0], [-1.7, 2.9, 0], 0.42, 0.34, c.negro),
+      tramo([-1.7, 2.9, 0], [-0.9, 4, 0], 0.34, 0.2, c.raya),
+      bola(veneno, -0.8, 4.05, 0, 0.62, 0.55, 0.55, 0, 1),
+      tramo([-0.4, 4.05, 0], [0.4, 3.7, 0], 0.18, 0, veneno))]),
+    fuego: pon(ico(0.42, 1), 2.55, 1.75, 0),
+    colorFuego: '#d24cff',
+  }
+}
+
 function tanque(c) {
   const cuerpo = [bola(c.negro, -0.4, 0.95, 0, 1.6, 0.5, 1, 0, 1)]
   // Las placas, montadas de atrás adelante, con una fila de púas en cada borde.
@@ -183,6 +255,9 @@ export function moldesDeBicho(luz) {
       guerrero(BICHOS.menudo, { cresta: 0.85, puas: 0, brazo: 0.95 }),
       guerrero(BICHOS.alfa, { cresta: 1.25, puas: 3, brazo: 1.15 }),
       tanque(BICHOS.tanque),
+      { ...alado(), mat: con(propio('#2a8cff')) },
+      { ...reventon(), mat: con(propio('#48c414')) },
+      { ...escupidor(), mat: con(propio('#a02ce0')) },
     ],
     normal: con(M('#fff', { vertexColors: true, roughness: 0.3 })),
     hielo: new THREE.MeshStandardMaterial({
@@ -198,19 +273,33 @@ export function cuerpoBicho(k, tamano, mat) {
   const g = new THREE.Group()
   const t = new THREE.Group()
   g.add(t)
-  const mallas = [malla(t, molde.cuerpo, mat.normal)]
+  const normal = molde.mat ?? mat.normal
+  const mallas = [malla(t, molde.cuerpo, normal)]
   // Solo el gigante da sombra con todo: con la horda encima, las patas y los brazos son cientos.
   const pieza = (p) => {
-    const o = malla(t, p.g, mat.normal, k === 2)
+    const o = malla(t, p.g, normal, k === 2)
     o.position.set(p.x, p.y, p.z)
     mallas.push(o)
     return { ...p, o }
   }
   const v = {
-    g, t, k, mallas, mat: mat.normal, golpe: 0, cargaba: false,
+    g, t, k, mallas, mat: normal, golpe: 0, cargaba: false,
     patas: molde.patas.map(pieza), garras: molde.garras.map(pieza), boca: pieza(molde.boca),
     // Con material propio: cada gigante enciende el suyo.
-    fuego: molde.fuego && malla(t, molde.fuego, brillo('#ff6a1a', 1), false),
+    fuego: molde.fuego && malla(t, molde.fuego, brillo(molde.colorFuego ?? '#ff6a1a', 1), false),
+    // Las alas, el saco y la sombra van con su material: no se visten de hielo ni de herido.
+    alas: molde.alas?.map((p) => {
+      const o = malla(t, p.g, molde.matAla, false)
+      o.position.set(p.x, p.y, p.z)
+      return { ...p, o }
+    }),
+    saco: null,
+    sombra: molde.sombra && malla(g, molde.sombra.g, molde.sombra.m, false),
+  }
+  if (molde.saco) {
+    const o = malla(t, molde.saco.g, molde.saco.m, false)
+    o.position.set(molde.saco.x, molde.saco.y, molde.saco.z)
+    v.saco = { o, molde: molde.saco }
   }
   g.scale.setScalar(tamano)
   return v
@@ -237,7 +326,7 @@ export function animaBicho(v, b, t, dt) {
     v.cargaba = b.wind > 0
     v.golpe = max(0, v.golpe - dt)
     suelta = sin((v.golpe / 0.35) * PI)
-  } else if (!b.run && b.stun <= 0) {
+  } else if (!b.run && b.stun <= 0 && !b.d.escupe && b.hincha == null) {
     const u = min(1, max(0, 1 - b.bite / 0.8))
     if (u < 0.3) suelta = sin((u / 0.3) * PI)
     else carga = (u - 0.3) / 0.7
@@ -254,5 +343,30 @@ export function animaBicho(v, b, t, dt) {
     p.o.rotation.set(0, -p.s * suelta * 0.3, sin(b.ph * 0.5 + p.s) * 0.12 + carga * 0.75 - suelta * 0.8)
   }
   v.boca.o.rotation.z = -0.12 - abs(sin(b.ph * 0.3)) * 0.12 - carga * 0.5 + suelta * 0.2
-  if (v.fuego) v.fuego.material.emissiveIntensity = 1 + carga * 6 + suelta * 3
+  if (v.fuego && grande) v.fuego.material.emissiveIntensity = 1 + carga * 6 + suelta * 3
+  // El escupidor: la boca se enciende y crece mientras carga, y el morro se alza.
+  else if (v.fuego) {
+    v.fuego.material.emissiveIntensity = 0.8 + b.carga * 8
+    v.fuego.visible = b.carga > 0
+    v.fuego.position.set(-2.55 * b.carga * 0.6, -1.75 * b.carga * 0.6, 0)
+    v.fuego.scale.setScalar(1 + b.carga * 0.6)
+    v.t.rotation.z = b.carga * 0.3
+  }
+  // Las alas baten y las patas cuelgan quietas.
+  if (v.alas) {
+    for (const p of v.alas) p.o.rotation.x = -p.s * (0.15 + sin(t * 34 + b.ph) * 0.65)
+    v.t.position.y = sin(t * 7 + b.ph) * 0.2
+    for (const p of v.patas) p.o.rotation.set(-0.5, (p.s < 0 ? PI : 0) + p.abre * p.s, 0)
+  }
+  // El saco late; hinchándose crece y parpadea.
+  if (v.saco) {
+    const h = b.hincha === null ? 0 : 1 - b.hincha / b.d.hincha
+    v.saco.o.scale.setScalar(1 + sin(t * 5 + b.ph) * 0.05 + h * 0.8)
+    v.saco.o.material = h && sin(t * (20 + h * 30)) > 0 ? v.saco.molde.ya : v.saco.molde.m
+  }
+}
+
+/** La sombra del que vuela, siempre en el suelo (`y`, a lo que vuela). */
+export function sombraBicho(v, y) {
+  if (v.sombra) v.sombra.position.y = (0.25 - y) / v.g.scale.y
 }

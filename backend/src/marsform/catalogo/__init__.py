@@ -155,7 +155,8 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     datos = leer_json(ruta)
     secciones = {
         'alturas_iniciales', 'dificultad', 'duracion', 'averia', 'por_nivel',
-        'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra', 'mejoras'}
+        'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra', 'mejoras', 'castas',
+        'plagas'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     if type(datos['escuadra']) is not int or datos['escuadra'] < 1:
@@ -183,6 +184,13 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
         raise CatalogoError(
             f'{ruta.name}: «tirador» lleva justo {", ".join(sorted(cifras))}, mayores que 0; '
             '«calor» y «gigante», hasta 1, y «vuelve», menos de 1')
+    plagas = datos['plagas']
+    nuevas = {'alado', 'reventon', 'escupidor'}
+    if (set(datos['castas']) != nuevas or set(plagas['desde']) != nuevas
+            or set(plagas['manda']) != nuevas or set(plagas['textos']) != nuevas | {'mezcla'}
+            or not 0 <= plagas['sin_castas'] <= 1):
+        raise CatalogoError(
+            f'{ruta.name}: «castas» y «plagas» llevan justo {", ".join(sorted(nuevas))}')
     comprobar_entradas(
         datos['automatas'],
         {'key', 'fuerza', 'vida', 'dano', 'disparo', 'recarga', 'velocidad', 'construir', 'habilidad',

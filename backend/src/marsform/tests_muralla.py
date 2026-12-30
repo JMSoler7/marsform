@@ -1005,3 +1005,98 @@ class FichaDelTallerTests(TestCase):
                     (row['vida'], row['dano']), (stats['vida'], stats['dano']),
                     (key, row['level']))
         self.assertNotIn('vida', ladders['solar'][0])
+
+
+def celda_con_plaga(key, anillo, brigada=('raso', 'raso', 'cryo')):
+    """Un caso de partida cuya celda tiene la plaga `key`."""
+    alturas = muralla.alturas_de([], reglas=MURALLA)
+    entran = automatas(*brigada)
+    for paso in range(1000):
+        dificultad = muralla.dificultad(
+            anillo, nido=False, guardia=False, alturas=alturas, cuadrilla=entran, reglas=MURALLA,
+            azar=paso / 1000)
+        if dificultad['plaga'] and dificultad['plaga']['key'] == key:
+            return {'dificultad': dificultad, 'alturas': alturas, 'automatas': entran}
+    raise AssertionError(f'no hay plaga {key} en el anillo {anillo}')
+
+
+class PlagaTests(SimpleTestCase):
+    """Qué castas trae la horda de cada celda (`motor.muralla.plaga`)."""
+
+    def plagas(self, anillo):
+        return [muralla.plaga(anillo, paso / 300, reglas=MURALLA) for paso in range(300)]
+
+    def test_cada_casta_sale_desde_su_anillo(self):
+        self.assertEqual(set(self.plagas(1)), {None})
+        for anillo, castas in (
+                (2, {'reventon'}), (3, {'reventon', 'alado'}),
+                (4, {'reventon', 'alado', 'escupidor'})):
+            hay = [one for one in self.plagas(anillo) if one]
+            self.assertEqual({casta for one in hay for casta in one['partes']}, castas, anillo)
+
+    def test_un_tercio_de_las_celdas_va_sin_castas_nuevas(self):
+        self.assertAlmostEqual(self.plagas(5).count(None) / 300, 1 / 3, delta=0.03)
+
+    def test_la_partida_la_lleva(self):
+        celda = celda_con_plaga('mezcla', 4)
+
+        self.assertEqual(celda['dificultad']['plaga']['nombre'], 'De todo')
+        self.assertEqual(
+            celda['dificultad']['plaga']['partes'],
+            {'alado': 0.14, 'reventon': 0.07, 'escupidor': 0.05})
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class CastasTests(SimpleTestCase):
+    """Alado, reventón y escupidor en la simulación de verdad (`muralla-plagas.mjs`)."""
+
+    CELDAS = (
+        ('reventon', 2), ('alado', 3), ('mezcla', 3), ('escupidor', 4), ('mezcla', 4))
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        base = caso(('raso', 'raso'), 4, partidas=0)
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-plagas.mjs')],
+            input=json.dumps({
+                **base, 'castas': muralla.castas(reglas=MURALLA), 'semillas': 4,
+                'celdas': [celda_con_plaga(key, anillo) for key, anillo in cls.CELDAS]}),
+            capture_output=True, text=True, check=True, timeout=300)
+        cls.medida = json.loads(salida.stdout)
+
+    def test_al_alado_no_le_dan_los_canones_y_el_hielo_lo_tumba(self):
+        alado = self.medida['alado']
+        self.assertEqual(alado['canon'], 0, alado)
+        self.assertTrue(alado['bala'], alado)
+        self.assertTrue(alado['cruza'], alado)
+        self.assertTrue(alado['cae'], alado)
+
+    def test_el_reventon_dana_a_los_de_al_lado_y_helado_no(self):
+        reventon = self.medida['reventon']
+        self.assertGreater(reventon['vecino'], 0, reventon)
+        self.assertAlmostEqual(reventon['automata'], 16, delta=0.5)
+        self.assertEqual(reventon['cadena'], 3, reventon)
+        self.assertEqual(reventon['helado'], 0, reventon)
+        self.assertTrue(0.8 <= reventon['solo'] <= 1.5, reventon)
+
+    def test_la_gota_del_escupidor_sube_el_calor_del_arma(self):
+        escupidor = self.medida['escupidor']
+        self.assertTrue(16 <= escupidor['lejos'] <= 20, escupidor)
+        self.assertAlmostEqual(escupidor['calor'], 0.3, delta=0.02)
+        self.assertAlmostEqual(escupidor['cada'], 3.6, delta=0.1)
+
+    def test_la_celda_siempre_se_acaba_y_se_puede_ganar(self):
+        celdas = self.medida['celdas']
+        for celda in celdas:
+            with self.subTest(**{k: celda[k] for k in ('plaga', 'anillo', 'semilla')}):
+                # «Noche cerrada» llega a los 590 s: antes, nadie se ha quedado esperando.
+                self.assertLess(celda['segundos'], 300, celda)
+                self.assertGreater(celda['nuevas'], 0, celda)
+                self.assertLessEqual(celda['escupidores'], 3, celda)
+        for key, anillo in self.CELDAS:
+            with self.subTest(plaga=key, anillo=anillo):
+                self.assertTrue(any(
+                    c['ganada'] for c in celdas if (c['plaga'], c['anillo']) == (key, anillo)),
+                    celdas)

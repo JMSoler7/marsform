@@ -9,15 +9,19 @@
 export function juegaPaso(J) {
   const { bots, segs, mando } = J
   const bugs = J.bugs.filter((b) => !b.dead && !b.fly)
+  const enElSuelo = (e) => !e.d.vuela
   const abiertos = segs.filter((s) => !s.lock).sort((a, c) => a.h - c.h)
   const caido = bots.find((o) => o.down)
   const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
   const ayudante = caido && bots.filter((o) => !o.down)
     .sort((a, c) => distancia(a, caido) - distancia(c, caido))[0]
 
-  // El tirador: al bicho que más cerca tenga de un autómata, y suelta antes de que se bloquee.
+  // El tirador: primero a los escupidores; después, al bicho que más cerca tenga de un autómata,
+  // contando a los alados por el doble de cerca porque solo él les llega. Suelta antes de que se
+  // bloquee.
   if (J.tirador) {
-    const apuro = (e) => Math.min(...bots.filter((o) => !o.down).map((o) => distancia(e, o)))
+    const apuro = (e) => (e.d.escupe ? -1
+      : Math.min(...bots.filter((o) => !o.down).map((o) => distancia(e, o))) * (e.d.vuela ? 0.5 : 1))
     const blanco = J.bugs.filter((b) => !b.dead).sort((a, c) => apuro(a) - apuro(c))[0]
     if (blanco) mando.tiro = { x: blanco.x, z: blanco.z }
     mando.fuego = !!blanco && J.tirador.calor < 0.85
@@ -63,9 +67,9 @@ export function juegaPaso(J) {
     }
     if (b.habilidad === 'canonazo' && cerca && d < 15) usa(cerca.x, cerca.z)
     if (b.habilidad === 'congelar' && cerca && d < 11) usa(cerca.x, cerca.z)
-    if (b.habilidad === 'embestir' && cerca && d < 7 && !caido) usa(cerca.x, cerca.z)
+    if (b.habilidad === 'embestir' && cerca && enElSuelo(cerca) && d < 7 && !caido) usa(cerca.x, cerca.z)
     // La barrera, por delante del bicho más cercano, en su camino hacia la colonia.
-    if (b.habilidad === 'barrera' && cerca && d < 13) {
+    if (b.habilidad === 'barrera' && cerca && enElSuelo(cerca) && d < 13) {
       const q = Math.hypot(cerca.x, cerca.z) || 1
       usa(cerca.x - (cerca.x / q) * 1.5, cerca.z - (cerca.z / q) * 1.5)
     }

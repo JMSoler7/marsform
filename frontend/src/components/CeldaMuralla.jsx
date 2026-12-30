@@ -78,6 +78,9 @@ export default function CeldaMuralla({
         {tipo === 'muralla' && (
           <>
             <span className="celda-bichos">{NIVELES[partida.nivel]}</span>
+            {partida.plaga && (
+              <span className="celda-plaga" data-plaga={partida.plaga.key}>{partida.plaga.nombre}</span>
+            )}
             {partida.gigantes > 0 && (
               <span className="celda-gigante">
                 {partida.gigantes === 1 ? 'con gigante' : `con ${partida.gigantes} gigantes`}

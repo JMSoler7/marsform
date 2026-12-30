@@ -122,11 +122,37 @@ def _compensa(cuadrilla, anillo, *, reglas):
     return obra, fuerza
 
 
-def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
+def plaga(anillo, azar, *, reglas):
+    """Las castas de más que trae la horda de una celda de este anillo, o `None` si no trae. `azar`
+    es el número propio de la celda, de 0 a menos de 1: la misma celda tiene siempre la misma plaga.
+    Devuelve su `key` (la casta que manda, o `mezcla`), `nombre`, `aviso` y `partes`, qué parte de
+    la horda es de cada casta.
+    """
+    plagas = reglas['plagas']
+    hay = [casta for casta, desde in plagas['desde'].items() if anillo >= desde]
+    if not hay or azar < plagas['sin_castas']:
+        return None
+    opciones = hay + (['mezcla'] if len(hay) > 1 else [])
+    cual = (azar - plagas['sin_castas']) / (1 - plagas['sin_castas'])
+    key = opciones[min(len(opciones) - 1, int(cual * len(opciones)))]
+    partes = plagas['mezcla'] if key == 'mezcla' else plagas['manda'][key]
+    return {
+        'key': key, **plagas['textos'][key],
+        'partes': {casta: parte for casta, parte in partes.items() if casta in hay},
+    }
+
+
+def castas(*, reglas):
+    """Las cifras de las castas de las plagas, que viajan con la partida."""
+    return {key: dict(cifras) for key, cifras in reglas['castas'].items()}
+
+
+def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas, azar=None):
     """Los parámetros de la partida de una celda. Crecen con el anillo, y un nido de jefe o La
     Guardia los suben por encima (en el anillo 1 no hay ni lo uno ni lo otro). Lo que ponen el
     anillo y la celda es para la brigada de referencia: con menos, hay menos bichos. Se congelan al
-    empezar. `obra` ya no cambia nada en la partida: el muro solo sube matando (#604).
+    empezar. `obra` ya no cambia nada en la partida: el muro solo sube matando (#604). Con `azar`,
+    el número de la celda, lleva además su `plaga` (ver `plaga`).
 
     `cuadrilla` son las `estadisticas` de los autómatas que entran.
     """
@@ -183,6 +209,7 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
         'velocidad_bichos': round(valores['velocidad_bichos'], 2),
         'duracion_minima': int(minima),
         'duracion_maxima': duracion['maxima'],
+        'plaga': None if azar is None else plaga(anillo, azar, reglas=reglas),
     }
 
 

@@ -2,7 +2,7 @@
  * El minimapa de «La muralla avanza»: la celda desde arriba, con sus tramos, los autómatas, los
  * bichos y la horda que espera fuera, en un canvas 2D. Lee la partida y la pinta; no decide nada.
  */
-import { COLORES } from './colores'
+import { COLORES, PUNTOS_PLAGA } from './colores'
 import { P } from './geometria'
 
 // Arriba es arriba en pantalla y a la izquierda queda la muralla de la colonia. Recoge hasta donde
@@ -12,8 +12,9 @@ const X0 = -15
 const ALTO = 200
 const ANCHO = 280
 const BICHO = '#d4f04a'
-// Medio lado de cada punto, en píxeles (del menudo y del gordo), y el radio del gigante.
-const PUNTO = [1.3, 2, 7]
+// Medio lado de cada punto, en píxeles, por casta; el del gigante es su radio. Las castas de las
+// plagas, algo más grandes, para que se distinga su color.
+const PUNTO = [1.3, 2, 7, 1.8, 2.4, 2.4]
 
 const { min, PI } = Math
 
@@ -88,12 +89,25 @@ function pintaBichos(c, J, px) {
   const grandes = J.masa.gigantes.slice()
   // Los menudos y gordos, cuadrados: con cientos, pintar redondeles cuesta el triple.
   c.fillStyle = BICHO
-  const punto = (o, r) => c.fillRect(o.x - r, o.z - r, 2 * r, 2 * r)
-  for (const o of J.masa.esperan) punto(o, PUNTO[0] * px)
+  const punto = (o, k) => {
+    const r = PUNTO[k] * px
+    c.fillRect(o.x - r, o.z - r, 2 * r, 2 * r)
+  }
+  // Los de plaga, después y cada uno de su color.
+  const plaga = []
+  for (const o of J.masa.esperan) {
+    if (o.k === undefined) punto(o, 0)
+    else plaga.push(o)
+  }
   for (const b of J.bugs) {
     if (b.dead) continue
     if (b.k === 2) grandes.push(b)
-    else punto(b, PUNTO[b.k] * px)
+    else if (b.k > 2) plaga.push(b)
+    else punto(b, b.k)
+  }
+  for (const o of plaga) {
+    c.fillStyle = PUNTOS_PLAGA[o.k]
+    punto(o, o.k)
   }
   for (const o of grandes) disco(c, o.x, o.z, PUNTO[2] * px, BICHO, '#ff3018', 2.5 * px)
 }

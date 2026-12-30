@@ -92,6 +92,10 @@ export const SONIDOS = {
   armalista: () => { o(600, 600, 0.05, 0.25, 'square'); o(900, 900, 0.07, 0.25, 'square', 0.08) },
   // Los que caen uno tras otro.
   baja: sinPisarse(0.08, () => n(700, 0.12, 0.3, 2, 200)),
+  revienta: sinPisarse(0.08, () => { n(900, 0.35, 0.9, 0.7, 90, 'lowpass'); o(260, 50, 0.3, 0.6) }),
+  hincha: sinPisarse(0.2, () => o(160, 520, 0.7, 0.25, 'sawtooth')),
+  escupe: () => { n(1800, 0.2, 0.5, 2, 400); o(700, 220, 0.25, 0.3, 'triangle') },
+  acido: () => { n(4200, 0.6, 0.55, 1.5, 900, 'highpass'); o(300, 90, 0.4, 0.3, 'square') },
   oleada: () => { o(75, 48, 1, 0.55, 'sawtooth'); n(180, 0.9, 0.6, 1, 90) },
   estallido: () => { n(500, 0.6, 1.3, 0.5, 60, 'lowpass'); o(120, 32, 0.5, 1) },
   hielo: () => { n(5200, 0.5, 0.6, 3, 1800); o(1500, 2600, 0.25, 0.12) },

@@ -759,7 +759,7 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         partida = dificultad_de_muralla(
             cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
-            cuadrilla=cuadrilla)
+            cuadrilla=cuadrilla, azar=azar_de_plaga(x, y, colony.semilla))
         # La franja elige por las cifras de la muralla; de una a pie, además, dice que lo es.
         tipo = tipo_de_celda(cell, player, a_pie)
         if tipo in pilones.A_PIE:
@@ -930,6 +930,11 @@ def azar_de_celda(x, y, seed):
     return terrain.cell_hash(mezcla % 65536, (mezcla // 65536) % 65536)
 
 
+def azar_de_plaga(x, y, seed):
+    """El número de la celda, de 0 a menos de 1, del que sale su plaga (`motor.muralla.plaga`)."""
+    return (azar_de_celda(y + 131, x + 977, seed) % 10007) / 10007
+
+
 def tipo_de_celda(parcel, player, a_pie=None):
     """`motor.pilones.MURALLA`, `NIDO` u `ORUGA`. Una celda con el muro a medias sigue siendo muralla."""
     if a_pie is None:
@@ -994,7 +999,7 @@ def serialize_briefing(parcel, player, pedida=None):
         'partida': {
             **dificultad_de_muralla(
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
-                cuadrilla=cuadrilla),
+                cuadrilla=cuadrilla, azar=azar_de_plaga(parcel.x, parcel.y, player.map_seed)),
             'alturas': alturas,
         },
         # Los chasis que entrarían, uno por autómata, y cuántos caben como mucho.

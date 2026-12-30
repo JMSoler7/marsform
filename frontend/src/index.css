@@ -2065,6 +2065,20 @@ button.alarm:hover { filter: brightness(1.2); }
   color: var(--paper);
 }
 
+/* La plaga de la celda, del color de su casta. */
+.celda-plaga {
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font-family: var(--letra);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #E9DCCB;
+}
+.celda-plaga[data-plaga="alado"] { color: #5CC8FF; }
+.celda-plaga[data-plaga="reventon"] { color: #7DE83A; }
+.celda-plaga[data-plaga="escupidor"] { color: #D98CFF; }
+
 .celda-gigante {
   padding: 2px 7px;
   border: 1px solid currentColor;

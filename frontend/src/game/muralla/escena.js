@@ -23,7 +23,7 @@ import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } fro
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
 import { BOCA, cuerpoTirador } from './tirador'
-import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from './bichos'
+import { animaBicho, cuerpoBicho, moldesDeBicho, sombraBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
 import { crearRestos } from './restos'
 import { COLORES } from './colores'
@@ -414,14 +414,44 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   // ---------- bichos y proyectiles ----------
   const molde = moldesDeBicho(luz.bichos)
   const vivos = new Map()
-  const libres = [[], [], []]
+  const libres = [[], [], [], [], [], []]
   const balas = new Map()
   const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
+  // El aro en el suelo del escupidor que carga, y las gotas de ácido en el aire.
+  const cargas = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
+  const acido = brillo('#d24cff', 3)
+  const gotaGeo = ico(0.55, 1)
+  const gotas = new Map()
+
+  function pintaGotas(dt) {
+    const hay = new Set()
+    for (const g of J.gotas) {
+      hay.add(g.uid)
+      let m = gotas.get(g.uid)
+      if (!m) {
+        m = malla(scene, gotaGeo, acido, false)
+        gotas.set(g.uid, m)
+      }
+      const t = min(1, g.t)
+      m.position.set(lerp(g.x, PUESTO.x, t), lerp(2, PUESTO.y + 1, t) + sin(t * PI) * 6,
+        lerp(g.z, PUESTO.z, t))
+      if (dt > 0) {
+        fx.burst(m.position.x, m.position.y, m.position.z, 1, ['#d24cff', '#f0b0ff'], 0.6,
+          { glow: 1, life: 0.35, g: 2, up: 0.4 })
+      }
+    }
+    for (const [uid, m] of gotas) {
+      if (hay.has(uid)) continue
+      scene.remove(m)
+      gotas.delete(uid)
+    }
+  }
 
   function pintaBichos(dt) {
     const hay = new Set()
     let aviso = 0
+    let carga = 0
     for (const b of J.bugs) {
       hay.add(b.uid)
       // Reventado: ya no hay bicho, solo lo que sale despedido.
@@ -441,9 +471,19 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
         vivos.set(b.uid, v)
       }
       v.g.position.set(b.x, b.y, b.z)
-      const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
+      const m = b.fz > 0 ? molde.hielo
+        : b.hurt > 0 ? molde.herido : molde.moldes[b.k].mat ?? molde.normal
       visteBicho(v, m, molde)
       v.g.scale.setScalar(b.d.s)
+      sombraBicho(v, b.y)
+      if (b.carga > 0 && carga < cargas.length) {
+        const t = cargas[carga++]
+        t.visible = true
+        t.position.set(b.x, 0.35, b.z)
+        t.scale.setScalar(2.8 - b.carga * 1.4)
+        t.material.color.set('#d24cff')
+        t.material.opacity = 0.5 + b.carga * 0.5
+      }
       if (b.fly) {
         v.t.rotation.set(b.rx, 0, b.rz)
         continue
@@ -461,6 +501,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       }
     }
     for (let i = aviso; i < avisos.length; i++) avisos[i].visible = false
+    for (let i = carga; i < cargas.length; i++) cargas[i].visible = false
     for (const [uid, v] of vivos) {
       if (hay.has(uid)) continue
       scene.remove(v.g)
@@ -590,6 +631,21 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
         break
       }
       case 'oleada': SONIDOS.oleada(); break
+      case 'revienta':
+        SONIDOS.revienta()
+        fx.wave(e.x, e.z, e.r, '#8dff3a', 0.45)
+        fx.boomLight(e.x, e.z, '#8dff3a', 350)
+        fx.burst(e.x, 1, e.z, 40, ['#8dff3a', '#e8ff70', '#3fae12'], 10, { glow: 1, life: 0.55 })
+        break
+      case 'hincha': SONIDOS.hincha(); break
+      case 'escupe':
+        SONIDOS.escupe()
+        fx.burst(e.x, 2, e.z, 10, ['#d24cff', '#f0b0ff'], 5, { glow: 1, life: 0.4 })
+        break
+      case 'acido':
+        SONIDOS.acido()
+        fx.burst(PUESTO.x, PUESTO.y + 1, PUESTO.z, 24, ['#d24cff', '#f0b0ff'], 6, { glow: 1, life: 0.6 })
+        break
       case 'embiste': SONIDOS.embestida(); break
       case 'choque': SONIDOS.romper(); break
       case 'aplasta': SONIDOS.aplasta(); break
@@ -810,6 +866,9 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   // El arma apunta a la altura de un cuerpo, no al suelo: se dispara a lo que se ve.
   const cuerpos = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.7)
   const enCuerpos = new THREE.Vector3()
+  const arriba = new THREE.Vector3(0, 1, 0)
+  const enAlto = new THREE.Plane()
+  const punto2 = new THREE.Vector3()
 
   return {
     /** Vuelve a medir el lienzo y lo pinta: cambiar de tamaño lo borra. */
@@ -826,7 +885,13 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       if (!rayo.ray.intersectPlane(suelo, punto) || !rayo.ray.intersectPlane(cuerpos, enCuerpos)) {
         return null
       }
-      return { x: punto.x, z: punto.z, tiro: { x: enCuerpos.x, z: enCuerpos.z } }
+      // Adonde va el arma: a la altura de un cuerpo y, en `alto`, a la de los que vuelan.
+      const tiro = { x: enCuerpos.x, z: enCuerpos.z }
+      const vuela = J.castas.find((c) => c.vuela)
+      if (vuela && rayo.ray.intersectPlane(enAlto.set(arriba, -(vuela.altura + 0.4)), punto2)) {
+        tiro.alto = { x: punto2.x, z: punto2.z }
+      }
+      return { x: punto.x, z: punto.z, tiro }
     },
     /** El camino contrario: en qué punto de la pantalla se ve un punto de la escena. */
     enPantalla(x, y, z) {
@@ -841,6 +906,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
       pintaTirador(dt)
       pintaBichos(dt)
       pintaBarreras()
+      pintaGotas(dt)
       pintaMuros(dt)
       restos.avanza(dt, J.segs)
       fx.avanza(dt)
@@ -862,6 +928,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     cierra() {
       removeEventListener('resize', mide)
       barrasGigantes?.cierra()
+      gotaGeo.dispose()
+      acido.dispose()
       for (const geo of hechas.values()) {
         geo.cuerpo?.dispose()
         geo.luz?.dispose()

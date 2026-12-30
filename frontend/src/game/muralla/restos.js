@@ -312,7 +312,7 @@ export function crearRestos(scene, altura) {
     const r = gigante ? 3.6 : 0.45 + s * 0.85
     charco(x + dx * r * 0.4, z + dz * r * 0.4, r, a)
     for (let i = 0; i < (gigante ? 6 : 0); i++) charco(x + rr(-4, 4), z + rr(-4, 4), rr(1.2, 2.4), rr(0, 6.3))
-    for (let i = 0; i < (gigante ? 22 : k + 2); i++) {
+    for (let i = 0; i < (gigante ? 22 : s > 0.6 ? 3 : 2); i++) {
       pata(x + rr(-0.5, 0.5) * s, 0.6 + s, z + rr(-0.5, 0.5) * s, gigante ? rr(1.5, 2.4) : s * rr(1.2, 1.7),
         dx, dz, rr(2, gigante ? 9 : 6))
     }

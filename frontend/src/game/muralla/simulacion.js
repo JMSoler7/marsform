@@ -12,23 +12,36 @@ import { ALCANCE, ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, s
 import { crearMasa } from './masa'
 import { piedras } from './piedras'
 
-const { sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
+const { abs, sin, cos, min, max, hypot, atan2, floor, sqrt, PI } = Math
 
 // Las castas: la menuda, la gorda y el gigante. `s` es su tamaño; `peso`, lo que vale su muerte
-// al repartir el muro que falta.
+// al repartir el muro que falta. Las tres de las plagas (alado, reventón y escupidor) van detrás y
+// sus cifras las manda el servidor (`catalogo/muralla.json`).
 export const CASTAS = [
   { hp: 11, v: 6.2, s: 0.46, d: 1.5, peso: 1 },
   { hp: 28, v: 4.4, s: 0.7, d: 3, peso: 2 },
   { hp: 900, v: 2.5, s: 2.15, d: 0, peso: 20, gigante: true },
 ]
 
+/** El índice de cada casta de plaga en `castas`. */
+export const ALADO = 3
+export const REVENTON = 4
+export const ESCUPIDOR = 5
+const PLAGA = { alado: ALADO, reventon: REVENTON, escupidor: ESCUPIDOR }
+
+/** Una casta del catálogo, con los nombres cortos de las de aquí. */
+const casta = (c, extra) => ({
+  ...c, hp: c.vida, v: c.velocidad, s: c.tamano, d: c.mordisco, ...extra,
+})
+
 /** Desde que un tramo asoma del suelo, para: no se cruza andando; a medias, solo saltando. */
 export const ASOMA = 0.12
 // A cuánto se queda cada casta de un muro y cuánto ocupa junto a una piedra o un poste.
-const CUERPOS = CASTAS.map((d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 }))
+const cuerpoDe = (d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 })
 const AUTOMATA = { muro: 0, bulto: 0.9 }
-// Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
-const ROE = [0.0025, 0.005]
+// Lo que roe cada bicho por segundo, por casta; a un tramo por debajo de la mitad, el doble. Ni el
+// gigante ni el alado roen.
+const ROE = [0.0025, 0.005, 0, 0, 0.005, 0.005]
 // Saltar un tramo a medias (menudo y gordo; el gigante no salta): cuanto más alto, más se tarda en
 // cada intento (segundos, la base y lo que añade un tramo entero) y menos veces sale (`1 - h`).
 const INTENTO = [0.3, 2]
@@ -56,17 +69,40 @@ const MIGA = 1e-6
 const TROTE = 0.35
 
 // Cuánto se desvía como mucho cada bala del tirador de donde se apunta, y con qué fuerza despide
-// al que mata (menudo, gordo).
+// al que mata, por casta.
 const DISPERSION = 0.45
-const DESPIDE = [14, 8]
+const DESPIDE = [14, 8, 0, 14, 8, 8]
+// El escupidor no se pone detrás de la colonia: esta es la `x` más baja en la que se planta.
+const ESCUPE_DESDE = -9
 
 // Dónde aterriza cada autómata; a partir del quinto, en un corro dentro de la celda.
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
 
-export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
+export function crearPartida({
+  semilla, dificultad, alturas, automatas, tirador: arma, castas: nuevas,
+}) {
   const R = azar(semilla)
   const rr = (a, b) => a + R() * (b - a)
+  const castas = nuevas ? [
+    ...CASTAS,
+    casta(nuevas.alado, { vuela: true }),
+    casta(nuevas.reventon, { revienta: true }),
+    casta(nuevas.escupidor, { escupe: true }),
+  ] : CASTAS
+  const CUERPOS = castas.map(cuerpoDe)
+  // Su azar va aparte: una celda sin plaga sale igual que siempre.
+  const azarPlaga = azar(semilla ^ 0x9a6a)
+  const partes = nuevas ? Object.entries(dificultad.plaga?.partes ?? {}) : []
+  /** La casta de plaga del que espera en la masa, o nada si es de los de siempre. */
+  const sorteaCasta = () => {
+    let u = azarPlaga()
+    for (const [clave, parte] of partes) {
+      u -= parte
+      if (u < 0) return PLAGA[clave]
+    }
+    return undefined
+  }
 
   const S = {
     t: 0, next: 0.6, gigantes: 0, combo: 0, ct: 0, mejor: 0, muertos: 0, end: 0, ganada: null,
@@ -107,6 +143,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   })
   let bugs = []
   let shells = []
+  // Los reventones que están a punto de estallar y las gotas de ácido que van por el aire.
+  let mechas = []
+  let gotas = []
   // Las barreras plantadas. No son tramos del muro: no cuentan para cerrar la celda.
   let barreras = []
   let serie = 0
@@ -133,6 +172,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   // celda (`masa.js`). Los gigantes esperan en ella como los demás.
   const total = dificultad.horda ?? 0
   const masa = crearMasa({ semilla, total, gigantes: dificultad.gigantes ?? 0 })
+  if (partes.length) for (const o of masa.esperan) o.k = sorteaCasta()
   // Los tramos que faltan por cerrar al empezar: cada uno menos el último suelta una oleada.
   const porCerrar = segs.filter((s) => !s.lock).length
   const guardados = porCerrar > 1 ? Math.round(total * RESERVA) : 0
@@ -158,10 +198,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   const gigante = dificultad.gigante ?? 1
 
   function bicho(k, x, z) {
-    const d = CASTAS[k]
+    const d = castas[k]
     const hp = d.hp * dificultad.vida_bichos * (k === 2 ? gigante : 1)
     const b = {
-      uid: ++serie, k, d, x, z, ox: x, oz: z, wp: null, y: 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
+      uid: ++serie, k, d, x, z, ox: x, oz: z, wp: null, y: d.vuela ? d.altura : 0, vx: 0, vy: 0, vz: 0, hp, hp0: hp,
       dir: atan2(-z, -x), fz: 0, fly: false, stun: 0, think: 0, bite: R(), ph: R() * 9,
       off: rr(-0.7, 0.7), dead: 0, hurt: 0, slam: 2.5, wind: 0, hitBy: null,
       sp: rr(0.85, 1.15), seg: null, prey: null, cebo: null, slow: 0, rx: 0, rz: 0, run: 0,
@@ -169,6 +209,13 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       botin: 0,
       // El salto que está dando, y lo que le queda para el siguiente intento.
       salta: null, intento: null,
+      // Del reventón, lo que le queda hinchándose; del alado, si cae helado; del escupidor, a qué
+      // distancia se planta, lo que le falta para escupir y cuánto lleva cargado (de 0 a 1).
+      hincha: null, cae: false, radio: 0, reloj: 0, carga: 0,
+    }
+    if (d.escupe) {
+      b.radio = d.cerca + azarPlaga() * (d.lejos - d.cerca)
+      b.reloj = d.carga + azarPlaga() * (d.cada - d.carga)
     }
     bugs.push(b)
     return b
@@ -191,8 +238,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         choca(b, CUERPOS[b.k], muros, redondos)
         if (hielo) b.fz = 0
       }
-    } else if (f) {
-      // A media altura, el golpe le corta el salto.
+    } else if (f && !(b.d.vuela && b.hp > 0)) {
+      // Al alado que aguanta no hay golpe que lo tire. A media altura, el golpe le corta el salto.
       b.salta = null
       b.fly = true
       b.vx = dx * f
@@ -219,7 +266,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       S.mejor = max(S.mejor, S.combo)
     }
     // `dx`, `dz`: hacia dónde iba el golpe, para el dibujo.
-    emite('muerte', { uid: b.uid, x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo, dx, dz })
+    emite('muerte', {
+      uid: b.uid, x: b.x, y: b.y + b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo, dx, dz,
+    })
+    // Helado no estalla.
+    if (b.d.revienta && !hielo) mechas.push({ x: b.x, z: b.z, t: b.d.mecha, d: b.d })
     levanta(b)
     if (b.k === 2) {
       tiembla(1.6)
@@ -360,7 +411,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       emite('remache', { seg: g.i })
       for (const o of bugs) {
         const m = cerca(g, o.x, o.z)
-        if (m[2] < 1.8) {
+        if (m[2] < 1.8 && !o.d.vuela) {
           const l = m[2] || 0.1
           golpea(o, b.dano, (o.x - m[0]) / l, (o.z - m[1]) / l, 11, 8)
         }
@@ -463,7 +514,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       i = 0
     }
     const [o] = saliendo.splice(i, 1)
-    entra(o, R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0)
+    const comun = R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0
+    // Con los escupidores que admite ya vivos, el siguiente sale como uno de siempre.
+    const sobra = o.k === ESCUPIDOR
+      && bugs.filter((b) => !b.dead && b.k === ESCUPIDOR).length >= castas[ESCUPIDOR].tope
+    entra(o, sobra ? comun : o.k ?? comun)
     return true
   }
 
@@ -477,7 +532,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     let q = arma.radio
     for (const b of bugs) {
       if (b.dead) continue
-      const n = hypot(b.x - x, b.z - z) - b.d.s * 0.9
+      let lejos = hypot(b.x - x, b.z - z)
+      // Al que vuela se le acierta apuntando a su sombra o a él, que en pantalla se ve más arriba
+      // (`mando.tiro.alto`).
+      const { alto } = mando.tiro
+      if (b.d.vuela && alto) {
+        lejos = min(lejos, hypot(b.x - x - (alto.x - mando.tiro.x), b.z - z - (alto.z - mando.tiro.z)))
+      }
+      const n = lejos - b.d.s * 0.9
       if (n < q) {
         q = n
         o = b
@@ -489,14 +551,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       const dx = (o.x - tirador.x) / l
       const dz = (o.z - tirador.z) / l
       golpea(o, arma.dano * (o.k === 2 ? arma.gigante : 1), dx, dz, 0, 0, true)
-      if (o.k < 2) {
+      if (o.k !== 2) {
         // El que cae sale despedido (el helado se hace añicos); al que aguanta, lo empuja.
         if (o.dead && o.dead < 1) {
           o.fly = true
           o.vx = dx * DESPIDE[o.k]
           o.vz = dz * DESPIDE[o.k]
           o.vy = 6
-        } else if (!o.dead && !o.fly && !o.salta && o.fz <= 0) {
+        } else if (!o.dead && !o.fly && !o.salta && !o.d.vuela && o.fz <= 0) {
           o.x += dx * 0.35
           o.z += dz * 0.35
           choca(o, CUERPOS[o.k], muros, redondos)
@@ -608,7 +670,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       b.tx = b.x
       b.tz = b.z
       for (const o of bugs) {
-        if (b.hitS.has(o) || hypot(o.x - b.x - b.dx, o.z - b.z - b.dz) >= 1.7 * b.area + o.d.s * 0.9) continue
+        if (o.d.vuela || b.hitS.has(o) || hypot(o.x - b.x - b.dx, o.z - b.z - b.dz) >= 1.7 * b.area + o.d.s * 0.9) continue
         b.hitS.add(o)
         const s = (o.x - b.x) * -b.dz + (o.z - b.z) * b.dx
         const l = clamp(s * 0.45, -0.7, 0.7)
@@ -639,7 +701,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         mv = v / b.v
         if (b.habilidad === 'embestir' && v > 4) {
           for (const o of bugs) {
-            if (!o.fly && o.k < 2
+            if (!o.fly && o.k !== 2 && !o.d.vuela
               && hypot(o.x - b.x - dx / q, o.z - b.z - dz / q) < 1.25 + o.d.s * 0.6) {
               golpea(o, b.dano * 0.3, dx / q, dz / q, 8, 4)
             }
@@ -695,7 +757,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       let o = null
       let q = 10
       for (const e of bugs) {
-        if (e.dead || e.fly) continue
+        // Los cañones no dan a lo que vuela.
+        if (e.dead || e.fly || e.d.vuela) continue
         const n = hypot(e.x - b.x, e.z - b.z)
         if (n < q) {
           q = n
@@ -725,7 +788,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     let o = null
     let q = 5
     for (const e of bugs) {
-      if (e === primero || e.dead || e.fly) continue
+      if (e === primero || e.dead || e.fly || e.d.vuela) continue
       const n = hypot(e.x - primero.x, e.z - primero.z)
       if (n < q) {
         q = n
@@ -754,6 +817,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           if (hypot(b.x - s.cx, b.z - s.cz) < s.r + b.d.s * 0.6) {
             b.fz = b.k === 2 ? 1.9 : 3.6
             b.wind = 0
+            // El alado helado cae y se rompe.
+            if (b.d.vuela && !b.dead) {
+              b.cae = true
+              b.vy = 0
+            }
             n++
           }
         }
@@ -761,6 +829,68 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       }
       return false
     })
+  }
+
+  /** El reventón estalla: daña a los de alrededor (y si son reventones, en cadena) y a los autómatas. */
+  function revienta({ x, z, d }) {
+    tiembla(0.4)
+    emite('revienta', { x, z, r: d.radio })
+    for (const b of bugs) {
+      const q = hypot(b.x - x, b.z - z)
+      if (!b.dead && q < d.radio) golpea(b, d.dano, (b.x - x) / (q || 1), (b.z - z) / (q || 1), 9, 6)
+    }
+    for (const o of bots) {
+      if (!o.down && hypot(o.x - x, o.z - z) < d.radio) hiere(o, d.dano_automatas)
+    }
+  }
+
+  function revientan(dt) {
+    for (const m of mechas) m.t -= dt
+    const ya = mechas.filter((m) => m.t <= 0)
+    mechas = mechas.filter((m) => m.t > 0)
+    for (const m of ya) revienta(m)
+  }
+
+  /** Las gotas de ácido: al llegar al tirador, le recalientan el arma. */
+  function caen(dt) {
+    gotas = gotas.filter((g) => {
+      g.t += dt / g.dura
+      if (g.t < 1) return true
+      if (tirador && !S.end) {
+        tirador.calor = min(1, tirador.calor + g.calor)
+        emite('acido')
+        if (tirador.calor >= 1 && !tirador.bloqueada) {
+          tirador.bloqueada = true
+          emite('recalentada')
+        }
+      }
+      return false
+    })
+  }
+
+  /**
+   * Dónde se planta un escupidor: a su distancia del centro y por donde viene, corriéndose hacia el
+   * este lo que haga falta para que se le vea y no quede detrás de la colonia.
+   */
+  function sitioDeEscupir(b) {
+    let a = atan2(b.z, b.x)
+    const en = () => [cos(a) * b.radio, sin(a) * b.radio]
+    const vale = ([x, z]) => x >= ESCUPE_DESDE
+      && seVe(masa.vista, x, z - 1.5) && seVe(masa.vista, x, z + 2)
+    while (abs(a) > 0.05 && !vale(en())) a *= 0.9
+    return en()
+  }
+
+  /** Plantado, carga y escupe. */
+  function escupe(b, dt) {
+    const d = b.d
+    b.reloj -= dt
+    if (b.reloj <= 0) {
+      b.reloj = d.cada
+      gotas.push({ uid: ++serie, x: b.x, z: b.z, t: 0, dura: d.vuelo, calor: d.calor })
+      emite('escupe', { x: b.x, z: b.z })
+    }
+    b.carga = b.reloj < d.carga ? 1 - b.reloj / d.carga : 0
   }
 
   function caducan(dt) {
@@ -813,6 +943,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   /** El que va por el aire no salva el muro ni las piedras: rebota. */
   function rebota(b) {
+    // El alado, a su altura, pasa por encima.
+    if (b.d.vuela && b.y > WH) return
     const n = choca(b, CUERPOS[b.k], muros, redondos)
     if (!n) return
     const v = b.vx * n[0] + b.vz * n[1]
@@ -891,6 +1023,12 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         continue
       }
       if (b.fz > 0) b.fz -= dt
+      if (b.cae) {
+        b.vy -= 30 * dt
+        b.y = max(0, b.y + b.vy * dt)
+        if (b.y === 0) mata(b, true)
+        continue
+      }
       if (b.fly) {
         b.vy -= 30 * dt
         b.x += b.vx * dt
@@ -900,7 +1038,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         b.rz += dt * 6
         rebota(b)
         for (const o of bugs) {
-          if (!o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
+          if (!o.dead && !o.fly && !o.d.vuela && !b.hitBy.has(o) && b.y < 2.4
             && hypot(o.x - b.x, o.z - b.z) < (o.d.s + d.s) * 1.25) {
             b.hitBy.add(o)
             const v = hypot(b.vx, b.vz) || 1
@@ -950,24 +1088,24 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (pensado) {
           b.think = rr(0.4, 0.8)
           b.prey = null
-          let q = ultimos ? Infinity : inn ? 30 : grande ? 5 : 7
+          let q = ultimos || d.vuela ? Infinity : inn ? 30 : grande ? 5 : 7
           for (const o of vivos) {
             const n = hypot(o.x - b.x, o.z - b.z)
-            if (n < q && (ultimos || inn || !dentro(o.x, o.z) || grande || n < 4)) {
+            if (n < q && (ultimos || d.vuela || inn || !dentro(o.x, o.z) || grande || n < 4)) {
               q = n
               b.prey = o
             }
           }
           // Al que está al otro lado del muro y pide un gran rodeo se le deja; los últimos, solo si
           // no hay por dónde llegar.
-          if (b.prey && q > alcance) {
+          if (b.prey && q > alcance && !d.vuela) {
             const anda = caminos.distancia(cuerpo, b.x, b.z, b.prey.x, b.prey.z)
             if (ultimos ? anda === Infinity : anda > q * 2.5 + 6) b.prey = null
           }
           // Con un hueco, al que antes se llega; sin ninguno, al tramo más bajo.
           let coste = Infinity
           b.seg = null
-          for (const s of vacios.length ? vacios : sueltos) {
+          for (const s of d.vuela ? [] : vacios.length ? vacios : sueltos) {
             const [x, z] = vacios.length ? porDentro(s) : porFuera(s, b)
             const n = caminos.distancia(cuerpo, b.x, b.z, x, z) + (vacios.length ? 0 : s.h * 60)
             if (!b.seg || n < coste) {
@@ -979,13 +1117,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         let gx = 0
         let gz = 0
         let rodea = false
+        // Con la horda en las últimas, el escupidor carga como los demás.
+        const apartado = d.escupe && !ultimos && !S.end
+        if (!apartado) b.carga = 0
         if (S.end > 0) {
           gx = b.x * 3
           gz = b.z * 3
+        } else if (apartado) {
+          ;[gx, gz] = sitioDeEscupir(b)
+          rodea = true
         } else if (cebo || (b.prey && !b.prey.down)) {
           gx = (cebo ?? b.prey).x
           gz = (cebo ?? b.prey).z
-          rodea = true
+          rodea = !d.vuela
         } else if (b.seg && !inn) {
           const s = b.seg
           if (s.h < ASOMA) {
@@ -1015,7 +1159,29 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         dx /= q
         dz /= q
         if (S.end) b.run = 1
-        else if (grande) {
+        else if (b.hincha !== null) {
+          // Hinchándose ya no se mueve: revienta solo.
+          b.hincha -= dt
+          if (b.hincha <= 0) {
+            b.hp = 0
+            mata(b, false, true)
+            continue
+          }
+        } else if (apartado) {
+          const lejos = hypot(b.x, b.z)
+          if (hasta < 1.2 || (lejos >= d.cerca && lejos <= d.lejos && seVe(masa.vista, b.x, b.z))) {
+            // Mirando al tirador.
+            dx = PUESTO.x - b.x
+            dz = PUESTO.z - b.z
+            const l = hypot(dx, dz) || 1
+            dx /= l
+            dz /= l
+            escupe(b, dt)
+          } else {
+            b.run = 1
+            b.carga = 0
+          }
+        } else if (grande) {
           b.slam -= dt
           if (b.wind > 0) {
             b.wind -= dt
@@ -1039,7 +1205,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           }
         } else {
           const p = cebo ?? b.prey
-          if (p && !p.down && hasta < alcance + 0.4) {
+          if (p && !p.down && hasta < alcance + 0.4 && d.revienta) {
+            b.hincha = d.hincha
+            emite('hincha', { x: b.x, z: b.z })
+          } else if (p && !p.down && hasta < alcance + 0.4) {
             b.bite -= dt
             if (b.bite <= 0) {
               b.bite = 0.8
@@ -1051,7 +1220,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (b.run) {
           rumbo = [dx, dz]
           // El frío y la barrera no se suman: manda el que más frene.
-          const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, freno(b))
+          const marcha = S.end ? 1 : min(b.slow > 0 ? 0.45 : 1, d.vuela ? 1 : freno(b))
           if (b.lejos && seVe(masa.vista, b.x, b.z)) b.lejos = false
           const trote = b.lejos ? 1 + TROTE * max(0, masa.vista.aspecto - ASPECTO) : 1
           const v = d.v * dificultad.velocidad_bichos * b.sp * marcha * (ultimos && !S.end ? PRISA : trote)
@@ -1063,9 +1232,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.dir += atan2(sin(a - b.dir), cos(a - b.dir)) * min(1, dt * 8)
         }
       }
-      // No se amontonan.
+      if (d.vuela) {
+        // Baja un poco para morder.
+        const p = b.cebo ?? b.prey
+        const muerde = p && hypot(p.x - b.x, p.z - b.z) < 3.5
+        if (b.fz <= 0) b.y = lerp(b.y, muerde ? d.altura - 0.8 : d.altura, min(1, dt * 4))
+      }
+      // No se amontonan: los que vuelan, solo entre ellos.
       for (const o of bugs) {
-        if (o === b || o.dead || o.fly || o.salta) continue
+        if (o === b || o.dead || o.fly || o.salta || !o.d.vuela !== !d.vuela) continue
         const rx = b.x - o.x
         const rz = b.z - o.z
         const m = (d.s + o.d.s) * 1.15
@@ -1080,8 +1255,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       // El muro y las piedras los paran; los tramos sin cerrar que tocan, los roen y prueban a
       // saltarlos.
       b.x = max(b.x, -10.9 + (grande ? 2 : 0))
-      choca(b, CUERPOS[b.k], muros, redondos)
-      if (b.k < 2 && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
+      // Lo que vuela no se entera de muros ni de piedras.
+      if (!d.vuela) choca(b, CUERPOS[b.k], muros, redondos)
+      if (!grande && !d.vuela && b.fz <= 0 && b.stun <= 0 && !b.cebo && !S.end) {
         for (const s of muros) {
           if (s.lock) continue
           const n = cerca(s, b.x, b.z)
@@ -1127,6 +1303,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     for (const b of bots) autómata(b, dt, vivos)
     if (tirador) dispara(dt)
     disparos(dt)
+    revientan(dt)
+    caen(dt)
     caducan(dt)
     bichos(dt, vivos)
     // El muro.
@@ -1178,7 +1356,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   return {
     S, segs, bots, mando, sucesos, dificultad, tirador,
-    castas: CASTAS,
+    castas,
+    get gotas() { return gotas },
     get bugs() { return bugs },
     get shells() { return shells },
     get barreras() { return barreras },

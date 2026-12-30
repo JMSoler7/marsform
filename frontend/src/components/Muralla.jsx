@@ -229,8 +229,11 @@ export default function Muralla({
     pintaMapa()
     // Hasta la primera victoria, el saludo dice la regla central (§18) y dura para leerlo.
     // Quien ya ha ganado no ve saludo.
-    if (!localStorage.getItem(CLAVE_GANADA)) {
-      setMensaje('Cada baja levanta muro')
+    // Con plaga, lo que se avisa es qué pide.
+    const saludo = J.dificultad.plaga?.aviso
+      ?? (localStorage.getItem(CLAVE_GANADA) ? null : 'Cada baja levanta muro')
+    if (saludo) {
+      setMensaje(saludo)
       reloj = setTimeout(() => setMensaje(''), 4000)
     }
     raf = requestAnimationFrame(fotograma)
