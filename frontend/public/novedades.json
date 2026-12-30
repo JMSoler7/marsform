@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "La muralla no encierra el Núcleo mientras tenga celdas con candado al lado",
+    "texto": "La muralla ya no rodea el Núcleo desde el principio: lo encierra cuando todas las celdas de su alrededor son tuyas o las puedes conquistar.",
+    "pr": 855,
+    "issue": 852
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Medidor de equilibrio: jugador tipo por anillo y los cinco modos",
     "texto": "Ahora se puede medir lo difícil que es cada modo en cada anillo y cuánto cuesta mejorar al tirador, sin cambiar todavía ninguna cifra.",
     "pr": 849,
