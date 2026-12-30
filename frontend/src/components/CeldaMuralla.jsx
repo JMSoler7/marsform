@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
@@ -20,10 +20,12 @@ const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
  * es, muralla, nido u oruga (§21), qué hay dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
 export default function CeldaMuralla({
-  briefing, parcel, player, busy, onConquer, onSquad, onLoot,
+  briefing, parcel, player, busy, yacimiento, onConquer, onSquad, onLoot,
 }) {
   const entrar = useRef(null)
   useIntro(entrar)
+  // La escuadra sale plegada: los contadores, solo al pulsarla.
+  const [abierta, setAbierta] = useState(false)
   const partida = briefing?.partida
   if (!partida) return <p className="note">Cargando el terreno…</p>
   const fuera = briefing.adjacent === false
@@ -55,7 +57,7 @@ export default function CeldaMuralla({
   if (sinLibres) {
     boton = 'Sin autómatas libres'
   } else if (!abiertas && levantado === 0 && !seElige) {
-    // Con los contadores a la vista, cuántos entran ya está dicho.
+    // Con la escuadra a la vista, cuántos entran ya está dicho.
     boton += ` · ${entran}`
   }
   const conCuantos = !sinLibres && !abiertas && levantado === 0
@@ -103,6 +105,7 @@ export default function CeldaMuralla({
             +{formatAmount(cofre)}
           </span>
         )}
+        {yacimiento}
         {enterrado && (
           <span className="celda-enterrado" role="img" aria-label={enterrado.name}
             title={enterrado.name}>
@@ -112,10 +115,13 @@ export default function CeldaMuralla({
           </span>
         )}
       </div>
-      {seElige && (
-        <Escuadra
-          clases={clases} elegidos={elegidos} tope={tope} disabled={busy} onChange={onSquad}
-        />
+      {seElige && (abierta
+        ? (
+          <Escuadra
+            clases={clases} elegidos={elegidos} tope={tope} disabled={busy} onChange={onSquad}
+          />
+        )
+        : <EscuadraPlegada clases={clases} elegidos={elegidos} onOpen={() => setAbierta(true)} />
       )}
       {reparando && (
         <button
@@ -150,6 +156,27 @@ export default function CeldaMuralla({
         </p>
       )}
     </div>
+  )
+}
+
+/** Los retratos con su número, en un solo botón que abre los contadores. */
+function EscuadraPlegada({ clases, elegidos, onOpen }) {
+  return (
+    <button
+      type="button" className="escuadra escuadra-plegada"
+      title="Cambiar escuadra" aria-label="Cambiar escuadra"
+      onClick={onOpen}
+    >
+      {clases.map(({ chasis, level }) => {
+        const van = elegidos.filter((one) => one === chasis).length
+        return (
+          <span key={chasis} className={`escuadra-uno${van > 0 ? ' va' : ''}`} data-chasis={chasis}>
+            <AutomatonArt size={32} level={level} chasis={chasis} />
+            <span>{van}</span>
+          </span>
+        )
+      })}
+    </button>
   )
 }
 

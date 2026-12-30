@@ -65,23 +65,22 @@ export default function ParcelPanel({
   const hasBuilding = isMine && parcel?.level >= 1
   // Una obra en marcha (el Puerto) manda sobre todo lo demás: mientras dura, solo se espera.
   const working = isMine && !!parcel?.building
-  const deposit = <Yacimiento cell={selected} config={config} seed={player?.map_seed} />
+  const deposit = (
+    <Yacimiento cell={selected} config={config} seed={player?.map_seed} soloIcono={isFree} />
+  )
 
   // El suelo libre se lleva el panel entero.
   if (isFree) {
-    return (
-      <>
-        {/* Solo el yacimiento. Vacía, la fila sigue dejando sitio a la cruz de cerrar. */}
-        <div className="free-head">{deposit}</div>
-        {onConquer && (
-          <CeldaMuralla
-            briefing={briefing} parcel={parcel} player={player} busy={busy}
-            onConquer={() => onConquer(selected)}
-            onSquad={(chasis) => onSquad?.(selected, chasis)}
-            onLoot={onLoot}
-          />
-        )}
-      </>
+    // La `key` por celda vuelve a plegar la escuadra al elegir otra.
+    return onConquer && (
+      <CeldaMuralla
+        key={cellKey(selected.x, selected.y)}
+        briefing={briefing} parcel={parcel} player={player} busy={busy}
+        yacimiento={deposit}
+        onConquer={() => onConquer(selected)}
+        onSquad={(chasis) => onSquad?.(selected, chasis)}
+        onLoot={onLoot}
+      />
     )
   }
 

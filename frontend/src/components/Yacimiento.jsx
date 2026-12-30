@@ -5,8 +5,11 @@ import { drawAfloramiento } from '../render/yacimiento'
 
 const LADO = 40
 
-/** El yacimiento de la celda elegida, en su ficha. Sin yacimiento no ocupa sitio. */
-export default function Yacimiento({ cell, config, seed }) {
+/**
+ * El yacimiento de la celda elegida, en su ficha. Sin yacimiento no ocupa sitio. Con `soloIcono`,
+ * sin palabra: el nombre queda al pasar el ratón.
+ */
+export default function Yacimiento({ cell, config, seed, soloIcono = false }) {
   const clase = yacimiento(cell.x, cell.y, config, seed)
   const canvasRef = useRef(null)
 
@@ -26,9 +29,12 @@ export default function Yacimiento({ cell, config, seed }) {
   const nombre = config.yacimientos.clases.find((c) => c.key === clase)?.name ?? clase
 
   return (
-    <div className="yacimiento">
+    <div
+      className="yacimiento"
+      {...(soloIcono && { role: 'img', 'aria-label': nombre, title: nombre })}
+    >
       <canvas ref={canvasRef} style={{ width: 28, height: 28 }} />
-      <span>{nombre}</span>
+      {!soloIcono && <span>{nombre}</span>}
     </div>
   )
 }
