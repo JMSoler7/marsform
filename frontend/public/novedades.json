@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "☰ en escritorio: un menú pequeño sobre el botón, no un panel de toda la altura",
+    "texto": "En el ordenador, el botón ☰ abre ahora un menú pequeño justo encima, sin tapar el mapa ni mover el panel de Marte.",
+    "pr": 777,
+    "issue": 775
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Marco del mapa: en nido y oruga, el color de su dificultad",
     "texto": "En las celdas de nido y de oruga, el marco del mapa ya enseña su dificultad: verde si es fácil, ámbar si es normal y rojo si es difícil.",
     "pr": 773,
