@@ -186,6 +186,17 @@ export default function APie({
                   </button>
                 )))}
               </div>
+              {hud.descarga != null && (
+                <button
+                  type="button" tabIndex={-1}
+                  className={`apie-descarga${hud.descarga >= 1 ? ' lista' : ''}`}
+                  aria-label={hud.descarga >= 1 ? 'Descarga lista (F)' : 'Descarga recargando (F)'}
+                  disabled={acabada}
+                  onClick={() => J.descarga()}
+                >
+                  <b>Descarga</b> <kbd>F</kbd> <span><s style={{ width: `${hud.descarga * 100}%` }} /></span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -196,7 +207,7 @@ export default function APie({
       {hud && !fin && (
         <>
           <div className={`saqueo-mision nido-mision${hud.mision.alerta ? ' alerta' : ''}`}>
-            <strong>{hud.mision.texto}</strong>
+            {hud.mision.texto && <strong>{hud.mision.texto}</strong>}
             {hud.mision.pilones && (
               <span className="saqueo-vetas">
                 {hud.mision.pilones.map((v, i) => (
@@ -213,16 +224,6 @@ export default function APie({
               </span>
             ))}
           </div>
-          {hud.descarga != null && (
-            <button
-              type="button" tabIndex={-1}
-              className={`apie-descarga${hud.descarga >= 1 ? ' lista' : ''}`}
-              aria-label={hud.descarga >= 1 ? 'Descarga lista (F)' : 'Descarga recargando (F)'}
-              onClick={() => J.descarga()}
-            >
-              <kbd>F</kbd> Descarga <span><s style={{ width: `${hud.descarga * 100}%` }} /></span>
-            </button>
-          )}
           {!pausa && hud.flechas.map((f, i) => (
             <div key={i} className={`saqueo-flecha ${f.clase}`} style={{ transform: `translate(${f.x}px, ${f.y}px)` }}>
               <svg viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${f.a}rad)` }}><path fill="currentColor" d="M5 3l15 9-15 9 4-9z" /></svg>
