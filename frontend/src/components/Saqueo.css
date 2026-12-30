@@ -1,26 +1,28 @@
-/* El saqueo usa la piel de la muralla (`Muralla.css`): aquí, solo lo suyo. */
+/* Dentro de la partida, el saqueo usa la piel de la muralla (`Muralla.css`): aquí, solo lo suyo. */
 
-/* La entrada: los tres destinos y con quién se sale. */
+/* La entrada: los tres destinos y con quién se sale. Está sobre el mapa, así que es de chapa, como
+   las fichas. Tapa la pantalla entera, HUD incluido. */
 .saqueo-entrada {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: grid;
   place-items: center;
   overflow: auto;
   padding: 24px;
-  background: rgba(7, 16, 26, 0.86);
+  background: rgba(20, 12, 9, 0.82);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.saqueo-hoja {
-  width: min(960px, 100%);
-  padding: 24px 28px;
-  clip-path: var(--visor-corte);
-  background: var(--visor-noche);
-}
-.saqueo-hoja header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.saqueo-hoja h2 { margin: 0; font-size: 36px; text-transform: uppercase; }
+.saqueo-entrada button { touch-action: manipulation; }
+.saqueo-hoja { width: min(960px, 100%); padding: 16px; }
+.saqueo-hoja h2 { margin: 0 0 12px; font-size: 36px; text-transform: uppercase; color: var(--ink); }
 .saqueo-destinos {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  margin: 18px 0;
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
 }
@@ -33,24 +35,20 @@
   align-items: flex-start;
   gap: 14px;
   padding: 16px 18px;
-  border: 2px solid var(--visor-linea);
-  background: var(--visor-chapa);
-  color: var(--visor-texto);
+  color: var(--paper);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.saqueo-destino.is-arriba { border-color: var(--visor-ambar); }
-.saqueo-destino:hover { border-color: var(--visor-cian); background: var(--visor-boton); }
-.saqueo-destino:focus-visible { outline: 3px solid var(--visor-cian); outline-offset: 2px; }
+.saqueo-destino.is-arriba { border-color: var(--amber); }
+.saqueo-destino:hover { border-color: var(--paper); }
 .saqueo-nombre { font-size: 24px; }
 .saqueo-cuanto { display: flex; flex-direction: column; gap: 6px; font-family: var(--cifras); font-size: 22px; font-weight: 700; }
 .saqueo-cuanto > span { display: flex; align-items: center; gap: 8px; }
-.saqueo-sitio { font-style: normal; font-size: 18px; color: var(--visor-ambar); }
-.saqueo-nivel { margin-top: auto; color: var(--visor-tenue); }
-.saqueo-destino.is-arriba .saqueo-nivel { color: var(--visor-alerta); font-weight: 700; }
-.muralla .saqueo-cerrar { display: grid; place-items: center; width: 46px; padding: 0; }
-.saqueo-escolta { display: flex; flex-wrap: wrap; gap: 6px; }
+.saqueo-sitio { font-style: normal; font-size: 18px; color: var(--amber); }
+.saqueo-nivel { margin-top: auto; color: var(--paper-dim); }
+.saqueo-destino.is-arriba .saqueo-nivel { color: #ff9f7f; font-weight: 700; }
+.saqueo-escolta { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; }
 
 /* En la barra: la nave y la bodega. */
 .saqueo .muralla-tarjetas > button { cursor: default; }
