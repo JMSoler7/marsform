@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Saqueo y conquistas a pie: fuera ceros, rótulo repetido y consejos en frase",
+    "texto": "Menos ruido al saquear y conquistar a pie: fuera los «+0» y los rótulos repetidos, los consejos son más cortos y la descarga de la oruga está ahora en la barra de arriba.",
+    "pr": 810,
+    "issue": 808
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Marco del mapa en la muralla: el color de su palabra",
     "texto": "En el mapa, el marco de una celda por conquistar tiene ahora el color de su dificultad en las tres conquistas: verde si es fácil, ámbar si es normal y rojo si es difícil.",
     "pr": 807,
