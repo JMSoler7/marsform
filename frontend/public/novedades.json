@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Saqueo: fuera las seis casillas vacías y la cifra tachada del final",
+    "texto": "En el saqueo desaparecen las casillas negras y la cifra tachada, y la veta que picas se ve mejor: aro azul y cristales que van menguando.",
+    "pr": 798,
+    "issue": 793
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Tutorial: cuando toca esperar, la tarjeta lleva al saqueo",
     "texto": "Si en el tutorial te faltan monedas o autómatas, la tarjeta te señala «Saqueo» para que sigas jugando mientras tanto.",
     "pr": 791,
