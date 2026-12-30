@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Ficha de banco, Núcleo y perforadora: el tope, en una barra y «Lleno · Saqueo»",
+    "texto": "Los bancos, el Núcleo y las perforadoras enseñan lo que han juntado en una barra y, cuando están llenos, un botón «Lleno · Saqueo» que te lleva directo al saqueo.",
+    "pr": 778,
+    "issue": 774
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "☰ en escritorio: un menú pequeño sobre el botón, no un panel de toda la altura",
     "texto": "En el ordenador, el botón ☰ abre ahora un menú pequeño justo encima, sin tapar el mapa ni mover el panel de Marte.",
     "pr": 777,
