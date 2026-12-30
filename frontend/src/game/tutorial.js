@@ -41,7 +41,6 @@
 import { formatLeft } from './clock'
 import { liveMoney } from './economy'
 import { primerRegreso } from './muralla/libres'
-import { muroLevantado } from './muralla/muro'
 import { nearestNest } from './niebla'
 import { cacheKey, cellDefence } from './terrain'
 
@@ -224,10 +223,10 @@ function takeStep(state, step) {
   if (selected && !parcel?.owner && briefing?.adjacent !== false) {
     return {
       key: 'conquer',
-      target: '[data-coach="conquer"]',
+      // La ficha entera: es donde se lee qué se va a jugar y qué se gana. Sin frase: el botón ya
+      // dice qué pulsar.
+      target: '[data-coach="conquer-ficha"]',
       title: first ? 'Levanta el muro' : 'A por ella',
-      // A medias, el botón de la ficha dice «Seguir».
-      text: muroLevantado(parcel) > 0 ? 'Pulsa «Seguir».' : 'Pulsa «Conquistar».',
     }
   }
   return {
