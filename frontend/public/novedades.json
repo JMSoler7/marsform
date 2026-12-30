@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Entrada del saqueo: una chapa marrón, como las fichas de la colonia",
+    "texto": "La pantalla para elegir destino de saqueo ahora es de chapa marrón, como las fichas de la colonia.",
+    "pr": 814,
+    "issue": 812
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Tutorial: mientras enseña a construir, todas las celdas son muralla",
     "texto": "Mientras el tutorial te enseña a construir, tus tres primeras conquistas son siempre de muralla.",
     "pr": 813,
