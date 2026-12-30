@@ -12,6 +12,24 @@
     "guardia": {"ritmo": 1.1, "tope": 4, "horda": 1.1, "vida_bichos": 1.1, "gigantes": 1},
     "primeras": {"hasta_anillo": 2, "ritmo": 0.7, "tope": 1, "horda": 1, "vida_bichos": 0.55}
   },
+  "plagas": {
+    "sin": 3,
+    "castas": {
+      "alado": {"talla": 0.85, "vida": 0.7, "vuelo": 3.1, "v": 7.2, "muerde": 1.5},
+      "reventon": {"talla": 1.1, "vida": 1.1, "paso": 0.8, "r": 3.8, "dano": 40, "hiere": 16, "mecha": 0.12, "hincha": 0.8},
+      "escupidor": {"talla": 1, "vida": 0.9, "lejos": [16.5, 19.5], "cada": 3.6, "carga": 0.9, "vuelo": 1.5, "calor": 0.3, "vivos": 3}
+    },
+    "tipos": [
+      {"key": "reventones", "nombre": "Reventones", "desde_anillo": 2, "partes": {"reventon": 0.13},
+       "aviso": "Reventones: dispárales entre los suyos"},
+      {"key": "alados", "nombre": "Enjambre alado", "desde_anillo": 3, "partes": {"alado": 0.18},
+       "aviso": "Alados: tus cañones no llegan. Tú sí"},
+      {"key": "escupidores", "nombre": "Escupidores", "desde_anillo": 4, "partes": {"escupidor": 0.09, "reventon": 0.04},
+       "aviso": "Escupidores: lejos, de morado. Primero ellos"},
+      {"key": "mezcla", "nombre": "De todo", "desde_anillo": 4, "partes": {"alado": 0.14, "reventon": 0.07, "escupidor": 0.05},
+       "aviso": "De todo: primero los morados y los que vuelan"}
+    ]
+  },
   "brigada": {"fuerza": 4, "construir": [0.36, 0.36, 0.32, 0.29, 0.26, 0.24, 0.23, 0.22, 0.21, 0.2], "exponente_vida": 0.3, "exponente_horda": 0.4, "tope_minimo": 6},
   "duracion": {"minima_base": 6, "minima_por_anillo": 0, "maxima": 600, "margen": 5},
   "averia": {"base": 30, "por_anillo": 30, "max": 180},

@@ -916,13 +916,15 @@ def serialize_free_cells(player):
     return celdas
 
 
-def dificultad_de_muralla(anillo, **celda):
+def dificultad_de_muralla(anillo, *, azar=None, **celda):
     """Los parámetros de `motor.muralla.dificultad` más su `nivel` (`facil`, `normal` o
-    `dificil`), que va por anillo como el del nido (§21).
+    `dificil`), que va por anillo como el del nido (§21), y su `plaga`, si se da el `azar`
+    de la celda (`azar_de_celda`).
     """
     return {
         **muralla.dificultad(anillo, **celda, reglas=catalogo.MURALLA),
         'nivel': pilones.nivel_de(anillo, reglas=catalogo.PILONES)['key'],
+        'plaga': None if azar is None else muralla.plaga_de(anillo, azar, reglas=catalogo.MURALLA),
     }
 
 
@@ -996,7 +998,8 @@ def serialize_briefing(parcel, player, pedida=None):
         'partida': {
             **dificultad_de_muralla(
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
-                cuadrilla=cuadrilla),
+                cuadrilla=cuadrilla,
+                azar=azar_de_celda(parcel.x, parcel.y, player.map_seed)),
             'alturas': alturas,
         },
         # Los chasis que entrarían, uno por autómata, y cuántos caben como mucho.

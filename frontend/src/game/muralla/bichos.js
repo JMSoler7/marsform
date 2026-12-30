@@ -37,6 +37,7 @@ const dientes = (p, q, d, n, r, color) => Array.from({ length: n }, (_, i) => {
   const o = entre(p, q, i / (n - 1))
   return tramo(o, o.map((v, j) => v + d[j] * (i % 2 ? 0.65 : 1)), r, 0, color, 3)
 })
+const vivo = (c, k) => new THREE.Color(c).multiplyScalar(k)
 // Más que blanco: brilla con el resplandor de la escena sin ser una pieza aparte.
 const luz = new THREE.Color('#ffb02a').multiplyScalar(9)
 
@@ -172,6 +173,9 @@ ${s.fragmentShader}`
   return m
 }
 
+/** Qué molde lleva cada casta de las plagas; los tres primeros van por talla. */
+export const MOLDE = { alado: 3, reventon: 4, escupidor: 5 }
+
 /**
  * Las piezas y los materiales que comparten todos los bichos de la partida. `luz`, cuánto hay que
  * resaltarlos (`luz.js`); de día, nada.
@@ -183,6 +187,23 @@ export function moldesDeBicho(luz) {
       guerrero(BICHOS.menudo, { cresta: 0.85, puas: 0, brazo: 0.95 }),
       guerrero(BICHOS.alfa, { cresta: 1.25, puas: 3, brazo: 1.15 }),
       tanque(BICHOS.tanque),
+      // Las castas de las plagas, en el orden de `MOLDE`.
+      {
+        ...guerrero({ negro: '#3d5f7a', raya: vivo('#49d8ff', 2.6) }, { cresta: 0.6, puas: 0, brazo: 0.8 }),
+        alas: lados((s) => ({
+          s, x: -0.2, y: 2.6, z: 0.3 * s,
+          g: une(tinta(pon(ico(1, 0), -0.4, 0, 2.1 * s, 1.1, 0.05, 2.1), vivo('#8fe8ff', 1.5)),
+            tramo([0, 0, 0], [-0.2, 0.05, 4 * s], 0.1, 0.02, '#1d2a36', 3)),
+        })),
+      },
+      {
+        ...guerrero({ negro: '#3f4a16', raya: vivo('#b8f02a', 2) }, { cresta: 1, puas: 0, brazo: 0.9 }),
+        fuego: pon(ico(1, 1), -1.25, 2.15, 0, 1.45, 1.25, 1.45), fuegoColor: '#a4dc22', saco: true,
+      },
+      {
+        ...guerrero({ negro: '#5a2a8c', raya: vivo('#d070ff', 2.6) }, { cresta: 1.6, puas: 4, brazo: 0.7 }),
+        fuego: pon(ico(0.4, 1), 2.3, 2.1, 0), fuegoColor: '#d6ff3a',
+      },
     ],
     normal: con(M('#fff', { vertexColors: true, roughness: 0.3 })),
     hielo: new THREE.MeshStandardMaterial({
@@ -210,7 +231,11 @@ export function cuerpoBicho(k, tamano, mat) {
     g, t, k, mallas, mat: mat.normal, golpe: 0, cargaba: false,
     patas: molde.patas.map(pieza), garras: molde.garras.map(pieza), boca: pieza(molde.boca),
     // Con material propio: cada gigante enciende el suyo.
-    fuego: molde.fuego && malla(t, molde.fuego, brillo('#ff6a1a', 1), false),
+    // El saco del reventón, además, coge la luz: si no, es un disco.
+    fuego: molde.fuego && malla(t, molde.fuego, molde.saco
+      ? new THREE.MeshStandardMaterial({ color: molde.fuegoColor, emissive: molde.fuegoColor, flatShading: true, roughness: 0.35 })
+      : brillo(molde.fuegoColor ?? '#ff6a1a', 1), false),
+    alas: (molde.alas ?? []).map(pieza),
   }
   g.scale.setScalar(tamano)
   return v
@@ -255,4 +280,5 @@ export function animaBicho(v, b, t, dt) {
   }
   v.boca.o.rotation.z = -0.12 - abs(sin(b.ph * 0.3)) * 0.12 - carga * 0.5 + suelta * 0.2
   if (v.fuego) v.fuego.material.emissiveIntensity = 1 + carga * 6 + suelta * 3
+  for (const p of v.alas) p.o.rotation.x = -p.s * (0.25 + sin(t * 34 + b.ph) * 0.6)
 }

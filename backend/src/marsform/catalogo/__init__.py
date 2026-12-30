@@ -155,7 +155,7 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     datos = leer_json(ruta)
     secciones = {
         'alturas_iniciales', 'dificultad', 'duracion', 'averia', 'por_nivel',
-        'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra', 'mejoras'}
+        'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra', 'mejoras', 'plagas'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     if type(datos['escuadra']) is not int or datos['escuadra'] < 1:
@@ -191,6 +191,18 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     comprobar_entradas(
         datos['mejoras'], {'key', 'nombre', 'por_nivel', 'efecto', 'solo'}, ruta.name,
         opcionales={'solo'})
+    plagas = datos['plagas']
+    if (not isinstance(plagas, dict) or set(plagas) != {'sin', 'castas', 'tipos'}
+            or type(plagas['sin']) is not int or plagas['sin'] < 2):
+        raise CatalogoError(
+            f'{ruta.name}: «plagas» lleva «castas», «tipos» y «sin», un entero desde 2')
+    for tipo in comprobar_entradas(
+            plagas['tipos'], {'key', 'nombre', 'desde_anillo', 'partes', 'aviso'}, ruta.name):
+        partes = tipo['partes']
+        if not partes or not set(partes) <= set(plagas['castas']) or not 0 < sum(partes.values()) < 1:
+            raise CatalogoError(
+                f'{ruta.name}, «{tipo["key"]}»: «partes» reparte menos de 1 entre '
+                f'{", ".join(sorted(plagas["castas"]))}')
     return datos
 
 

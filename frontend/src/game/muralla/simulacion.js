@@ -8,7 +8,7 @@
  * manda.
  */
 import { choca, crearCaminos, cruza, salto } from './caminos'
-import { ALCANCE, ASPECTO, azar, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
+import { ALCANCE, ASPECTO, azar, CAMARA, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
 import { crearMasa } from './masa'
 import { piedras } from './piedras'
 
@@ -65,6 +65,10 @@ const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
 
 export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
+  // La plaga de la celda, si la tiene: qué castas nuevas trae, en qué parte y con qué cifras.
+  const { plaga } = dificultad
+  const TIPOS = plaga?.castas ?? {}
+  const azarPlaga = azar(semilla ^ 0x51ed)
   const R = azar(semilla)
   const rr = (a, b) => a + R() * (b - a)
 
@@ -191,6 +195,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         choca(b, CUERPOS[b.k], muros, redondos)
         if (hielo) b.fz = 0
       }
+    } else if (f && b.vuela) {
+      b.x += dx * f * 0.12
+      b.z += dz * f * 0.12
+      b.stun = 0.4
     } else if (f) {
       // A media altura, el golpe le corta el salto.
       b.salta = null
@@ -219,7 +227,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       S.mejor = max(S.mejor, S.combo)
     }
     // `dx`, `dz`: hacia dónde iba el golpe, para el dibujo.
-    emite('muerte', { uid: b.uid, x: b.x, y: b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo, dx, dz })
+    emite('muerte', { uid: b.uid, x: b.x, y: b.y + b.d.s * 1.2 + 0.3, z: b.z, k: b.k, s: b.d.s, hielo, dx, dz })
+    // Helado no estalla.
+    if (b.tipo === 'reventon' && !hielo) mechas.push({ x: b.x, z: b.z, t: TIPOS.reventon.mecha })
     levanta(b)
     if (b.k === 2) {
       tiembla(1.6)
@@ -463,8 +473,152 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       i = 0
     }
     const [o] = saliendo.splice(i, 1)
-    entra(o, R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0)
+    const tipo = plaga ? sortea() : null
+    if (tipo) viste(entra(o, tipo === 'alado' ? 0 : 1), tipo)
+    else entra(o, R() < 0.12 + min(0.2, S.t * 0.004) ? 1 : 0)
     return true
+  }
+
+  /** Qué casta nueva le toca al que sale, si le toca alguna. */
+  function sortea() {
+    let u = azarPlaga()
+    for (const [tipo, t] of Object.entries(TIPOS)) {
+      u -= t.parte
+      if (u >= 0) continue
+      if (!t.vivos) return tipo
+      const hay = bugs.reduce((a, b) => a + (!b.dead && b.tipo === tipo), 0)
+      return hay < t.vivos ? tipo : null
+    }
+    return null
+  }
+  function viste(b, tipo) {
+    const t = TIPOS[tipo]
+    Object.assign(b, { tipo, talla: t.talla, hp: b.hp * t.vida, hp0: b.hp * t.vida })
+    if (tipo === 'alado') Object.assign(b, { vuela: true, y: t.vuelo })
+    if (tipo === 'reventon') b.sp *= t.paso
+    if (tipo === 'escupidor') Object.assign(b, { puesto: rr(...t.lejos), escupe: rr(1, 2.5), carga: 0 })
+    return b
+  }
+  /** Dónde se ve en el plano al que se apunta: el que vuela no está encima de su sombra. */
+  function aparente(b) {
+    if (b.y < 0.4) return [b.x, b.z]
+    const [cx, cy, cz] = CAMARA.desde
+    const f = (cy - 0.7) / (cy - b.y - b.d.s * 1.1)
+    return [cx + (b.x - cx) * f, cz + (b.z - cz) * f]
+  }
+
+  // Los reventones que van a estallar y el ácido en el aire.
+  let mechas = []
+  let globos = []
+  function revienta({ x, z }) {
+    const t = TIPOS.reventon
+    tiembla(0.5)
+    emite('reventon', { x, z, r: t.r })
+    for (const o of bugs) {
+      const q = hypot(o.x - x, o.z - z) || 0.1
+      if (q < t.r + o.d.s) golpea(o, t.dano * (o.k === 2 ? 2 : 1), (o.x - x) / q, (o.z - z) / q, 12, 8)
+    }
+    for (const o of bots) if (!o.down && hypot(o.x - x, o.z - z) < t.r * 0.85) hiere(o, t.hiere)
+  }
+  function alado(b, dt, vivos) {
+    const t = TIPOS.alado
+    // Helado, cae y se rompe.
+    if (b.fz > 0) {
+      golpea(b, b.hp0)
+      return
+    }
+    let p = null
+    let q = Infinity
+    for (const o of vivos) {
+      const n = hypot(o.x - b.x, o.z - b.z)
+      if (n < q) {
+        q = n
+        p = o
+      }
+    }
+    b.prey = p
+    const encima = p && q < 1.5
+    b.y = lerp(b.y, encima ? 1.5 : t.vuelo + sin(S.t * 3 + b.ph) * 0.35, min(1, dt * 4))
+    if (b.stun > 0) {
+      b.stun -= dt
+      return
+    }
+    // Sin nadie en pie, o acabada la partida, se va.
+    const gx = p && !S.end ? p.x : b.x * 3
+    const gz = p && !S.end ? p.z : b.z * 3
+    const l = hypot(gx - b.x, gz - b.z) || 0.1
+    if (encima && !S.end) {
+      b.bite -= dt
+      if (b.bite <= 0) {
+        b.bite = 0.9
+        hiere(p, t.muerde)
+        emite('mordisco')
+      }
+    } else {
+      // De lado a lado, para que no sea un tiro fijo.
+      const s = sin(S.t * 2.3 + b.ph) * 0.55
+      const v = t.v * dificultad.velocidad_bichos * b.sp * (b.slow > 0 ? 0.45 : 1)
+      b.x += ((gx - b.x) / l - ((gz - b.z) / l) * s) * v * dt
+      b.z += ((gz - b.z) / l + ((gx - b.x) / l) * s) * v * dt
+      b.run = 1
+    }
+    const a = atan2(gz - b.z, gx - b.x)
+    b.dir += atan2(sin(a - b.dir), cos(a - b.dir)) * min(1, dt * 8)
+    b.ph += dt * 17
+  }
+  function escupidor(b, dt) {
+    const t = TIPOS.escupidor
+    if (b.stun > 0) b.stun -= dt
+    if (b.fz > 0 || b.stun > 0) {
+      b.carga = 0
+      return
+    }
+    const l = hypot(b.x, b.z) || 1
+    if (l > b.puesto) {
+      const v = b.d.v * dificultad.velocidad_bichos * b.sp * (b.slow > 0 ? 0.45 : 1)
+      b.x -= (b.x / l) * v * dt
+      b.z -= (b.z / l) * v * dt
+      b.run = 1
+      b.dir = atan2(-b.z, -b.x)
+      b.ph += dt * 17
+      choca(b, CUERPOS[b.k], muros, redondos)
+      return
+    }
+    // En su puesto, mira al tirador y escupe.
+    b.dir = atan2(PUESTO.z - b.z, PUESTO.x - b.x)
+    b.ph += dt * 1.5
+    b.escupe -= dt
+    b.carga = b.escupe < t.carga ? 1 - max(0, b.escupe) / t.carga : 0
+    if (b.escupe > 0) return
+    b.escupe = t.cada
+    b.carga = 0
+    globos.push({ uid: ++serie, de: [b.x, b.d.s * 2.2, b.z], x: b.x, y: 2, z: b.z, t: 0 })
+    emite('escupe', { x: b.x, z: b.z })
+  }
+  function vuelan(dt) {
+    mechas = mechas.filter((o) => {
+      o.t -= dt
+      if (o.t > 0) return true
+      revienta(o)
+      return false
+    })
+    globos = globos.filter((o) => {
+      o.t += dt / TIPOS.escupidor.vuelo
+      const t = min(1, o.t)
+      o.x = lerp(o.de[0], PUESTO.x, t)
+      o.z = lerp(o.de[2], PUESTO.z, t)
+      o.y = lerp(o.de[1], PUESTO.y, t) + sin(t * PI) * 7
+      if (t < 1) return true
+      emite('acido', { x: PUESTO.x, y: PUESTO.y, z: PUESTO.z })
+      if (tirador && !S.end) {
+        tirador.calor = min(1, tirador.calor + TIPOS.escupidor.calor)
+        if (tirador.calor >= 1 && !tirador.bloqueada) {
+          tirador.bloqueada = true
+          emite('recalentada')
+        }
+      }
+      return false
+    })
   }
 
   /** Una bala: da al que esté más cerca de donde cae, si hay alguno a su alcance. */
@@ -477,7 +631,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     let q = arma.radio
     for (const b of bugs) {
       if (b.dead) continue
-      const n = hypot(b.x - x, b.z - z) - b.d.s * 0.9
+      const [bx, bz] = aparente(b)
+      const n = hypot(bx - x, bz - z) - b.d.s * 0.9
       if (n < q) {
         q = n
         o = b
@@ -496,7 +651,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           o.vx = dx * DESPIDE[o.k]
           o.vz = dz * DESPIDE[o.k]
           o.vy = 6
-        } else if (!o.dead && !o.fly && !o.salta && o.fz <= 0) {
+        } else if (!o.dead && !o.fly && !o.salta && !o.vuela && o.fz <= 0) {
           o.x += dx * 0.35
           o.z += dz * 0.35
           choca(o, CUERPOS[o.k], muros, redondos)
@@ -695,7 +850,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       let o = null
       let q = 10
       for (const e of bugs) {
-        if (e.dead || e.fly) continue
+        if (e.dead || e.fly || e.vuela) continue
         const n = hypot(e.x - b.x, e.z - b.z)
         if (n < q) {
           q = n
@@ -725,7 +880,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     let o = null
     let q = 5
     for (const e of bugs) {
-      if (e === primero || e.dead || e.fly) continue
+      if (e === primero || e.dead || e.fly || e.vuela) continue
       const n = hypot(e.x - primero.x, e.z - primero.z)
       if (n < q) {
         q = n
@@ -900,7 +1055,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         b.rz += dt * 6
         rebota(b)
         for (const o of bugs) {
-          if (!o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
+          if (!o.vuela && !o.dead && !o.fly && !b.hitBy.has(o) && b.y < 2.4
             && hypot(o.x - b.x, o.z - b.z) < (o.d.s + d.s) * 1.25) {
             b.hitBy.add(o)
             const v = hypot(b.vx, b.vz) || 1
@@ -923,6 +1078,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       }
       if (b.salta) {
         vuela(b, dt)
+        continue
+      }
+      if (b.vuela) {
+        alado(b, dt, vivos)
+        continue
+      }
+      if (b.tipo === 'escupidor' && !ultimos && !S.end) {
+        escupidor(b, dt)
         continue
       }
       // Hacia dónde empuja, si va andando.
@@ -1039,7 +1202,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           }
         } else {
           const p = cebo ?? b.prey
-          if (p && !p.down && hasta < alcance + 0.4) {
+          if (b.tipo === 'reventon' && p && !p.down && hasta < alcance + 0.9) {
+            b.hincha = (b.hincha ?? 0) + dt / TIPOS.reventon.hincha
+            if (b.hincha >= 1) golpea(b, b.hp + 1)
+          } else if (p && !p.down && hasta < alcance + 0.4) {
             b.bite -= dt
             if (b.bite <= 0) {
               b.bite = 0.8
@@ -1065,7 +1231,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       }
       // No se amontonan.
       for (const o of bugs) {
-        if (o === b || o.dead || o.fly || o.salta) continue
+        if (o === b || o.dead || o.fly || o.salta || o.vuela) continue
         const rx = b.x - o.x
         const rz = b.z - o.z
         const m = (d.s + o.d.s) * 1.15
@@ -1129,6 +1295,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     disparos(dt)
     caducan(dt)
     bichos(dt, vivos)
+    vuelan(dt)
+    if (plaga && !S.dicho && S.t > 0.4) {
+      S.dicho = true
+      di(plaga.aviso, 3.6)
+    }
     // El muro.
     for (const s of segs) {
       if (!s.lock && s.h >= 1 && !S.end) {
@@ -1177,7 +1348,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   }
 
   return {
-    S, segs, bots, mando, sucesos, dificultad, tirador,
+    S, segs, bots, mando, sucesos, dificultad, tirador, aparente,
+    get globos() { return globos },
     castas: CASTAS,
     get bugs() { return bugs },
     get shells() { return shells },
@@ -1201,5 +1373,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     rendirse: () => { if (!S.end) acaba(false) },
     // Para la escena del principio: unos bichos ya en camino.
     bicho,
+    // Para probar las castas: una de la plaga, y un golpe.
+    casta: (tipo, x, z) => viste(bicho(tipo === 'alado' ? 0 : 1, x, z), tipo),
+    golpea,
   }
 }

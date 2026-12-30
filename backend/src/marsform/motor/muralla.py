@@ -186,6 +186,28 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     }
 
 
+def plaga_de(anillo, azar, *, reglas):
+    """La plaga de una celda: qué castas nuevas trae su horda (#824), o `None` si no trae ninguna.
+
+    `azar` es el número propio de la celda, así que es siempre la misma. Una de cada `sin` no tiene;
+    las demás se reparten entre los tipos que ya salen en ese anillo. Cada casta viaja con la `parte`
+    de la horda que le toca y sus cifras.
+    """
+    plagas = reglas['plagas']
+    tipos = [one for one in plagas['tipos'] if one['desde_anillo'] <= anillo]
+    # Las dos últimas cifras ya eligen el tipo de conquista (`motor.pilones.tipo_de`).
+    azar //= 100
+    if not tipos or azar % plagas['sin'] == 0:
+        return None
+    tipo = tipos[azar // plagas['sin'] % len(tipos)]
+    return {
+        'key': tipo['key'], 'nombre': tipo['nombre'], 'aviso': tipo['aviso'],
+        'castas': {
+            casta: {'parte': parte, **plagas['castas'][casta]}
+            for casta, parte in tipo['partes'].items()},
+    }
+
+
 def mejoras_de(chasis, *, reglas):
     """Las mejoras de cochera que le sirven a este chasis, en el orden del catálogo."""
     return [one for one in reglas['mejoras'] if chasis in one.get('solo', [chasis])]

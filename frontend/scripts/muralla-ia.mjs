@@ -18,8 +18,15 @@ export function juegaPaso(J) {
   // El tirador: al bicho que más cerca tenga de un autómata, y suelta antes de que se bloquee.
   if (J.tirador) {
     const apuro = (e) => Math.min(...bots.filter((o) => !o.down).map((o) => distancia(e, o)))
-    const blanco = J.bugs.filter((b) => !b.dead).sort((a, c) => apuro(a) - apuro(c))[0]
-    if (blanco) mando.tiro = { x: blanco.x, z: blanco.z }
+    // Primero los escupidores que ya están en su puesto.
+    const escupe = (e) => (e.tipo === 'escupidor' && !e.run ? 1 : 0)
+    const blanco = J.bugs.filter((b) => !b.dead)
+      .sort((a, c) => escupe(c) - escupe(a) || apuro(a) - apuro(c))[0]
+    // Al que vuela se le apunta donde se ve.
+    if (blanco) {
+      const [x, z] = J.aparente(blanco)
+      mando.tiro = { x, z }
+    }
     mando.fuego = !!blanco && J.tirador.calor < 0.85
   }
 

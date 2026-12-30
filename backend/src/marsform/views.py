@@ -1140,7 +1140,7 @@ def start_game(request):
         heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
         difficulty = dificultad_de_muralla(
             parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
-            alturas=heights, cuadrilla=crew_stats)
+            alturas=heights, cuadrilla=crew_stats, azar=azar_de_celda(x, y, seed))
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
         semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty)

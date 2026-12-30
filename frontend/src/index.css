@@ -2086,6 +2086,29 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #E0A33A;
 }
 
+/* Las castas nuevas que trae la horda, del color con que se ven en la batalla. */
+.celda-plaga {
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font-family: var(--letra);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #B8F02A;
+}
+
+.celda-plaga[data-plaga='alados'] {
+  color: #5FE0FF;
+}
+
+.celda-plaga[data-plaga='escupidores'] {
+  color: #D79BFF;
+}
+
+.celda-plaga[data-plaga='mezcla'] {
+  color: #F2E6D8;
+}
+
 .celda-premio {
   display: flex;
   align-items: center;
