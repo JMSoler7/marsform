@@ -48,11 +48,13 @@ export function crearEscena(lienzo, J) {
       const alto = (k % 3 ? rr(1, 1.8) : rr(2.2, 3)) * (1 + i * 0.09)
       return [x + cos(a) * q, z + sin(a) * q, a, alto]
     }).filter((o) => o.length === 4)
-    malla(llena, une(puntas.map(([px, pz, a, h]) => T('#fff', [px, 0, pz],
-      [px + cos(a) * h * 0.35, h, pz + sin(a) * h * 0.35], 0.42, 0.04, 6))),
+    // Con el origen en la veta, para que los cristales encojan hacia su centro mientras se pica.
+    const cristal = malla(llena, une(puntas.map(([px, pz, a, h]) => T('#fff', [px, 0, pz],
+      [px + cos(a) * h * 0.35, h, pz + sin(a) * h * 0.35], 0.42, 0.04, 6))).translate(-x, 0, -z),
     new THREE.MeshStandardMaterial({
       color: cv, emissive: ev, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.2, flatShading: true,
     }))
+    cristal.position.set(x, 0, z)
     const base = () => une(varios(11, (k) => pon(tinta(ico(rr(0.4, 0.75), 0), BANDAS[k % 6]),
       x + cos(k * 0.57) * 1.7, 0.15, z + sin(k * 0.57) * 1.7, 1, 0.7, 1, rr(0, 3), rr(0, 3))))
     malla(llena, base(), mat.VC)
@@ -61,7 +63,7 @@ export function crearEscena(lienzo, J) {
       [px + cos(a) * 0.2, 0.45, pz + sin(a) * 0.2], 0.42, 0.3, 6))), mat.VC)
     const aro = disco(ev, 3.6 / 0.89)
     aro.position.set(x, 0.25, z)
-    return { llena, seca, aro }
+    return { llena, seca, aro, cristal }
   })
 
   const nave = new THREE.Group()
@@ -121,10 +123,15 @@ export function crearEscena(lienzo, J) {
         const v = vetas[i]
         v.llena.visible = !q.vacia
         v.seca.visible = q.vacia
-        v.llena.scale.y = 1 - q.pica * 0.55
+        const ancho = 1 - q.pica * 0.65
+        v.cristal.scale.set(ancho, 1 - q.pica * 0.75, ancho)
         v.aro.visible = !q.vacia
         v.aro.rotation.y = S.t * 0.5
-        v.aro.material.opacity = S.picando === q ? 1 : 0.45
+        // La que se pica: aro cian y opaco. Sumando luz al suelo claro no se distinguía de los demás.
+        const aqui = S.picando === q
+        v.aro.material.blending = aqui ? THREE.NormalBlending : THREE.AdditiveBlending
+        v.aro.material.color.set(aqui ? '#3ff0ff' : ev)
+        v.aro.material.opacity = aqui ? 0.85 : 0.45
       })
       const n = S.nave
       baliza.visible = !!n

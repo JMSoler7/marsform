@@ -80,7 +80,7 @@
 .saqueo-bodega small { color: var(--visor-cian); }
 .saqueo-bodega em { font-style: normal; font-size: 11px; color: var(--visor-tenue); }
 
-/* Arriba: las vetas y el ruido; debajo, el aviso. */
+/* Arriba: el ruido; debajo, el aviso. */
 .saqueo-mision {
   position: absolute;
   top: calc(var(--barra) + 10px);
@@ -96,10 +96,9 @@
   background: var(--visor-velo);
   pointer-events: none;
 }
+/* Las casillas de los pilones del nido (`APie.jsx`). */
 .saqueo-vetas { display: flex; gap: 6px; }
 .saqueo-vetas i { width: 30px; height: 13px; border: 1px solid var(--visor-linea); background: #000; }
-.saqueo-vetas i.hecha { background: var(--visor-ambar); border-color: var(--visor-ambar); }
-.saqueo-vetas i.aqui { outline: 2px solid var(--visor-cian); outline-offset: 1px; }
 .saqueo-vetas u { display: block; height: 100%; background: var(--visor-ambar); }
 .saqueo-ruido { display: flex; align-items: center; gap: 10px; width: 100%; color: var(--visor-tenue); }
 .saqueo-ruido > span { flex: 1; height: 13px; background: #000; }
@@ -107,7 +106,7 @@
 .saqueo-ruido.alto s { background: var(--visor-ambar); }
 .saqueo-ruido.viene { color: var(--visor-alerta); }
 .saqueo-ruido.viene s { background: var(--visor-alerta); }
-.saqueo-arriba { top: calc(var(--barra) + 82px); }
+.saqueo-arriba { top: calc(var(--barra) + 63px); }
 .saqueo-flecha {
   position: absolute;
   left: 50%;
@@ -128,6 +127,4 @@
 .saqueo .muralla-ayuda.saqueo-consejo { font-size: 20px; }
 .saqueo-botin { display: flex; flex-direction: column; align-items: center; font-family: var(--cifras); color: var(--visor-ambar); }
 .muralla-panel.saqueo-final .saqueo-botin { font-size: 30px; }
-.saqueo-botin > span { display: flex; align-items: center; gap: 14px; }
 .saqueo-botin b { display: flex; align-items: center; gap: 8px; }
-.saqueo-botin s { color: var(--visor-alerta); }
