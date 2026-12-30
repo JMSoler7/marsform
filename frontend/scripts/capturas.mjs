@@ -91,7 +91,7 @@ const PAGINAS = [
   { nombre: 'ayuda', url: 'mapcheck.html?still&tab=ayuda', lista: marcada },
   // Los botones de depuración, apagados de serie: aquí se encienden desde su interruptor de la
   // Ayuda y, aparte, con `?debug` sobre el mapa.
-  { nombre: 'ayuda-depuracion', url: 'mapcheck.html?still&tab=ayuda', lista: marcada, pulsa: '.help-switch' },
+  { nombre: 'ayuda-depuracion', url: 'mapcheck.html?still&tab=ayuda', lista: marcada, pulsa: 'text=Botones de depuración' },
   { nombre: 'depuracion', url: 'mapcheck.html?still&debug&dock=closed&sel=no', lista: marcada },
   // El catálogo de «Otros», con luz de sobra y con solo 5 libres.
   { nombre: 'otros', url: 'mapcheck.html?still&tab=otros', lista: marcada },

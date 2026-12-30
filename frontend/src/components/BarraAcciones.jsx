@@ -15,14 +15,14 @@ const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
  * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
  * opción se quedan apagados; si «Conquistar» lo está porque todos los autómatas están averiados,
  * enseña cuánto tarda en volver el primero. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
- * catálogo de «Construir», que va pegado a los botones.
+ * catálogo de «Construir», que va pegado a los botones; `menu`, el de ☰ (`MenuAyuda`), encima del suyo.
  *
  * «Saqueo» está siempre encendido: se sale cuando se quiera (`SaqueoEntrada`).
  *
  * Las teclas 1, 2, 3 y 4 pulsan «Construir», «Conquistar», «Subir» y «Saqueo».
  */
 export default function BarraAcciones({
-  player, onGo, building, helpOpen, onBuild, onLoot, onWorld, onHelp, bandeja,
+  player, onGo, building, helpOpen, onBuild, onLoot, onWorld, onHelp, bandeja, menu,
 }) {
   const now = player?.ahora
   const options = now?.opciones ?? []
@@ -158,16 +158,19 @@ export default function BarraAcciones({
         >
           ▦
         </button>
-        <button
-          type="button"
-          className={`franja-item barra-icono${helpOpen ? ' is-on' : ''}`}
-          onClick={onHelp}
-          title="Ayuda"
-          aria-label="Ayuda"
-          aria-expanded={helpOpen}
-        >
-          <Glyph name="menu" size={20} />
-        </button>
+        <div className="barra-menu-ancla">
+          <button
+            type="button"
+            className={`franja-item barra-icono${helpOpen ? ' is-on' : ''}`}
+            onClick={onHelp}
+            title="Ayuda"
+            aria-label="Ayuda"
+            aria-expanded={helpOpen}
+          >
+            <Glyph name="menu" size={20} />
+          </button>
+          {menu}
+        </div>
       </nav>
     </div>
   )

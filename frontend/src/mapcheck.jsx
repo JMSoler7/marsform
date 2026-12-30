@@ -67,6 +67,7 @@ import SituationColumn from './components/SituationColumn'
 import MarteCompacto from './components/MarteCompacto'
 import Reserves from './components/Reserves'
 import BarraAcciones from './components/BarraAcciones'
+import MenuAyuda from './components/MenuAyuda'
 import { automatasLibres } from './game/muralla/libres'
 import { BuildingsTray } from './components/BuildingsPanel'
 import ColonyReport from './components/ColonyReport'
@@ -1009,10 +1010,7 @@ function Harness() {
   }
 
   return (
-    <div
-      className="game-shell"
-      style={{ '--dock-w': panelOpen && !narrow && !apaisado ? 'var(--dock-panel)' : '0px' }}
-    >
+    <div className="game-shell">
       <MapCanvas
         parcels={world}
         username={ME}
@@ -1160,7 +1158,7 @@ function Harness() {
             onShowBuildings={() => { setSection(SECTIONS.BUILD); setDockOpen(true) }}
           />
         )}
-        <SidePanel
+        {(narrow || apaisado) && <SidePanel
           section={section}
           onSection={(next) => { point(); setSection(next) }}
           pointed={pointed}
@@ -1182,8 +1180,7 @@ function Harness() {
           onTutorial={() => {}}
           collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
-          barra={!narrow && !apaisado}
-        />
+        />}
         {!narrow && !apaisado && (
           <BarraAcciones
             player={shown}
@@ -1199,6 +1196,20 @@ function Harness() {
               setSection(SECTIONS.HELP)
               setDockOpen(!(dockOpen && section === SECTIONS.HELP))
             }}
+            menu={panelOpen && (
+              <MenuAyuda
+                onClose={() => setDockOpen(false)}
+                config={CONFIG}
+                player={shown}
+                busy={false}
+                onLogout={() => {}}
+                onReset={() => {}}
+                onNews={() => {}}
+                onTutorial={() => {}}
+                onRaids={() => {}}
+                onOnFoot={() => {}}
+              />
+            )}
             bandeja={tray && (
               <BuildingsTray
                 blueprints={BLUEPRINTS}
