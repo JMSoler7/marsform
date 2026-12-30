@@ -17,6 +17,7 @@ const SUENA = {
   sellado: 'romper', brota: 'aplasta', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera',
   senuelo: 'senuelo', puesta: 'puesta', trozo: 'impacto', vacia: 'metal', llama: 'senuelo', aterriza: 'estallido',
   encendido: 'puesta', apagado: 'romper', cerrado: 'romper',
+  planta: 'puesta', tramo: 'metal', pulso: 'barrera',
 }
 
 /**

@@ -19,15 +19,15 @@ from . import support
 from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .catalogo import INCURSION, MURALLA, PILONES, SAQUEO
+from .catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_de_planeta, parte,
-                    pilones, planeta, poblacion, reservas, saqueo, talleres, toma, terraformacion,
-                    zonas)
+                    oruga, pilones, planeta, poblacion, reservas, saqueo, talleres, toma,
+                    terraformacion, zonas)
 from .serializers import (
     azar_de_celda, blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint,
     serialize_briefing, serialize_game, serialize_parcel, serialize_player, serialize_reserves,
@@ -90,6 +90,7 @@ GAME_REFUSED = {
     muralla.CERRADA: 'Con el muro cerrado, la partida está ganada',
     muralla.CAIDOS: 'Los autómatas caídos no son de esta partida',
     pilones.PILONES: 'Los pilones encendidos no cuadran con la partida',
+    oruga.TRAMOS: 'Los tramos levantados no cuadran con la partida',
 }
 NOT_IN_RANGE = 'Ese nido no está a tiro'
 NO_LEADER = 'El Trípode no está libre'
@@ -1145,6 +1146,9 @@ def start_game(request):
         heights = None
         difficulty = pilones.dificultad(
             parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
+    elif kind == pilones.ORUGA:
+        heights = None
+        difficulty = oruga.dificultad(parcel.ring, cuadrilla=crew_stats, reglas=ORUGA)
     else:
         heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
         difficulty = muralla.dificultad(
@@ -1160,9 +1164,12 @@ def start_game(request):
             'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
             'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
 
-    how = ({'reglas': {clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')}}
-           if kind == pilones.NIDO else
-           {'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA)})
+    if kind == pilones.NIDO:
+        how = {'reglas': {clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')}}
+    elif kind == pilones.ORUGA:
+        how = {'reglas': {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}}
+    else:
+        how = {'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA)}
     return Response({
         'partida': game.pk, 'tipo': kind, 'x': x, 'y': y, 'semilla': game.semilla,
         'dificultad': game.dificultad, 'automatas': automata, **how,
@@ -1175,10 +1182,10 @@ def start_game(request):
 @transaction.atomic
 def finish_game(request):
     """Terminar una conquista jugada. Pide `partida`, `ganada`, `duracion`, `caidos` (los `id` de
-    autómata que dio `start_game`) y, según el tipo, las `alturas` del muro o los `pilones`
-    encendidos.
+    autómata que dio `start_game`) y, según el tipo, las `alturas` del muro, los `pilones`
+    encendidos o los `tramos` que levantó la oruga.
 
-    Ganada, la celda es tuya. Perdida, se queda con sus tramos (un nido, no) y los
+    Ganada, la celda es tuya. Perdida, se queda con sus tramos (a pie, no) y los
     caídos se averían un rato, más largo cuanto más lejos está la celda (`averia_segundos` en la
     respuesta). Rendirse es perder.
     """
@@ -1194,13 +1201,16 @@ def finish_game(request):
         return Response({'error': NO_GAME}, status=400)
 
     units = {unit.pk: unit for unit in game.automatas.all()}
-    a_pie = game.dificultad.get('tipo') == pilones.NIDO
+    kind = game.dificultad.get('tipo')
+    a_pie = kind in pilones.A_PIE
     common = {
         'ganada': won, 'duracion': request.data.get('duracion'),
         'caidos': request.data.get('caidos', []), 'automatas': units,
         'transcurrido': (now - game.iniciada_en).total_seconds(), 'dificultad': game.dificultad,
     }
-    if a_pie:
+    if kind == pilones.ORUGA:
+        result = oruga.revisar(**common, tramos=request.data.get('tramos'), reglas=ORUGA)
+    elif kind == pilones.NIDO:
         result = pilones.revisar(**common, pilones=request.data.get('pilones'), reglas=PILONES)
     else:
         result = muralla.revisar(**common, alturas=request.data.get('alturas'), reglas=MURALLA)
@@ -1221,7 +1231,7 @@ def finish_game(request):
             loot = _take_cell(parcel, player, now)
             parcel.save()
         else:
-            # Un nido perdido empieza de cero: no hay nada que guardar en la celda.
+            # Una celda a pie perdida empieza de cero: no hay nada que guardar en la celda.
             if not a_pie:
                 parcel.muralla = result.alturas
                 parcel.save(update_fields=['muralla'])

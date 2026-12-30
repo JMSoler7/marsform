@@ -130,9 +130,11 @@ class AperturaTests(TestCase):
         self.assertEqual(partida.status_code, 201, partida.content)
         partida = partida.json()
         self.pasar(90)
-        # La primera es la muralla; las siguientes pueden ser un nido (§21).
+        # La primera es la muralla; las siguientes pueden ser a pie (§21).
         if partida['tipo'] == 'nido':
             final = {'pilones': partida['dificultad']['pilones'] if ganada else 0}
+        elif partida['tipo'] == 'oruga':
+            final = {'tramos': partida['dificultad']['tramos'] if ganada else 0}
         else:
             final = {'alturas': [1] * 7 if ganada else partida['alturas']}
         response = self.post('conquista/terminar/', {

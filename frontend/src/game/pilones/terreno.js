@@ -1,6 +1,7 @@
 /**
  * El terreno de la conquista a pie, hecho de claros (discos) con peñascos: por dónde se anda, qué
- * para las balas y cómo se llega de un sitio a otro. Los muros de luz solo paran a los bichos.
+ * para las balas y cómo se llega de un sitio a otro. Los muros de luz solo paran a los bichos; los
+ * macizos (la muralla de la oruga), a todos y a las balas.
  */
 const { hypot, min, max, ceil, round } = Math
 const LADO = 1.5
@@ -28,7 +29,24 @@ export function creaTerreno({ claros, penas = [] }) {
     }
     return o
   }
-  const pared = (x, z) => conPenas(x, z, de(x, z))
+  // Los muros macizos, `[ax, az, bx, bz, ancho]`.
+  let macizo = []
+  const pared = (x, z) => {
+    const o = conPenas(x, z, de(x, z))
+    for (const [ax, az, bx, bz, ancho] of macizo) {
+      const dx = bx - ax
+      const dz = bz - az
+      const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+      const px = ax + dx * t
+      const pz = az + dz * t
+      const l = hypot(x - px, z - pz) || 0.01
+      if (ancho - l <= o.d) continue
+      o.d = ancho - l
+      o.px = px + ((x - px) / l) * 40
+      o.pz = pz + ((z - pz) / l) * 40
+    }
+    return o
+  }
   function encierra(o, r) {
     for (let k = 0; k < 3; k++) {
       const p = pared(o.x, o.z)
@@ -63,7 +81,11 @@ export function creaTerreno({ claros, penas = [] }) {
   const punto = (c) => [X0 + (c % NX) * LADO, Z0 + ((c / NX) | 0) * LADO]
   const casilla = (x, z) => max(0, min(NZ - 1, round((z - Z0) / LADO))) * NX + max(0, min(NX - 1, round((x - X0) / LADO)))
   const libre = new Uint8Array(NX * NZ)
-  for (let c = 0; c < NX * NZ; c++) libre[c] = pared(...punto(c)).d < -0.55 ? 1 : 0
+  function rehace() {
+    for (let c = 0; c < NX * NZ; c++) libre[c] = pared(...punto(c)).d < -0.55 ? 1 : 0
+    campos.clear()
+  }
+  rehace()
   function campo(x, z, bicho) {
     let c0 = casilla(x, z)
     if (!libre[c0]) {
@@ -124,5 +146,6 @@ export function creaTerreno({ claros, penas = [] }) {
     llega: (x, z, tx, tz) => campo(tx, tz, true)[casilla(x, z)] < Infinity,
     base: de,
     amuralla(lista) { muros = lista; campos.clear() },
+    maciza(lista) { macizo = lista; rehace() },
   }
 }

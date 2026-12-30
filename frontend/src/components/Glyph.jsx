@@ -75,9 +75,10 @@ const PATHS = {
   poblacion: 'M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M3 20c0-8 12-8 12 0 M16 5a3 3 0 0 1 0 6 M18 14.5c2 .8 3 2.8 3 5.5',
   maquinas: 'M5 8h14v11H5z M12 8V4 M12 4v.01 M9 12.5v.01 M15 12.5v.01 M9 16h6',
 
-  // Los dos tipos de conquista de una celda: el muro almenado y los tres pilones alrededor.
+  // Los tipos de conquista de una celda: el muro almenado, los tres pilones alrededor y la oruga.
   muralla: 'M3 20V8h3v3h3V8h3v3h3V8h3v3h3v9H3Z M3 15.5h18',
   nido: 'M12 9.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z M12 2.5v4 M3.5 17v4 M20.5 17v4 M10 3.5 4.5 15 M14 3.5 19.5 15 M6 20h12',
+  oruga: 'M5 14h14a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6Z M5 14V8h9l4 6 M8 8V4h4v4 M7 17v.01 M12 17v.01 M17 17v.01',
 
   // Guerra
   shield: 'M12 21s7-3.2 7-9V6l-7-3-7 3v6c0 5.8 7 9 7 9Z',

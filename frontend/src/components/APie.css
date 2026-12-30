@@ -1,0 +1,32 @@
+/* La conquista a pie usa la piel de la muralla, la incursión y el saqueo: aquí, solo lo suyo. */
+
+/* Las fichas de los que te siguen se eligen: su número, ámbar la elegida y cian la que está mandada. */
+.conquista .muralla-tarjetas > button.combate-ficha { position: relative; cursor: pointer; }
+.conquista .combate-ficha[aria-pressed='true'] { outline: 3px solid var(--visor-ambar); outline-offset: -3px; }
+.conquista .combate-ficha kbd { position: absolute; left: 3px; top: 3px; z-index: 1; min-width: 18px; padding: 0 3px; background: var(--visor-noche); color: var(--visor-texto); font: 700 14px/18px var(--letra); text-align: center; }
+.conquista .combate-ficha kbd.guardia { background: var(--visor-cian); color: var(--visor-noche); }
+
+/* Arriba: qué toca y cómo va cada pilón. */
+.nido-mision { min-width: 300px; }
+.nido-mision strong { font-size: 22px; line-height: 1.15; }
+.nido-mision.alerta strong { color: var(--visor-ambar); }
+.nido-mision .saqueo-vetas i.viva { border-color: var(--visor-cian); }
+.nido-mision .saqueo-vetas i.viva u { background: var(--visor-cian); }
+.nido-mision .saqueo-vetas i.mal { border-color: #ff3a24; }
+.nido-mision .saqueo-vetas i.mal u { background: #ff3a24; }
+
+/* Con la oruga: lo hecho de la fase y su vida, y la descarga con su recarga. */
+.apie-barra { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 10px; width: 100%; }
+.apie-barra em { font-style: normal; font-size: 15px; color: var(--visor-texto); }
+.apie-barra > span { height: 13px; background: #000; }
+.apie-barra s { display: block; height: 100%; background: var(--visor-ambar); }
+.apie-barra.vida s { background: #6ff0b4; }
+.apie-barra.poca s { background: #ff3a24; }
+.conquista .apie-arriba { top: calc(var(--barra) + 116px); }
+.saqueo-flecha.verde { color: #6ff0b4; }
+.apie-descarga { position: absolute; left: 50%; bottom: calc(var(--barra) + 16px); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 2px solid #35586c; background: var(--visor-noche); color: var(--visor-texto); font: 700 18px var(--letra); cursor: pointer; }
+.apie-descarga kbd { padding: 1px 9px; border: 1px solid currentColor; font: inherit; }
+.apie-descarga span { width: 110px; height: 8px; background: #000; }
+.apie-descarga s { display: block; height: 100%; background: #5b7884; }
+.apie-descarga.lista { border-color: var(--visor-cian); color: var(--visor-cian); }
+.apie-descarga.lista s { background: var(--visor-cian); }

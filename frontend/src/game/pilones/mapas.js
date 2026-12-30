@@ -8,7 +8,7 @@ const { cos, sin, PI, hypot } = Math
 const polar = (a, q, x = 0, z = 0) => [x + cos(a) * q, z + sin(a) * q]
 
 /** Peñascos repartidos por un anillo, sin tapar lo de `libre` (`[x, z, hueco]`). */
-function siembra(R, cuantos, { q0, q1, r0 = 1.7, r1 = 3.4, libre }) {
+export function siembra(R, cuantos, { q0, q1, r0 = 1.7, r1 = 3.4, libre }) {
   const penas = []
   for (let i = 0; i < 1500 && penas.length < cuantos; i++) {
     const [x, z] = polar(R() * 6.3, q0 + R() * (q1 - q0))

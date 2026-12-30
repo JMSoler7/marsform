@@ -1,0 +1,44 @@
+"""La conquista a pie: traer la oruga hasta la muralla y aguantar el asedio (`docs/diseno.md` §21).
+Cómo de dura es la partida y qué se le cree al cliente al terminar. Qué celdas son de este tipo lo
+dice `motor.pilones.tipo_de`.
+
+Las cifras llegan en `reglas`, el contenido de `catalogo/oruga.json`.
+"""
+from .pilones import ORUGA, nivel_de, revisar_a_pie
+
+TRAMOS = 'tramos'
+
+
+def dificultad(anillo, *, cuadrilla, reglas):
+    """Los parámetros de la partida, que se congelan al empezar. Como en el nido, con menos brigada
+    que la de referencia vienen menos bichos y muerden menos.
+    """
+    nivel = nivel_de(anillo, reglas=reglas)
+    brigada = reglas['brigada']
+    fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / brigada['fuerza']) if cuadrilla else 1
+    factor = brigada['minimo'] + (1 - brigada['minimo']) * fuerza
+    obra = reglas['reglas']
+    return {
+        'tipo': ORUGA,
+        'anillo': anillo,
+        'nivel': nivel['key'],
+        'tramos': obra['tramos'],
+        'gigante': nivel['gigante'],
+        'ritmo': round(nivel['ritmo'] * factor, 2),
+        'vida': nivel['vida'],
+        'dano': round(nivel['dano'] * factor, 3),
+        'cosa': nivel['cosa'],
+        # La travesía y después todos los tramos: antes no se puede ganar.
+        'duracion_minima': int(reglas['duracion']['travesia'] + obra['tramos'] * obra['tramo']) - 1,
+        'duracion_maxima': reglas['duracion']['maxima'],
+    }
+
+
+def revisar(*, ganada, tramos, duracion, caidos, automatas, transcurrido, dificultad, reglas):
+    """Si lo que cuenta el cliente al terminar se puede creer. Devuelve un `pilones.Final` o un
+    `pilones.Rechazo`. `tramos` son los que estaban levantados al acabar; ganada, todos.
+    """
+    return revisar_a_pie(
+        ganada=ganada, hechos=tramos, total=dificultad['tramos'], motivo=TRAMOS,
+        duracion=duracion, caidos=caidos, automatas=automatas, transcurrido=transcurrido,
+        dificultad=dificultad, reglas=reglas)

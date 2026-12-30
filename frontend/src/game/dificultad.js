@@ -50,8 +50,9 @@ export function bichos(dificultad) {
 /** La dificultad entera en pocas palabras, para «Ahora»: «155 bichos, con gigante». */
 export function resumen(dificultad) {
   if (!dificultad) return ''
-  // Un nido (§21) no se cuenta en bichos.
+  // Las conquistas a pie (§21) no se cuentan en bichos.
   if (dificultad.tipo === 'nido') return 'un nido'
+  if (dificultad.tipo === 'oruga') return 'la oruga'
   const giants = Number(dificultad.gigantes ?? 0)
   return [
     `${bichos(dificultad)} bichos`,

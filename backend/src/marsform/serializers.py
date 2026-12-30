@@ -13,7 +13,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, pilones, planeta,
+    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, oruga, pilones, planeta,
     poblacion, reservas, terraformacion, toma)
 
 
@@ -687,7 +687,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
             {'partida': pk, 'x': x, 'y': y,
-             **({'tipo': pilones.NIDO} if dificultad.get('tipo') == pilones.NIDO else {})}
+             **({'tipo': dificultad['tipo']} if dificultad.get('tipo') in pilones.A_PIE else {})}
             for pk, x, y, dificultad in player.conquistas.filter(
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
             ).values_list('pk', 'parcel__x', 'parcel__y', 'dificultad')
@@ -762,9 +762,10 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
             cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
             cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
-        # La franja elige por las cifras de la muralla; de un nido, además, dice que lo es.
-        if tipo_de_celda(cell, player, a_pie) == pilones.NIDO:
-            partida['tipo'] = pilones.NIDO
+        # La franja elige por las cifras de la muralla; de una a pie, además, dice que lo es.
+        tipo = tipo_de_celda(cell, player, a_pie)
+        if tipo in pilones.A_PIE:
+            partida['tipo'] = tipo
         return partida
 
     hidden = player.niebla()
@@ -882,13 +883,13 @@ def hay_conquistas_a_pie(player):
 
 
 def azar_de_celda(x, y, seed):
-    """El número propio de una celda del que salen su tipo y la forma de su nido."""
+    """El número propio de una celda del que salen su tipo y la forma de su mapa."""
     mezcla = terrain.cell_hash(x * 31 + seed % 8191, y * 57 + 409)
     return terrain.cell_hash(mezcla % 65536, (mezcla // 65536) % 65536)
 
 
 def tipo_de_celda(parcel, player, a_pie=None):
-    """`motor.pilones.MURALLA` o `NIDO`. Una celda con el muro a medias sigue siendo muralla."""
+    """`motor.pilones.MURALLA`, `NIDO` u `ORUGA`. Una celda con el muro a medias sigue siendo muralla."""
     if a_pie is None:
         a_pie = hay_conquistas_a_pie(player)
     if (not a_pie or muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
@@ -915,7 +916,10 @@ def serialize_briefing(parcel, player, pedida=None):
     cuadrilla = [stats for _, stats in entran]
     tipo = tipo_de_celda(parcel, player)
     nido = {}
-    if tipo == pilones.NIDO:
+    if tipo == pilones.ORUGA:
+        datos = oruga.dificultad(parcel.ring, cuadrilla=cuadrilla, reglas=catalogo.ORUGA)
+        nido = {'oruga': {clave: datos[clave] for clave in ('tramos', 'gigante', 'nivel')}}
+    elif tipo == pilones.NIDO:
         datos = pilones.dificultad(
             parcel.ring, azar=azar_de_celda(parcel.x, parcel.y, player.map_seed),
             cuadrilla=cuadrilla, reglas=catalogo.PILONES)
