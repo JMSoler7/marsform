@@ -200,32 +200,45 @@ class ApiTests(TestCase):
             self.jugador()['conquistas'],
             [{'partida': partida['partida'], 'x': x, 'y': y, 'tipo': 'nido'}])
 
-    def test_el_jugador_dice_que_celdas_pegadas_son_a_pie_y_su_nivel(self):
-        def a_pie():
-            return {(one['x'], one['y']): one['nivel'] for one in self.jugador()['celdas_a_pie']}
+    def test_el_jugador_dice_el_nivel_de_las_celdas_pegadas_que_dira_su_ficha(self):
+        def libres():
+            return {(one['x'], one['y']): one['nivel']
+                    for one in self.jugador()['celdas_libres']}
+
+        def comprueba():
+            celdas = libres()
+            propias = self.player.cells_held()
+            tipos = set()
+            for (x, y), nivel in celdas.items():
+                ficha = self.ficha(x, y)
+                tipos.add(ficha['tipo'])
+                dicho = {'muralla': ficha['partida'], 'nido': ficha.get('nido'),
+                         'oruga': ficha.get('oruga')}[ficha['tipo']]
+                self.assertEqual(nivel, dicho['nivel'], (x, y, ficha['tipo']))
+                self.assertTrue(ficha['adjacent'])
+                self.assertNotIn((x, y), propias)
+            return tipos
 
         # Antes de la primera conquista, todo es muralla.
-        self.assertEqual(a_pie(), {})
+        self.assertEqual(comprueba(), {'muralla'})
         self.aprendida()
-        # Con esta semilla, las dos celdas del anillo 1 son de esos tipos.
+        # Con esta semilla, las dos celdas del anillo 1 son a pie.
         Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=1)
-        celdas = a_pie()
-        self.assertEqual((celdas[1, 0], celdas[-1, 0]), ('facil', 'facil'))
-        propias = self.player.cells_held()
-        for x, y in celdas:
-            ficha = self.ficha(x, y)
-            self.assertIn(ficha['tipo'], pilones.A_PIE)
-            self.assertTrue(ficha['adjacent'])
-            self.assertNotIn((x, y), propias)
-
-        # Con el muro a medias vuelve a ser muralla.
-        Parcel.objects.update_or_create(
-            planeta=Planeta.de(self.player), x=1, y=0,
-            defaults={'muralla': [1, 0.5, 0, 0, 0, 0.2, 0.4]})
-        self.assertNotIn((1, 0), a_pie())
+        self.assertEqual((libres()[1, 0], libres()[-1, 0]), ('facil', 'facil'))
+        self.assertTrue(comprueba() & set(pilones.A_PIE))
 
         self.post('player/a-pie/', {'activas': False})
-        self.assertEqual(a_pie(), {})
+        self.assertEqual(comprueba(), {'muralla'})
+
+        # Lejos hay gigante, y los tres niveles: la colonia se alarga hasta el anillo 5.
+        for x in range(1, 6):
+            Parcel.objects.update_or_create(
+                planeta=Planeta.de(self.player), x=x, y=0, defaults={'owner': self.player})
+        self.assertGreater(self.ficha(6, 0)['partida']['gigantes'], 0)
+        self.assertEqual(set(libres().values()), {'facil', 'normal', 'dificil'})
+        comprueba()
+        self.post('player/a-pie/', {'activas': True})
+        comprueba()
 
     def test_ganar_paga_lo_de_la_ficha(self):
         self.aprendida()
