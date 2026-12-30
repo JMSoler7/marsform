@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  cellKey, nucleoEncerrado, ownedCells, seenCells, touchesColony, watchtowerVision,
+  atacables, cellKey, cercaDeLaMuralla, nucleoEncerrado, ownedCells, seenCells, touchesColony,
+  watchtowerVision,
 } from '../game/city'
 import { talleresPerdidos } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
@@ -20,7 +21,7 @@ import { hintAt, inFog, knownCells, nestAt, sectorAt } from '../game/niebla'
 import { drawNests, drawSector } from '../render/nidos'
 import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
-  GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetFrame,
+  GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetCorners, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
 import { count, drawPerfOverlay, frame, span, togglePerf } from '../render/perf'
@@ -315,6 +316,11 @@ export default function MapCanvas({
    */
   const enclosed = useMemo(() => new Set(mine?.keys ?? []), [mine])
 
+  /** Las celdas que se pueden atacar, para marcarlas con el ratón cerca de la muralla. */
+  const targets = useMemo(() => new Map(atacables(owned, origin, seen)
+    .filter(({ x, y }) => !parcels.get(cellKey(x, y))?.owner && inWorld(x, y, config, origin))
+    .map((cell) => [cellKey(cell.x, cell.y), cell])), [owned, origin, seen, parcels, config])
+
   /**
    * **Las casillas de la muralla**: suelo libre pegado a la colonia, con el lado por el que le
    * queda la piedra. Es por donde entra un asaltante y donde muere.
@@ -568,7 +574,7 @@ export default function MapCanvas({
     // mano: es el mismo verde y el mismo rojo que un `dragover`, con el ratón como único aviso.
     canBuildOn,
     dropCells,
-    ramparts, guards, hint,
+    ramparts, guards, hint, targets,
   }
 
   /** Las cuentas de la cámara del 3D para un zoom, o `null` en el mapa plano. */
@@ -1391,7 +1397,15 @@ export default function MapCanvas({
    * La interacción: lo elegido, lo señalado y dónde caería lo que se lleva en la mano. `on` coloca
    * cada marca en sus casillas: en el mapa plano no hace nada; en el 3D, tumba el lienzo.
    */
-  function drawInteraction(ctx, s, tile, clock, on = (cells, paint) => paint()) {
+  function drawInteraction(ctx, s, tile, clock, on = (cells, paint) => paint(), inView = () => true) {
+    // Con el ratón cerca de la muralla, todo lo que se puede atacar. Va lo primero: el marco de la
+    // señalada y la iluminación de la elegida quedan encima.
+    if (!s.dropTile && !s.relocating && cercaDeLaMuralla(s.hover, s.targets, s.enclosed)) {
+      s.targets.forEach(({ x, y }) => {
+        if (inView(x, y)) on([{ x, y }], () => targetCorners(ctx, x, y, tile))
+      })
+    }
+
     /*
      * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
      * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
@@ -1567,7 +1581,7 @@ export default function MapCanvas({
         onHintRect({ ...place, x: box.left + place.x, y: box.top + place.y })
       }
     }
-    drawInteraction(ctx, s, tile, clock, on)
+    drawInteraction(ctx, s, tile, clock, on, inView)
     if (s.sector && s.hover && inFog(s.known, s.hover.x, s.hover.y)) rotulaSector(ctx, lens, c, s.sector, s.hover)
     count({ ...map3d.current.info(), celda: Math.round(tile) })
     drawPerfOverlay(ctx, w, h)

@@ -106,3 +106,35 @@ export function touchesColony(owned, x, y) {
   }
   return false
 }
+
+/**
+ * Las celdas que se pueden atacar: conocidas (`known`, sin las de la niebla), sin dueño, que no son el
+ * Núcleo y que tocan la colonia.
+ */
+export function atacables(owned, origin, known) {
+  const core = cellKey(origin.x, origin.y)
+  return [...known]
+    .filter((key) => key !== core && !owned.has(key))
+    .map((key) => {
+      const [x, y] = key.split(',').map(Number)
+      return { x, y }
+    })
+    .filter(({ x, y }) => touchesColony(owned, x, y))
+}
+
+/**
+ * Si el ratón, sobre `cell`, está cerca de la muralla: encima de una celda atacable (`targets`, sus
+ * claves) o de una del recinto (`enclosed`) pegada a una de fuera, esquinas incluidas.
+ */
+export function cercaDeLaMuralla(cell, targets, enclosed) {
+  if (!cell) return false
+  const key = cellKey(cell.x, cell.y)
+  if (targets.has(key)) return true
+  if (!enclosed.has(key)) return false
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      if (!enclosed.has(cellKey(cell.x + dx, cell.y + dy))) return true
+    }
+  }
+  return false
+}

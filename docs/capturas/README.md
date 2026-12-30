@@ -43,3 +43,7 @@ sus Trípodes mejorados en la batalla (#704).
 `852-inicio-*.png` y `852-lados-*.png`: el Núcleo fuera de la muralla al empezar y dentro con las celdas
 de sus lados ganadas (#852), en 3D y en 2D, a 1280×800. Las celdas de los lados se dieron en la base
 de datos de prueba, sin jugar su conquista.
+
+`853-cerca-*.png` y `853-lejos-*.png`: las celdas atacables marcadas con el ratón junto a la muralla, y
+sin marcas con el ratón lejos (#853), en 3D y en 2D, a 1280×800. Las celdas propias y las despejadas se
+dieron en la base de datos de prueba.
