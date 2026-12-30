@@ -335,7 +335,7 @@ class ApiTests(TestCase):
             self.assertEqual(ficha['tipo'], tipo)
             self.assertEqual(ficha[tipo]['nivel'], 'facil')
 
-    def test_la_muralla_dice_su_nivel_por_anillo_en_la_ficha_y_en_ahora(self):
+    def test_la_muralla_dice_su_nivel_por_anillo_en_la_ficha(self):
         for anillo, nivel in ((1, 'facil'), (2, 'facil'), (3, 'normal'), (5, 'normal'),
                               (6, 'dificil')):
             with self.subTest(anillo=anillo):
@@ -346,13 +346,6 @@ class ApiTests(TestCase):
                         defaults={'owner': self.player})
                 ficha = self.ficha(anillo, 0)
                 self.assertEqual((ficha['ring'], ficha['partida']['nivel']), (anillo, nivel))
-
-        # «Ahora» señala la celda que elija, con el nivel de su ficha.
-        opcion = next(
-            one for one in self.jugador()['ahora']['opciones'] if one['tipo'] == 'conquistar')
-        self.assertEqual(
-            opcion['dificultad']['nivel'],
-            self.ficha(opcion['x'], opcion['y'])['partida']['nivel'])
 
     def test_ganar_con_la_oruga_paga_y_perder_averia_sin_guardar_nada(self):
         self.aprendida()

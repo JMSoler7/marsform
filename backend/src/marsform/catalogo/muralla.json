@@ -33,16 +33,51 @@
   "brigada": {"fuerza": 4, "construir": [0.36, 0.36, 0.32, 0.29, 0.26, 0.24, 0.23, 0.22, 0.21, 0.2], "exponente_vida": 0.3, "exponente_horda": 0.4, "tope_minimo": 6},
   "duracion": {"minima_base": 6, "minima_por_anillo": 0, "maxima": 600, "margen": 5},
   "averia": {"base": 30, "por_anillo": 30, "max": 180},
-  "por_nivel": {"vida": 1.1, "recarga": 0.96, "velocidad": 1.01, "construir": 1.05, "fuerza": 1.05},
   "recarga_minima": 0.5,
   "tirador": {"dano": 10, "cadencia": 8, "calor": 0.028, "enfriado": 0.55, "vuelve": 0.3, "radio": 0.9, "gigante": 0.1},
-  "mejoras": [
-    {"key": "blindaje", "nombre": "Blindaje", "por_nivel": 0.2, "efecto": "+{} % vida"},
-    {"key": "cadencia", "nombre": "Cadencia", "por_nivel": 0.12, "efecto": "+{} % cadencia", "solo": ["raso"]},
-    {"key": "doble", "nombre": "Doble disparo", "por_nivel": 0.2, "efecto": "2.º bicho: {} % daño", "solo": ["raso"]},
-    {"key": "recarga", "nombre": "Recarga", "por_nivel": 0.08, "efecto": "−{} % recarga"},
-    {"key": "carga", "nombre": "Carga pesada", "por_nivel": 0.12, "efecto": "+{} % habilidad"}
-  ],
+  "modulos": {
+    "curva": 0.85,
+    "suelo": 0.4,
+    "lista": [
+      {"key": "blindaje", "nombre": "Blindaje", "por_nivel": 0.08, "efecto": "+{} % vida"},
+      {"key": "cadencia", "nombre": "Cadencia", "por_nivel": 0.06, "efecto": "+{} % cadencia", "solo": ["raso"]},
+      {"key": "municion", "nombre": "Munición", "por_nivel": 0.07, "efecto": "+{} % daño"},
+      {"key": "refrigeracion", "nombre": "Refrigeración", "por_nivel": 0.04, "efecto": "−{} % espera de la habilidad"},
+      {"key": "optica", "nombre": "Óptica", "por_nivel": 0.05, "efecto": "+{} % alcance de la habilidad"},
+      {"key": "motor", "nombre": "Motor", "por_nivel": 0.04, "efecto": "+{} % velocidad"},
+      {"key": "reparacion", "nombre": "Reparación", "por_nivel": 0.06, "efecto": "−{} % avería"},
+      {"key": "propia", "nombre": "Pieza propia", "por_nivel": 1, "efecto": "×{}"}
+    ],
+    "propias": {
+      "raso": {"nombre": "Segundo cañón", "doble": 0.5},
+      "cryo": {"nombre": "Purga doble", "area": 0.4, "recarga": 0.15},
+      "mortero": {"nombre": "Barrera larga", "area": 0.5},
+      "zumbador": {"nombre": "Enjambre de señuelos", "area": 0.4, "vida": 0.5},
+      "rodillo": {"nombre": "Doble rodillo", "dano": 0.6, "velocidad": 0.15},
+      "remachadora": {"nombre": "Imán largo", "area": 0.5, "recarga": 0.15}
+    },
+    "premio": {
+      "chasis": [
+        {"hasta_anillo": 5, "pesos": {"raso": 4, "cryo": 2, "mortero": 2}},
+        {"hasta_anillo": 12, "pesos": {"raso": 3, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}},
+        {"hasta_anillo": 99, "pesos": {"raso": 2, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}}
+      ],
+      "niveles": [{"hasta_anillo": 5, "niveles": 1}, {"hasta_anillo": 12, "niveles": 2}, {"hasta_anillo": 99, "niveles": 3}],
+      "especial": 1,
+      "propia": {"desde_anillo": 6, "una_de": 12}
+    }
+  },
+  "tirador_mejoras": {
+    "crece": 1.35,
+    "barras": [
+      {"key": "dano", "nombre": "Daño", "precio": 300, "por_nivel": 0.12, "efecto": "+{} % daño por bala"},
+      {"key": "cadencia", "nombre": "Cadencia", "precio": 350, "por_nivel": 0.06, "max": 1.5, "efecto": "+{} % disparos por segundo"},
+      {"key": "calor", "nombre": "Cañón frío", "precio": 250, "por_nivel": 0.07, "max": 0.7, "efecto": "−{} % calor por disparo"},
+      {"key": "enfriado", "nombre": "Enfriamiento", "precio": 250, "por_nivel": 0.1, "efecto": "+{} % enfriado"},
+      {"key": "radio", "nombre": "Radio del impacto", "precio": 400, "por_nivel": 0.06, "max": 1, "efecto": "+{} % radio"},
+      {"key": "gigante", "nombre": "Antigigante", "precio": 400, "por_nivel": 0.5, "max": 9, "efecto": "+{} % daño al gigante"}
+    ]
+  },
   "automatas": [
     {"key": "raso", "fuerza": 1, "vida": 100, "dano": 42, "disparo": 6, "cadencia": 7, "recarga": 5, "velocidad": 8, "construir": 0.03,
      "habilidad": {"key": "canonazo", "nombre": "Cañonazo"}},

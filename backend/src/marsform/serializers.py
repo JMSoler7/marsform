@@ -1,6 +1,5 @@
 import math
-from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
-from typing import NamedTuple
+from decimal import ROUND_DOWN, Decimal
 
 from django.conf import settings
 from django.db.models import Q
@@ -12,8 +11,7 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
-from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, oruga, pilones, planeta, poblacion, reservas)
+from .motor import modulos, muralla, niebla, oruga, pilones, planeta
 
 
 def serialize_amounts(amounts):
@@ -76,16 +74,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         'covered': parcel.covered,
     }
 
-    # La obra. Los segundos van hechos y no la hora en bruto para que el cliente no tenga que
-    # comparar relojes: el suyo y el del servidor no son el mismo.
-    if parcel.working:
-        moment = now or timezone.now()
-        data['building'] = {
-            'to': parcel.pending_level,
-            'left': parcel.build_left(moment),
-            'total': construccion.duracion_total(parcel) if parcel.blueprint_id else 0,
-        }
-
     # El suelo libre lleva su defensa, que es la medida de lo que paga.
     if parcel.owner_id is None and not parcel.is_origin:
         data['defence'] = str(parcel.max_defence())
@@ -97,46 +85,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         if heights != catalogo.MURALLA['alturas_iniciales']:
             data['muralla'] = heights
 
-    # ── de qué edificio forma parte, y qué cuelga de él ──
-    #
-    # Las dos caras de `Parcel.attached_to`, y las dos hacen falta en la pantalla: la cochera dice de
-    # quién es (su ficha, y la rampa que el mapa dibuja hasta el taller) y el taller dice qué se
-    # lleva consigo (el fantasma del bloque al mudarlo, que es 3×3 cuando está rodeado).
-    #
-    # Va con la obra incluida —`level` 0— porque la pertenencia se decide al comprar: aunque esté
-    # en obra, la rampa ya enseña a qué taller se está pegando esa cochera.
-    #
-    # Y se resuelven **desde `colony`**, que quien pregunta por el mapa ya trae cargada: esta función
-    # se llama una vez por celda, así que un `parcel.annexes.all()` aquí serían cientos de consultas
-    # por petición. Sin colonia —una respuesta de una sola parcela— se pregunta, que son dos.
-    #
-    # La pertenencia va **sin pedir plano**, que es lo que faltaba: el patio de un edificio grande es un anexo
-    # sin plano propio (ver `Parcel.covered`), así que con la pregunta al revés —«¿tienes plano?»— las
-    # tres casillas del patio llegaban a la pantalla sabiendo que estaban cubiertas pero no *por
-    # quién*. Y de eso vive lo que se ve al pulsarlas: pulsar el patio es pulsar el edificio, y lo
-    # elegido se ilumina entero. Los anexos, en cambio, sí piden plano: los cuelga el edificio.
-    if is_owner and parcel.attached_to_id:
-        host = next(
-            (other for other in (colony or ()) if other.pk == parcel.attached_to_id),
-            None if colony is not None else parcel.attached_to,
-        )
-        if host is not None:
-            data['attached_to'] = {
-                'x': host.x, 'y': host.y,
-                'name': host.blueprint.name if host.blueprint_id else None,
-            }
-    # La mejora de la cochera, también a medio construir: se elige desde el primer momento.
-    if is_owner and parcel.blueprint_id and parcel.blueprint.key == support.GARAGE:
-        data['mejora'] = parcel.mejora
-
-    if is_owner and parcel.blueprint_id:
-        annexes = (
-            [other for other in colony if other.attached_to_id == parcel.pk]
-            if colony is not None else list(parcel.annexes.all())
-        )
-        if annexes:
-            data['annexes'] = [{'x': annexe.x, 'y': annexe.y} for annexe in annexes]
-
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
         # El autómata viaja con su taller, porque en el mapa son la misma cosa.
@@ -146,33 +94,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         )
         if blueprint.kind == BuildingKind.SOLDIER:
             data['soldier'] = serialize_soldier(soldier) if soldier else None
-
-        data.update({
-            'rate': str(blueprint.rate_at(parcel.level)),
-            'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level)),
-            'next_upgrade_cost': (
-                serialize_amounts(blueprint.cost_at(parcel.level))
-                if parcel.level < blueprint.max_level else None
-            ),
-            # What the next level would be worth. An upgrade is a trade - more output for
-            # more upkeep - and the cost alone does not say whether the colony can carry
-            # the other half of it, so the numbers travel with the price.
-            'next_level': (
-                {
-                    'level': parcel.level + 1,
-                    'rate': str(blueprint.rate_at(parcel.level + 1)),
-                    'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level + 1)),
-                }
-                if parcel.level < blueprint.max_level else None
-            ),
-        })
-
-        # An upgrade on a post is a promotion, so the "after" figures have to be the man's
-        # rather than a rate and a silo he does not have.
-        if soldier is not None and data['next_level']:
-            growth = blueprint.growth_at(parcel.level + 1)
-            data['next_level']['power'] = str(
-                (soldier.soldier_type.power * growth).quantize(CENTS, ROUND_DOWN))
 
     return data
 
@@ -290,15 +211,7 @@ def serialize_soldier_type(soldier_type):
         'role': soldier_type.role,
         'cadence': soldier_type.cadence,
         'splash': str(soldier_type.splash),
-        # La escalera de hitos, para que la ficha pueda enseñar **lo que viene**. Es la mitad de
-        # la razón para subir un taller: un tramo de daño no se nota, «al nivel 5, dos autómatas»
-        # sí, y sin verlo escrito el jugador no sabe que existe.
-        'ladder': soldier_type.ladder(),
     }
-
-
-def _mejoras_posibles(soldier):
-    return muralla.mejoras_de(soldier.soldier_type.key, reglas=catalogo.MURALLA)
 
 
 def serialize_soldier(soldier):
@@ -331,17 +244,14 @@ def serialize_soldier(soldier):
         #
         # `out` son las que no se pueden usar: jugando o averiadas.
         'slots': soldier.slots,
-        # Las mejoras que le dan sus cocheras, y las que le sirven a su chasis, con lo que daría
-        # cada una según el nivel de la cochera (1 a 5).
-        'mejoras': [
-            {'key': one['key'], 'nombre': one['nombre'], 'nivel': soldier.mejoras[one['key']],
-             'efecto': muralla.efecto(one, soldier.mejoras[one['key']])}
-            for one in _mejoras_posibles(soldier) if one['key'] in soldier.mejoras
-        ],
-        'mejoras_posibles': [
-            {'key': one['key'], 'nombre': one['nombre'],
-             'efectos': [muralla.efecto(one, nivel) for nivel in range(1, support.GARAGE_LEVELS + 1)]}
-            for one in _mejoras_posibles(soldier)
+        # Sus módulos montados, con lo que da cada uno, y todos los que le sirven a su chasis.
+        'modulos': [
+            {'key': one['key'], 'nombre': modulos.nombre(soldier.soldier_type.key, one['key'], reglas=catalogo.MURALLA),
+             'nivel': (soldier.modulos or {}).get(one['key'], 0),
+             'efecto': (modulos.efecto(soldier.soldier_type.key, one['key'], soldier.modulos[one['key']],
+                                       reglas=catalogo.MURALLA)
+                        if (soldier.modulos or {}).get(one['key']) else '')}
+            for one in modulos.sirven(soldier.soldier_type.key, reglas=catalogo.MURALLA)
         ],
         'out': soldier.busy_count,
         # De las de fuera, cuántas están jugando y cuántas averiadas, con lo que falta a cada una.
@@ -424,86 +334,6 @@ def serialize_story(hitos):
     ]
 
 
-def serialize_expedition(player):
-    """La expedición del Puerto: su carga, lo que tarda y por dónde va. Ver `motor.expedicion`.
-
-    `alcanzado` es si el destino ya tiene su planeta; `segundos`, lo que le queda a la que está en
-    camino, o `None` si no hay ninguna. `x` e `y` son la celda del Puerto en Marte, si lo hay.
-    """
-    reached = Planeta.objects.filter(partida=player, cuerpo=expedicion.DESTINO).exists()
-    trip = player.expediciones.filter(destino=expedicion.DESTINO, llego_en__isnull=True).first()
-    port = player.parcels.filter(
-        planeta__cuerpo=planeta.MARTE, blueprint__key='puerto').values_list('x', 'y').first()
-    return {
-        'destino': expedicion.DESTINO,
-        'nombre': planeta.CUERPOS[expedicion.DESTINO]['name'],
-        'carga': serialize_amounts(expedicion.CARGA),
-        'horas': expedicion.HORAS,
-        'alcanzado': reached,
-        'segundos': (
-            max(0, math.ceil((trip.llega_en - timezone.now()).total_seconds()))
-            if trip and not reached else None),
-        'x': port[0] if port else None,
-        'y': port[1] if port else None,
-    }
-
-
-def serialize_reserves(world):
-    """Las reservas: cuánto hay de cada una, lo que cabe y lo que se extrae ahora."""
-    ceiling, per_hour = reservas.situacion(
-        Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        cuerpo=world.cuerpo, ciclo=world.ciclo())
-    parada = world.partida.de_perforadoras >= world.partida.tope_de_perforadoras()
-    return [
-        {
-            'key': clase['key'],
-            'name': clase['name'],
-            # Las perforadoras han llegado a su tope: no entra más hasta jugar una partida.
-            'parada': parada and per_hour[clase['key']] > 0,
-            'unidad': reservas.CATALOGO['unidad'],
-            # Hacia abajo: que no se lea como alcanzado un precio al que todavía no se llega.
-            'cantidad': str(getattr(world, clase['key']).quantize(
-                Decimal('0.0001'), rounding=ROUND_FLOOR)),
-            'techo': str(ceiling.quantize(Decimal('0.01'))),
-            'por_hora': str(per_hour[clase['key']].quantize(Decimal('0.01'))),
-            'llena': getattr(world, clase['key']) >= ceiling,
-        }
-        for clase in terrain.YACIMIENTOS['clases']
-    ]
-
-
-def serialize_population(player, parcels):
-    """Cuánta gente hay, en cuántas plazas y lo que cuesta el siguiente módulo.
-
-    `parcels` son las terminadas de toda la partida (ver `_terminadas`).
-    """
-    modulo = BuildingBlueprint.objects.get(key=poblacion.VIVIENDA)
-    return {
-        'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
-        'tripulacion': poblacion.TRIPULACION_INICIAL,
-        'colonos': player.colonos,
-        'plazas': poblacion.plazas(len(poblacion.altas(parcels))),
-        'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
-        # Sube con cada módulo, así que no vale el del catálogo.
-        'precio_modulo': serialize_amounts(
-            construccion.coste_de_levantar(modulo, player.modulos_de_vivienda())),
-        # Los mecánicos que forman los colonos: acortan las averías (ver `reparacion`).
-        'mecanicos': poblacion.mecanicos(player.colonos),
-    }
-
-
-def _terminadas(player, parcels):
-    """Las terminadas de todos los planetas, que son las que cuentan para la gente. `parcels` son
-    las del planeta que se mira."""
-    todas = list(parcels)
-    for cuerpo in player.cuerpos():
-        if cuerpo != player.cuerpo_actual:
-            with player.en(cuerpo):
-                todas += player.active_parcels()
-    return todas
-
-
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -517,15 +347,8 @@ def serialize_player(player, parcels=None, soldiers=None):
     if soldiers is None:
         soldiers = player.soldiers(parcels)
 
-    rates = player.throughput(parcels)
-    owned = player.terreno().count()
-    works = player.works()
-
     level, into, needed = player.level_progress()
     world = Planeta.de(player)
-    everywhere = _terminadas(player, parcels)
-    reserves = serialize_reserves(world)
-
     return {
         # Los chasis que esta colonia ya sabe montar. El mapa lo usa para **dejar de dibujar**
         # los depósitos de lo que ya conoce: un depósito es una señal que dice hacia dónde merece
@@ -541,9 +364,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         # La respuesta a «¿Tutorial?», que es de la cuenta. Vacío: todavía no se ha preguntado.
         'tutorial': Cuenta.tutorial_de(player.user_id),
         'planeta': serialize_planet(world),
-        'expedicion': serialize_expedition(player),
-        'reservas': reserves,
-        'poblacion': serialize_population(player, everywhere),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
         # nivel se deriva de la experiencia, así que aquí no hay dos cifras que puedan discrepar.
         'level': level,
@@ -551,28 +371,14 @@ def serialize_player(player, parcels=None, soldiers=None):
         'xp_into': into,
         # Cero significa «al tope»: la barra se pinta llena y no hay que inventar un infinito.
         'xp_next': needed,
-        # **Se guardan las monedas y las reservas.** Energía, agua y comida no son existencias:
-        # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
-        # Lo que han sacado las perforadoras desde la última partida, y su tope. Ver
-        # `Player.tope_de_perforadoras`.
-        'perforadoras': {
-            'lleva': str(player.de_perforadoras), 'tope': str(player.tope_de_perforadoras())},
-        # Producción y consumo **por hora**, que es la unidad en la que el jugador piensa: por
-        # segundo son décimas que no dicen nada. La resta también viaja hecha, porque es la cifra
-        # que decide si se puede construir y no tiene por qué calcularla el cliente.
-        'production': serialize_rates(rates['production']),
-        'consumption': serialize_rates(rates['consumption']),
-        # El margen **de día**, que es con el que se construye: la web decide con él qué se puede
-        # levantar. Lo que pasa en este turno está en `production` y `consumption`.
-        'headroom': serialize_rates(player.headroom(parcels, de_dia=True)),
-        # El tanto por ciento que se acortan las averías: grúas y colonos.
-        'reparacion': round((1 - support.factor_averias(parcels, player.colonos)) * 100),
-        'buildings': len(parcels),
-        'parcels_owned': owned,
+        'parcels_owned': player.terreno().count(),
         # The whole army, one entry per soldier. There is no head count to send separately:
         # a soldier is a building, so the roster and the map are the same list.
-        'soldiers': [serialize_soldier(soldier) for soldier in soldiers],
+        'soldiers': _numerados([serialize_soldier(soldier) for soldier in soldiers]),
+        # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
+        'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
+        'tirador': serialize_tirador(player),
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
             {'partida': pk, 'x': x, 'y': y,
@@ -599,89 +405,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         'conquistas_a_pie': player.conquistas_a_pie,
         # De las celdas que se pueden conquistar, las que son a pie: el mapa les pinta el marco.
         'celdas_libres': serialize_free_cells(player),
-        # Lo que cambió con las cocheras (#704), hasta que se cierre el aviso. `None`: nada.
-        'aviso_cocheras': player.aviso_cocheras or None,
-        'ahora': serialize_now(
-            player, parcels=parcels, soldiers=soldiers, works=works, world=world,
-            reserves=reserves),
-    }
-
-
-class _Machine(NamedTuple):
-    """Un taller con sus plazas ya contadas: preguntarlas cuesta dos consultas cada vez."""
-
-    pk: int
-    soldier_type: object
-    slots: int
-    busy_count: int
-
-
-def serialize_now(player, *, parcels, soldiers, works, world, reserves):
-    """Lo que se puede hacer ahora y lo próximo que acaba. Ver `motor.ahora`."""
-    now = timezone.now()
-    mine = list(player.terreno().select_related('blueprint__soldier_type'))
-    free_ground = {
-        (p.x, p.y): p for p in player.celdas().filter(owner__isnull=True)}
-    colony = ahora.Colonia(
-        parcelas=mine,
-        activas=parcels,
-        obras=works,
-        maquinas=[_Machine(s.pk, s.soldier_type, s.slots, s.busy_count) for s in soldiers],
-        modulos=player.modulos_de_vivienda(),
-        monedas=player.money,
-        margen=player.headroom(parcels, de_dia=True),
-        existencias={clase: getattr(world, clase) for clase in reservas.CLASES},
-        semilla=player.map_seed,
-        cuerpo=player.cuerpo_actual,
-        en_juego=set(
-            player.conquistas.filter(
-                resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
-            ).values_list('parcel__x', 'parcel__y')),
-        llenas=[one['name'] for one in reserves if one['llena']],
-    )
-
-    cuadrilla = [stats for _, stats in escuadra_propuesta(cuadrilla_libre(soldiers), player)]
-
-    a_pie = hay_conquistas_a_pie(player)
-
-    def difficulty(x, y):
-        cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
-        partida = dificultad_de_muralla(
-            cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
-            alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
-            cuadrilla=cuadrilla)
-        # La franja elige por las cifras de la muralla; de una a pie, además, dice que lo es.
-        tipo = tipo_de_celda(cell, player, a_pie)
-        if tipo in pilones.A_PIE:
-            partida['tipo'] = tipo
-        return partida
-
-    hidden = player.niebla()
-    blueprints = list(BuildingBlueprint.objects.all())
-    names = {blueprint.key: blueprint.name for blueprint in blueprints}
-    options = ahora.opciones(
-        colony,
-        planos=blueprints,
-        sabe=player.knows,
-        yacimiento_en=lambda x, y: terrain.yacimiento(
-            x, y, player.map_seed, player.cuerpo_actual),
-        en_niebla=hidden,
-        dificultad_en=difficulty,
-        nidos=nidos.fichas(player),
-        now=now,
-        ajustes=settings,
-    )
-
-    def left(until):
-        return max(0, math.ceil((until - now).total_seconds()))
-
-    pending = [ahora.Pendiente(left(p.ready_at), 'obra', p.x, p.y) for p in works]
-    upcoming = ahora.proximo(pending)
-
-    return {
-        'opciones': [
-            {**option._asdict(), 'nombre': names.get(option.plano)} for option in options],
-        'proximo': upcoming._asdict() if upcoming else None,
     }
 
 
@@ -689,7 +412,7 @@ def serialize_fog(player):
     """La niebla de esta partida, o `None` si no tiene.
 
     `conocidas` son todas las celdas que no están en la niebla. `pistas`, lo que se intuye de las
-    celdas en la niebla pegadas a ellas: `brillo` si hay nido o gigante y `veta` si hay depósito.
+    celdas en la niebla pegadas a ellas: `brillo` si hay nido o gigante.
     Sin cifras ni tipo.
     """
     if not player.con_niebla:
@@ -704,9 +427,8 @@ def serialize_fog(player):
         # En el primer anillo no hay ni nidos ni gigantes (ver `motor.muralla.dificultad`).
         brillo = terrain.cell_ring(x, y) > 1 and (
             terrain.is_boss(x, y) or terrain.is_guarded(x, y, seed))
-        veta = terrain.yacimiento(x, y, seed, cuerpo) is not None
-        if brillo or veta:
-            hints.append({'x': x, 'y': y, 'brillo': brillo, 'veta': veta})
+        if brillo:
+            hints.append({'x': x, 'y': y, 'brillo': True})
     a_tiro, lejos = nidos.sectores(player, conocidas)
     return {
         'conocidas': [
@@ -739,6 +461,40 @@ def _enterrado(parcel, player):
     }
 
 
+def _numerados(maquinas):
+    """A cada máquina, su número entre las de su chasis, por orden de llegada: «Trípode 2»."""
+    cuenta = {}
+    for one in sorted(maquinas, key=lambda m: m['id']):
+        chasis = one['type']['key']
+        cuenta[chasis] = cuenta.get(chasis, 0) + 1
+        one['numero'] = cuenta[chasis]
+    return maquinas
+
+
+def serialize_modulo(premio):
+    """Un módulo ganado: de qué chasis es, cómo se llama y por cuántos niveles vale."""
+    return {
+        **premio,
+        'nombre': modulos.nombre(premio['chasis'], premio['modulo'], reglas=catalogo.MURALLA),
+    }
+
+
+def serialize_tirador(player):
+    """Las barras del tirador: nivel, lo que da, lo que daría la siguiente y su precio."""
+    niveles = player.tirador or {}
+    return {
+        'arma': muralla.tirador(niveles, reglas=catalogo.MURALLA),
+        'barras': [
+            {'key': one['key'], 'nombre': one['nombre'], 'nivel': niveles.get(one['key'], 0),
+             'efecto': modulos.efecto_de_barra(one, niveles.get(one['key'], 0)),
+             'siguiente': modulos.efecto_de_barra(one, niveles.get(one['key'], 0) + 1),
+             'tope': modulos.sube(one, niveles.get(one['key'], 0)) >= one.get('max', float('inf')),
+             'precio': modulos.precio(one['key'], niveles.get(one['key'], 0), reglas=catalogo.MURALLA)}
+            for one in modulos.barras(reglas=catalogo.MURALLA)
+        ],
+    }
+
+
 def escuadra_propuesta(libres, player):
     """De los `libres` (ver `cuadrilla_libre`), los que salen puestos para la siguiente partida."""
     chasis = [soldier.soldier_type.key for soldier, _ in libres]
@@ -754,9 +510,7 @@ def cuadrilla_libre(soldiers, *, todos=False):
         kind = soldier.soldier_type
         if kind is None:
             continue
-        stats = muralla.estadisticas(
-            kind.key, soldier.level, kind.power_growth, reglas=catalogo.MURALLA,
-            mejoras=soldier.mejoras)
+        stats = muralla.estadisticas(kind.key, soldier.modulos, reglas=catalogo.MURALLA)
         if stats is None:
             continue
         busy = 0 if todos else soldier.busy_count

@@ -11,13 +11,13 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone as reloj
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import terrain
 from .bootstrap import bootstrap_colony
-from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import economia, planeta, planos, reservas, tramos
-from .tests_reservas import AHORA, SEMILLA, Parcela, celdas, estado
+from .models import Planeta, Player
+from .motor import planeta
 
 API = '/api/marsform/'
+AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
+SEMILLA = 1
 MINUTO = timedelta(minutes=1)
 DIA, NOCHE = 20 * MINUTO, 8 * MINUTO
 CICLO = planeta.ciclo(SEMILLA, 'ceniza')
@@ -30,26 +30,6 @@ def amanecer(ciclo, desde):
 
 
 AMANECE = amanecer(CICLO, AHORA)
-
-
-def hielo():
-    return next(
-        c for c in celdas(SEMILLA, con_yacimiento=False) + celdas(SEMILLA, con_yacimiento=True)
-        if terrain.yacimiento(*c, SEMILLA, 'ceniza') == 'hielo')
-
-
-def colonia():
-    """Una perforadora de hielo que solo tiene la luz de su placa."""
-    return [
-        Parcela(planos.leer()['perforadora'], *hielo()),
-        Parcela(planos.leer()['solar'], 20, 20),
-    ]
-
-
-def extraer(mundo, parcelas, desde, hasta, ciclo=CICLO):
-    reservas.avanzar(
-        mundo, parcelas, desde, hasta, semilla=SEMILLA, cuerpo='ceniza', ciclo=ciclo,
-        origin_power=Decimal('0'), origin_parts=Decimal('0'))
 
 
 class CicloTests(SimpleTestCase):
@@ -84,57 +64,6 @@ class CicloTests(SimpleTestCase):
                     planeta.leer(ruta)
 
 
-class MotorDeNocheTests(SimpleTestCase):
-
-    def test_con_noches_se_acumula_menos(self):
-        # Dos ciclos, para que ninguna de las dos cuentas llegue al techo: 56 min sin noches y 40
-        # con ellas, a 300 t/h.
-        hasta = AMANECE + 2 * (DIA + NOCHE)
-        con, sin = estado(), estado()
-        extraer(con, colonia(), AMANECE, hasta)
-        extraer(sin, colonia(), AMANECE, hasta, ciclo=None)
-
-        self.assertAlmostEqual(sin.hielo, 280, places=6)
-        self.assertAlmostEqual(con.hielo, 200, places=6)
-
-    def test_da_lo_mismo_de_una_vez_que_a_trozos(self):
-        desde, hasta = AMANECE + 7 * MINUTO, AMANECE + 200 * MINUTO
-        # Con una nave de acopio: sin ella las dos cuentas acabarían en el techo, iguales siempre.
-        parcelas = colonia() + [Parcela(planos.leer()['acopio'], 21, 21)]
-        de_una, a_trozos = estado(), estado()
-        extraer(de_una, parcelas, desde, hasta)
-        antes = desde
-        while antes < hasta:
-            despues = min(hasta, antes + timedelta(minutes=13, seconds=7))
-            extraer(a_trozos, parcelas, antes, despues)
-            antes = despues
-
-        techo = reservas.CATALOGO['techo_base'] + parcelas[-1].blueprint.sube_techo
-        self.assertLess(de_una.hielo, techo)
-        self.assertAlmostEqual(de_una.hielo, a_trozos.hielo, places=6)
-
-    def test_de_noche_no_trabaja_y_vuelve_al_amanecer(self):
-        hasta = AMANECE + 2 * (DIA + NOCHE)
-        turnos = [
-            (a - AMANECE, next(p for p in en_pie if p.blueprint.key == 'perforadora').callado)
-            for a, _, en_pie in tramos.tramos(
-                colonia(), AMANECE, hasta, ciclo=CICLO,
-                origin_power=Decimal('0'), origin_parts=Decimal('0'))
-        ]
-
-        self.assertEqual(turnos, [
-            (0 * MINUTO, False), (DIA, True), (DIA + NOCHE, False), (2 * DIA + NOCHE, True)])
-
-    def test_de_noche_la_placa_no_produce(self):
-        produce = [
-            economia.throughput(
-                colonia(), origin_power=Decimal('1'), origin_parts=Decimal('0'),
-                rinde=CICLO.rinde(cuando))['production']['energy']
-            for cuando in (AMANECE, AMANECE + DIA)
-        ]
-
-        self.assertEqual(produce, [1 + planos.leer()['solar'].rate_at(1), 1])
-
 class PartidaDeNocheTests(TestCase):
 
     def setUp(self):
@@ -151,12 +80,6 @@ class PartidaDeNocheTests(TestCase):
         token = RefreshToken.for_user(user).access_token
         self.client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token}'
 
-    def celda(self, key, x, y):
-        blueprint = BuildingBlueprint.objects.get(key=key) if key else None
-        return Parcel.objects.create(
-            planeta=self.ceniza, owner=self.player, x=x, y=y, level=1 if key else 0,
-            blueprint=blueprint)
-
     def a_las(self, cuando, desde=None):
         """El reloj parado en `cuando`, con la partida contada hasta `desde` (o hasta `cuando`)."""
         desde = desde or cuando
@@ -169,9 +92,6 @@ class PartidaDeNocheTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
-    def construir(self, key, x, y):
-        return self.client.post(API + 'parcels/build/', {'x': x, 'y': y, 'blueprint': key})
-
     def test_el_planeta_dice_el_turno_y_cuanto_falta(self):
         for cuando, de_noche, faltan in ((self.dia, False, 19), (self.noche, True, 7)):
             with self.a_las(cuando):
@@ -182,38 +102,3 @@ class PartidaDeNocheTests(TestCase):
         self.player.mirando = 'marte'
         self.player.save(update_fields=['mirando'])
         self.assertIsNone(self.partida()['planeta']['turno'])
-
-    def test_de_noche_se_levanta_lo_mismo_que_de_dia(self):
-        self.celda('solar', 5, 5)
-        self.celda('piezas', 5, 6)
-        libre = self.celda(None, 6, 6)
-        respuestas = []
-        for cuando in (self.dia, self.noche):
-            with self.a_las(cuando):
-                margen = self.partida()['headroom']
-                # Una fábrica más pide la placa: de noche no hay con qué, de día sí.
-                respuesta = self.construir('piezas', 6, 6)
-            respuestas.append((margen, respuesta.status_code))
-            Parcel.objects.filter(pk=libre.pk).update(
-                blueprint=None, level=0, pending_level=0, ready_at=None)
-
-        self.assertEqual(respuestas[0], respuestas[1])
-        self.assertEqual(respuestas[0][1], 200)
-
-    def test_la_noche_no_deja_saltarse_la_regla(self):
-        self.celda(None, 6, 6)
-        self.celda('piezas', 5, 6)
-
-        with self.a_las(self.noche):
-            respuesta = self.construir('piezas', 6, 6)
-
-        self.assertEqual(respuesta.status_code, 400, respuesta.content)
-
-    def test_el_caudal_es_el_del_turno(self):
-        self.celda('solar', 5, 5)
-        produce = []
-        for cuando in (self.dia, self.noche):
-            with self.a_las(cuando):
-                produce.append(Decimal(self.partida()['production']['energy']))
-
-        self.assertGreater(produce[0], produce[1])

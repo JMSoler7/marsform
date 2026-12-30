@@ -214,11 +214,17 @@ def cache_map(seed):
             ring = max(abs(x), abs(y))
             perimeter = max(1, 8 * ring)
             step = 0
-            while (x, y) in found and step < perimeter:
+            start = _step_of(ring, x, y)
+            while _junto_a_otro(found, x, y) and step < perimeter:
                 step += 1
-                x, y = ring_cell(ring, _step_of(ring, x, y) + step)
+                x, y = ring_cell(ring, start + step)
             found[(x, y)] = key
     return found
+
+
+def _junto_a_otro(found, x, y):
+    """Si en (x, y) o en una de sus ocho vecinas ya hay un hallazgo: nunca dos talleres pegados."""
+    return any((x + dx, y + dy) in found for dx in (-1, 0, 1) for dy in (-1, 0, 1))
 
 
 def _step_of(ring, x, y):

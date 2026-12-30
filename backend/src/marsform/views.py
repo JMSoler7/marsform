@@ -1,5 +1,3 @@
-import math
-from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
@@ -15,9 +13,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import nidos
-from . import support
 from . import terrain
-from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO
 from .models import (
@@ -25,13 +21,15 @@ from .models import (
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
-from .motor import (construccion, expedicion, incursion, muralla, niebla, parte,
-                    oruga, pilones, planeta, poblacion, reservas, saqueo, talleres, toma,
-                    zonas)
+from .motor import (
+    expedicion, incursion, modulos, muralla, oruga, pilones, planeta, reservas, saqueo, toma,
+    zonas,
+)
 from .serializers import (
-    azar_de_celda, blueprint_levels, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta,
-    serialize_blueprint, serialize_briefing, serialize_game, serialize_parcel, serialize_player,
-    serialize_reserves, serialize_soldier_type, tipo_de_celda)
+    azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
+    serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
+    tipo_de_celda,
+)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -180,30 +178,15 @@ def _tick(player):
     """
     now = timezone.now()
     _expire_games(player, now)
-    # Antes de poner al día los planetas, para que el recién alcanzado cuente desde que se llegó.
-    _land_expeditions(player, now)
-    # **Las reservas, antes de cerrar las obras**: necesitan saber cuándo vence cada una para contar lo
-    # suyo solo desde entonces, y `finish_works` borra esa hora.
-    _advance_planets(player, now)
-    # Los colonos, igual: antes de cerrar las obras.
-    _advance_population(player, now)
-    for cuerpo in player.cuerpos():
-        with player.en(cuerpo):
-            player.finish_works(now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
-    touched = player.advance(now, parcels)
-    for parcel in touched:
-        parcel.save(update_fields=['stored'])
-    player.save()
     return now, parcels, soldiers
 
 
 def _repair_seconds(player, anillo):
-    """Lo que dura la avería de quien cae ahora, con lo que la acortan las grúas y los
-    colonos."""
-    factor = support.factor_averias(player.active_parcels(), player.colonos)
-    return muralla.segundos_de_averia(anillo, reglas=MURALLA, factor=factor)
+    """Lo que dura la avería de quien cae ahora. Su módulo de reparación la acorta luego, máquina
+    a máquina (`_averiar`)."""
+    return muralla.segundos_de_averia(anillo, reglas=MURALLA, factor=1)
 
 
 def _expire_games(player, now):
@@ -221,49 +204,6 @@ def _expire_games(player, now):
         resultado=Saqueo.ABIERTO, iniciada_en__lt=now - timedelta(seconds=limit),
     ).update(resultado=Saqueo.CADUCADO, terminada_en=now)
     Averia.objects.filter(soldier__parcel__owner=player, hasta__lte=now).delete()
-
-
-def _advance_planets(player, now):
-    """Poner al día todos los planetas de la partida."""
-    tope = player.tope_de_perforadoras()
-    for cuerpo in player.cuerpos():
-        with player.en(cuerpo):
-            _advance_planet(player, now, tope)
-
-
-def _land_expeditions(player, now):
-    """Crear el planeta de las expediciones que ya han llegado, con su reloj en la hora de llegada."""
-    for trip in player.expediciones.filter(llego_en__isnull=True, llega_en__lte=now):
-        Planeta.objects.get_or_create(
-            partida=player, cuerpo=trip.destino, defaults={'avanzado_en': trip.llega_en})
-        trip.llego_en = trip.llega_en
-        trip.save(update_fields=['llego_en'])
-
-
-def _advance_population(player, now):
-    """Llenar las plazas de los módulos terminados. No guarda: lo hace quien llama.
-
-    Los colonos son de la partida: cuentan las viviendas de todos sus planetas.
-    """
-    parcels = []
-    for cuerpo in player.cuerpos():
-        with player.en(cuerpo):
-            parcels += Planeta.parcelas_de(player)
-    player.colonos = poblacion.avanzar(
-        player.colonos, player.last_tick_at, now, altas=poblacion.altas(parcels),
-        con_casa=player.colonos_con_casa).colonos
-
-
-def _advance_planet(player, now, tope):
-    """Poner al día las reservas del planeta que se mira y guardarlas."""
-    world = Planeta.de(player)
-    player.de_perforadoras += reservas.avanzar(
-        world, Planeta.parcelas_de(player), world.avanzado_en, now, semilla=player.map_seed,
-        libre=max(Decimal('0'), tope - player.de_perforadoras),
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        cuerpo=world.cuerpo, ciclo=world.ciclo())
-    world.avanzado_en = max(world.avanzado_en, now)
-    world.save()
 
 
 @api_view(['POST'])
@@ -304,85 +244,8 @@ def get_player(request):
     # landing site here, so no account can ever be stuck without a first move.
     if needs_bootstrap(player):
         bootstrap_colony(player)
-    # Con la obra instantánea encendida **no hay obras**, ni las que ya estaban. Se hace aquí, en la
-    # sincronización periódica, así que basta con encenderlo para que se terminen.
-    if _instant(request):
-        # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
-        _advance_planets(player, timezone.now())
-        for cuerpo in player.cuerpos():
-            with player.en(cuerpo):
-                for parcel in player.works():
-                    parcel.finish_work()
-                    parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
     _, parcels, soldiers = _tick(player)
     return Response(serialize_player(player, parcels, soldiers))
-
-
-def _foto(player, parcels):
-    """La colonia tal como está, para compararla en la próxima visita. Ver `motor.parte`."""
-    return parte.foto(
-        celdas=player.cells_held(),
-        edificios=[(p.x, p.y, p.blueprint.key, p.level) for p in parcels],
-        reservas=player.reserves(),
-    )
-
-
-def _guardar_foto(player, parcels, now):
-    Visita.objects.update_or_create(
-        partida=player, defaults={'foto': _foto(player, parcels), 'tomada_en': now})
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def get_report(request):
-    """**El parte de la colonia**: qué ha cambiado desde la última visita, o nulo.
-
-    La «última visita» es la última señal de que el jugador estaba delante: el cliente la renueva
-    mientras se juega (`close_report`).
-
-    No renueva la foto: eso pasa al cerrarlo (`close_report`). Solo la toma si todavía no hay
-    ninguna, así que una partida nueva no enseña un parte.
-    """
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    visit = Visita.objects.filter(partida=player).first()
-    if visit is None:
-        if not needs_bootstrap(player):
-            _guardar_foto(player, active, now)
-        return Response({'parte': None})
-
-    seconds = int((now - visit.tomada_en).total_seconds())
-    report = parte.parte(
-        visit.foto, _foto(player, active), segundos=seconds,
-        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, enterrados=terrain.buried_keys())
-    if report is None:
-        return Response({'parte': None})
-
-    names = dict(BuildingBlueprint.objects.values_list('key', 'name'))
-    for work in report['obras']:
-        work['nombre'] = names[work['plano']]
-    report['reservas'] = [
-        {'key': clase['key'], 'name': clase['name'], 'unidad': reservas.CATALOGO['unidad'],
-         'subida': str(report['reservas'][clase['key']])}
-        for clase in terrain.YACIMIENTOS['clases'] if clase['key'] in report['reservas']
-    ]
-    report['segundos'] = seconds
-    report['llenos'] = [
-        one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
-    return Response({'parte': report})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def close_report(request):
-    """El jugador está delante, o ha cerrado el parte: la foto pasa a ser la de ahora."""
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    if not needs_bootstrap(player):
-        _guardar_foto(player, active, now)
-    return Response({})
 
 
 @api_view(['GET'])
@@ -425,86 +288,6 @@ def get_overview(request):
         'owned': len(cells),
         'total': terrain.world_cells(player.cuerpo_actual),
     })
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def get_planet(request):
-    """**La partida como la pinta el visor 3D.** Ver `visor.leer` y `docs/planeta-api.md`.
-
-    No admite ninguna acción. Pone la colonia al día, como las demás lecturas, para que el 3D no
-    enseñe obras que ya han terminado.
-    """
-    player = _player_for_update(request.user)
-    _, parcels, soldiers = _tick(player)
-    return Response(visor.leer(player, parcels, soldiers))
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def get_stock(request):
-    """**Cuántos edificios tengo de cada clase, y cuántos hay.**
-
-    > «Hazme un botón de debug que me muestre una lista de las edificaciones y me muestre las que ya
-    > tengo / las totales. Y que se muestren todos los edificios del mapa, incluso aunque no haya
-    > construido nada (puedo tener un 0/1). De esta manera también sabré cuántas grúas, torres vigías,
-    > etc. hay en el juego.»
-
-    Lo interesante es el denominador, porque hay **tres clases de tope** y son tres cosas distintas:
-
-    * **Los enterrados** (grúa, vigía) tienen un total de verdad: los reparte el mapa, y
-      `GAME_CACHE_BANDS` dice cuántos hay. Cuatro grúas y tres vigías. Ése es el 0/4 que
-      esta lista existe para poder leer.
-    * **Los únicos** (los talleres) son 0/1 por definición.
-    * **El resto** no tiene tope: se construyen los que quepan y el denominador es el terreno. Ahí el
-      total viaja nulo y la lista dice la cifra sola.
-
-    Y sale **todo el catálogo**, aunque no tengas ninguno: la pregunta que contesta esta pantalla es
-    «¿qué me falta?», y lo que falta es justo lo que no está en tu colonia.
-    """
-    player = _player_for_update(request.user)
-    _tick(player)
-
-    mine = Counter(
-        parcel.blueprint.key for parcel in player.terreno().select_related('blueprint')
-        if parcel.blueprint_id and parcel.level >= 1
-    )
-    building = Counter(
-        parcel.blueprint.key for parcel in player.terreno().select_related('blueprint')
-        if parcel.blueprint_id and parcel.level < 1
-    )
-    # Cuántos reparte el mapa de cada cosa enterrada, de las bandas: es el total de verdad.
-    buried = Counter()
-    for band in settings.GAME_CACHE_BANDS:
-        buried[band[2]] += band[3] if len(band) > 3 else 1
-    # Y cuántos de ésos siguen ahí fuera, para esta partida: las celdas que todavía no son tuyas.
-    left = Counter()
-    for (x, y), key in terrain.cache_map(player.map_seed).items():
-        if (terrain.in_world(x, y, player.cuerpo_actual)
-                and not player.terreno().filter(x=x, y=y).exists()):
-            left[key] += 1
-
-    rows = []
-    for blueprint in BuildingBlueprint.objects.order_by('order', 'id'):
-        total = buried.get(blueprint.key)
-        if total is None and blueprint.unique:
-            total = 1
-        rows.append({
-            'key': blueprint.key,
-            'name': blueprint.name,
-            'kind': blueprint.kind,
-            'mine': mine.get(blueprint.key, 0),
-            'building': building.get(blueprint.key, 0),
-            'total': total,
-            'buried': terrain.buried_keys().__contains__(blueprint.key),
-            # Los que quedan por desenterrar en **este** mapa: es lo que dice si merece la pena
-            # seguir empujando en una dirección.
-            'left': left.get(blueprint.key, 0),
-            'retired': blueprint.key in support.RETIRED,
-        })
-    return Response({'buildings': rows})
 
 
 def _games_payload(user):
@@ -657,27 +440,11 @@ def get_config(request):
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),
         },
-        # Si este servidor concede las herramientas de depuración. El mapa enseña el interruptor
-        # de obra instantánea **solo si esto es cierto**: un interruptor que no hace nada es peor
-        # que no tener interruptor, y así en producción no aparece sin que nadie tenga que
-        # acordarse de esconderlo.
-        'debug': {
-            'tools': settings.GAME_DEBUG_TOOLS,
-        },
-        # Lo que los edificios de apoyo cambian y el cliente necesita saber. Hoy solo el alcance
-        # de la vigía en las partidas sin niebla, que se dibuja en el cliente, y **el servidor es
-        # quien lo decide** — ver `support.WATCHTOWER_SIGHT`.
-        'support': {
-            'watchtower_sight': support.WATCHTOWER_SIGHT,
-        },
         # Cada cuántas celdas hay un cofre: el mapa los marca calculando en el cliente la misma
         # aritmética que `terrain.has_chest`. Viaja aquí y no en el jugador porque es geografía.
         'chests': {
             'odds': settings.GAME_CHEST_ODDS,
         },
-        # Las clases de yacimiento, sus frecuencias y la zona garantizada: el cliente calcula con
-        # esto lo mismo que `terrain.yacimiento`.
-        'yacimientos': terrain.yacimientos_de(cuerpo),
         'caches': {
             'bands': [
                 {'from': band[0], 'to': band[1], 'key': band[2],
@@ -690,132 +457,8 @@ def get_config(request):
             'xp_step': settings.GAME_XP_STEP,
             'max_level': settings.GAME_XP_MAX_LEVEL,
         },
-        'resources': [{'key': r.value, 'label': r.label} for r in Resource],
-        'origin': {
-            'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME,
-            # La luz que da sin placas, por segundo.
-            'energia': str(settings.GAME_ORIGIN_POWER),
-        },
+        'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
     })
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def list_blueprints(request):
-    """El menú de construcción: lo que se compra, y nada de lo que se encuentra.
-
-    Fuera van dos cosas. Los **talleres**, porque cada chasis está en una máquina perdida por el
-    mapa y tomar esa celda es lo que levanta su taller — ver `_take_cell`. Y ahora también los
-    edificios **enterrados**: la grúa y la vigía están repartidas por ahí fuera, y
-    ofrecerlos aquí sería vender lo que además se regala.
-
-    """
-    player = _active_player(request.user)
-    buildable = (BuildingBlueprint.objects
-                 .exclude(kind=BuildingKind.SOLDIER)
-                 .exclude(key__in=terrain.buried_keys()))
-    # Ni los retirados. Ver `support.RETIRED`.
-    buildable = buildable.exclude(key__in=support.RETIRED)
-    cards = [serialize_blueprint(b, player) for b in buildable]
-    # **Y solo lo que ya sabe construir.** Las fábricas de la escalera salían con un candado y la
-    # chapa «sin descubrir», con la idea de que el catálogo contara el juego que queda por jugar. Y
-    # el sitio para eso no era éste: el mapa ya dibuja las máquinas enterradas y el parque lleva el
-    # manifiesto del convoy —lo que falta, a cuántas celdas y en qué dirección—, así que el catálogo
-    # se queda con su trabajo, que es contestar «¿qué puedo levantar ahora?». Media lista con
-    # candado es media lista que hay que saltarse cada vez.
-    return Response([card for card in cards if not card.get('locked')])
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def list_ladders(request):
-    """**La escalera de cada edificación**: qué cuesta cada nivel y qué da a cambio.
-
-    Todas, sin filtrar por lo que esta colonia puede comprar o ya sabe: es la tabla que el panel de
-    la parcela dibuja abajo, y lo que se mira ahí es un edificio que **ya está en el mapa**. Los
-    talleres, la grúa y la vigía no se venden en el catálogo —se encuentran— y son
-    justo los que tienen la escalera que interesa leer.
-
-    Es dato de referencia: no depende del jugador ni de la partida, así que se pide una vez al
-    arrancar y no vuelve a hacer falta.
-    """
-    return Response({
-        blueprint.key: blueprint_levels(blueprint)
-        for blueprint in BuildingBlueprint.objects.all()
-    })
-
-
-# La cabecera con la que el cliente pide obra instantánea. Va en cabecera y no en el cuerpo a
-# propósito: es un modo de la sesión, no un argumento de la acción, así que viaja igual en las tres
-# peticiones que le hacen caso sin que ninguna tenga que declararlo.
-INSTANT_HEADER = 'HTTP_X_MARSFORM_INSTANT'
-
-
-def _instant(request):
-    """Si esta petición pide construir al momento, y el servidor lo permite.
-
-    **Las dos condiciones, y en este orden.** El cliente pide; el servidor concede. Con
-    `GAME_DEBUG_TOOLS` apagado — que es el caso en producción, porque solo lo enciende
-    `settings/development.py` — la cabecera se ignora y no hay forma de saltarse el reloj desde
-    fuera. Lo contrario, guardar el modo en el jugador, dejaría una fila capaz de hacer trampas y
-    habría que acordarse de no exponerla nunca.
-    """
-    return (settings.GAME_DEBUG_TOOLS
-            and request.META.get(INSTANT_HEADER) == '1')
-
-
-def _already_has(player, blueprint):
-    """Si la colonia ya tiene uno de estos. Ver `construccion.tiene_ya`."""
-    return construccion.tiene_ya(
-        player.terreno().filter(blueprint=blueprint).select_related('blueprint'), blueprint)
-
-
-def _no_reserves(missing):
-    """El aviso de qué reserva falta y cuánta, redondeada hacia arriba."""
-    names = {clase['key']: clase['name'].lower() for clase in terrain.YACIMIENTOS['clases']}
-    unit = reservas.CATALOGO['unidad']
-    return 'Te faltan ' + ' y '.join(
-        f'{math.ceil(amount)} {unit} de {names[key]}' for key, amount in missing.items())
-
-
-def _no_capacity(missing):
-    """El aviso de que no hay caudal, en las unidades en las que el jugador lo ve.
-
-    Por hora, como los indicadores: decirle que le faltan «0,04 por segundo» le obliga a hacer una
-    multiplicación para comparar con lo que tiene delante en la pantalla.
-    """
-    labels = {r.value: r.label for r in Resource}
-    parts = ', '.join(
-        f'{labels.get(resource, resource).lower()} +{amount * 3600:.1f}/h'
-        for resource, amount in sorted(missing.items())
-    )
-    return f'No te da la producción: te falta {parts}'
-
-
-def _construction_refused(rejected):
-    """La respuesta a un `construccion.Rechazo`."""
-    if rejected.motivo == construccion.SIN_CAUDAL:
-        message = _no_capacity(rejected.faltas)
-    elif rejected.motivo == construccion.SIN_RESERVAS:
-        message = _no_reserves(rejected.faltas)
-    else:
-        message = {
-            construccion.YA_CONSTRUIDA: 'Esta parcela ya tiene una construcción',
-            construccion.OBRA_EN_MARCHA: ALREADY_WORKING,
-            construccion.SUELO_CUBIERTO: COVERED_GROUND,
-            construccion.PLANO_DESCONOCIDO: 'Tipo de construcción desconocido',
-            construccion.YA_HAY_UNO: ONLY_ONE,
-            construccion.YA_HAY_PUERTO: 'Este planeta ya tiene un puerto: solo cabe uno',
-            construccion.ES_UN_TALLER: 'Los talleres no se construyen: se encuentran por el mapa',
-            construccion.ENTERRADO: BURIED,
-            construccion.SIN_APRENDER: NOT_LEARNED,
-            construccion.RETIRADO: RETIRED_BUILDING,
-            construccion.SIN_CONSTRUCCION: 'Esta parcela no tiene construcción',
-            construccion.NIVEL_MAXIMO: 'Nivel máximo alcanzado',
-            construccion.SIN_DINERO: INSUFFICIENT_RESOURCES,
-            construccion.SIN_YACIMIENTO: NO_DEPOSIT,
-        }[rejected.motivo]
-    return Response({'error': message}, status=400)
 
 
 def _get_owned_parcel(player, x, y):
@@ -832,63 +475,6 @@ def _cell(player, x, y):
     ningún mapa. Ver `models.Parcel`.
     """
     return Parcel.objects.get_or_create(planeta=Planeta.de(player), x=x, y=y)[0]
-
-
-def _footprint(player, parcel, side):
-    """Las **otras** celdas que ocuparía un edificio de `side`×`side` plantado en esta esquina.
-
-    Devuelve las filas, ya cargadas, o levanta `ValueError` con el motivo. Crecen hacia la derecha y
-    hacia abajo desde la casilla que se pulsa: una convención, y la misma que dibuja el cliente al
-    arrastrar la ficha.
-
-    Qué se le exige a cada una está en `motor.construccion.huella`.
-    """
-    around = player.terreno().filter(
-        x__range=(parcel.x, parcel.x + side - 1), y__range=(parcel.y, parcel.y + side - 1),
-    ).select_related('blueprint')
-    ground = construccion.huella(parcel, side, around, tuple(settings.GAME_ORIGIN))
-    if ground is None:
-        raise ValueError(NO_ROOM_FOR_FOOTPRINT.format(side=side))
-    return ground
-
-
-def _garage_slots(host):
-    """Cuántas cocheras admite un taller: una por mejora que le sirva a su chasis."""
-    return len(muralla.mejoras_de(host.soldier_type.key, reglas=MURALLA))
-
-
-def _bad_upgrade(mejora, host, parcels, garage):
-    """Por qué la cochera `garage` no puede dar `mejora` al taller `host`, o `None` si puede."""
-    serves = muralla.mejoras_de(host.soldier_type.key, reglas=MURALLA)
-    if mejora not in [one['key'] for one in serves]:
-        return BAD_UPGRADE
-    if any(other.mejora == mejora and other.pk != garage.pk
-           for other in talleres.cocheras_de(host, parcels)):
-        return UPGRADE_TAKEN
-    return None
-
-
-def _garage_host(parcel, choice, parcels):
-    """A qué taller se adhiere una cochera puesta en esta casilla, o `ValueError` con el motivo.
-
-    La elección está en `motor.talleres.anfitrion_de_cochera`; aquí se leen las coordenadas de la
-    petición y se escribe la frase de error. Unas coordenadas mal escritas solo se protestan si
-    hay algún taller al lado: sin ninguno, lo que falta es el taller.
-    """
-    picked = None
-    if choice and talleres.talleres_al_lado(parcel, parcels):
-        try:
-            picked = int(choice.get('x')), int(choice.get('y'))
-        except (AttributeError, TypeError, ValueError):
-            raise ValueError('Faltan coordenadas del taller')
-    host = talleres.anfitrion_de_cochera(parcel, parcels, picked, cupo=_garage_slots)
-    if isinstance(host, talleres.Rechazo):
-        raise ValueError({
-            talleres.SIN_TALLER: GARAGE_NEEDS_HOST,
-            talleres.NO_TOCA: GARAGE_NOT_TOUCHING,
-            talleres.LLENO: GARAGE_HOST_FULL,
-        }[host.motivo])
-    return host
 
 
 def _target_coords(request, source=None):
@@ -908,33 +494,66 @@ def _target_coords(request, source=None):
     return x, y, None
 
 
-def _softest_frontier_cell(player):
-    """La celda más blanda pegada a la colonia, sin hallazgos. El criterio del tour.
+def _maquinas_de(player, chasis):
+    """Las máquinas de este chasis que tiene la partida en el planeta que se mira, por antigüedad."""
+    return list(Soldier.objects.filter(
+        parcel__owner=player, parcel__planeta=Planeta.de(player), parcel__level__gte=1,
+        parcel__blueprint__key=chasis).order_by('pk'))
 
-    El mismo que `tutorial.suggestedCell` en el cliente, y por eso vale para simularlo: lo que el
-    atajo toma es lo que el jugador habría tomado. Los hallazgos se saltan porque tomarlos regala
-    una máquina, y un atajo que además desentierra un chasis ya no imita nada.
+
+def _montar(soldier, premio):
+    soldier.modulos = modulos.montar(soldier.modulos, premio)
+    soldier.save(update_fields=['modulos'])
+
+
+def _premiar(parcel, player, taller):
+    """Lo que se descubre al ganar una celda (#831), ya guardado en `player` (sin `save`).
+
+    Un **taller** es una máquina nueva; si es la primera de su chasis, se le montan los módulos que
+    estuvieran guardados para él. Cualquier otra celda da un **módulo**: se monta solo si hay una
+    única máquina de su chasis; si no hay ninguna o hay varias, se guarda (`elegir` dice cuál de las
+    dos cosas pasa).
     """
-    best = None
-    hidden = player.niebla()
-    for parcel in player.terreno():
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                x, y = parcel.x + dx, parcel.y + dy
-                if (dx == 0 and dy == 0) or (x, y) == tuple(settings.GAME_ORIGIN):
-                    continue
-                if player.celdas().filter(x=x, y=y, owner__isnull=False).exists():
-                    continue
-                if hidden(x, y) or terrain.is_guarded(x, y, player.map_seed):
-                    continue
-                hardness = Parcel(x=x, y=y).max_defence()
-                if best is None or hardness < best[0]:
-                    best = (hardness, (x, y))
-    return best[1] if best else None
+    if taller is not None:
+        chasis = taller.parcel.blueprint.key
+        primera = len(_maquinas_de(player, chasis)) == 1
+        if primera:
+            suyos = [one for one in player.modulos_guardados if one['chasis'] == chasis]
+            for premio in suyos:
+                taller.modulos = modulos.montar(taller.modulos, premio)
+            if suyos:
+                taller.save(update_fields=['modulos'])
+                player.modulos_guardados = [
+                    one for one in player.modulos_guardados if one['chasis'] != chasis]
+        return {'taller': chasis, 'nombre': taller.parcel.blueprint.soldier_type.name,
+                'soldier': taller.pk}
+    if parcel.is_origin:
+        return None
+    premio = modulos.premio(
+        parcel.ring, terrain.cell_hash(parcel.x * 7 + player.map_seed, parcel.y * 13 + player.map_seed * 3),
+        especial=parcel.is_boss, reglas=MURALLA)
+    suyas = _maquinas_de(player, premio['chasis'])
+    if len(suyas) == 1:
+        _montar(suyas[0], premio)
+        return {'modulo': serialize_modulo(premio), 'soldier': suyas[0].pk, 'elegir': False}
+    player.modulos_guardados = [*(player.modulos_guardados or []), premio]
+    return {'modulo': serialize_modulo(premio), 'soldier': None, 'elegir': len(suyas) > 1,
+            'indice': len(player.modulos_guardados) - 1}
+
+
+def _averiar(unit, repair, now):
+    """La máquina de esta plaza cae: se avería lo que toque, menos lo que acorte su módulo."""
+    factor = muralla.estadisticas(
+        unit.soldier.soldier_type.key, unit.soldier.modulos, reglas=MURALLA)['averia']
+    unit.caido = True
+    unit.save(update_fields=['caido'])
+    Averia.objects.create(
+        soldier_id=unit.soldier_id, hasta=now + timedelta(seconds=max(1, round(repair * factor))))
 
 
 def _take_cell(parcel, player, now):
-    """La celda pasa a ser tuya, con todo lo que eso paga. Devuelve las monedas.
+    """La celda pasa a ser tuya, con todo lo que eso paga. Devuelve las monedas y lo descubierto
+    (ver `_premiar`).
 
     **Compartido por la partida ganada y el atajo de depuración**: ganar una celda paga botín, experiencia
     y lo que estuviera enterrado en ella —un cofre o un hallazgo del convoy—, y esas reglas no
@@ -959,14 +578,19 @@ def _take_cell(parcel, player, now):
     player.earn(Resource.MONEY.value, prize.botin)
     player.earn(Resource.MONEY.value, prize.cofre)
     player.award_xp(prize.experiencia)
+    taller = None
     if prize.levanta:
         parcel.blueprint = blueprint
         parcel.level = 1
         if prize.aprende:
             player.learn(prize.aprende)
-            Soldier.objects.create(parcel=parcel)
+        if blueprint.kind == BuildingKind.SOLDIER:
+            # La máquina vive en su celda, así que la celda se guarda antes.
+            parcel.save()
+            taller = Soldier.objects.create(parcel=parcel)
+    found = _premiar(parcel, player, taller)
     player.save()
-    return prize.botin
+    return prize.botin, found
 
 
 @api_view(['GET'])
@@ -994,39 +618,6 @@ def get_briefing(request):
 
     wanted = request.query_params.get('escuadra')
     return Response(serialize_briefing(parcel, player, wanted.split(',') if wanted else None))
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def send_expedition(request):
-    """Mandar la expedición desde el Puerto. La carga se cobra al salir. Ver `motor.expedicion`."""
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-
-    # El Puerto y las reservas son los de Marte, se mire el planeta que se mire.
-    with player.en(planeta.MARTE):
-        departure = expedicion.mandar(
-            hay_puerto=player.terreno().filter(blueprint__key='puerto', level__gte=1).exists(),
-            en_camino=player.expediciones.filter(
-                destino=expedicion.DESTINO, llego_en__isnull=True).exists(),
-            alcanzado=Planeta.objects.filter(
-                partida=player, cuerpo=expedicion.DESTINO).exists(),
-            monedas=player.money, existencias=player.reserves(), now=now)
-        if isinstance(departure, expedicion.Rechazo):
-            message = (_no_reserves(departure.faltas)
-                       if departure.motivo == expedicion.SIN_RESERVAS
-                       else EXPEDITION_REFUSED[departure.motivo])
-            return Response({'error': message}, status=400)
-        player.spend(departure.coste)
-
-    Expedicion.objects.create(
-        partida=player, destino=expedicion.DESTINO, salio_en=now, llega_en=departure.llega_en)
-    player.save()
-    return Response({'player': serialize_player(player)})
-
-
-# ── la conquista jugada ───────────────────────────────────────────────────
 
 
 def _game_at(player, x, y):
@@ -1108,7 +699,7 @@ def start_game(request):
     elif kind == pilones.ORUGA:
         how = {'reglas': {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}}
     else:
-        how = {'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA)}
+        how = {'alturas': heights, 'tirador': muralla.tirador(player.tirador, reglas=MURALLA)}
     return Response({
         'partida': game.pk, 'tipo': kind, 'x': x, 'y': y, 'semilla': game.semilla,
         'dificultad': game.dificultad, 'automatas': automata, **how,
@@ -1160,34 +751,86 @@ def finish_game(request):
     game.terminada_en = now
     game.duracion = result.duracion
     game.save(update_fields=['resultado', 'terminada_en', 'duracion'])
-    player.partida_jugada()
 
     parcel = game.parcel
-    loot = Decimal('0')
+    loot, found = Decimal('0'), None
     repair = _repair_seconds(player, game.dificultad['anillo'])
     with player.en(parcel.planeta.cuerpo):
         if won:
-            loot = _take_cell(parcel, player, now)
+            loot, found = _take_cell(parcel, player, now)
             parcel.save()
         else:
             # Una celda a pie perdida empieza de cero: no hay nada que guardar en la celda.
             if not a_pie:
                 parcel.muralla = result.alturas
                 parcel.save(update_fields=['muralla'])
-            until = now + timedelta(seconds=repair)
             for pk in result.caidos:
-                units[pk].caido = True
-                units[pk].save(update_fields=['caido'])
-                Averia.objects.create(soldier_id=units[pk].soldier_id, hasta=until)
+                _averiar(units[pk], repair, now)
 
     active = player.active_parcels()
     return Response({
         'ganada': won,
         'botin': str(loot),
+        # Lo descubierto: un taller (una máquina nueva) o un módulo, montado o por montar.
+        'premio': found,
         'averia_segundos': repair,
         'parcel': serialize_parcel(parcel, player, now, active),
         'player': serialize_player(player, active),
     })
+
+
+# ── los módulos y el tirador ─────────────────────────────────────────────────
+
+BAD_MODULE = 'Ese módulo no está guardado'
+BAD_MACHINE = 'Esa máquina no es de su chasis'
+BAD_BAR = 'Esa mejora no existe'
+BAR_FULL = 'Esa mejora ya está al máximo'
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def mount_module(request):
+    """Montar un módulo guardado en una máquina de su chasis (#831). Pide `indice`, su sitio en
+    `modulos_guardados`, y `soldier`, la máquina. Repetido en la misma, sube de nivel.
+    """
+    index, target = request.data.get('indice'), request.data.get('soldier')
+    player = _player_for_update(request.user)
+    kept = list(player.modulos_guardados or [])
+    if type(index) is not int or not 0 <= index < len(kept):
+        return Response({'error': BAD_MODULE}, status=400)
+    premio = kept[index]
+    soldier = next((one for one in _maquinas_de(player, premio['chasis']) if one.pk == target), None)
+    if soldier is None:
+        return Response({'error': BAD_MACHINE}, status=400)
+    _montar(soldier, premio)
+    del kept[index]
+    player.modulos_guardados = kept
+    player.save(update_fields=['modulos_guardados'])
+    return Response({'player': serialize_player(player)})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def upgrade_gunner(request):
+    """Subir un nivel una barra del tirador, con monedas (#831). Pide `barra`."""
+    key = request.data.get('barra')
+    player = _player_for_update(request.user)
+    _tick(player)
+    one = modulos.barra(key, reglas=MURALLA) if isinstance(key, str) else None
+    if one is None:
+        return Response({'error': BAD_BAR}, status=400)
+    level = (player.tirador or {}).get(key, 0)
+    if modulos.sube(one, level) >= one.get('max', float('inf')):
+        return Response({'error': BAR_FULL}, status=400)
+    cost = {Resource.MONEY.value: Decimal(modulos.precio(key, level, reglas=MURALLA))}
+    if not player.can_afford(cost):
+        return Response({'error': INSUFFICIENT_RESOURCES}, status=400)
+    player.spend(cost)
+    player.tirador = {**(player.tirador or {}), key: level + 1}
+    player.save()
+    return Response({'player': serialize_player(player)})
 
 
 # ── las incursiones ───────────────────────────────────────────────────────
@@ -1322,7 +965,6 @@ def finish_raid(request):
     raid.terminada_en = now
     raid.duracion = result.duracion
     raid.save(update_fields=['resultado', 'terminada_en', 'duracion'])
-    player.partida_jugada()
 
     raid.zona.sellados = result.sellados
     if won:
@@ -1335,11 +977,8 @@ def finish_raid(request):
             mapa = player.reparto()
             player.recordar(mapa.zonas[mapa.de[raid.zona.x, raid.zona.y]].celdas)
     else:
-        until = now + timedelta(seconds=repair)
         for pk in result.caidos:
-            units[pk].caido = True
-            units[pk].save(update_fields=['caido'])
-            Averia.objects.create(soldier_id=units[pk].soldier_id, hasta=until)
+            _averiar(units[pk], repair, now)
 
     return Response({
         'ganada': won,
@@ -1361,7 +1000,7 @@ def _loot_crew(soldiers, chosen):
     leader = next((one for one in free if one[0].soldier_type.key == saqueo.LIDER), None)
     if leader is None:
         base = SoldierType.objects.get(key=saqueo.LIDER)
-        leader = (None, muralla.estadisticas(base.key, 1, base.power_growth, reglas=MURALLA))
+        leader = (None, muralla.estadisticas(base.key, reglas=MURALLA))
     else:
         free.remove(leader)
     if chosen is None:
@@ -1379,29 +1018,30 @@ def _loot_crew(soldiers, chosen):
     return crew, None
 
 
-def _next_upgrade(soldiers):
-    """Lo que cuesta la siguiente mejora del taller del Trípode, `(monedas, reservas)`: de ahí sale
-    cuánto paga un saqueo. Sin taller, la primera.
-    """
-    plan = BuildingBlueprint.objects.get(key=saqueo.LIDER)
-    level = max(
-        (one.level for one in soldiers if one.soldier_type.key == saqueo.LIDER), default=1)
-    return plan.siguiente_mejora(level)
+def _paga_de_saqueo(player):
+    """La vara con la que se mide lo que paga un saqueo: la mejora más barata que le queda al
+    tirador, que es en lo único que se gastan las monedas."""
+    niveles = player.tirador or {}
+    precios = [modulos.precio(one['key'], niveles.get(one['key'], 0), reglas=MURALLA)
+               for one in modulos.barras(reglas=MURALLA)]
+    return min(precios)
 
 
 def _loot_runs(player, soldiers, crew):
     """Los tres destinos de ahora, con el nivel y lo que vale cada veta para esta cuadrilla."""
     hechos = player.saqueos.filter(
         planeta=Planeta.de(player)).exclude(resultado=Saqueo.ABIERTO).count()
-    money, material = _next_upgrade(soldiers)
+    money = _paga_de_saqueo(player)
     out = saqueo.destinos(
         semilla=player.map_seed, cuerpo=player.cuerpo_actual, hechos=hechos,
         clases=reservas.CLASES, reglas=SAQUEO)
     for one in out:
+        # Moneda única (#831): todos los destinos pagan en monedas.
+        one['recurso'] = saqueo.MONEDAS
         one['nivel'] = saqueo.nivel(
             [stats['serie'] for _, stats in crew], arriba=one['arriba'], reglas=SAQUEO)
         one['valores'] = saqueo.valores(
-            one, mejora_monedas=money, mejora_material=material, reglas=SAQUEO)
+            one, mejora_monedas=money, mejora_material=0, reglas=SAQUEO)
     return out
 
 
@@ -1521,16 +1161,7 @@ def finish_loot_run(request):
 
     player.earn(Resource.MONEY, Decimal(result.monedas))
     stored = 0
-    with player.en(run.planeta.cuerpo):
-        if run.recurso != saqueo.MONEDAS and result.material:
-            row = next(one for one in serialize_reserves(Planeta.de(player))
-                       if one['key'] == run.recurso)
-            space = Decimal(row['techo']) - Decimal(row['cantidad'])
-            stored = max(0, min(result.material, int(space)))
-            if stored:
-                player.earn(run.recurso, stored)
     player.save(update_fields=['money'])
-    player.partida_jugada()
 
     run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
     run.terminada_en = now
@@ -1543,9 +1174,7 @@ def finish_loot_run(request):
 
     repair = _repair_seconds(player, run.nivel)
     for pk in result.caidos:
-        units[pk].caido = True
-        units[pk].save(update_fields=['caido'])
-        Averia.objects.create(soldier_id=units[pk].soldier_id, hasta=now + timedelta(seconds=repair))
+        _averiar(units[pk], repair, now)
 
     return Response({
         'botin': {
@@ -1579,572 +1208,6 @@ def set_on_foot(request):
 @permission_classes([IsAuthenticated])
 def list_soldier_types(request):
     return Response([serialize_soldier_type(t) for t in SoldierType.objects.all()])
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def build_on_parcel(request):
-    x, y = _coords(request)
-    blueprint_key = request.data.get('blueprint')
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-    try:
-        parcel = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    blueprint = BuildingBlueprint.objects.filter(key=blueprint_key).first()
-    instant = _instant(request)
-    # Las reglas están en `motor.construccion`: aquí se carga, se cobra y se guarda.
-    rejected = construccion.puede_levantar(
-        parcel, blueprint,
-        activas=active,
-        obras=player.works(),
-        sabe=blueprint is not None and player.knows(blueprint),
-        yacimiento=terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
-    )
-    if rejected:
-        return _construction_refused(rejected)
-
-    # Y la cochera, que **no se pone sola**: es parte del taller al que se pega, así que hay que
-    # elegirle uno y tiene que estar ahí al lado. Se comprueba antes de cobrar, porque una cochera
-    # sin taller no haría absolutamente nada y cobrarla sería vender humo — que es lo que pasaba
-    # cuando la regla era la adyacencia: se podía plantar una en medio del campo.
-    host = None
-    mejora = ''
-    if blueprint.key == support.GARAGE:
-        # Con las que están en obra: ocupan su sitio en el taller desde que se compran.
-        around = [*active, *player.works()]
-        try:
-            host = _garage_host(parcel, request.data.get('attach'), around)
-        except ValueError as bad:
-            return Response({'error': str(bad)}, status=400)
-        # La mejora se puede pedir ya o elegir después en su ficha.
-        mejora = request.data.get('mejora') or ''
-        if mejora and (error := _bad_upgrade(mejora, host, around, parcel)):
-            return Response({'error': error}, status=400)
-
-    # Y la **huella**: un edificio de 2×2 pide su cuadrado, y se comprueba antes de cobrar. La
-    # esquina que se pulsa es la de arriba a la izquierda y crece hacia la derecha y hacia abajo —
-    # una sola convención, para que lo que se ve al soltar la ficha sea lo que se construye.
-    side = int(blueprint.footprint or 1)
-    ground = []
-    if side > 1:
-        try:
-            ground = _footprint(player, parcel, side)
-        except ValueError as bad:
-            return Response({'error': str(bad)}, status=400)
-
-    price = construccion.precio_de_levantar(
-        blueprint, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves(),
-        ya_hay=player.modulos_de_vivienda())
-    if isinstance(price, construccion.Rechazo):
-        return _construction_refused(price)
-
-    player.spend(price.coste)
-    # Está en el acto, salvo el Puerto: queda en obra, sin producir y consumiendo ya — ver
-    # `Parcel.pending_upkeep`.
-    construccion.levantar(
-        parcel, blueprint, anfitrion=host, now=now, instantanea=instant)
-    parcel.mejora = mejora
-    parcel.save()
-    # Las celdas del patio se sellan aquí, apuntando al edificio: desde este momento están ocupadas
-    # aunque la obra no haya terminado, porque lo que está ocupado es **el suelo**. Ver
-    # `Parcel.covered`.
-    for cell in ground:
-        cell.attached_to = parcel
-        cell.save(update_fields=['attached_to'])
-    # La experiencia se cobra con el dinero: lo que se paga es la decisión.
-    player.award_xp(settings.GAME_XP_BUILD)
-    # Una vivienda recién puesta ya trae a su gente.
-    _advance_population(player, now)
-    player.save()
-
-    around = player.active_parcels()
-    parcel_data = serialize_parcel(parcel, player, colony=around)
-
-    answer = {'player': serialize_player(player), 'parcel': parcel_data}
-    # Y si lo que se ha comprado es una cochera, el taller del que pasa a ser parte: su lista de
-    # anexos es lo que el mapa levanta cuando lo mudas, así que tiene que llegar ya con ella.
-    if host is not None:
-        answer['parcels'] = [serialize_parcel(host, player, colony=around)]
-    return Response(answer)
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def relocate_building(request):
-    """Mudar un edificio terminado a otra parcela vacía de la misma colonia.
-
-    Es una *mudanza*, no una reconstrucción: el edificio llega con su nivel, con lo que
-    tuviera en el silo y, si es un puesto, con su soldado y los puntos de vida que le queden.
-    Y es **gratis**, a propósito: reordenar la ciudad es la clase de cosa que un jugador quiere
-    poder hacer sin pagar una multa, y aquí hay motivos para querer hacerlo — la forma del recinto
-    decide las sendas, y hay tres reglas que dependen de quién esté al
-    lado de quién (el almacén dobla el silo, la depuradora baja el consumo y la cochera da plaza).
-    Cobrar por colocar bien la manzana sería cobrar por jugar.
-
-    ### Una obra no impide mudarse
-
-    Una máquina **trabajando en una obra** no impide mudar su taller: **nada de la obra depende de
-    dónde esté** — la brigada guarda la máquina, no sus coordenadas. Así que se muda, la obra sigue,
-    y la máquina volverá a un taller que está en otro sitio.
-
-    ### Un taller se muda con sus cocheras
-
-    Una cochera es parte del taller (ver `models.Parcel.attached_to`), así que mudar el taller mueve
-    **el conjunto entero con su forma**: el mismo desplazamiento para cada cochera. Un taller rodeado
-    es una pieza de 3×3 que se mueve de una vez, y por eso la mudanza es más exigente que antes — no
-    basta una casilla libre, hacen falta todas las del bloque. Si una no cabe, no se mueve nada:
-    dejar el taller en un sitio y sus cocheras en otro rompería lo único que las hace parte de él.
-
-    Las casillas que el propio bloque deja atrás **cuentan como libres**, que es lo que permite
-    correr el conjunto una casilla o girarlo alrededor de sí mismo. Y una cochera sola sí se puede
-    mudar, pero solo a otra casilla que siga tocando su taller.
-
-    Se hace en dos pasadas —vaciar todas las celdas y después escribir los destinos— porque origen y
-    destino se solapan: escribiendo a la vez que se vacía, un anexo que aterriza donde estaba otro se
-    borraría a sí mismo.
-    """
-    player = _player_for_update(request.user)
-    _tick(player)
-
-    source_coords = request.data.get('from') or {}
-    target_coords = request.data.get('to') or {}
-    try:
-        sx, sy = int(source_coords.get('x')), int(source_coords.get('y'))
-        tx, ty = int(target_coords.get('x')), int(target_coords.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas'}, status=400)
-
-    if (sx, sy) == (tx, ty):
-        return Response({'error': 'Ya está en esa parcela'}, status=400)
-    if is_origin(sx, sy) or is_origin(tx, ty):
-        return Response({'error': 'El Núcleo no se toca'}, status=400)
-
-    try:
-        source = _get_owned_parcel(player, sx, sy)
-        target = _get_owned_parcel(player, tx, ty)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    if source.level < 1 or source.blueprint_id is None:
-        return Response({'error': 'Ahí no hay nada que mudar'}, status=400)
-    # Ni se muda una obra ni se muda algo a una parcela que tiene una. Un edificio a medio construir
-    # no está para llevárselo, y el destino con obra ya está ocupado aunque todavía no se vea.
-    if source.working or target.working:
-        return Response({'error': ALREADY_WORKING}, status=400)
-
-    # Una perforadora solo se muda a otro yacimiento, y allí saca de la clase que haya.
-    if not construccion.cabe_en(source.blueprint, terrain.yacimiento(tx, ty, player.map_seed, player.cuerpo_actual)):
-        return Response({'error': NO_DEPOSIT}, status=400)
-
-    # Solo se muda el autómata de un **taller**. Una fila de autómata colgando de una parcela que
-    # ya no lo es está huérfana, y llevársela sería mudar una máquina a un
-    # almacén.
-    soldier = (
-        Soldier.objects.filter(parcel=source).first()
-        if source.blueprint.kind == BuildingKind.SOLDIER else None
-    )
-    # Una cochera no se separa de su taller: el bloque es un edificio, y media mudanza lo partiría.
-    # `host` viaja con ella, porque la primera pasada la va a desenganchar de todo.
-    host = source.attached_to if source.blueprint.key == support.GARAGE else None
-    if host is not None and max(abs(host.x - tx), abs(host.y - ty)) != 1:
-        return Response({'error': GARAGE_LEAVES_HOST}, status=400)
-
-    # Todas las filas en juego, **una sola por coordenada**: origen, destino y anexos se solapan, y
-    # dos objetos Python para la misma celda harían que la segunda escritura pisara la primera. De
-    # ahí el `setdefault` al montar el bloque: si un anexo *es* la casilla de destino —correr el
-    # conjunto una casilla— el que manda es el objeto que ya está en la tabla.
-    rows = {(sx, sy): source, (tx, ty): target}
-    block = [
-        rows.setdefault((annexe.x, annexe.y), annexe)
-        for annexe in source.annexes.select_related('blueprint')
-    ]
-    dx, dy = tx - sx, ty - sy
-    # Las celdas que el bloque deja atrás: para lo que viene después están libres.
-    leaving = {(sx, sy)} | {(annexe.x, annexe.y) for annexe in block}
-    # Y **aquí** la comprobación del destino, no antes de saber qué se mueve.
-    #
-    # Esto era un fallo de verdad: mudar el taller del Zumbador una casilla a la izquierda contestaba
-    # «la parcela de destino ya está construida», porque a la izquierda estaba **su propia cochera**.
-    # El mapa lo daba por bueno —la casilla la deja el propio bloque— y el servidor lo rechazaba con
-    # una frase que hablaba de otra cosa. Correr el conjunto o girarlo alrededor de sí mismo es la
-    # mudanza más natural que hay con un bloque de 3×3, y era justo la que no se podía hacer.
-    if target.level >= 1 and (tx, ty) not in leaving:
-        return Response({'error': 'La parcela de destino ya está construida'}, status=400)
-    wanted = [(annexe.x + dx, annexe.y + dy) for annexe in block]
-    missing = [cell for cell in wanted if cell not in rows]
-    if missing:
-        query = Q()
-        for cx, cy in missing:
-            query |= Q(x=cx, y=cy)
-        for parcel in player.terreno().filter(query).select_related('blueprint'):
-            rows.setdefault((parcel.x, parcel.y), parcel)
-
-    trouble = NO_ROOM_FOR_BLOCK.format(
-        count='cochera' if len(block) == 1 else f'{len(block)} cocheras')
-    for cell in wanted:
-        landing = rows.get(cell)
-        if landing is None or is_origin(*cell):
-            return Response({'error': trouble}, status=400)
-        if landing.working:
-            return Response({'error': trouble}, status=400)
-        if landing.level >= 1 and cell not in leaving:
-            return Response({'error': trouble}, status=400)
-
-    # Primera pasada: se apunta lo que hay y se vacían todas las celdas del bloque. A mano y no con
-    # raze(), que borra el soldado y desengancha los anexos: aquí las dos cosas se mudan.
-    moves = [(source, target)] + [(annexe, rows[(annexe.x + dx, annexe.y + dy)])
-                                  for annexe in block]
-    carried = [
-        (landing, mover.blueprint, mover.level, mover.stored, mover.mejora)
-        for mover, landing in moves
-    ]
-    for mover, _ in moves:
-        mover.blueprint = None
-        mover.level = 0
-        mover.stored = Decimal('0')
-        mover.attached_to = None
-        mover.mejora = ''
-        mover.save()
-
-    # Segunda pasada: los destinos, ya con todo el bloque descargado.
-    for landing, blueprint, level, stored, mejora in carried:
-        landing.blueprint = blueprint
-        landing.level = level
-        landing.stored = stored
-        landing.mejora = mejora
-    # Y las cocheras vuelven a colgar del taller **en su casilla nueva**. Una cochera que se muda
-    # sola vuelve a colgar del taller de siempre, que no se ha movido.
-    for landing, *_ in carried[1:]:
-        landing.attached_to = target
-    target.attached_to = host
-    for landing, *_ in carried:
-        landing.save()
-    if soldier is not None:
-        soldier.parcel = target
-        soldier.save(update_fields=['parcel'])
-
-    around = player.active_parcels()
-    # Todas las celdas en juego, no solo las dos del edificio: el cliente tiene que repintar también
-    # las que dejaron las cocheras.
-    parcels = [
-        serialize_parcel(row, player, colony=around) for row in rows.values()]
-    return Response({'player': serialize_player(player), 'parcels': parcels})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def attach_garage(request):
-    """Cambiar de taller una cochera ya puesta.
-
-    Es la salida a la única pregunta que la construcción no hace: una cochera en la esquina entre dos
-    talleres se adhiere por defecto al que va corto de plazas (ver `_garage_host`), y si no era ése,
-    esto lo arregla con un clic desde su ficha en vez de con un diálogo antes de comprar.
-
-    Gratis y sin obra, como la mudanza: lo que se cambia es de quién es, no dónde está. Y el taller
-    nuevo tiene que **tocarla**, porque lo que hace de la cochera parte del edificio es la casilla.
-    """
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    _tick(player)
-    choice = request.data.get('to') or {}
-    try:
-        hx, hy = int(choice.get('x')), int(choice.get('y'))
-    except (TypeError, ValueError):
-        return Response({'error': 'Faltan coordenadas del taller'}, status=400)
-
-    try:
-        garage = _get_owned_parcel(player, x, y)
-        host = _get_owned_parcel(player, hx, hy)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    if garage.blueprint_id is None or garage.blueprint.key != support.GARAGE:
-        return Response({'error': NOT_A_GARAGE}, status=400)
-    if host.blueprint_id is None or host.blueprint.kind != BuildingKind.SOLDIER or host.level < 1:
-        return Response({'error': NOT_A_WORKSHOP}, status=400)
-    if max(abs(host.x - garage.x), abs(host.y - garage.y)) != 1:
-        return Response({'error': GARAGE_NOT_TOUCHING}, status=400)
-
-    before = garage.attached_to
-    mine = list(player.terreno().select_related('blueprint__soldier_type'))
-    if garage.attached_to_id != host.pk:
-        if len(talleres.cocheras_de(host, mine)) >= _garage_slots(host):
-            return Response({'error': GARAGE_HOST_FULL}, status=400)
-        # La mejora se va con ella salvo que allí no sirva o ya la tengan: entonces se elige otra.
-        if garage.mejora and _bad_upgrade(garage.mejora, host, mine, garage):
-            garage.mejora = ''
-    garage.attached_to = host
-    garage.save(update_fields=['attached_to', 'mejora'])
-
-    around = player.active_parcels()
-    # El taller de antes también cambia: pierde la plaza y pierde el anexo, así que viaja en la
-    # respuesta. Sin él, el mapa seguiría creyendo que esa cochera es parte suya hasta el siguiente
-    # refresco — y levantar el taller se llevaría una cochera que ya no es de nadie.
-    touched = [garage, host] + ([before] if before is not None and before.pk != host.pk else [])
-    parcels = [
-        serialize_parcel(parcel, player, colony=around) for parcel in touched]
-    return Response({'player': serialize_player(player), 'parcels': parcels})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def set_garage_upgrade(request):
-    """Elegir o cambiar la mejora de una cochera (`mejora`). Gratis y sin obra, también a medias."""
-    x, y = _coords(request)
-    player = _player_for_update(request.user)
-    _tick(player)
-    try:
-        garage = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-    if garage.blueprint_id is None or garage.blueprint.key != support.GARAGE:
-        return Response({'error': NOT_A_GARAGE}, status=400)
-    mine = list(player.terreno().select_related('blueprint__soldier_type'))
-    host = next((one for one in mine if one.pk == garage.attached_to_id), None)
-    if host is None:
-        return Response({'error': GARAGE_NEEDS_HOST}, status=400)
-    mejora = request.data.get('mejora')
-    if error := _bad_upgrade(mejora, host, mine, garage):
-        return Response({'error': error}, status=400)
-    garage.mejora = mejora
-    garage.save(update_fields=['mejora'])
-
-    around = player.active_parcels()
-    return Response({
-        'player': serialize_player(player),
-        'parcel': serialize_parcel(garage, player, colony=around),
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def close_garage_notice(request):
-    """Dar por leído el aviso de que las cocheras cambiaron."""
-    player = _player_for_update(request.user)
-    _, parcels, soldiers = _tick(player)
-    player.aviso_cocheras = {}
-    player.save(update_fields=['aviso_cocheras'])
-    return Response({'player': serialize_player(player, parcels, soldiers)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def upgrade_parcel(request):
-    x, y = _coords(request)
-
-    player = _player_for_update(request.user)
-    now, _, _ = _tick(player)
-    try:
-        parcel = _get_owned_parcel(player, x, y)
-    except Parcel.DoesNotExist:
-        return Response({'error': 'No tienes esa parcela'}, status=404)
-
-    rejected = construccion.puede_subir(parcel)
-    if rejected:
-        return _construction_refused(rejected)
-
-    price = construccion.precio_de_subir(
-        parcel, monedas=player.money, margen=player.headroom(de_dia=True), existencias=player.reserves())
-    if isinstance(price, construccion.Rechazo):
-        return _construction_refused(price)
-
-    player.spend(price.coste)
-    construccion.subir(parcel)
-    parcel.save()
-    # Por nivel nuevo: subir un puesto a 5 da más que subirlo a 2, que es también lo que cuesta.
-    player.award_xp(settings.GAME_XP_UPGRADE * parcel.level)
-    # Ascender un puesto es ascender al hombre que está en él, y no hace falta tocar su fila:
-    # su nivel y su daño se leen del parcel, así que subir el parcel ya le ha ascendido.
-    player.save()
-
-    parcel_data = serialize_parcel(parcel, player, colony=player.active_parcels())
-
-    return Response({
-        'player': serialize_player(player),
-        'parcel': parcel_data,
-    })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def skip_clock(request):
-    """Que pase un minuto **ahora**. Herramienta de depuración.
-
-    ### Cómo se hace pasar el tiempo en un juego que no tiene bucle
-
-    Aquí no hay proceso de fondo: todo lo que avanza —las perforadoras, las obras, las averías— se calcula al leer, comparando el reloj de ahora
-    con una marca guardada. Ver `Player.advance`.
-
-    Así que la única forma honesta de adelantar un minuto es **mover las marcas un minuto hacia
-    atrás** y dejar que la petición siguiente cuente. Es exactamente lo que hace `rewind` en las
-    pruebas, y por eso vale: no simula nada aparte ni escribe un estado que el juego no produzca —
-    hace que el propio juego calcule un minuto de más, con sus mismas fórmulas.
-
-    Se mueven **todas** las marcas de una vez. Adelantar solo unas sería peor que no adelantar:
-    dejaría la colonia en un instante que su reloj no puede explicar —una perforadora que ha sacado un
-    minuto más que la obra de al lado— y eso es justo la clase de estado que este juego promete que
-    no existe.
-
-    `seconds` viaja en el cuerpo por si hace falta un salto más largo; por defecto son sesenta.
-
-    ### Por qué está detrás de `GAME_DEBUG_TOOLS`
-
-    Porque regala producción y termina obras. Como el interruptor de obra instantánea y el atajo del
-    tutorial: el cliente pide, el servidor concede — y en producción esta ruta contesta 403.
-    """
-    if not settings.GAME_DEBUG_TOOLS:
-        return Response({'error': NO_DEBUG}, status=403)
-
-    try:
-        seconds = int(request.data.get('seconds') or 60)
-    except (TypeError, ValueError):
-        seconds = 60
-    # Un tope por si alguien manda un año: adelantar el reloj hace trabajo por cada tramo de obra,
-    # y un salto absurdo sería una petición que no vuelve.
-    seconds = max(1, min(seconds, 24 * 3600))
-    jump = timedelta(seconds=seconds)
-
-    player = _player_for_update(request.user)
-
-    # El reloj de la colonia.
-    player.last_tick_at = player.last_tick_at - jump
-    player.save(update_fields=['last_tick_at'])
-
-    # El de cada planeta.
-    for cuerpo in player.cuerpos():
-        with player.en(cuerpo):
-            world = Planeta.de(player)
-        world.avanzado_en = world.avanzado_en - jump
-        world.save(update_fields=['avanzado_en'])
-
-    # La foto de la última visita, para que el parte vea pasar el mismo tiempo.
-    for visit in Visita.objects.filter(partida=player):
-        Visita.objects.filter(pk=visit.pk).update(tomada_en=visit.tomada_en - jump)
-
-    # Las obras de construcción, celda a celda. `conquered_at` no se toca: es historia, no un reloj
-    # que cuente nada.
-    for parcel in player.parcels.filter(ready_at__isnull=False):
-        parcel.ready_at = parcel.ready_at - jump
-        parcel.save(update_fields=['ready_at'])
-
-    # La expedición en camino.
-    for trip in player.expediciones.filter(llego_en__isnull=True):
-        Expedicion.objects.filter(pk=trip.pk).update(
-            salio_en=trip.salio_en - jump, llega_en=trip.llega_en - jump)
-
-    # Las partidas abiertas y las averías.
-    for game in player.conquistas.filter(resultado=ConquistaJugada.ABIERTA):
-        ConquistaJugada.objects.filter(pk=game.pk).update(iniciada_en=game.iniciada_en - jump)
-    for raid in player.incursiones.filter(resultado=Incursion.ABIERTA):
-        Incursion.objects.filter(pk=raid.pk).update(iniciada_en=raid.iniciada_en - jump)
-    for run in player.saqueos.filter(resultado=Saqueo.ABIERTO):
-        Saqueo.objects.filter(pk=run.pk).update(iniciada_en=run.iniciada_en - jump)
-    for broken in Averia.objects.filter(soldier__parcel__owner=player):
-        Averia.objects.filter(pk=broken.pk).update(hasta=broken.hasta - jump)
-
-    # Con las marcas movidas, **el juego cuenta el minuto él solo**: esto es una petición como otra
-    # cualquiera, y `_tick` es lo que pone todo al día.
-    _tick(player)
-
-    return Response({'player': serialize_player(player), 'seconds': seconds})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def skip_tutorial(request):
-    """Dejar la colonia **como la deja el tutorial**, de golpe. Herramienta de depuración.
-
-    ### Qué hace
-
-    Lo mismo que el tour, en una petición: toma las celdas más blandas de la frontera, levanta
-    la cadena en ellas —placa y fábrica de piezas— y sube el taller del Trípode a serie 2. Y lo hace **por las mismas puertas que el jugador**: el botín se
-    paga con `_take_cell`, los edificios se cobran de la cartera y el ascenso también. Al terminar,
-    la partida está en un estado que se podría haber jugado a mano.
-
-    Y por eso mismo hay una excepción anotada: si la cartera no llega, se levanta igual **sin
-    cobrar** y la respuesta lo dice en `debt`. Un atajo de depuración que se queda a medias porque
-    faltan doscientas monedas no sirve para lo que se hizo, que es llegar al final del tour veinte
-    veces seguidas para mirar el paso once.
-
-    ### Por qué está detrás de `GAME_DEBUG_TOOLS`
-
-    Porque regala dos celdas y un ascenso. La bandera solo la enciende `settings/development.py`,
-    así que en producción esta ruta contesta 403 y no hay forma de llamarla — la misma regla que el
-    interruptor de obra instantánea, y por la misma razón: el cliente pide, el servidor concede.
-    """
-    if not settings.GAME_DEBUG_TOOLS:
-        return Response({'error': NO_DEBUG}, status=403)
-
-    player = _player_for_update(request.user)
-    now, active, _ = _tick(player)
-
-    # Y las obras de construcción a medias se dan por terminadas, que es lo que significa «al
-    # momento»: si el jugador pulsó el atajo con la fábrica a medio levantar, está en pie.
-    for parcel in player.terreno().exclude(ready_at__isnull=True):
-        parcel.finish_work()
-        parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
-
-    debt = Decimal('0')
-
-    def pay(cost):
-        """Cobrar si se puede, y apuntarlo si no. Devuelve si ha pagado."""
-        nonlocal debt
-        if player.can_afford(cost):
-            player.spend(cost)
-            return True
-        debt += cost.get(Resource.MONEY.value, Decimal('0'))
-        return False
-
-    for key in construccion.CHAIN:
-        blueprint = BuildingBlueprint.objects.filter(key=key).first()
-        if blueprint is None or _already_has(player, blueprint):
-            continue
-        # Un sitio donde ponerlo: una parcela vacía si ya la hay, y si no, la celda más blanda de
-        # la frontera — el mismo criterio que el tour, hallazgos aparte para no quemar una máquina
-        # enterrada en un atajo.
-        parcel = player.terreno().filter(level__lt=1, blueprint__isnull=True).first()
-        if parcel is None:
-            cell = _softest_frontier_cell(player)
-            if cell is None:
-                break
-            parcel = _cell(player, cell[0], cell[1])
-            _take_cell(parcel, player, now)
-        pay(blueprint.cost_at(0))
-        parcel.blueprint = blueprint
-        parcel.level = 1
-        parcel.pending_level = 0
-        parcel.ready_at = None
-        parcel.save()
-
-    # El taller subido, que es el último paso del tour.
-
-    post = player.terreno().filter(
-        blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('level').first()
-    if post is not None and post.level < post.blueprint.max_level and post.level < 2:
-        pay(post.blueprint.cost_at(post.level))
-        post.level += 1
-        post.pending_level = 0
-        post.ready_at = None
-        post.save()
-
-    player.save()
-
-    return Response({
-        'player': serialize_player(player),
-        'debt': str(debt),
-    })
 
 
 @api_view(['POST'])
@@ -2215,6 +1278,8 @@ def reset_game(request):
     player.money = fields.get_field('money').default
     player.de_perforadoras = Decimal('0')
     player.unlocked = []
+    player.modulos_guardados = []
+    player.tirador = {}
     player.escuadra = {}
     player.xp = 0
     player.colonos = 0
@@ -2228,12 +1293,3 @@ def reset_game(request):
         tutorial=Cuenta.TUTORIAL_NO)
 
     return Response({'player': serialize_player(player)})
-
-
-"""Aquí vivía el mercado de comida.
-
-Vendía existencias de comida a un precio deliberadamente malo, y era la única forma de convertir
-producción en monedas. Se ha ido con las existencias: la comida ya no se
-acumula, así que no hay nada que vender — lo que hay es un caudal, y un caudal se sostiene o no se
-sostiene.
-"""

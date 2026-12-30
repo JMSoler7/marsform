@@ -64,18 +64,16 @@ def tomar(defensa, *, anillo, jefe, hay_cofre, enterrado, conocidos, ajustes):
     claves de los chasis que la colonia ya sabe montar.
 
     Lo enterrado **se levanta en la celda que acabas de tomar**, no se desbloquea en el menú, y son
-    dos premios distintos por el mismo camino. Un **chasis** se aprende una sola vez: si ya se
-    conocía, no aparece nada. Un **edificio** no se aprende, porque hay varios repartidos: lo que
+    dos premios distintos por el mismo camino. Un **chasis** se aprende una sola vez, pero su taller se levanta
+    siempre: un taller es una máquina (#831). Un **edificio** no se aprende, porque hay varios repartidos: lo que
     se gana es el que está ahí, y se ganan tantos como celdas se tomen.
     """
     paga = botin(defensa, jefe=jefe, ajustes=ajustes)
     aprende = None
     levanta = False
     if enterrado is not None:
-        if not enterrado.es_chasis:
-            levanta = True
-        elif enterrado.clave not in (conocidos or ()):
-            levanta = True
+        levanta = True
+        if enterrado.es_chasis and enterrado.clave not in (conocidos or ()):
             aprende = enterrado.clave
     return Toma(
         botin=paga,

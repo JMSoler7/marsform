@@ -52,10 +52,10 @@ class PremioTests(SimpleTestCase):
         premio = tomar(enterrado=toma.Enterrado('cryo', True), conocidos=['mortero'])
         self.assertEqual((premio.levanta, premio.aprende), (True, 'cryo'))
 
-    def test_un_chasis_ya_conocido_no_trae_nada(self):
+    def test_un_chasis_ya_conocido_levanta_otra_maquina(self):
+        """Un taller es una máquina (#831): encontrar otro del mismo chasis da otra."""
         premio = tomar(enterrado=toma.Enterrado('cryo', True), conocidos=['cryo'])
-        self.assertEqual((premio.levanta, premio.aprende), (False, None))
-        self.assertEqual(premio.botin, Decimal('102'))
+        self.assertEqual((premio.levanta, premio.aprende), (True, None))
 
     def test_un_edificio_enterrado_se_levanta_sin_aprender(self):
         premio = tomar(enterrado=toma.Enterrado('grua', False), conocidos=['grua'])

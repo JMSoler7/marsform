@@ -7,19 +7,12 @@ from pathlib import Path
 from unittest import skipUnless
 
 from django.contrib.auth.models import User
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
-from django.utils import timezone
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import nidos
 from .catalogo import INCURSION
-from .models import (
-    Averia, BuildingBlueprint, Incursion, Parcel, Planeta, Player, Soldier, ZonaDeNiebla,
-)
+from .models import Averia, Incursion, Parcel, Planeta, Player, ZonaDeNiebla
 from .motor import incursion, zonas
-from .serializers import serialize_blueprint
 
 API = '/api/marsform/'
 ATERRIZAJE = (0, 1)
@@ -362,35 +355,6 @@ class NieblaPorNidosTests(ApiBase):
 
         self.assertEqual(self.conocidas(), antes)
 
-    def test_la_vigia_no_despeja_pero_dice_que_hay(self):
-        antes = self.conocidas()
-        nido = self.nidos()[0]
-        x, y = nido['celdas'][0]
-        self.propia(x, y, level=1, blueprint=BuildingBlueprint.objects.get(key='vigia'))
-
-        self.assertLessEqual(self.conocidas() - antes, {(x, y)})
-        detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
-        self.assertEqual(set(detalle[0]), {'depositos', 'gigantes', 'nidos'})
-
-    def test_una_vigia_en_obra_no_informa(self):
-        nido = self.nidos()[0]
-        x, y = nido['celdas'][0]
-        self.propia(x, y, level=0, blueprint=BuildingBlueprint.objects.get(key='vigia'))
-
-        detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
-        self.assertEqual(detalle, [None])
-
-    def test_la_ficha_de_la_vigia_dice_lo_que_hace(self):
-        vigia = BuildingBlueprint.objects.get(key='vigia')
-
-        def descripcion():
-            self.player.refresh_from_db()
-            return serialize_blueprint(vigia, self.player)['description']
-
-        self.assertNotIn('despeja', descripcion().lower())
-        Player.objects.filter(pk=self.player.pk).update(con_niebla=False)
-        self.assertEqual(descripcion(), vigia.description)
-
     def test_una_zona_medio_vista_conserva_su_nido(self):
         nido = self.nidos()[0]
         conocidas = self.conocidas()
@@ -402,10 +366,6 @@ class NieblaPorNidosTests(ApiBase):
         self.assertEqual([n['despeja'] for n in ahora], [len(tapadas) - 1])
 
     def test_con_un_solo_automata_se_entra(self):
-        soldado = Soldier.objects.get(parcel__owner=self.player)
-        # De las dos plazas del taller de partida, una averiada.
-        Averia.objects.create(soldier=soldado, hasta=timezone.now() + timedelta(hours=1))
-
         partida = self.empezada()
 
         self.assertEqual([a['chasis'] for a in partida['automatas']], ['raso'])
@@ -420,40 +380,3 @@ class NieblaPorNidosTests(ApiBase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('escolta', response.json()['error'])
 
-    def test_la_franja_propone_el_nido(self):
-        opciones = self.jugador()['ahora']['opciones']
-
-        nidos = [o for o in opciones if o['tipo'] == 'incursion']
-        self.assertEqual(len(nidos), 1)
-        self.assertIn((nidos[0]['x'], nidos[0]['y']), {(n['x'], n['y']) for n in self.nidos()})
-
-
-class MigracionTests(TransactionTestCase):
-
-    def migrar(self, destino):
-        executor = MigrationExecutor(connection)
-        executor.migrate([('marsform', destino)])
-        executor.loader.build_graph()
-        return executor.loader.project_state([('marsform', destino)]).apps
-
-    def test_una_partida_empezada_no_pierde_nada_y_tiene_un_nido_a_tiro(self):
-        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
-        self.addCleanup(self.migrar, ultima)
-        antes = self.migrar('0032_incursion_zonadeniebla_incursionautomata_and_more')
-        user = antes.get_model('auth', 'User').objects.create(username='empezada')
-        player = antes.get_model('marsform', 'Player').objects.create(
-            user_id=user.pk, con_niebla=True)
-        planeta = antes.get_model('marsform', 'Planeta').objects.create(
-            partida=player, semilla=5, temperatura=0, presion=0, oxigeno=0, agua=0)
-        for x, y in ((0, 1), (1, 2), (2, 3)):
-            antes.get_model('marsform', 'Parcel').objects.create(
-                planeta=planeta, x=x, y=y, owner=player)
-        veia = {
-            (x + dx, y + dy) for x, y in ((0, 0), (0, 1), (1, 2), (2, 3))
-            for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-
-        self.migrar(ultima)
-
-        partida = Player.objects.get(user_id=user.pk)
-        self.assertLessEqual(veia, partida.conocidas())
-        self.assertTrue(nidos.fichas(partida))

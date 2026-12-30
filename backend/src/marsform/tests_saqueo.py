@@ -11,6 +11,7 @@ from .catalogo import SAQUEO
 from .models import (
     Averia, BuildingBlueprint, Parcel, Planeta, Player, Saqueo, Soldier,
 )
+from .catalogo import MURALLA
 from .motor import saqueo
 
 API = '/api/marsform/'
@@ -102,15 +103,6 @@ class ApiTests(TestCase):
             'material': material, 'duracion': 120, 'caidos': [], **datos,
         }, content_type='application/json')
 
-    def test_un_saqueo_vuelve_a_poner_en_marcha_las_perforadoras(self):
-        tope = self.jugador()['perforadoras']['tope']
-        Player.objects.filter(pk=self.player.pk).update(de_perforadoras=Decimal(tope))
-
-        partida = self.empezada()
-        self.adelantar()
-        vuelta = self.terminar(partida, fin='retirada').json()['player']
-        self.assertEqual(Decimal(vuelta['perforadoras']['lleva']), 0)
-
     def cobrado(self, partida, **datos):
         antes = Decimal(self.jugador()['money'])
         self.adelantar()
@@ -195,28 +187,15 @@ class ApiTests(TestCase):
             self.assertEqual(self.terminar(partida, **datos).status_code, 400, datos)
         self.assertEqual(self.terminar(partida, vetas=2, monedas=tope).status_code, 200)
 
-    def test_las_reservas_van_al_almacen_y_lo_que_no_cabe_se_pierde(self):
-        partida = self.empezada(1)
-        clase = partida['recurso']
-        self.assertIn(clase, CLASES)
-        body = self.cobrado(partida, vetas=3)
-        guardado = sum(partida['material'][:3])
-        self.assertEqual(body['botin']['material'], guardado)
-        self.assertEqual(getattr(Planeta.de(self.player), clase), guardado)
-
-        partida = self.empezada(1)
-        clase = partida['recurso']
-        Planeta.objects.filter(partida=self.player).update(**{clase: 298})
-        body = self.cobrado(partida, vetas=3)
-        self.assertEqual(body['botin']['material'], 2)
-        self.assertEqual(body['botin']['no_cabe'], sum(partida['material'][:3]) - 2)
-        self.assertEqual(getattr(Planeta.de(self.player), clase), 300)
-
     def test_cambian_los_destinos_al_volver(self):
         antes = self.destinos()['destinos']
         self.assertEqual(self.destinos()['destinos'], antes)
-        self.cobrado(self.empezada(), vetas=1)
-        self.assertNotEqual(self.destinos()['destinos'], antes)
+        # Solo cambian el tipo y cuál va por encima: con dos viajes ya no pueden coincidir siempre.
+        vistos = []
+        for _ in range(3):
+            self.cobrado(self.empezada(), vetas=1)
+            vistos.append(self.destinos()['destinos'])
+        self.assertTrue(any(uno != antes for uno in vistos))
 
     def test_tus_automatas_quedan_ocupados_y_los_caidos_averiados(self):
         tripode = self.taller('raso', nivel=1)
@@ -231,10 +210,11 @@ class ApiTests(TestCase):
         self.assertEqual(Averia.objects.filter(soldier__in=[tripode, nevera]).count(), 2)
         self.assertEqual(tripode.playing_count, 0)
 
-    def test_el_nivel_y_la_paga_siguen_a_los_talleres(self):
+    def test_el_nivel_sigue_a_los_modulos_y_la_paga_al_tirador(self):
         antes = self.destinos()['destinos']
-        for x, chasis in enumerate(('raso', 'cryo'), start=5):
-            self.taller(chasis, nivel=7, x=x)
+        Soldier.objects.filter(parcel__owner=self.player).update(modulos={'municion': 6})
+        barras = [one['key'] for one in MURALLA['tirador_mejoras']['barras']]
+        Player.objects.filter(pk=self.player.pk).update(tirador={key: 3 for key in barras})
         despues = self.destinos()['destinos']
         for uno, otro in zip(antes, despues):
             self.assertGreater(otro['nivel'], uno['nivel'])
