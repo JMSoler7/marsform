@@ -7,9 +7,9 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from . import support, terrain
-from .models import BuildingKind, Resource
-from .motor import construccion, economia, planos
+from . import support
+from .models import Resource
+from .motor import economia, planos
 
 AHORA = datetime(2027, 1, 1, tzinfo=timezone.utc)
 UNA_HORA = AHORA + timedelta(hours=1)
@@ -151,96 +151,6 @@ class RelojTests(SimpleTestCase):
             avanzar(colonia, [silo], AHORA + timedelta(milliseconds=100)), [])
         self.assertEqual(colonia.last_tick_at, AHORA)
         self.assertEqual(silo.stored, Decimal('0'))
-
-
-class ObrasDeConstruccionTests(SimpleTestCase):
-    """Levantar y subir, con los planos del catálogo."""
-
-    PLANOS = planos.leer()
-
-    def setUp(self):
-        self.solar = self.PLANOS['solar']
-        self.piezas = self.PLANOS['piezas']
-        self.puerto = self.PLANOS['puerto']
-        self.margen = economia.headroom(
-            [], origin_power=Decimal('1'), origin_parts=Decimal('1'))
-
-    def solar_en_pie(self, level=1):
-        return ParcelaDeObra(0, 0, self.solar, level=level)
-
-    def levantar(self, parcela, plano):
-        construccion.levantar(parcela, plano, now=AHORA)
-
-    def test_levantar(self):
-        parcela = ParcelaDeObra(0, 0)
-        self.assertIsNone(construccion.puede_levantar(
-            parcela, self.solar, activas=[], obras=[], sabe=True))
-        precio = construccion.precio_de_levantar(
-            self.solar, monedas=Decimal('120'), margen=self.margen)
-        self.assertEqual(precio, construccion.Precio({'money': Decimal('120')}))
-
-        self.levantar(parcela, self.solar)
-        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (1, 0, None))
-
-    def test_el_puerto_tarda_seis_horas(self):
-        parcela = ParcelaDeObra(0, 0)
-        self.levantar(parcela, self.puerto)
-        self.assertEqual(
-            (parcela.level, parcela.pending_level, parcela.ready_at),
-            (0, 1, AHORA + timedelta(hours=6)))
-        construccion.terminar(parcela)
-        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (1, 0, None))
-
-    def test_solo_el_puerto_tiene_reloj(self):
-        self.assertEqual(
-            {key: plano.build_seconds for key, plano in self.PLANOS.items() if plano.build_seconds},
-            {'puerto': 6 * 3600})
-
-    def test_subir(self):
-        parcela = self.solar_en_pie()
-        self.assertIsNone(construccion.puede_subir(parcela))
-        precio = construccion.precio_de_subir(
-            parcela, monedas=Decimal('1000'), margen=self.margen)
-        self.assertEqual(precio.coste, self.solar.cost_at(1))
-
-        construccion.subir(parcela)
-        self.assertEqual((parcela.level, parcela.pending_level, parcela.ready_at), (2, 0, None))
-
-    def test_no_se_sube_por_encima_del_tope(self):
-        parcela = self.solar_en_pie(level=self.solar.max_level)
-        self.assertEqual(construccion.puede_subir(parcela).motivo, construccion.NIVEL_MAXIMO)
-
-    def test_sin_dinero(self):
-        self.assertEqual(
-            construccion.precio_de_levantar(
-                self.solar, monedas=Decimal('119'), margen=self.margen).motivo,
-            construccion.SIN_DINERO)
-
-    def test_un_edificio_unico_cuenta_la_obra_a_medias(self):
-        obra = ParcelaDeObra(1, 0)
-        self.levantar(obra, self.puerto)
-        self.assertEqual(
-            construccion.puede_levantar(
-                ParcelaDeObra(2, 0), self.puerto, activas=[], obras=[obra], sabe=True).motivo,
-            construccion.YA_HAY_PUERTO)
-        self.assertTrue(construccion.tiene_ya([obra], self.puerto))
-
-    def test_sin_caudal(self):
-        margen = economia.headroom([], origin_power=Decimal('0'), origin_parts=Decimal('0'))
-        rechazo = construccion.precio_de_levantar(
-            self.piezas, monedas=Decimal('1000'), margen=margen)
-        self.assertEqual(rechazo.motivo, construccion.SIN_CAUDAL)
-        self.assertEqual(rechazo.faltas, self.piezas.upkeep_at(1))
-
-        parcela = ParcelaDeObra(0, 0, self.piezas, level=1)
-        rechazo = construccion.precio_de_subir(parcela, monedas=Decimal('1000'), margen=margen)
-        self.assertEqual(rechazo.motivo, construccion.SIN_CAUDAL)
-        self.assertEqual(
-            rechazo.faltas,
-            {'energy': self.piezas.upkeep_at(2)['energy'] - self.piezas.upkeep_at(1)['energy']})
-
-    def test_la_clase_de_los_talleres_es_la_del_modelo(self):
-        self.assertEqual(construccion.TALLER_KIND, BuildingKind.SOLDIER.value)
 
 
 class MotorPuroTests(SimpleTestCase):

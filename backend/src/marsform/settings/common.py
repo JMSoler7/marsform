@@ -287,16 +287,26 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # 3, así que traer un hallazgo del 19-21 al 14-16 no es solo tenerlo antes, es tener que barrer la
 # mitad de campo para encontrarlo.
 GAME_CACHE_BANDS = (
-    (3, 5, 'cryo', 1),
-    (4, 6, 'grua', 1),
-    (2, 6, 'grua', 2),
-    (5, 7, 'mortero', 1),
-    (7, 9, 'zumbador', 1),
-    (6, 10, 'vigia', 2),
+    # Los talleres por encontrar (#831): un taller es una máquina, cuatro por chasis. El primer
+    # Trípode es el del aterrizaje, así que aquí hay 23. Cerca, los chasis nuevos; lejos, las copias.
+    # Ninguno en el anillo 1: ahí está la celda del aterrizaje, que ya tiene su taller.
+    (2, 2, 'raso', 1),
+    (3, 4, 'cryo', 1),
+    (4, 5, 'mortero', 1),
+    (4, 5, 'raso', 1),
+    (6, 7, 'zumbador', 1),
+    (7, 9, 'rodillo', 1),
+    (8, 10, 'remachadora', 1),
+    (6, 9, 'cryo', 1),
+    (8, 11, 'mortero', 1),
+    (9, 12, 'raso', 1),
+    (10, 12, 'zumbador', 1),
     (10, 12, 'rodillo', 1),
-    (13, 17, 'grua', 1),
-    (14, 16, 'remachadora', 1),
-    (16, 19, 'vigia', 1),
+    (13, 20, 'cryo', 2),
+    (13, 20, 'mortero', 2),
+    (13, 20, 'zumbador', 2),
+    (13, 20, 'rodillo', 2),
+    (13, 20, 'remachadora', 3),
 )
 # ── la escalera de los componentes ──────────────────────────────────────────
 #

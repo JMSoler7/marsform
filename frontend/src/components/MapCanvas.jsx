@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
-import { segundaMaquina } from '../game/convoy'
+import { talleresPerdidos } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import {
@@ -1063,7 +1063,6 @@ export default function MapCanvas({
      *   Hay cuatro grúas repartidas, y tener una no dice nada de las otras tres, así que se dibujan
      *   hasta que la celda es tuya. De eso ya se encarga el filtro de propiedad de arriba.
      */
-    const known = new Set(s.player?.unlocked ?? [])
     const seed = s.player?.map_seed
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
@@ -1072,7 +1071,6 @@ export default function MapCanvas({
         const cache = cacheKey(x, y, s.config, seed)
         if (!cache) continue
         const role = WORKSHOP_ROLE[cache]
-        if (role && known.has(cache)) continue
         const painter = role ? chassisPainter(role) : buildingPainter(cache)
         if (!painter) continue
         /*
@@ -1344,11 +1342,12 @@ export default function MapCanvas({
       drawReveal(ctx, s, tile, clock)
       if (s.sector) drawSector(ctx, s.sector, tile)
       drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock)
-      // La silueta de la segunda máquina, **encima de la niebla**: la meta a la vista (#683).
-      const goal = segundaMaquina(s.config, s.player)
-      if (goal && inFog(s.known, goal.x, goal.y)) {
-        drawFarCache(ctx, goal.x, goal.y, tile, chassisPainter(goal.role))
-      }
+      // Las siluetas de los talleres por encontrar, **encima de la niebla** (#831).
+      talleresPerdidos(s.config, s.player).forEach((goal) => {
+        if (inFog(s.known, goal.x, goal.y)) {
+          drawFarCache(ctx, goal.x, goal.y, tile, chassisPainter(goal.role))
+        }
+      })
       ctx.restore()
     } else {
       drawFog(ctx, view, SIGHT)

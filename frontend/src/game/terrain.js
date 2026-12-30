@@ -110,10 +110,11 @@ function stepOf(ring, x, y) {
  * calcula para poder dibujar el hallazgo en la celda exacta en la que el servidor lo va a dar: si
  * discreparan, el jugador conquistaría lo que ve y no recibiría nada.
  */
-function cacheCellOf(seed, band, index) {
+function cacheCellOf(seed, band, index, orden) {
   const lo = Number(band.from)
   const hi = Number(band.to)
-  const mixed = cellHash(seed * 61 + 17, lo * 97 + 13 + index * 1009)
+  // `orden`: el puesto de la banda en la lista, para que dos con los mismos anillos no coincidan.
+  const mixed = cellHash(seed * 61 + 17, lo * 97 + 13 + index * 1009 + orden * 7919)
   const ring = lo + (mixed % Math.max(1, hi - lo + 1))
   const step = cellHash(mixed % 65536, ring * 31 + 7 + index * 71) % Math.max(1, 8 * ring)
   return ringCell(ring, step)
@@ -138,16 +139,19 @@ export function cacheMap(bands, seed) {
   if (hit) return hit
 
   const found = new Map()
-  bands.forEach((band) => {
+  bands.forEach((band, orden) => {
     const count = Number(band.count ?? 1)
     for (let index = 0; index < count; index++) {
-      let [x, y] = cacheCellOf(seed, band, index)
+      let [x, y] = cacheCellOf(seed, band, index, orden)
       const ring = Math.max(Math.abs(x), Math.abs(y))
       const perimeter = Math.max(1, 8 * ring)
       let step = 0
-      while (found.has(`${x},${y}`) && step < perimeter) {
+      // Nunca dos pegados: ni en la misma celda ni en una vecina. Igual que `terrain.cache_map`.
+      const start = stepOf(ring, x, y)
+      const junto = (cx, cy) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => found.has(`${cx + dx},${cy + dy}`)))
+      while (junto(x, y) && step < perimeter) {
         step += 1
-        ;[x, y] = ringCell(ring, stepOf(ring, x, y) + step)
+        ;[x, y] = ringCell(ring, start + step)
       }
       found.set(`${x},${y}`, band.key)
     }

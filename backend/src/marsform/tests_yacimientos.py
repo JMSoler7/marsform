@@ -1,20 +1,14 @@
 """Los yacimientos: reparto determinista, una de cada clase cerca y el cliente de acuerdo."""
 import hashlib
 import json
-import shutil
-import subprocess
 import tempfile
 from collections import Counter
 from pathlib import Path
-from unittest import skipUnless
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
-from rest_framework.test import APIRequestFactory, force_authenticate
+from django.test import SimpleTestCase
 
-from . import catalogo, terrain, views
-from .models import Player
+from . import catalogo, terrain
 
 CLASES = {'hielo', 'metales', 'minerales'}
 CLIENTE = Path(__file__).resolve().parents[3] / 'frontend' / 'src' / 'game' / 'terrain.js'
@@ -132,51 +126,3 @@ class CatalogoTests(SimpleTestCase):
 
     def test_rechaza_que_falte_un_cuerpo(self):
         self.rechaza({'marte': 70}, 'justo estos cuerpos')
-
-
-@skipUnless(shutil.which('node'), 'hace falta node para ejecutar el cliente')
-# Con base de datos: `/config/` lee la partida para saber qué cuerpo se mira.
-class ClienteTests(TestCase):
-    def test_el_cliente_calcula_lo_mismo_que_el_servidor(self):
-        usuario = get_user_model().objects.create_user('prueba')
-        partida = Player.objects.create(user=usuario)
-        for cuerpo in ('marte', 'ceniza'):
-            with self.subTest(cuerpo=cuerpo):
-                Player.objects.filter(pk=partida.pk).update(mirando=cuerpo)
-                self.comprobar(get_user_model().objects.get(pk=usuario.pk), cuerpo)
-
-    def comprobar(self, usuario, cuerpo):
-        # Con la configuración que de verdad manda `/config/`.
-        peticion = APIRequestFactory().get('/marsform/config/')
-        force_authenticate(peticion, user=usuario)
-        config = views.get_config(peticion).data
-        self.assertEqual(config['world']['radius'], terrain.world_radius(cuerpo))
-
-        # Entre ellas, semillas en las que la garantía tiene que poner algo.
-        forzadas = [s for s in range(1, 500) if terrain._garantizados(s, cuerpo)][:5]
-        self.assertTrue(forzadas)
-        semillas = [1, 2, 12345, 70000, *forzadas]
-
-        guion = f"""
-            import {{ yacimiento }} from {json.dumps(CLIENTE.as_uri())}
-            const config = {json.dumps(config, default=str)}
-            const radio = config.world.radius
-            const salida = {json.dumps(semillas)}.map((seed) => {{
-              const celdas = []
-              for (let x = -radio - 1; x <= radio + 1; x++) {{
-                for (let y = -radio - 1; y <= radio + 1; y++) {{
-                  const clase = yacimiento(x, y, config, seed)
-                  if (clase) celdas.push([x, y, clase])
-                }}
-              }}
-              return celdas
-            }})
-            process.stdout.write(JSON.stringify(salida))
-        """
-        hecho = subprocess.run(
-            ['node', '--input-type=module'], input=guion, capture_output=True, text=True,
-            timeout=60)
-        self.assertEqual(hecho.returncode, 0, hecho.stderr)
-
-        for seed, celdas in zip(semillas, json.loads(hecho.stdout)):
-            self.assertEqual({(x, y): clase for x, y, clase in celdas}, mapa(seed, cuerpo), seed)

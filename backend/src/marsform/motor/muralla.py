@@ -7,6 +7,8 @@ Las cifras llegan en `reglas`, el contenido de `catalogo/muralla.json`.
 import math
 from typing import NamedTuple
 
+from . import modulos as modulos_
+
 # A partir de esta altura un tramo está cerrado, como en el prototipo.
 CERRADO = 0.99
 
@@ -208,69 +210,50 @@ def plaga_de(anillo, azar, *, reglas):
     }
 
 
-def mejoras_de(chasis, *, reglas):
-    """Las mejoras de cochera que le sirven a este chasis, en el orden del catálogo."""
-    return [one for one in reglas['mejoras'] if chasis in one.get('solo', [chasis])]
-
-
-def efecto(mejora, nivel):
-    """Lo que da una mejora (su entrada del catálogo) con una cochera de este nivel, en palabras."""
-    return mejora['efecto'].format(round(mejora['por_nivel'] * nivel * 100))
-
-
-def estadisticas(chasis, nivel, crecimiento, *, reglas, mejoras=None):
-    """Lo que vale dentro de la partida un autómata de este chasis y nivel, o `None` si el catálogo
-    no lo tiene. `crecimiento` es el `power_growth` del chasis, con el que sube su daño. `mejoras` son
-    las de sus cocheras, `{key: nivel}`; las que no le sirven no cuentan, y ninguna sube la fuerza.
+def estadisticas(chasis, modulos=None, *, reglas):
+    """Lo que vale dentro de la partida una máquina de este chasis con estos módulos (`{key:
+    nivel}`), o `None` si el catálogo no lo tiene. La fuerza de una máquina son sus módulos: no hay
+    nivel de taller (#831). Ninguno sube la `fuerza`, que mide cuánta brigada es.
     """
     base = next((one for one in reglas['automatas'] if one['key'] == chasis), None)
     if base is None:
         return None
-    pasos = max(0, nivel - 1)
-    suben = reglas['por_nivel']
-    dano = float(crecimiento) ** pasos
-    puestas = {
-        one['key']: (mejoras or {})[one['key']]
-        for one in mejoras_de(chasis, reglas=reglas) if (mejoras or {}).get(one['key'])
-    }
-    plus = {
-        one['key']: one['por_nivel'] * puestas.get(one['key'], 0) for one in reglas['mejoras']}
-    serie = suben['vida'] ** pasos
+    puestos = {clave: nivel for clave, nivel in (modulos or {}).items() if nivel}
+    plus = modulos_.plus(puestos, chasis=chasis, reglas=reglas)
+    propia = modulos_.propia(puestos, chasis=chasis, reglas=reglas)
+    extra = lambda clave: 1 + propia.get(clave, 0)  # noqa: E731
+    dano = (1 + plus['municion']) * extra('dano')
     return {
-        'vida': round(base['vida'] * serie * (1 + plus['blindaje'])),
+        'vida': round(base['vida'] * (1 + plus['blindaje']) * extra('vida')),
         'dano': round(base['dano'] * dano, 1),
         'disparo': round(base['disparo'] * dano, 1),
         'recarga': round(
-            base['recarga'] * max(reglas['recarga_minima'], suben['recarga'] ** pasos)
-            * (1 - plus['recarga']), 2),
-        'velocidad': round(base['velocidad'] * suben['velocidad'] ** pasos, 2),
-        'construir': round(base['construir'] * suben['construir'] ** pasos, 4),
-        # Disparos por segundo; 0, sin cañón.
+            base['recarga'] * max(
+                reglas['recarga_minima'],
+                modulos_.menos(plus['refrigeracion'] + propia.get('recarga', 0), reglas=reglas)), 2),
+        'velocidad': round(base['velocidad'] * (1 + plus['motor']) * extra('velocidad'), 2),
+        'construir': base['construir'],
         'cadencia': round(base.get('cadencia', 0) * (1 + plus['cadencia']), 2),
         'habilidad': base['habilidad'],
-        # Las mejoras puestas y sus factores: la vida que da la serie sola y la que añade el
-        # blindaje, la prisa del cañón, la parte del tiro que se lleva un segundo bicho y cuánto
-        # más abarca la habilidad.
-        'mejoras': puestas,
-        'serie': round(serie, 4),
-        'blindaje': round(1 + plus['blindaje'], 2),
+        'modulos': puestos,
+        'serie': round(dano, 4),
+        'blindaje': round((1 + plus['blindaje']) * extra('vida'), 2),
         'prisa': round(1 + plus['cadencia'], 2),
-        'doble': round(plus['doble'], 2),
-        'area': round(1 + plus['carga'], 2),
-        # Lo que cuenta para la dificultad. Sube mucho menos que el daño: subir un taller tiene
-        # que hacer las celdas más fáciles, no más difíciles.
-        'fuerza': round(base['fuerza'] * suben['fuerza'] ** pasos, 2),
+        'doble': round(propia.get('doble', 0), 2),
+        'area': round((1 + plus['optica']) * extra('area'), 2),
+        'averia': round(modulos_.menos(plus['reparacion'], reglas=reglas), 2),
+        'fuerza': base['fuerza'],
     }
 
 
-def tirador(*, reglas):
+def tirador(niveles=None, *, reglas):
     """La ametralladora del jugador en lo alto de la muralla: daño por impacto (`dano`), disparos
     por segundo (`cadencia`), lo que se calienta con cada uno (`calor`, de 0 a 1), lo que se enfría
     por segundo (`enfriado`), a qué calor vuelve tras bloquearse (`vuelve`), a cuánto de donde se
-    apunta da (`radio`) y qué parte del daño le entra al gigante (`gigante`). Todavía no la sube
-    nada: cuando haya mejoras, entran por aquí.
+    apunta da (`radio`) y qué parte del daño le entra al gigante (`gigante`). `niveles` son las
+    barras que el jugador ha comprado con monedas (`motor.modulos.tirador`).
     """
-    return dict(reglas['tirador'])
+    return modulos_.tirador(niveles, reglas=reglas)
 
 
 def _numero(valor):

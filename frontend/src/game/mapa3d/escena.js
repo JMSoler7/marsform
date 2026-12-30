@@ -20,7 +20,7 @@ import { planHunt } from '../../render/swarm'
 import { h01 } from '../../render/terrain'
 import { cellKey } from '../city'
 import { liveProgress } from '../clock'
-import { segundaMaquina } from '../convoy'
+import { talleresPerdidos } from '../convoy'
 import { FAMILIES } from '../families'
 import { bossTier } from '../holdings'
 import { inFog } from '../niebla'
@@ -213,9 +213,8 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     const cx = medio(x)
     const cz = medio(y)
     const alto = planeta.suelo.altura(cx, cz)
-    const aprendidos = s.player?.unlocked ?? []
     const rol = WORKSHOP_ROLE[f.cache]
-    const cache = f.cache && !(rol && aprendidos.includes(f.cache)) ? f.cache : null
+    const cache = f.cache
     if (parcel?.muralla) medioMuro(s, parcel)
     if (f.jefe || cache) {
       // Con algo enterrado, la guarida queda detrás y la máquina a sus pies.
@@ -301,10 +300,6 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
       if (!ve(x, y)) return
       quieto.pon('nido', medio(x), planeta.suelo.altura(medio(x), medio(y)), medio(y), { s: 0.95 })
     })
-    // Lo que se intuye en la niebla: de un depósito, las puntas que asoman por encima del polvo.
-    ;(s.player?.niebla?.pistas ?? []).forEach(({ x, y, veta }) => {
-      if (veta && ve(x, y)) quieto.pon('veta', medio(x), 0, medio(y) + 0.6, { s: 1, giro: h01(x, y, 190) * 6.3 })
-    })
     quieto.acaba()
     if (bichos.length > TOPE_BICHOS) {
       // Los más cercanos al centro de la pantalla.
@@ -315,27 +310,32 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     meta(s)
   }
 
-  // La segunda máquina del convoy, a la vista a través de la niebla: su silueta.
-  const sombra = new THREE.MeshBasicMaterial({ color: '#1c0f0c', transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false })
-  let silueta = null
+  // Los talleres por encontrar, a la vista a través de la niebla: sus siluetas (#831).
+  // En ámbar y algo más grandes que la máquina: sobre una niebla parda, una sombra oscura no se ve.
+  const sombra = new THREE.MeshBasicMaterial({ color: '#ffb44a', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false })
+  let siluetas = { clave: '', g: null }
   function meta(s) {
-    const m = segundaMaquina(s.config, s.player)
-    const clave = m && inFog(s.known, m.x, m.y) ? `${m.role},${m.x},${m.y}` : null
-    if (silueta?.clave === clave) return
-    if (silueta) scene.remove(silueta.g)
-    silueta = null
+    const tapados = talleresPerdidos(s.config, s.player).filter((m) => inFog(s.known, m.x, m.y))
+    const clave = tapados.map((m) => `${m.role},${m.x},${m.y}`).join('|')
+    if (siluetas.clave === clave) return
+    if (siluetas.g) scene.remove(siluetas.g)
+    siluetas = { clave, g: null }
     if (!clave) return
-    const g = new THREE.Group()
-    for (const { g: geo } of piezas.pieza(`automata:${CHASIS_DE[m.role]}:1`)) {
-      const o = new THREE.Mesh(geo, sombra)
-      o.renderOrder = 6
-      g.add(o)
+    const todas = new THREE.Group()
+    for (const m of tapados) {
+      const g = new THREE.Group()
+      for (const { g: geo } of piezas.pieza(`automata:${CHASIS_DE[m.role]}:1`)) {
+        const o = new THREE.Mesh(geo, sombra)
+        o.renderOrder = 6
+        g.add(o)
+      }
+      g.position.set(medio(m.x), 0.4, medio(m.y))
+      g.rotation.set(0, -0.6, 0.14)
+      g.scale.setScalar(1.5)
+      todas.add(g)
     }
-    g.position.set(medio(m.x), 0.4, medio(m.y))
-    g.rotation.set(0, -0.6, 0.14)
-    g.scale.setScalar(0.95)
-    scene.add(g)
-    silueta = { clave, g }
+    scene.add(todas)
+    siluetas.g = todas
   }
 
   // ---------- el edificio que se está mudando, como un fantasma en su destino ----------

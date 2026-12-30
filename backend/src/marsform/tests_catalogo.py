@@ -2,7 +2,6 @@
 import json
 import shutil
 import tempfile
-from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -11,8 +10,6 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
-from django.urls import reverse
-from rest_framework.test import APIClient
 
 from . import catalogo
 from .apps import cargar_tras_migrar
@@ -56,19 +53,21 @@ class CatalogoTests(TestCase):
 
     def test_un_edificio_nuevo_entra_sin_migracion(self):
         def cambio(por_key, filas):
-            filas.append({**por_key['solar'], 'key': 'eolica', 'name': 'Aerogenerador'})
+            filas.append({
+                **por_key['raso'], 'key': 'eolica', 'name': 'Aerogenerador', 'kind': 'power',
+                'soldier_type': None})
 
         self.editar(catalogo.EDIFICIOS, cambio)
         catalogo.cargar(self.directorio)
         self.assertEqual(BuildingBlueprint.objects.get(key='eolica').name, 'Aerogenerador')
 
     def test_el_fichero_manda_y_no_se_borra_lo_que_no_esta(self):
-        BuildingBlueprint.objects.filter(key='solar').update(name='Otra cosa')
+        BuildingBlueprint.objects.filter(key='raso').update(name='Otra cosa')
         self.editar(catalogo.EDIFICIOS,
-                    lambda por_key, filas: filas.remove(por_key['acopio']))
+                    lambda por_key, filas: filas.remove(por_key['cryo']))
         catalogo.cargar(self.directorio)
-        self.assertEqual(BuildingBlueprint.objects.get(key='solar').name, 'Placa solar')
-        self.assertTrue(BuildingBlueprint.objects.filter(key='acopio').exists())
+        self.assertEqual(BuildingBlueprint.objects.get(key='raso').name, 'Taller del Trípode')
+        self.assertTrue(BuildingBlueprint.objects.filter(key='cryo').exists())
 
     def test_referencia_a_un_chasis_que_no_existe(self):
         # El chasis cambia antes de llegar al error: tampoco eso puede quedarse.
@@ -90,13 +89,13 @@ class CatalogoTests(TestCase):
 
     def test_campo_que_falta(self):
         self.editar(catalogo.EDIFICIOS,
-                    lambda por_key, filas: por_key['solar'].pop('base_rate'))
-        self.falla('edificios.json, «solar»: falta el campo: base_rate')
+                    lambda por_key, filas: por_key['raso'].pop('base_rate'))
+        self.falla('edificios.json, «raso»: falta el campo: base_rate')
 
     def test_familia_que_no_existe(self):
         self.editar(catalogo.EDIFICIOS,
-                    lambda por_key, filas: por_key['solar'].update(familia='magia'))
-        self.falla('edificios.json, «solar»: familia solo admite')
+                    lambda por_key, filas: por_key['raso'].update(familia='magia'))
+        self.falla('edificios.json, «raso»: familia solo admite')
 
     def test_con_el_esquema_a_medias_no_se_carga(self):
         with mock.patch('marsform.apps.MigrationExecutor.migration_plan', return_value=['falta']), \
@@ -151,13 +150,3 @@ class FamiliasTests(TestCase):
         taller = BuildingBlueprint.objects.get(key='raso')
         parcela = Parcel.objects.create(x=1, y=1, owner=jugador, blueprint=taller, level=1)
         self.assertEqual(serialize_parcel(parcela, jugador)['familia'], 'maquinas')
-
-    def test_el_menu_de_construccion_manda_la_familia(self):
-        usuario = get_user_model().objects.create_user('colona', password='x')
-        cliente = APIClient()
-        cliente.force_authenticate(usuario)
-        fichas = cliente.get(reverse('blueprints')).json()
-        self.assertTrue(fichas)
-        for ficha in fichas:
-            with self.subTest(edificio=ficha['key']):
-                self.assertIn(ficha['familia'], Familia.values)

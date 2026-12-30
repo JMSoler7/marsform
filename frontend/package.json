@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "capturas": "node scripts/capturas.mjs",
     "iconos": "node scripts/iconos.mjs",
     "hornea": "node scripts/hornea.mjs",
     "pwa": "node scripts/pwa.mjs",
@@ -16,6 +15,7 @@
     "saqueo:navegador": "node scripts/saqueo.mjs",
     "pilones:navegador": "node scripts/pilones.mjs",
     "oruga:navegador": "node scripts/oruga.mjs",
+    "modulos:navegador": "node scripts/modulos.mjs",
     "muralla": "node scripts/muralla.mjs",
     "muralla:mide": "node scripts/muralla-mide.mjs"
   },

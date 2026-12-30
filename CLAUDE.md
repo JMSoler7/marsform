@@ -26,7 +26,7 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
   sesión normal, mensajes en castellano explicando el porqué, como los del
   historial.
 - **El equilibrio, más adelante** (el dueño, 28/12/2026): primero se pule el juego. Pon cifras
-  razonables a ojo; no midas la curva (`muralla:mide`, `simular`, `calibra_muralla`) ni ajustes
+  razonables a ojo; no midas la curva (`muralla:mide`) ni ajustes
   para cumplir porcentajes, duraciones o plazos, salvo que la issue lo pida. Sus tests llevan
   `@equilibrio` (`equilibrio.py`) y se saltan. Si uno sin marcar falla solo por una cifra de
   equilibrio, márcalo, sin borrarlo ni cambiar lo que comprueba, y dilo en el resumen.
@@ -45,7 +45,7 @@ La batería entera de tests tarda varios minutos. **En el torno de noche, la com
 Mientras trabajas, desde la raíz del repositorio (`PYTHONPATH` ya apunta a `backend/src`):
 
 ```bash
-python backend/manage.py test marsform.tests_visor            # solo el módulo de tests de lo que tocas
+python backend/manage.py test marsform.tests_modulos          # solo el módulo de tests de lo que tocas
 python backend/manage.py test marsform -k reservas            # o los tests cuyo nombre lo contiene
 python backend/manage.py makemigrations --check --dry-run marsform   # si has tocado modelos
 npm --prefix frontend run build                                # solo si has tocado frontend/, una vez al final
@@ -55,19 +55,6 @@ npm --prefix frontend run build                                # solo si has toc
   el torno (la pasa él); fuera del torno, una vez al final, con `--parallel 4`.
 - **Simulador:** solo si la issue lo pide.
 - **Build del frontend:** solo si has tocado `frontend/`, y una vez.
-
-Si tocas `planeta/` (el 3D en Godot), además:
-
-```bash
-bash planeta/scripts/exporta.sh                    # la exportación web sale entera
-bash planeta/scripts/captura.sh /tmp/planeta.png   # y MIRA la captura con Read
-```
-
-Godot está en el `PATH` como `godot` (4.8). Para renderizar sin monitor, `amb-pantalla
-godot --path planeta --rendering-driver opengl3 --write-movie /tmp/x.png --quit-after 5`;
-`--headless` no pinta nada. Escribe las órdenes sin variables (`godot`, no `$GODOT`): con una
-variable dentro, el torno deniega la orden. Los scripts se lanzan con `bash ruta`, así no hace
-falta que tengan permiso de ejecución.
 
 Si un test falla y no es por tu cambio, dilo en el resumen; no lo «arregles»
 cambiando lo que comprueba. Un test que fija una regla del juego solo se

@@ -2,52 +2,34 @@ import { useEffect, useRef, useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { automatasLibres, primerRegreso } from '../game/muralla/libres'
 import { VENTANAS } from '../hooks/useIntro'
-import { RUNNING_GLYPHS, runningText, textOf } from './FranjaAhora'
 import Glyph from './Glyph'
 
 // Con el foco aquí, un número es algo que se escribe.
 const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
 
 /**
- * **La barra de abajo** del escritorio: Construir, Conquistar, Subir, Saqueo, ▦ y ☰, siempre en el mismo
- * sitio. En el móvil no sale: allí mandan «Ahora» (`FranjaAhora`) y los mandos del mapa.
+ * **La barra de abajo**: Máquinas, Saqueo, ▦ y ☰, siempre en el mismo sitio (#831).
  *
- * «Conquistar» y «Subir» son las opciones de `player.ahora` y hacen lo mismo que allí (`onGo`); sin
- * opción se quedan apagados; si «Conquistar» lo está porque todos los autómatas están averiados,
- * enseña cuánto tarda en volver el primero. Lo que está en marcha va en piezas pequeñas encima. `bandeja` es el
- * catálogo de «Construir», que va pegado a los botones; `menu`, el de ☰ (`MenuAyuda`), encima del suyo.
+ * «Máquinas» abre lo que antes era «Construir»: el tirador con sus mejoras y cada máquina con sus
+ * módulos (`bandeja`). Conquistar se hace pulsando una celda del mapa. `menu` es el de ☰
+ * (`MenuAyuda`), encima del suyo. Con todas las máquinas averiadas, la barra dice cuánto falta.
  *
- * «Saqueo» está siempre encendido: se sale cuando se quiera (`SaqueoEntrada`).
- *
- * Las teclas 1, 2, 3 y 4 pulsan «Construir», «Conquistar», «Subir» y «Saqueo».
+ * Las teclas 1 y 2 pulsan «Máquinas» y «Saqueo».
  */
 export default function BarraAcciones({
-  player, onGo, building, helpOpen, onBuild, onLoot, onWorld, onHelp, bandeja, menu,
+  player, machinesOpen, helpOpen, onMachines, onLoot, onWorld, onHelp, bandeja, menu,
 }) {
-  const now = player?.ahora
-  const options = now?.opciones ?? []
-  const trip = player?.expedicion?.segundos != null
-    ? { ...player.expedicion, tipo: 'expedicion' }
-    : null
-  const going = [now?.proximo, trip].filter(Boolean).sort((a, b) => a.segundos - b.segundos)
-  const running = going.length > 0
-
-  // Sin opción, sin nadie libre y con averías: lo que falta para que vuelva el primero.
-  const repair = !options.some((one) => one.tipo === 'conquistar') && automatasLibres(player) === 0
-    ? primerRegreso(player)
-    : null
-  const ticking = running || repair != null
-
+  const repair = automatasLibres(player) === 0 ? primerRegreso(player) : null
+  const pendientes = (player?.modulos_guardados ?? []).length
   // La cuenta atrás corre sola entre sincronizaciones.
   const [, setTick] = useState(0)
   useEffect(() => {
-    if (!ticking) return undefined
+    if (repair == null) return undefined
     const timer = setInterval(() => setTick((tick) => tick + 1), 1000)
     return () => clearInterval(timer)
-  }, [ticking])
+  }, [repair == null])
 
-  // Se pulsa el propio botón: apagado, el clic no llega. Ni con una ventana delante ni con el foco
-  // del tutorial puesto (su máscara, ver `Coach`).
+  // Se pulsa el propio botón. Ni con una ventana delante ni con el foco del tutorial puesto.
   const keyed = useRef({})
   useEffect(() => {
     const onKey = (e) => {
@@ -63,58 +45,14 @@ export default function BarraAcciones({
   }, [])
   const keyRef = (key) => (node) => { keyed.current[key] = node }
 
-  const since = player?._syncedAt ? (Date.now() - player._syncedAt) / 1000 : 0
-  const leftOf = (one) => formatLeft(one.segundos - since)
-
-  /**
-   * Un botón de «Ahora»: su opción. Con `wait` (segundos), apagado y con la cuenta atrás. El verbo
-   * se queda debajo, sin verse, para que el botón no cambie de ancho.
-   */
-  const action = (key, tipo, verb, glyph, wait = null) => {
-    const option = options.find((one) => one.tipo === tipo)
-    let label = option ? textOf(option).join(': ') : verb
-    if (wait != null) label = `Averiados · ${formatLeft(wait)}`
-    return (
-      <button
-        ref={keyRef(key)}
-        type="button"
-        className="franja-item barra-accion"
-        title={`${label} (${key})`}
-        aria-label={label}
-        disabled={!option}
-        onClick={() => onGo?.(option)}
-      >
-        <span className={`barra-cara${wait != null ? ' is-hidden' : ''}`}>
-          <Glyph name={glyph} size={18} />
-          <b>{verb}</b>
-        </span>
-        {wait != null && (
-          <span className="barra-cara">
-            <Glyph name="maquinas" size={18} />
-            <b>{formatLeft(wait)}</b>
-          </span>
-        )}
-      </button>
-    )
-  }
-
   return (
     <div className="barra">
-      {going.length > 0 && (
+      {repair != null && repair > 0 && (
         <div className="barra-relojes">
-          {going.map((one) => (
-            <button
-              key={one.tipo}
-              type="button"
-              className="franja-item is-running"
-              title={`En marcha: ${runningText(one)}`}
-              aria-label={`En marcha: ${runningText(one)}, ${leftOf(one)}`}
-              onClick={() => onGo?.(one)}
-            >
-              <Glyph name={RUNNING_GLYPHS[one.tipo] ?? 'clock'} size={16} />
-              <span>{leftOf(one)}</span>
-            </button>
-          ))}
+          <span className="franja-item is-running" role="status" title="Todas tus máquinas están averiadas">
+            <Glyph name="maquinas" size={16} />
+            <span>Averiadas · {formatLeft(repair)}</span>
+          </span>
         </div>
       )}
       {bandeja}
@@ -122,27 +60,21 @@ export default function BarraAcciones({
         <button
           ref={keyRef('1')}
           type="button"
-          className={`franja-item${building ? ' is-on' : ''}`}
-          title="Construir (1)"
-          onClick={onBuild}
-          aria-expanded={building}
+          className={`franja-item${machinesOpen ? ' is-on' : ''}`}
+          title={pendientes > 0 ? `Máquinas (1) · ${pendientes} por montar` : 'Máquinas (1)'}
+          onClick={onMachines}
+          aria-expanded={machinesOpen}
           // El asidero del tutorial. Ver `game/tutorial.js`.
-          data-coach="tab-build"
+          data-coach="tab-machines"
         >
-          <Glyph name="build" size={18} />
-          <b>Construir</b>
+          <Glyph name="maquinas" size={18} />
+          <b>Máquinas{pendientes > 0 ? ` · ${pendientes}` : ''}</b>
         </button>
-        {/* Sin celda que conquistar y con un nido a tiro, el botón lleva a la incursión. */}
-        {!options.some((one) => one.tipo === 'conquistar')
-          && options.some((one) => one.tipo === 'incursion')
-          ? action('2', 'incursion', 'Incursión', 'flag')
-          : action('2', 'conquistar', 'Conquistar', 'flag', repair)}
-        {action('3', 'subir', 'Subir', 'upgrade')}
         <button
-          ref={keyRef('4')}
+          ref={keyRef('2')}
           type="button"
           className="franja-item"
-          title="Saqueo (4)"
+          title="Saqueo (2)"
           onClick={onLoot}
           data-coach="loot"
         >

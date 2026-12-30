@@ -28,18 +28,22 @@ import { WORKSHOP_ROLE } from '../render/buildings'
 import { cacheMap } from './terrain'
 
 /**
- * **La segunda máquina**: el primer chasis de las bandas de lo enterrado. Su silueta se ve a
- * través de la niebla desde el principio (#683); la de las demás, no. `null` si ya es tuya.
+ * **Los talleres por encontrar** (#831): un taller es una máquina, y hay cuatro por chasis repartidos
+ * por el mapa. Su silueta se ve a través de la niebla; es lo único que la niebla deja ver, con los
+ * nidos. Los que ya son tuyos —donde vive una de tus máquinas— no salen.
  */
-export function segundaMaquina(config, player) {
+export function talleresPerdidos(config, player) {
   const bands = config?.caches?.bands ?? []
-  const key = bands.find((band) => WORKSHOP_ROLE[band.key])?.key
   const seed = player?.map_seed
-  if (!key || seed == null || player.unlocked?.includes(key)) return null
-  const cell = [...cacheMap(bands, Number(seed))].find(([, found]) => found === key)?.[0]
-  if (!cell) return null
-  const [x, y] = cell.split(',').map(Number)
-  return { key, role: WORKSHOP_ROLE[key], x, y }
+  if (bands.length === 0 || seed == null) return []
+  const mios = new Set((player?.soldiers ?? []).map((one) => `${one.x},${one.y}`))
+  const out = []
+  cacheMap(bands, Number(seed)).forEach((key, cell) => {
+    if (!WORKSHOP_ROLE[key] || mios.has(cell)) return
+    const [x, y] = cell.split(',').map(Number)
+    out.push({ key, role: WORKSHOP_ROLE[key], x, y })
+  })
+  return out
 }
 
 /** Los ocho rumbos, para poder decir «al noreste» en vez de «en (4, -5)». */
@@ -84,7 +88,6 @@ export function convoy({ config, player, parcels, origin }) {
   const seed = player?.map_seed
   if (bands.length === 0 || seed == null) return []
 
-  const known = new Set(player?.unlocked ?? [])
   const mine = []
   parcels?.forEach((parcel) => {
     if (parcel.owner === player?.username) mine.push(parcel)
@@ -92,7 +95,6 @@ export function convoy({ config, player, parcels, origin }) {
 
   const out = []
   cacheMap(bands, Number(seed)).forEach((key, cell) => {
-    if (known.has(key)) return
     const [x, y] = cell.split(',').map(Number)
     if (parcels?.get(cell)?.owner) return
     // Distancia de rey desde la celda propia más cercana: son los pasos de conquista que faltan,

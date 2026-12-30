@@ -1,12 +1,10 @@
 """La historia de Marte: un fragmento por hito (`docs/diseno.md` §10)."""
 import json
 import tempfile
-from datetime import timedelta
 from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
-from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import catalogo
@@ -81,13 +79,3 @@ class ApiTests(TestCase):
         self.llega_un_colono()
 
         self.assertEqual(self.historia(), [self.fragmento('primeros_colonos')])
-
-    def test_con_el_puerto_terminado_llega_el_suyo(self):
-        self.puerto(level=1)
-
-        self.assertEqual(self.historia(), [self.fragmento('puerto')])
-
-    def test_un_puerto_a_medio_construir_no_cuenta(self):
-        self.puerto(level=0, pending_level=1, ready_at=timezone.now() + timedelta(hours=3))
-
-        self.assertEqual(self.historia(), [])

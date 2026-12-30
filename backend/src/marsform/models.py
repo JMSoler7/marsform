@@ -100,22 +100,9 @@ class Player(models.Model):
         default=True, help_text='Si es la partida que esta cuenta está jugando ahora')
     archivada = models.BooleanField(
         default=False, help_text='Guardada sin borrar nada; ya no se puede jugar')
-    # **El único recurso que se guarda.** Energía, agua y comida tenían su columna aquí, como
-    # existencias con las que se pagaba; ahora son caudal — se producen y se consumen a la vez — y
-    # de ellas no hay nada que almacenar. Ver `throughput`.
-    # **La cartera de aterrizaje tiene que pagar el tour del arranque entero**, y la cuenta es ésta:
-    #
-    #     la cadena            320   (placa 120 · fábrica de piezas 200)
-    #     el primer ascenso    el del taller del Trípode, que ya da una máquina (#704)
-    #
-    # Lo que ganan las celdas que el tour señala va encima, y no entra nada solo (#830): si esto no
-    # llegase, el tutorial se encallaría hasta el primer saqueo. Lo mide
-    # `test_the_opening_pays_for_its_own_tour`, que juega el tour en vez de sumar precios.
-    #
-    # Y no afloja la presión que este número existía para crear: la colonia aterriza con **una sola
-    # parcela**, así que el dinero no compra edificios si no hay dónde ponerlos. Lo que aprieta en la
-    # apertura es el terreno, y eso no lo toca la cartera.
-    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('2800'))
+    # Con qué se aterriza (#831): con lo que da la primera celda, llega para una sola mejora del
+    # tirador, así que la primera compra ya es una elección. A ojo.
+    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('150'))
     # Los chasis que esta colonia ya sabe fabricar, por clave de blueprint.
     #
     # Una lista y no una tabla intermedia: son media docena de claves, se leen enteras cada vez
@@ -141,6 +128,11 @@ class Player(models.Model):
         default=True, help_text='Si hay celdas que se conquistan a pie')
     # La última escuadra elegida para la muralla. Ver `motor.muralla.recordar`.
     escuadra = models.JSONField(default=dict, blank=True)
+    # Los módulos ganados que aún no están montados: `[{chasis, modulo, niveles}]`. Esperan a que
+    # haya una máquina de su chasis o a que el jugador elija en cuál van. Ver `motor.modulos`.
+    modulos_guardados = models.JSONField(default=list, blank=True)
+    # Las barras del tirador compradas con monedas, `{key: nivel}`.
+    tirador = models.JSONField(default=dict, blank=True)
     # El aviso de que las cocheras cambiaron (#704), pendiente de cerrar: `quitadas` y `devuelto`.
     # Lo pone la migración 0036; vacío, no hay aviso.
     aviso_cocheras = models.JSONField(default=dict, blank=True)
@@ -327,14 +319,8 @@ class Player(models.Model):
         if not homes:
             return []
         soldiers = list(Soldier.objects.filter(parcel_id__in=homes))
-        # Las cocheras se sellan aquí, con las parcelas ya cargadas: las mejoras de cada taller. Hacerlo en el modelo costaría una consulta por autómata.
-        #
-        # Y con **todas** las parcelas activas, no con las de los talleres: una cochera no es un
-        # taller, así que `homes` no la contiene y mirar ahí era no ver ninguna nunca.
-        around = self.active_parcels() if parcels is None else parcels
         for soldier in soldiers:
             soldier.parcel = homes[soldier.parcel_id]
-            soldier.mejoras = support.mejoras(soldier.parcel, around)
         return soldiers
 
     @property
@@ -1135,14 +1121,11 @@ class Soldier(models.Model):
     """
 
     parcel = models.OneToOneField(Parcel, related_name='soldier', on_delete=models.CASCADE)
+    # Sus módulos, `{key: nivel}`: lo que la hace distinta de otra de su chasis. Ver `motor.modulos`.
+    modulos = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ('parcel__blueprint__order', 'id')
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Las mejoras de sus cocheras. Nulo quiere decir «todavía no se sabe»; ver `mejoras`.
-        self._mejoras = None
 
     def __str__(self):
         return f'{self.soldier_type.name} lv{self.level} at ({self.parcel.x},{self.parcel.y})'
@@ -1172,24 +1155,8 @@ class Soldier(models.Model):
 
     @property
     def slots(self):
-        """Cuántas copias de este autómata caben en un tablero. Las da el nivel de su taller."""
-        return int(self.abilities['slots'])
-
-    @property
-    def mejoras(self):
-        """Las que le dan las cocheras de su taller, `{key: nivel}`.
-
-        Se deja **sellar desde fuera** por `Player.soldiers`, que ya tiene las parcelas de la colonia
-        cargadas; si nadie lo ha hecho, se pregunta a la base y se guarda en la instancia.
-        """
-        if self._mejoras is None:
-            self._mejoras = support.mejoras(
-                self.parcel, self.parcel.annexes.select_related('blueprint'))
-        return self._mejoras
-
-    @mejoras.setter
-    def mejoras(self, value):
-        self._mejoras = value
+        """Una: un taller es una máquina (#831)."""
+        return 1 if self.soldier_type is not None else 0
 
     @property
     def playing_count(self):

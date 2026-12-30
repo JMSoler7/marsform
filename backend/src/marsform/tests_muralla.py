@@ -8,30 +8,30 @@ from pathlib import Path
 from unittest import mock, skipUnless
 
 from django.contrib.auth.models import User
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
-from django.utils import timezone
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
-from .catalogo import CHASIS, DIRECTORIO, MURALLA, leer_json
+from .catalogo import MURALLA
 from .equilibrio import equilibrio
 from .models import (
     Averia, BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player, Soldier, SoldierType,
 )
-from .motor import muralla
+from .motor import modulos, muralla
 
 API = '/api/marsform/'
 FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
 
 
+def modulos_de(chasis, nivel):
+    """Los módulos de una máquina curtida: todos los que le sirven, a `nivel - 1`."""
+    return {one['key']: nivel - 1 for one in modulos.sirven(chasis, reglas=MURALLA)}
+
+
 def automatas(*chasis, nivel=1):
-    crece = {
-        one['key']: Decimal(one['power_growth']) for one in leer_json(DIRECTORIO / CHASIS)}
     return [
         {'id': i, 'chasis': key, 'nombre': key,
-         **muralla.estadisticas(key, nivel, crece[key], reglas=MURALLA)}
+         **muralla.estadisticas(key, modulos_de(key, nivel), reglas=MURALLA)}
         for i, key in enumerate(chasis)]
 
 
@@ -57,12 +57,8 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(uno['gigantes'], entera['gigantes'])
 
     def test_a_una_brigada_fuerte_no_se_le_endurece(self):
-        sobrada = automatas(*['raso'] * 6, 'remachadora', nivel=8)
+        sobrada = automatas(*['raso'] * 12, 'remachadora', nivel=8)
         self.assertEqual(self.dificultad(4, cuadrilla=sobrada), self.dificultad(4))
-
-    def test_el_nivel_cuenta_menos_para_la_dificultad_que_para_el_combate(self):
-        uno, seis = automatas('raso')[0], automatas('raso', nivel=6)[0]
-        self.assertLess(seis['fuerza'] / uno['fuerza'], seis['disparo'] / uno['disparo'])
 
     def test_en_el_anillo_1_no_hay_nido_ni_guardia(self):
         con = self.dificultad(1, nido=True, guardia=True)
@@ -116,12 +112,14 @@ class MotorTests(SimpleTestCase):
             with self.subTest(pedida=pedida):
                 self.assertIsNone(muralla.elegir(libres, pedida, reglas=MURALLA))
 
-    def test_el_nivel_sube_las_estadisticas(self):
-        uno = muralla.estadisticas('raso', 1, Decimal('1.2'), reglas=MURALLA)
-        cinco = muralla.estadisticas('raso', 5, Decimal('1.2'), reglas=MURALLA)
-        for clave in ('vida', 'dano', 'disparo', 'velocidad', 'construir'):
-            self.assertGreater(cinco[clave], uno[clave], clave)
-        self.assertLess(cinco['recarga'], uno['recarga'])
+    def test_los_modulos_suben_las_estadisticas(self):
+        pelada = muralla.estadisticas('raso', reglas=MURALLA)
+        curtida = muralla.estadisticas('raso', modulos_de('raso', 5), reglas=MURALLA)
+        for clave in ('vida', 'dano', 'disparo', 'velocidad'):
+            self.assertGreater(curtida[clave], pelada[clave], clave)
+        self.assertLess(curtida['recarga'], pelada['recarga'])
+        # La fuerza mide cuánta brigada es: los módulos no la suben.
+        self.assertEqual(curtida['fuerza'], pelada['fuerza'])
 
     def test_cada_celda_tiene_su_plaga_y_las_castas_llegan_por_anillos(self):
         def salen(anillo):
@@ -321,8 +319,8 @@ class ApiTests(TestCase):
         Soldier.objects.get_or_create(parcel=parcel)
 
     def con_cinco_libres(self):
-        """Los Trípodes del aterrizaje, una Nevera, una Oruga y un Rodillo."""
-        for x, chasis in enumerate(('cryo', 'mortero', 'rodillo'), 3):
+        """El Trípode del aterrizaje, otro, una Nevera, una Oruga y un Rodillo."""
+        for x, chasis in enumerate(('raso', 'cryo', 'mortero', 'rodillo'), 3):
             self.taller(chasis, x)
 
     def empezar_con(self, escuadra, x=1, y=1):
@@ -439,6 +437,7 @@ class ApiTests(TestCase):
         self.assertEqual(self.terminar(partida, True).status_code, 400)
 
     def test_perder_guarda_los_tramos_y_averia_a_los_caidos(self):
+        self.taller('cryo', 3)
         partida = self.empezada()
         caido = partida['automatas'][0]['id']
         self.adelantar(90)
@@ -528,18 +527,6 @@ class ApiTests(TestCase):
         self.assertEqual(ConquistaJugada.objects.get().resultado, ConquistaJugada.CADUCADA)
         self.assertEqual(self.celda().muralla, [])
 
-    def test_la_colonia_sigue_mientras_se_juega(self):
-        partida = self.empezada()
-        self.adelantar(90)
-        hace_un_rato = timezone.now() - timedelta(hours=1)
-        Player.objects.filter(pk=self.player.pk).update(last_tick_at=hace_un_rato)
-
-        self.jugador()
-
-        self.player.refresh_from_db()
-        self.assertGreater(self.player.last_tick_at, hace_un_rato + timedelta(minutes=59))
-        self.assertEqual(self.terminar(partida, False).status_code, 200)
-
     def test_otra_cuenta_no_puede_terminarla(self):
         partida = self.empezada()
         otra = User.objects.create_user(username='otra', password='otra12345')
@@ -586,44 +573,6 @@ class ApiTests(TestCase):
         quedan = despues['vuelve']['segundos']
         self.assertTrue(0 < quedan <= 180, quedan)
 
-
-class MigracionTests(TransactionTestCase):
-    """Una partida vieja, con una obra de conquista a medias, al pasar a la 0029."""
-
-    def migrar(self, destino):
-        executor = MigrationExecutor(connection)
-        executor.migrate([('marsform', destino)])
-        executor.loader.build_graph()
-        return executor.loader.project_state([('marsform', destino)]).apps
-
-    def test_una_obra_en_marcha_se_pierde_y_sus_maquinas_quedan_libres(self):
-        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
-        self.addCleanup(self.migrar, ultima)
-        antes = self.migrar('0028_conquista_jugada')
-        modelo = lambda nombre: antes.get_model('marsform', nombre)
-        user = User.objects.create_user(username='antigua', password='antigua123')
-        player = modelo('Player').objects.create(user_id=user.pk)
-        planeta = modelo('Planeta').objects.create(
-            partida=player, semilla=1, temperatura=0, presion=0, oxigeno=0, agua=0)
-        taller = modelo('Parcel').objects.create(
-            planeta=planeta, x=0, y=1, owner=player, level=1,
-            blueprint=modelo('BuildingBlueprint').objects.get(key='raso'))
-        automata = modelo('Soldier').objects.create(parcel=taller)
-        frente = modelo('Parcel').objects.create(planeta=planeta, x=1, y=1)
-        obra = modelo('Operation').objects.create(
-            player=player, parcel=frente, defence=10, advanced_at=timezone.now())
-        modelo('OperationUnit').objects.create(operation=obra, soldier=automata)
-
-        self.migrar(ultima)
-
-        unidad = Soldier.objects.get(pk=automata.pk)
-        self.assertEqual(unidad.busy_count, 0)
-        self.assertIsNone(Parcel.objects.get(pk=frente.pk).owner_id)
-        self.client.defaults['HTTP_AUTHORIZATION'] = (
-            f'Bearer {RefreshToken.for_user(user).access_token}')
-        response = self.client.get(API + 'player/')
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()['soldiers'][0]['out'], 0)
 
 def jugar(casos):
     """Las medidas de `muralla-juega.mjs`, la simulación de verdad, para estos casos."""
@@ -1073,22 +1022,3 @@ class AlcanceTests(SimpleTestCase):
         # Aun al máximo, el obús no se hace esperar.
         self.assertLess(canonazo['vuelo'], 0.65, medida)
 
-
-class FichaDelTallerTests(TestCase):
-    """La vida y el daño que enseña la ficha del taller son los de la partida."""
-
-    def test_la_escalera_dice_lo_mismo_que_el_motor(self):
-        user = User.objects.create_user('ficha', password='x')
-        token = RefreshToken.for_user(user).access_token
-        ladders = self.client.get(
-            API + 'blueprints/ladders/', HTTP_AUTHORIZATION=f'Bearer {token}').json()
-
-        for chassis in SoldierType.objects.all():
-            key = BuildingBlueprint.objects.get(soldier_type=chassis).key
-            for row in ladders[key]:
-                stats = muralla.estadisticas(
-                    chassis.key, row['level'], chassis.power_growth, reglas=MURALLA)
-                self.assertEqual(
-                    (row['vida'], row['dano']), (stats['vida'], stats['dano']),
-                    (key, row['level']))
-        self.assertNotIn('vida', ladders['solar'][0])

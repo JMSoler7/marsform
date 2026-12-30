@@ -11,7 +11,7 @@
 
 | | |
 | --- | --- |
-| **La frase** | Empiezas con once personas y una muralla en Marte. No acabas nunca. |
+| **La frase** | Empiezas con un Trípode y una ametralladora en lo alto de una muralla en Marte. No acabas nunca. |
 | **Qué cambia** | El juego deja de ser un mapa que se completa y pasa a ser un sector que se conquista jugando, celda a celda, y después otros |
 | **Qué se queda** | La ficción, los autómatas, la obra por oficios, el arte hecho con código y la costumbre de medir |
 | **Qué se va** | El asedio (tower defence), la arena con WASD y el robot de la Fragua |
@@ -44,6 +44,7 @@
 - [19. La incursión al nido](#19-la-incursión-al-nido)
 - [20. El saqueo](#20-el-saqueo)
 - [21. Las conquistas a pie: los pilones y la oruga](#21-las-conquistas-a-pie-los-pilones-y-la-oruga)
+- [22. Conquistar es descubrir: talleres, módulos y el tirador](#22-conquistar-es-descubrir-talleres-módulos-y-el-tirador)
 
 ---
 
@@ -118,6 +119,21 @@ Tomada el 30/12/2026 (#830):
     objetivo es conquistar el sector y mejorar los autómatas (sección 3). Donde otro documento, o
     una cita antigua de éste, hable de terraformar, gana esta decisión.
 
+Tomadas el 30/12/2026 (#831), todas en la sección 22:
+
+11. **No se construye nada.** Fuera el menú de construir y todos los edificios colocados a mano, y
+    con ellos la energía, las piezas, las reservas de material y los colonos.
+12. **Un taller es una máquina, y está en el mapa.** Hay 24, cuatro por chasis; se ven a través de la
+    niebla y se ganan tomando su celda. Desaparece el nivel de taller.
+13. **Cada celda guarda un módulo, y cuál no se sabe hasta ganarla.** Los módulos son la fuerza de
+    las máquinas.
+14. **Una sola moneda, para el tirador.** Las monedas solo mejoran su ametralladora, con coste
+    exponencial.
+15. **Fuera el 3D de Godot** (`planeta/`), aparcado desde la #196. El mapa y las batallas son el 3D.
+16. **Ceniza y el Puerto, para una ampliación** (DLC). Su código se conserva, sin acceso.
+
+Donde una sección anterior contradiga estas seis, gana la 22.
+
 ---
 
 ## 3. La línea principal: conquistar el sector
@@ -127,11 +143,11 @@ Tomada el 30/12/2026 (#830):
 
 El objetivo es **conquistar el sector y mejorar los autómatas**, y lo uno empuja a lo otro:
 
-- **Cada celda se gana jugando** (secciones 18 y 21). Da monedas, sitio para construir y lo que haya
-  debajo.
-- **Con lo ganado se mejoran los talleres**: más autómatas, más fuertes y con mejoras (sección 18).
-- **Con mejores autómatas se llega más lejos**: celdas más duras, nidos que abren la niebla (sección
-  19) y saqueos que pagan más (sección 20).
+- **Cada celda se gana jugando** (secciones 18 y 21). Da monedas y **un módulo**, o un taller con su
+  máquina (sección 22).
+- **Los módulos hacen más fuertes a las máquinas; las monedas, al tirador.**
+- **Con más fuerza se llega más lejos**: celdas más duras con mejores módulos, talleres nuevos,
+  nidos que abren la niebla (sección 19) y saqueos que pagan más (sección 20).
 
 **El mapa es la barra de progreso:** cuánto sector es tuyo se ve de un vistazo. Lo conquistado es
 **siempre desierto dentro del muro**, en el mapa y en la batalla: no reverdece.
@@ -140,48 +156,26 @@ El objetivo es **conquistar el sector y mejorar los autómatas**, y lo uno empuj
 
 ## 4. Para qué sirve el terreno
 
-Una celda vale por dos cosas, y ninguna es «llegar a la siguiente»:
+> **Cambiado el 30/12/2026** (#831). Antes una celda valía por su depósito y por lo que se
+> construía encima.
 
-1. **Lo que hay debajo.** Depósitos de hielo, metales y minerales que se **extraen y se
-   acumulan** (sección 5). El subsuelo ya importaba —los chasis enterrados (`automatas.md`
-   §5ter)—; ahora importa siempre. Una celda con un buen depósito vale una obra difícil.
-2. **Lo que construyes encima.** Producción, talleres, almacenes, viviendas. Las reglas
-   de los edificios de apoyo de `support.py` (adyacencia, «contra el mapa, porcentajes; en tu
-   bolsillo, sumas») siguen igual.
-
-El dinero pasa a ser **un medio**: sirve para conquistar, construir y mantener. **No entra solo**: sale de
-ganar celdas y del saqueo (sección 20). La riqueza de verdad son las reservas, la gente y los autómatas.
+Una celda vale por **lo que guarda**, y eso se gana con ella (sección 22): un módulo, o un taller con
+su máquina. En una celda tuya no se construye nada: queda asegurada, desierto dentro del muro.
 
 ---
 
 ## 5. La riqueza son reservas
 
-Hoy sólo se guarda el dinero; la energía y los seis componentes son flujos, producción contra
-consumo por hora, sin almacén (`models.py`, `Resource`; `can_support`). Para que se note que
-eres más rico al volver, **las materias primas pasan a ser reservas**:
-
-- **Reservas**: hielo, metales, minerales y lo que venga. Se extraen de los depósitos, **se
-  acumulan** y se ven en grande («12.400 t de hielo»). Se guardan en **almacenes con techo**:
-  ampliar el almacén es una decisión, y llegar al techo es una razón para volver.
-- **Flujos**: la energía sigue siendo un flujo, porque «no puedes construir lo que no puedes
-  sostener» (`can_support`) es de lo mejor de la economía actual.
-- **Los seis componentes**: está abierto si siguen como flujo o pasan a reserva (sección 12).
-
-La regla de diseño: **lo que se acumula, se ve; lo que se ve, crece mientras no estás.**
+> **Retirada el 30/12/2026** (#831). No hay reservas, ni energía, ni componentes, ni almacenes. La
+> única moneda son las monedas, y solo mejoran al tirador (sección 22). Si vuelven las menas, y para
+> qué, está abierto (sección 12).
 
 ---
 
 ## 6. La población
 
-Las once personas son, hoy, el límite de la colonia: perder una es perder «un noveno»
-(`automatas.md` §2). En el juego nuevo, **la gente es la recompensa más lenta y más valiosa**:
-
-- **Llegan colonos** cuando hay viviendas con plazas libres. (Los que llegaban al cruzar un umbral del
-  planeta se fueron con la terraformación, #830.)
-- Cada persona aumenta la capacidad: más mecánicos, que acortan las averías, más talleres
-  atendidos.
-- Once que se convierten en cincuenta y luego en doscientas es la curva larga del juego: se
-  cuenta en semanas, no en horas.
+> **Retirada el 30/12/2026** (#831). No hay colonos ni viviendas. Dentro del muro hay máquinas, y en
+> lo alto, el tirador. El tono es de puesto avanzado en guerra, no de ciudad.
 
 ---
 
@@ -199,6 +193,9 @@ rasgo hace a nada invulnerable. Es la regla que más va a usar el turno de noche
 ## 8. Sin final: otros planetas
 
 ### La idea
+
+> **Para una ampliación (DLC), 30/12/2026** (#831): Ceniza y el Puerto no son accesibles en el juego.
+> Su código se conserva. Lo que sigue es la idea, para cuando se retome.
 
 Marte es el primero, no el único. **Al llegar a un hito** (abierto, sección 12), la colonia puede preparar el salto a otro cuerpo: una luna,
 otro planeta, y más adelante mundos generados. **No hace falta terminar el anterior**: si no,
@@ -397,21 +394,21 @@ noche.
 
 Estas preguntas **no las decide un agente**: se proponen en una issue y se hablan.
 
-1. **Los seis componentes**: ¿siguen siendo flujos, como la energía, o pasan a reserva?
+1. **Si vuelven las menas** (o cualquier otro recurso además de las monedas) y para qué. Se
+   descartaron «temporalmente» el 30/12/2026 (#831).
 2. **Si la terraformación vuelve más adelante** (se quitó en la #830) y, si vuelve, con qué forma. Hasta
    que se decida, no se construye nada de ella.
-3. **Cómo se abre Ceniza**, el segundo planeta. El Puerto pedía el umbral «Primeras plantas», que ya no
-   existe (#830). Mientras no se decida, el Puerto no se puede construir; su código y el de las
-   expediciones se conservan (en pausa: #281, #282, #301, #302, #316).
+3. **Cómo se abre Ceniza**, el segundo planeta: irá en una ampliación (DLC, #831). Su código y el de
+   las expediciones se conservan (en pausa: #281, #282, #301, #302, #316).
 4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
    cada planeta es más grande?
 5. ~~**El dinero**~~: resuelta el 29/12/2026: la fuente fuerte de monedas y material es el saqueo
    (sección 20).
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
 7. ~~**La niebla**~~: resuelta el 28/12/2026 (sección 13).
-8. **El 3D** (aparcado, #196: estas preguntas no se tocan mientras siga así): cuánto acelera una obra el autómata que la ayuda, qué pasa si se queda sin
-   batería lejos de la muralla, y qué se ve del 3D desde el móvil (nada, una foto, o el
-   visor entero).
+8. **Más barras para el tirador**: la perforación (una bala atraviesa a más de un bicho) y el
+   bombardeo (una carga que se lanza donde se apunta) se propusieron y no se han hecho (#831).
+9. **El equilibrio** de módulos, premios y precios: las cifras van a ojo.
 
 ---
 
@@ -450,11 +447,10 @@ La regla se decide en `motor/niebla.py`.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 
-> **Aparcado (25/12/2026, decisión #196).** El dueño lo ha probado y no le ve sentido: se sale y
-> se mira, pero no aporta nada a la partida. **No se planifica ni se construye nada más del 3D**,
-> y la consola ya no ofrece bajar al planeta. No se borra: `planeta/`, `/planeta/` y la API se
-> conservan. Lo que sigue en esta sección describe lo que se quería hacer, con la terraformación que
-> se quitó en la #830: el visor pinta ahora siempre el mismo Marte.
+> **Retirado el 30/12/2026** (#831). Estuvo aparcado desde el 25/12/2026 (#196): el dueño lo probó y
+> no le vio sentido. Se han borrado `planeta/` (el proyecto de Godot), su página `/planeta/` y su
+> API. El 3D del juego es el de three.js: el mapa y las batallas. Lo que sigue describe lo que se
+> quiso hacer, por si se retoma la idea; nada de ello existe ya en el código.
 
 ### La idea
 
@@ -683,9 +679,9 @@ de cómo se juega. **Matar levanta el muro; los autómatas pelean y eligen dónd
 - **El arma se calienta:** sin soltar, se bloquea un momento. Hay que elegir a qué se dispara.
 - No construye, y en esta versión los bichos no le atacan. El gigante aguanta bien sus balas: para
   tumbarlo hacen falta las habilidades.
-- Sus cifras (daño, cadencia, calor, enfriado, radio de impacto) están en `catalogo/muralla.json` y
-  las manda el servidor al empezar, listas para que algún día las suban edificios. Cuáles, sin
-  decidir. Sin equilibrar todavía: primero se pule cómo se juega.
+- Sus cifras (daño, cadencia, calor, enfriado, radio de impacto, daño al gigante) están en
+  `catalogo/muralla.json` y las manda el servidor al empezar. **Las suben las monedas** (sección
+  22). Sin equilibrar todavía: primero se pule cómo se juega.
 
 | mando | qué hace |
 | --- | --- |
@@ -700,9 +696,8 @@ La mira es el cursor, y su aro enseña el calor del arma.
 ### Las reglas en la partida grande
 
 - **Siempre jugando.** No hay conquista por espera. Cada celda, una partida.
-- **Juegas con los autómatas que tienes** libres en la colonia, a su nivel: subir talleres se
-  nota dentro de la partida (más vida, más daño, recargas más cortas). Un chasis nuevo es una
-  habilidad nueva en la partida.
+- **Juegas con las máquinas que tienes** libres, con sus módulos: se notan dentro de la partida
+  (más vida, más daño, recargas más cortas). Un chasis nuevo es una habilidad nueva en la partida.
 - **Entran cuatro como mucho, y los eliges tú** (el dueño, 29/12/2026, #703: con muchos, «el asedio
   se convierte en un paseo e ingobernable»). En la ficha de la celda, de qué chasis y cuántos, entre
   los libres. Sale puesta la última escuadra elegida; por cada uno averiado entra otro, y al
@@ -723,29 +718,13 @@ La mira es el cursor, y su aro enseña el calor del arma.
 
 ### Lo que no cambia
 
-La economía, los edificios, los planetas. Las máquinas ya no se «mandan» a una obra: se juega con
-ellas.
+Las máquinas no se «mandan» a una obra: se juega con ellas. (La economía y los edificios sí
+cambiaron después: sección 22.)
 
 ### El taller da los autómatas y las cocheras los mejoran
 
-Decidido el 29/12/2026 por el dueño (#704: con las cocheras se juntaban más de 40 autómatas).
-
-- **El número lo da el nivel del taller.** El del Trípode empieza con dos y suma uno en cada uno de
-  los dos niveles siguientes: cuatro. Los demás chasis, uno y otro más adelante. Los niveles que dan
-  máquina cuestan bastante más (`precio`, en los hitos de `catalogo/chasis.json`).
-- **Cada cochera da una mejora a todos los de su taller.** Se elige al construirla y se puede
-  cambiar. Cada mejora va una vez por taller, y su fuerza la da el nivel de la cochera (1 a 5).
-
-  | mejora | qué hace | a quién |
-  | --- | --- | --- |
-  | Blindaje | más vida | todos |
-  | Cadencia | ráfagas más rápidas | Trípode |
-  | Doble disparo | cada tiro alcanza a un segundo bicho | Trípode |
-  | Recarga | la habilidad vuelve antes | todos |
-  | Carga pesada | la habilidad abarca más | todos |
-
-- Se ven en el cuerpo del autómata y en su disparo, y sus cifras salen en la ficha del taller. No
-  cuentan para la dificultad. Las cifras, en `catalogo/muralla.json`, puestas a ojo.
+> **Retirado el 30/12/2026** (#831). No hay niveles de taller ni cocheras: un taller es una máquina y
+> la mejoran sus módulos (sección 22).
 
 ---
 
@@ -903,3 +882,79 @@ En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del
 menos brigada vienen menos bichos. Las cifras de los pilones están en `catalogo/pilones.json`, puestas a ojo y **a
 propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
 (dos guaridas y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.
+
+---
+
+## 22. Conquistar es descubrir: talleres, módulos y el tirador
+
+> **Decidido el 30/12/2026** por el dueño (#831), tras descartar los barrios («parece una parodia»),
+> las cien celdas grandes («muy pobre») y el mapa lleno de cosas («parte de la cagada de los últimos
+> diseños es haber matado al minimalismo»). Dos principios mandan: **cada celda vale**, y el tono es
+> **apocalíptico y militar**: bichos, autómatas y un puesto avanzado, sin vecinos ni ciudad.
+
+### No se construye nada
+
+No hay menú de construir ni edificios que colocar. Tampoco energía, piezas, reservas de material ni
+colonos. El juego es: **elegir celda, ganarla, ver qué guardaba**.
+
+### Un taller es una máquina
+
+- Hay **24 talleres**: cuatro por chasis (Trípode, Nevera, Oruga, Zumbador, Rodillo y Remachadora).
+  Uno, el primer Trípode, es tuyo al empezar; los otros 23 están por el mapa, en celdas fijas para
+  cada partida.
+- **Se ven a través de la niebla**, como siluetas. Con los nidos, es lo único que deja ver: son el
+  objetivo lejano.
+- **Tomar su celda da su máquina**, con su número («Trípode 2») y sus módulos propios. Su celda es
+  más dura que las corrientes.
+- **Reparto**: 4 en los anillos 1–5, 8 en los 6–12 y el resto en los 13–20. Nunca dos en celdas
+  vecinas ni en el anillo del aterrizaje. Los chasis nuevos llegan pronto; las copias, lejos.
+- Se puede tener cuatro del mismo: «si quieres ir con 4 neveras es tu problema». En batalla siguen
+  entrando cuatro como mucho.
+- **No hay nivel de taller.** La fuerza de una máquina son sus módulos.
+
+### Cada celda guarda un módulo
+
+- **Ninguna celda sale vacía.** La que no tiene taller da un módulo, además de sus monedas. La ficha
+  dice «un módulo»; **cuál, no se sabe hasta ganarla**. Con la misma partida, la misma celda da
+  siempre lo mismo.
+- **Ocho módulos**: blindaje (vida), cadencia, munición (daño), refrigeración (la habilidad vuelve
+  antes), óptica (la habilidad abarca más), motor (velocidad), reparación (averías más cortas) y la
+  **pieza propia** de cada chasis (el segundo cañón del Trípode, por ejemplo). Cada chasis usa los
+  que le sirven.
+- **El módulo es de un chasis.** Con una sola máquina de ese chasis se monta solo; con varias,
+  **eliges en cuál**, y eso las hace distintas; sin ninguna, se guarda hasta encontrar su taller.
+- **Repetir un módulo sube su nivel**, cada vez con algo menos de efecto.
+- **Lejos, mejor**: los módulos valen por más niveles, salen todos los chasis y la pieza propia solo
+  aparece del anillo 6 en adelante. Las celdas guardadas y las de nido dan uno más. En los dos
+  primeros anillos son siempre de Trípode, para que el primero sirva.
+- **El módulo no se dibuja en el mapa**: vive en la ficha de su máquina. Una celda ganada queda como
+  desierto dentro del muro, y los únicos edificios del mapa son los talleres.
+
+Las cifras, en `catalogo/muralla.json` (`modulos`); las reglas, en `motor/modulos.py`.
+
+### Una sola moneda, para el tirador
+
+- Las **monedas** son el único recurso. Salen de ganar celdas y del saqueo (sección 20), que ya no da
+  material.
+- **Solo mejoran la ametralladora del tirador**, en barras que se compran al momento: daño,
+  cadencia, calor por disparo, enfriamiento, radio del impacto y daño al gigante.
+- **El coste es exponencial**: cada nivel cuesta un 35 % más que el anterior.
+- **El tirador no recibe módulos.** Los módulos son de las máquinas; las monedas, suyas.
+
+### La pantalla
+
+- La barra de abajo: **Máquinas**, **Saqueo**, el sector y la ayuda. «Máquinas» enseña al tirador con
+  sus barras, cada máquina con sus módulos y los módulos guardados por montar.
+- Arriba, solo las monedas.
+- Al ganar una celda se vuelve al mapa y un aviso dice qué módulo guardaba y dónde ha quedado. Un
+  taller se anuncia con su máquina.
+
+### El tutorial: una sola batalla
+
+Ganar la celda marcada, ver el módulo montado en «Máquinas» y comprar la primera mejora del tirador.
+Después, tres tarjetas: la niebla y sus talleres, el saqueo y el cierre. Sigue siendo opcional.
+
+### Las partidas anteriores
+
+Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (confirmado por el dueño).
+
