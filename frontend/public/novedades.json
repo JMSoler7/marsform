@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Muralla: el punto débil del gigante cuando va a pisar",
+    "texto": "Cuando el gigante levanta las patas para pisar se le abre un punto débil: acierta ahí lo bastante y le cortas el pisotón y lo dejas tambaleándose.",
+    "pr": 861,
+    "issue": 858
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Marcar las celdas atacables al acercar el ratón a la muralla",
     "texto": "Al acercar el ratón a la muralla, unas esquinas tenues señalan todas las celdas que puedes atacar.",
     "pr": 857,
