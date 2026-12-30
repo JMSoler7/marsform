@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Marcar las celdas atacables al acercar el ratón a la muralla",
+    "texto": "Al acercar el ratón a la muralla, unas esquinas tenues señalan todas las celdas que puedes atacar.",
+    "pr": 857,
+    "issue": 853
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "En «Máquinas», el precio con el icono de moneda y sin el «+»",
     "texto": "En «Máquinas», cada mejora del tirador enseña su precio con la moneda, sin el «+», para que se vea que se paga.",
     "pr": 856,
