@@ -29,9 +29,9 @@ from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_
                     oruga, pilones, planeta, poblacion, reservas, saqueo, talleres, toma,
                     terraformacion, zonas)
 from .serializers import (
-    azar_de_celda, blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint,
-    serialize_briefing, serialize_game, serialize_parcel, serialize_player, serialize_reserves,
-    serialize_soldier_type, serialize_story, tipo_de_celda)
+    azar_de_celda, blueprint_levels, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta,
+    serialize_blueprint, serialize_briefing, serialize_game, serialize_parcel, serialize_player,
+    serialize_reserves, serialize_soldier_type, serialize_story, tipo_de_celda)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -1151,9 +1151,9 @@ def start_game(request):
         difficulty = oruga.dificultad(parcel.ring, cuadrilla=crew_stats, reglas=ORUGA)
     else:
         heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
-        difficulty = muralla.dificultad(
+        difficulty = dificultad_de_muralla(
             parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
-            alturas=heights, cuadrilla=crew_stats, reglas=MURALLA)
+            alturas=heights, cuadrilla=crew_stats)
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
         semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty)

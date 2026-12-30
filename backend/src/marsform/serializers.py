@@ -760,10 +760,10 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
 
     def difficulty(x, y):
         cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
-        partida = muralla.dificultad(
+        partida = dificultad_de_muralla(
             cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
-            cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
+            cuadrilla=cuadrilla)
         # La franja elige por las cifras de la muralla; de una a pie, además, dice que lo es.
         tipo = tipo_de_celda(cell, player, a_pie)
         if tipo in pilones.A_PIE:
@@ -908,6 +908,16 @@ def serialize_on_foot(player):
     return celdas
 
 
+def dificultad_de_muralla(anillo, **celda):
+    """Los parámetros de `motor.muralla.dificultad` más su `nivel` (`facil`, `normal` o
+    `dificil`), que va por anillo como el del nido (§21).
+    """
+    return {
+        **muralla.dificultad(anillo, **celda, reglas=catalogo.MURALLA),
+        'nivel': pilones.nivel_de(anillo, reglas=catalogo.PILONES)['key'],
+    }
+
+
 def azar_de_celda(x, y, seed):
     """El número propio de una celda del que salen su tipo y la forma de su mapa."""
     mezcla = terrain.cell_hash(x * 31 + seed % 8191, y * 57 + 409)
@@ -976,9 +986,9 @@ def serialize_briefing(parcel, player, pedida=None):
         'adjacent': player.touches_colony(parcel.x, parcel.y),
         # Lo que habría dentro si se juega ahora: las mismas cifras que dará `conquista/empezar`.
         'partida': {
-            **muralla.dificultad(
+            **dificultad_de_muralla(
                 parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
-                cuadrilla=cuadrilla, reglas=catalogo.MURALLA),
+                cuadrilla=cuadrilla),
             'alturas': alturas,
         },
         # Los chasis que entrarían, uno por autómata, y cuántos caben como mucho.
