@@ -6,7 +6,7 @@ hacerlo mejor. No escribes código del juego.
 ## Tu terreno
 
 El mapa del sector y lo que se toca desde él: las celdas, la muralla, la niebla, los nidos, los
-talleres que se intuyen, las fichas de celda, la barra de abajo, el sector en pequeño (▦), la pantalla
+talleres que se intuyen, las fichas de celda, la barra de abajo, la pantalla
 «Máquinas», el aviso del premio y el paso del mapa a la batalla y de vuelta. Las batallas por dentro
 son del agente de jugabilidad.
 

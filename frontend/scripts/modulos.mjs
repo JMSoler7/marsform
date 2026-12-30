@@ -284,15 +284,12 @@ async function juega(base) {
   await page.locator('[data-coach="tab-machines"]').click()
   assert.equal(await page.locator('[data-testid="maquina"]').count(), 2)
   await foto('8-dos-maquinas')
-  // Los talleres que faltan se ven a través de la niebla: de lejos en el mapa, y en el del sector.
+  // Los talleres que faltan se ven a través de la niebla: de lejos en el mapa.
   await page.keyboard.press('Escape')
   await page.mouse.move(640, 300)
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 600)
   await page.waitForTimeout(1500)
   await foto('9-niebla')
-  await page.getByRole('button', { name: 'El sector' }).click()
-  await page.locator('.world-chassis').first().waitFor()
-  await foto('10-sector')
   assert.deepEqual(errores, [], `errores en la página:\n${errores.join('\n')}`)
   await contexto.close()
 }

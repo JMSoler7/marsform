@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { formatLeft } from '../game/clock'
 import { automatasLibres, primerRegreso } from '../game/muralla/libres'
 import { VENTANAS } from '../hooks/useIntro'
+import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import Glyph from './Glyph'
 
 // Con el foco aquí, un número es algo que se escribe.
 const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
 
 /**
- * **La barra de abajo**: Máquinas, Saqueo, ▦ y ☰, siempre en el mismo sitio (#831).
+ * **La barra de abajo**: Máquinas, Saqueo y ☰, siempre en el mismo sitio (#831). En el móvil, además,
+ * ▦ (el sector en pequeño); en escritorio se quitó (#842).
  *
  * «Máquinas» abre lo que antes era «Construir»: el tirador con sus mejoras y cada máquina con sus
  * módulos (`bandeja`). Conquistar se hace pulsando una celda del mapa. `menu` es el de ☰
@@ -21,6 +23,8 @@ export default function BarraAcciones({
 }) {
   const repair = automatasLibres(player) === 0 ? primerRegreso(player) : null
   const pendientes = (player?.modulos_guardados ?? []).length
+  const estrecho = useNarrow()
+  const apaisado = useApaisado()
   // La cuenta atrás corre sola entre sincronizaciones.
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -81,15 +85,17 @@ export default function BarraAcciones({
           <Glyph name="chest" size={18} />
           <b>Saqueo</b>
         </button>
-        <button
-          type="button"
-          className="franja-item barra-icono"
-          onClick={onWorld}
-          title="El sector entero, en pequeño"
-          aria-label="El sector"
-        >
-          ▦
-        </button>
+        {(estrecho || apaisado) && (
+          <button
+            type="button"
+            className="franja-item barra-icono"
+            onClick={onWorld}
+            title="El sector entero, en pequeño"
+            aria-label="El sector"
+          >
+            ▦
+          </button>
+        )}
         <div className="barra-menu-ancla">
           <button
             type="button"
