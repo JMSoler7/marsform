@@ -310,9 +310,10 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     }
     // Detrás de ti, uno a cada lado, o donde los hayas mandado.
     // El tercero, que solo lo hay en la conquista a pie, va detrás.
-    const lado = [-1, 1, 0][i]
+    // El cuarto, que solo lo hay cuando mandas tú a pie, cierra la fila.
+    const lado = [-1, 1, 0, 0][i]
     const manda = ordenes[i]
-    const atras = lado ? 2.2 : 4
+    const atras = lado ? 2.2 : i > 2 ? 6 : 4
     const meta = manda
       ? { x: manda.x + lado * 1.4 * sin(manda.a), z: manda.z + lado * 1.4 * cos(manda.a) }
       : {
