@@ -159,7 +159,6 @@ export default function Saqueo({
       {hud && !fin && (
         <>
           <div className="saqueo-mision">
-            <Vetas vetas={hud.vetas} texto={hud.vetasTexto} />
             <span className={`saqueo-ruido ${hud.ruido.clase}`}>
               {hud.ruido.texto}
               <span><s style={{ width: `${hud.ruido.lleno * 100}%` }} /></span>
@@ -195,16 +194,9 @@ export default function Saqueo({
           {botin && (
             <>
               <p className="saqueo-botin">
-                <span>
-                  <b role="img" aria-label={`+${formatAmount(botin.monedas)} monedas`}>
-                    <ResourceIcon resource="money" size={26} />+{formatAmount(botin.monedas)}
-                  </b>
-                  {botin.perdido > 0 && (
-                    <s role="img" aria-label={`Perdido: ${formatAmount(botin.perdido)} monedas`}>
-                      −{formatAmount(botin.perdido)}
-                    </s>
-                  )}
-                </span>
+                <b role="img" aria-label={`+${formatAmount(botin.monedas)} monedas`}>
+                  <ResourceIcon resource="money" size={26} />+{formatAmount(botin.monedas)}
+                </b>
                 {botin.recurso !== 'monedas' && (
                   <b
                     role="img"
@@ -217,10 +209,6 @@ export default function Saqueo({
               {botin.no_cabe > 0 && (
                 <p className="alarm">Almacén lleno: se pierden {formatAmount(botin.no_cabe)} t</p>
               )}
-              <Vetas
-                vetas={J.vetas.map((v) => ({ clase: v.vacia ? 'hecha' : '' }))}
-                texto={`Vetas vaciadas: ${botin.vetas} de ${J.vetas.length}`}
-              />
             </>
           )}
           {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}
@@ -248,19 +236,6 @@ export default function Saqueo({
 function titulo(J, botin) {
   if (J.S.fin !== 'ganas') return 'Trípode caído'
   return botin?.pleno ? 'Campo vacío' : 'Botín a salvo'
-}
-
-/** Las seis casillas; la que se está picando se va llenando. */
-function Vetas({ vetas, texto }) {
-  return (
-    <span className="saqueo-vetas" role="img" aria-label={texto}>
-      {vetas.map((v, i) => (
-        <i key={i} className={v.clase}>
-          {v.lleno != null && <u style={{ width: `${v.lleno * 100}%` }} />}
-        </i>
-      ))}
-    </span>
-  )
 }
 
 /** Las flechas: de dónde viene la horda y dónde está la nave si no se ve. */
@@ -308,13 +283,6 @@ function foto(J, hechos, primeros) {
     nave,
     monedas: Math.floor(S.monedas),
     material: J.recurso === 'monedas' ? null : Math.floor(S.material),
-    vetasTexto: S.picando
-      ? `Picando la ${S.picando.i + 1}: ${Math.round(S.picando.pica * 100)} %`
-      : `Vetas: ${S.vacias} de ${J.vetas.length}`,
-    vetas: J.vetas.map((v) => ({
-      clase: `${v.vacia ? 'hecha' : ''} ${S.picando === v ? 'aqui' : ''}`,
-      lleno: S.picando === v && !v.vacia ? v.pica : null,
-    })),
     ruido: {
       clase: viene ? 'viene' : S.ruido > 0.7 ? 'alto' : '',
       texto: n ? 'Os oyen' : S.viene ? 'Horda' : 'Ruido',
