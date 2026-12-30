@@ -66,7 +66,7 @@ export default function CeldaMuralla({
   else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
-    <div className="card">
+    <div className="card" data-coach="conquer-ficha">
       <div className="celda-reto">
         <span className="celda-tipo" data-tipo={tipo}>
           <Glyph name={tipo} size={18} />
@@ -143,7 +143,6 @@ export default function CeldaMuralla({
           disabled={busy || sinLibres}
           onClick={onConquer}
           data-conquistar
-          data-coach="conquer"
         >
           {boton}
           {conCuantos && !seElige && <Glyph name="maquinas" size={14} />}

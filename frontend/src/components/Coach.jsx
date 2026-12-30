@@ -115,7 +115,7 @@ export default function Coach({ step, mapRect, onAck, onDismiss }) {
           </button>
         </div>
         <p className="coach-title">{step.title}</p>
-        <p className="coach-text">{step.text}</p>
+        {step.text && <p className="coach-text">{step.text}</p>}
         {/*
           Botón solo en los pasos que **explican**; los que piden algo se cierran haciendo la cosa.
           Aquí había además una línea de «pulsa lo señalado» en los que no llevan botón, y se ha
