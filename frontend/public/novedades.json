@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Ficha de nido y oruga: fácil, normal o difícil",
+    "texto": "La ficha de un nido o una oruga dice ahora si la conquista es fácil, normal o difícil.",
+    "pr": 772,
+    "issue": 770
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Nido y oruga: marcador y avisos de una o dos palabras",
     "texto": "En el nido y la oruga, el marcador y los avisos dicen ahora una o dos palabras, para leerlos de un vistazo en plena pelea.",
     "pr": 768,
