@@ -25,8 +25,16 @@ export function dibujaColonia(scene, mat) {
       ...varios(3, (k) => B(['#3f8040', '#5a9c46', '#7fb84e'][k], 0.62 * s * (1 - k * 0.2),
         x + (R() - 0.5) * 0.5, (1 + k * 0.42) * s, z + (R() - 0.5) * 0.4, 1, 1, 1, 1)))
   }
+  dibujaCupulas(scene, mat, CUPULAS, g)
+}
+
+/**
+ * Las cúpulas: base, árboles de dentro, armadura y cristal. `cupulas`, `[x, z, radio]` de cada una;
+ * `g`, lo opaco que ya haya, para pintarlo todo de una vez.
+ */
+export function dibujaCupulas(scene, mat, cupulas, g = []) {
   const cristales = []
-  for (const [x, z, r] of CUPULAS) {
+  for (const [x, z, r] of cupulas) {
     g.push(T('#d8d2c8', [x, 0, z], [x, 0.6, z], r * 1.14, r * 1.08, 24),
       T('#5a9c46', [x, 0.58, z], [x, 0.66, z], r * 0.98, r * 0.98, 24),
       T('#c65f35', [x, r * 0.98, z], [x, r * 1.06 + 0.2, z], 0.4, 0.3, 8))

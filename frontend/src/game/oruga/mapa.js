@@ -24,7 +24,7 @@ export function creaMapa(semilla, tramos) {
   const cerca = ruta.slice(1).flatMap(([x, z], i) => Array.from({ length: 9 }, (_, k) => [
     ruta[i][0] + (x - ruta[i][0]) * k / 8, ruta[i][1] + (z - ruta[i][1]) * k / 8, 6.5]))
   return {
-    ruta, arco, muralla, radio, madrigueras, recambios, salida: [55, 15 * lado], casa: -51,
+    ruta, arco, muralla, radio, madrigueras, recambios, salida: [55, 15 * lado],
     claros: [[34, 0, 38], [0, 0, 36], [-20, 0, 36], [-47, 0, 28]],
     penas: siembra(R, 16, {
       q0: 4, q1: 62, r0: 1.8,
