@@ -8,6 +8,10 @@ import { formatAmount, perHour, resourceMeta } from '../game/resources'
 import { buildState, flowFix, missingFlows } from '../game/catalogue'
 import { formatLeft } from '../game/clock'
 import { FAMILIES } from '../game/families'
+import { useEscape } from '../hooks/useEscape'
+
+/** Lo que hay que dejar el ratón quieto sobre una ficha de la bandeja para que salga su detalle. */
+const HOVER_MS = 400
 
 function capitalize(text) {
   return text ? text[0].toUpperCase() + text.slice(1) : text
@@ -20,7 +24,8 @@ function capitalize(text) {
  *
  * La ficha *es* el mando: se arrastra al mapa, o se pulsa cuando hay una parcela seleccionada donde
  * cabe. Cuando no se puede levantar, pulsarla abre el detalle; si se puede, o solo falta dinero, lo
- * abre también el «?».
+ * abre también el «?» (en la bandeja, sin «?»: dejar el ratón encima, el clic derecho o el foco del
+ * teclado).
  *
  * `mini` es la ficha de la bandeja del escritorio: dibujo y precio, con el borde y el icono de su
  * familia, sin icono de causa (lo pone la bandeja, una vez por grupo); el nombre sale al pasar el ratón y el detalle flota encima, abierto por quien la pinta
@@ -35,6 +40,38 @@ export default function BuildingCard({
   const open = mini ? detail : own
   const setOpen = mini ? onDetail : setOwn
   const family = FAMILIES[blueprint.familia]
+  // En la bandeja el detalle sale solo, al dejar el ratón encima. Cogida o arrastrándose, no.
+  const hover = useRef(null)
+  const stopHover = () => clearTimeout(hover.current)
+  const hide = () => {
+    stopHover()
+    setOpen(false)
+  }
+  const show = () => {
+    stopHover()
+    if (!armed) setOpen(true)
+  }
+  useEscape(hide, mini && open)
+  // Si la ficha cambia de fila, su nodo nuevo no tiene el ratón encima: el detalle se cierra.
+  const leave = useRef(hide)
+  leave.current = hide
+  useEffect(() => () => { if (mini) leave.current() }, [mini])
+  const tray = mini ? {
+    onMouseEnter: () => {
+      stopHover()
+      hover.current = setTimeout(show, HOVER_MS)
+    },
+    onMouseLeave: hide,
+    // Quien pulsa o arrastra antes de tiempo no está pidiendo el detalle.
+    onMouseDown: stopHover,
+    onContextMenu: (event) => {
+      event.preventDefault()
+      show()
+    },
+    // Solo el foco del teclado: el del clic ya tiene su gesto.
+    onFocus: (event) => { if (event.target.matches(':focus-visible')) show() },
+    onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() },
+  } : {}
   // Señalada desde el botón del edificio en Marte: la ficha se pone arriba de la lista. Se desplaza la lista y solo
   // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
   const card = useRef(null)
@@ -110,14 +147,15 @@ export default function BuildingCard({
     : affordable && !target && !mini ? 'Elige parcela'
     : null
 
-  // El detalle con el teclado, cuando no hay «?» que lo abra. No es un `<button>`: en Firefox no
-  // dejaría arrastrar desde él.
+  // La ficha con el teclado, cuando no hay «?»: en la bandeja, todas; fuera, las bloqueadas. No es
+  // un `<button>`: en Firefox no dejaría arrastrar desde él.
   const opener = {
     role: 'button',
     tabIndex: 0,
-    'aria-label': `${blueprint.name}: ${reason}`,
+    'aria-label': reason ? `${blueprint.name}: ${reason}` : blueprint.name,
     'aria-expanded': open,
-    title: reason,
+    // En la bandeja el globo del navegador taparía el detalle.
+    title: mini ? undefined : reason,
     onKeyDown: (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return
       event.preventDefault()
@@ -132,7 +170,9 @@ export default function BuildingCard({
         + `${locked ? ' is-locked' : ''}`
         + `${open ? ' is-open' : ''}`
         + `${armed ? ' is-armed' : ''}${pointedAt ? ' is-pointed' : ''}`}
-      title={mini ? blueprint.name : blueprint.description}
+      // En la bandeja el nombre va en el detalle; cogida no lo abre, y lo dice el globo.
+      title={mini ? (armed ? blueprint.name : undefined) : blueprint.description}
+      {...tray}
       role={mini ? 'group' : undefined}
       aria-label={mini ? blueprint.name : undefined}
       style={mini ? { '--familia': family?.color } : undefined}
@@ -147,6 +187,7 @@ export default function BuildingCard({
        */
       draggable={!busy}
       onDragStart={(e) => {
+        if (mini) hide()
         e.dataTransfer.setData('text/plain', blueprint.key)
         /*
          * Y la misma clave **en el nombre del tipo**, que es lo único que un `dragover` puede leer:
@@ -202,26 +243,31 @@ export default function BuildingCard({
           // Con una parcela elegida y aun así sin poder, el motivo importa. Sin parcela elegida no
           // hay nada que explicar: cogerla **es** lo que se ha pedido.
           if (target && !ready) setOpen(true)
-          else if (mini) setOpen(false)
+          else if (mini) hide()
           return
         }
         if (armed) return onArm?.(null)
         if (mini && can && !target) {
-          setOpen(false)
+          hide()
           return onArm?.(blueprint.key)
         }
-        return ready ? onBuild(blueprint.key) : setOpen(!open)
+        if (ready) {
+          if (mini) hide()
+          return onBuild(blueprint.key)
+        }
+        // En la bandeja el ratón ya puede haberlo abierto: pulsar no lo cierra.
+        return mini ? show() : setOpen(!open)
       }}
     >
-      {/* En la bandeja no hay fila de causa (la dice la chapa de su grupo): abre el dibujo. */}
-      <div className="build-card-art" {...(mini && locked ? opener : {})}>
+      {/* En la bandeja el foco del teclado va en el dibujo. */}
+      <div className="build-card-art" {...(mini ? opener : {})}>
         <BuildingArt kind={blueprint.key} size={mini ? 60 : 72} />
         {mini && family && (
           <span className="build-card-family" title={family.name}>
             <Glyph name={family.glyph} size={12} />
           </span>
         )}
-        {!locked && (
+        {!mini && !locked && (
           <button
             type="button"
             className="build-card-info"
