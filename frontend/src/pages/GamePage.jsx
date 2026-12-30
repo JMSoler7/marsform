@@ -336,10 +336,10 @@ export default function GamePage() {
   useEffect(() => {
     if (briefing) loadBriefing(briefing.x, briefing.y)
   }, [crew, loadBriefing])
-  // Y el tipo de la celda, del interruptor «Conquistas a pie».
+  // Y el tipo de la celda, del interruptor «Conquistas a pie» y de si el tutorial sigue en marcha.
   useEffect(() => {
     if (briefing) loadBriefing(briefing.x, briefing.y)
-  }, [player?.conquistas_a_pie])
+  }, [player?.conquistas_a_pie, player?.tutorial])
 
   /*
    * **La ventana de vuelta.** Solo sale si hay parte de la colonia: las

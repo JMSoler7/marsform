@@ -8,7 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
 from .catalogo import ORUGA, PILONES
-from .models import Averia, ConquistaJugada, Parcel, Planeta, Player
+from .models import Averia, ConquistaJugada, Cuenta, Parcel, Planeta, Player
 from .motor import oruga, pilones
 from .serializers import azar_de_celda
 
@@ -125,9 +125,9 @@ class ApiTests(TestCase):
     def ficha(self, x, y):
         return self.client.get(API + 'parcels/briefing/', {'x': x, 'y': y}).json()
 
-    def aprendida(self):
+    def aprendida(self, x=9):
         """Una conquista ya ganada: desde entonces hay nidos."""
-        parcel, _ = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=9, y=9)
+        parcel, _ = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=x, y=9)
         ConquistaJugada.objects.create(
             player=self.player, parcel=parcel, semilla=1, dificultad={},
             resultado=ConquistaJugada.GANADA, iniciada_en=self.player.last_tick_at)
@@ -167,6 +167,26 @@ class ApiTests(TestCase):
         self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 0), (-1, 0), (0, -1))},
                          {'muralla'})
         self.assertEqual(self.empezar(1, 0)['tipo'], 'muralla')
+
+    def tipos_libres(self):
+        return {self.ficha(one['x'], one['y'])['tipo'] for one in self.jugador()['celdas_libres']}
+
+    def test_con_el_tutorial_en_marcha_todo_es_muralla_hasta_la_tercera_conquista(self):
+        # Con esta semilla, las dos celdas del anillo 1 son a pie.
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=1)
+        Cuenta.poner_tutorial(self.player.user_id, Cuenta.TUTORIAL_SI)
+
+        for x in (8, 9):
+            self.aprendida(x)
+            self.assertEqual(self.tipos_libres(), {'muralla'})
+        self.assertEqual(self.empezar(1, 0)['tipo'], 'muralla')
+
+        Cuenta.poner_tutorial(self.player.user_id, Cuenta.TUTORIAL_NO)
+        self.assertTrue(self.tipos_libres() & set(pilones.A_PIE))
+
+        Cuenta.poner_tutorial(self.player.user_id, Cuenta.TUTORIAL_SI)
+        self.aprendida(10)
+        self.assertTrue(self.tipos_libres() & set(pilones.A_PIE))
 
     def test_el_interruptor_cambia_la_celda_en_los_dos_sentidos(self):
         self.assertTrue(self.jugador()['conquistas_a_pie'])
