@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  cellKey, ownedCells, seenCells, touchesColony, watchtowerVision,
+  cellKey, nucleoEncerrado, ownedCells, seenCells, touchesColony, watchtowerVision,
 } from '../game/city'
 import { talleresPerdidos } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
@@ -285,7 +285,7 @@ export default function MapCanvas({
   )
 
   /**
-   * **El recinto**: tus celdas más el Núcleo si lo rodeas. De aquí sale la muralla y las sendas.
+   * **El recinto**: tus celdas más el Núcleo cuando lo rodeas. De aquí sale la muralla y las sendas.
    *
    * Uno, en singular. Antes era una lista — un recinto por colonia, agrupando las celdas por dueño
    * y decidiendo por votación de vecinos a quién le tocaba el Núcleo — porque el mapa podía tener
@@ -294,11 +294,9 @@ export default function MapCanvas({
    */
   const mine = useMemo(() => {
     const keys = new Set(owned)
-    // El Núcleo va dentro si lo tocas. No tiene dueño y aun así está dentro de la ciudad: es el
-    // módulo de aterrizaje, y una muralla que pasara entre la ciudad y su propio módulo se leería
-    // como una ciudad dándole la espalda.
-    const touching = touchesColony(owned, origin.x, origin.y)
-    if (touching) keys.add(cellKey(origin.x, origin.y))
+    // El Núcleo va dentro solo cuando ninguna celda de su alrededor tiene candado. Ver
+    // `nucleoEncerrado`.
+    if (nucleoEncerrado(owned, origin)) keys.add(cellKey(origin.x, origin.y))
     if (keys.size === 0) return null
     const cells = [...keys].map((k) => {
       const [x, y] = k.split(',').map(Number)
@@ -311,9 +309,9 @@ export default function MapCanvas({
    * Todo lo que queda **dentro de la muralla**.
    *
    * No es lo mismo que «lo que es tuyo», y la diferencia importa exactamente en una celda: el
-   * Núcleo no tiene dueño y sin embargo está dentro del recinto. Con la máscara construida sobre la
-   * propiedad, un bicho de la casilla de encima del Núcleo lo veía como suelo libre y se colaba
-   * dentro de la ciudad por ahí.
+   * Núcleo no tiene dueño y sin embargo, cuando lo rodeas, está dentro del recinto. Con la máscara
+   * construida sobre la propiedad, un bicho de la casilla de encima del Núcleo lo veía como suelo
+   * libre y se colaba dentro de la ciudad por ahí.
    */
   const enclosed = useMemo(() => new Set(mine?.keys ?? []), [mine])
 
@@ -1017,6 +1015,9 @@ export default function MapCanvas({
     // el nido marca las **celdas de jefe**, que son raras y están repartidas. Bichos solo lleva el
     // suelo libre que toca la colonia; que el resto está infestado lo dice el propio terreno.
     const free = []
+    // Fuera del recinto, el Núcleo no es muralla que asaltar, pero tampoco se pisa.
+    const originKey = cellKey(s.origin.x, s.origin.y)
+    const nucleoSuelto = new Set(s.enclosed.has(originKey) ? [] : [originKey])
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         if (!s.isVisible(x, y) || s.isOrigin(x, y)) continue
@@ -1038,9 +1039,11 @@ export default function MapCanvas({
         // fotograma. Es lo que deja que los bichos vaguen libres sin poder entrar: ellos se
         // mueven en píxeles y esta máscara es la que dice contra qué se recortan. Ver
         // `drawProwlers`. Se pregunta por el **recinto** y no por la propiedad, que es lo que
-        // mete al Núcleo dentro.
+        // cuenta al Núcleo cuando está dentro.
         const mask = colonyMask(s.enclosed, x, y, cellKey)
-        const fuera = mask ? mascaraFuera(s.enclosed, x, y, cellKey) : 0
+        const fuera = mask
+          ? mascaraFuera(s.enclosed, x, y, cellKey) | colonyMask(nucleoSuelto, x, y, cellKey)
+          : 0
         free.push({ x, y, mask, fuera, toward: wallSide(mask, x, y) })
       }
     }
@@ -1157,9 +1160,9 @@ export default function MapCanvas({
       : planHunt({
         guards: s.guards,
         posts: s.ramparts,
-        // Libre es «no es ciudad y existe». Se pregunta por el **recinto** y no por la propiedad,
-        // que es lo que mete al Núcleo dentro: sin eso un asaltante vendría marchando por encima
-        // del módulo de aterrizaje.
+        // Libre es «no es ciudad y existe». Se pregunta por el **recinto** y no por la propiedad;
+        // y el Núcleo aparte, que puede estar fuera: un asaltante no marcha por encima del módulo
+        // de aterrizaje.
         isFree: (fx, fy) => !s.enclosed.has(cellKey(fx, fy))
           && !s.isOrigin(fx, fy)
           && inWorld(fx, fy, s.config, s.origin),

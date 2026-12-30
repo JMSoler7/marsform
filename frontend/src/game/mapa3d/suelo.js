@@ -47,7 +47,9 @@ export function crearSuelo(scene, { radio, origin }) {
       origin.y - radio - z / CS, z / CS - origin.y - radio - 1)
     return d <= 0 ? 0 : clamp((d - ruido(x * 0.35, z * 0.35) * 0.9) / 0.5)
   }
-  const cota = (x, z) => relieve(x, z) - fuera(x, z) * (HONDO + ruido(x * 0.3, z * 0.3) * 2)
+  // La casilla del Núcleo es llana, esté dentro del muro o fuera: si no, el relieve lo entierra.
+  const llano = (x, z) => clamp((max(abs(x / CS - origin.x - 0.5), abs(z / CS - origin.y - 0.5)) - 0.5) * 2)
+  const cota = (x, z) => relieve(x, z) * llano(x, z) - fuera(x, z) * (HONDO + ruido(x * 0.3, z * 0.3) * 2)
 
   const baldosas = []
   for (let bx = 0; bx < lado; bx += BALDOSA) {

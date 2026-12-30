@@ -68,9 +68,25 @@ export function watchtowerVision(parcels, username, radius, into = new Set()) {
  * `originHolder` decidía **de qué colonia** es el Núcleo cuando dos lo rodean — el que más celdas
  * vecinas tuviera, empates por nombre — y `wallOwners` agrupaba el mapa por dueño para poder pintar
  * una muralla de cada color. Las dos se han ido con el multijugador: hay una colonia, es la tuya, y
- * el Núcleo está dentro de tu recinto si lo tocas. Eso es una línea en `MapCanvas` y no hace falta
- * un desempate.
+ * no hace falta un desempate. Cuándo entra en el recinto lo dice `nucleoEncerrado`.
  */
+
+/**
+ * Si el Núcleo, en `origin`, entra en el recinto: solo cuando ninguna de sus ocho vecinas tiene
+ * candado, es decir, cada una es tuya o toca tu colonia. Mientras tanto queda fuera y el muro pasa
+ * entre él y tus celdas, para que no parezca una frontera desde la que ya se puede crecer (#852).
+ */
+export function nucleoEncerrado(owned, origin) {
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue
+      const x = origin.x + dx
+      const y = origin.y + dy
+      if (!owned.has(cellKey(x, y)) && !touchesColony(owned, x, y)) return false
+    }
+  }
+  return true
+}
 
 /**
  * Whether (x, y) touches the colony, diagonals included.
