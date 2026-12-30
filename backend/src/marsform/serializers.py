@@ -563,6 +563,8 @@ def dificultad_de_muralla(anillo, *, azar=None, **celda):
     de la celda (`azar_de_celda`).
     """
     return {
+        # El modo, como en los pilones y la oruga: se guarda con la partida.
+        'tipo': pilones.MURALLA,
         **muralla.dificultad(anillo, **celda, reglas=catalogo.MURALLA),
         'nivel': pilones.nivel_de(anillo, reglas=catalogo.PILONES)['key'],
         'plaga': None if azar is None else muralla.plaga_de(anillo, azar, reglas=catalogo.MURALLA),

@@ -688,10 +688,12 @@ def start_game(request):
             alturas=heights, cuadrilla=crew_stats, azar=azar_de_celda(x, y, seed))
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
-        semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty)
+        semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty,
+        tirador=dict(player.tirador or {}))
     automata = []
     for soldier, stats in crew:
-        unit = ConquistaAutomata.objects.create(conquista=game, soldier=soldier)
+        unit = ConquistaAutomata.objects.create(
+            conquista=game, soldier=soldier, modulos=dict(soldier.modulos or {}))
         automata.append({
             'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
             'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
@@ -917,10 +919,12 @@ def start_raid(request):
     raid = Incursion.objects.create(
         player=player, zona=zone, iniciada_en=now,
         semilla=terrain.cell_hash(card['x'] + seed, card['y'] + seed * 13),
-        anillo=zonas.anillo(card['x'], card['y']), nivel=card['nivel'], tuneles=card['tuneles'])
+        anillo=zonas.anillo(card['x'], card['y']), nivel=card['nivel'], tuneles=card['tuneles'],
+        tirador=dict(player.tirador or {}))
     automata = []
     for soldier, stats in crew:
-        unit = IncursionAutomata.objects.create(incursion=raid, soldier=soldier)
+        unit = IncursionAutomata.objects.create(
+            incursion=raid, soldier=soldier, modulos=dict(soldier.modulos or {}))
         automata.append({
             'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
             'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
@@ -1106,14 +1110,15 @@ def start_loot_run(request):
     run = Saqueo.objects.create(
         player=player, planeta=Planeta.de(player), iniciada_en=now, semilla=target['semilla'],
         tipo=target['tipo'], recurso=target['recurso'], nivel=target['nivel'],
-        valores=target['valores'])
+        valores=target['valores'], tirador=dict(player.tirador or {}))
     automata = []
     for soldier, stats in crew:
         if soldier is None:
             automata.append(
                 {'id': 0, 'chasis': saqueo.LIDER, 'nombre': 'Trípode', 'nivel': 1, **stats})
             continue
-        unit = SaqueoAutomata.objects.create(saqueo=run, soldier=soldier)
+        unit = SaqueoAutomata.objects.create(
+            saqueo=run, soldier=soldier, modulos=dict(soldier.modulos or {}))
         automata.append({
             'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
             'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
