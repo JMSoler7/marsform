@@ -71,10 +71,10 @@ const PAGINAS = [
   { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&sel=no&situacion&dock=closed', lista: marcada },
   // La columna en su caso más alto: tres botones, una obra y una expedición.
   { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&sel=no&dock=closed', lista: marcada },
-  // Marte sin moverse, ya tocado (en escritorio, el detalle del próximo hito; en el móvil, las cuatro
-  // barras que estaban plegadas) y con un parámetro subiendo.
+  // Marte sin moverse, plegado; ya tocado (desplegado y, en escritorio, con el detalle de la Presión)
+  // y con un parámetro subiendo.
   { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
-  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: '.marte [aria-label^="Presión"], .situation .hud-planet-head' },
+  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: ['.marte .hud-planet-head, .situation .hud-planet-head', '.marte [aria-label^="Presión"], .situation [aria-label^="Presión"]'] },
   { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
   // Un umbral recién cruzado.
   { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },
@@ -223,7 +223,10 @@ async function capturar(navegador, base, pagina, tamano) {
         waitUntil: 'networkidle', timeout: ESPERA_MS,
       })
       await page.waitForFunction(pagina.lista, null, { timeout: ESPERA_MS })
-      if (pagina.pulsa) await page.click(pagina.pulsa, { timeout: ESPERA_MS })
+      // `pulsa` es un selector o varios, que se pulsan en orden.
+      for (const selector of [pagina.pulsa ?? []].flat()) {
+        await page.click(selector, { timeout: ESPERA_MS })
+      }
       // Dos fotogramas para que lo último que ha cambiado llegue a la pantalla.
       await page.evaluate(() => new Promise((ok) => {
         requestAnimationFrame(() => requestAnimationFrame(ok))
@@ -233,7 +236,7 @@ async function capturar(navegador, base, pagina, tamano) {
     }
 
     // Aunque haya fallado, la captura se guarda: es la mejor pista de qué ha pasado.
-    // La página tal como se abre, o tras el toque que pida con `pulsa`.
+    // La página tal como se abre, o tras los toques que pida con `pulsa`.
     const fichero = `${pagina.nombre}-${tamano.nombre}.png`
     await page.screenshot({ path: join(SALIDA, fichero), fullPage: true })
 

@@ -4,6 +4,7 @@ import PopulationPanel from './PopulationPanel'
 
 /**
  * Marte en escritorio: arriba a la derecha, las cuatro barras y la gente. El próximo hito, al tocar.
+ * Hasta que algo sube, solo el hito y la gente (ver `PlanetPanel`).
  * En el móvil va en `SituationColumn`.
  *
  * Publica su alto en `--marte-h`, que es lo que baja la ficha de la celda para no taparlo.
