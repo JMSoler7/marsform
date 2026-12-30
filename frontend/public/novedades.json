@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Nido y oruga: la colonia, con las cúpulas de cristal de la muralla en vez de bolas verdes",
+    "texto": "En el nido y en la oruga, la colonia se ve ahora con sus cúpulas de cristal y bosque dentro, en vez de bolas verdes.",
+    "pr": 767,
+    "issue": 763
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Muralla: la escuadra en fichas pequeñas, como en el resto de combates",
     "texto": "En la muralla, solo el autómata que llevas tiene la tarjeta grande; los demás salen en fichas pequeñas con su vida y la recarga de su habilidad.",
     "pr": 766,
