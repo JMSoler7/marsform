@@ -47,7 +47,8 @@ def conquista(modo, anillo, foto, semilla, azar):
     automatas = jugador_tipo.escuadra(foto)
     datos = {'semilla': terrain.cell_hash(x + semilla, y + semilla * 7), 'automatas': automatas}
     if modo == 'muralla':
-        alturas = muralla.alturas_de([], reglas=MURALLA)
+        alturas = muralla.alturas_de(
+            [], serializers.forma_de_celda(x, y, semilla), reglas=MURALLA)
         datos.update(
             alturas=alturas, tirador=muralla.tirador(foto['tirador'], reglas=MURALLA),
             dificultad=serializers.dificultad_de_muralla(

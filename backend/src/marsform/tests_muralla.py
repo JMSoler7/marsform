@@ -17,7 +17,8 @@ from .equilibrio import equilibrio
 from .models import (
     Averia, BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player, Soldier, SoldierType,
 )
-from .motor import modulos, muralla
+from .motor import modulos, muralla, pilones
+from .serializers import alturas_de_celda, forma_de_celda, tipo_de_celda
 
 API = '/api/marsform/'
 FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
@@ -41,7 +42,7 @@ class MotorTests(SimpleTestCase):
         """Sin `cuadrilla`, la de una brigada de referencia: la celda tal cual."""
         return muralla.dificultad(
             anillo, nido=nido, guardia=guardia,
-            alturas=alturas or muralla.alturas_de([], reglas=MURALLA), cuadrilla=cuadrilla,
+            alturas=alturas or muralla.alturas_de([], 0, reglas=MURALLA), cuadrilla=cuadrilla,
             reglas=MURALLA)
 
     def test_con_menos_brigada_hay_menos_bichos_y_se_construye_mas_deprisa(self):
@@ -217,12 +218,16 @@ class ApiTests(TestCase):
     def celda(self, x=1, y=1):
         return Parcel.objects.get(planeta=Planeta.de(self.player), x=x, y=y)
 
+    def inicial(self, x=1, y=1):
+        """Las alturas de la celda sin haberla jugado."""
+        return alturas_de_celda(Parcel(x=x, y=y), self.player.map_seed)
+
     def test_empezar_da_semilla_dificultad_y_los_automatas_libres(self):
         partida = self.empezada()
 
         self.assertIsInstance(partida['semilla'], int)
         self.assertEqual(partida['dificultad']['anillo'], 1)
-        self.assertEqual(partida['alturas'], MURALLA['alturas_iniciales'])
+        self.assertEqual(partida['alturas'], self.inicial())
         plazas = self.jugador()['soldiers'][0]['slots']
         self.assertEqual(len(partida['automatas']), plazas)
         uno = partida['automatas'][0]
@@ -493,7 +498,7 @@ class ApiTests(TestCase):
         self.assertNotIn('muralla', en_el_mapa())
 
         # Retirarse sin haber levantado nada la deja intacta.
-        self.terminar(partida, False, alturas=MURALLA['alturas_iniciales'], duracion=0)
+        self.terminar(partida, False, alturas=self.inicial(), duracion=0)
         self.assertEqual(en_el_mapa()['owner'], None)
         self.assertNotIn('muralla', en_el_mapa())
 
@@ -506,6 +511,52 @@ class ApiTests(TestCase):
         self.terminar(partida, True)
         self.assertEqual(en_el_mapa()['owner'], 'muralla')
         self.assertNotIn('muralla', en_el_mapa())
+
+    def test_una_celda_da_siempre_la_misma_forma_en_la_ficha_y_al_empezar(self):
+        ficha = self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
+        partida = self.empezada()
+
+        self.assertIn(partida['alturas'], MURALLA['formas_iniciales'])
+        self.assertEqual(ficha['alturas'], partida['alturas'])
+        self.assertEqual(self.inicial(), partida['alturas'])
+
+    def test_repartidas_por_el_mapa_salen_todas_las_formas(self):
+        formas = MURALLA['formas_iniciales']
+        for seed in (1, 7, 123456):
+            salen = {
+                tuple(alturas_de_celda(Parcel(x=x, y=y), seed))
+                for x in range(-5, 6) for y in range(-5, 6)}
+            self.assertEqual(salen, {tuple(forma) for forma in formas}, seed)
+        # Con otra semilla, el reparto es otro.
+        self.assertNotEqual(
+            [forma_de_celda(x, 1, 1) % len(formas) for x in range(20)],
+            [forma_de_celda(x, 1, 2) % len(formas) for x in range(20)])
+
+    def test_con_cada_forma_la_celda_intacta_no_cambia(self):
+        for i, forma in enumerate(MURALLA['formas_iniciales']):
+            with self.subTest(forma=forma), mock.patch(
+                    'marsform.serializers.forma_de_celda', return_value=i):
+                Parcel.objects.filter(x=1, y=1).update(muralla=[])
+                partida = self.empezada()
+                self.assertEqual(partida['alturas'], forma)
+                antes = tipo_de_celda(Parcel(x=1, y=1), self.player, a_pie=True)
+
+                # Retirarse sin haber levantado nada.
+                response = self.terminar(partida, False, alturas=forma, duracion=0)
+
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertNotIn('muralla', response.json()['parcel'])
+                self.assertEqual(tipo_de_celda(self.celda(), self.player, a_pie=True), antes)
+                mapa = self.client.get(API + 'map/').json()
+                self.assertFalse(
+                    [c for c in mapa if (c['x'], c['y']) == (1, 1) and 'muralla' in c])
+
+    def test_las_alturas_guardadas_mandan_sobre_la_forma(self):
+        guardadas = [0.5, 0, 0, 0, 0, 0, 0.1]
+        celda = Parcel(x=1, y=1, muralla=guardadas)
+
+        self.assertEqual(alturas_de_celda(celda, self.player.map_seed), guardadas)
+        self.assertEqual(tipo_de_celda(celda, self.player, a_pie=True), pilones.MURALLA)
 
     def test_un_final_que_no_cuadra_deja_la_partida_abierta(self):
         partida = self.empezada()
@@ -583,7 +634,7 @@ def jugar(casos):
 
 
 def caso(brigada, anillo, *, nivel=1, nido=False, guardia=False, torpe=False, partidas):
-    alturas = muralla.alturas_de([], reglas=MURALLA)
+    alturas = muralla.alturas_de([], 0, reglas=MURALLA)
     entran = automatas(*brigada, nivel=nivel)
     return {
         'dificultad': muralla.dificultad(
@@ -696,6 +747,19 @@ class ChoquesTests(SimpleTestCase):
         self.assertEqual(medida['atascados'], 0, medida)
         # Con un solo hueco, entran por él.
         self.assertEqual(medida['entrado'], medida['sueltos'], medida)
+
+    def test_con_cada_forma_inicial_se_para_en_lo_cerrado_y_se_entra_por_lo_demas(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-choques.mjs')],
+            input=json.dumps({
+                'casos': [caso(('raso', 'raso'), 1, partidas=0)], 'semillas': 2,
+                'alturas': MURALLA['formas_iniciales']}),
+            capture_output=True, text=True, check=True, timeout=300)
+        medida = json.loads(salida.stdout)
+
+        self.assertGreater(medida['bichos'], 500, medida)
+        for clave in ('cruces', 'andando', 'encima', 'enPiedra', 'atascados'):
+            self.assertEqual(medida[clave], 0, (clave, medida))
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
@@ -941,9 +1005,9 @@ class BarreraTests(SimpleTestCase):
         oruga = automatas('mortero')
         caso = {
             'dificultad': muralla.dificultad(
-                1, nido=False, guardia=False, alturas=MURALLA['alturas_iniciales'],
+                1, nido=False, guardia=False, alturas=MURALLA['formas_iniciales'][0],
                 cuadrilla=oruga, reglas=MURALLA),
-            'alturas': MURALLA['alturas_iniciales'], 'automatas': oruga}
+            'alturas': MURALLA['formas_iniciales'][0], 'automatas': oruga}
 
         salida = subprocess.run(
             ['node', str(FRONTEND / 'scripts' / 'muralla-barrera.mjs')], input=json.dumps(caso),
