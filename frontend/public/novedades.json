@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Saqueo: la bodega con iconos y sin el «0»; en la muralla, fuera «de golpe»",
+    "texto": "En el saqueo, las monedas y el material que llevas encima se ven con su icono y sin ceros sueltos, y el combo de la muralla muestra solo la cifra.",
+    "pr": 825,
+    "issue": 822
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Fichas de edificio: «Nivel 1 ›» abre la tabla y las cifras van en una fila",
     "texto": "En la ficha de un edificio, pulsa «Nivel» o «Serie» para ver los próximos niveles; lo que produce y lo que gasta salen juntos en una sola fila.",
     "pr": 819,
