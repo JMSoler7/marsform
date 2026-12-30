@@ -2,6 +2,7 @@
  * La colonia que se ve detrás de la muralla: desierto con edificios, los mismos del mapa. Y lo que
  * pasa al cerrar la celda: un anillo de luz sale de la muralla y levanta chispas.
  */
+import { cuerpoAutomata } from './automatas'
 import * as THREE from 'three'
 import { modeloEdificio } from './edificios'
 import { azar, clamp, lerp } from './geometria'
@@ -32,6 +33,33 @@ export function dibujaEdificios(scene, mat, sitios) {
     g.scale.setScalar(s)
     scene.add(g)
   })
+}
+
+/**
+ * El hangar a cielo abierto, detrás del muro: las máquinas que no han salido a esta batalla, cada
+ * una en su plaza. Las averiadas, tumbadas y con el piloto rojo. Sin ninguna, no se pinta nada.
+ * `reserva`, `[{ chasis, nivel, roto }]`.
+ */
+export function dibujaReserva(scene, mat, reserva) {
+  if (!reserva.length) return
+  const sitio = (i) => [-14.5 - Math.floor(i / 7) * 6.5, (i % 7 - Math.min(reserva.length - 1, 6) / 2) * 5.6]
+  const plazas = reserva.slice(0, 21).map((m, i) => {
+    const [x, z] = sitio(i)
+    const g = cuerpoAutomata(m.chasis, mat, m.nivel, m.roto).b
+    g.position.set(x, 0.1, z)
+    g.rotation.y = m.roto ? 0.5 : 0
+    g.scale.setScalar(1.25)
+    scene.add(g)
+    return [
+      C('#6f6a62', 4.6, 0.1, 4.6, x, 0.04, z),
+      // Las esquinas pintadas de la plaza.
+      [-1, 1].map((a) => [-1, 1].map((b) => [
+        C(m.roto ? '#c8452e' : '#e0a33a', 1.1, 0.12, 0.22, x + a * 1.75, 0.05, z + b * 2.2),
+        C(m.roto ? '#c8452e' : '#e0a33a', 0.22, 0.12, 1.1, x + a * 2.2, 0.05, z + b * 1.75),
+      ])),
+    ]
+  })
+  malla(scene, une(plazas), mat.VC)
 }
 
 /** Las chispas que levanta el anillo. */

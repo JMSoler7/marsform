@@ -1,3 +1,4 @@
+import { CHASIS_DE } from '../render/automata'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
@@ -140,6 +141,9 @@ export default function Muralla({
     const { J } = partida
     const dibujo = partida.crearEscena(lienzo.current, J, {
       semilla: partida.semilla, anillo: partida.anillo,
+      // Las máquinas que no han salido a esta batalla se ven dentro del muro.
+      reserva: (player?.soldiers ?? []).filter((one) => !J.bots.some((b) => b.id === one.id))
+        .map((one) => ({ chasis: CHASIS_DE[one.type?.key] ?? 'raso', nivel: one.level, roto: !!one.vuelve })),
     })
     escena.current = dibujo
     let raf = 0
