@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Marco del mapa en la muralla: el color de su palabra",
+    "texto": "En el mapa, el marco de una celda por conquistar tiene ahora el color de su dificultad en las tres conquistas: verde si es fácil, ámbar si es normal y rojo si es difícil.",
+    "pr": 807,
+    "issue": 800
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Marte plegado hasta que algo suba",
     "texto": "Al empezar, Marte muestra solo el próximo hito y la gente; las barras aparecen en cuanto algo sube, o al pulsar el hito.",
     "pr": 806,
