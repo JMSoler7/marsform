@@ -1,3 +1,4 @@
+import hashlib
 import math
 from decimal import ROUND_DOWN, Decimal
 
@@ -81,9 +82,10 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
 
         # Los tramos de una conquista perdida, para verlos en el mapa (§18). Una celda intacta no
         # los lleva, aunque sus alturas de partida no sean cero.
-        heights = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
-        if heights != catalogo.MURALLA['alturas_iniciales']:
-            data['muralla'] = heights
+        if parcel.muralla and requesting_player is not None:
+            seed = requesting_player.map_seed
+            if not intacta(parcel, seed):
+                data['muralla'] = alturas_de_celda(parcel, seed)
 
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
@@ -577,14 +579,33 @@ def azar_de_celda(x, y, seed):
     return terrain.cell_hash(mezcla % 65536, (mezcla // 65536) % 65536)
 
 
+def forma_de_celda(x, y, seed):
+    """El número de una celda que elige cómo tiene el muro al empezar (`motor.muralla.alturas_de`).
+    Va aparte de `azar_de_celda` para que la forma no dependa de la plaga ni del tipo de conquista.
+    """
+    return int.from_bytes(hashlib.sha256(f'forma:{x}:{y}:{seed}'.encode()).digest()[:4], 'big')
+
+
+def alturas_de_celda(parcel, seed):
+    """Las alturas de las que parte una conquista de esta celda."""
+    return muralla.alturas_de(
+        parcel.muralla, forma_de_celda(parcel.x, parcel.y, seed), reglas=catalogo.MURALLA)
+
+
+def intacta(parcel, seed):
+    """Si el muro de la celda está como al principio: sin nada guardado, o guardado igual."""
+    inicial = muralla.alturas_de(
+        None, forma_de_celda(parcel.x, parcel.y, seed), reglas=catalogo.MURALLA)
+    return alturas_de_celda(parcel, seed) == inicial
+
+
 def tipo_de_celda(parcel, player, a_pie=None):
     """`motor.pilones.MURALLA`, `NIDO` u `ORUGA`. Una celda con el muro a medias sigue siendo muralla."""
     if a_pie is None:
         a_pie = hay_conquistas_a_pie(player)
-    if (not a_pie or muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
-            != catalogo.MURALLA['alturas_iniciales']):
-        return pilones.MURALLA
     seed = player.map_seed
+    if not a_pie or not intacta(parcel, seed):
+        return pilones.MURALLA
     return pilones.tipo_de(
         parcel.x, parcel.y, seed, azar_de_celda(parcel.x, parcel.y, seed), reglas=catalogo.PILONES)
 
@@ -594,7 +615,7 @@ def serialize_briefing(parcel, player, pedida=None):
     son las de la escuadra `pedida` (chasis), o las de la propuesta si no vale o no se pide.
     """
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
-    alturas = muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+    alturas = alturas_de_celda(parcel, player.map_seed)
     soldiers = player.soldiers()
     # Sin nadie libre, las cifras son las de la colonia entera: la celda no cambia por las averías.
     crew = cuadrilla_libre(soldiers) or cuadrilla_libre(soldiers, todos=True)

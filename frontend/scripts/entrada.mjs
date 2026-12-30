@@ -47,7 +47,8 @@ def lee(nombre):
 
 reglas = lee('muralla.json')
 crece = {one['key']: Decimal(one['power_growth']) for one in lee('chasis.json')}
-alturas = muralla.alturas_de([], reglas=reglas)
+# El retrato es siempre el de la primera forma.
+alturas = muralla.alturas_de([], 0, reglas=reglas)
 automatas = [
     {'id': i, 'chasis': key, 'nombre': key,
      **muralla.estadisticas(key, 3, crece[key], reglas=reglas)}

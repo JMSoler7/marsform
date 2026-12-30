@@ -26,7 +26,7 @@ from .motor import (
     zonas,
 )
 from .serializers import (
-    azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
+    alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
     tipo_de_celda,
 )
@@ -682,7 +682,7 @@ def start_game(request):
         heights = None
         difficulty = oruga.dificultad(parcel.ring, cuadrilla=crew_stats, reglas=ORUGA)
     else:
-        heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
+        heights = alturas_de_celda(parcel, seed)
         difficulty = dificultad_de_muralla(
             parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
             alturas=heights, cuadrilla=crew_stats, azar=azar_de_celda(x, y, seed))
@@ -772,13 +772,16 @@ def finish_game(request):
                 _averiar(units[pk], repair, now)
 
     active = player.active_parcels()
+    # La forma del muro de la celda sale de la semilla de su planeta.
+    with player.en(parcel.planeta.cuerpo):
+        celda = serialize_parcel(parcel, player, now, active)
     return Response({
         'ganada': won,
         'botin': str(loot),
         # Lo descubierto: un taller (una máquina nueva) o un módulo, montado o por montar.
         'premio': found,
         'averia_segundos': repair,
-        'parcel': serialize_parcel(parcel, player, now, active),
+        'parcel': celda,
         'player': serialize_player(player, active),
     })
 

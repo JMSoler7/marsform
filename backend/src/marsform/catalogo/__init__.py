@@ -140,16 +140,26 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
     """Las cifras de la conquista jugada. Ver `motor.muralla`."""
     datos = leer_json(ruta)
     secciones = {
-        'alturas_iniciales', 'dificultad', 'duracion', 'averia',
+        'formas_iniciales', 'dificultad', 'duracion', 'averia',
         'recarga_minima', 'brigada', 'automatas', 'tirador', 'escuadra', 'plagas',
         'modulos', 'tirador_mejoras'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     if type(datos['escuadra']) is not int or datos['escuadra'] < 1:
         raise CatalogoError(f'{ruta.name}: «escuadra» es cuántos autómatas entran, desde 1')
-    alturas = datos['alturas_iniciales']
-    if not alturas or not all(0 <= altura < 1 for altura in alturas):
-        raise CatalogoError(f'{ruta.name}: «alturas_iniciales» van de 0 a menos de 1')
+    formas = datos['formas_iniciales']
+    # Las alturas, como las guarda el servidor al perder (`motor.muralla.revisar`): si no, una
+    # celda intacta dejaría de parecerlo.
+    if (not isinstance(formas, list) or not 4 <= len(formas) <= 5
+            or not all(isinstance(forma, list) and len(forma) == 7 for forma in formas)
+            or not all(type(a) in (int, float) and (a == 1 or 0 <= a < 0.99) and round(a, 3) == a
+                       for forma in formas for a in forma)
+            or not all(sum(forma) / len(forma) < 0.5 for forma in formas)
+            or len({tuple(forma) for forma in formas}) != len(formas)):
+        raise CatalogoError(
+            f'{ruta.name}: «formas_iniciales» son cuatro o cinco formas distintas de siete tramos, '
+            'cada tramo cerrado (1) o de 0 a menos de 0.99, con tres decimales como mucho, y '
+            'menos de la mitad de muro de media')
     averia = datos['averia']
     if (not isinstance(averia, dict) or set(averia) != {'base', 'por_anillo', 'max'}
             or not all(type(valor) is int for valor in averia.values())

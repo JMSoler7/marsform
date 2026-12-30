@@ -1,6 +1,7 @@
 /**
  * Comprueba los choques de «La muralla avanza» sin pintar nada. Por la entrada llega
- * `{ casos: [{ dificultad, automatas }], semillas }`; por la salida:
+ * `{ casos: [{ dificultad, automatas }], semillas, alturas }` (sin `alturas`, las de aquí); por la
+ * salida:
  *
  * - de las partidas de la IA: los `cruces` de un tramo cerrado, los de uno a medias sin saltar
  *   (`andando`), los `saltos`, las veces que un bicho se queda `encima` de un muro o está metido
@@ -18,7 +19,7 @@ import { text } from 'node:stream/consumers'
 import { createServer } from 'vite'
 import { juegaPaso } from './muralla-ia.mjs'
 
-const { casos, semillas } = JSON.parse(await text(process.stdin))
+const { casos, semillas, alturas: pedidas } = JSON.parse(await text(process.stdin))
 const vite = await createServer({
   root: new URL('..', import.meta.url).pathname,
   logLevel: 'silent',
@@ -87,7 +88,7 @@ function paso(J, rocas, rastro) {
 
 for (const { dificultad, automatas } of casos) {
   for (let semilla = 1; semilla <= semillas; semilla++) {
-    for (const alturas of ALTURAS) {
+    for (const alturas of pedidas ?? ALTURAS) {
       const J = crearPartida({ semilla: semilla * 7919, dificultad, alturas, automatas })
       const rocas = piedras(semilla * 7919).filter((o) => o.r)
       const rastro = new Map()

@@ -35,9 +35,13 @@ class Final(NamedTuple):
     caidos: set
 
 
-def alturas_de(guardadas, *, reglas):
-    """Las alturas con las que empieza una partida: las guardadas o las de una celda intacta."""
-    iniciales = reglas['alturas_iniciales']
+def alturas_de(guardadas, forma, *, reglas):
+    """Las alturas con las que empieza una partida: las guardadas o las de la celda intacta.
+
+    `forma` es el número de la celda que elige entre las `formas_iniciales`: con el mismo, la misma.
+    """
+    formas = reglas['formas_iniciales']
+    iniciales = formas[forma % len(formas)]
     if len(guardadas or []) == len(iniciales):
         return list(guardadas)
     return list(iniciales)
@@ -267,7 +271,7 @@ def revisar(*, ganada, alturas, duracion, caidos, automatas, transcurrido, dific
     Es una validación mínima: la partida corre en el navegador. `automatas` son los que entraron,
     `transcurrido` los segundos de reloj desde que empezó y `dificultad` la congelada entonces.
     """
-    if (not isinstance(alturas, list) or len(alturas) != len(reglas['alturas_iniciales'])
+    if (not isinstance(alturas, list) or len(alturas) != len(reglas['formas_iniciales'][0])
             or not all(_numero(a) and 0 <= a <= 1 for a in alturas)):
         return Rechazo(ALTURAS)
     cerrados = [a >= CERRADO for a in alturas]
