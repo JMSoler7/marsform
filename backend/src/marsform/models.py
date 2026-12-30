@@ -1227,6 +1227,8 @@ class ConquistaJugada(models.Model):
     semilla = models.PositiveBigIntegerField()
     # Los parámetros congelados al empezar.
     dificultad = models.JSONField()
+    # Las barras del tirador al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    tirador = models.JSONField(null=True, blank=True)
     resultado = models.CharField(max_length=12, blank=True, default=ABIERTA)
     iniciada_en = models.DateTimeField()
     terminada_en = models.DateTimeField(null=True, blank=True)
@@ -1252,6 +1254,8 @@ class ConquistaAutomata(models.Model):
         ConquistaJugada, related_name='automatas', on_delete=models.CASCADE)
     soldier = models.ForeignKey(Soldier, related_name='conquistas', on_delete=models.CASCADE)
     caido = models.BooleanField(default=False)
+    # Los módulos montados al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    modulos = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ('id',)
@@ -1305,6 +1309,8 @@ class Incursion(models.Model):
     anillo = models.PositiveIntegerField()
     nivel = models.PositiveIntegerField()
     tuneles = models.PositiveIntegerField()
+    # Las barras del tirador al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    tirador = models.JSONField(null=True, blank=True)
     resultado = models.CharField(max_length=12, blank=True, default=ABIERTA)
     iniciada_en = models.DateTimeField()
     terminada_en = models.DateTimeField(null=True, blank=True)
@@ -1329,6 +1335,8 @@ class IncursionAutomata(models.Model):
     incursion = models.ForeignKey(Incursion, related_name='automatas', on_delete=models.CASCADE)
     soldier = models.ForeignKey(Soldier, related_name='incursiones', on_delete=models.CASCADE)
     caido = models.BooleanField(default=False)
+    # Los módulos montados al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    modulos = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ('id',)
@@ -1352,6 +1360,8 @@ class Saqueo(models.Model):
     recurso = models.CharField(max_length=20)
     nivel = models.PositiveIntegerField()
     valores = models.JSONField()
+    # Las barras del tirador al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    tirador = models.JSONField(null=True, blank=True)
     resultado = models.CharField(max_length=12, blank=True, default=ABIERTO)
     iniciada_en = models.DateTimeField()
     terminada_en = models.DateTimeField(null=True, blank=True)
@@ -1379,6 +1389,8 @@ class SaqueoAutomata(models.Model):
     saqueo = models.ForeignKey(Saqueo, related_name='automatas', on_delete=models.CASCADE)
     soldier = models.ForeignKey(Soldier, related_name='saqueos', on_delete=models.CASCADE)
     caido = models.BooleanField(default=False)
+    # Los módulos montados al empezar, `{key: nivel}`. `None`: partida anterior, no se sabe.
+    modulos = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ('id',)
