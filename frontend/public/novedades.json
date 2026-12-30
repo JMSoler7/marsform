@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Barra de recursos: la electricidad y los componentes, con «/h» para no confundirlos con lo guardado",
+    "texto": "En la barra de arriba, la electricidad y los componentes llevan ahora «/h», para distinguir lo que sobra por hora de lo que tienes guardado.",
+    "pr": 784,
+    "issue": 781
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Entrada del saqueo: avisar antes de salir si el almacén de ese material está lleno",
     "texto": "Antes de salir de saqueo, cada destino avisa si el almacén de ese material está lleno o cuántas toneladas caben.",
     "pr": 783,
