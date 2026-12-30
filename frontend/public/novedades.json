@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Tutorial: la tarjeta de «Niebla» ilumina el nido más cercano",
+    "texto": "El tutorial ahora te señala en el mapa el nido más cercano cuando te habla de la niebla.",
+    "pr": 762,
+    "issue": 756
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Incursión sin Trípode en pie: la ficha del nido y la derrota llevan al saqueo",
     "texto": "Si tu Trípode está averiado, la ficha del nido y la derrota de la incursión te llevan ahora al saqueo, con un Trípode de repuesto.",
     "pr": 761,
