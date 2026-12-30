@@ -33,7 +33,7 @@ Object.assign(J.mando, { ax: ruta[i + 1][0], az: ruta[i + 1][1] })
 if (pide.has('alerta')) J.S.alerta = true
 if (pide.has('rota')) { J.S.alerta = true; J.coraza.hp = 0; J.coraza.sellado = true }
 if (pide.has('herida')) { J.S.alerta = true; J.coraza.hp = J.coraza.max * 0.3 }
-const escena = crearEscena(document.querySelector('canvas'), J)
+const escena = crearEscena(document.querySelector('canvas'), J, { estilo: pide.get('estilo') ?? undefined })
 if (pide.has('arriba')) escena.entera()
 else for (let n = 0; n < 40; n++) escena.pinta(1 / 30, 0)
 document.title = 'listo'
