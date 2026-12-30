@@ -141,9 +141,9 @@ function ParamRow({
  * Mientras nada sube ni ha avanzado y no hay ningún hito (`isStill`), las barras van plegadas: tocar
  * la cabecera las despliega, con el detalle del hito, y volver a tocarla las pliega.
  *
- * Con `compact` (escritorio, `MarteCompacto`) las barras van siempre a la vista y no hay cabecera
- * mientras quede un hito: su nombre, lo que abre y la historia salen al final del detalle de las
- * barras con la marca en ámbar. Sin hitos pendientes, la cabecera es el ✓.
+ * Con `compact` (escritorio, `MarteCompacto`), en cuanto algo se mueve las barras van a la vista y no
+ * hay cabecera mientras quede un hito: su nombre, lo que abre y la historia salen al final del detalle
+ * de las barras con la marca en ámbar. Sin hitos pendientes, la cabecera es el ✓.
  */
 export default function PlanetPanel({
   planet, player, busy, onShowSources, onPlanetWork, people, compact = false,
@@ -151,7 +151,7 @@ export default function PlanetPanel({
   const { open: openKey, toggle } = useDetail('planet')
   const [unfolded, setUnfolded] = useState(false)
   if (!planet) return null
-  const still = !compact && isStill(planet)
+  const still = isStill(planet)
   const next = planet.metas.find((goal) => !goal.conseguido)
   // Plegado, la cabecera manda sobre las barras: abrir el detalle de un parámetro no las pliega.
   const toggleHead = () => {
@@ -161,13 +161,13 @@ export default function PlanetPanel({
     else if (openKey !== 'head') toggle('head')
   }
   const done = !next && planet.metas.length > 0
+  // En compacto, con algo en marcha y un hito pendiente no hay cabecera: lo suyo va en sus barras.
+  const inBars = Boolean(compact && next && !still)
   // Lo que el detalle del hito tiene que contar. Sin nada de esto ni historia, no hay caja.
   const tellsGoal = next
     && (next.sale_de_la_muralla || next.desbloquea.length > 0 || shorterRepairs(next) > 0)
-  const hasAbout = (compact && next) || tellsGoal || done || planet.historia.length > 0
+  const hasAbout = inBars || tellsGoal || done || planet.historia.length > 0
   const wallet = walletOf(player)
-  // En compacto, mientras quede un hito no hay cabecera: lo suyo va en el detalle de sus barras.
-  const inBars = Boolean(compact && next)
   const about = hasAbout && (
     <div className="hud-planet-about">
       {inBars && (
@@ -220,7 +220,7 @@ export default function PlanetPanel({
               {done && <b className="hud-planet-next is-done">✓</b>}
             </button>
           )}
-          {openKey === 'head' && about}
+          {openKey === 'head' && !inBars && about}
           {people}
         </div>
         {(!still || unfolded) && (
