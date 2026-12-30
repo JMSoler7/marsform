@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Muralla: «fácil», «normal» o «difícil», como el nido y la oruga",
+    "texto": "Antes de entrar, las celdas de muralla ya dicen «fácil», «normal» o «difícil», como los nidos y la oruga, para que puedas compararlas de un vistazo.",
+    "pr": 803,
+    "issue": 795
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Tutorial: al pedir «Conquistar», iluminar la ficha entera y quitar la frase repetida",
     "texto": "En el tutorial, la ficha de la celda se ve entera antes de conquistar, con lo que te espera y lo que ganas.",
     "pr": 802,
