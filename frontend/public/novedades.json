@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Guardar en cada partida los módulos y las mejoras con que se entra",
+    "texto": "Cada partida guarda ahora con qué módulos y mejoras del tirador se entró, para poder equilibrar el juego.",
+    "pr": 848,
+    "issue": 843,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Barra de abajo en escritorio: fuera el botón ▦ y su ventana del sector",
     "texto": "En el ordenador, la barra de abajo queda en Máquinas, Saqueo y el menú: se ha quitado el botón del mapa pequeño, y para ver más terreno basta con alejar con la rueda.",
     "pr": 847,
