@@ -7,6 +7,7 @@ import { cierraVieja, guardaAMedias, olvidaAMedias } from '../game/incursion/cie
 import { cuadrilla } from '../game/incursion/escolta'
 import { MANDOS } from '../game/incursion/mandos'
 import CargaCelda from './CargaCelda'
+import Glyph from './Glyph'
 import { Botones, Campo, Pausa, Tarjeta, tarjetas } from './Combate'
 import { Averias } from './Muralla'
 import './Muralla.css'
@@ -23,7 +24,7 @@ const TITULOS = {
  * en el navegador y le manda el resultado. three y las reglas van en su propio trozo del build.
  */
 export default function Incursion({
-  nido, escolta, player, onClose, onWon, onRetry, onPlayer,
+  nido, escolta, player, onClose, onWon, onRetry, onLoot, onPlayer,
 }) {
   const [partida, setPartida] = useState(null)
   const [error, setError] = useState(null)
@@ -119,8 +120,10 @@ export default function Incursion({
   const resumen = fin && (!ganada || !!envio?.error)
   useEscape(() => { if (error || fin) onClose() })
 
-  const otraVez = resumen && J.S.fin !== 'ganas' && envio && !envio.error
-    && !!cuadrilla(envio.player).lider
+  const perdida = resumen && J.S.fin !== 'ganas' && envio && !envio.error
+  const otraVez = perdida && !!cuadrilla(envio.player).lider
+  // Sin quien mande, en vez de «Otra vez», el saqueo, que se juega igual (§20).
+  const sinNadie = perdida && !otraVez
   const caidos = fin && J.S.fin !== 'ganas' ? J.resultado().caidos.length : 0
 
   return (
@@ -197,13 +200,21 @@ export default function Incursion({
                 Otra vez
               </button>
             )}
+            {sinNadie && (
+              <button
+                ref={principal} type="button" className="btn btn-go" title="Intro" onClick={onLoot}
+              >
+                <Glyph name="chest" size={14} />
+                Saqueo
+              </button>
+            )}
             <button
-              ref={otraVez ? undefined : principal}
-              type="button" className={otraVez ? 'btn' : 'btn btn-go'}
-              title={otraVez ? undefined : 'Intro'}
+              ref={otraVez || sinNadie ? undefined : principal}
+              type="button" className={otraVez || sinNadie ? 'btn' : 'btn btn-go'}
+              title={otraVez || sinNadie ? undefined : 'Intro'}
               disabled={!envio} onClick={onClose}
             >
-              {envio ? 'Volver al mapa' : 'Guardando…'}
+              {!envio ? 'Guardando…' : sinNadie ? 'Mapa' : 'Volver al mapa'}
             </button>
           </div>
         </div>

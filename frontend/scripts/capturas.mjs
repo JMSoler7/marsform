@@ -113,6 +113,8 @@ const PAGINAS = [
   { nombre: 'brigada-averiados', url: 'mapcheck.html?still&averiados&ahora&dock=closed&sel=no&situacion', lista: marcada },
   // Todos averiados: la barra y la ficha enseñan la cuenta atrás.
   { nombre: 'todos-averiados', url: 'mapcheck.html?still&averiados&vuelve=108&ahora&dock=closed&sel=2,3', lista: marcada },
+  // La ficha de un nido con el Trípode averiado: en vez de «Entrar», el saqueo.
+  { nombre: 'nido-averiado', url: 'mapcheck.html?still&niebla&nido&averiados&dock=closed&sel=0,-2', lista: marcada },
   { nombre: 'celda-dura', url: 'mapcheck.html?still&boveda&gigante&dock=closed&sel=2,3', lista: marcada },
   // La ficha del taller y la de la cochera, con la tabla abierta.
   { nombre: 'taller-series', url: 'mapcheck.html?still&dock=closed&sel=0,1', lista: marcada, pulsa: '.ladder-toggle' },
