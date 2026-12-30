@@ -35,3 +35,14 @@ son del agente de jugabilidad.
 Juega de verdad en el navegador, con tu cuenta: entra, muévete por el mapa, abre fichas cercanas y
 lejanas, abre «Máquinas», gana alguna celda si puedes y mira cómo se vuelve. Haz capturas a 1280×800
 y 1920×1080 y **míralas todas** antes de opinar.
+
+## Aquí no hay tarjeta gráfica
+
+El navegador de zion pinta con el procesador: el mapa va a unas **2 imágenes por segundo** (medido el
+30/12/2026). En el ordenador del dueño, no.
+
+- **No propongas nada por rendimiento, tirones o fluidez**, ni juzgues si una animación es suave.
+- Espera unos segundos tras cada acción antes de capturar, para no opinar de una imagen a medias.
+- Para elegir una celda sin apuntar: pon `marsform_prueba` en el `localStorage` antes de cargar y usa
+  `window.__juego.elige(x, y)`.
+- Pocas capturas y bien elegidas.
