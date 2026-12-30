@@ -221,8 +221,38 @@ export function crearConquista(datos) {
     if (nido.aguanta < G.aguanta) return
     nido.cerrado = true
     emite('cerrado', { x: nido.x, z: nido.z })
-    // El nido ya no pare y el muro es firme: queda acabar con los que siguen fuera.
-    for (const b of P.bichos) b.va = null
+    // Lo cercado ya es colonia: los vuestros que se hayan quedado fuera entran, y a los bichos de
+    // fuera los fríe el muro. Queda acabar con los de dentro.
+    const cerco = [[M.muralla, -13], ...pilones.map((p) => [p.x, p.z]), [M.muralla, 13]]
+    const dentro = (o, margen = 0) => {
+      let si = false
+      for (let i = 0, j = cerco.length - 1; i < cerco.length; j = i++) {
+        const [ax, az] = cerco[i]
+        const [bx, bz] = cerco[j]
+        if ((az > o.z) !== (bz > o.z) && o.x < ((bx - ax) * (o.z - az)) / (bz - az) + ax) si = !si
+      }
+      if (!si || !margen) return si
+      // Ni pegado al muro de luz.
+      return cerco.every(([ax, az], i) => {
+        const [bx, bz] = cerco[(i + 1) % cerco.length]
+        const t = max(0, min(1, ((o.x - ax) * (bx - ax) + (o.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
+        return i === cerco.length - 1 || hypot(o.x - ax - (bx - ax) * t, o.z - az - (bz - az) * t) > margen
+      })
+    }
+    for (const m of P.todos) {
+      if (dentro(m, 2)) continue
+      // Hacia el nido, que queda dentro, lo justo.
+      const l = hypot(nido.x - m.x, nido.z - m.z) || 1
+      for (let k = 0; k < 80 && !dentro(m, 2); k++) {
+        m.x += ((nido.x - m.x) / l) * 0.5
+        m.z += ((nido.z - m.z) / l) * 0.5
+      }
+      emite('impulso', { x: m.x, z: m.z })
+    }
+    for (const b of P.bichos) {
+      b.va = null
+      if (!b.dead && !dentro(b)) P.hiere(b, 1e6, 0, 0)
+    }
     if (vivos()) di('Encerrado: acaba con los que quedan', 3)
     else {
       di('Encerrado', 2.4)

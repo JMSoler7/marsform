@@ -115,6 +115,7 @@ export function useCombate(partida, modo) {
       const p = raton.current && dibujo.apunta(...raton.current)
       if (p) Object.assign(J.mando, { ax: p.x, az: p.z })
     }
+    let fallo = false
     const avanza = (dt, real, pintando = true) => {
       resto = Math.min(0.1, resto + dt)
       while (resto >= PASO) {
@@ -153,11 +154,23 @@ export function useCombate(partida, modo) {
       const real = Math.max(0, (t - antes) / 1000)
       antes = t
       if (enPausa.current) return
-      manda()
-      avanza(Math.min(real, 0.05), real)
-      if (t - ultimoHud > 80) {
-        ultimoHud = t
-        repinta()
+      // Si algo falla a media partida, que no se quede clavada sin decir nada: se sigue, se enseña
+      // el fallo y se guarda (`marsform.ultimo_fallo`) para poder arreglarlo.
+      try {
+        manda()
+        avanza(Math.min(real, 0.05), real)
+        if (t - ultimoHud > 80) {
+          ultimoHud = t
+          repinta()
+        }
+      } catch (e) {
+        if (!fallo) {
+          fallo = true
+          console.error(e)
+          localStorage.setItem('marsform.ultimo_fallo', `${new Date().toISOString()} ${e.stack ?? e}`.slice(0, 3000))
+          setMensaje(`Fallo: ${e.message}`)
+        }
+        J.sucesos.length = 0
       }
     }
     avanza(PASO, PASO)

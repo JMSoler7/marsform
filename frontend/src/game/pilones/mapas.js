@@ -1,7 +1,7 @@
 /**
  * El mapa de un nido (`docs/diseno.md` §21). La forma la decide la celda y la manda el servidor: 0 y
- * 1, el nido en medio con cinco o cuatro pilones; 2, contra la pared, con tres. A un lado está
- * nuestra muralla (`muralla`, su x): en 0 y 1 el cerco sale de ella y vuelve a ella.
+ * 1, el nido en medio con cinco o cuatro pilones; 2, con tres, más lejos. A un lado está nuestra
+ * muralla (`muralla`, su x): el cerco siempre sale de ella y vuelve a ella.
  */
 import { azar } from '../muralla/geometria.js'
 
@@ -26,20 +26,15 @@ export function creaMapa(semilla, forma) {
   // Nuestra muralla, a un lado del campo: se sale de ella y el cerco se le anexiona.
   const muralla = -41
   const base = { salida: [-35, 0], muralla }
-  if (forma === 2) {
-    const c = [32, 0]
-    const pilones = [PI - 1.05, PI, PI + 1.05].map((a) => polar(a, 27, ...c))
-    return {
-      ...base, claros: [[0, 0, 40], [-38, 0, 12]], pilones, nido: { x: c[0], z: c[1], r: 4.6 },
-      penas: siembra(R, 9, { q0: 8, q1: 36, r0: 2.2, libre: [[-38, 0, 14], [...c, 13], ...pilones.map((p) => [...p, 7])] }),
-      muros: [[[24, 38], 0], [0, 1], [1, 2], [2, [24, -38]]],
-    }
-  }
   const n = 5 - forma
-  const pilones = Array.from({ length: n }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / n), 20))
+  // Con tres, el cerco es más grande y hay peñascos también por dentro.
+  const pilones = Array.from({ length: n }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / n), forma === 2 ? 25 : 20))
   return {
     ...base, claros: [[0, 0, 42], [-38, 0, 12]], pilones, nido: { x: 0, z: 0, r: 4.6 },
-    penas: siembra(R, 11, { q0: 26, q1: 38, libre: [[-38, 0, 12], ...pilones.map((p) => [...p, 6])] }),
+    penas: siembra(R, 11, {
+      q0: forma === 2 ? 9 : 26, q1: 38, r0: forma === 2 ? 2.2 : 1.7,
+      libre: [[-38, 0, 12], [0, 0, 9], ...pilones.map((p) => [...p, 6])],
+    }),
     // El cerco sale de nuestra muralla y vuelve a ella: lo que encierra pasa a ser colonia.
     muros: [[[muralla, -13], 0], ...pilones.slice(1).map((_, i) => [i, i + 1]), [n - 1, [muralla, 13]]],
   }
