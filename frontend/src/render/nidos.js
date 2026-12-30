@@ -1,38 +1,23 @@
 /**
- * Los nidos a tiro, **encima de la niebla** (`docs/diseno.md` §19): el contorno de la zona que
- * tapa cada uno y el nido, latiendo. `ctx` viene en coordenadas del mundo.
+ * Los nidos a tiro, latiendo **encima de la niebla** (`docs/diseno.md` §19), y el sector que se
+ * señala. `ctx` viene en coordenadas del mundo.
  */
 const VERDE = '#d4f04a'
 
-export function drawNests(ctx, nidos, tile, clock, hidden) {
+/** El sector señalado (`sectorAt`), teñido: azul si se puede entrar, gris si aún no colinda. */
+export function drawSector(ctx, { nido, celdas }, tile) {
+  ctx.fillStyle = nido ? 'rgba(88,216,232,.42)' : 'rgba(138,127,146,.36)'
+  ctx.beginPath()
+  celdas.forEach(([x, y]) => ctx.rect(x * tile, y * tile, tile, tile))
+  ctx.fill()
+}
+
+export function drawNests(ctx, nidos, tile, clock) {
   if (nidos.length === 0) return
   const calma = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ctx.save()
   ctx.lineCap = 'round'
-  for (const { x, y, celdas } of nidos) {
-    const zona = new Set(celdas.map(([cx, cy]) => `${cx},${cy}`))
-    const tapada = (cx, cy) => zona.has(`${cx},${cy}`) && hidden(cx, cy)
-    // El borde de lo que todavía tapa: cada lado que no da a otra celda suya.
-    ctx.beginPath()
-    for (const [cx, cy] of celdas) {
-      if (!hidden(cx, cy)) continue
-      for (const [dx, dy, x0, y0, x1, y1] of [
-        [0, -1, 0, 0, 1, 0], [1, 0, 1, 0, 1, 1], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1],
-      ]) {
-        if (tapada(cx + dx, cy + dy)) continue
-        ctx.moveTo((cx + x0) * tile, (cy + y0) * tile)
-        ctx.lineTo((cx + x1) * tile, (cy + y1) * tile)
-      }
-    }
-    ctx.setLineDash([])
-    ctx.strokeStyle = 'rgba(30,14,8,.55)'
-    ctx.lineWidth = Math.max(3, tile * 0.07)
-    ctx.stroke()
-    ctx.setLineDash([tile * 0.14, tile * 0.1])
-    ctx.strokeStyle = VERDE
-    ctx.lineWidth = Math.max(1.5, tile * 0.03)
-    ctx.stroke()
-    ctx.setLineDash([])
+  for (const { x, y } of nidos) {
     nido(ctx, (x + 0.5) * tile, (y + 0.5) * tile, tile, calma ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 2.4))
   }
   ctx.restore()

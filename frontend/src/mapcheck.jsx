@@ -42,6 +42,7 @@
  *   ?etapa=N  lo que ha madurado el suelo de la ciudad, de 0 (desierto) a 4 (verde)
  *   ?despejado  el sector entero sin niebla, que es el caso malo del mapa en 3D (con `&big&out=3`)
  *   ?abre     con `&niebla`, a los dos segundos se despeja un trozo: la niebla se abre
+ *   ?niebla&sectores  la niebla entera partida en sectores, y a tiro los que colindan
  *   ?niebla&nido  un nido a tiro en (0,-2), sobre la niebla (con `&sel=0,-2`, su ficha)
  *             Con `&tour=last`, la tarjeta «Niebla» lo señala
  *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás);
@@ -579,6 +580,30 @@ const FOG = (() => {
     return { x, y }
   }
   const nido = above(0)
+  if (params.has('sectores')) {
+    // Bloques mellados de unas doce celdas; el servidor los saca de la semilla.
+    const zones = new Map()
+    for (let x = -20; x <= 20; x++) {
+      for (let y = -20; y <= 20; y++) {
+        if (known.has(`${x},${y}`)) continue
+        const k = `${Math.floor((x + (y & 1)) / 4)},${Math.floor((y + ((x >> 1) & 1)) / 3)}`
+        zones.set(k, [...(zones.get(k) ?? []), [x, y]])
+      }
+    }
+    const near = ([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => known.has(`${x + a},${y + b}`))
+    const [close, far] = [[], []]
+    zones.forEach((cells) => (cells.some(near) ? close : far).push(cells))
+    return {
+      conocidas: [...known].map((k) => k.split(',').map(Number)),
+      nidos: close.map((celdas, i) => {
+        const [x, y] = celdas[(i * 5) % celdas.length]
+        return { x, y, nivel: 1 + (i % 4), despeja: celdas.length, pista: 'deposito', sellados: [], tuneles: 3, celdas, detalle: null }
+      }),
+      lejos: far,
+      pistas: close.flat().filter(near).filter((_, i) => i % 4 === 0)
+        .map(([x, y], i) => ({ x, y, brillo: i % 3 !== 1, veta: i % 3 !== 0 })),
+    }
+  }
   return {
     conocidas: [...known].map((k) => k.split(',').map(Number)),
     nidos: params.has('nido') ? [{

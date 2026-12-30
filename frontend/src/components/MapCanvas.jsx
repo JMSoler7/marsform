@@ -16,8 +16,8 @@ import {
   OPENING_SECONDS, drawFog, drawHint, drawOpening, drawUnknown, drawVignette,
 } from '../render/fog'
 import { paintBeyond } from '../render/sector'
-import { hintAt, inFog, knownCells, nestAt } from '../game/niebla'
-import { drawNests } from '../render/nidos'
+import { hintAt, inFog, knownCells, nestAt, sectorAt } from '../game/niebla'
+import { drawNests, drawSector } from '../render/nidos'
 import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
   GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetFrame,
@@ -38,7 +38,7 @@ import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import { drawHalfWall, drawWalls } from '../render/wall'
-import { deFrente, enPantalla, marcaNiebla, tumbado } from '../game/mapa3d/marcas'
+import { deFrente, enPantalla, rotulaSector, tumbado } from '../game/mapa3d/marcas'
 import { useMapa3d } from '../game/mapa3d/preferencia'
 import { casillasVistas, vista } from '../game/mapa3d/vista'
 import Glyph from './Glyph'
@@ -549,9 +549,15 @@ export default function MapCanvas({
     return cells
   }
 
+  const nestPicked = selected && nestAt(player, selected.x, selected.y)
+  const sector = (hover && !relocating && !armed && !dropTile && sectorAt(player, hover.x, hover.y))
+    || (nestPicked && sectorAt(player, nestPicked.x, nestPicked.y)) || null
+
   scene.current = {
     parcels, username, player, config, selected, origin,
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
+    // El sector de la niebla que se señala; si no, el del nido elegido.
+    sector,
     spotlight,
     building,
     footprintOf,
@@ -1359,8 +1365,8 @@ export default function MapCanvas({
         (x, y) => s.enclosed.has(cellKey(x, y)), clock)
       ;(s.player?.niebla?.pistas ?? []).forEach((hint) => drawHint(ctx, hint, tile, clock))
       drawReveal(ctx, s, tile, clock)
-      drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock,
-        (x, y) => inFog(s.known, x, y))
+      if (s.sector) drawSector(ctx, s.sector, tile)
+      drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock)
       // La silueta de la segunda máquina, **encima de la niebla**: la meta a la vista (#683).
       const goal = segundaMaquina(s.config, s.player)
       if (goal && inFog(s.known, goal.x, goal.y)) {
@@ -1418,7 +1424,7 @@ export default function MapCanvas({
       const cells = s.footprintOf(s.selected.x, s.selected.y)
       on(cells, () => selectionRing(ctx, cells, tile, clock))
     }
-    if (s.hover && !s.relocating && (hintAt(s.player, s.hover.x, s.hover.y)
+    if (s.hover && !s.relocating && !s.sector && (hintAt(s.player, s.hover.x, s.hover.y)
       || nestAt(s.player, s.hover.x, s.hover.y))) {
       on([s.hover], () => targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7'))
     }
@@ -1539,7 +1545,6 @@ export default function MapCanvas({
       .flatMap((one) => s.footprintOf(one.x, one.y)).map((one) => cellKey(one.x, one.y)))
     const drilling = s.armed === DRILL || s.relocating?.kind === DRILL
 
-    if (s.known) marcaNiebla(ctx, lens, c, s, tile, clock)
     // Lo que produce el recurso encendido en la barra; con las monedas, también el Núcleo.
     if (s.spotlight != null) {
       const colour = resourceMeta(s.spotlight).color
@@ -1584,6 +1589,7 @@ export default function MapCanvas({
       }
     }
     drawInteraction(ctx, s, tile, clock, on)
+    if (s.sector && s.hover && inFog(s.known, s.hover.x, s.hover.y)) rotulaSector(ctx, lens, c, s.sector, s.hover)
     count({ ...map3d.current.info(), celda: Math.round(tile) })
     drawPerfOverlay(ctx, w, h)
   }
@@ -1866,7 +1872,14 @@ export default function MapCanvas({
       return
     }
     if (drag.current.moved) return
-    // De la niebla solo se pulsa aquello de lo que se intuye algo, y los nidos a tiro.
+    // En la niebla se pulsa el sector entero, que abre la ficha de su nido. A los que aún no
+    // colindan con nada descubierto no se puede entrar.
+    const fogged = sectorAt(player, cell.x, cell.y)
+    if (fogged) {
+      if (fogged.nido) onSelect(fogged.nido.x, fogged.nido.y, false)
+      return
+    }
+    // Sin sectores, solo aquello de lo que se intuye algo.
     if (!isVisible(cell.x, cell.y) && !hintAt(player, cell.x, cell.y)
       && !nestAt(player, cell.x, cell.y)) return
     // Fuera del sector no hay celda que seleccionar. El servidor también lo rechaza, pero abrir

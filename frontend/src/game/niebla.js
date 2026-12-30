@@ -28,6 +28,30 @@ export function nestAt(player, x, y) {
   return (player?.niebla?.nidos ?? []).find((one) => one.x === x && one.y === y) ?? null
 }
 
+const porNiebla = new WeakMap()
+
+/**
+ * El sector de la niebla en el que cae (x, y): `{ nido, celdas }`, o `null` si ya se ve. `nido` es la
+ * ficha del suyo, o `null` si todavía no colinda con nada descubierto y no se puede entrar.
+ */
+export function sectorAt(player, x, y) {
+  const niebla = player?.niebla
+  if (!niebla) return null
+  let sectores = porNiebla.get(niebla)
+  if (!sectores) {
+    const vistas = knownCells(player)
+    sectores = new Map()
+    const apunta = (celdas, nido) => {
+      const sector = { nido, celdas: celdas.filter(([a, b]) => !vistas.has(cellKey(a, b))) }
+      sector.celdas.forEach(([a, b]) => sectores.set(cellKey(a, b), sector))
+    }
+    ;(niebla.nidos ?? []).forEach((nido) => apunta(nido.celdas, nido))
+    ;(niebla.lejos ?? []).forEach((celdas) => apunta(celdas, null))
+    porNiebla.set(niebla, sectores)
+  }
+  return sectores.get(cellKey(x, y)) ?? null
+}
+
 /**
  * El nido más cercano a la colonia (`colonia`, sus celdas), o `null` si no hay ninguno. El desempate
  * va por coordenada para que la marca del tutorial no salte.

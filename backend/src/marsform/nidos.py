@@ -26,7 +26,7 @@ def a_tiro(player, conocidas=None):
     cleared = {index for index, zone in enumerate(mapa.zonas) if zone.celdas <= conocidas}
     cleared |= {
         mapa.de[cell] for cell, row in saved.items() if row.despejada_en and cell in mapa.de}
-    return mapa, saved, zonas.a_tiro(mapa, despejadas=cleared, colonia=player.cells_held())
+    return mapa, saved, zonas.a_tiro(mapa, despejadas=cleared, conocidas=conocidas)
 
 
 def vigias(player):
@@ -65,11 +65,21 @@ def ficha(player, mapa, saved, index, *, conocidas, torres):
 
 def fichas(player, conocidas=None):
     """Las fichas de los nidos a tiro."""
+    return sectores(player, conocidas)[0]
+
+
+def sectores(player, conocidas=None):
+    """Lo que queda por descubrir, para el mapa: las fichas de los nidos a tiro y, de las demás zonas
+    en la niebla, solo sus celdas. A esas todavía no se puede entrar."""
     if not player.con_niebla:
-        return []
+        return [], []
     if conocidas is None:
         conocidas = player.conocidas()
     mapa, saved, indices = a_tiro(player, conocidas)
     torres = vigias(player)
-    return [
+    cards = [
         ficha(player, mapa, saved, index, conocidas=conocidas, torres=torres) for index in indices]
+    far = [
+        sorted(zone.celdas) for index, zone in enumerate(mapa.zonas)
+        if index not in indices and not zone.celdas <= conocidas]
+    return cards, far

@@ -9,7 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { ALCANCE, angulo, azar, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
+import { ALCANCE, angulo, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'
@@ -17,7 +17,7 @@ import { cuerpoAutomata } from './automatas'
 import { crearBarras } from './barras'
 import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
-import { crearCierre, dibujaColonia } from './invernaderos'
+import { crearCierre, dibujaColonia } from './colonia'
 import { dibujaAmbiente, LUCES, ponLuz } from './luz'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
@@ -32,6 +32,8 @@ import { SONIDOS } from './sonido'
 
 const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
+const PISADA = new THREE.Color('#b98462')
+const VERDES = [new THREE.Color('#3f7a3c'), new THREE.Color('#9cc25a')]
 
 /**
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
@@ -39,8 +41,11 @@ const rr = (a, b) => a + R() * (b - a)
  *
  * `toma` es para sacar una imagen fija (`scripts/entrada.mjs`): otra cámara (`desde`, `a`, `fov`),
  * lo que cambie de la luz de noche (`luz`) y sin las marcas de juego. La partida no la usa.
+ *
+ * `verde`, de 0 a 1, es cuánto ha reverdecido la colonia. Sin terraformar, dentro del muro hay
+ * desierto pisado, como en el mapa.
  */
-export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
+export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -115,9 +120,6 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   const fx = crearEfectos(scene)
   // En una imagen fija no hay marcas de juego.
   const barrasGigantes = toma ? null : crearBarras(lienzo, { calma })
-  // El decorado sale de la semilla: la misma celda se ve siempre igual.
-  const S0 = azar(semilla ^ 0x5eed)
-  const sr = (a, b) => a + S0() * (b - a)
 
   // ---------- el suelo ----------
   const hash = (x, z) => {
@@ -159,17 +161,20 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     gp.setY(i, altura(x, z))
     const rojo = K.copy(tierra).lerp(clara, clamp(n * 1.3 - 0.1))
       .lerp(sombra, clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
-    const verde = new THREE.Color('#3f7a3c').lerp(new THREE.Color('#9cc25a'), n)
-    ;(x < -12.2 ? verde : rojo).toArray(gc, i * 3)
-    base.push({ rojo, verde, en, d: hypot(x + 12, z * 0.6) })
+    const pisada = rojo.clone().lerp(PISADA, 0.5)
+    const hierba = K.copy(VERDES[0]).lerp(VERDES[1], n)
+    ;(x < -12.2 ? pisada.clone().lerp(hierba, clamp((n - 0.95 + verde * 0.96) * 5) * 0.95 * (verde > 0 ? 1 : 0)) : rojo)
+      .toArray(gc, i * 3)
+    base.push({ rojo, pisada, en, d: hypot(x + 12, z * 0.6) })
   }
   GG.setAttribute('color', new THREE.BufferAttribute(gc, 3))
   GG.computeVertexNormals()
   malla(scene, GG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })).castShadow = false
-  function reverdece(r) {
+  /** El suelo pasa a ser de la colonia, desde la muralla hacia fuera. */
+  function pisa(r) {
     for (let i = 0; i < base.length; i++) {
       const b = base[i]
-      if (b.en) K.copy(b.rojo).lerp(b.verde, clamp((r - b.d) / 3)).toArray(gc, i * 3)
+      if (b.en) K.copy(b.rojo).lerp(b.pisada, clamp((r - b.d) / 3)).toArray(gc, i * 3)
     }
     GG.attributes.color.needsUpdate = true
   }
@@ -209,7 +214,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     malla(scene, mergeGeometries(g), mat.VC)
   }
 
-  dibujaColonia(scene, mat)
+  dibujaColonia(scene, mat, verde)
   dibujaAmbiente(scene, luz)
 
   // ---------- los muros ----------
@@ -315,26 +320,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     }
   }
 
-  // ---------- el verde que brota al cerrar ----------
   const cierre = crearCierre(scene)
-  const plantas = []
-  {
-    const g = mergeGeometries([
-      tinta(pon(cil(0.09, 0.14, 0.9, 5), 0, 0.45, 0), '#5a3a28'),
-      ...[0, 1, 2].map((k) => tinta(pon(ico(0.62, 1), sr(-0.2, 0.2), 1 + k * 0.42, sr(-0.2, 0.2), 1 - k * 0.2),
-        ['#3f8040', '#5a9c46', '#7fb84e'][k])),
-    ])
-    while (plantas.length < 34) {
-      const x = sr(-11, 11)
-      const z = sr(-9.5, 9.5)
-      if (!dentro(x, z) || J.segs.some((s) => cerca(s, x, z)[2] < 1.4)) continue
-      const m = malla(scene, g, mat.VC)
-      m.position.set(x, 0, z)
-      m.scale.setScalar(0)
-      m.userData = { s: sr(0.5, 1.2), d: hypot(x + 12, z * 0.6) }
-      plantas.push(m)
-    }
-  }
 
   // ---------- los autómatas ----------
   const bots = J.bots.map((b, i) => {
@@ -768,16 +754,12 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     })
     postes.instanceMatrix.needsUpdate = true
     if (J.S.end && J.S.ganada) {
-      reverdece(J.S.end * 9)
+      pisa(J.S.end * 9)
       cierre(J.S.end)
       porton.position.y = -min(WH + 0.7, J.S.end * 1.6)
-      for (const p of plantas) {
-        const t = clamp((J.S.end * 9 - p.userData.d - 2) / 5)
-        p.scale.setScalar(p.userData.s * (t < 1 ? 1.2 * sin(t * PI * 0.6) * 0.97 : 1.1))
-      }
     }
   }
-  reverdece(-9)
+  pisa(-9)
 
   // ---------- calidad que se adapta ----------
   let lentos = 0

@@ -817,13 +817,15 @@ def serialize_fog(player):
         veta = terrain.yacimiento(x, y, seed, cuerpo) is not None
         if brillo or veta:
             hints.append({'x': x, 'y': y, 'brillo': brillo, 'veta': veta})
+    a_tiro, lejos = nidos.sectores(player, conocidas)
     return {
         'conocidas': [
             [x, y] for x, y in sorted(conocidas, key=lambda c: (c[1], c[0]))
             if terrain.in_world(x, y, cuerpo)],
         'pistas': hints,
-        # Los nidos a tiro.
-        'nidos': nidos.fichas(player, conocidas),
+        # Los nidos a tiro y, sin nada más, las celdas de cada zona a la que aún no se llega.
+        'nidos': a_tiro,
+        'lejos': lejos,
     }
 
 
