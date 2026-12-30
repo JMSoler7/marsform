@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Tutorial: al pedir «Conquistar», iluminar la ficha entera y quitar la frase repetida",
+    "texto": "En el tutorial, la ficha de la celda se ve entera antes de conquistar, con lo que te espera y lo que ganas.",
+    "pr": 802,
+    "issue": 794
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Saqueo: fuera las seis casillas vacías y la cifra tachada del final",
     "texto": "En el saqueo desaparecen las casillas negras y la cifra tachada, y la veta que picas se ve mejor: aro azul y cristales que van menguando.",
     "pr": 798,
