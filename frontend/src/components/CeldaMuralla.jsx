@@ -13,7 +13,7 @@ import { formatAmount } from '../game/resources'
 import { NIVELES } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
-const TIPOS = { muralla: 'Muralla', nido: 'Nido', oruga: 'Oruga' }
+const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
