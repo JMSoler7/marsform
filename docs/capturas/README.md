@@ -39,3 +39,7 @@ celda-gigante celda-libre`.
 
 `704-*-1280.png`: la ficha de la cochera al elegir mejora, la del taller del Trípode con las suyas y
 sus Trípodes mejorados en la batalla (#704).
+
+`852-inicio-*.png` y `852-lados-*.png`: el Núcleo fuera de la muralla al empezar y dentro con las celdas
+de sus lados ganadas (#852), en 3D y en 2D, a 1280×800. Las celdas de los lados se dieron en la base
+de datos de prueba, sin jugar su conquista.

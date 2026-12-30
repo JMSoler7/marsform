@@ -3,8 +3,9 @@
  * sacada del 3D a imagen (`piezas3d.js`).
  *
  * La lógica es la que el servidor impone en `Player.touches_colony`: un tramo por cada lado que da
- * a terreno que no es del recinto, y una torre donde se cruzan dos de esos lados. El Núcleo cuenta
- * como parte del recinto, así que la muralla pasa por fuera de él.
+ * a terreno que no es del recinto, y una torre donde se cruzan dos de esos lados. El Núcleo entra en
+ * el recinto solo cuando ninguna celda de su alrededor tiene candado (`nucleoEncerrado`, en
+ * `game/city.js`): mientras tanto la muralla pasa entre él y la colonia; después, por fuera de él.
  *
  * Cada pieza tiene su sombra aparte: se pintan todas las sombras y luego los muros, de norte a sur.
  */
