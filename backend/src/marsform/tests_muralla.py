@@ -1000,6 +1000,21 @@ class TiradorTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class PuntoDebilTests(SimpleTestCase):
+    """El gigante se descubre al ir a pisar (#858), en la simulación de verdad
+    (`muralla-debil.mjs`, que lleva las comprobaciones).
+    """
+
+    def test_el_punto_debil_se_abre_al_pisar_y_corta_el_pisoton(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-debil.mjs')],
+            capture_output=True, text=True, timeout=120)
+
+        self.assertEqual(salida.returncode, 0, salida.stderr)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class AlcanceTests(SimpleTestCase):
     """Hasta dónde llegan el Cañonazo y el Congelar (#701), en la simulación de verdad
     (`muralla-alcance.mjs`).
