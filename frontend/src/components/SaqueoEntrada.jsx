@@ -57,9 +57,19 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
           {oferta?.destinos.map((one, i) => {
             const monedas = formatAmount(one.monedas)
             const material = one.recurso !== 'monedas' && `${formatAmount(one.material)} t`
+            // Lo que no cabe en el almacén se pierde: se avisa antes de salir. Las monedas no
+            // tienen techo. El hueco, en toneladas enteras, como lo guarda el servidor.
+            const reserva = material && player.reservas?.find((r) => r.key === one.recurso)
+            const hueco = reserva
+              ? Math.max(0, Math.floor(Number(reserva.techo) - Number(reserva.cantidad)))
+              : Infinity
+            const aviso = hueco === 0
+              ? 'Lleno'
+              : hueco < one.material && `caben ${formatAmount(hueco)} t`
             const nombreLargo = [
               one.nombre,
               material && `${material} de ${resourceMeta(one.recurso).label.toLowerCase()}`,
+              aviso,
               `${monedas} monedas`,
               `nivel ${one.nivel}`,
               one.arriba && 'peligroso',
@@ -76,7 +86,10 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
                   <b className="saqueo-nombre">{one.nombre}</b>
                   <span className="saqueo-cuanto">
                     {material && (
-                      <span><ResourceIcon resource={one.recurso} size={22} />{material}</span>
+                      <span>
+                        <ResourceIcon resource={one.recurso} size={22} />{material}
+                        {aviso && <em className="saqueo-sitio">{aviso}</em>}
+                      </span>
                     )}
                     <span><ResourceIcon resource="money" size={22} />{monedas}</span>
                   </span>
