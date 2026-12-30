@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Construir: fuera los «?» de las fichas; el detalle, al parar el ratón",
+    "texto": "En «Construir» ya no hay «?» sobre las fichas: deja el ratón encima o haz clic derecho para ver qué es cada edificio.",
+    "pr": 779,
+    "issue": 776
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Ficha de banco, Núcleo y perforadora: el tope, en una barra y «Lleno · Saqueo»",
     "texto": "Los bancos, el Núcleo y las perforadoras enseñan lo que han juntado en una barra y, cuando están llenos, un botón «Lleno · Saqueo» que te lleva directo al saqueo.",
     "pr": 778,
