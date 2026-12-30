@@ -6,7 +6,6 @@ import { formatAmount, resourceMeta } from '../game/resources'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
-import './Muralla.css'
 import './Saqueo.css'
 
 /**
@@ -38,20 +37,18 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
     : [...escolta, i].slice(-ESCOLTA))
 
   return (
-    <div className="muralla saqueo-entrada" role="dialog" aria-label="Saqueo">
-      <div className="saqueo-hoja">
-        <header>
-          <h2>Saqueo</h2>
-          <button
-            type="button"
-            className="btn saqueo-cerrar"
-            title="Esc"
-            aria-label="Volver al mapa"
-            onClick={onClose}
-          >
-            <Glyph name="close" size={18} />
-          </button>
-        </header>
+    <div className="saqueo-entrada" role="dialog" aria-label="Saqueo">
+      <div className="plate riveted saqueo-hoja">
+        <button
+          type="button"
+          className="pop-close"
+          title="Esc"
+          aria-label="Volver al mapa"
+          onClick={onClose}
+        >
+          <Glyph name="close" size={12} />
+        </button>
+        <h2>Saqueo</h2>
         {error && <p className="alarm">{error}</p>}
         <ul className="saqueo-destinos">
           {oferta?.destinos.map((one, i) => {
@@ -78,7 +75,7 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
               <li key={`${one.recurso}-${one.tipo}`}>
                 <button
                   type="button"
-                  className={`saqueo-destino${one.arriba ? ' is-arriba' : ''}`}
+                  className={`well saqueo-destino${one.arriba ? ' is-arriba' : ''}`}
                   title={one.lema}
                   aria-label={nombreLargo}
                   onClick={() => onGo(i, elegidos && ids)}
@@ -99,7 +96,7 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
             )
           })}
         </ul>
-        <div className="saqueo-escolta" role="group" aria-label="Con quién sales">
+        <div className="well saqueo-escolta" role="group" aria-label="Con quién sales">
           <span className="nido-automata is-lider" title="Trípode, tú">
             <AutomatonArt size={34} level={lider?.level ?? 1} chasis="raso" />
             <b>{lider ? 'Tú' : 'De repuesto'}</b>
