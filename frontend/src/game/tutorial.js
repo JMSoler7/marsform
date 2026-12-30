@@ -90,9 +90,7 @@ export const CHAIN = [
  * **El repaso**, para «Volver a ver el tutorial» en una colonia que ya ha pasado la apertura: ahí no
  * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
  */
-const NIEBLA_DE_SIEMPRE = 'Ganar una celda despeja las de alrededor.'
 const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
-const MAPA_DE_SIEMPRE = 'Cada taller trae una máquina nueva.'
 const MAPA_DE_NIDOS = 'Destruye nidos para llegar a los talleres enterrados: traen máquinas nuevas.'
 const SAQUEO = 'Sal a por monedas y material.'
 /** El botón «Saqueo» de la barra. */
@@ -104,17 +102,15 @@ const REVIEW = [
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
   ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace más fuerte a su autómata; algunas traen otro.'],
-  ['Niebla', NIEBLA_DE_SIEMPRE],
+  ['Niebla', NIEBLA_DE_NIDOS],
   ['Saqueo', SAQUEO],
-  ['El mapa', MAPA_DE_SIEMPRE],
+  ['El mapa', MAPA_DE_NIDOS],
 ]
 
 /** La tarjeta `index` del repaso, o `null` si ya no quedan. `ack` es la siguiente. */
-export function reviewStep(index, incursiones) {
+export function reviewStep(index) {
   if (index == null || index >= REVIEW.length) return null
-  const [title, siempre] = REVIEW[index]
-  const conNidos = { [NIEBLA_DE_SIEMPRE]: NIEBLA_DE_NIDOS, [MAPA_DE_SIEMPRE]: MAPA_DE_NIDOS }
-  const text = (incursiones && conNidos[siempre]) || siempre
+  const [title, text] = REVIEW[index]
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
@@ -170,8 +166,7 @@ export function tutorialStep(state) {
         return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: total() - 3 }
       }
       if (read < READ_LOOT) return { ...LOOT, goal: total() - 2 }
-      const text = player.con_incursiones ? MAPA_DE_NIDOS : LAST.text
-      return { ...LAST, text, goal: total() - 1 }
+      return { ...LAST, goal: total() - 1 }
     }
     /*
      * **Si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
@@ -316,13 +311,11 @@ function onCell(step, post, state) {
   }
 }
 
-/** La tarjeta de la niebla. Con incursiones señala el nido más cercano y, abierta, su ficha. */
+/** La tarjeta de la niebla. Señala el nido más cercano y, abierta, su ficha. */
 function fogStep(player, colonia) {
-  if (!player.con_incursiones) return FOG
-  const card = { ...FOG, text: NIEBLA_DE_NIDOS }
   const nido = nearestNest(player.niebla?.nidos, colonia)
-  if (!nido) return card
-  return { ...card, at: { x: nido.x, y: nido.y }, targets: ['map', '[data-coach="nido"]'] }
+  if (!nido) return FOG
+  return { ...FOG, at: { x: nido.x, y: nido.y }, targets: ['map', '[data-coach="nido"]'] }
 }
 
 /** La cuenta de lo que falta para el ascenso, con el foco en donde se consigue. */
@@ -353,7 +346,7 @@ const FOG = {
   closing: true,
   ack: READ_FOG,
   title: 'Niebla',
-  text: NIEBLA_DE_SIEMPRE,
+  text: NIEBLA_DE_NIDOS,
 }
 
 const LOOT = {
@@ -370,7 +363,7 @@ const LAST = {
   closing: true,
   ack: FINISHED,
   title: 'Ahora, el mapa',
-  text: 'Toma celdas con talleres enterrados: traen máquinas nuevas.',
+  text: MAPA_DE_NIDOS,
 }
 
 /** Las parcelas de esta colonia, como lista. */

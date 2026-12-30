@@ -3,7 +3,7 @@ import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
 
 export default function HelpPanel({
-  config, player, onRaids, onOnFoot, onReset, onNews, onTutorial, onLogout, busy,
+  config, player, onOnFoot, onReset, onNews, onTutorial, onLogout, busy,
 }) {
   const debugShown = useDebugShown()
 
@@ -23,22 +23,9 @@ export default function HelpPanel({
         )}
       </div>
 
-      {/* Para comparar jugando: las dos formas de despejar la niebla (§19) y las de conquistar (§21). */}
+      {/* Para comparar jugando: las dos formas de conquistar (§21). */}
       {player && (
         <div className="help-tools is-pruebas" role="group" aria-label="Pruebas">
-          {player.niebla && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!!player.con_incursiones}
-              className="btn help-switch"
-              disabled={busy}
-              onClick={() => onRaids(!player.con_incursiones)}
-            >
-              <span>Incursiones</span>
-              <i className="help-knob" aria-hidden="true" />
-            </button>
-          )}
           <button
             type="button"
             role="switch"

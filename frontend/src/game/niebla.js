@@ -23,7 +23,7 @@ export function hintAt(player, x, y) {
   return (player?.niebla?.pistas ?? []).find((one) => one.x === x && one.y === y) ?? null
 }
 
-/** El nido a tiro que hay en (x, y), o `null`. Sin incursiones no hay ninguno. */
+/** El nido a tiro que hay en (x, y), o `null`. Sin niebla no hay ninguno. */
 export function nestAt(player, x, y) {
   return (player?.niebla?.nidos ?? []).find((one) => one.x === x && one.y === y) ?? null
 }

@@ -250,10 +250,8 @@ def serialize_blueprint(blueprint, player=None):
         'name': blueprint.name,
         'icon': blueprint.icon,
         'description': (
-            niebla.descripcion_de_vigia(
-                blueprint.description,
-                incursiones=player.con_niebla and player.con_incursiones)
-            if player is not None and blueprint.key == support.WATCHTOWER
+            niebla.VIGIA_CON_NIEBLA
+            if player is not None and player.con_niebla and blueprint.key == support.WATCHTOWER
             else blueprint.description),
         'kind': blueprint.kind,
         'familia': blueprint.familia,
@@ -706,9 +704,7 @@ def serialize_player(player, parcels=None, soldiers=None):
             for pk in player.saqueos.filter(resultado='').values_list('pk', flat=True)
         ],
         'niebla': serialize_fog(player),
-        # El interruptor de «Pruebas»: cómo se despeja la niebla.
-        'con_incursiones': player.con_incursiones,
-        # El otro: si hay celdas que se conquistan a pie.
+        # El interruptor de «Pruebas»: si hay celdas que se conquistan a pie.
         'conquistas_a_pie': player.conquistas_a_pie,
         # De las celdas que se pueden conquistar, las que son a pie: el mapa les pinta el marco.
         'celdas_a_pie': serialize_on_foot(player),
@@ -826,7 +822,7 @@ def serialize_fog(player):
             [x, y] for x, y in sorted(conocidas, key=lambda c: (c[1], c[0]))
             if terrain.in_world(x, y, cuerpo)],
         'pistas': hints,
-        # Los nidos a tiro; sin incursiones, ninguno.
+        # Los nidos a tiro.
         'nidos': nidos.fichas(player, conocidas),
     }
 

@@ -354,10 +354,9 @@ class TramoEnCurso:
 class Partida:
     """La colonia simulada."""
 
-    def __init__(self, semilla, radio, cada=None, dias=None, incursiones=True):
+    def __init__(self, semilla, radio, cada=None, dias=None):
         self.cada = cada
-        # Con incursiones solo se juega lo que se ha despejado (`motor.niebla`).
-        self.incursiones = incursiones
+        # Solo se juega lo que se ha despejado (`motor.niebla`).
         self.mapa = zonas.reparto(semilla, radio)
         self.despejadas = set()
         self.vistas = set(self.mapa.zonas[zonas.CASA].celdas)
@@ -518,13 +517,11 @@ class Partida:
     def objetivos(self):
         """La frontera, de lo más cercano y blando a lo más lejano y duro."""
         return sorted(
-            (c for c in self.frontera if not self.incursiones or c in self.vistas),
+            (c for c in self.frontera if c in self.vistas),
             key=lambda c: (terrain.cell_ring(*c), self.defensa(*c), c))
 
     def nido(self):
         """La zona en la que toca hacer incursión, o `None`: la más cercana a tiro."""
-        if not self.incursiones:
-            return None
         cubiertas = self.despejadas | {
             i for i, zona in enumerate(self.mapa.zonas) if zona.celdas <= self.vistas}
         tiro = zonas.a_tiro(self.mapa, despejadas=cubiertas, colonia=set(self.parcelas))
@@ -1227,13 +1224,13 @@ class Partida:
         return resultado
 
 
-def simular(semilla, radio, cada=None, dias=None, incursiones=True):
+def simular(semilla, radio, cada=None, dias=None):
     """Una partida entera. Con los mismos argumentos, el mismo resultado.
 
     `cada` son las horas entre sesiones; sin él, el jugador está conectado todo el rato. Con `dias`,
     la partida no acaba antes de ese día.
     """
-    return Partida(semilla, radio, cada, dias, incursiones).jugar()
+    return Partida(semilla, radio, cada, dias).jugar()
 
 
 # ── muchas partidas ───────────────────────────────────────────────────────

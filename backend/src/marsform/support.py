@@ -72,8 +72,8 @@ SUELO_DE_AVERIA = Decimal('0.4')
 # admite, y con él la forma de la ciudad importa por primera vez.
 PURIFIER_RELIEF = Decimal('0.20')
 
-# La vigía despeja la niebla a `motor.niebla.ALCANCE_DE_VIGIA` pasos. En las partidas sin niebla,
-# ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
+# Con niebla, la vigía dice qué hay en las zonas a `motor.niebla.ALCANCE_DE_VIGIA` pasos. En las
+# partidas sin niebla, ve siete celdas. No pelea y no baja nada: cero anillos. Lo que arregla es el único
 # problema del mapa que hoy no tiene solución dentro del juego — hay **una** máquina por chasis y
 # encontrarla es mirar debajo de cada piedra, que es la gracia la primera vez y un peaje la
 # segunda. No quita la búsqueda: la convierte en una inversión.
@@ -167,6 +167,3 @@ def mejoras(parcel, parcels):
     }
 
 
-def watchtowers(parcels):
-    """Las vigías en pie, como pares (x, y). Despejan la niebla (ver `motor.niebla`)."""
-    return [(parcel.x, parcel.y) for parcel in _standing(parcels, WATCHTOWER)]

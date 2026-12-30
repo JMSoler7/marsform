@@ -22,7 +22,6 @@ urlpatterns = [
     path('incursion/nidos/', views.list_nests, name='nests'),
     path('incursion/empezar/', views.start_raid, name='raid-start'),
     path('incursion/terminar/', views.finish_raid, name='raid-finish'),
-    path('player/incursiones/', views.set_raids, name='set-raids'),
     path('player/a-pie/', views.set_on_foot, name='set-on-foot'),
     # ── el saqueo ─────────────────────────────────────────────────────────────
     path('saqueo/', views.list_loot_runs, name='loot-runs'),

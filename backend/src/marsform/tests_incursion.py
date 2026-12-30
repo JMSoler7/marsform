@@ -317,14 +317,8 @@ class ApiTests(ApiBase):
 
 
 @override_settings(GAME_NIEBLA=True)
-class InterruptorTests(ApiBase):
-    """Las dos formas de despejar, cambiando de una a otra."""
-
-    def poner(self, activas):
-        response = self.client.post(
-            API + 'player/incursiones/', {'activas': activas}, content_type='application/json')
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()['player']
+class NieblaPorNidosTests(ApiBase):
+    """La niebla solo se abre destruyendo nidos."""
 
     def conocidas(self, jugador=None):
         return {tuple(c) for c in (jugador or self.jugador())['niebla']['conocidas']}
@@ -334,10 +328,9 @@ class InterruptorTests(ApiBase):
             planeta=Planeta.de(self.player), x=x, y=y,
             defaults={'owner': self.player, **campos})
 
-    def test_nace_encendido_y_solo_se_ve_la_casa(self):
+    def test_al_empezar_solo_se_ve_la_casa(self):
         estado = self.jugador()
 
-        self.assertTrue(estado['con_incursiones'])
         casa = self.player.reparto().zonas[zonas.CASA].celdas
         self.assertEqual(self.conocidas(estado), set(casa))
         self.assertTrue(estado['niebla']['nidos'])
@@ -358,7 +351,15 @@ class InterruptorTests(ApiBase):
         detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
         self.assertEqual(set(detalle[0]), {'depositos', 'gigantes', 'nidos'})
 
-    def test_la_ficha_de_la_vigia_dice_lo_que_hace_segun_el_interruptor(self):
+    def test_una_vigia_en_obra_no_informa(self):
+        nido = self.nidos()[0]
+        x, y = nido['celdas'][0]
+        self.propia(x, y, level=0, blueprint=BuildingBlueprint.objects.get(key='vigia'))
+
+        detalle = [n['detalle'] for n in self.nidos() if [n['x'], n['y']] == [nido['x'], nido['y']]]
+        self.assertEqual(detalle, [None])
+
+    def test_la_ficha_de_la_vigia_dice_lo_que_hace(self):
         vigia = BuildingBlueprint.objects.get(key='vigia')
 
         def descripcion():
@@ -366,64 +367,18 @@ class InterruptorTests(ApiBase):
             return serialize_blueprint(vigia, self.player)['description']
 
         self.assertNotIn('despeja', descripcion().lower())
-        self.poner(False)
+        Player.objects.filter(pk=self.player.pk).update(con_niebla=False)
         self.assertEqual(descripcion(), vigia.description)
-        self.poner(True)
-        self.assertNotIn('despeja', descripcion().lower())
-
-    def test_apagado_se_comporta_como_antes_y_sin_nidos(self):
-        estado = self.poner(False)
-
-        self.assertFalse(estado['con_incursiones'])
-        self.assertEqual(estado['niebla']['nidos'], [])
-        self.assertEqual(self.nidos(), [])
-        self.assertEqual(self.empezar({'x': 9, 'y': 9}).status_code, 400)
-        self.assertIn((0, 2), self.conocidas(estado))
-        self.propia(5, 5)
-        self.assertLessEqual(
-            {(x, y) for x in (4, 5, 6) for y in (4, 5, 6)}, self.conocidas())
-
-    def test_cambiar_varias_veces_no_tapa_nada_ni_pierde_zonas_ni_tuneles(self):
-        partida = self.empezada()
-        self.adelantar(60)
-        self.assertEqual(self.terminar(partida, True, sellados=[]).status_code, 200)
-        segunda = self.empezada()
-        self.adelantar(60)
-        self.assertEqual(self.terminar(segunda, False, sellados=[1]).status_code, 200)
-        guardado = list(ZonaDeNiebla.objects.order_by('pk').values(
-            'x', 'y', 'despejada_en', 'sellados'))
-        visto = self.conocidas()
-
-        celda = 3
-        for activas in (False, True, False, True):
-            estado = self.poner(activas)
-            ahora = self.conocidas(estado)
-            self.assertLessEqual(visto, ahora, activas)
-            # Ganar terreno a mitad, que sin incursiones despeja.
-            self.propia(celda, celda)
-            celda += 2
-            visto = self.conocidas()
-            self.assertLessEqual(ahora, visto)
-            self.assertEqual(
-                list(ZonaDeNiebla.objects.order_by('pk').values(
-                    'x', 'y', 'despejada_en', 'sellados')), guardado)
-            # Siempre hay forma de avanzar: un nido a tiro, o una celda conocida junto a la colonia.
-            if activas:
-                self.assertTrue(self.nidos())
-            else:
-                libres = {
-                    c for p in self.player.cells_held() for c in pegadas(*p)
-                } - self.player.cells_held() - {(0, 0)}
-                self.assertTrue(libres & visto)
 
     def test_una_zona_medio_vista_conserva_su_nido(self):
-        self.poner(False)
-        self.poner(True)
+        nido = self.nidos()[0]
         conocidas = self.conocidas()
-        for nido in self.nidos():
-            self.assertEqual(
-                nido['despeja'], len([c for c in nido['celdas'] if tuple(c) not in conocidas]))
-            self.assertGreater(nido['despeja'], 0)
+        tapadas = [tuple(c) for c in nido['celdas'] if tuple(c) not in conocidas]
+        self.player.recordar(tapadas[:1])
+
+        ahora = [n for n in self.nidos() if (n['x'], n['y']) == (nido['x'], nido['y'])]
+
+        self.assertEqual([n['despeja'] for n in ahora], [len(tapadas) - 1])
 
     def test_con_un_solo_automata_se_entra(self):
         soldado = Soldier.objects.get(parcel__owner=self.player)
@@ -479,6 +434,5 @@ class MigracionTests(TransactionTestCase):
         self.migrar(ultima)
 
         partida = Player.objects.get(user_id=user.pk)
-        self.assertTrue(partida.con_incursiones)
         self.assertLessEqual(veia, partida.conocidas())
         self.assertTrue(nidos.fichas(partida))
