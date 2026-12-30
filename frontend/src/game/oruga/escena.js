@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { crearEscenario } from '../incursion/escenario'
 import { COLORES } from '../muralla/colores'
+import { dibujaCupulas } from '../muralla/invernaderos'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearLotes } from '../pilones/lotes'
@@ -9,6 +10,8 @@ import { crearLotes } from '../pilones/lotes'
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#b07a3a', 0.35]
+// La colonia, pegada por detrás a la muralla vieja: `[x, z, radio]` de cada cúpula.
+const CUPULAS = [[-47.5, -21, 3.4], [-48.5, -7.5, 3.9], [-47.5, 7.5, 3]]
 
 export function crearEscena(lienzo, J) {
   const { M, S, oruga: o } = J
@@ -37,10 +40,7 @@ export function crearEscena(lienzo, J) {
   })
 
   // ---------- la colonia: las cúpulas, la muralla vieja y sus torres ----------
-  const cupula = new THREE.MeshStandardMaterial({ color: '#6fbf5a', emissive: '#3f9a3a', emissiveIntensity: 0.7, flatShading: true })
-  for (const [dz, r] of [[-18, 3], [-8, 3.8], [4, 4.6], [16, 3.4]]) {
-    malla(scene, new THREE.SphereGeometry(r, 18, 9, 0, PI * 2, 0, PI / 2).translate(M.casa, 0, dz), cupula)
-  }
+  dibujaCupulas(scene, mat, CUPULAS)
   /** Un tramo de muro macizo de `a` a `b`, apoyado en el suelo. */
   const tramo = (a, b, alto, claro) => {
     const l = hypot(b[0] - a[0], b[1] - a[1])

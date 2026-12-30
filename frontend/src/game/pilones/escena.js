@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { crearEscenario } from '../incursion/escenario'
 import { COLORES } from '../muralla/colores'
+import { dibujaCupulas } from '../muralla/invernaderos'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { C, une, varios } from '../muralla/piezas'
 import { crearLotes } from './lotes'
@@ -9,9 +10,13 @@ import { crearLotes } from './lotes'
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#5d7a2c', 0.4]
+// La colonia, detrás de la salida: `[x, z, radio]` de cada cúpula y el llano que las sostiene.
+// Quedan en el borde del primer encuadre, sin tapar a nadie.
+const CUPULAS = [[-57.6, -6.5, 3.2], [-54.5, 3, 2.7]]
+const LLANO = [-54, -3, 12]
 
 export function crearEscena(lienzo, J) {
-  const { M, S, nido } = J
+  const { S, nido } = J
   const T0 = J.canon
   // Lo que lleva barra de vida sin ser bicho.
   const bocas = J.pilones.map((p) => ({
@@ -21,8 +26,14 @@ export function crearEscena(lienzo, J) {
   const E = crearEscenario(lienzo, J, { bocas, crearLotes })
   const { scene, mat, fx, rr, disco, polvo } = E
   const junto = (x, z, o, r) => max(0, 1 - hypot(x - o.x, z - o.z) / r)
+  // El suelo llano llega hasta debajo de las cúpulas; solo se ve: por ahí no se anda.
+  const llano = (x, z) => {
+    const w = T0.base(x, z)
+    const d = hypot(x - LLANO[0], z - LLANO[1]) - LLANO[2]
+    return d < w.d ? { d, px: LLANO[0], pz: LLANO[1] } : w
+  }
   E.suelo({
-    xs: T0.xs, zs: T0.zs, tenida: TENIDA, pared: T0.base,
+    xs: T0.xs, zs: T0.zs, tenida: TENIDA, pared: llano,
     sombra: (x, z) => max((sin(x * 0.09) * sin(z * 0.13) + 1) * 0.14, junto(x, z, nido, 14)),
   })
 
@@ -39,10 +50,7 @@ export function crearEscena(lienzo, J) {
   malla(guarida, une(varios(9, (i) => tinta(pon(ico(0.62, 1), cos(i * 0.7) * q * 0.75, nido.r * 0.55 + (i % 3) * 0.4, sin(i * 0.7) * q * 0.75), '#fff'))), bocaNido, false)
 
   // ---------- la colonia, detrás ----------
-  const cupula = new THREE.MeshStandardMaterial({ color: '#6fbf5a', emissive: '#3f9a3a', emissiveIntensity: 0.7, flatShading: true })
-  for (const [dz, r] of [[-9, 3.4], [0, 4.6], [9, 3.2]]) {
-    malla(scene, new THREE.SphereGeometry(r, 18, 9, 0, PI * 2, 0, PI / 2).translate(M.casa, 1.5, M.salida[1] + dz), cupula)
-  }
+  dibujaCupulas(scene, mat, CUPULAS)
 
   const anillo = (r, color, orden = 4) => {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.55, r, 96, 1, PI / 2, -PI * 2).rotateX(-PI / 2),

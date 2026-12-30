@@ -22,7 +22,7 @@ export function siembra(R, cuantos, { q0, q1, r0 = 1.7, r1 = 3.4, libre }) {
 /** `muros`, los tramos de luz: cada punta es el número de un pilón o un punto de la pared. */
 export function creaMapa(semilla, forma) {
   const R = azar(semilla)
-  const base = { salida: [-37, 0], casa: -49 }
+  const base = { salida: [-37, 0] }
   if (forma === 2) {
     const c = [32, 0]
     const pilones = [PI - 1.05, PI, PI + 1.05].map((a) => polar(a, 27, ...c))
