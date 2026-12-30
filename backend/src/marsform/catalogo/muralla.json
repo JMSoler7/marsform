@@ -58,6 +58,7 @@
     },
     "premio": {
       "chasis": [
+        {"hasta_anillo": 2, "pesos": {"raso": 1}},
         {"hasta_anillo": 5, "pesos": {"raso": 4, "cryo": 2, "mortero": 2}},
         {"hasta_anillo": 12, "pesos": {"raso": 3, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}},
         {"hasta_anillo": 99, "pesos": {"raso": 2, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}}

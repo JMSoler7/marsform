@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import api from '../api/client'
-import { segundaMaquina } from '../game/convoy'
+import { talleresPerdidos } from '../game/convoy'
 import { encuadre } from '../game/encuadre'
-import { cacheMap, inWorld } from '../game/terrain'
+import { inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/niebla'
-import { WORKSHOP_ROLE } from '../render/buildings'
 import Glyph from './Glyph'
 import RoleBadge from './RoleBadge'
 import { useEscape } from '../hooks/useEscape'
@@ -78,26 +77,22 @@ export default function WorldMap({
     const origin = [config?.origin?.x ?? 0, config?.origin?.y ?? 0]
     const known = knownCells(player)
 
-    // Los chasis que aún no tienes y que la niebla deja ver, más la segunda máquina, que se ve
-    // siempre (#683). La misma regla que el mapa grande.
-    const missing = []
-    const seed = player?.map_seed
-    if (seed != null) {
-      const unlocked = new Set(player?.unlocked ?? [])
-      const goal = segundaMaquina(config, player)?.key
-      cacheMap(config?.caches?.bands ?? [], Number(seed)).forEach((key, cell) => {
-        const role = WORKSHOP_ROLE[key]
-        const [x, y] = cell.split(',').map(Number)
-        if (!role || unlocked.has(key)) return
-        if (!inWorld(x, y, sector, config?.origin) || (key !== goal && inFog(known, x, y))) return
-        missing.push({ key, role, x, y })
-      })
-    }
+    // Los talleres por encontrar (#831): se ven todos, también a través de la niebla. La misma
+    // regla que el mapa grande.
+    const missing = talleresPerdidos(config, player)
+      .filter((one) => inWorld(one.x, one.y, sector, config?.origin))
+    // El encuadre no se va hasta el último: lo conocido, y de la niebla solo el más cercano.
+    const lejos = (one) => Math.max(Math.abs(one.x - origin[0]), Math.abs(one.y - origin[1]))
+    const tapados = missing.filter((one) => inFog(known, one.x, one.y)).sort((a, b) => lejos(a) - lejos(b))
+    const aLaVista = missing.filter((one) => !inFog(known, one.x, one.y))
 
     const frame = encuadre(known, [
-      origin, ...(data.cells ?? []), ...missing.map((one) => [one.x, one.y]),
+      origin, ...(data.cells ?? []), ...[...aLaVista, ...tapados.slice(0, 1)].map((one) => [one.x, one.y]),
     ])
-    return { sector, origin, known, missing, frame }
+    // Solo las chapas que caben en el encuadre: las demás caerían fuera de la hoja.
+    const dentro = missing.filter((one) => one.x >= frame.x && one.x < frame.x + frame.side
+      && one.y >= frame.y && one.y < frame.y + frame.side)
+    return { sector, origin, known, missing: dentro, frame }
   }, [data, config, player])
 
   // El dibujo, a los píxeles que de verdad ocupa el lienzo: se ve a `min(640px, 70vh)` y uno
@@ -198,7 +193,7 @@ export default function WorldMap({
             {view?.missing.map((one) => (
               <button
                 type="button"
-                key={one.key}
+                key={`${one.x},${one.y}`}
                 className="world-chassis"
                 style={{
                   left: `${((one.x - view.frame.x + 0.5) / view.frame.side) * 100}%`,

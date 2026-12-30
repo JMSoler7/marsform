@@ -1,41 +1,17 @@
 /**
- * El tour del arranque: la primera conquista, la cadena, y la puerta de salida.
+ * El tour del arranque: **una sola batalla** y lo que se gana con ella (#831).
  *
- * ### Qué enseña, y por qué en este orden
- *
- * Es **la apertura entera**: objetivos que encadenan solos.
- *
- *     conquista → placa → conquista → fábrica de piezas
+ *     conquista → el módulo, montado → la primera mejora del tirador
  *                                            ↓
- *     el mapa ← saqueo ← niebla ← sube el taller
+ *                     el mapa ← saqueo ← niebla
  *
- * Cada conquista da una celda vacía y cada celda vacía pide el siguiente eslabón de la cadena, así
- * que el tour no tiene que inventarse deberes: **va detrás del bucle que el juego ya tiene**.
+ * Ya no se construye nada: ganar una celda da monedas y un módulo, el módulo se monta en una
+ * máquina y las monedas mejoran al tirador. El tour enseña justo eso y se quita de en medio.
  *
- * ### Objetivos y pasos
- *
- * Un objetivo —«conquista una celda»— son dos pasos: pulsa la celda y pulsa «Conquistar», que abre
- * la partida. Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**, y
- * el foco no se suelta hasta que el tour acaba: mientras dura no se puede hacer la cosa equivocada,
- * así que no hay que explicar cuál es la correcta.
- *
- * Los pasos del primer objetivo explican; los de los demás son la misma secuencia dicha en
- * tres palabras, porque repetir la explicación de algo que acabas de hacer es ruido.
- *
- * ### No guarda estado
- *
- * El paso se **deduce de la partida**, como todo en este juego: cuántas celdas tienes, qué has
- * construido y si quedan autómatas libres. No hay un contador que pueda quedarse a
- * medias, así que cerrar el juego y volver mañana deja el tour donde estaba porque *la partida* está
- * donde estaba. En `localStorage` solo van los avisos que se leen. Si se enseña o no lo dice la
- * cuenta, en el servidor (`player.tutorial`): se pregunta una vez.
- *
- * ### Las tres lecciones de las versiones anteriores
- *
- * La primera explicaba la obra **en prosa dentro del panel**: catorce líneas de texto delante de un
- * mapa al que el jugador ya miraba. La segunda era una tarjeta discreta en una esquina, del color de
- * la chapa del HUD, y tampoco se veía. La tercera ya tenía foco, pero **lo soltaba** en cuanto
- * empezaba la cadena. Ahora cada paso ilumina *lo que está contando*.
+ * Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**. El paso se **deduce de la
+ * partida** —cuántas celdas tienes, si has mejorado al tirador— así que cerrar el juego y volver
+ * deja el tour donde estaba. En `localStorage` solo van los avisos que se leen. Si se enseña o no
+ * lo dice la cuenta, en el servidor (`player.tutorial`): se pregunta una vez.
  */
 
 import { formatLeft } from './clock'
@@ -53,6 +29,9 @@ const STORE = 'marsform:tutorial'
  * propósito: en los navegadores ya hay guardado un 3 (terminado) que tiene que seguir queriendo
  * decir lo mismo, y un 2 de cuando había que cobrar, que queda antes de las tarjetas.
  */
+/* El módulo y la ametralladora quedan atrás al comprar la primera mejora, o al leer que aún no
+ * llega el dinero. */
+const READ_MACHINES = 2.2
 const READ_FOG = 2.4
 const READ_LOOT = 2.7
 const FINISHED = 3
@@ -60,33 +39,13 @@ const FINISHED = 3
 /** El tour cerrado. Lo usa el atajo de depuración, que deja la partida donde el tour la deja. */
 export const TUTORIAL_FINISHED = FINISHED
 
-/**
- * **La cadena**, en el orden en el que se puede construir.
- *
- * No es una lista de deberes: es una dependencia. La placa no consume nada y la fábrica bebe luz,
- * así que construirlas al revés es imposible — el servidor no deja levantar lo que no se puede
- * sostener, ver `Player.can_support` — y el tour solo sigue el orden que la propia colonia impone.
- *
- * Y ése es el tour entero, porque es la partida entera en pequeño: conquistar da sitio y monedas, la
- * placa da luz, la **fábrica de piezas** deja crecer al taller, y el taller da máquinas más fuertes.
- *
- * Lo que viene después ya no es una lista, es una elección —otra placa, otra fábrica, más serie— y
- * eso no se enseña con un foco.
- */
-export const CHAIN = [
-  { key: 'solar', name: 'placa solar', article: 'una',
-    why: 'da luz sin consumir nada' },
-  { key: 'piezas', name: 'fábrica de piezas', article: 'una',
-    why: 'sin piezas el Trípode no sube' },
-]
-
 /*
  * **El repaso**, para «Volver a ver el tutorial» en una colonia que ya ha pasado la apertura: ahí no
  * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
  */
 const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
-const MAPA_DE_NIDOS = 'Destruye nidos para llegar a los talleres enterrados: traen máquinas nuevas.'
-const SAQUEO = 'Sal a por monedas y material.'
+const MAPA_DE_NIDOS = 'Las siluetas de la niebla son talleres: cada uno es una máquina nueva. Abre camino hasta ellos.'
+const SAQUEO = 'Sal a por monedas: mejoran tu ametralladora.'
 /** El botón «Saqueo» de la barra. */
 const SAQUEO_BOTON = '[data-coach="loot"]'
 
@@ -94,8 +53,8 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
-  ['Construir', 'En tu celda: placa solar y fábrica de piezas.'],
-  ['Subir el taller', 'Cada serie hace más fuerte a su autómata; algunas traen otro.'],
+  ['Módulos', 'Cada celda ganada da un módulo. Se monta en una de tus máquinas, en «Máquinas».'],
+  ['Tu ametralladora', 'Las monedas la mejoran, en «Máquinas». Cada nivel cuesta más.'],
   ['Niebla', NIEBLA_DE_NIDOS],
   ['Saqueo', SAQUEO],
   ['El mapa', MAPA_DE_NIDOS],
@@ -108,10 +67,9 @@ export function reviewStep(index) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: una celda y un edificio por eslabón, subir, niebla, saqueo
- * y salir. */
+/** Cuántos objetivos tiene el tour: la celda, el módulo, la mejora, niebla, saqueo y salir. */
 export function total() {
-  return CHAIN.length * 2 + 4
+  return 6
 }
 
 /** Hasta qué aviso ha llegado este navegador. */
@@ -137,9 +95,8 @@ export function remember(value) {
 /**
  * En qué paso va el tour, o `null` si no hay nada que enseñar.
  *
- * Se mira **de atrás hacia delante**: primero si la cadena ya está, luego qué eslabón falta, y solo
- * al final en qué punto va la conquista. Así, si el jugador se adelanta por su cuenta, el tour no le
- * hace volver: se pone donde él está.
+ * Se mira **de atrás hacia delante**: si el jugador se adelanta por su cuenta, el tour no le hace
+ * volver, se pone donde él está.
  */
 export function tutorialStep(state) {
   const { player, config, seen } = state
@@ -148,40 +105,26 @@ export function tutorialStep(state) {
 
   const mine = owned(state.parcels, player)
   if (mine.length === 0) return null
-  const built = new Set(
-    mine.filter((parcel) => parcel.level >= 1 && parcel.blueprint).map((p) => p.blueprint),
-  )
 
-  // ── el final: subir el taller, niebla, saqueo y salir ──────────────────────
-  if (CHAIN.every((link) => built.has(link.key))) {
-    const post = mine.find((parcel) => parcel.soldier)
-    if (Number(post?.level ?? 1) > 1) {
-      if (read < READ_FOG) {
-        return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: total() - 3 }
-      }
-      if (read < READ_LOOT) return { ...LOOT, goal: total() - 2 }
-      return { ...LAST, goal: total() - 1 }
-    }
-    /*
-     * **Si no llega el dinero, el paso no es el botón apagado.** El foco no se suelta hasta el
-     * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
-     * Con la cartera de aterrizaje la cuenta sale con holgura —lo mide
-     * `test_the_opening_pays_for_its_own_tour`, jugando el tour—. Si aun así falta, la tarjeta dice
-     * cuánto e ilumina «Saqueo»: las monedas no entran solas. El
-     * paso avanza en cuanto las monedas llegan, vengan de donde vengan.
-     */
-    const price = Number(post?.next_upgrade_cost?.money ?? 0)
-    const short = price - Number(player?.money ?? 0)
-    if (short > 0) return { ...waitStep(short), goal: total() - 4 }
-    return { ...onCell(UPGRADE, post, state), goal: total() - 4 }
+  // ── la única batalla ──────────────────────────────────────────────────────
+  if (mine.length < 2) return { ...takeStep(state), goal: 0 }
+
+  // ── lo que ha dado: el módulo, ya montado, y la primera mejora del tirador ──
+  const barras = player?.tirador?.barras ?? []
+  const mejorado = barras.some((one) => Number(one.nivel) > 0)
+  if (read < READ_MACHINES && !mejorado) {
+    if (!state.machinesOpen) return { ...MACHINES, goal: 1 }
+    const money = Number(player?.money ?? 0)
+    const alcanza = barras.some((one) => !one.tope && Number(one.precio) <= money)
+    return alcanza ? { ...GUNNER, goal: 2 } : { ...GUNNER_LATER, goal: 2 }
   }
 
-  // ── la cadena: una celda y su eslabón ─────────────────────
-  const link = CHAIN.find((one) => !built.has(one.key))
-  const step = CHAIN.indexOf(link)
-  const empty = mine.find((parcel) => parcel.level < 1 && !parcel.building)
-  if (empty) return { ...buildStep(link, state, empty, step), goal: step * 2 + 1 }
-  return { ...takeStep(state, step), goal: step * 2 }
+  // ── el cierre: niebla, saqueo y salir ─────────────────────────────────────
+  if (read < READ_FOG) {
+    return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 3 }
+  }
+  if (read < READ_LOOT) return { ...LOOT, goal: 4 }
+  return { ...LAST, goal: 5 }
 }
 
 /**
@@ -191,9 +134,8 @@ export function tutorialStep(state) {
  * Sin autómatas libres —caídos en una partida perdida o abandonada— el botón está apagado: la
  * tarjeta dice lo que falta para el primero e ilumina «Saqueo», que se puede jugar mientras.
  */
-function takeStep(state, step) {
+function takeStep(state) {
   const { player, selected, parcel, briefing } = state
-  const first = step === 0
 
   // Una partida a medias deja el botón encendido: al entrar se cierra y sus autómatas vuelven.
   const free = (player?.soldiers ?? []).some((one) => Number(one.slots ?? 0) > Number(one.out ?? 0))
@@ -215,94 +157,40 @@ function takeStep(state, step) {
       // La ficha entera: es donde se lee qué se va a jugar y qué se gana. Sin frase: el botón ya
       // dice qué pulsar.
       target: '[data-coach="conquer-ficha"]',
-      title: first ? 'Levanta el muro' : 'A por ella',
+      title: 'Levanta el muro',
     }
   }
   return {
     key: 'pick',
     target: 'map',
     at: state.hint ?? null,
-    title: first ? 'Todo está infestado' : 'Otra celda',
-    text: first
-      ? 'Pulsa la celda marcada para tomarla.'
-      : 'Pulsa la celda marcada.',
+    title: 'Todo está infestado',
+    text: 'Pulsa la celda marcada para tomarla.',
   }
 }
 
-/**
- * El paso de construir, con el foco puesto donde haya que pulsar **ahora**.
- *
- * Tres escalones dentro de un objetivo —la celda, la pestaña, la ficha— porque construir son tres
- * clics y partirlo en tres tarjetas sería contar tres veces lo mismo. El aro se mueve solo.
- */
-function buildStep(link, state, empty, step) {
-  const { section, blueprints, selected, narrow, dockOpen } = state
-  const first = step === 0
-  const card = (blueprints ?? []).find((one) => one.key === link.key)
-  /*
-   * **En estrecho no se arrastra: se toca la celda y después la ficha.** Con el dedo no hay arrastre,
-   * y la consola abierta tapa el mapa, así que las dos cosas no se pueden señalar a la vez: primero
-   * la celda, y cuando está elegida —que es cuando la consola se abre— la ficha.
-   */
-  const chosen = dockOpen && selected?.x === empty.x && selected?.y === empty.y
-  if (narrow && !chosen) {
-    return {
-      key: `build:${link.key}:cell`,
-      target: 'map',
-      at: { x: empty.x, y: empty.y },
-      title: first ? 'La celda es tuya' : cap(link.name),
-      text: 'Toca la celda marcada.',
-    }
-  }
-  // En escritorio, con el catálogo cerrado se ilumina «Construir», en la barra de abajo.
-  if (section !== 'build' || (!narrow && !dockOpen)) {
-    return {
-      key: `build:${link.key}:tab`,
-      target: '[data-coach="tab-build"]',
-      at: { x: empty.x, y: empty.y },
-      title: first ? 'La celda es tuya' : cap(link.name),
-      text: first
-        ? 'Ya puedes construir. Abre «Construir».'
-        : `${cap(link.name)}: ${link.why}. Abre «Construir».`,
-    }
-  }
-  if (narrow) {
-    const pronoun = link.article === 'un' ? 'lo' : 'la'
-    return {
-      key: `build:${link.key}:tap`,
-      target: `[data-coach="build-${link.key}"]`,
-      at: { x: empty.x, y: empty.y },
-      title: cap(link.name),
-      text: `Toca ${card?.name ?? cap(link.name)} para levantar${pronoun} aquí.`,
-    }
-  }
-  /*
-   * **La ficha y después la celda**, que es cómo se construye en escritorio: pulsar la ficha coge el
-   * edificio y el clic en el mapa lo planta (arrastrar también vale). Se iluminan las dos cosas, y
-   * en este paso la ficha se coge aunque la celda ya esté elegida (ver `GamePage`): si no, el
-   * primer clic construiría y la tarjeta pediría un segundo que sobra.
-   */
-  return {
-    key: `build:${link.key}:place`,
-    targets: [`[data-coach="build-${link.key}"]`, 'map'],
-    at: { x: empty.x, y: empty.y },
-    title: cap(link.name),
-    text: first
-      ? 'Pulsa la ficha y después la celda marcada.'
-      : `${cap(link.why)}. Pulsa la ficha y después la celda marcada.`,
-  }
+/** El botón «Máquinas» de la barra y, dentro de su panel, el tirador. */
+const MACHINES = {
+  key: 'machines',
+  target: '[data-coach="tab-machines"]',
+  title: 'Has ganado un módulo',
+  text: 'Cada celda guarda uno. Abre «Máquinas»: ya está montado.',
 }
 
-/** Un paso cuyo mando vive en el panel de una celda: primero la celda, luego el mando. */
-function onCell(step, post, state) {
-  const here = state.selected && post
-    && state.selected.x === post.x && state.selected.y === post.y
-  return {
-    ...step,
-    at: post ? { x: post.x, y: post.y } : null,
-    target: here ? step.target : 'map',
-    text: here ? step.text : 'Pulsa tu taller del Trípode.',
-  }
+const GUNNER = {
+  key: 'gunner',
+  targets: ['[data-coach="gunner"]'],
+  title: 'Tu ametralladora',
+  text: 'Los módulos mejoran a tus máquinas; las monedas, a ti. Compra la primera mejora.',
+}
+
+/** Sin dinero para ninguna: se explica y se sigue, que el botón apagado no es un paso. */
+const GUNNER_LATER = {
+  key: 'gunner:later',
+  target: '[data-coach="gunner"]',
+  ack: READ_MACHINES,
+  title: 'Tu ametralladora',
+  text: 'Las monedas la mejoran. Salen de ganar celdas y del saqueo.',
 }
 
 /** La tarjeta de la niebla. Señala el nido más cercano y, abierta, su ficha. */
@@ -310,23 +198,6 @@ function fogStep(player, colonia) {
   const nido = nearestNest(player.niebla?.nidos, colonia)
   if (!nido) return FOG
   return { ...FOG, at: { x: nido.x, y: nido.y }, targets: ['map', '[data-coach="nido"]'] }
-}
-
-/** La cuenta de lo que falta para el ascenso, con el foco en donde se consigue. */
-function waitStep(missing) {
-  return {
-    key: 'money',
-    target: SAQUEO_BOTON,
-    title: 'Falta caja',
-    text: `Faltan monedas: ${Math.ceil(missing)}. Ve de saqueo.`,
-  }
-}
-
-const UPGRADE = {
-  key: 'upgrade',
-  target: '[data-coach="upgrade"]',
-  title: 'Sube el taller',
-  text: 'Súbelo: ganas otro Trípode.',
 }
 
 /*
@@ -368,8 +239,6 @@ function owned(parcels, player) {
   })
   return mine
 }
-
-const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
  * Qué celda señalar para conquistar: la más blanda que toque la ciudad **y que se pueda tomar**.

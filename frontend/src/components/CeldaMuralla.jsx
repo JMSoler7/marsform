@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
-import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import { chassisCount } from '../game/chasis'
@@ -17,10 +16,10 @@ const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
- * es, muralla, nido u oruga (§21), qué hay dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
+ * es, muralla, nido u oruga (§21), qué hay dentro, qué da (monedas y un módulo, o un taller) y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
 export default function CeldaMuralla({
-  briefing, parcel, player, busy, yacimiento, onConquer, onSquad, onLoot,
+  briefing, parcel, player, busy, onConquer, onSquad, onLoot,
 }) {
   const entrar = useRef(null)
   useIntro(entrar)
@@ -108,13 +107,16 @@ export default function CeldaMuralla({
             +{formatAmount(cofre)}
           </span>
         )}
-        {yacimiento}
-        {enterrado && (
-          <span className="celda-enterrado" role="img" aria-label={enterrado.name}
-            title={enterrado.name}>
-            {enterrado.role
-              ? <AutomatonArt size={30} level={1} role={enterrado.role} />
-              : <BuildingArt kind={enterrado.key} size={30} />}
+        {/* Un taller se ve desde lejos; lo demás guarda un módulo, y cuál no se sabe hasta ganarla. */}
+        {enterrado?.role ? (
+          <span className="celda-enterrado" role="img" aria-label={`Taller: ${enterrado.name}`}
+            title={`Taller: ${enterrado.name}`} data-premio="taller">
+            <AutomatonArt size={30} level={1} role={enterrado.role} />
+          </span>
+        ) : (
+          <span className="celda-modulo" title="Guarda un módulo: cuál, al ganarla" data-premio="modulo">
+            <Glyph name="upgrade" size={14} />
+            Un módulo
           </span>
         )}
       </div>

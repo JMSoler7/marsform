@@ -122,7 +122,7 @@ def boss_spot(bx, by, block):
     return mixed % block, (mixed // block) % block
 
 
-def cache_cell(seed, band, index=0):
+def cache_cell(seed, band, index=0, orden=0):
     """Dónde cae el hallazgo número `index` de esta banda, para esta colonia.
 
     ### Depende de tu semilla, y por qué
@@ -150,7 +150,9 @@ def cache_cell(seed, band, index=0):
     `cache_map`, que es lo único que hay que llamar desde fuera.
     """
     lo, hi = band[0], band[1]
-    mixed = cell_hash(seed * 61 + 17, lo * 97 + 13 + index * 1009)
+    # `orden` es el puesto de la banda en la lista: sin él, dos bandas con los mismos anillos (hay
+    # cinco del 13 al 20) sacaban la misma celda y sus talleres salían en fila (#831).
+    mixed = cell_hash(seed * 61 + 17, lo * 97 + 13 + index * 1009 + orden * 7919)
     ring = lo + mixed % max(1, hi - lo + 1)
     step = cell_hash(mixed % 65536, ring * 31 + 7 + index * 71) % max(1, 8 * ring)
     return ring_cell(ring, step)
@@ -203,11 +205,11 @@ def cache_map(seed):
     respuesta solo cambia cuando cambia la partida.
     """
     found = {}
-    for band in settings.GAME_CACHE_BANDS:
+    for orden, band in enumerate(settings.GAME_CACHE_BANDS):
         lo, hi, key = band[0], band[1], band[2]
         count = band[3] if len(band) > 3 else 1
         for index in range(count):
-            x, y = cache_cell(seed, band, index)
+            x, y = cache_cell(seed, band, index, orden)
             # Ocupada: se avanza por el perímetro de su anillo hasta la primera libre. Con una
             # docena de hallazgos en anillos de veinticuatro celdas o más, esto casi nunca corre —
             # pero cuando corre es la diferencia entre que un edificio exista y que no.

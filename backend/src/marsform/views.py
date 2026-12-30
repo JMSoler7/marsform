@@ -419,6 +419,8 @@ def get_config(request):
     # El tamaño del sector y el reparto de yacimientos son los del cuerpo que se mira.
     cuerpo = _active_player(request.user).cuerpo_actual
     return Response({
+        # Las herramientas de pruebas (reiniciar la partida), solo donde el servidor las concede.
+        'debug': {'tools': settings.GAME_DEBUG_TOOLS},
         # The map is mostly cells nobody has touched, which have no row in the database,
         # so the client works out their defence from these numbers. It only shades tiles
         # with them; the authority on any single cell is /parcels/briefing/.

@@ -1,6 +1,7 @@
 """Talleres y módulos repartidos por el mapa, y el tirador con sus barras (#831)."""
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -74,7 +75,7 @@ class PremioTests(SimpleTestCase):
         def salen(anillo):
             return [self.premio(anillo, azar) for azar in range(0, 60000, 37)]
 
-        cerca, lejos = salen(2), salen(15)
+        cerca, lejos = salen(4), salen(15)
         self.assertNotIn(modulos.PROPIA, {uno['modulo'] for uno in cerca})
         self.assertIn(modulos.PROPIA, {uno['modulo'] for uno in lejos})
         self.assertGreater(
@@ -82,6 +83,8 @@ class PremioTests(SimpleTestCase):
         # Cerca solo salen los chasis que se encuentran antes.
         self.assertEqual({uno['chasis'] for uno in cerca}, {'raso', 'cryo', 'mortero'})
         self.assertEqual({uno['chasis'] for uno in lejos}, set(CHASIS))
+        # Y pegado al aterrizaje, solo de Trípode: el primer módulo tiene que servir.
+        self.assertEqual({uno['chasis'] for uno in salen(2)}, {'raso'})
 
     def test_las_celdas_guardadas_y_los_nidos_dan_mas(self):
         azar = next(a for a in range(1000) if self.premio(3, a)['modulo'] != modulos.PROPIA)
@@ -193,7 +196,7 @@ class ApiTests(TestCase):
                 continue
             if (self.premio_de(x, y)['chasis'] == chasis) == propio:
                 return x, y
-        self.skipTest('esta semilla no tiene una celda así junto al aterrizaje')
+        self.fail('esta semilla no tiene una celda así junto al aterrizaje')
 
     def test_se_empieza_con_un_tripode_sin_modulos_y_el_tirador_a_cero(self):
         partida = self.jugador()
@@ -234,10 +237,12 @@ class ApiTests(TestCase):
         self.assertEqual(despues['dano'], antes['dano'])
 
     def test_sin_maquina_de_ese_chasis_se_guarda_y_su_taller_lo_monta(self):
-        x, y = self.celda_con('raso', propio=False)
-        esperado = self.premio_de(x, y)
+        # Junto al aterrizaje todos los módulos son de Trípode, así que el de Nevera se pone a mano.
+        x, y = self.celda_con('raso')
+        esperado = {'chasis': 'cryo', 'modulo': 'blindaje', 'niveles': 1}
 
-        final = self.ganar(x, y)
+        with patch.object(modulos, 'premio', return_value=dict(esperado)):
+            final = self.ganar(x, y)
 
         self.assertIsNone(final['premio']['soldier'])
         self.assertFalse(final['premio']['elegir'])
@@ -254,6 +259,8 @@ class ApiTests(TestCase):
                     planeta=Planeta.de(self.player), x=paso_x, y=paso_y,
                     defaults={'owner': self.player})
                 break
+        # Con cualquier tipo de celda vale; el ayudante `ganar` juega murallas.
+        self.assertEqual(self.post('player/a-pie/', activas=False).status_code, 200)
         ficha = self.client.get(API + 'parcels/briefing/', {'x': tx, 'y': ty}).json()
         self.assertEqual(ficha['premio'], 'taller')
         final = self.ganar(tx, ty)

@@ -27,13 +27,10 @@ urlpatterns = [
     path('saqueo/terminar/', views.finish_loot_run, name='loot-run-finish'),
     # El sector entero en pequeño, y el inventario de edificios. Ver `views.get_overview`.
     path('overview/', views.get_overview, name='overview'),
-    # Lo que lee el visor 3D, de solo lectura. Ver `docs/planeta-api.md`.
     # Las tres ranuras de partida: cuáles hay, en cuál entro, y borrar una. Ver `models.Player`.
     path('games/', views.list_games, name='games'),
     path('games/select/', views.select_game, name='game-select'),
     path('games/delete/', views.delete_game, name='game-delete'),
-    # La expedición que sale del Puerto. Ver `motor.expedicion`.
-    # A qué taller pertenece una cochera. Ver `models.Parcel.attached_to`.
     # La respuesta a «¿Tutorial?», guardada en la cuenta. Ver `models.Cuenta`.
     path('player/tutorial/', views.set_tutorial, name='tutorial'),
     # Borra la partida y vuelve a aterrizar. POST, nunca GET: nada que borre una partida puede

@@ -3071,3 +3071,71 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   width: max-content;
   max-width: 320px;
 }
+
+/* ── Máquinas y tirador (#831): lo que antes era la bandeja de construir ── */
+.maquinas-caja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+}
+.maquinas-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.maquinas-tirador, .maquinas-guardados, .maquina { padding: 8px; }
+.tirador-barras { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.tirador-barra {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 6px 8px;
+  text-align: left;
+  min-width: 0;
+}
+.tirador-nombre { display: flex; justify-content: space-between; gap: 6px; }
+.tirador-nombre b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; }
+.tirador-efecto { font-size: 11px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.maquina { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.maquina-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.maquina-cabeza > span { display: flex; flex-direction: column; min-width: 0; }
+.maquina-estado { font-size: 11px; opacity: 0.75; }
+.maquina-modulos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+}
+.maquina-modulos li { display: flex; justify-content: space-between; gap: 6px; opacity: 0.45; }
+.maquina-modulos li.is-puesto { opacity: 1; }
+.maquina-modulos li.is-puesto b { color: var(--amber); }
+.maquina-efectos { margin: 0; font-size: 11px; opacity: 0.8; }
+.maquinas-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
+.premio-elegir { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }

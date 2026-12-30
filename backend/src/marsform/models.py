@@ -100,22 +100,9 @@ class Player(models.Model):
         default=True, help_text='Si es la partida que esta cuenta está jugando ahora')
     archivada = models.BooleanField(
         default=False, help_text='Guardada sin borrar nada; ya no se puede jugar')
-    # **El único recurso que se guarda.** Energía, agua y comida tenían su columna aquí, como
-    # existencias con las que se pagaba; ahora son caudal — se producen y se consumen a la vez — y
-    # de ellas no hay nada que almacenar. Ver `throughput`.
-    # **La cartera de aterrizaje tiene que pagar el tour del arranque entero**, y la cuenta es ésta:
-    #
-    #     la cadena            320   (placa 120 · fábrica de piezas 200)
-    #     el primer ascenso    el del taller del Trípode, que ya da una máquina (#704)
-    #
-    # Lo que ganan las celdas que el tour señala va encima, y no entra nada solo (#830): si esto no
-    # llegase, el tutorial se encallaría hasta el primer saqueo. Lo mide
-    # `test_the_opening_pays_for_its_own_tour`, que juega el tour en vez de sumar precios.
-    #
-    # Y no afloja la presión que este número existía para crear: la colonia aterriza con **una sola
-    # parcela**, así que el dinero no compra edificios si no hay dónde ponerlos. Lo que aprieta en la
-    # apertura es el terreno, y eso no lo toca la cartera.
-    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('2800'))
+    # Con qué se aterriza (#831): con lo que da la primera celda, llega para una sola mejora del
+    # tirador, así que la primera compra ya es una elección. A ojo.
+    money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('150'))
     # Los chasis que esta colonia ya sabe fabricar, por clave de blueprint.
     #
     # Una lista y no una tabla intermedia: son media docena de claves, se leen enteras cada vez
