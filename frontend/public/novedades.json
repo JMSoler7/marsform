@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Muralla: no todas las celdas empiezan con el mismo muro",
+    "texto": "No todas las celdas empiezan ya con el mismo muro: unas tienen un flanco entero en pie, otras solo el frente o ruinas bajas, así que mira por dónde te van a colar antes de colocar los autómatas.",
+    "pr": 862,
+    "issue": 860
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Muralla: el punto débil del gigante cuando va a pisar",
     "texto": "Cuando el gigante levanta las patas para pisar se le abre un punto débil: acierta ahí lo bastante y le cortas el pisotón y lo dejas tambaleándose.",
     "pr": 861,
