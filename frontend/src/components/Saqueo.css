@@ -46,6 +46,7 @@
 .saqueo-nombre { font-size: 24px; }
 .saqueo-cuanto { display: flex; flex-direction: column; gap: 6px; font-family: var(--cifras); font-size: 22px; font-weight: 700; }
 .saqueo-cuanto > span { display: flex; align-items: center; gap: 8px; }
+.saqueo-sitio { font-style: normal; font-size: 18px; color: var(--visor-ambar); }
 .saqueo-nivel { margin-top: auto; color: var(--visor-tenue); }
 .saqueo-destino.is-arriba .saqueo-nivel { color: var(--visor-alerta); font-weight: 700; }
 .muralla .saqueo-cerrar { display: grid; place-items: center; width: 46px; padding: 0; }
