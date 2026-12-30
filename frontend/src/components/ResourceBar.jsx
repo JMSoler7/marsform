@@ -1,9 +1,7 @@
 import { useEffect } from 'react'
-import { liveMoney } from '../game/economy'
 import { FLOW_ORDER, formatAmount, resourceMeta } from '../game/resources'
 import { closeDetail, useDetail } from '../hooks/useDetail'
 import { useEscape } from '../hooks/useEscape'
-import { useTicker } from '../hooks/useTicker'
 import { ReloadButton } from './News'
 import ResourceIcon from './ResourceIcon'
 
@@ -11,7 +9,7 @@ import ResourceIcon from './ResourceIcon'
  * El HUD de la colonia: una fila arriba, sobre el mapa.
  *
  * Lo que sobra de cada caudal y las monedas. Nada más:
- * las reservas entran como `children` en escritorio; en el móvil van, con el planeta, en
+ * las reservas y la gente entran como `children` en escritorio; en el móvil van en
  * `SituationColumn`.
  *
  * **Los caudales no llevan cifra absoluta y es el cambio que importa.** La electricidad y los
@@ -41,11 +39,9 @@ import ResourceIcon from './ResourceIcon'
  * HUD sin envolverlo en un AuthProvider ni tener un token.
  */
 export default function ResourceBar({ player, spotlight = null, onSpotlight, children }) {
-  // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`. Las monedas
-  // encienden los bancos sin globo.
+  // El pozo tocado que no enciende nada en el mapa; los que sí, van por `spotlight`.
   const { open: picked, other } = useDetail('bar')
-  const lamp = spotlight === 'money' ? null : spotlight
-  const open = lamp ?? picked
+  const open = spotlight ?? picked
   const tapMap = (key) => {
     closeDetail()
     onSpotlight?.(spotlight === key ? null : key)
@@ -54,15 +50,13 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
   useEffect(() => {
     if (other) onSpotlight?.(null)
   }, [other]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEscape(() => onSpotlight?.(null), lamp != null)
-  // La cartera se drena y los depósitos se llenan entre sincronizaciones; hay que repintar.
-  useTicker(500)
+  useEscape(() => onSpotlight?.(null), spotlight != null)
 
   // Producción y consumo **por hora**, que es como llegan del servidor y como se piensan: por
   // segundo son décimas que no dicen nada.
   const production = player?.production ?? {}
   const consumption = player?.consumption ?? {}
-  const money = liveMoney(player)
+  const money = Number(player?.money ?? 0)
 
   // El sector: cuánto mundo llevas de cuánto mundo hay. Sin `config` todavía, se enseña el
   // contador a secas — es lo que había antes — y la barra aparece cuando llega el total.
@@ -75,9 +69,8 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
   ))
   const details = {}
   // Lo que oye un lector de pantalla.
-  const spoken = {
-    money: `${resourceMeta('money').label}: ${formatAmount(money)}`,
-  }
+  const spoken = {}
+  const coins = `${resourceMeta('money').label}: ${formatAmount(money)}`
   flows.forEach((key) => {
     const { label } = resourceMeta(key)
     const spent = formatAmount(consumption[key] ?? 0)
@@ -117,21 +110,20 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
           )
         })}
 
-        {/* El dinero, aparte: se guarda, así que lleva la cantidad.
-            Y se pulsa como los demás: enciende los bancos, que es de donde sale. */}
-        <button
-          type="button"
-          className={`well res res-money is-tap${spotlight === 'money' ? ' is-lit' : ''}`}
+        {/* El dinero, aparte: se guarda, así que lleva la cantidad. No se pulsa: sale de ganar
+            celdas y del saqueo, no de un edificio que encender en el mapa. */}
+        <div
+          className="well res res-money"
           style={{ '--res': resourceMeta('money').color }}
-          onClick={() => tapMap('money')}
-          aria-label={spoken.money}
-          title="Monedas en la colonia · pulsa para ver los bancos en el mapa"
+          role="img"
+          aria-label={coins}
+          title={coins}
         >
           <ResourceIcon resource="money" size={17} framed />
           <Figure value={money} />
-        </button>
+        </div>
 
-        {/* En escritorio, las reservas (`Reserves`). */}
+        {/* En escritorio, las reservas (`Reserves`) y la gente (`PopulationPanel`). */}
         {children}
 
         {/* En la fila y no flotando: así no queda encima de nada. */}

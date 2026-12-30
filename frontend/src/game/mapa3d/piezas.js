@@ -128,7 +128,7 @@ export function crearPiezas() {
         lados((s) => C('#d9a13a', 0.1, 0.56, 0.8, s * 0.38, 0.24, 0)), C('#d9a13a', 0.2, 0.24, 0.1, 0, 0.42, 0.39)), m: mat.METAL, sombra: true },
       { g: new THREE.BoxGeometry(1, 0.05, 0.78).translate(0, 0.47, 0), m: calido, sombra: false },
     ],
-    mata: () => una(une(B('#fff', 0.24, 0, 0.18, 0, 1, 1.1, 1, 1), B('#e8f0c8', 0.17, 0.2, 0.12, 0.1, 1, 1, 1, 1)), mat.VC),
+
     mesa: () => una(une(varios(4, (k) => tinta(new THREE.CylinderGeometry(0.93 - k * 0.13, 1 - k * 0.13, 0.25, 9)
       .rotateY(k * 0.5).translate(0, (k + 0.5) * 0.25, 0), k % 2 ? ROCA[3] : ROCA[4]))), mat.VC, false),
     /** Un depósito en la niebla: cristales tan altos que asoman. Sin decir de qué es. */
@@ -148,7 +148,7 @@ export function crearPiezas() {
 
   const hechas = new Map()
   /**
-   * La pieza `clave`: una de las de arriba, `edificio:banco`, `automata:raso:2` (o `roto:raso`), o
+   * La pieza `clave`: una de las de arriba, `edificio:solar`, `automata:raso:2` (o `roto:raso`), o
    * `tramo:3:1` (el tercero de los siete, a la segunda altura). `null` si no hay dibujo.
    */
   function pieza(clave) {

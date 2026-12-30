@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
@@ -62,7 +62,7 @@ class PreciosDelCatalogoTests(SimpleTestCase):
             self.assertEqual(set(coste), {economia.MONEY})
 
     def test_la_apertura_y_los_primeros_niveles_solo_piden_monedas(self):
-        for key in ('solar', 'banco', 'piezas'):
+        for key in ('solar', 'piezas'):
             self.assertEqual(set(self.planos[key].cost_at(0)), {economia.MONEY}, key)
         for key, plano in self.planos.items():
             for nivel, coste in self.precios(plano):
@@ -74,8 +74,6 @@ class PreciosDelCatalogoTests(SimpleTestCase):
             {economia.MONEY, 'metales'})
 
 
-# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
-@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class CobroDeReservasTests(TestCase):
 
     def setUp(self):
@@ -89,10 +87,8 @@ class CobroDeReservasTests(TestCase):
         libres = [
             (x, y) for x in range(-6, 7) for y in range(-6, 7)
             if terrain.cell_ring(x, y) >= 1 and (x, y) not in ocupadas]
-        # Luz de sobra, para que solo falte lo que se prueba. El banco no da nada, que sus monedas
-        # entran solas y aquí se compara al céntimo.
-        BuildingBlueprint.objects.filter(key='banco').update(base_rate=0)
-        for celda, key in zip(libres, ('solar', 'banco', 'piezas')):
+        # Luz de sobra, para que solo falte lo que se prueba.
+        for celda, key in zip(libres, ('solar', 'piezas')):
             self.parcela(celda, key, 5 if key == 'solar' else 1)
         self.vacia = self.parcela(libres[3])
 
@@ -136,15 +132,15 @@ class CobroDeReservasTests(TestCase):
         self.assertEqual(cantidades['metales'], '20.0000')
 
     def test_subir_de_nivel_tambien_las_pide_y_las_cobra(self):
-        banco = self.parcela((self.vacia.x, self.vacia.y + 20), 'banco', 5)
-        coste = banco.blueprint.cost_at(5)
+        fabrica = self.parcela((self.vacia.x, self.vacia.y + 20), 'piezas', 5)
+        coste = fabrica.blueprint.cost_at(5)
 
-        respuesta = self.post('upgrade', banco)
+        respuesta = self.post('upgrade', fabrica)
         self.assertEqual(respuesta.status_code, 400)
         self.assertEqual(respuesta.json()['error'], f'Te faltan {coste["metales"]} t de metales')
 
         self.dar(metales=coste['metales'])
-        self.assertEqual(self.post('upgrade', banco).status_code, 200)
+        self.assertEqual(self.post('upgrade', fabrica).status_code, 200)
         self.assertEqual(self.hay()[1], 0)
 
     def test_el_motor_dice_lo_que_falta_de_cada_reserva(self):

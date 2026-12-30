@@ -452,7 +452,7 @@ button:disabled {
   color: var(--paper-dim);
 }
 
-/* ── la columna de situación: planeta, gente y reservas ───── */
+/* ── la columna de situación: gente y reservas ───── */
 
 .situation {
   display: flex;
@@ -620,93 +620,17 @@ button:disabled {
 
 .situation-body > * { flex-shrink: 0; }
 
-.hud-planet {
-  padding: 6px 10px;
+.hud-people {
+  padding: 0 10px;
   font-family: var(--letra);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--paper);
 }
 
-.hud-planet-params {
-  min-width: 170px;
-  margin: 3px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Una fila por parámetro: el icono y la barra. Toda ella se pulsa. */
-.hud-planet-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 28px;
-  padding: 0 4px 0 0;
-  background: none;
-  border: 0;
-  color: var(--paper-dim);
-  cursor: pointer;
-}
-
-.hud-planet-icon { display: flex; flex-shrink: 0; }
-.hud-planet-bar:hover, .hud-planet-bar[aria-expanded="true"] { color: var(--paper); }
-
-/* Lo que no sube: el carril a trazos y el relleno apagado. Se ve también con la barra vacía. */
-.hud-planet-track {
-  position: relative;
-  flex: 1;
-  height: 8px;
-  border: 1px dashed rgba(230, 201, 164, 0.4);
-}
-
-.hud-planet-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--paper-faint);
-}
-
-.hud-planet-bar.is-rising .hud-planet-track {
-  border-style: solid;
-  background: rgba(230, 201, 164, 0.14);
-}
-
-.hud-planet-bar.is-rising .hud-planet-fill { background: var(--green-new); }
-
-/* La marca del siguiente umbral, al final de la barra. */
-.hud-planet-mark {
-  position: absolute;
-  top: -4px;
-  right: -2px;
-  bottom: -4px;
-  width: 3px;
-  background: var(--amber);
-}
-
-.hud-planet-mark.is-later { background: var(--paper-faint); }
-.hud-planet-mark.is-reached { background: var(--green-new); }
-
-/* El próximo hito a la izquierda y la gente a la derecha. Si no caben, la gente baja de línea; los
-   detalles que se tocan van debajo de las dos. */
-.hud-planet-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-}
-.hud-planet-top > .hud-people { display: contents; }
-.hud-planet-top .hud-planet-head { width: auto; }
-.hud-planet-top .hud-people-line { width: auto; gap: 6px; margin-left: auto; }
-.hud-planet-top .hud-people-line > span { gap: 3px; }
-.hud-planet-top .hud-planet-about,
-.hud-planet-top .hud-people-detail { order: 1; }
-
-/* La cabecera: el nombre del próximo hito. */
-.hud-planet-head,
 .hud-people-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   width: 100%;
   min-height: 28px;
@@ -718,72 +642,9 @@ button:disabled {
   cursor: pointer;
 }
 
-.hud-planet-next { display: flex; align-items: center; gap: 4px; color: var(--amber); }
-.hud-planet-next.is-done { color: var(--green-new); }
-.hud-planet-about { width: 0; min-width: 100%; }
-.hud-planet-about p { margin-bottom: 4px; }
-
-.hud-planet-storm {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  white-space: nowrap;
-  color: var(--amber);
-}
-
 .hud-people-line > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.hud-people-line .is-missing { color: var(--amber); }
-.hud-people-detail { width: 0; min-width: 100%; }
-
 /* El detalle parte la línea en vez de ensanchar la columna. */
-.hud-planet-detail {
-  display: flex;
-  flex-direction: column;
-  width: 0;
-  min-width: 100%;
-  margin-bottom: 4px;
-  color: var(--paper-dim);
-}
-
-.hud-planet-detail b { color: var(--paper); }
-.hud-planet-value { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
-.hud-planet-wait { display: flex; align-items: center; gap: 4px; }
-
-.hud-planet-detail button {
-  width: 100%;
-  min-height: 32px;
-  padding: 3px 8px;
-  border: 1px solid rgba(230, 201, 164, 0.4);
-  border-radius: 4px;
-  background: rgba(230, 201, 164, 0.1);
-  font: inherit;
-  text-align: left;
-  color: var(--paper);
-  cursor: pointer;
-}
-
-.hud-planet-detail button:hover { background: rgba(230, 201, 164, 0.22); }
-
-.hud-planet-detail button.hud-planet-source {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.hud-planet-detail button.hud-planet-work {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 2px 0;
-  white-space: nowrap;
-}
-
-.hud-planet-detail button.hud-planet-work:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
+.hud-people-detail { width: 0; min-width: 100%; }
 
 .hud-people-row {
   display: flex;
@@ -792,8 +653,6 @@ button:disabled {
   min-height: 28px;
   white-space: nowrap;
 }
-
-.hud-people-row.is-missing { color: var(--amber); }
 
 .hud-people-row button {
   min-height: 32px;
@@ -809,20 +668,8 @@ button:disabled {
 
 .hud-people-row button:hover { background: rgba(230, 201, 164, 0.22); }
 
-.hud-planet-goal {
-  display: flex;
-  flex-direction: column;
-  margin: 5px 0 0;
-  padding-top: 4px;
-  border-top: 1px solid rgba(230, 201, 164, 0.24);
-}
-
-.hud-planet-goal span { color: var(--paper-dim); }
-.hud-planet-goal .hud-planet-unlocks { display: flex; align-items: center; gap: 4px; }
-.hud-planet-story summary { min-height: 32px; line-height: 32px; cursor: pointer; }
-/* Sin ensanchar la columna: el texto parte la línea en el ancho que ya tiene el panel. */
-.hud-planet-story p { width: 0; min-width: 100%; margin: 0 0 6px; color: var(--paper-dim); }
-.hud-planet-goal.is-done { color: var(--green-new); font-weight: 700; }
+.hud-people-story summary { min-height: 32px; line-height: 32px; cursor: pointer; }
+.hud-people-story p { margin: 0 0 6px; color: var(--paper-dim); }
 
 /* ── botones del HUD ─────────────────────────────────────── */
 
@@ -1168,7 +1015,7 @@ button.tag {
   transition: width var(--normal) var(--ease-out);
 }
 
-/* Lo que juntan bancos o perforadoras: la barra fina, con aire para acertar con el ratón. */
+/* Lo que juntan las perforadoras: la barra fina, con aire para acertar con el ratón. */
 .pasivo { padding: 5px 0; }
 .pasivo .track { height: 6px; margin: 0; }
 
@@ -1401,14 +1248,6 @@ button.alarm:hover { filter: brightness(1.2); }
   .family-grid :is(.build-card-cost, .build-card-cause) { padding-top: 4px; }
   .family-grid .build-card-info { width: 20px; height: 20px; right: 0; bottom: 0; }
 }
-
-.card-sub:has(.green-mark) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.green-mark { display: flex; color: #7FC96B; }
 
 .build-card-name {
   margin: 0 0 5px;
@@ -1863,7 +1702,7 @@ button.alarm:hover { filter: brightness(1.2); }
   inset: 0;
   z-index: 1000;
 }
-.aviso-umbral {
+.aviso-hallazgo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1871,7 +1710,7 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 6px;
 }
 /* Sobre la placa, el icono va en un hueco oscuro: el marrón de «Obra» no se vería. */
-.aviso-umbral .family-mark {
+.aviso-hallazgo .family-mark {
   display: grid;
   place-items: center;
   margin: 0;
@@ -2888,13 +2727,12 @@ button.alarm:hover { filter: brightness(1.2); }
 
   .btn, .btn-sm, .franja-item, .fleet-chip, .console-tab,
   .family-tab, .ladder-toggle, .res.is-tap, .hud-reserve, .news-fold summary,
-  .hud-planet-story summary, .hud-planet-detail button, .hud-people-row button, button.tag,
-  .hud-planet-bar, .hud-planet-head, .hud-people-line, .help-tools .btn, button.alarm { min-height: 44px; }
+  .hud-people-story summary, .hud-people-row button, button.tag, .hud-people-line, .help-tools .btn, button.alarm { min-height: 44px; }
 
   .res.is-tap, .hud-reserve, .family-tab, .fleet-chip, button.tag, .map-btn { min-width: 44px; }
   .map-btn { width: 44px; height: 44px; }
   .situation-stock .hud-reserve { min-height: 44px; }
-  .hud-planet-story summary { line-height: 44px; }
+  .hud-people-story summary { line-height: 44px; }
 
   /* La cruz, a la medida del dedo. */
   .pop-close, .sheet-close, .coach-close { width: 44px; height: 44px; }
@@ -3031,7 +2869,7 @@ button.alarm:hover { filter: brightness(1.2); }
 
   .stencil, .res-trend, .stat-label, .card-sub,
   .build-card-rates, .family-grid .build-card-name, .situation-stock, .situation-stock .res-fig,
-  .hud-planet { font-size: var(--t-s); }
+  .hud-people { font-size: var(--t-s); }
   .res-fig, .franja-item, .franja-empty { font-size: var(--t-m); }
   /* El «/h» es solo de escritorio. */
   .res-unit { display: none; }
@@ -3210,37 +3048,21 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   pointer-events: auto;
 }
 
-/* ── Marte, arriba a la derecha (escritorio) ──────────────────
-   Se aparta de la consola como la ficha de la celda, y la ficha empieza debajo (`--marte-h`, ver
-   `MarteCompacto`). Con un detalle muy largo abierto, Marte queda por encima de la ficha. */
-.hud-layer > .marte {
-  position: absolute;
-  top: 14px;
-  right: calc(var(--dock-w) + 24px);
-  z-index: 3;
-  width: 240px;
-  max-height: calc(100% - 126px);
-  overflow-y: auto;
-  padding: 4px;
-}
-.marte .hud-planet-head { min-width: 32px; justify-content: flex-start; }
-/* Sin la cabecera, la gente empieza la fila. */
-.marte .hud-planet-top > .hud-people:first-child .hud-people-line { margin-left: 0; }
-/* El próximo hito, al final del detalle de sus barras. */
-.marte .hud-planet-detail .hud-planet-about { margin-top: 4px; }
-.marte .hud-planet-detail .hud-planet-next { color: var(--amber); }
-/* La fila de recursos acaba antes de Marte. */
-.game-shell:has(.marte) .hud-left { padding-right: calc(var(--dock-w) + 24px + 240px + 10px); }
-/* La ficha de la celda va entre Marte y la barra de abajo. */
-.game-shell:has(.marte) .parcel-pop {
-  --bajo-marte: min(calc(var(--marte-h, 0px) + 22px), 45%);
-  top: var(--bajo-marte);
-  max-height: calc(100% - var(--bajo-marte) - 112px);
-}
 /* Las reservas junto a los pozos; su detalle flota debajo, sin estirar la fila. */
 .hud-bar .hud-reserves { position: relative; display: flex; }
 .hud-bar .hud-reserve-row { gap: 4px; }
 .hud-bar .hud-reserve { flex: none; padding: 0 6px; }
+/* La gente, al final de la fila; su detalle, igual. */
+.hud-bar .hud-people { position: relative; }
+.hud-bar .hud-people-detail {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1;
+  width: 240px;
+  min-width: 0;
+  padding: 8px 10px;
+}
 .hud-reserve-tip {
   position: absolute;
   top: calc(100% + 6px);

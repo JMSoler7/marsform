@@ -1,5 +1,4 @@
 from contextlib import contextmanager
-from datetime import timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -11,7 +10,7 @@ from django.utils import timezone
 from . import levels, support, terrain
 from .motor import (
     construccion, economia, niebla, planeta, planos, poblacion, reservas, saqueo, talleres,
-    terraformacion, toma, zonas)
+    toma, zonas)
 from .motor.planos import RATE, scaled_amounts
 from .motor.tramos import segundos_en_marcha
 
@@ -23,8 +22,8 @@ WHOLE = Decimal('1')
 class Resource(models.TextChoices):
     """Todo lo que la economía sabe contar.
 
-    **Dos clases de recurso, y solo una se guarda.** El dinero es existencias: se acumula en el
-    silo de un banco y se cobra a mano. Los demás son **caudal** — se producen y se consumen a
+    **Dos clases de recurso, y solo una se guarda.** El dinero es existencias: sale de
+    ganar celdas y del saqueo, y se gasta. Los demás son **caudal** — se producen y se consumen a
     la vez, no hay nada que almacenar, y lo único que importa de ellos es si la producción cubre
     el consumo. Ver `Player.throughput`.
 
@@ -34,7 +33,7 @@ class Resource(models.TextChoices):
     es la que decide qué se puede construir: la fábrica de un tramo se desbloquea desenterrando
     su máquina.
 
-    Aquí estaban `WATER` y `FOOD`, que sostenían un pozo, un huerto y el banco. Se han ido con
+    Aquí estaban `WATER` y `FOOD`, que sostenían un pozo y un huerto. Se han ido con
     ellos: eran una cadena de tres eslabones cuyo único final era dinero, con el orden forzado y
     sin una decisión dentro. Añadir un recurso es añadirlo aquí y darle una fábrica; no hace
     falta ninguna columna, porque el caudal no se guarda.
@@ -106,27 +105,17 @@ class Player(models.Model):
     # de ellas no hay nada que almacenar. Ver `throughput`.
     # **La cartera de aterrizaje tiene que pagar el tour del arranque entero**, y la cuenta es ésta:
     #
-    #     la cadena          1.350   (placa 120 · pozo 280 · huerto 250 · banco 700)
-    #     el primer ascenso    567   (el taller del Trípode a serie 2)
-    #     ─────────────────────────
-    #     hace falta         1.917
-    #     las cuatro celdas que el tour señala pagan 712 de botín
+    #     la cadena            320   (placa 120 · fábrica de piezas 200)
+    #     el primer ascenso    el del taller del Trípode, que ya da una máquina (#704)
     #
-    # Con 600 se acababa el tutorial con cincuenta monedas y un ascenso de 567 delante: el paso de
-    # «sube el taller» se convertía en **cuarenta minutos esperando al banco**, que hace veinte
-    # céntimos por segundo. Con 1.400 la suma salía, pero salía justa —195 monedas de margen— y un
-    # margen justo se lo come cualquier cosa que el jugador compre por su cuenta: una placa de más
-    # y el tutorial se encalla otra vez. Así que **2.000**, que deja el ascenso pagado y todavía
-    # otro ascenso de margen. Lo mide `test_the_opening_pays_for_its_own_tour`, que juega el tour
-    # en vez de sumar precios — la suma decía que 1.400 bastaba mientras el juego se atascaba.
+    # Lo que ganan las celdas que el tour señala va encima, y no entra nada solo (#830): si esto no
+    # llegase, el tutorial se encallaría hasta el primer saqueo. Lo mide
+    # `test_the_opening_pays_for_its_own_tour`, que juega el tour en vez de sumar precios.
     #
     # Y no afloja la presión que este número existía para crear: la colonia aterriza con **una sola
     # parcela**, así que el dinero no compra edificios si no hay dónde ponerlos. Lo que aprieta en la
     # apertura es el terreno, y eso no lo toca la cartera.
-    # Con margen para el primer ascenso del tutorial, que ya da una máquina (#704).
     money = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('2800'))
-    stipend = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'),
-                                 help_text='Origin stipend accrued but not yet claimed')
     # Los chasis que esta colonia ya sabe fabricar, por clave de blueprint.
     #
     # Una lista y no una tabla intermedia: son media docena de claves, se leen enteras cada vez
@@ -141,9 +130,7 @@ class Player(models.Model):
     # dicen lo mismo acaban discrepando, y cuando lo hacen no hay forma de saber cuál miente.
     xp = models.IntegerField(default=0, help_text='Experiencia acumulada; el nivel se deriva')
     last_tick_at = models.DateTimeField(default=timezone.now)
-    # Lo que han metido solos los bancos (con la subvención) y las perforadoras desde la última
-    # partida jugada. Ver `topes_pasivos`.
-    de_bancos = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0'))
+    # Lo que han sacado las perforadoras desde la última partida jugada. Ver `tope_de_perforadoras`.
     de_perforadoras = models.DecimalField(max_digits=20, decimal_places=10, default=Decimal('0'))
     # Se decide al aterrizar (`bootstrap.bootstrap_colony`). Las partidas empezadas sin niebla se
     # quedan con todo reconocido.
@@ -160,8 +147,8 @@ class Player(models.Model):
     # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
         default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')
-    # Los umbrales del planeta que ya han traído a su gente, `{key: colonos}`: para darla una vez.
-    gente_de_umbrales = models.JSONField(default=dict, blank=True)
+    colonos_con_casa = models.PositiveIntegerField(
+        default=0, help_text='De los colonos, los que no ocupan plaza: los que trajo la terraformación')
 
     # Una partida tiene un planeta por cuerpo (`Planeta`); éste es el que está mirando.
     mirando = models.CharField(
@@ -249,32 +236,28 @@ class Player(models.Model):
         """Lo que hay en el monedero de este recurso. Cero en todo lo que no sea dinero."""
         return self.money if resource == Resource.MONEY else ZERO
 
-    def topes_pasivos(self):
-        """Hasta dónde llenan solos los bancos y las perforadoras, `(monedas, material)`. Cuentan
-        los de todos los planetas. Ver `motor.saqueo.topes_pasivos`."""
+    def tope_de_perforadoras(self):
+        """Hasta dónde llenan solas las perforadoras, contando las de todos los planetas. Ver
+        `motor.saqueo.tope_de_perforadoras`."""
         from .catalogo import SAQUEO
 
         tripode = 1
-        bancos = perforadoras = 0
-        for key, produce, extrae, nivel in self.parcels.filter(level__gte=1).values_list(
-                'blueprint__key', 'blueprint__produces', 'blueprint__extrae_por_hora', 'level'):
+        niveles = 0
+        for key, extrae, nivel in self.parcels.filter(level__gte=1).values_list(
+                'blueprint__key', 'blueprint__extrae_por_hora', 'level'):
             if key == saqueo.LIDER:
                 tripode = max(tripode, nivel)
-            elif produce == Resource.MONEY:
-                bancos += nivel
             elif extrae:
-                perforadoras += nivel
+                niveles += nivel
         monedas, material = BuildingBlueprint.objects.get(key=saqueo.LIDER).siguiente_mejora(tripode)
-        monedas, material = saqueo.topes_pasivos(
-            mejora_monedas=monedas, mejora_material=material, niveles_bancos=bancos,
-            niveles_perforadoras=perforadoras, reglas=SAQUEO)
-        return Decimal(monedas), Decimal(material)
+        return Decimal(saqueo.tope_de_perforadoras(
+            mejora_monedas=monedas, mejora_material=material, niveles=niveles, reglas=SAQUEO))
 
     def partida_jugada(self):
-        """Se ha jugado una partida (celda, incursión o saqueo): bancos y perforadoras vuelven a
-        llenar desde cero. Guarda."""
-        self.de_bancos = self.de_perforadoras = ZERO
-        self.save(update_fields=['de_bancos', 'de_perforadoras'])
+        """Se ha jugado una partida (celda, incursión o saqueo): las perforadoras vuelven a llenar
+        desde cero. Guarda."""
+        self.de_perforadoras = ZERO
+        self.save(update_fields=['de_perforadoras'])
 
     def reserves(self):
         """Lo que hay de cada reserva, por clase. Ver `motor.reservas`."""
@@ -498,8 +481,7 @@ class Player(models.Model):
     def throughput(self, parcels=None):
         """Lo que la colonia produce y lo que consume en este turno. Ver `economia.throughput`."""
         parcels, inputs = self._flow_inputs(parcels)
-        return economia.throughput(
-            parcels, verdes=self.verdes(), rinde=self._rinde_ahora(), **inputs)
+        return economia.throughput(parcels, rinde=self._rinde_ahora(), **inputs)
 
     def headroom(self, parcels=None, extra=None, de_dia=False):
         """Margen por recurso en este turno. Ver `economia.headroom`.
@@ -509,57 +491,22 @@ class Player(models.Model):
         """
         parcels, inputs = self._flow_inputs(parcels)
         return economia.headroom(
-            parcels, extra=extra, verdes=self.verdes(),
-            rinde=None if de_dia else self._rinde_ahora(), **inputs)
+            parcels, extra=extra, rinde=None if de_dia else self._rinde_ahora(), **inputs)
 
     def can_support(self, upkeep, parcels=None, credit=None):
         """Si la colonia puede sostener este consumo. Ver `economia.can_support`."""
         return economia.can_support(
             self.headroom(parcels, de_dia=True), upkeep, credit=credit)
 
-    def tope_de_etapa(self):
-        """Hasta qué etapa deja hoy llegar el planeta a las celdas."""
-        return planeta.tope_de_etapa(Planeta.de(self))
-
-    def niveles(self):
-        """El nivel de cada celda conquistada, por `(x, y)`."""
-        return {(x, y): level for x, y, level in self.terreno().values_list('x', 'y', 'level')}
-
-    def madurado(self):
-        """Los pasos que ha madurado el suelo de cada celda, por `(x, y)`."""
-        return {
-            (x, y): pasos for x, y, pasos in
-            self.terreno().filter(madurado__gt=0).values_list('x', 'y', 'madurado')}
-
-    def verdes(self):
-        """Las celdas en las que hoy el edificio rinde más. Ver `motor.terraformacion`."""
-        tope = self.tope_de_etapa()
-        if tope < terraformacion.ETAPA_VERDE:
-            return frozenset()
-        return terraformacion.verdes(self.niveles(), tope, self.madurado())
-
-    def verdes_por_cuerpo(self):
-        """Las celdas verdes de cada planeta, `{cuerpo: celdas}`."""
-        resultado = {}
-        for cuerpo in self.cuerpos():
-            with self.en(cuerpo):
-                resultado[cuerpo] = self.verdes()
-        return resultado
-
-    def advance(self, now, parcels=None, verdes=None):
+    def advance(self, now, parcels=None):
         """Poner la colonia al día, con **todos sus planetas**. Ver `economia.advance`.
 
         Devuelve las parcelas cuyo `stored` ha cambiado: guardarlas es cosa de quien llama.
-        `parcels` son las terminadas del planeta que se mira, ya cargadas, y `verdes`, las celdas
-        verdes de cada cuerpo en el último tick (`verdes_por_cuerpo`); sin darlas, se miran antes
-        de cerrar obras.
+        `parcels` son las terminadas del planeta que se mira, ya cargadas.
         """
-        if verdes is None:
-            verdes = self.verdes_por_cuerpo()
         cuerpos = self.cuerpos()
         mirado = self.cuerpo_actual
-        # Lo primero: cerrar las obras vencidas. Un banco que terminó hace media hora tiene que
-        # estar produciendo antes de que se cuente lo que ha producido.
+        # Lo primero: cerrar las obras vencidas.
         for cuerpo in cuerpos:
             with self.en(cuerpo):
                 self.finish_works(now)
@@ -568,63 +515,21 @@ class Player(models.Model):
             return []
         desde = self.last_tick_at
         cambiadas = []
-        tope = self.topes_pasivos()[0]
-        suyas_de = {}
+        # Planeta a planeta: la adyacencia es de cada mapa.
         for cuerpo in cuerpos:
             with self.en(cuerpo):
-                suyas_de[cuerpo] = (
-                    parcels if parcels is not None and cuerpo == mirado else self.active_parcels())
-        # Planeta a planeta: la adyacencia y las celdas verdes son de cada mapa.
-        for indice, cuerpo in enumerate(cuerpos):
-            with self.en(cuerpo):
-                suyas = suyas_de[cuerpo]
-                # De noche, los bancos sin energía no suman.
+                suyas = parcels if parcels is not None and cuerpo == mirado else self.active_parcels()
+                # De noche, lo que se queda sin energía no trabaja.
                 trabajado = None
                 ciclo = Planeta.de(self).ciclo()
                 if ciclo is not None:
                     trabajado = segundos_en_marcha(
                         suyas, desde, now, origin_power=settings.GAME_ORIGIN_POWER,
-                        origin_parts=settings.GAME_ORIGIN_PARTS,
-                        verdes=verdes.get(cuerpo, frozenset()), ciclo=ciclo)
-            # El mismo intervalo para todos, y la subvención, que es de la partida, una sola vez.
+                        origin_parts=settings.GAME_ORIGIN_PARTS, ciclo=ciclo)
+            # El mismo intervalo para todos.
             self.last_tick_at = desde
-            cambiadas.extend(economia.advance(
-                self, suyas, now,
-                stipend_rate=settings.GAME_STIPEND_RATE if indice == 0 else ZERO,
-                verdes=verdes.get(cuerpo, frozenset()),
-                trabajado=trabajado,
-                tope=tope,
-            ))
+            cambiadas.extend(economia.advance(self, suyas, now, trabajado=trabajado))
         return cambiadas
-
-    def ingreso_monedas(self, now, parcels):
-        """Las monedas por segundo que entran en la cartera: los bancos con energía de todos los
-        planetas y la subvención. `parcels` son las terminadas del planeta que se mira. Cero con el
-        tope lleno."""
-        if self.de_bancos >= self.topes_pasivos()[0]:
-            return ZERO
-        total = ZERO
-        for cuerpo in self.cuerpos():
-            with self.en(cuerpo):
-                suyas = parcels if cuerpo == self.mirando else self.active_parcels()
-                verdes = self.verdes()
-                trabajado = {}
-                ciclo = Planeta.de(self).ciclo()
-                if ciclo is not None:
-                    # Lo que trabaja cada uno en el segundo que viene: 0 o 1.
-                    trabajado = segundos_en_marcha(
-                        suyas, now, now + timedelta(seconds=1),
-                        origin_power=settings.GAME_ORIGIN_POWER,
-                        origin_parts=settings.GAME_ORIGIN_PARTS, verdes=verdes, ciclo=ciclo)
-                total += sum((
-                    p.blueprint.rate_at(p.level) * terraformacion.rendimiento(p, verdes)
-                    * trabajado.get((p.x, p.y), 1)
-                    for p in suyas if p.blueprint.produces == Resource.MONEY), ZERO)
-        return total + settings.GAME_STIPEND_RATE
-
-
-def _parametro():
-    return models.DecimalField(max_digits=20, decimal_places=10)
 
 
 def _reserva():
@@ -632,13 +537,10 @@ def _reserva():
 
 
 class Planeta(models.Model):
-    """Un planeta de una partida: su semilla, sus cuatro parámetros, sus reservas, sus celdas y su
-    reloj. Una partida tiene como mucho uno por cuerpo.
+    """Un planeta de una partida: su semilla, sus reservas, sus celdas y su reloj. Una partida tiene
+    como mucho uno por cuerpo.
 
     Ver `motor.planeta` y `motor.reservas`.
-
-    Los valores de salida de cada cuerpo están en `catalogo/planeta.json`, no como `default` de las columnas: así
-    retocar una cifra no pide una migración.
     """
 
     # Entre semillas de dos cuerpos de la misma partida. La de Marte es la clave de la partida.
@@ -647,10 +549,6 @@ class Planeta(models.Model):
     partida = models.ForeignKey(Player, related_name='planetas', on_delete=models.CASCADE)
     # La `key` del cuerpo de `catalogo/planeta.json` cuyas reglas sigue.
     cuerpo = models.CharField(max_length=40, default=planeta.MARTE)
-    temperatura = _parametro()
-    presion = _parametro()
-    oxigeno = _parametro()
-    agua = _parametro()
     avanzado_en = models.DateTimeField(default=timezone.now)
     # Con ella se coloca lo que es de este mapa: hallazgos, cofres y yacimientos. Ver `terrain`.
     semilla = models.BigIntegerField(blank=True)
@@ -658,10 +556,6 @@ class Planeta(models.Model):
     hielo = _reserva()
     metales = _reserva()
     minerales = _reserva()
-    # Hasta cuándo está contada la maduración del suelo. Ver `motor.terraformacion.madurar`.
-    suelo_desde = models.DateTimeField(null=True, blank=True)
-    # Cuántas veces se ha comprado cada obra de planeta. Ver `motor.obras_de_planeta`.
-    obras = models.JSONField(default=dict, blank=True)
 
     class Meta:
         unique_together = ('partida', 'cuerpo')
@@ -681,18 +575,17 @@ class Planeta(models.Model):
 
     @classmethod
     def de(cls, partida):
-        """El planeta que mira esta partida (`Player.cuerpo_actual`); si todavía no lo tiene, con
-        los valores iniciales."""
+        """El planeta que mira esta partida (`Player.cuerpo_actual`); si todavía no lo tiene, se
+        crea."""
         cuerpo = partida.cuerpo_actual
-        mundo = cls.objects.get_or_create(
-            partida=partida, cuerpo=cuerpo, defaults=planeta.iniciales(cuerpo))[0]
+        mundo = cls.objects.get_or_create(partida=partida, cuerpo=cuerpo)[0]
         # La misma instancia que quien llama: si está dentro de `Player.en`, sigue ahí.
         mundo.partida = partida
         return mundo
 
     @staticmethod
     def parcelas_de(partida):
-        """Las parcelas que miran el planeta y las reservas: terminadas y en obra."""
+        """Las parcelas que miran las reservas y la población: terminadas y en obra."""
         return list(partida.terreno().filter(
             models.Q(level__gte=1) | models.Q(ready_at__isnull=False), blueprint__isnull=False,
         ).select_related('blueprint'))
@@ -717,7 +610,7 @@ class BuildingKind(models.TextChoices):
     """
     PRODUCER = 'producer', 'Productor'
     SOLDIER = 'soldier', 'Soldado'
-    # Los ocho que no producen: los tres de logística y los cinco de conquista. Lo que hace cada
+    # Los que no producen: los de logística y los de conquista. Lo que hace cada
     # uno está en `support.py`; el `kind` solo existe para que el menú de construir y los paneles
     # no tengan que preguntar por clave.
     SUPPORT = 'support', 'Apoyo'
@@ -729,11 +622,9 @@ class Familia(models.TextChoices):
     El color y el icono viven en el frontend, en `game/families.js`.
     """
     ENERGIA = 'energia', 'Energía'
-    TERRAFORMACION = 'terraformacion', 'Terraformación'
     EXTRACCION = 'extraccion', 'Extracción'
     POBLACION = 'poblacion', 'Población'
     OBRA = 'obra', 'Obra'
-    DINERO = 'dinero', 'Dinero'
     MAQUINAS = 'maquinas', 'Máquinas'
 
 
@@ -817,11 +708,6 @@ class BuildingBlueprint(models.Model):
     upkeep_growth = models.DecimalField(
         max_digits=6, decimal_places=3, null=True, blank=True,
         help_text='Multiplicador por nivel del consumo. Nulo = el mismo que la producción')
-    # Lo que aporta a cada parámetro del planeta **por hora** en el nivel 1. Vacío: no terraforma.
-    aporte_planeta = models.JSONField(
-        default=dict, blank=True, help_text='{"presion": "0.5"}: cuánto sube cada hora')
-    # La `key` del umbral del planeta (`planeta.json`) sin el que no se puede levantar. Vacío: nada.
-    pide_umbral = models.CharField(max_length=40, blank=True, default='')
     # Lo que saca **por hora** del yacimiento que tiene debajo, en el nivel 1. Cero: no perfora.
     extrae_por_hora = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
     # Lo que sube el techo de cada reserva en el nivel 1. Cero: no es un almacén de reservas.
@@ -832,7 +718,7 @@ class BuildingBlueprint(models.Model):
     # diez trípodes, subir de nivel no tendría rival y la escalera de hitos - «al nivel 5, dos
     # autómatas» - no significaría nada, porque dos parcelas más ya te daban dos autómatas. Con
     # el taller único, la única forma de tener más ejército es **mejor ejército**, y eso se paga
-    # con dinero, que es lo que empuja a construir bancos.
+    # con dinero, que es lo que empuja a conquistar y a salir de saqueo.
     unique = models.BooleanField(default=False,
                                  help_text='Si la colonia solo puede tener uno de estos')
     # Lo que tarda la obra de levantarlo, en segundos. Cero: al momento, que es lo normal; hoy
@@ -954,8 +840,6 @@ class Parcel(models.Model):
     obra_coste = models.JSONField(
         null=True, blank=True,
         help_text='Lo que se pagó al levantar el edificio, para devolver eso mismo al cancelar')
-    madurado = models.PositiveSmallIntegerField(
-        default=0, help_text='Los pasos que ha madurado su suelo. Ver `motor.terraformacion`')
     muralla = models.JSONField(
         default=list, blank=True,
         help_text='Altura (0–1) de cada tramo que dejó una conquista jugada perdida')

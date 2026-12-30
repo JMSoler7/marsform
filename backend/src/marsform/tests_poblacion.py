@@ -7,9 +7,9 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import catalogo, simulador, support, views
+from . import catalogo, simulador, support
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import construccion, muralla, planeta, planos, poblacion
+from .motor import construccion, muralla, planos, poblacion
 from .tests_motor import ParcelaDeObra
 
 def bloque(ancho, alto, nivel=3):
@@ -48,6 +48,10 @@ class MotorColonosTests(SimpleTestCase):
         self.assertEqual(llegan(1, colonos=PLAZAS, altas=[]), (PLAZAS, []))
         self.assertEqual(llegan(1, colonos=PLAZAS, altas=[None]), (PLAZAS, []))
 
+    def test_los_que_trajo_la_terraformacion_no_ocupan_plaza(self):
+        self.assertEqual(
+            poblacion.avanzar(6, AHORA, AHORA, altas=[None], con_casa=6).colonos, 6 + PLAZAS)
+
     def test_con_plazas_a_medias_bajan_los_que_faltan(self):
         self.assertEqual(llegan(1, colonos=4, altas=[None]).colonos, PLAZAS)
 
@@ -69,7 +73,7 @@ class PrecioDelModuloTests(SimpleTestCase):
 
 
 class ApiColonosTests(TestCase):
-    """Una colonia de 3×3 sin ninguna celda verde, con la luz puesta y el centro libre."""
+    """Una colonia de 3×3, con la luz puesta y el centro libre."""
 
     def setUp(self):
         user = User.objects.create_user(username='colonos', password='colonos123')
@@ -101,37 +105,17 @@ class ApiColonosTests(TestCase):
     def dinero(self):
         return Player.objects.get(pk=self.player.pk).money
 
-    def cruzar_agua_liquida(self):
-        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('0.9'))
-
-    def test_cruzar_agua_liquida_trae_gente_una_sola_vez(self):
-        self.assertEqual(self.consultar()['poblacion']['colonos'], 0)
-        self.cruzar_agua_liquida()
-        for _ in range(3):
-            datos = self.consultar()['poblacion']
-            self.assertEqual((datos['colonos'], datos['colonos_de_umbral'], datos['plazas']), (6, 6, 0))
-
-    def test_una_partida_que_ya_lo_tenia_cruzado_la_recibe_una_vez(self):
-        self.cruzar_agua_liquida()
-        self.vivienda(level=1)
-        for _ in range(2):
-            self.assertEqual(self.consultar()['poblacion']['colonos'], 6 + PLAZAS)
-
-    def test_comprar_la_obra_que_cruza_el_umbral_trae_a_la_gente_en_la_misma_respuesta(self):
-        self.consultar()
-        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(presion=Decimal('0.79'))
-        respuesta = self.client.post(
-            '/api/marsform/planeta/obra/', {'parametro': 'presion'},
-            content_type='application/json', **self.auth)
-        self.assertEqual(respuesta.status_code, 200, respuesta.json())
-        self.assertEqual(respuesta.json()['player']['poblacion']['colonos'], 6)
-
-    def test_al_terminarse_el_modulo_llegan_seis_sin_celdas_verdes(self):
+    def test_al_terminarse_el_modulo_llegan_seis(self):
         self.assertEqual(self.consultar()['poblacion']['colonos'], 0)
         self.vivienda(level=0, pending_level=1, ready_at=timezone.now() - timedelta(seconds=1))
         datos = self.consultar()
         self.assertEqual(datos['poblacion']['colonos'], PLAZAS)
         self.assertEqual(datos['poblacion']['personas'], 11 + PLAZAS)
+
+    def test_los_colonos_con_casa_de_antes_se_quedan_y_no_quitan_sitio(self):
+        Player.objects.filter(pk=self.player.pk).update(colonos=6, colonos_con_casa=6)
+        self.vivienda(level=1)
+        self.assertEqual(self.consultar()['poblacion']['colonos'], 6 + PLAZAS)
 
     def test_si_la_obra_acaba_con_el_juego_cerrado_tambien_llegan(self):
         self.consultar()
@@ -170,7 +154,7 @@ class ApiColonosTests(TestCase):
     def test_los_modulos_de_otro_planeta_no_encarecen(self):
         marte = Planeta.de(self.player)
         otro = Planeta.objects.create(
-            partida=self.player, cuerpo='ceniza', **planeta.iniciales('ceniza'))
+            partida=self.player, cuerpo='ceniza')
         Parcel.objects.create(
             x=5, y=5, planeta=otro, owner=self.player, level=1,
             blueprint=BuildingBlueprint.objects.get(key=poblacion.VIVIENDA))
@@ -208,86 +192,9 @@ class MecanicosTests(SimpleTestCase):
         self.assertEqual(corta, round(entera / 2))
 
 
-class GenteDeUmbralTests(SimpleTestCase):
-
-    def test_cada_umbral_de_marte_trae_un_grupo(self):
-        self.assertEqual(
-            [u['colonos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']], [6] * 5)
-
-    def test_solo_se_dan_los_que_faltan(self):
-        umbrales = planeta.CUERPOS[planeta.MARTE]['umbrales'][:2]
-        self.assertEqual(
-            poblacion.de_umbrales(umbrales, {'agua_liquida': 6}), {'primera_escarcha': 6})
-
-    def test_no_ocupan_las_plazas_de_los_modulos(self):
-        self.assertEqual(
-            poblacion.avanzar(6, AHORA, AHORA, altas=[None], de_umbral=6).colonos, 6 + PLAZAS)
-
-
 class SimuladorPoblacionTests(SimpleTestCase):
 
-    def test_un_umbral_trae_a_su_gente_una_sola_vez(self):
-        partida = simulador.Partida(1, 3)
-        umbral = planeta.CUERPOS[planeta.MARTE]['umbrales'][0]
-        partida._apuntar_umbrales([umbral])
-        partida._apuntar_umbrales([umbral])
-        self.assertEqual(partida.colonos, umbral['colonos'])
-
-    def test_sin_celdas_verdes_tambien_llegan(self):
+    def test_al_jugador_simulado_tambien_le_llegan(self):
         resultado = simulador.simular(1, 3)
         self.assertGreaterEqual(resultado.colonos, PLAZAS)
         self.assertIsNotNone(resultado.primer_colono)
-
-
-class HuertoRetiradoTests(TestCase):
-    """El huerto al aire libre solo daba comida, y se retiró con ella (#465)."""
-
-    def setUp(self):
-        user = User.objects.create_user(username='huerto', password='huerto123')
-        self.player = Player.objects.create(user=user, slot=1, active=True)
-        for x, y in bloque(3, 3):
-            Parcel.objects.create(x=x + 4, y=y + 4, planeta=Planeta.de(self.player), owner=self.player)
-        for x, y, key in ((4, 4, 'solar'), (6, 6, 'raso')):
-            Parcel.objects.filter(planeta__partida=self.player, x=x, y=y).update(
-                blueprint=BuildingBlueprint.objects.get(key=key), level=1)
-        Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
-        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {RefreshToken.for_user(user).access_token}'}
-
-    def respirable(self):
-        minimos = next(
-            u['minimos'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']
-            if u['key'] == 'aire_respirable')
-        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(**minimos)
-
-    def construir(self):
-        return self.client.post(
-            '/api/marsform/parcels/build/', {'x': 5, 'y': 5, 'blueprint': support.ORCHARD},
-            content_type='application/json', **self.auth)
-
-    def consultar(self):
-        response = self.client.get('/api/marsform/player/', **self.auth)
-        self.assertEqual(response.status_code, 200)
-        return response.json()
-
-    def test_no_se_ofrece_ni_con_aire_respirable(self):
-        self.respirable()
-        respuesta = self.client.get('/api/marsform/blueprints/', **self.auth)
-        self.assertNotIn(support.ORCHARD, {plano['key'] for plano in respuesta.json()})
-
-    def test_no_se_puede_construir(self):
-        self.respirable()
-        respuesta = self.construir()
-        self.assertEqual(respuesta.json().get('error'), views.RETIRED_BUILDING)
-        self.assertIsNone(Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint)
-
-    def test_el_que_ya_estaba_en_pie_se_queda(self):
-        Parcel.objects.filter(planeta__partida=self.player, x=5, y=5).update(
-            blueprint=BuildingBlueprint.objects.get(key=support.ORCHARD), level=1)
-        self.consultar()
-        self.assertEqual(
-            Parcel.objects.get(planeta=Planeta.de(self.player), x=5, y=5).blueprint.key, support.ORCHARD)
-
-    def test_el_umbral_ya_no_lo_anuncia(self):
-        nombre = BuildingBlueprint.objects.get(key=support.ORCHARD).name
-        metas = self.consultar()['planeta']['metas']
-        self.assertNotIn(nombre, [abierto for meta in metas for abierto in meta['desbloquea']])

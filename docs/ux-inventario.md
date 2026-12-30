@@ -1,5 +1,8 @@
 # Inventario de la interfaz (issue #229)
 
+> **Aviso (30/12/2026, #830):** la terraformación, los bancos y la subvención se han quitado del juego. Lo
+> que se inventaría aquí de ellos es historia.
+
 Medido el 26/12/2026 sobre `nit`, jugando con Playwright con cuentas de pruebas nuevas en
 escritorio (1280×800) y móvil (390×844, táctil). Es una foto, no un diseño: no se ha tocado el
 juego. Las propuestas del §5 siguen `diseno.md` §17 y las decisiones #230, #232 y #204.

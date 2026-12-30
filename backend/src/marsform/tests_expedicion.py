@@ -1,15 +1,14 @@
 """La primera expedición: sale del Puerto, se paga en Marte y al llegar crea Ceniza."""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .bootstrap import bootstrap_colony
 from .models import BuildingBlueprint, Expedicion, Parcel, Planeta, Player
-from .motor import economia, expedicion, planeta, planos, reservas
+from .motor import economia, expedicion, planos, reservas
 
 API = '/api/marsform/'
 
@@ -28,8 +27,6 @@ class CargaTests(SimpleTestCase):
                 self.assertLessEqual(expedicion.CARGA[clase], techo)
 
 
-# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
-@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class MandarLaExpedicionTests(TestCase):
 
     MONEDAS = 50000
@@ -124,7 +121,7 @@ class MandarLaExpedicionTests(TestCase):
         self.assertFalse(self.cenizas().exists())
         self.rechazada('Ya hay una expedición en camino')
 
-    def test_al_llegar_hay_un_solo_planeta_ceniza_con_sus_valores_iniciales(self):
+    def test_al_llegar_hay_un_solo_planeta_ceniza_sin_reservas(self):
         self.puerto()
         self.mandar()
         self.pasan(timedelta(hours=9))
@@ -135,8 +132,6 @@ class MandarLaExpedicionTests(TestCase):
         self.assertTrue(estado['alcanzado'])
         self.assertIsNone(estado['segundos'])
         ceniza = self.cenizas().get()
-        for key, inicial in planeta.iniciales('ceniza').items():
-            self.assertEqual(getattr(ceniza, key), inicial)
         for clase in reservas.CLASES:
             self.assertEqual(getattr(ceniza, clase), 0)
         self.assertIsNotNone(Expedicion.objects.get(partida=self.player).llego_en)

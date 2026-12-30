@@ -3,17 +3,16 @@ import api from '../api/client'
 import { useEscape } from '../hooks/useEscape'
 import { formatLeft } from '../game/clock'
 import { formatAmount, resourceMeta } from '../game/resources'
-import { formatPlanet } from '../game/terraform'
 import BuildingArt from './BuildingArt'
 import Glyph from './Glyph'
 import { BriefEntry } from './News'
 
 /**
- * Si el parte abre la ventana. Las subidas de reservas y de Marte no bastan (salen si la ventana se
- * abre por otra cosa); los almacenes llenos y las cuadrillas paradas no cuentan.
+ * Si el parte abre la ventana. Las subidas de reservas no bastan (salen si la ventana se abre
+ * por otra cosa); los almacenes llenos no cuentan.
  */
 function hasSomethingToTell(report) {
-  return ['obras', 'celdas', 'historia'].some((key) => report[key].length > 0)
+  return ['obras', 'celdas'].some((key) => report[key].length > 0)
 }
 
 /** Cada cuánto se le dice al servidor que se sigue jugando. */
@@ -171,12 +170,6 @@ function ReturnCard({ report, news, more, onClose, onGo }) {
         <h2 className="news-title">{title}</h2>
 
         <ul className="well news-list">
-          {report.historia.map((story) => (
-            <li key={story.key}>
-              <span className="stencil">{story.name}: {story.titulo}</span>
-              <p className="note">{story.texto}</p>
-            </li>
-          ))}
           {(works.length > 0 || cells.length > 0) && (
             <li className="parte-celdas">
               {works.map((group) => {
@@ -203,11 +196,6 @@ function ReturnCard({ report, news, more, onClose, onGo }) {
             title="Reservas"
             lines={report.reservas.map(
               (one) => `+${formatAmount(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
-          />
-          <Section
-            title="Marte"
-            lines={report.planeta.map(
-              (one) => `+${formatPlanet(one.subida)} ${one.unidad} de ${one.name.toLowerCase()}`)}
           />
         </ul>
 

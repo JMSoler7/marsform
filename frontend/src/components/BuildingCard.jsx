@@ -33,7 +33,7 @@ function capitalize(text) {
  */
 export default function BuildingCard({
   blueprint, wallet, headroom, target, busy, armed = false,
-  onBuild, onArm, goals, pointedAt = null, reservas, onShowSources, onLoot,
+  onBuild, onArm, pointedAt = null, reservas, onShowSources, onLoot,
   blueprints, mini = false, detail = false, onDetail,
 }) {
   const [own, setOwn] = useState(false)
@@ -72,7 +72,7 @@ export default function BuildingCard({
     onFocus: (event) => { if (event.target.matches(':focus-visible')) show() },
     onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide() },
   } : {}
-  // Señalada desde el botón del edificio en Marte: la ficha se pone arriba de la lista. Se desplaza la lista y solo
+  // Señalada desde otro panel: la ficha se pone arriba de la lista. Se desplaza la lista y solo
   // la lista, que `scrollIntoView` movería también la página con la consola aún entrando.
   const card = useRef(null)
   useEffect(() => {
@@ -115,9 +115,7 @@ export default function BuildingCard({
   // Los de apoyo no producen nada: su detalle no habla de producción.
   const makes = !!blueprint.produces
   // Las condiciones para levantarlo, que son las mismas que cuenta la chapa de la pestaña.
-  const { can, sealed, affordable, short, taken } = buildState(
-    blueprint, { wallet, headroom, goals })
-  const needs = sealed ? `Necesita ${sealed.name.toLowerCase()}` : null
+  const { can, affordable, short, taken } = buildState(blueprint, { wallet, headroom })
   /*
    * Aquí vivía `known`, el estado de «esto todavía no lo sabes construir»: la ficha salía atenuada,
    * con la chapa «sin descubrir», y el clic contestaba que su máquina estaba enterrada ahí fuera.
@@ -132,15 +130,14 @@ export default function BuildingCard({
   const missing = missingFlows(short.map(([key]) => key))
   const ready = !!target && can && !busy
   // Lo que no se arregla con dinero. El precio que no llega ya sale en rojo.
-  const locked = !!sealed || taken || !supported
+  const locked = taken || !supported
   // A quién llevar si falta caudal.
-  const fix = !sealed && !taken && !supported ? flowFix(short, blueprints) : null
+  const fix = !taken && !supported ? flowFix(short, blueprints) : null
   // Lo que ya dice el botón de falta no se repite en la línea de consumo.
   const drain = upkeep.filter(([key]) => key !== fix?.key)
 
   // Por qué no se puede, dicho en el detalle. Se dice lo que hay que arreglar primero.
-  const reason = needs ? `${needs}.`
-    : taken ? 'La colonia solo puede tener uno.'
+  const reason = taken ? 'La colonia solo puede tener uno.'
     : !supported ? capitalize(missing)
     // Si no llega el dinero no se dice nada: el precio ya sale en rojo.
     // En la bandeja no hace falta: pulsar la ficha la coge y el mapa marca dónde cabe.
@@ -285,8 +282,7 @@ export default function BuildingCard({
       {locked ? !mini && (
         // El clic y el arrastre son los de la ficha.
         <div className="build-card-cause" {...opener}>
-          {sealed ? <Glyph name="lock" size={18} />
-            : taken ? <Glyph name="check" size={18} />
+          {taken ? <Glyph name="check" size={18} />
             : short.map(([key]) => (
               <ResourceIcon key={key} resource={key} size={18} />
             ))}
@@ -359,7 +355,7 @@ export default function BuildingCard({
               </span>
             )}
           </div>
-          {!sealed && !taken && (
+          {!taken && (
             <ReserveFix
               cost={blueprint.build_cost} wallet={wallet} reservas={reservas}
               onShowSources={onShowSources} onLoot={supported ? onLoot : undefined}

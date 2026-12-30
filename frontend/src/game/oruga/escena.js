@@ -11,7 +11,7 @@ const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#b07a3a', 0.35]
 // La colonia, pegada por detrás a la muralla vieja: `[x, z, plano, escala]` de cada edificio.
-const COLONIA = [[-47.5, -21, 'solar', 1.8], [-48.5, -7.5, 'banco', 2], [-47.5, 7.5, 'piezas', 1.7]]
+const COLONIA = [[-47.5, -21, 'solar', 1.8], [-48.5, -7.5, 'cochera', 2], [-47.5, 7.5, 'piezas', 1.7]]
 
 export function crearEscena(lienzo, J) {
   const { M, S, oruga: o } = J

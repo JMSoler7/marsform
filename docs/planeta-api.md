@@ -41,11 +41,10 @@ trae su código, pero ninguna celda lo ofrece.
 
 ## Forzar los parámetros
 
-Para las capturas (y para asomarse a lo que viene), el visor admite
-`/planeta/?parametros=temperatura:8,presion:20,agua:20,oxigeno:2`, o `--parametros=...` en
-`captura.sh`. Lo que no se nombra sigue como en la partida, y los umbrales se vuelven a mirar con
-`minimos`. Solo cambia el dibujo: al servidor no llega nada. `planeta/scripts/tira.sh` saca el mismo
-sitio en cuatro momentos.
+La terraformación se quitó del juego (#830) y el servidor ya no manda parámetros, umbrales ni etapas:
+el visor pinta siempre el Marte de partida. Para las capturas sigue admitiendo
+`/planeta/?parametros=temperatura:8,presion:20,agua:20,oxigeno:2`, o `--parametros=...` en `captura.sh`,
+que cambian el cielo y el hielo. Como ya no hay umbrales, el agua no llega a verse líquida.
 
 ## Un ejemplo
 
@@ -55,14 +54,11 @@ es una en la niebla):
 ```json
 {
   "radio": 20,
-  "marte": {"temperatura": "-60.0000", "presion": "0.6000", "oxigeno": "0.0000", "agua": "0.0000"},
-  "umbrales": [],
-  "minimos": {"agua_liquida": {"presion": "0.8"}, "primera_escarcha": {"presion": "1.5"}, "aire_denso": {"presion": "18"}},
   "personas": 11,
   "celdas": [
     {"x": -20, "y": -20, "estado": "reconocida", "dureza": "7441.8", "yacimiento": "minerales"},
-    {"x": 0, "y": 0, "estado": "nucleo", "etapa": 1},
-    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales", "etapa": 1,
+    {"x": 0, "y": 0, "estado": "nucleo"},
+    {"x": 0, "y": 1, "estado": "conquistada", "dureza": "4.2", "yacimiento": "metales",
      "edificio": {"clave": "raso", "nivel": 1, "en_obra": false, "lado": 1}},
     {"x": 7, "y": 7, "estado": "niebla"}
   ],
@@ -83,10 +79,7 @@ aplica **no viaja**: no llega como `null`.
 | campo | qué es |
 | --- | --- |
 | `radio` | El sector va de `-radio` a `radio` en `x` y en `y` |
-| `marte` | Los cuatro parámetros: `temperatura` (°C), `presion` (kPa), `oxigeno` (kPa) y `agua` (km³). Las unidades y los valores de salida están en `catalogo/planeta.json` |
-| `umbrales` | Las claves de los umbrales ya cruzados (`agua_liquida` y `aire_denso`) |
-| `minimos` | Lo que pide cada umbral, cruzado o no: por clave de umbral, el mínimo de cada parámetro |
-| `personas` | La población de la partida (la tripulación más los colonos), la misma cifra que ve la consola. Es un número, no una cadena. Con el umbral `aire_respirable` el visor dibuja ante el portón hasta 12 de ellas |
+| `personas` | La población de la partida (la tripulación más los colonos), la misma cifra que ve la consola. Es un número, no una cadena. |
 | `celdas` | **Todas** las celdas del sector, por filas: primero `y`, dentro `x` |
 | `maquinas` | Una entrada por máquina |
 
@@ -105,7 +98,6 @@ aplica **no viaja**: no llega como `null`.
 | --- | --- | --- |
 | `dureza` | salvo en `niebla` y `nucleo` | La defensa completa del terreno. Sale de las coordenadas y no cambia |
 | `yacimiento` | si lo hay y la celda no está en `niebla` | `hielo`, `metales` o `minerales` |
-| `etapa` | en `conquistada`; en `nucleo` si la muralla lo toca | La terraformación: 0 regolito, 1 explanada, 2 suelo húmedo, 3 líquenes, 4 verde con agua. La misma regla que el mapa web, con el tope que pone el planeta: 1 sin agua líquida y 2 con ella |
 | `edificio` | si hay uno | `clave` del plano, `nivel`, `en_obra` y `lado` (casillas de lado) |
 | `patio_de` | en las casillas que cubre un edificio grande | `[x, y]` de la casilla que lleva el edificio |
 

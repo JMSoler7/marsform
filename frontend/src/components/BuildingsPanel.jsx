@@ -19,7 +19,7 @@ import { FLOW_ORDER } from '../game/resources'
  * no hay nada que levantar, al abrir el catálogo o elegir un solar.
  */
 export default function BuildingsPanel({
-  blueprints, wallet, headroom, target, busy, armed, goals, pointed, onBuild, onArm,
+  blueprints, wallet, headroom, target, busy, armed, pointed, onBuild, onArm,
   coached, collapsed, loaded, reservas, onShowSources, onLoot,
 }) {
   // Mientras hay una ficha señalada, el orden se queda como estaba al señalarla: si cambiara (entra
@@ -29,8 +29,8 @@ export default function BuildingsPanel({
 
   if (blueprints.length === 0) return <p className="note">Cargando…</p>
 
-  const colony = { wallet, headroom, goals }
-  let groups = byFamily(blueprints, colony, [pointed?.key, coached])
+  const colony = { wallet, headroom }
+  let groups = byFamily(blueprints, colony)
 
   // Por dónde se ha entrado: el catálogo cerrado, abierto o abierto sobre un solar.
   const door = collapsed ? 'closed' : target ? `${target.x},${target.y}` : 'open'
@@ -102,7 +102,6 @@ export default function BuildingsPanel({
           <BuildingCard
             key={blueprint.key}
             blueprint={blueprint}
-            goals={goals}
             wallet={wallet}
             reservas={reservas}
             onShowSources={onShowSources}
@@ -124,12 +123,11 @@ export default function BuildingsPanel({
 
 /**
  * Por qué está bloqueada una ficha, para juntarlas: un caudal (el del botón «Falta ⚡ ›» del
- * detalle), un candado o ya levantada. Si solo falta dinero no hay causa que poner: ya
+ * detalle) o ya levantada. Si solo falta dinero no hay causa que poner: ya
  * lo dice el precio en rojo, y van delante. `rank` es el orden de los grupos.
  */
 function causeOf(blueprint, colony, blueprints) {
-  const { sealed, taken, short } = buildState(blueprint, colony)
-  if (sealed) return { id: 'lock', rank: 100, glyph: 'lock', label: 'Con candado' }
+  const { taken, short } = buildState(blueprint, colony)
   if (taken) return { id: 'check', rank: 101, glyph: 'check', label: 'Ya levantado' }
   if (short.length > 0) {
     const fix = flowFix(short, blueprints)
@@ -171,15 +169,15 @@ function CauseBadge({ cause, onShowSources }) {
  * causas y con una chapa por causa. La fila de las bloqueadas se abre sola si se señala una o el tutorial la pide.
  */
 export function BuildingsTray({
-  blueprints, wallet, headroom, target, busy, armed, goals, pointed, onBuild, onArm,
+  blueprints, wallet, headroom, target, busy, armed, pointed, onBuild, onArm,
   coached, loaded, reservas, onShowSources, onLoot, error,
 }) {
   const [unfolded, setUnfolded] = useState(false)
   // La ficha con el detalle abierto: solo una, que flota sobre las demás.
   const [detail, setDetail] = useState(null)
 
-  const colony = { wallet, headroom, goals }
-  const cards = byFamily(blueprints, colony, [pointed?.key, coached]).flatMap((group) => group.cards)
+  const colony = { wallet, headroom }
+  const cards = byFamily(blueprints, colony).flatMap((group) => group.cards)
   // La que está en la mano no se esconde aunque ya no llegue: hay que ver cuál es.
   const open = (card) => card.key === armed || buildState(card, colony).can
   const ready = cards.filter(open)
@@ -205,7 +203,6 @@ export function BuildingsTray({
       key={blueprint.key}
       mini
       blueprint={blueprint}
-      goals={goals}
       wallet={wallet}
       reservas={reservas}
       onShowSources={onShowSources}

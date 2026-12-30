@@ -267,9 +267,8 @@ const APOYO = 0.5
 const EDIFICIOS = [
   'solar', 'piezas', 'refrigerante', 'explosivos', 'opticas', 'hidraulica', 'remaches',
   ...Object.keys(WORKSHOP_ROLE),
-  'banco', 'recolector', 'almacen', 'grua', 'depuradora', 'cochera', 'bunker', 'arsenal', 'vigia',
-  'cargas', 'bateria', 'calefactor', 'extractor', 'perforadora', 'acopio', 'condensador',
-  'invernadero', 'vivienda', 'huerto_exterior', 'puerto',
+  'grua', 'depuradora', 'cochera', 'bunker', 'arsenal', 'vigia', 'cargas', 'bateria',
+  'perforadora', 'acopio', 'vivienda', 'puerto',
 ]
 
 /** El pincel de un edificio del catálogo: su sombra y su imagen. */
@@ -379,7 +378,7 @@ export function drawWorks(ctx, options) {
  * **Las chapas de una celda**: la moneda de un silo lleno y la barra de la obra.
  *
  * Van en una pasada aparte, **después de todos los edificios**, y eso es un arreglo de un fallo que
- * se vio en una captura: la chapa de un banco tapaba la barra de la obra de la celda de detrás, así
+ * se vio en una captura: la chapa de una placa tapaba la barra de la obra de la celda de detrás, así
  * que la obra decía «m» en vez de decir cuánto le quedaba. Los edificios se ordenan por Y para que el
  * de delante tape al de detrás —de ahí sale toda la profundidad— y con las chapas dibujadas dentro de
  * cada edificio, esa misma regla se aplicaba a **la información**, que es justo donde no vale: una

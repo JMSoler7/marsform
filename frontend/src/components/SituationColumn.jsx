@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from 'react'
 import BrigadeStrip from './BrigadeStrip'
 import FranjaAhora, { textOf } from './FranjaAhora'
 import Glyph from './Glyph'
-import PlanetPanel from './PlanetPanel'
 import PopulationPanel from './PopulationPanel'
 import Reserves from './Reserves'
 
@@ -46,11 +45,10 @@ function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', chil
 }
 
 /**
- * La columna de situación del móvil: cómo va el planeta, con la gente de la colonia en la fila del próximo
- * hito, y debajo lo que se acumula mientras no estás.
+ * La columna de situación del móvil: la gente de la colonia y debajo lo que se acumula mientras no
+ * estás.
  *
- * En escritorio no sale: allí están `MarteCompacto`, las reservas junto a los pozos y
- * `BarraAcciones`.
+ * En escritorio no sale: allí están la gente y las reservas junto a los pozos, y `BarraAcciones`.
  *
  * Se pliega (`open`): plegada es una franja de una línea sobre el mapa, con lo primero
  * que se puede hacer y cuántas cosas más hay. Desplegada es un cajón: en estrecho (`narrow`) una
@@ -62,7 +60,7 @@ function Handle({ open, full, onToggle, axis = 'y', className = 'hoja-asa', chil
  */
 export default function SituationColumn({
   player, narrow = false, apaisado = false, open = false, onToggle, onShowSources, onGo,
-  busy, onPlanetWork, onShowCell,
+  onShowCell,
 }) {
   const reserves = player?.reservas ?? []
   const full = reserves.some((reserve) => reserve.llena)
@@ -89,21 +87,12 @@ export default function SituationColumn({
     />
   )
 
-  // Marte primero: terraformar es el objetivo (diseño §3).
   const body = (
     <>
-      <PlanetPanel
-        planet={player?.planeta}
-        player={player}
-        busy={busy}
+      <PopulationPanel
+        population={player?.poblacion}
+        stories={player?.planeta?.historia}
         onShowSources={onShowSources}
-        onPlanetWork={onPlanetWork}
-        people={(
-          <PopulationPanel
-            population={player?.poblacion}
-            onShowSources={onShowSources}
-          />
-        )}
       />
       <div className="situation-stock">
         <Reserves reserves={reserves} />

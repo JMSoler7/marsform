@@ -30,7 +30,7 @@ export default function LoginPage() {
       <div className="door-column">
         <h1 className="door-title">MarsForm</h1>
         <form className="door-plate" onSubmit={handleSubmit}>
-          <p className="door-subtitle">Inicia sesión para seguir terraformando</p>
+          <p className="door-subtitle">Inicia sesión para seguir la conquista</p>
 
           <label htmlFor="door-user">Usuario</label>
           <input id="door-user" className="door-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />

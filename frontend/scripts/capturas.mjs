@@ -68,17 +68,12 @@ const PAGINAS = [
   { nombre: 'ahora-catalogo', url: 'mapcheck.html?still&ahora&sel=1,3', lista: marcada },
   // Una partida recién empezada, con una obra en marcha: recursos en una fila y la hoja en el móvil.
   { nombre: 'inicio', url: 'mapcheck.html?still&ahora=inicio&dock=closed&sel=no', lista: marcada },
-  // La pantalla principal de una partida avanzada: tormenta, almacén lleno y algo en marcha.
-  { nombre: 'principal', url: 'mapcheck.html?still&ahora&tormenta&agua&sel=no&situacion&dock=closed', lista: marcada },
+  // La pantalla principal de una partida avanzada: almacén lleno y algo en marcha.
+  { nombre: 'principal', url: 'mapcheck.html?still&ahora&sel=no&situacion&dock=closed', lista: marcada },
   // La columna en su caso más alto: tres botones, una obra y una expedición.
-  { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&tormenta&agua&sel=no&dock=closed', lista: marcada },
-  // Marte sin moverse, plegado; ya tocado (desplegado y, en escritorio, con el detalle de la Presión)
-  // y con un parámetro subiendo.
-  { nombre: 'marte-quieto', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
-  { nombre: 'marte-desplegado', url: 'mapcheck.html?still&ahora=inicio&sinplazas&sinreservas&situacion&dock=closed&sel=no', lista: marcada, pulsa: ['.marte .hud-planet-head, .situation .hud-planet-head', '.marte [aria-label^="Presión"], .situation [aria-label^="Presión"]'] },
-  { nombre: 'marte-sube', url: 'mapcheck.html?still&ahora&marte=sube&situacion&dock=closed&sel=no', lista: marcada },
-  // Un umbral recién cruzado.
-  { nombre: 'umbral', url: 'mapcheck.html?still&agua&umbral&dock=closed&sel=no', lista: marcada },
+  { nombre: 'columna', url: 'mapcheck.html?still&ahora&expedicion&sel=no&dock=closed', lista: marcada },
+  // La gente, con su detalle abierto.
+  { nombre: 'gente', url: 'mapcheck.html?still&historia&dock=closed&sel=no', lista: marcada, pulsa: '.hud-people-line' },
   // Una nave que trae una cuadrilla nueva.
   { nombre: 'cuadrilla-nueva', url: 'mapcheck.html?still&cuadrilla&dock=closed&sel=no', lista: marcada },
   // Con una versión nueva desplegada: el botón «Recargar», en la fila de recursos.
@@ -97,15 +92,14 @@ const PAGINAS = [
   // El catálogo de «Otros», con luz de sobra y con solo 5 libres.
   { nombre: 'otros', url: 'mapcheck.html?still&tab=otros', lista: marcada },
   { nombre: 'otros-sin-luz', url: 'mapcheck.html?still&tab=otros&luz=5', lista: marcada },
-  // La columna de situación sin plazas, antes y después de que pueda haber celdas verdes.
+  // La columna de situación sin plazas.
   { nombre: 'colonia', url: 'mapcheck.html?still&sinplazas&situacion&dock=closed&sel=no', lista: marcada },
-  { nombre: 'colonia-plantas', url: 'mapcheck.html?still&sinplazas&plantas&situacion&dock=closed&sel=no', lista: marcada },
   // Sin perforadora ni vivienda: ni fila de reservas, ni plazas, ni nave.
   { nombre: 'colonia-nueva', url: 'mapcheck.html?still&sinplazas&sincolonos&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   // Lo mismo con un módulo de vivienda: salen la línea de colonia y los colonos de la cuadrilla.
   { nombre: 'colonia-vivienda', url: 'mapcheck.html?still&sincolonos&sinreservas&situacion&dock=closed&sel=no', lista: marcada },
   // «Construir» con todo el catálogo: ninguna pestaña puede necesitar scroll.
-  { nombre: 'construir', url: 'mapcheck.html?still&avanzada&plantas&sel=no', lista: marcada, sinScroll: true },
+  { nombre: 'construir', url: 'mapcheck.html?still&avanzada&sel=no', lista: marcada, sinScroll: true },
   // El sector (▦) sin niebla: lo tuyo y las chapas de las máquinas que faltan; la segunda, con una ya tenida.
   { nombre: 'sector', url: 'mapcheck.html?still&sector&dock=closed&sel=no', lista: marcada },
   { nombre: 'sector-con-cryo', url: 'mapcheck.html?still&sector&tienes=cryo&dock=closed&sel=no', lista: marcada },

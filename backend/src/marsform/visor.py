@@ -4,13 +4,10 @@ El 3D no tiene estado propio: pinta lo que sale de aquí. El formato está en `d
 quien lo cambie cambia también ese documento.
 """
 
-from decimal import ROUND_FLOOR, Decimal
-
 from django.conf import settings
 
 from . import terrain
-from .models import Planeta
-from .motor import planeta, poblacion, terraformacion, toma
+from .motor import poblacion
 
 
 def celdas_en_la_niebla(partida):
@@ -30,35 +27,21 @@ def leer(partida, parcelas_activas, automatas):
 
     `parcelas_activas` y `automatas` son los que devuelve el tick, con la partida ya al día.
     """
-    mundo = Planeta.de(partida)
-    cruzados = planeta.cruzados(mundo)
     return {
         'radio': terrain.world_radius(partida.cuerpo_actual),
-        'marte': {
-            # Hacia abajo, como en `serialize_planet`.
-            key: str(getattr(mundo, key).quantize(Decimal('0.0001'), rounding=ROUND_FLOOR))
-            for key in planeta.PARAMETROS
-        },
-        'umbrales': [umbral['key'] for umbral in cruzados],
-        # Lo que pide cada umbral, para que el visor pueda forzar parámetros sin copiar la regla.
-        'minimos': {
-            umbral['key']: {key: str(minimo) for key, minimo in umbral['minimos'].items()}
-            for umbral in planeta.reglas(mundo)['umbrales']
-        },
         # La misma cifra que la consola (`serialize_population`).
         'personas': poblacion.TRIPULACION_INICIAL + partida.colonos,
-        'celdas': _celdas(partida, planeta.tope_de_etapa(mundo)),
+        'celdas': _celdas(partida),
         'maquinas': _maquinas(automatas),
     }
 
 
-def _celdas(partida, tope):
+def _celdas(partida):
     """Todas las celdas del sector, por filas."""
     filas = {
         (p.x, p.y): p
         for p in partida.terreno().select_related('blueprint', 'attached_to')
     }
-    propias = set(filas)
     ocultas = celdas_en_la_niebla(partida)
     nucleo = tuple(settings.GAME_ORIGIN)
     radio = terrain.world_radius(partida.cuerpo_actual)
@@ -71,8 +54,6 @@ def _celdas(partida, tope):
 
             if (x, y) == nucleo:
                 celda['estado'] = 'nucleo'
-                if toma.toca_colonia(x, y, propias):
-                    celda['etapa'] = min(terraformacion.ETAPA_DEL_NUCLEO, tope)
                 continue
             if (x, y) in ocultas:
                 celda['estado'] = 'niebla'
@@ -91,8 +72,6 @@ def _celdas(partida, tope):
 
             if parcela is None:
                 continue
-            celda['etapa'] = terraformacion.etapa(
-                x, y, parcela.level, propias, tope, parcela.madurado)
             if parcela.blueprint_id:
                 celda['edificio'] = {
                     'clave': parcela.blueprint.key,

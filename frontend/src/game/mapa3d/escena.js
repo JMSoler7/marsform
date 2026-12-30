@@ -269,7 +269,6 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     quieto.empieza()
     bichos = []
     const pocos = (r.endX - r.startX) * (r.endY - r.startY) > 420
-    const etapas = s.player?.etapas ?? {}
     const { radio } = planeta
     muralla(s, ve)
     for (let x = r.startX; x <= r.endX; x++) {
@@ -293,15 +292,6 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
         if (!s.enclosed.has(key)) {
           if (!parcel?.owner) suelta(s, x, y, parcel, pocos)
           continue
-        }
-        // Las matas de una casilla que ya ha madurado, por los bordes.
-        const etapa = Number(etapas[key] ?? 0)
-        for (let k = 0; k < (etapa >= 4 ? 6 : etapa >= 3 ? 2 : 0); k++) {
-          const a = h01(x, y, 160 + k) * 6.3
-          const d = CS * (0.41 + h01(x, y, 170 + k) * 0.05)
-          quieto.pon('mata', medio(x) + clamp(cos(a) * 1.4, -1, 1) * d, 0, medio(y) + clamp(sin(a) * 1.4, -1, 1) * d, {
-            s: 0.7 + h01(x, y, 180 + k) * 0.7, giro: a, color: ['#3f8040', '#6fa84a', '#9cc25a'][k % 3],
-          })
         }
         // El patio de un edificio grande no lleva nada: se dibuja entero desde su casilla.
         if (parcel?.blueprint && !parcel.covered && (parcel.building || parcel.level >= 1)) edificio(s, parcel)
@@ -467,7 +457,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
 
       const r = casillasVistas(lente, w, h, c.x, c.y)
       const nuevo = visto.planeta !== planeta || visto.mine !== s.mine || visto.player !== s.player
-      if (nuevo) planeta.suelo.pon(s.enclosed, s.player?.etapas)
+      if (nuevo) planeta.suelo.pon(s.enclosed)
       if (nuevo || visto.known !== s.known || visto.seen !== s.seen) planeta.niebla.pon(s)
       planeta.niebla.abre(apertura, reloj)
       planeta.niebla.senala(s.sector ?? null, reloj)

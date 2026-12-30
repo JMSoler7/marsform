@@ -2,7 +2,6 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -13,10 +12,13 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import terrain
 from .bootstrap import bootstrap_colony
 from .models import BuildingBlueprint, Parcel, Planeta, Player
-from .motor import planeta
 
 API = '/api/marsform/'
 HORA = timedelta(hours=1)
+# Lo que tenía Marte al empezar cuando se terraformaba: las migraciones viejas lo piden.
+DE_SALIDA = {
+    'temperatura': Decimal('-60'), 'presion': Decimal('0.6'), 'oxigeno': Decimal('0'),
+    'agua': Decimal('0')}
 
 
 class DosPlanetasTests(TestCase):
@@ -27,8 +29,7 @@ class DosPlanetasTests(TestCase):
         self.player = Player.objects.create(user=user)
         bootstrap_colony(self.player)
         self.marte = Planeta.de(self.player)
-        self.ceniza = Planeta.objects.create(
-            partida=self.player, cuerpo='ceniza', **planeta.iniciales('ceniza'))
+        self.ceniza = Planeta.objects.create(partida=self.player, cuerpo='ceniza')
         token = RefreshToken.for_user(user).access_token
         self.client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {token}'
 
@@ -50,7 +51,7 @@ class DosPlanetasTests(TestCase):
         self.assertNotEqual(self.marte.semilla, self.ceniza.semilla)
         # La misma casilla en dos planetas son dos celdas.
         en_marte = self.celda(self.marte, 'solar')
-        en_ceniza = self.celda(self.ceniza, 'banco')
+        en_ceniza = self.celda(self.ceniza, 'piezas')
         self.assertNotEqual(en_marte.pk, en_ceniza.pk)
 
         Planeta.objects.filter(pk=self.marte.pk).update(hielo=70)
@@ -80,10 +81,6 @@ class DosPlanetasTests(TestCase):
         self.assertEqual(fuera.status_code, 400)
 
     def test_avanzan_los_dos_aunque_se_mire_uno(self):
-        BuildingBlueprint.objects.filter(key='solar').update(aporte_planeta={'presion': '10'})
-        self.celda(self.marte, 'solar')
-        self.celda(self.ceniza, 'solar')
-        banco = self.celda(self.ceniza, 'banco', x=2, y=2)
         antes = timezone.now() - HORA
         Planeta.objects.filter(partida=self.player).update(avanzado_en=antes)
         Player.objects.filter(pk=self.player.pk).update(last_tick_at=antes)
@@ -92,14 +89,11 @@ class DosPlanetasTests(TestCase):
         self.get('player/')
 
         for mundo in (self.marte, self.ceniza):
-            inicial = planeta.iniciales(mundo.cuerpo)['presion']
             mundo.refresh_from_db()
-            self.assertAlmostEqual(float(mundo.presion - inicial), 10, delta=0.1)
+            self.assertGreater(mundo.avanzado_en, antes + HORA / 2)
         self.player.refresh_from_db()
-        # El banco del planeta que no se mira ingresa, además de la subvención.
-        subvencion = settings.GAME_STIPEND_RATE * Decimal(HORA.total_seconds())
-        self.assertGreater(
-            self.player.money - monedas - subvencion, banco.blueprint.rate_at(1) * 1800)
+        # Las monedas no entran solas.
+        self.assertEqual(self.player.money, monedas)
         self.assertEqual(self.player.mirando, 'marte')
 
     def test_reiniciar_se_lleva_los_dos(self):
@@ -137,7 +131,7 @@ class MigracionesDePlanetasTests(TransactionTestCase):
         despues = self.migrar('0002_buildingblueprint_aporte_planeta_planeta')
 
         mundo = despues.get_model('marsform', 'Planeta').objects.get(partida_id=partida.pk)
-        for key, inicial in planeta.iniciales().items():
+        for key, inicial in DE_SALIDA.items():
             self.assertEqual(getattr(mundo, key), inicial)
 
     def test_cada_partida_conserva_celdas_reservas_y_semilla(self):
@@ -149,7 +143,7 @@ class MigracionesDePlanetasTests(TransactionTestCase):
         # Una archivada, y que todavía no tenía su fila de planeta.
         archivada = Jugador.objects.create(
             user_id=viva.user_id, slot=2, archivada=True)
-        Mundo.objects.create(partida=viva, hielo=123, metales=45, **planeta.iniciales())
+        Mundo.objects.create(partida=viva, hielo=123, metales=45, **DE_SALIDA)
         celdas = {
             partida.pk: {
                 Celda.objects.create(game=partida, owner=partida, x=0, y=1, level=1).pk,

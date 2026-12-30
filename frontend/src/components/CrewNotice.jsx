@@ -4,7 +4,7 @@ import Glyph from './Glyph'
 export default function CrewNotice({ people, mechanics }) {
   return (
     <div className="aviso-explorador riveted" role="status">
-      <div className="aviso-umbral">
+      <div className="aviso-hallazgo">
         {people > 0 && (
           <>
             <Glyph name="nave" size={20} />

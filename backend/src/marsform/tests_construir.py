@@ -27,7 +27,7 @@ class MigracionTests(TestCase):
             ready_at=timezone.now() + timedelta(hours=5), obra_segundos=21600)
 
     def test_termina_las_obras_en_marcha_menos_la_del_puerto(self):
-        nueva, subida = self.obra(5, 'solar'), self.obra(6, 'banco', level=3)
+        nueva, subida = self.obra(5, 'solar'), self.obra(6, 'piezas', level=3)
         puerto = self.obra(7, 'puerto')
         fin = puerto.ready_at
 

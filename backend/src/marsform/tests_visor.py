@@ -3,31 +3,15 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain, visor
 from .models import BuildingBlueprint, Parcel, Planeta, Player, Soldier
-from .motor import planeta, poblacion, terraformacion
+from .motor import poblacion
 
 URL = '/api/marsform/planeta/'
-
-
-class EtapaDeTerraformacionTests(SimpleTestCase):
-
-    def test_una_celda_ajena_es_regolito(self):
-        self.assertEqual(terraformacion.etapa(1, 0, 5, set(), 4), 0)
-
-    def test_el_nivel_sube_la_etapa(self):
-        propias = {(1, 0)}
-        self.assertEqual(
-            [terraformacion.etapa(1, 0, nivel, propias, 4) for nivel in (0, 1, 3)], [1, 2, 3])
-
-    def test_rodeada_de_ciudad_gana_una_etapa_con_tope_en_cuatro(self):
-        propias = {(x, y) for x in range(3) for y in range(3)}
-        self.assertEqual(terraformacion.etapa(1, 1, 0, propias, 4), 2)
-        self.assertEqual(terraformacion.etapa(1, 1, 9, propias, 4), 4)
 
 
 # Sin niebla: estas pruebas montan celdas lejos de la colonia. La niebla se prueba en `tests_niebla`.
@@ -62,23 +46,12 @@ class VisorTests(TestCase):
         datos = self.leer()
 
         self.assertEqual(
-            set(datos),
-            {'radio', 'marte', 'umbrales', 'minimos', 'personas', 'celdas', 'maquinas'})
+            set(datos), {'radio', 'personas', 'celdas', 'maquinas'})
         self.assertEqual(datos['radio'], settings.GAME_WORLD_RADIUS)
-        self.assertEqual(set(datos['marte']), set(planeta.PARAMETROS))
-        self.assertEqual(datos['marte']['temperatura'], '-60.0000')
-        self.assertEqual(datos['umbrales'], [])
-        self.assertEqual(
-            datos['minimos'], {
-                'agua_liquida': {'presion': '0.8'}, 'primera_escarcha': {'presion': '1.5'},
-                'aire_denso': {'presion': '18'},
-                'primeras_plantas': {'temperatura': '-46', 'agua': '14'},
-                'aire_respirable': {'oxigeno': '40', 'presion': '90'},
-            })
         self.assertEqual(len(datos['celdas']), terrain.world_cells())
 
         celdas = self.celdas(datos)
-        self.assertEqual(celdas[(0, 0)], {'x': 0, 'y': 0, 'estado': 'nucleo', 'etapa': 1})
+        self.assertEqual(celdas[(0, 0)], {'x': 0, 'y': 0, 'estado': 'nucleo'})
         propias = set(self.player.parcels.values_list('x', 'y'))
         self.assertTrue(propias)
         self.assertEqual(
@@ -100,19 +73,6 @@ class VisorTests(TestCase):
         Player.objects.filter(pk=self.player.pk).update(colonos=5)
 
         self.assertEqual(self.leer()['personas'], poblacion.TRIPULACION_INICIAL + 5)
-
-    def test_el_planeta_pone_el_tope_a_las_celdas_y_al_nucleo(self):
-        Parcel.objects.filter(planeta__partida=self.player).update(level=3)
-        propia = self.player.parcels.values_list('x', 'y')[0]
-
-        celdas = self.celdas()
-        self.assertEqual((celdas[propia]['etapa'], celdas[(0, 0)]['etapa']), (1, 1))
-
-        mundo = Planeta.de(self.player)
-        mundo.presion = 6
-        mundo.save()
-        celdas = self.celdas()
-        self.assertEqual((celdas[propia]['etapa'], celdas[(0, 0)]['etapa']), (2, 2))
 
     def test_una_celda_en_la_niebla_solo_dice_que_existe(self):
         propia = self.player.parcels.values_list('x', 'y')[0]

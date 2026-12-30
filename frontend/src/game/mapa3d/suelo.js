@@ -2,8 +2,7 @@
  * El suelo del planeta entero, en baldosas para que la cámara solo pinte las que ve.
  *
  * Fuera del muro, el desierto de la batalla con sus manchas de terreno. Dentro, el mismo desierto
- * pisado y con calles; el verde solo sale en las casillas que ya han madurado (`etapas`), que es
- * terraformar. Pasado el borde del sector, el terreno se despeña.
+ * pisado y con calles. Pasado el borde del sector, el terreno se despeña.
  */
 import * as THREE from 'three'
 import { P } from '../../render/palette'
@@ -27,9 +26,7 @@ export const HONDO = 7
 const [TIERRA, CLARA, SOMBRA] = coloresDeSuelo(0.2)
 const PISADA = new THREE.Color('#b98462')
 const CALLE = new THREE.Color('#7d5f52')
-const HUMEDA = new THREE.Color('#6b4030')
 const ABISMO = new THREE.Color('#3a1f1c')
-const VERDES = [new THREE.Color('#3f7a3c'), new THREE.Color('#9cc25a')]
 const TERRENOS = {
   dune: [new THREE.Color(P.dune), 0.3],
   basalt: [new THREE.Color(P.basalt), 0.45],
@@ -65,14 +62,12 @@ export function crearSuelo(scene, { radio, origin }) {
       const color = new Float32Array(n * 3)
       const alto = new Float32Array(n)
       const normal = new Float32Array(n * 3)
-      const grano = new Float32Array(n)
       const K = new THREE.Color()
       const V = new THREE.Vector3()
       for (let k = 0; k < n; k++) {
         const x = p.getX(k)
         const z = p.getZ(k)
         const m = fbm(x * 0.2 + 9, z * 0.2 + 4)
-        grano[k] = m
         alto[k] = cota(x, z)
         V.set(cota(x - 0.4, z) - cota(x + 0.4, z), 0.8, cota(x, z - 0.4) - cota(x, z + 0.4)).normalize().toArray(normal, k * 3)
         K.copy(TIERRA).lerp(CLARA, clamp(m * 1.3 - 0.1)).lerp(SOMBRA, clamp((fbm(x * 0.6, z * 0.6) - 0.6) * 2.4))
@@ -87,21 +82,20 @@ export function crearSuelo(scene, { radio, origin }) {
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(color), 3))
       const o = malla(scene, g, mat)
       o.castShadow = false
-      baldosas.push({ g, p, color, alto, normal, grano, x: x0 + bx, y: y0 + by, w, h, nueva: true })
+      baldosas.push({ g, p, color, alto, normal, x: x0 + bx, y: y0 + by, w, h, nueva: true })
     }
   }
 
-  // La etapa de cada casilla del recinto con la que se pintó la última vez.
-  let antes = new Map()
+  // Las casillas del recinto con las que se pintó la última vez.
+  let antes = new Set()
 
-  /** Vuelve a pintar las baldosas donde ha cambiado el recinto o la etapa de alguna casilla. */
-  function pon(recinto, etapas) {
-    const ahora = new Map([...recinto].map((key) => [key, Number(etapas?.[key] ?? 0)]))
-    const tocadas = []
-    ahora.forEach((e, key) => { if (antes.get(key) !== e) tocadas.push(key) })
-    antes.forEach((e, key) => { if (!ahora.has(key)) tocadas.push(key) })
+  /** Vuelve a pintar las baldosas donde ha cambiado el recinto. */
+  function pon(recinto) {
+    const ahora = new Set(recinto)
+    const celdas = [...ahora].filter((key) => !antes.has(key))
+      .concat([...antes].filter((key) => !ahora.has(key)))
+      .map((key) => key.split(',').map(Number))
     antes = ahora
-    const celdas = tocadas.map((key) => key.split(',').map(Number))
     for (const b of baldosas) {
       // Una casilla mancha también el borde de la de al lado.
       const suya = celdas.some(([x, y]) => x >= b.x - 1 && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h)
@@ -111,7 +105,6 @@ export function crearSuelo(scene, { radio, origin }) {
   }
 
   const K = new THREE.Color()
-  const V = new THREE.Color()
   function pinta(b, dentro) {
     const c = b.g.attributes.color
     const nn = b.g.attributes.normal
@@ -120,12 +113,12 @@ export function crearSuelo(scene, { radio, origin }) {
       const z = b.p.getZ(k) / CS
       const i = floor(x + 1e-4)
       const j = floor(z + 1e-4)
-      const e = dentro.get(cellKey(i, j))
+      const e = dentro.has(cellKey(i, j))
       // En la raya entre dos casillas, el vértice es del recinto si lo es cualquiera de las dos.
-      const raya = e === undefined && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => (
+      const raya = !e && [[-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => (
         (!dx || x - i < 0.01) && (!dy || z - j < 0.01) && dentro.has(cellKey(i + dx, j + dy))))
       K.fromArray(b.color, k * 3)
-      if (e === undefined && !raya) {
+      if (!e && !raya) {
         b.p.setY(k, b.alto[k])
         nn.setXYZ(k, b.normal[k * 3], b.normal[k * 3 + 1], b.normal[k * 3 + 2])
         c.setXYZ(k, K.r, K.g, K.b)
@@ -138,28 +131,10 @@ export function crearSuelo(scene, { radio, origin }) {
       const borde = min(u, 1 - u, v, 1 - v)
       K.lerp(PISADA, 0.42)
       if (borde < 0.06) K.lerp(CALLE, 0.5)
-      const etapa = suave(dentro, x, z, e ?? 0)
-      const m = b.grano[k]
-      if (etapa > 1) K.lerp(HUMEDA, 0.4 * clamp(etapa - 1))
-      if (etapa > 2) {
-        V.copy(VERDES[0]).lerp(VERDES[1], m)
-        K.lerp(V, clamp((m - 0.95 + (etapa - 2) * 0.48) * 5) * (borde < 0.06 ? 0.6 : 0.95))
-      }
       c.setXYZ(k, K.r, K.g, K.b)
     }
     b.p.needsUpdate = c.needsUpdate = nn.needsUpdate = true
     b.g.computeBoundingSphere()
-  }
-
-  /** La etapa en un punto, mezclada con la de las casillas vecinas para que no se vea la rejilla. */
-  function suave(dentro, x, z, suya) {
-    const i = floor(x - 0.5)
-    const j = floor(z - 0.5)
-    const u = x - 0.5 - i
-    const v = z - 0.5 - j
-    const de = (a, b) => dentro.get(cellKey(a, b)) ?? suya
-    return (de(i, j) * (1 - u) + de(i + 1, j) * u) * (1 - v)
-      + (de(i, j + 1) * (1 - u) + de(i + 1, j + 1) * u) * v
   }
 
   return {

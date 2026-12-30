@@ -5,8 +5,8 @@ already hold - so a player with neither has no first move. This hands them exact
 to make one: the cell just below the centre, with one soldier's post on it and the soldier
 standing in it, fit and ready. Everything after that they have to take.
 
-One soldier, deliberately. He has to be able to take the four cells a colony needs to feed
-itself - solar, pozo, huerto, banco - before anything else is possible, which is the
+One soldier, deliberately. He has to be able to take the cells a colony needs to stand on its
+own - solar, piezas - before anything else is possible, which is the
 balance the raso's numbers are set against. See marsform/tests.py, which plays it out.
 """
 

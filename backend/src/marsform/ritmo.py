@@ -103,7 +103,6 @@ class PartidaRitmo(simulador.Partida):
         obras = {(p.x, p.y): (p.blueprint.key, p.pending_level) for p in self.obras()}
         juego = self.en_juego
         plazas = sum(m.slots - m.busy_count for m in self.maquinas)
-        umbrales = len(self.resultado.umbrales)
         colonos = self.colonos
 
         self.avanzar(segundos)
@@ -119,8 +118,6 @@ class PartidaRitmo(simulador.Partida):
                                         f'del anillo {anillo}'))
         if not pasado and sum(m.slots - m.busy_count for m in self.maquinas) > plazas:
             pasado.append(('plaza', 'se repara una avería'))
-        if len(self.resultado.umbrales) > umbrales:
-            pasado.append(('planeta', 'se cruza un umbral'))
         if self.colonos > colonos:
             pasado.append(('colonos', 'llegan colonos'))
         return pasado
@@ -137,7 +134,7 @@ class PartidaRitmo(simulador.Partida):
             if self._segundos() > inicio:
                 self.esperas[lectura].append(Espera(
                     inicio, self._segundos() - inicio, foto,
-                    pasado or [('dinero', 'se juntan monedas o reservas')]))
+                    pasado or [('dinero', 'se juntan reservas')]))
 
         while self._sigue() and not self._basta():
             if self.en_juego is not None:

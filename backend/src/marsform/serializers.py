@@ -13,8 +13,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, oruga, pilones, planeta,
-    poblacion, reservas, terraformacion, toma)
+    ahora, construccion, expedicion, muralla, niebla, oruga, pilones, planeta, poblacion, reservas)
 
 
 def serialize_amounts(amounts):
@@ -41,7 +40,7 @@ def serialize_rates(rates):
     }
 
 
-def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=None):
+def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     """Una parcela, como la ve el mapa.
 
     El detalle económico — tasa, consumo, ascenso — solo viaja si la parcela es tuya. Antes eso era
@@ -52,7 +51,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
     `colony` son las parcelas activas de quien pregunta, y hacen falta por lo que depende de lo
     que la colonia tenga puesto: **el consumo**, que una depuradora pegada baja. Se pasan en vez
     de consultarse aquí porque esta función se llama una vez por celda del mapa, y una consulta por
-    celda son cientos por petición. `verdes` (`Player.verdes`) se pasa por lo mismo.
+    celda son cientos por petición.
     """
     is_owner = requesting_player is not None and parcel.owner_id == requesting_player.id
 
@@ -148,14 +147,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
         if blueprint.kind == BuildingKind.SOLDIER:
             data['soldier'] = serialize_soldier(soldier) if soldier else None
 
-        if verdes is None:
-            verdes = requesting_player.verdes()
-        rinde = terraformacion.rendimiento(parcel, verdes)
-        data['produce_algo'] = bool(
-            blueprint.produces or blueprint.extrae_por_hora or blueprint.aporte_planeta)
-
         data.update({
-            'rate': str(blueprint.rate_at(parcel.level) * rinde),
+            'rate': str(blueprint.rate_at(parcel.level)),
             'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level)),
             'next_upgrade_cost': (
                 serialize_amounts(blueprint.cost_at(parcel.level))
@@ -167,7 +160,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None, verdes=No
             'next_level': (
                 {
                     'level': parcel.level + 1,
-                    'rate': str(blueprint.rate_at(parcel.level + 1) * rinde),
+                    'rate': str(blueprint.rate_at(parcel.level + 1)),
                     'upkeep': serialize_amounts(blueprint.upkeep_at(parcel.level + 1)),
                 }
                 if parcel.level < blueprint.max_level else None
@@ -205,8 +198,8 @@ def blueprint_levels(blueprint):
     veinte filas por edificio. Y no va en el catálogo de construir, que era donde parecía que iba,
     porque **el catálogo esconde justo los edificios con la escalera más larga**: los talleres no se
     compran, se encuentran (ver `list_blueprints`), y son los que llegan al nivel 20. Un panel que
-    leyera la escalera de ahí se quedaría sin tabla en los seis talleres, la grúa, la vigía y el
-    recolector — o sea, en la mitad del juego.
+    leyera la escalera de ahí se quedaría sin tabla en los seis talleres, la grúa y la vigía
+    — o sea, en la mitad del juego.
 
     Así que es **dato de referencia**: no depende del jugador ni de la partida, se pide una vez y
     sirve para cualquier parcela. Ver `views.list_ladders`.
@@ -265,8 +258,6 @@ def serialize_blueprint(blueprint, player=None):
         # rojo mientras se arrastra — con una sola casilla marcada, un edificio de 2×2 se suelta a
         # ciegas y el servidor contesta que no cabe.
         'footprint': blueprint.footprint,
-        # La `key` del umbral del planeta que pide, o vacío. Si está cruzado lo dice `metas`.
-        'pide_umbral': blueprint.pide_umbral,
         'unique': blueprint.unique,
         # Lo que tarda la obra: cero, al momento. Solo el Puerto tarda.
         'build_seconds': blueprint.build_seconds,
@@ -386,79 +377,20 @@ def serialize_game(player):
 
 
 def serialize_planet(world):
-    """Los parámetros del planeta, lo que se mueven ahora y los umbrales.
+    """El planeta que se mira: qué cuerpo es, su cielo y la historia revelada.
 
-    `la_suben`, en cada parámetro, son los edificios que lo suben; los que piden un umbral aún sin
-    cruzar llevan en `pide` su nombre.
-    `umbrales` son los ya cruzados; `metas`, todos, con lo que piden. `tope_de_etapa` es hasta dónde
-    llegan hoy las celdas; el de cada meta, hasta dónde dejará llegar.
-    `por_hora` es el neto; `resta`, solo en el que ahora pierde algo, dice qué y cuánto.
-    `tormenta` es `None` si no hay ninguna; con ella, `por_hora` ya sale frenado.
-    `turno` es `None` en los cuerpos sin noche; si no, dice si es `de_noche` y cuándo cambia.
-    `obra`, en cada parámetro y solo en Marte, es la obra de planeta que lo sube, con el precio de la
-    siguiente compra.
-    `historia` son los fragmentos de los umbrales cruzados y de los hitos alcanzados: los demás no
+    `tormenta` es `None` si no hay ninguna. `turno` es `None` en los cuerpos sin noche; si no, dice si
+    es `de_noche` y cuándo cambia. `historia` son los fragmentos de los hitos alcanzados: los demás no
     salen del servidor.
     """
     now = timezone.now()
-    per_hour, losses = planeta.balance(
-        world, Planeta.parcelas_de(world.partida), now,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes(), semilla=world.semilla)
     storm = planeta.tormenta_en(world.semilla, now, world.cuerpo)
     cycle = world.ciclo()
     change = cycle and cycle.cambio(now)
-    reached = planeta.cruzados(world)
-    pending = {
-        umbral['key']: umbral['name']
-        for umbral in planeta.reglas(world)['umbrales'] if umbral not in reached
-    }
-    unlocks = {}
-    sources = {key: [] for key in planeta.PARAMETROS}
-    for blueprint in BuildingBlueprint.objects.order_by('order', 'key'):
-        if blueprint.pide_umbral and blueprint.key not in support.RETIRED:
-            unlocks.setdefault(blueprint.pide_umbral, []).append(blueprint.name)
-        for key, amount in blueprint.aporte_planeta.items():
-            if Decimal(amount) <= 0:
-                continue
-            source = {'key': blueprint.key, 'name': blueprint.name}
-            if blueprint.pide_umbral in pending:
-                source['pide'] = pending[blueprint.pide_umbral]
-            sources[key].append(source)
     return {
         # El cliente vuelve a pedir `/config/` cuando cambia.
         'cuerpo': world.cuerpo,
-        'parametros': [
-            {
-                'key': parametro['key'],
-                'name': parametro['name'],
-                'unidad': parametro['unidad'],
-                # Con lo que empieza el planeta: de ahí arranca su barra en el panel.
-                'inicial': str(parametro['inicial']),
-                # Hacia abajo: que no se lea como alcanzado un mínimo al que todavía no se llega.
-                'valor': str(getattr(world, parametro['key']).quantize(
-                    Decimal('0.0001'), rounding=ROUND_FLOOR)),
-                'por_hora': str(per_hour[parametro['key']].quantize(Decimal('0.0001'))),
-                'la_suben': sources[parametro['key']],
-                # Solo si ahora mismo le está restando: la fuga o la evaporación.
-                **({'resta': {
-                    'name': planeta.reglas(world)['perdidas'][parametro['key']]['name'],
-                    'por_hora': str(losses[parametro['key']].quantize(Decimal('0.0001'))),
-                }} if parametro['key'] in losses else {}),
-                **({'obra': {
-                    'name': obras_de_planeta.OBRAS[parametro['key']]['name'],
-                    'precio': str(obras_de_planeta.precio(
-                        parametro['key'], world.obras.get(parametro['key'], 0))),
-                    'sube': str(obras_de_planeta.OBRAS[parametro['key']]['sube']),
-                }} if world.cuerpo == planeta.MARTE else {}),
-            }
-            for parametro in planeta.reglas(world)['parametros']
-        ],
-        'umbrales': [
-            {'key': umbral['key'], 'name': umbral['name']} for umbral in reached
-        ],
-        'historia': serialize_story([*reached, *hitos_alcanzados(world.partida)]),
-        'tope_de_etapa': planeta.tope_de_etapa(world),
+        'historia': serialize_story(hitos_alcanzados(world.partida)),
         # Solo mientras dura: cuándo acaba y los segundos que le quedan.
         'tormenta': None if storm is None else {
             'hasta': storm[1].isoformat(),
@@ -470,25 +402,6 @@ def serialize_planet(world):
             'hasta': change.isoformat(),
             'segundos': math.ceil((change - now).total_seconds()),
         },
-        'rendimiento_en_verde': str(terraformacion.RENDIMIENTO_EN_VERDE),
-        'metas': [
-            {
-                'key': umbral['key'],
-                'name': umbral['name'],
-                'conseguido': umbral in reached,
-                'tope_de_etapa': umbral['tope_de_etapa'],
-                'minimos': {key: str(minimo) for key, minimo in umbral['minimos'].items()},
-                # Los nombres de los edificios que se pueden levantar al cruzarlo.
-                'desbloquea': unlocks.get(umbral['key'], []),
-                # La gente que trae al cruzarlo.
-                'colonos': umbral['colonos'],
-                # Lo que cambia al cruzarlo, además de desbloquear. Ver `planeta.factor_averias`.
-                'efecto': {key: str(valor) for key, valor in umbral['efecto'].items()},
-                # Solo en el gran hito: al cruzarlo, las personas pueden salir de la muralla.
-                **({'sale_de_la_muralla': True} if umbral.get('sale_de_la_muralla') else {}),
-            }
-            for umbral in planeta.reglas(world)['umbrales']
-        ],
     }
 
 
@@ -503,12 +416,11 @@ def hitos_alcanzados(partida):
     return [{'key': key, 'name': name} for key, name in catalogo.HITOS.items() if alcanzados[key]]
 
 
-def serialize_story(umbrales):
-    """El fragmento de historia de cada uno de estos umbrales o hitos (`key` y `name`)."""
+def serialize_story(hitos):
+    """El fragmento de historia de cada uno de estos hitos (`key` y `name`)."""
     return [
-        {'key': umbral['key'], 'name': umbral['name'], **catalogo.HISTORIA[umbral['key']]}
-        # Que no falte ninguno lo comprueba la carga; esto salta los que las pruebas añaden.
-        for umbral in umbrales if umbral['key'] in catalogo.HISTORIA
+        {'key': hito['key'], 'name': hito['name'], **catalogo.HISTORIA[hito['key']]}
+        for hito in hitos
     ]
 
 
@@ -541,8 +453,8 @@ def serialize_reserves(world):
     ceiling, per_hour = reservas.situacion(
         Planeta.parcelas_de(world.partida), timezone.now(), semilla=world.partida.map_seed,
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=world.partida.verdes(), cuerpo=world.cuerpo, ciclo=world.ciclo())
-    parada = world.partida.de_perforadoras >= world.partida.topes_pasivos()[1]
+        cuerpo=world.cuerpo, ciclo=world.ciclo())
+    parada = world.partida.de_perforadoras >= world.partida.tope_de_perforadoras()
     return [
         {
             'key': clase['key'],
@@ -550,7 +462,7 @@ def serialize_reserves(world):
             # Las perforadoras han llegado a su tope: no entra más hasta jugar una partida.
             'parada': parada and per_hour[clase['key']] > 0,
             'unidad': reservas.CATALOGO['unidad'],
-            # Hacia abajo, como los parámetros del planeta.
+            # Hacia abajo: que no se lea como alcanzado un precio al que todavía no se llega.
             'cantidad': str(getattr(world, clase['key']).quantize(
                 Decimal('0.0001'), rounding=ROUND_FLOOR)),
             'techo': str(ceiling.quantize(Decimal('0.01'))),
@@ -559,17 +471,6 @@ def serialize_reserves(world):
         }
         for clase in terrain.YACIMIENTOS['clases']
     ]
-
-
-def serialize_stages(player):
-    """La etapa de cada celda de la colonia y la del Núcleo, por `"x,y"`. El mapa solo las pinta."""
-    tope = player.tope_de_etapa()
-    levels = player.niveles()
-    stages = terraformacion.etapas(levels, tope, player.madurado())
-    origin = tuple(settings.GAME_ORIGIN)
-    if toma.toca_colonia(*origin, levels):
-        stages[origin] = min(terraformacion.ETAPA_DEL_NUCLEO, tope)
-    return {f'{x},{y}': stage for (x, y), stage in stages.items()}
 
 
 def serialize_population(player, parcels):
@@ -582,10 +483,6 @@ def serialize_population(player, parcels):
         'personas': poblacion.TRIPULACION_INICIAL + player.colonos,
         'tripulacion': poblacion.TRIPULACION_INICIAL,
         'colonos': player.colonos,
-        # Los que anuncia el aviso de su umbral; el de salir de la muralla no lleva cifra.
-        'colonos_de_umbral': sum(
-            people for key, people in player.gente_de_umbrales.items()
-            if not planeta.todos_los_umbrales().get(key, {}).get('sale_de_la_muralla')),
         'plazas': poblacion.plazas(len(poblacion.altas(parcels))),
         'plazas_por_modulo': poblacion.PLAZAS_POR_MODULO,
         # Sube con cada módulo, así que no vale el del catálogo.
@@ -645,7 +542,6 @@ def serialize_player(player, parcels=None, soldiers=None):
         'tutorial': Cuenta.tutorial_de(player.user_id),
         'planeta': serialize_planet(world),
         'expedicion': serialize_expedition(player),
-        'etapas': serialize_stages(player),
         'reservas': reserves,
         'poblacion': serialize_population(player, everywhere),
         # El nivel y dónde va dentro de él, para el galón y la barra de la barra superior. El
@@ -658,15 +554,10 @@ def serialize_player(player, parcels=None, soldiers=None):
         # **Se guardan las monedas y las reservas.** Energía, agua y comida no son existencias:
         # son capacidad, y lo que se dice de ellas es un caudal. Ver `Player.throughput`.
         'money': str(player.money),
-        # Lo que entra solo en la cartera, por segundo: el saldo sube sin preguntar.
-        'ingreso_monedas': str(player.ingreso_monedas(timezone.now(), parcels)),
-        # Lo que han metido solos desde la última partida, y su tope. Ver `Player.topes_pasivos`.
-        'pasivo': {
-            clave: {'lleva': str(lleva), 'tope': str(tope)}
-            for clave, lleva, tope in zip(
-                ('monedas', 'material'), (player.de_bancos, player.de_perforadoras),
-                player.topes_pasivos())
-        },
+        # Lo que han sacado las perforadoras desde la última partida, y su tope. Ver
+        # `Player.tope_de_perforadoras`.
+        'perforadoras': {
+            'lleva': str(player.de_perforadoras), 'tope': str(player.tope_de_perforadoras())},
         # Producción y consumo **por hora**, que es la unidad en la que el jugador piensa: por
         # segundo son décimas que no dicen nada. La resta también viaja hecha, porque es la cifra
         # que decide si se puede construir y no tiene por qué calcularla el cliente.
@@ -675,8 +566,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         # El margen **de día**, que es con el que se construye: la web decide con él qué se puede
         # levantar. Lo que pasa en este turno está en `production` y `consumption`.
         'headroom': serialize_rates(player.headroom(parcels, de_dia=True)),
-        # El tanto por ciento que se acortan las averías: grúas, colonos y umbrales.
-        'reparacion': round((1 - support.factor_averias(parcels, player.colonos, world)) * 100),
+        # El tanto por ciento que se acortan las averías: grúas y colonos.
+        'reparacion': round((1 - support.factor_averias(parcels, player.colonos)) * 100),
         'buildings': len(parcels),
         'parcels_owned': owned,
         # The whole army, one entry per soldier. There is no head count to send separately:
@@ -742,7 +633,6 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
         existencias={clase: getattr(world, clase) for clase in reservas.CLASES},
         semilla=player.map_seed,
         cuerpo=player.cuerpo_actual,
-        estado=world,
         en_juego=set(
             player.conquistas.filter(
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,

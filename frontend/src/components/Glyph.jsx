@@ -15,7 +15,7 @@
  * Van aparte porque se dibujan rellenos y no a trazo: a 14 px, dentro de una etiqueta de
  * coste, un contorno de 1,4 px se convierte en papilla y una silueta llena sigue leyéndose.
  * El relleno usa `evenodd`, que es lo que deja hacer el anillo de la moneda con un solo
- * trazado, y se conserva el trazo para los subtrazados abiertos - el tallo del brote.
+ * trazado, y se conserva el trazo para los subtrazados abiertos.
  */
 const SOLID = {
   bolt: 'M13.8 2 4.5 14.2h5.3L8.4 22l9.1-12.4h-5.2L13.8 2Z',
@@ -30,8 +30,6 @@ const SOLID = {
   lens: 'M12 4.5c4.5 0 7.5 7.5 7.5 7.5S16.5 19.5 12 19.5 4.5 12 4.5 12 7.5 4.5 12 4.5Z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
   piston: 'M9 3h6v5H9z M12 8v5 M6.5 13h11v8h-11z M9 16.5h6',
   rivet: 'M7 5.5h10l-2 3.5H9L7 5.5Z M10.5 9v10 M13.5 9v10 M9 19h6',
-  sprout: 'M12 21.5v-7.2 M12 14.3c0-3.4 2.6-6.1 6-6.1 0 3.4-2.6 6.1-6 6.1Z '
-    + 'M12 16.4c0-2.9-2.3-5.2-5.2-5.2 0 2.9 2.3 5.2 5.2 5.2Z',
   coins: 'M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Zm0 3.6a5.6 5.6 0 1 1 0 11.2 '
     + '5.6 5.6 0 0 1 0-11.2Z',
   // Las tres reservas, con la forma de su yacimiento en el mapa (ver `render/yacimiento.js`):
@@ -56,21 +54,11 @@ const PATHS = {
   market: 'M12 4v14 M6 8h12 M6 8 4 14h4L6 8Z M18 8l-2 6h4l-2-6Z M8 20h8',
   coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 8v8 M9.5 10a2.5 2.5 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2.5 0 0 0 5 0',
 
-  // Los cuatro parámetros del planeta, con su clave: termómetro, manómetro, burbujas y olas.
-  temperatura: 'M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0Z M12 9.5v7.5',
-  presion: 'M5.6 19a9 9 0 1 1 12.8 0 M12 13l4-4 M12 13v.01',
-  oxigeno: 'M9 10a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z M17 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M7.5 3.5v.01',
-  agua: 'M3 7c3-3 6 3 9 0s6-3 9 0 M3 12.5c3-3 6 3 9 0s6-3 9 0 M3 18c3-3 6 3 9 0s6-3 9 0',
-
-  // La tormenta de polvo (ráfagas), las plazas libres (una casa) y la nave de colonos.
-  tormenta: 'M3 8h11a3 3 0 1 0-3-3 M3 12h15a3 3 0 1 1-3 3 M3 16h7',
+  // Las plazas libres (una casa) y la nave de colonos.
   plaza: 'M3 11 12 4l9 7 M6 10v10h12V10 M10 20v-5h4v5',
   nave: 'M12 3c4 3 5 8 3 13H9C7 11 8 6 12 3Z M9 13l-4 4v3l4-2 M15 13l4 4v3l-4-2 M12 9v.01 M12 19v2',
 
-  // Las familias de instalaciones que no tenían ya icono (ver `game/families.js`): planeta con
-  // anillo, pico, dos personas y cabeza de autómata.
-  terraformacion: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z '
-    + 'M6.3 10.5C3 13 2 15 3.5 16c2.5 1.5 8-.5 12.5-3.5s6.5-6 4.5-7c-.8-.4-2-.2-3.5.3',
+  // Las familias de instalaciones que no tenían ya icono (ver `game/families.js`): pico, dos personas y cabeza de autómata.
   extraccion: 'M14.5 9.5 4 20 M7 4c7-1 14 6 13 13',
   poblacion: 'M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z M3 20c0-8 12-8 12 0 M16 5a3 3 0 0 1 0 6 M18 14.5c2 .8 3 2.8 3 5.5',
   maquinas: 'M5 8h14v11H5z M12 8V4 M12 4v.01 M9 12.5v.01 M15 12.5v.01 M9 16h6',

@@ -21,25 +21,17 @@
  *   ?ahora    lo que está en marcha y qué hacer (columna; en estrecho, la hoja); `?ahora=nada`, sin nada que hacer y esperando a una obra;
  *             `?ahora=libre`, con cosas que hacer y nada en marcha;
  *             `?ahora=inicio`, una partida recién empezada con una obra en marcha
- *   ?marte=quieto  Marte sin mover: ningún parámetro sube ni ha avanzado (lo mismo que `?ahora=inicio`)
- *   ?marte=sube    Marte en sus valores de partida, con solo la temperatura subiendo
- *   ?agua     el panel del planeta con el agua líquida ya conseguida: el próximo hito es el siguiente
- *   ?terraformado  todos los hitos conseguidos
  *   ?muralla  dos celdas libres con el muro a medias, (0,-1) casi cerrado y (-3,1) apenas
  *             empezado, junto a (1,-1), intacta
  *   ?parte    la ventana de vuelta; con `&novedades`, con las novedades del juego plegadas
  *   ?situacion  «Ahora» desplegada en el móvil, que sin esto sale plegada (con `?dock=closed&sel=no`)
- *   ?tormenta  una tormenta de polvo en la barra de temperatura
- *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida)
- *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
+ *   ?historia  los fragmentos de historia ya alcanzados, en el detalle de la gente
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
- *   ?pasivo=900  la barra de bancos y perforadoras, con tope 1756; con 1756, «Lleno · Saqueo»
+ *   ?pasivo=900  la barra de las perforadoras, con tope 1756; con 1756, «Lleno · Saqueo»
  *   ?falta=saqueo|acopio  las subidas y la Depuradora piden una reserva que no hay, o más de
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
- *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
- *   ?etapa=N  lo que ha madurado el suelo de la ciudad, de 0 (desierto) a 4 (verde)
  *   ?despejado  el sector entero sin niebla, que es el caso malo del mapa en 3D (con `&big&out=3`)
  *   ?abre     con `&niebla`, a los dos segundos se despeja un trozo: la niebla se abre
  *   ?niebla&sectores  la niebla entera partida en sectores, y a tiro los que colindan
@@ -69,14 +61,13 @@ import { NewsContext, NewsNotice } from './components/News'
 import { loadNews } from './game/news'
 import ResourceBar from './components/ResourceBar'
 import SituationColumn from './components/SituationColumn'
-import MarteCompacto from './components/MarteCompacto'
+import PopulationPanel from './components/PopulationPanel'
 import Reserves from './components/Reserves'
 import BarraAcciones from './components/BarraAcciones'
 import MenuAyuda from './components/MenuAyuda'
 import { automatasLibres } from './game/muralla/libres'
 import { BuildingsTray } from './components/BuildingsPanel'
 import ColonyReport from './components/ColonyReport'
-import ThresholdNotice from './components/ThresholdNotice'
 import MachineNotice from './components/MachineNotice'
 import CrewNotice from './components/CrewNotice'
 import { newMachines } from './game/arrivals'
@@ -115,7 +106,7 @@ if (params.has('still')) document.documentElement.classList.add('no-anim')
  * navegador headless corta el tiempo virtual a los pocos segundos, así que sin esto solo se puede
  * fotografiar el principio de la marcha y nunca el disparo. Se envuelve `requestAnimationFrame`
  * porque el reloj del mapa **es** su marca de tiempo: así se mueve todo lo que depende de él —el
- * bicho, el trazador, la sangre, el aro del recolector— sin que el mapa sepa que hay un arnés.
+ * bicho, el trazador, la sangre— sin que el mapa sepa que hay un arnés.
  */
 const skew = Number(params.get('clock') ?? 0) * 1000
 if (skew) {
@@ -131,7 +122,7 @@ if (params.has('instant')) setInstant(true)
 const CONFIG = {
   // La curva de la defensa, con las cifras del sector recalibrado (radio 20, ×1,45).
   defence: { base: '5', growth: '1.45', spread: '0.3' },
-  origin: { x: 0, y: 0, name: 'Núcleo de la Colonia' },
+  origin: { x: 0, y: 0, name: 'Núcleo de la Colonia', energia: '0.05' },
   boss: { block: '5', min_ring: '2', defence: '1', loot: '1' },
   // Las mismas bandas que `GAME_CACHE_BANDS`, con los edificios enterrados incluidos: es lo que
   // deja mirar la grúa y la vigía medio hundidos en la arena sin jugar hasta el
@@ -150,7 +141,6 @@ const CONFIG = {
       { from: 16, to: 19, key: 'vigia', count: 1 },
     ],
   },
-  market: { stipend_rate: '0.1' },
   // Como `catalogo/yacimientos.json`.
   yacimientos: {
     anillo_cercano: 3,
@@ -190,7 +180,7 @@ for (let x = -SPREAD; x <= SPREAD; x++) {
     const pick = (Math.abs(x * 7 + y * 3) + 11) % 5
     // Una de cada siete se deja como explanada sin construir, que es lo que se ve de verdad.
     const empty = (x + y) % 7 === 0
-    const key = ['solar', 'piezas', 'refrigerante', 'banco', 'raso'][pick]
+    const key = ['solar', 'piezas', 'refrigerante', 'perforadora', 'raso'][pick]
     BIG_CITY.push([x, y, empty ? null : key, empty ? 0 : 1 + ((x * y + 9) % 5), false])
   }
 }
@@ -200,7 +190,7 @@ const PARQUE = [
   // La fila del Núcleo se salta: (0,0) es el módulo de aterrizaje y se lo come.
   [-1, 1, 'raso', 2, false], [0, 1, 'cryo', 3, false], [1, 1, 'mortero', 1, false],
   [-1, 2, 'zumbador', 4, false], [0, 2, 'rodillo', 2, false], [1, 2, 'remachadora', 5, false],
-  [-1, 3, 'solar', 3, false], [0, 3, 'opticas', 2, false], [1, 3, 'banco', 1, false],
+  [-1, 3, 'solar', 3, false], [0, 3, 'opticas', 2, false], [1, 3, 'hidraulica', 1, false],
 ]
 
 /**
@@ -212,12 +202,10 @@ const PARQUE = [
  */
 const OBRAS = [
   [-1, 1, 'grua', 1, false], [0, 1, 'vigia', 1, false], [1, 1, 'bateria', 1, false],
-  [-1, 2, 'almacen', 1, false], [0, 2, 'bunker', 1, false], [1, 2, 'cargas', 1, false],
+  [0, 2, 'bunker', 1, false], [1, 2, 'cargas', 1, false],
   [-1, 3, 'depuradora', 1, false], [0, 3, 'arsenal', 1, false], [1, 3, 'cochera', 1, false],
-  [-1, 4, 'calefactor', 1, false], [0, 4, 'extractor', 1, false],
-  [1, 4, 'perforadora', 1, false], [-1, 5, 'acopio', 1, false], [0, 5, 'condensador', 1, false],
-  [1, 5, 'invernadero', 1, false], [-1, 6, 'vivienda', 1, false],
-  [0, 6, 'huerto_exterior', 1, false], [1, 6, 'puerto', 1, false],
+  [1, 4, 'perforadora', 1, false], [-1, 4, 'acopio', 1, false], [0, 4, 'vivienda', 1, false],
+  [1, 5, 'puerto', 1, false],
 ]
 
 
@@ -300,9 +288,8 @@ const CITY = solo ? SOLO : params.has('escuadra') ? PARQUE.slice(0, 2) : fresh
     [0, 1, 'raso', 2, false],
     [1, 1, 'refrigerante', 4, false],
     [-1, 1, 'hidraulica', 1, true],
-    [0, 2, 'banco', 2, false],
-    // El recolector, al lado del banco.
-    [-2, 2, 'recolector', 1, false],
+    [0, 2, 'opticas', 2, false],
+    [-2, 2, 'acopio', 1, false],
     // Dos cocheras pegadas al taller del Trípode de (0,1): es donde se mira la **rampa** que las
     // une a él, que es la única forma de ver a qué taller le da plaza cada cochera. Ver
     // `paintAprons`.
@@ -314,7 +301,6 @@ const CITY = solo ? SOLO : params.has('escuadra') ? PARQUE.slice(0, 2) : fresh
     [-1, 3, 'depuradora', 1, false],
     [-2, 0, 'perforadora', 1, false],
     [-2, 1, 'vivienda', 1, false],
-    [-2, 3, 'calefactor', 1, false],
   ]
 
 const ROLES = {
@@ -343,17 +329,16 @@ const FACTORY_OF = {
 
 /** Lo que el servidor manda como nombre. Aquí a mano, para que la captura no mienta. */
 const NAMES = {
-  solar: 'Placa solar', banco: 'Banco',
+  solar: 'Placa solar',
   piezas: 'Fábrica de piezas', refrigerante: 'Planta de refrigerante',
   explosivos: 'Fábrica de explosivos', opticas: 'Taller óptico',
   hidraulica: 'Planta hidráulica', remaches: 'Forja de remaches',
-  grua: 'Grúa', almacen: 'Silo de banco', depuradora: 'Depuradora', arsenal: 'Arsenal',
+  grua: 'Grúa', depuradora: 'Depuradora', arsenal: 'Arsenal',
   bunker: 'Búnker', vigia: 'Torre de vigía', cargas: 'Silo de cargas',
-  bateria: 'Batería de sitio', cochera: 'Cochera', recolector: 'Recolector',
-  calefactor: 'Calefactor', extractor: 'Extractor de gas',
-  perforadora: 'Perforadora', acopio: 'Nave de acopio', condensador: 'Condensador',
-  invernadero: 'Invernadero de algas', vivienda: 'Módulo de vivienda',
-  huerto_exterior: 'Huerto al aire libre', puerto: 'Puerto',
+  bateria: 'Batería de sitio', cochera: 'Cochera',
+  perforadora: 'Perforadora', acopio: 'Nave de acopio',
+  vivienda: 'Módulo de vivienda',
+  puerto: 'Puerto',
   raso: 'Taller del Trípode', cryo: 'Taller de la Nevera', mortero: 'Taller de la Oruga',
   zumbador: 'Taller del Zumbador', rodillo: 'Taller del Rodillo',
   remachadora: 'Taller de la Remachadora',
@@ -362,11 +347,9 @@ const NAMES = {
 /** A qué familia va cada plano, como en `catalogo/edificios.json`. */
 const FAMILY_OF = Object.fromEntries(Object.entries({
   energia: ['solar'],
-  terraformacion: ['calefactor', 'extractor', 'condensador', 'invernadero'],
   extraccion: ['perforadora', 'acopio'],
-  poblacion: ['vivienda', 'huerto_exterior'],
+  poblacion: ['vivienda'],
   obra: ['grua', 'depuradora', 'bunker', 'arsenal', 'vigia', 'cargas', 'bateria', 'puerto'],
-  dinero: ['banco', 'recolector', 'almacen'],
   maquinas: ['piezas', 'refrigerante', 'explosivos', 'opticas', 'hidraulica', 'remaches', 'cochera',
     'raso', 'cryo', 'mortero', 'zumbador', 'rodillo', 'remachadora'],
 }).flatMap(([familia, keys]) => keys.map((key) => [key, familia])))
@@ -400,7 +383,6 @@ const DANO = { raso: 42, remachadora: 12, rodillo: 30 }
 const OUTPUT_GROWTH = {}
 /* clave, techo, levantarlo, base del upgrade, crecimiento del precio, caudal nivel 1, daño nivel 1 */
 ;[
-  ['banco', 10, 700, 500, 1.8, 0.2, null],
   ['solar', 10, 120, 90, 1.8, 0.0167, null],
   ['piezas', 10, 200, 140, 1.8, 0.0111, null],
   ['refrigerante', 10, 350, 250, 1.8, 0.0111, null],
@@ -471,15 +453,13 @@ CITY.forEach(([x, y, key, level, stopped]) => {
     blueprint_kind: WORKSHOP_KEYS.has(key) ? 'soldier' : 'producer',
     footprint: 1,
     familia: FAMILY_OF[key],
-    resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy'
-      : key === 'banco' ? 'money' : null),
+    resource: FACTORY_OF[key] ?? (key === 'solar' ? 'energy' : null),
     level,
-    // Del nivel que tiene, no del 1: con la tabla debajo, un banco de nivel 2 que dijera el caudal
+    // Del nivel que tiene, no del 1: con la tabla debajo, una placa de nivel 2 que dijera el caudal
     // del 1 se contradice consigo mismo dentro de la misma tarjeta.
-    rate: rateOf(key, level, key === 'banco' ? '0.2' : '0.0139'),
+    rate: rateOf(key, level, '0.0139'),
     upkeep: FACTORY_OF[key] ? { energy: '0.0083' }
-      : key === 'banco' ? { energy: '0.0111' }
-        : WORKSHOP_KEYS.has(key) ? { energy: '0.0081', parts: '0.0036' } : {},
+      : WORKSHOP_KEYS.has(key) ? { energy: '0.0081', parts: '0.0036' } : {},
     running: !stopped,
     soldier: WORKSHOP_KEYS.has(key)
       ? {
@@ -532,9 +512,9 @@ CITY.forEach(([x, y, key, level]) => {
 // Dos obras: una a medias y otra recién empezada, para ver el andamio a dos alturas.
 if (obras) {
   parcels.set('2,1', {
-    x: 2, y: 1, owner: ME, blueprint: 'banco', blueprint_name: 'Banco', familia: 'dinero',
-    blueprint_kind: 'producer', resource: 'money', level: 0,
-    rate: '0.2', building: { to: 1, left: 1800, total: 3600 }, _syncedAt: now,
+    x: 2, y: 1, owner: ME, blueprint: 'opticas', blueprint_name: 'Taller óptico', familia: 'maquinas',
+    blueprint_kind: 'producer', resource: 'optics', level: 0,
+    rate: '0.0111', building: { to: 1, left: 1800, total: 3600 }, _syncedAt: now,
   })
   parcels.set('2,2', {
     x: 2, y: 2, owner: ME, blueprint: 'vigia', blueprint_name: 'Torre de vigía', familia: 'obra',
@@ -652,6 +632,12 @@ api.interceptors.request.use((request) => {
   return { ...request, adapter: async () => ({ data, status: 200, headers: {}, config: request }) }
 })
 
+// Dos fragmentos, como los de `catalogo/historia.json`.
+const HISTORIA = [
+  { key: 'a', name: 'Primer fragmento', titulo: 'El surco', texto: 'Aquí abajo ya había un surco hecho.' },
+  { key: 'b', name: 'Segundo fragmento', titulo: 'La chapa', texto: 'La chatarra lleva un número de serie que no es nuestro.' },
+]
+
 const PLAYER = {
   username: ME,
   ahora: params.has('ahora') ? NOW : null,
@@ -670,68 +656,13 @@ const PLAYER = {
   xp_into: 190,
   xp_next: 840,
   money: '1840',
-  // `?pasivo=900`: lo que llevan bancos y perforadoras de un tope de 1756; con 1756, llenos.
-  pasivo: params.has('pasivo') ? {
-    monedas: { lleva: params.get('pasivo'), tope: '1756' },
-    material: { lleva: params.get('pasivo'), tope: '1756' },
-  } : null,
+  // `?pasivo=900`: lo que llevan las perforadoras de un tope de 1756; con 1756, llenas.
+  perforadoras: params.has('pasivo') ? { lleva: params.get('pasivo'), tope: '1756' } : null,
   // El planeta, como lo manda `serialize_planet`.
-  planeta: (() => {
-    // `?marte=quieto|sube`: los valores de partida, sin hitos. Una partida recién empezada, quieta.
-    const marte = params.get('marte') ?? (INICIO ? 'quieto' : null)
-    // Cuántos hitos van conseguidos, en el orden del catálogo.
-    const done = marte ? 0 : params.has('terraformado') ? 5
-      : params.has('plantas') ? 4 : params.has('agua') ? 1 : 0
-    const water = done > 0
-    const source = (key, pide) => ({ key, name: NAMES[key], ...(pide && { pide }) })
-    // Los valores de partida de Marte, como en `catalogo/planeta.json`.
-    const start = { temperatura: '-60', presion: '0.6', oxigeno: '0', agua: '0' }
-    const still = (key) => (marte === 'sube' && key === 'temperatura' ? '0.1000' : '0.0000')
-    const param = (key, name, unidad, valor, rate, la_suben) => ({
-      key, name, unidad, inicial: start[key], valor: marte ? start[key] : valor,
-      por_hora: marte ? still(key) : rate, la_suben,
-      obra: { name: OBRAS[key], precio: '5000', sube: '0.15' },
-    })
-    // Las obras de planeta, como en `catalogo/obras_de_planeta.json`.
-    const OBRAS = {
-      temperatura: 'Espejo orbital', presion: 'Voladura polar',
-      oxigeno: 'Siembra de algas', agua: 'Cometa de hielo',
-    }
-    // `?parado`: una colonia sin terraformadores.
-    const rising = (rate) => (params.has('parado') ? '0.0000' : rate)
-    return {
-      parametros: [
-        param('temperatura', 'Temperatura', '°C', '-57.6000', rising('0.1000'),
-          [source('calefactor')]),
-        { ...param('presion', 'Presión', 'kPa', water ? '6.0500' : '1.8000', rising('0.0500'),
-          [source('extractor')]), resta: { name: 'Fuga', por_hora: '0.0200' } },
-        param('oxigeno', 'Oxígeno', 'kPa', '0.0000', '0.0000',
-          [source('invernadero', !water && 'Agua líquida')]),
-        param('agua', 'Agua', 'km³', '0.0000', '0.0000', [source('condensador')]),
-      ],
-      tope_de_etapa: done >= 4 ? 4 : water ? 2 : 1,
-      metas: [
-        ['agua_liquida', 'Agua líquida', { presion: '6' }, 2, [NAMES.invernadero], {}],
-        ['primera_escarcha', 'Primera escarcha', { presion: '9' }, 1, [], { duracion_averias: '0.9' }],
-        ['aire_denso', 'Aire denso', { presion: '18' }, 1, [], { duracion_averias: '0.8' }],
-        ['primeras_plantas', 'Primeras plantas', { temperatura: '-46', agua: '14' }, 4, ['Puerto'], {}],
-        ['aire_respirable', 'Aire respirable', { oxigeno: '40', presion: '90' }, 1, [], {}],
-      ].map(([key, name, minimos, tope_de_etapa, desbloquea, efecto], i) => ({
-        key, name, minimos, tope_de_etapa, desbloquea, efecto, colonos: 6, conseguido: i < done,
-        ...(key === 'aire_respirable' && { sale_de_la_muralla: true }),
-      })),
-      tormenta: params.has('tormenta') ? { segundos: 10500 } : null,
-      historia: water ? [{
-        key: 'agua_liquida', titulo: 'El surco',
-        texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
-      }] : [],
-    }
-  })(),
-  // Las etapas, como las manda `serialize_stages`: aquí, toda la ciudad en el tope del planeta.
-  etapas: Object.fromEntries(
-    [...parcels.values(), { x: 0, y: 0, owner: ME }]
-      .filter((p) => p.owner === ME)
-      .map((p) => [`${p.x},${p.y}`, Number(params.get('etapa') ?? (params.has('agua') ? 2 : 1))])),
+  planeta: {
+    tormenta: null,
+    historia: params.has('historia') ? HISTORIA : [],
+  },
   // La población, como la manda `serialize_population`.
   poblacion: {
     // `?sincolonos`: nadie ha llegado todavía.
@@ -792,18 +723,13 @@ if (params.has('averiados') && automatasLibres(PLAYER) === 0) {
 const BLUEPRINTS = [
   { key: 'solar', name: 'Placa solar', familia: 'energia', kind: 'producer', produces: 'energy', description: 'Da luz sin consumir nada', build_cost: { money: '120' }, upkeep_lvl1: {}, rate_lvl1: '0.0167', max_level: 10, build_seconds: 15 },
   { key: 'piezas', name: 'Fábrica de piezas', familia: 'maquinas', kind: 'producer', produces: 'parts', description: 'Piezas para máquinas y talleres', build_cost: { money: '200' }, upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 45 },
-  { key: 'banco', name: 'Banco', familia: 'dinero', kind: 'producer', produces: 'money', description: 'Da monedas', build_cost: { money: '700' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0.2', max_level: 10, build_seconds: 150 },
   // Los que no producen. Cifras copiadas a mano del catálogo, para que la captura del
   // menú se parezca al de verdad: es la pantalla donde se compara tiempo contra caudal contra precio.
   { key: 'depuradora', name: 'Depuradora', familia: 'obra', kind: 'support', produces: null, description: 'Vecinos gastan 20 % menos', build_cost: { money: '1400' }, upkeep_lvl1: { energy: '0.0167' }, rate_lvl1: '0', max_level: 1, build_seconds: 150 },
   { key: 'cochera', name: 'Cochera', familia: 'maquinas', kind: 'support', produces: null, description: 'Mejora los autómatas del taller', build_cost: { money: '2200' }, upkeep_lvl1: { energy: '0.0139', parts: '0.0014' }, rate_lvl1: '0', max_level: 5, build_seconds: 180 },
-  { key: 'calefactor', name: 'Calefactor', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la temperatura', build_cost: { money: '900' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'extractor', name: 'Extractor de gas', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube la presión', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'perforadora', name: 'Perforadora', familia: 'extraccion', kind: 'support', produces: null, description: 'Extrae de un yacimiento', build_cost: { money: '800' }, upkeep_lvl1: { energy: '0.0111' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'acopio', name: 'Nave de acopio', familia: 'extraccion', kind: 'support', produces: null, description: '2.100 t más por reserva', build_cost: { money: '1000' }, upkeep_lvl1: {}, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'condensador', name: 'Condensador', familia: 'terraformacion', kind: 'support', produces: null, description: 'Sube el agua', build_cost: { money: '1000' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
   { key: 'vivienda', name: 'Módulo de vivienda', familia: 'poblacion', kind: 'support', produces: null, description: 'Para 6 colonos', build_cost: { money: '1200' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
-  { key: 'invernadero', name: 'Invernadero de algas', familia: 'terraformacion', kind: 'support', produces: null, pide_umbral: 'agua_liquida', description: 'Sube el oxígeno', build_cost: { money: '1100' }, upkeep_lvl1: { energy: '0.0139' }, rate_lvl1: '0', max_level: 1, build_seconds: 180 },
 ]
 
 // `?avanzada`: todo lo que el servidor puede llegar a ofrecer, el caso más largo del catálogo.
@@ -813,7 +739,6 @@ if (params.has('avanzada')) BLUEPRINTS.push(
   { key: 'opticas', name: 'Taller óptico', familia: 'maquinas', produces: 'optics', description: 'Lentes para el Zumbador', build_cost: { money: '650' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 90 },
   { key: 'hidraulica', name: 'Planta hidráulica', familia: 'maquinas', produces: 'fluid', description: 'Aceite para el Rodillo', build_cost: { money: '800' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 105 },
   { key: 'remaches', name: 'Forja de remaches', familia: 'maquinas', produces: 'rivets', description: 'Remaches para la Remachadora', build_cost: { money: '950' }, kind: 'producer', upkeep_lvl1: { energy: '0.0083' }, rate_lvl1: '0.0111', max_level: 10, build_seconds: 120 },
-  { key: 'puerto', name: 'Puerto', familia: 'obra', kind: 'support', produces: null, rate_lvl1: '0', max_level: 1, upkeep_lvl1: {}, pide_umbral: 'primeras_plantas', description: 'Expediciones a Ceniza', build_cost: { money: '6000', hielo: '600', metales: '500', minerales: '400' }, build_seconds: 21600 },
 )
 
 // `?falta`: un precio que no se puede pagar. Ver `reserveFix`. De minerales no hay ninguno, y
@@ -868,7 +793,7 @@ const SOLDIER_TYPES = Object.entries(ROLES).map(([key, role]) => ({
  * cadena a medias, el taller sin subir — y eso son cuatro parcelas contadas.
  */
 function colonyFor(tour) {
-  const chain = ['solar', 'banco', 'piezas']
+  const chain = ['solar', 'piezas']
   const built = tour === 'build' ? [] : tour === 'take' ? ['solar'] : chain
   const cells = new Map()
   const put = (x, y, extra) => cells.set(`${x},${y}`, {
@@ -888,8 +813,8 @@ function colonyFor(tour) {
   built.forEach((keyOf, index) => {
     put(index - 1, 2, {
       blueprint: keyOf, blueprint_name: NAMES[keyOf] ?? keyOf,
-      resource: keyOf === 'banco' ? 'money' : null,
-      rate: keyOf === 'banco' ? '0.2' : '0.0139',
+      resource: null,
+      rate: '0.0139',
     })
   })
   // Y una celda vacía, solo cuando el caso pide construir.
@@ -1145,7 +1070,17 @@ function Harness() {
               spotlight={spot}
               onSpotlight={setSpot}
             >
-              {!narrow && !apaisado && <Reserves reserves={shown.reservas ?? []} bar />}
+              {!narrow && !apaisado && (
+                <>
+                  <Reserves reserves={shown.reservas ?? []} bar />
+                  <PopulationPanel
+                    bar
+                    population={shown.poblacion}
+                    stories={shown.planeta?.historia}
+                    onShowSources={showSources}
+                  />
+                </>
+              )}
             </ResourceBar>
           </NewsContext.Provider>
           {showColumn && (
@@ -1160,10 +1095,6 @@ function Harness() {
             />
           )}
         </div>
-        {!narrow && !apaisado && (
-          <MarteCompacto player={shown} onShowSources={showSources} onPlanetWork={() => {}} />
-        )}
-
         {debugShown && (
           <div className="hud-debug-tray">
             <DebugClock config={CONFIG} onSkip={() => {}} />
@@ -1269,7 +1200,6 @@ function Harness() {
                 wallet={walletOf(shown)}
                 reservas={shown.reservas}
                 headroom={shown.headroom}
-                goals={shown.planeta?.metas}
                 loaded
                 target={parcel?.owner === ME && parcel.level < 1 ? selected : null}
                 busy={false}
@@ -1292,12 +1222,6 @@ function Harness() {
         onAck={() => {}}
         onDismiss={() => {}}
       />
-      {/* `?umbral`: el aviso de un umbral recién cruzado, */}
-      {params.has('umbral') && (
-        <div className="avisos">
-          <ThresholdNotice goals={shown.planeta.metas.slice(0, 1)} />
-        </div>
-      )}
       {/* `?cuadrilla`: el aviso de una nave que trae una cuadrilla nueva. */}
       {params.has('cuadrilla') && (
         <div className="avisos">
@@ -1344,15 +1268,10 @@ const REPORT = {
     ...Array.from({ length: 14 }, (_, i) => (
       { x: (i % 7) - 3, y: -2 + Math.floor(i / 7), plano: 'solar', nombre: 'Placa solar', nivel: 1 }
     )),
-    { x: 1, y: 1, plano: 'banco', nombre: 'Banco', nivel: 2 },
+    { x: 1, y: 1, plano: 'piezas', nombre: 'Fábrica de piezas', nivel: 2 },
   ],
   celdas: Array.from({ length: 12 }, (_, i) => ({ x: (i % 6) - 3, y: 2 + Math.floor(i / 6) })),
   reservas: [{ key: 'hielo', name: 'Hielo', unidad: 't', subida: '225' }],
-  planeta: [{ key: 'presion', name: 'Presión', unidad: 'kPa', subida: '0.45' }],
-  historia: [{
-    key: 'agua_liquida', name: 'Agua líquida', titulo: 'El surco',
-    texto: 'El primer agua que no hierve ni se hiela ha corrido por un surco que ya estaba hecho.',
-  }],
   llenos: ['Hielo'],
 }
 

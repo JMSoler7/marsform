@@ -12,7 +12,7 @@ export const CELL = {
   FREE: 'free',
   /** Parcela propia sin construir: el panel trae el catálogo para arrastrar. */
   BUILD: 'build',
-  /** El Núcleo: la subvención. */
+  /** El Núcleo: la luz que da. */
   ORIGIN: 'origin',
   /** Un edificio propio, o terreno de otro. Se mira, no se pulsa. */
   MANAGE: 'manage',

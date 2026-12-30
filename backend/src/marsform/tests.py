@@ -23,13 +23,12 @@ from . import terrain
 from . import bootstrap
 from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .equilibrio import equilibrio
 from .serializers import serialize_briefing
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Parcel, Planeta, Player,
-    Resource, Soldier, SoldierType, Visita,
+    Resource, Soldier, SoldierType,
 )
-from .motor import construccion, economia
+from .motor import construccion
 
 class OpeningTests(TestCase):
     """What a colony lands with: one conquered cell, one soldier, however often it runs."""
@@ -135,8 +134,6 @@ class PromotionTests(TestCase):
         self.assertEqual(self.soldier.level, 5)
 
 
-# La subvención entra sola en la cartera: parada, para comparar monedas al céntimo.
-@override_settings(GAME_STIPEND_RATE=Decimal('0'))
 class ColonyTests(TestCase):
     """La fontanería común: una colonia recién aterrizada y un cliente autenticado."""
 
@@ -175,7 +172,7 @@ class ColonyTests(TestCase):
 
         Con los recursos convertidos en caudal, levantar cualquier cosa exige margen — ver
         `Player.can_support` — así que una prueba que no está probando la capacidad tendría que
-        construir primero una placa y un banco para poder llegar a lo que le interesa. Se
+        construir primero la cadena entera para poder llegar a lo que le interesa. Se
         le sube el reactor del Núcleo y se quita de en medio, que es lo mismo que hace
         `grant_parcel` con el terreno.
 
@@ -202,7 +199,7 @@ class ColonyTests(TestCase):
     def grant_building(self, key):
         """Un edificio en pie en una parcela nueva, sin pasar por la obra ni por la caja.
 
-        Hace falta desde que la grúa, la vigía y el recolector **no se pueden construir**: están
+        Hace falta desde que la grúa y la vigía **no se pueden construir**: están
         enterrados por el mapa. Conseguirlos de verdad es tomar su celda —eso se prueba en
         `BuriedBuildingTests`— y una prueba que solo necesita el *efecto* del edificio no tiene por
         qué jugar una obra para llegar a él.
@@ -446,25 +443,25 @@ class ViableOpeningTests(ColonyTests):
     """
 
     def test_the_ground_he_takes_pays_for_the_economy_he_needs(self):
-        """Conquistar cuatro celdas tiene que dejar una colonia que pueda construir en ellas.
+        """Conquistar tres celdas tiene que dejar una colonia que pueda construir en ellas.
 
         La cartera de aterrizaje es todo el presupuesto —ni esperas ni mercado— así que ésta es
         la lectura más apretada de la apertura: se toma el terreno y **la economía entera** entra
-        de golpe, placa, banco y fábrica de piezas. Y el margen de caudal aguanta las tres, que
-        es la otra mitad de la pregunta: la placa da sesenta a la hora, y entre el taller, el
-        banco y la fábrica se van noventa y dos de los ciento cinco que hay contando el módulo.
+        de golpe, placa y fábrica de piezas. Y el margen de caudal aguanta las dos, que es la otra
+        mitad de la pregunta: la placa da sesenta a la hora, y entre el taller y la fábrica se van
+        cincuenta y dos de los ciento cinco que hay contando el módulo.
         """
-        for _ in range(4):
+        for _ in range(3):
             self.conquer_one()
             self.patch_up()
 
-        for key in ('solar', 'banco', 'piezas'):
+        for key in ('solar', 'piezas'):
             self.assertTrue(self.build(key), f'no se puede levantar el {key} tras conquistar')
 
         built = set(self.player.parcels.exclude(blueprint__isnull=True)
                     .values_list('blueprint__key', flat=True))
-        self.assertEqual(built, {'raso', 'solar', 'banco', 'piezas'})
-        # Y la quinta celda se queda vacía: la apertura deja sitio donde poner lo siguiente,
+        self.assertEqual(built, {'raso', 'solar', 'piezas'})
+        # Y la última celda se queda vacía: la apertura deja sitio donde poner lo siguiente,
         # que es lo primero que el jugador elige por su cuenta.
         self.assertEqual(self.player.parcels.filter(level=0).count(), 1)
 
@@ -472,25 +469,24 @@ class ViableOpeningTests(ColonyTests):
         """La queja que el botín contestaba, ahora medida donde vive.
 
         Antes de que conquistar pagara algo, la cartera de aterrizaje se quedaba en ~150 monedas
-        después de los tres primeros edificios, y un banco quería 400: todas las salidas —el
-        goteo de la subvención, vender la cosecha a un precio malo a propósito— eran la mejor
-        parte de una hora sin jugar. Hoy el dinero sale del terreno que acabas de tomar, y lo
+        después de los primeros edificios: todas las salidas eran la mejor parte de una hora sin
+        jugar. Hoy el dinero sale del terreno que acabas de tomar, y lo
         que se mide es lo que importa de eso: que **después de montar la economía todavía se
         pueda elegir**. Una colonia que acaba la apertura sin poder pagar nada no tiene ninguna
         decisión que tomar, solo una espera.
         """
-        for _ in range(4):
+        for _ in range(3):
             self.conquer_one()
             self.patch_up()
-        for key in ('solar', 'banco', 'piezas'):
+        for key in ('solar', 'piezas'):
             self.assertTrue(self.build(key), f'no se puede levantar el {key}')
 
         self.player.refresh_from_db()
-        # Y queda para lo siguiente: subir el taller, otro banco, o ampliar la fábrica.
+        # Y queda para lo siguiente: subir el taller, otra placa, o ampliar la fábrica.
         post = self.player.parcels.get(blueprint__key='raso')
         self.assertGreater(
             self.player.money, post.blueprint.cost_at(1)[Resource.MONEY.value],
-            'la apertura acaba sin dinero para ninguna de las tres jugadas siguientes')
+            'la apertura acaba sin dinero para la jugada siguiente')
 
     def test_a_second_automaton_comes_from_a_level_and_not_a_parcel(self):
         """El bucle tiene que cerrar, y ahora cierra por otro sitio.
@@ -927,7 +923,7 @@ class ComponentLadderTests(ColonyTests):
 
         Subir el taller consume más piezas cada vez (1,35 por serie), así que tarde o temprano el
         pañol del módulo no llega y el ascenso se cierra. Lo que lo abre no es dinero: es una
-        fábrica. Eso es lo que convierte «¿otro banco o la fábrica?» en una pregunta de verdad, y es
+        fábrica. Eso es lo que convierte «¿el taller o la fábrica?» en una pregunta de verdad, y es
         exactamente lo que aquí se juega — con dinero de sobra a propósito, para que lo único que
         pueda cerrar la puerta sean las piezas.
         """
@@ -967,18 +963,18 @@ class CapacityTests(ColonyTests):
     """
 
     def test_the_chain_has_to_be_built_in_order(self):
-        """Sin luz no hay banco, y sin banco no hay nada.
+        """Sin luz no hay fábrica, y sin fábrica no hay nada.
 
         Es la cadena de siempre, pero convertida en condición en vez de en compra: antes se podía
         levantar lo que no se sostenía y quedaba parado con una lámpara encendida. El módulo de
-        aterrizaje da cuarenta y cinco a la hora y el taller se lleva veintidós, así que un banco
-        de cuarenta no cabe hasta que haya una placa.
+        aterrizaje da cuarenta y cinco a la hora y el taller se lleva veintidós, así que una
+        fábrica de treinta no cabe hasta que haya una placa.
         """
         self.player.money = Decimal('20000')
         self.player.save()
 
         self.grant_parcel()
-        answer = self.post('parcels/build/', x=self.frontier_cell()[0], y=0, blueprint='banco')
+        answer = self.post('parcels/build/', x=self.frontier_cell()[0], y=0, blueprint='piezas')
         self.assertIn('error', answer)
         self.assertIn('falta', answer['error'])
 
@@ -987,7 +983,7 @@ class CapacityTests(ColonyTests):
         self.grant_parcel()
         self.grant_parcel()
         self.assertTrue(self.build('solar'))
-        self.assertTrue(self.build('banco'))
+        self.assertTrue(self.build('piezas'))
 
     def test_a_producer_pays_for_itself(self):
         """Una fábrica bebe luz y da su componente: al preguntar si cabe hay que contar las dos.
@@ -1022,7 +1018,7 @@ class CapacityTests(ColonyTests):
         """
         self.player.money = Decimal('50000')
         self.player.save()
-        for key in ('solar', 'solar', 'piezas', 'banco'):
+        for key in ('solar', 'solar', 'piezas', 'cochera'):
             self.grant_parcel()
             self.build(key)
 
@@ -1036,9 +1032,9 @@ class CapacityTests(ColonyTests):
         ### El encalle
 
         La comprobación miraba si el margen quedaba en negativo **a secas**, y eso da por hecho que
-        parte de cero. No siempre: los edificios enterrados —el recolector, la grúa, la vigía— se
-        plantan al tomar la celda sin preguntar si caben, porque un hallazgo es un premio. Un
-        recolector desenterrado se lleva 50 de energía a la hora que nadie presupuestó.
+        parte de cero. No siempre: los edificios enterrados —la grúa, la vigía— se
+        plantan al tomar la celda sin preguntar si caben, porque un hallazgo es un premio. Una
+        vigía desenterrada se lleva 70 de energía a la hora que nadie presupuestó.
 
         A partir de ahí la colonia quedaba **encallada**: en rojo, y con la puerta cerrada
         precisamente para lo único que lo arreglaba. Y cerrada de más — una placa no toca el
@@ -1055,7 +1051,7 @@ class CapacityTests(ColonyTests):
 
         # El agujero, plantado como lo planta un hallazgo: sin pasar por la puerta.
         buried = self.grant_parcel()
-        buried.blueprint = BuildingBlueprint.objects.get(key='recolector')
+        buried.blueprint = BuildingBlueprint.objects.get(key='vigia')
         buried.level = 1
         buried.save()
         # Y el refrigerante en rojo también, para que el aviso tenga de qué quejarse sin venir a
@@ -1091,7 +1087,7 @@ class CapacityTests(ColonyTests):
         self.player.save()
 
         buried = self.grant_parcel()
-        buried.blueprint = BuildingBlueprint.objects.get(key='recolector')
+        buried.blueprint = BuildingBlueprint.objects.get(key='vigia')
         buried.level = 1
         buried.save()
         before = self.player.headroom()['energy']
@@ -1199,11 +1195,11 @@ class CapacityTests(ColonyTests):
         post.refresh_from_db()
         self.assertEqual(post.level, 2)
 
-    def test_only_money_is_earned(self):
-        """Los demás edificios producen un caudal que se consume en el momento: no guardan nada."""
+    def test_nothing_is_stored(self):
+        """Los edificios producen un caudal que se consume en el momento: no guardan nada."""
         self.player.money = Decimal('50000')
         self.player.save()
-        for key in ('solar', 'pozo', 'huerto', 'banco'):
+        for key in ('solar', 'piezas'):
             self.grant_parcel()
             self.build(key)
 
@@ -1318,9 +1314,8 @@ class ConqueredGroundTests(ColonyTests):
     def test_the_opening_pays_for_its_own_tour(self):
         """**El tour se tiene que poder pagar jugándolo**, no en un papel.
 
-        Cuatro celdas, la cadena de cuatro edificios y el primer ascenso del taller. Si al llegar al
-        último paso no hay dinero, el tutorial no se atasca un rato: se atasca **cuarenta minutos**,
-        que es lo que tarda el banco en hacer 567 monedas. Y ahí no hay tutorial que salvar.
+        Dos celdas, la cadena de dos edificios y el primer ascenso del taller. Si al llegar al
+        último paso no hay dinero, el tutorial se atasca: las monedas no entran solas.
 
         Antes esto era una suma de precios contra la cartera de salida, y la suma salía mientras el
         juego se atascaba: la aritmética no sabía de qué celdas señala el tour de verdad ni de un
@@ -1337,22 +1332,6 @@ class ConqueredGroundTests(ColonyTests):
             self.player.money, upgrade * 2,
             f'el ascenso cuesta {upgrade} y el tour llega con {self.player.money}: no hay margen '
             f'para nada que el jugador compre por su cuenta')
-
-    def test_el_tour_se_termina_sin_el_paso_de_cobrar(self):
-        """Lo que haya hecho el banco ya está en la cartera al subir el taller (#457)."""
-        post = self.play_the_tour()
-        bank = self.player.parcels.get(blueprint__key='banco')
-        self.player.refresh_from_db()
-        before = self.player.money
-        upgrade = post.blueprint.cost_at(post.level)[Resource.MONEY.value]
-        self.wait(3600)
-
-        self.assertNotIn('error', self.post('parcels/upgrade/', x=post.x, y=post.y))
-
-        self.player.refresh_from_db()
-        bank.refresh_from_db()
-        self.assertEqual(bank.stored, Decimal('0'))
-        self.assertGreater(self.player.money, before - upgrade + bank.blueprint.rate_at(1) * 3500)
 
     def test_no_upgrade_waits(self):
         """Ni el ascenso del tour ni los siguientes dejan obra."""
@@ -1418,18 +1397,6 @@ class ConqueredGroundTests(ColonyTests):
         cell.refresh_from_db()
         self.assertIsNone(cell.blueprint_id)
 
-    def test_el_silo_de_banco_no_se_ofrece_ni_se_puede_pedir(self):
-        """Retirado desde el principio, también sin Recolector (#439)."""
-        self.assertNotIn(support.STORE, {b['key'] for b in self.get('blueprints/')})
-        self.player.money = Decimal('20000')
-        self.player.save()
-        cell = self.grant_parcel()
-        with self.grant_power():
-            answer = self.post('parcels/build/', x=cell.x, y=cell.y, blueprint=support.STORE)
-        self.assertEqual(answer.get('error'), views.RETIRED_BUILDING)
-        cell.refresh_from_db()
-        self.assertIsNone(cell.blueprint_id)
-
     @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_shortcut_leaves_the_colony_where_the_tour_would(self):
         """El atajo del tutorial deja **el estado que deja el tour**, no uno parecido.
@@ -1470,9 +1437,9 @@ class ConqueredGroundTests(ColonyTests):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.player.parcels.count(), 1)
 
-    @override_settings(GAME_DEBUG_TOOLS=True, GAME_STIPEND_RATE=Decimal('0.1'))
+    @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_clock_can_be_pushed_a_minute_and_everything_moves(self):
-        """Adelantar el reloj mueve **todo** el minuto: la subvención y la partida abierta.
+        """Adelantar el reloj mueve la partida abierta, y no da monedas: no entran solas.
 
         No hay proceso de fondo: todo se calcula al leer, comparando el reloj con una marca
         guardada. El atajo mueve las marcas y deja que el juego cuente.
@@ -1492,7 +1459,7 @@ class ConqueredGroundTests(ColonyTests):
         self.assertEqual(
             ConquistaJugada.objects.get(pk=game['partida']).iniciada_en,
             started - timedelta(seconds=60))
-        self.assertGreater(self.player.money, monedas, 'la subvención no ha corrido')
+        self.assertEqual(self.player.money, monedas)
 
     @override_settings(GAME_DEBUG_TOOLS=True)
     def test_the_clock_jump_finishes_a_building(self):
@@ -1518,7 +1485,7 @@ class ConqueredGroundTests(ColonyTests):
         self.assertEqual(response.status_code, 403)
 
     def play_the_tour(self):
-        """Jugar el tour del arranque: cuatro celdas y la cadena en ellas. Devuelve el taller.
+        """Jugar el tour del arranque: la cadena, cada edificio en una celda recién ganada. Devuelve el taller.
 
         Es el tutorial hecho a mano, y por eso vale para medir: las mismas celdas que el tour
         señala, las mismas máquinas y los mismos precios. Lo que se mire al final —la cartera, el
@@ -1879,10 +1846,10 @@ class WorksTests(ColonyTests):
         """El segundo se rechaza. Que una obra a medias también cuenta se prueba en `tests_motor`."""
         self.grant_economy()
         # Se marca único aquí: el que lo era de serie, el arsenal, está retirado.
-        BuildingBlueprint.objects.filter(key='banco').update(unique=True)
-        _, answer = self.order('banco')
+        BuildingBlueprint.objects.filter(key='acopio').update(unique=True)
+        _, answer = self.order('acopio')
         self.assertNotIn('error', answer)
-        _, second = self.order('banco')
+        _, second = self.order('acopio')
         self.assertEqual(second.get('error'), views.ONLY_ONE)
 
 
@@ -2220,7 +2187,7 @@ class OneGameTests(ColonyTests):
     def test_deleting_a_colony_before_choosing_takes_its_world(self):
         self.another_colony(2)
         cell = self.grant_parcel()
-        cell.blueprint = BuildingBlueprint.objects.get(key='banco')
+        cell.blueprint = BuildingBlueprint.objects.get(key='solar')
         cell.level = 1
         cell.save()
 
@@ -2419,15 +2386,15 @@ class GarageTests(ColonyTests):
             self.player.parcels.get(x=post.x + 1, y=post.y).attached_to_id, post.pk)
 
     def test_only_a_garage_belongs_to_a_workshop(self):
-        """Un banco no es un anexo de nadie: el extremo no vale para atar lo que sea."""
+        """Una placa no es un anexo de nadie: el extremo no vale para atar lo que sea."""
         post = self.post_parcel
-        bank = self.free(post.x + 1, post.y)
-        bank.blueprint = BuildingBlueprint.objects.get(key='banco')
-        bank.level = 1
-        bank.save()
+        plate = self.free(post.x + 1, post.y)
+        plate.blueprint = BuildingBlueprint.objects.get(key='solar')
+        plate.level = 1
+        plate.save()
 
         answer = self.post('parcels/attach/',
-                           x=bank.x, y=bank.y, to={'x': post.x, 'y': post.y})
+                           x=plate.x, y=plate.y, to={'x': post.x, 'y': post.y})
         self.assertIn('error', answer)
 
     # ── se muda con su taller ────────────────────────────────────────────
@@ -2802,13 +2769,13 @@ class LevelTableTests(ColonyTests):
         """Y son justo los que tienen la escalera más larga.
 
         Los talleres no se compran —se encuentran— así que no salen en `blueprints/`. Si la tabla
-        leyera la escalera de ahí, los seis talleres, la grúa, la vigía y el recolector se quedarían
+        leyera la escalera de ahí, los seis talleres, la grúa y la vigía se quedarían
         sin ella: la mitad del juego y el único techo de 20.
         """
         ladders = self.get('blueprints/ladders/')
         catalogue = {card['key'] for card in self.get('blueprints/')}
 
-        for key in ('raso', 'zumbador', 'grua', 'vigia', 'recolector'):
+        for key in ('raso', 'zumbador', 'grua', 'vigia'):
             self.assertNotIn(key, catalogue, f'{key} ya no se esconde: revisa esta prueba')
             self.assertIn(key, ladders, f'{key} se ha quedado sin escalera')
 
@@ -2854,7 +2821,7 @@ class LevelTableTests(ColonyTests):
         cuesta **llegar** a ese nivel.
         """
         ladders = self.get('blueprints/ladders/')
-        for key in ('solar', 'banco', 'grua'):
+        for key in ('solar', 'piezas', 'grua'):
             blueprint = BuildingBlueprint.objects.get(key=key)
             self.assertEqual(
                 ladders[key][0]['cost'],
@@ -2937,7 +2904,7 @@ class ProducerLadderTests(ColonyTests):
         Con el consumo en su propia curva (1,18 contra 1,4), el nivel compra lo que el dinero no
         puede: **renta por celda y por caudal**. Ver `BuildingBlueprint.upkeep_growth`.
         """
-        for key in ('banco', 'piezas'):
+        for key in ('piezas', 'refrigerante'):
             with self.subTest(key):
                 one = BuildingBlueprint.objects.get(key=key)
                 top = one.max_level
@@ -2947,39 +2914,6 @@ class ProducerLadderTests(ColonyTests):
                 self.assertGreater(one.rate_at(top), one.rate_at(1) * 10)
                 # ...y rinde **más del doble** por unidad de lo que come.
                 self.assertGreater(last, first * 2)
-
-    @equilibrio
-    def test_expanding_is_cheaper_in_coins_and_dearer_in_land(self):
-        """Las dos caras de la decisión, para que nadie arregle una sin ver la otra.
-
-        Si un día expandirse deja de ser lo barato en monedas, el sumidero de la escalera desaparece
-        y el dinero deja de significar nada. Y si subir deja de ser lo barato en celdas y en caudal,
-        volvemos a donde estábamos: una sola respuesta correcta y media escalera de decoración.
-
-        **Y el hueco entre las dos es estrecho a propósito.** Aquí se exigía que expandirse fuera al
-        menos tres veces más barato por unidad de renta, y con tres veces la decisión no existe: se
-        expande siempre. Ahora es 1,7 — un banco nuevo se paga en una hora y un nivel en dos — que es
-        lo que hace que las dos respuestas sean defendibles el mismo día.
-        """
-        bank = BuildingBlueprint.objects.get(key='banco')
-        solar = BuildingBlueprint.objects.get(key='solar')
-        rate = bank.rate_at(1)
-
-        # Por moneda, extenderse gana de calle: otro banco de nivel 1 cuesta lo que cuesta.
-        spread = bank.cost_at(0)[Resource.MONEY.value] / rate
-        climb = bank.cost_at(1)[Resource.MONEY.value] / (bank.rate_at(2) - rate)
-        self.assertLess(spread, climb, 'expandirse tiene que seguir siendo lo barato en monedas')
-        self.assertGreater(spread, climb / 3,
-                           'y el hueco no puede volver a ser tan grande que subir sea una trampa')
-
-        # Y por celda y por caudal gana subir: un banco de serie 8 renta lo que diez de serie 1, y
-        # las placas que hacen falta para alimentarlo son un tercio.
-        big = bank.rate_at(8)
-        self.assertGreater(big, rate * 10)
-        feeds_big = bank.upkeep_at(8)[Resource.ENERGY.value] / solar.rate_at(1)
-        feeds_many = bank.upkeep_at(1)[Resource.ENERGY.value] * 10 / solar.rate_at(1)
-        self.assertLess(feeds_big, feeds_many / 2,
-                        'subir tiene que ahorrar celdas de placa, o no ahorra nada')
 
     def test_the_price_outruns_the_output(self):
         """El sumidero. Cada nivel rinde un poco menos por moneda que el anterior.
@@ -3132,7 +3066,7 @@ class BuriedBuildingTests(ColonyTests):
         self.assertTrue(terrain.buried_keys())
         self.assertEqual(listed & terrain.buried_keys(), set())
         # Y el catálogo sigue teniendo lo que sí se compra.
-        self.assertIn('banco', listed)
+        self.assertIn('piezas', listed)
 
     def test_a_buried_building_cannot_be_built_through_the_api(self):
         """Porque una petición no viene solo del menú."""
@@ -3173,19 +3107,18 @@ class BuriedBuildingTests(ColonyTests):
         self.player.refresh_from_db()
         self.assertIn('cryo', self.player.unlocked)
 
-    def test_hay_cuatro_gruas_y_ningun_recolector(self):
+    def test_hay_cuatro_gruas(self):
         for seed in range(1, 51):
             with self.subTest(seed=seed):
                 claves = list(terrain.cache_map(seed).values())
                 self.assertEqual(claves.count(support.CREW), 4)
-                self.assertNotIn(support.HARVESTER, claves)
 
     def test_la_cuarta_grua_no_mueve_los_demas_hallazgos(self):
         """Está en las celdas del reparto que tenía el Recolector (#474), y es lo único que cambia."""
         bandas = list(settings.GAME_CACHE_BANDS)
         sitio = bandas.index((4, 6, 'grua', 1))
         self.assertEqual(sitio, 1)
-        bandas[sitio] = (4, 6, support.HARVESTER, 1)
+        bandas[sitio] = (4, 6, 'recolector', 1)
         semillas = range(1, 201)
         ahora = {seed: terrain.cache_map(seed) for seed in semillas}
         # `cache_map` se acuerda por semilla, no por bandas.
@@ -3195,89 +3128,9 @@ class BuriedBuildingTests(ColonyTests):
             for seed in semillas:
                 with self.subTest(seed=seed):
                     antes = {
-                        celda: support.CREW if clave == support.HARVESTER else clave
+                        celda: support.CREW if clave == 'recolector' else clave
                         for celda, clave in terrain.cache_map(seed).items()}
                     self.assertEqual(ahora[seed], antes)
-
-    def test_una_colonia_con_un_recolector_en_pie_sigue_cargando(self):
-        parcel = self.grant_building(support.HARVESTER)
-
-        for path in ('player/', 'config/', 'map/', 'stock/', 'blueprints/ladders/', 'blueprints/'):
-            with self.subTest(path=path):
-                response = self.client.get(f'/api/marsform/{path}')
-                self.assertEqual(response.status_code, 200)
-
-        parcel.refresh_from_db()
-        self.assertEqual((parcel.blueprint.key, parcel.level), (support.HARVESTER, 1))
-
-
-@override_settings(GAME_STIPEND_RATE=Decimal('0.1'))
-class CobroSoloTests(ColonyTests):
-    """Las monedas de los bancos y la subvención van solas a la cartera (#451, #457), hasta un tope
-    desde la última partida (#726)."""
-
-    def bank_with_coins(self, stored='0'):
-        parcel = self.grant_parcel()
-        parcel.blueprint = BuildingBlueprint.objects.get(key='banco')
-        parcel.level = 1
-        parcel.stored = Decimal(stored)
-        parcel.save()
-        return parcel
-
-    def test_tras_ocho_horas_fuera_esta_en_la_cartera_hasta_el_tope(self):
-        # Con 300 en el banco y 150 de subvención guardados de cuando se cobraba a mano.
-        bank = self.bank_with_coins('300')
-        Player.objects.filter(pk=self.player.pk).update(stipend=Decimal('150'))
-        self.player.refresh_from_db()
-        before = self.player.money
-        ausencia = 8 * 3600
-        self.wait(ausencia)
-
-        answer = self.client.get('/api/marsform/player/').json()
-
-        self.player.refresh_from_db()
-        bank.refresh_from_db()
-        self.assertEqual(bank.stored, Decimal('0'))
-        self.assertEqual(self.player.stipend, Decimal('0'))
-        # Lo guardado, entero; y de lo nuevo, el tope.
-        tope = self.player.topes_pasivos()[0]
-        self.assertEqual(self.player.money - before, 450 + tope)
-        self.assertEqual(Decimal(answer['ingreso_monedas']), 0)
-
-    def test_un_banco_sin_energia_no_produce(self):
-        bank = self.bank_with_coins('300')
-        self.player.refresh_from_db()
-        before = self.player.money
-        ahora = self.player.last_tick_at + timedelta(hours=1)
-
-        economia.advance(
-            self.player, [bank], ahora, stipend_rate=Decimal('0'),
-            trabajado={(bank.x, bank.y): Decimal('0')})
-
-        # Solo pasa lo que ya tenía guardado.
-        self.assertEqual(self.player.money, before + Decimal('300'))
-        self.assertEqual(bank.stored, Decimal('0'))
-
-    def test_el_cobro_solo_no_abre_el_parte(self):
-        self.bank_with_coins()
-        self.client.get('/api/marsform/parte/')
-        Visita.objects.filter(partida=self.player).update(
-            tomada_en=timezone.now() - timedelta(days=1))
-        self.wait(86400)
-
-        answer = self.client.get('/api/marsform/parte/').json()
-
-        self.assertIsNone(answer['parte'])
-
-    def test_ningun_hallazgo_nuevo_da_un_recolector(self):
-        self.assertIn(support.HARVESTER, support.RETIRED)
-        self.assertNotIn(support.HARVESTER, {band[2] for band in settings.GAME_CACHE_BANDS})
-        for seed in range(1, 51):
-            with self.subTest(seed=seed):
-                self.assertNotIn(support.HARVESTER, terrain.cache_map(seed).values())
-        # Y al no estar enterrado, tampoco sale en el catálogo de construir.
-        self.assertNotIn(support.HARVESTER, {b['key'] for b in self.get('blueprints/')})
-
 
 class GuardedCellTests(ColonyTests):
     """Las celdas que esconden algo: la guarnición es otra, y el informe lo dice."""

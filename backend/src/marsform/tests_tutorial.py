@@ -15,7 +15,7 @@ from .motor import muralla
 API = '/api/marsform/'
 
 # Lo que el tour manda levantar, en orden (`CHAIN` en `game/tutorial.js`).
-CADENA = ('solar', 'banco', 'piezas')
+CADENA = ('solar', 'piezas')
 
 
 class TutorialTests(TestCase):

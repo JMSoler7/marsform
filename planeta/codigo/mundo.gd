@@ -45,9 +45,13 @@ func construir(partida: Dictionary) -> void:
 	for celda in partida["celdas"]:
 		var donde := Vector2i(int(celda["x"]), int(celda["y"]))
 		celdas[donde] = celda
-		# El Núcleo solo trae etapa cuando la muralla lo encierra.
-		if celda["estado"] == "conquistada" or (celda["estado"] == "nucleo" and celda.has("etapa")):
+		if celda["estado"] == "conquistada":
 			colonia[donde] = true
+	# El Núcleo es de la colonia en cuanto la muralla lo toca.
+	for lado: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if colonia.has(lado):
+			colonia[Vector2i.ZERO] = true
+			break
 
 	_relieve.seed = 1976
 	_relieve.frequency = 0.022
@@ -231,8 +235,7 @@ func _color_del_suelo(punto: Vector3) -> Color:
 	var mancha := _manchas.get_noise_2d(punto.x, punto.z)
 	var color := F.REGOLITO
 	if colonia.has(donde):
-		# Las cinco etapas: regolito, explanada, suelo húmedo, líquenes y verde.
-		color = [F.REGOLITO, F.SENDA, F.MADERA, Color("8C8A4E"), F.VERDE][int(celda.get("etapa", 1))]
+		color = F.SENDA
 	elif celda["estado"] == "niebla":
 		color = F.DUNA
 	else:
@@ -364,8 +367,6 @@ func _porton(medio: Vector3, largo: Vector3) -> void:
 
 
 func _colonia_por_dentro() -> void:
-	var matas: Array[Transform3D] = []
-	var azar := RandomNumberGenerator.new()
 	for donde: Vector2i in celdas:
 		var celda: Dictionary = celdas[donde]
 		var sitio := centro(donde)
@@ -385,23 +386,6 @@ func _colonia_por_dentro() -> void:
 			nodo.scale = Vector3.ONE * lado
 			F.solido(self, nodo.position, ocupa * lado)
 
-		# Matas: más cuanto más avanzada la terraformación, por los bordes de la celda.
-		var etapa := int(celda.get("etapa", 0))
-		azar.seed = hash(donde)
-		for i in maxi(etapa - 1, 0) * 9:
-			var donde_cae := Vector2(azar.randf_range(-5.4, 5.4), azar.randf_range(-5.4, 5.4))
-			if maxf(absf(donde_cae.x), absf(donde_cae.y)) < 4.2:
-				continue
-			var talla := azar.randf_range(0.2, 0.45)
-			matas.append(Transform3D(
-				Basis.from_scale(Vector3(talla, talla * 1.4, talla)),
-				sitio + Vector3(donde_cae.x, talla * 0.5, donde_cae.y)))
-		if etapa >= 4 and not celda.has("edificio") and not celda.has("patio_de") \
-				and celda["estado"] != "nucleo":
-			var charca := F.cilindro(self, sitio, 2.6, 0.06, F.AGUA, -1.0, 9)
-			charca.material_override = clima.material_del_agua()
-	F.sembrar(self, F.pedrusco(7), matas, F.VERDE_NUEVO)
-
 
 ## Las estacas de una obra de conquista abierta.
 func _estacas(sitio: Vector3) -> void:
@@ -417,7 +401,7 @@ func _estacas(sitio: Vector3) -> void:
 
 ## El gran hito (diseno.md §14): con el aire respirable, las personas salen ante el portón.
 func _sacar_a_la_gente(partida: Dictionary) -> void:
-	if colonia.is_empty() or not "aire_respirable" in partida["umbrales"]:
+	if colonia.is_empty() or not "aire_respirable" in partida.get("umbrales", []):
 		return
 	var gente := Personas.new()
 	gente.mundo = self

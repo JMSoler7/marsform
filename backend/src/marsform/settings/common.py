@@ -175,11 +175,7 @@ GAME_DEFENCE_SPREAD = Decimal(os.environ.get('GAME_DEFENCE_SPREAD', '0.3'))
 
 # Coins taken off a cell for every point of defence it had, when it is taken.
 #
-# The opening was gated on money and nothing else: after a solar, a pozo and a huerto the
-# landing wallet is down to ~150 coins, and a banco costs 400. Every route to the rest -
-# the stipend's trickle, selling the harvest at a deliberately poor rate - took the better
-# part of an hour, which is a long time to spend not playing the part of the game that is
-# about taking ground.
+# El dinero no entra solo: sale de aquí y del saqueo (`docs/diseno.md` §9 y §20).
 #
 # Paying for conquest fixes that with the loop instead of with a bigger wallet: the money
 # comes from the thing the player is already doing, and it scales with the cell's defence,
@@ -307,13 +303,13 @@ GAME_CACHE_BANDS = (
 # **Cada chasis se sostiene con un componente, y su fábrica se desbloquea con él.**
 #
 # Ésta es la economía del juego, y sustituye a la cadena de agua y comida — que existía para que un
-# pozo regara un huerto que alimentaba un banco: tres eslabones cuyo único final era dinero, sin una
+# pozo regara un huerto que daba de comer: tres eslabones cuyo único final era dinero, sin una
 # sola decisión dentro (el orden estaba forzado y siempre se construían los tres).
 #
 # La regla nueva: **un taller consume el componente de su chasis y los de todos los anteriores**, y
 # el consumo sube con la serie (1,35 por nivel, como el resto del consumo). Así que subir un Trípode
 # obliga a ampliar la fábrica de piezas, y montar una Remachadora pide la cadena entera en pie.
-# Elegir qué edificio toca ahora —otro banco, o la fábrica que deja subir el taller— es el juego.
+# Elegir qué edificio toca ahora —otra placa, o la fábrica que deja subir el taller— es el juego.
 #
 # Y la fábrica del tramo N **solo se puede construir si su chasis ya está desenterrado**: el
 # desbloqueo sigue siendo del mapa, ver `Player.knows`. El orden de la tupla es el orden de la
@@ -341,11 +337,11 @@ GAME_COMPONENT_LADDER = (
 # Así que la colonia **nace en rojo de piezas**, a propósito. Lo que eso significa está contado y no
 # es un castigo: el Trípode del aterrizaje funciona porque *ya venía montado* —no lo has fabricado
 # tú—, y en el momento en que quieras algo más que ese Trípode de serie 1 hace falta una fábrica. El
-# tour del arranque acaba justo ahí: placa, banco, **fábrica de piezas**, y ahora sí, sube el
+# tour del arranque acaba justo ahí: placa, **fábrica de piezas**, y ahora sí, sube el
 # taller.
 #
 # La regla del margen lo permite sin trucos: `can_support` compara **antes contra después**, así que
-# desde el rojo se puede construir todo lo que no lo empeore —la placa, el banco, la propia fábrica—
+# desde el rojo se puede construir todo lo que no lo empeore —la placa, la propia fábrica—
 # y lo único que queda cerrado es subir el taller, que es lo que la fábrica viene a abrir. Se queda
 # como ajuste en vez de borrarse porque las pruebas lo suben para no tener que montar una fábrica.
 GAME_ORIGIN_PARTS = Decimal(os.environ.get('GAME_ORIGIN_PARTS', '0'))
@@ -402,7 +398,7 @@ GAME_RELOCATE_SHARE = Decimal(os.environ.get('GAME_RELOCATE_SHARE', '0.25'))
 # que desentierras no serviría para nada. Radio 20 es el mínimo que conserva las seis fases, el
 # convoy entero y los cinco tramos de cofre.
 #
-# La sensación de terraformar sale de que **cada celda cueste**, no de que haya diez mil.
+# La sensación de conquistar el sector sale de que **cada celda cueste**, no de que haya diez mil.
 #
 # Como beneficio lateral, la simulación deja de mentir. Más allá del anillo 60 la vida de una
 # oleada es tan grande que la pelea la decide `MAX_WAVE_TICKS` y no el combate: los bichos no se
@@ -431,11 +427,6 @@ GAME_CHEST_LOOT = Decimal(os.environ.get('GAME_CHEST_LOOT', '2'))
 GAME_CHEST_TIER_RING = int(os.environ.get('GAME_CHEST_TIER_RING', '4'))
 GAME_CHEST_TIER_CAP = int(os.environ.get('GAME_CHEST_TIER_CAP', '6'))
 
-# The origin is also the colony's economic bootstrap, because banks are the only
-# source of coins and they cost coins. Without these two the game can dead-end.
-#
-# The stipend is a capped trickle - insurance against ruin, never a real income.
-GAME_STIPEND_RATE = Decimal(os.environ.get('GAME_STIPEND_RATE', '0.1'))
 # Aquí estaba `GAME_FOOD_PRICE`, el precio al que el mercado del Núcleo compraba comida. Se fue con
 # el mercado —tiene su epitafio al final de `views.py`— y ahora también con la comida: la economía
 # es

@@ -27,7 +27,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from .. import support, terrain
-from . import economia, planeta, poblacion
+from . import economia, poblacion
 from .reservas import CLASES
 
 ZERO = Decimal('0')
@@ -37,10 +37,10 @@ TALLER_KIND = 'soldier'
 # El puerto es único como otros, pero al rechazar el segundo se dice con su frase.
 PUERTO = 'puerto'
 
-# Los tres que hacen que una colonia se sostenga sola, en el orden en el que se pueden construir: la
-# placa no consume nada, el banco bebe luz y la fábrica de piezas es lo que el taller necesita para
-# crecer. El cliente tiene su copia para el tutorial.
-CHAIN = ('solar', 'banco', 'piezas')
+# Los dos que hacen que una colonia se sostenga sola, en el orden en el que se pueden construir: la
+# placa no consume nada y la fábrica de piezas bebe luz y es lo que el taller necesita para crecer. El
+# cliente tiene su copia para el tutorial.
+CHAIN = ('solar', 'piezas')
 
 # ── los motivos para decir que no ────────────────────────────────────────────
 
@@ -60,7 +60,6 @@ SIN_DINERO = 'sin_dinero'
 SIN_RESERVAS = 'sin_reservas'
 SIN_CAUDAL = 'sin_caudal'
 SIN_YACIMIENTO = 'sin_yacimiento'
-SIN_UMBRAL = 'sin_umbral'
 
 
 class Rechazo(NamedTuple):
@@ -69,8 +68,6 @@ class Rechazo(NamedTuple):
     motivo: str
     # Lo que falta de cada recurso: por segundo con `SIN_CAUDAL`, en cantidad con `SIN_RESERVAS`.
     faltas: dict = None
-    # Con `SIN_UMBRAL`, la `key` del umbral del planeta que falta cruzar.
-    umbral: str = None
 
 
 class Precio(NamedTuple):
@@ -156,26 +153,12 @@ def cabe_en(plano, yacimiento):
     return not plano.extrae_por_hora or yacimiento is not None
 
 
-def falta_umbral(plano, estado):
-    """La `key` del umbral que este plano pide y el planeta no ha cruzado, o `None`.
-
-    `estado` es el del planeta (ver `motor.planeta`); sin él, ningún umbral está cruzado.
-    """
-    if not plano.pide_umbral:
-        return None
-    cruzados = planeta.cruzados(estado) if estado is not None else []
-    if any(umbral['key'] == plano.pide_umbral for umbral in cruzados):
-        return None
-    return plano.pide_umbral
-
-
-def puede_levantar(parcela, plano, *, activas, obras, sabe, yacimiento=None, estado=None):
+def puede_levantar(parcela, plano, *, activas, obras, sabe, yacimiento=None):
     """Si en esta parcela se puede levantar este plano, sin mirar todavía el precio.
 
     `plano` es `None` si se ha pedido uno que no existe, y `sabe` dice si la colonia sabe
     construirlo (ver `Player.knows`).
     `yacimiento` es la clase que hay bajo la parcela (ver `terrain.yacimiento`), o `None`.
-    `estado` es el del planeta, para los planos que piden un umbral cruzado.
 
     Devuelve un `Rechazo`, o `None` si se puede.
     """
@@ -190,8 +173,6 @@ def puede_levantar(parcela, plano, *, activas, obras, sabe, yacimiento=None, est
         return Rechazo(PLANO_DESCONOCIDO)
     if not cabe_en(plano, yacimiento):
         return Rechazo(SIN_YACIMIENTO)
-    if umbral := falta_umbral(plano, estado):
-        return Rechazo(SIN_UMBRAL, umbral=umbral)
     if plano.unique and tiene_ya([*activas, *obras], plano):
         return Rechazo(YA_HAY_PUERTO if plano.key == PUERTO else YA_HAY_UNO)
     # Un taller no se construye: se encuentra. Y lo mismo lo que está enterrado.

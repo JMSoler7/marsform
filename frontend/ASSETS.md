@@ -8,7 +8,6 @@ everywhere — map tiles and build cards — with no code change:
 | `public/sprites/solar.png` | Placa solar | ⚡ Energía | `#b39cff` |
 | `public/sprites/pozo.png` | Pozo de hielo | 💧 Agua | `#48b0f7` |
 | `public/sprites/huerto.png` | Huerto | 🌾 Comida | `#00d9a3` |
-| `public/sprites/banco.png` | Banco | 🪙 Monedas | `#fdcb6e` |
 | `public/sprites/raso.png` | Soldado raso | ⚔️ Un soldado | `#e17055` |
 | `public/sprites/core.png` | Núcleo de la Colonia | — | `#b39cff` |
 
@@ -52,8 +51,6 @@ Subjects:
   a water droplet motif.
 - **huerto** — a Mars hydroponic greenhouse: a glass geodesic dome with green
   seedlings visible inside, mint `#00d9a3` frame.
-- **banco** — a small colonial bank: a compact classical facade with four
-  columns and a pediment, warm gold `#fdcb6e` stone, a coin motif on the front.
 - **raso** — a Mars colony infantry soldier, standing, seen from the front: sealed helmet
   with a dark visor, plain armoured suit, terracotta `#e17055` helmet and chest insignia.
   Full body, no weapon raised.

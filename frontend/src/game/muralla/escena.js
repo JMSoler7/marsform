@@ -34,7 +34,6 @@ import { SONIDOS } from './sonido'
 const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
 const PISADA = new THREE.Color('#b98462')
-const VERDES = [new THREE.Color('#3f7a3c'), new THREE.Color('#9cc25a')]
 
 /**
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
@@ -43,10 +42,9 @@ const VERDES = [new THREE.Color('#3f7a3c'), new THREE.Color('#9cc25a')]
  * `toma` es para sacar una imagen fija (`scripts/entrada.mjs`): otra cámara (`desde`, `a`, `fov`),
  * lo que cambie de la luz de noche (`luz`) y sin las marcas de juego. La partida no la usa.
  *
- * `verde`, de 0 a 1, es cuánto ha reverdecido la colonia. Sin terraformar, dentro del muro hay
- * desierto pisado, como en el mapa.
+ * Dentro del muro hay desierto pisado, como en el mapa.
  */
-export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
+export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -163,9 +161,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
     const rojo = K.copy(tierra).lerp(clara, clamp(n * 1.3 - 0.1))
       .lerp(sombra, clamp((fbm(x * 0.5, z * 0.5) - 0.6) * 2.4)).clone()
     const pisada = rojo.clone().lerp(PISADA, 0.5)
-    const hierba = K.copy(VERDES[0]).lerp(VERDES[1], n)
-    ;(x < -12.2 ? pisada.clone().lerp(hierba, clamp((n - 0.95 + verde * 0.96) * 5) * 0.95 * (verde > 0 ? 1 : 0)) : rojo)
-      .toArray(gc, i * 3)
+    ;(x < -12.2 ? pisada : rojo).toArray(gc, i * 3)
     base.push({ rojo, pisada, en, d: hypot(x + 12, z * 0.6) })
   }
   GG.setAttribute('color', new THREE.BufferAttribute(gc, 3))
@@ -215,7 +211,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
     malla(scene, mergeGeometries(g), mat.VC)
   }
 
-  dibujaColonia(scene, mat, verde)
+  dibujaColonia(scene, mat)
   dibujaAmbiente(scene, luz)
 
   // ---------- los muros ----------

@@ -3,42 +3,12 @@
     "key": "marte",
     "name": "Marte",
     "radio": 20,
-    "parametros": [
-      {"key": "temperatura", "name": "Temperatura", "unidad": "°C", "inicial": "-60"},
-      {"key": "presion", "name": "Presión", "unidad": "kPa", "inicial": "0.6"},
-      {"key": "oxigeno", "name": "Oxígeno", "unidad": "kPa", "inicial": "0"},
-      {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
-    ],
-    "tope_de_etapa": 1,
-    "tormentas": {"cada_horas": 72, "duran_horas": 6, "temperatura": "0.5"},
-    "perdidas": {
-      "presion": {"name": "Fuga", "por_hora": "0.02", "suelo": "0.6"},
-      "agua": {"name": "Evaporación", "por_hora": "0.01", "suelo": "0", "bajo_temperatura": "-50"}
-    },
-    "umbrales": [
-      {"key": "agua_liquida", "name": "Agua líquida", "colonos": 6, "minimos": {"presion": "0.8"}, "tope_de_etapa": 2},
-      {"key": "primera_escarcha", "name": "Primera escarcha", "colonos": 6, "minimos": {"presion": "1.5"},
-       "efecto": {"duracion_averias": "0.9"}},
-      {"key": "aire_denso", "name": "Aire denso", "colonos": 6, "minimos": {"presion": "18"},
-       "efecto": {"duracion_averias": "0.8"}},
-      {"key": "primeras_plantas", "name": "Primeras plantas",
-       "colonos": 6, "minimos": {"temperatura": "-46", "agua": "14"}, "tope_de_etapa": 4},
-      {"key": "aire_respirable", "name": "Aire respirable",
-       "colonos": 6, "minimos": {"oxigeno": "40", "presion": "90"}, "sale_de_la_muralla": true}
-    ]
+    "tormentas": {"cada_horas": 72, "duran_horas": 6}
   },
   {
     "key": "ceniza",
     "name": "Ceniza",
     "radio": 10,
-    "parametros": [
-      {"key": "temperatura", "name": "Temperatura", "unidad": "°C", "inicial": "-170"},
-      {"key": "presion", "name": "Presión", "unidad": "kPa", "inicial": "0"},
-      {"key": "oxigeno", "name": "Oxígeno", "unidad": "kPa", "inicial": "0"},
-      {"key": "agua", "name": "Agua", "unidad": "km³", "inicial": "0"}
-    ],
-    "tope_de_etapa": 1,
-    "noche": {"dia_minutos": 20, "noche_minutos": 8, "rinde": {"solar": "0"}},
-    "umbrales": []
+    "noche": {"dia_minutos": 20, "noche_minutos": 8, "rinde": {"solar": "0"}}
   }
 ]

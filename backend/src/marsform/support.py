@@ -1,6 +1,6 @@
 """Los edificios que no producen: qué hacen, y cuánto.
 
-Ocho edificios que no encajan en «un edificio produce un recurso». Varios venían de la conquista y
+Los edificios que no encajan en «un edificio produce un recurso». Varios venían de la conquista y
 otros ayudan a la colonia. Ninguno sube de nivel salvo la cochera, así que su
 estrategia está en **cuántos pones y dónde**, no en una curva.
 
@@ -19,20 +19,18 @@ conjunto. Aquí se lee de arriba abajo, y los puntos de entrada solo llaman.
 3. **Efecto global, edificio único. Efecto local, repetible pero no apilable.** Sin niveles que
    limiten, la estrategia óptima de cualquier efecto acumulable sería poner quince.
 4. **Todos consumen caudal.** Es lo que los convierte en una decisión: el margen que se comen es
-   margen que no tienen los bancos, y menos bancos son talleres más lentos.
+   margen que no tienen las fábricas, y sin fábricas no suben los talleres.
 """
 
 from decimal import Decimal
 
-from .motor import planeta, poblacion
+from .motor import poblacion
 
 # ── quién es quién ───────────────────────────────────────────────────────────
 
 # Los de apoyo. No ayudan a conquistar.
 CREW = 'grua'
-STORE = 'almacen'
 PURIFIER = 'depuradora'
-HARVESTER = 'recolector'
 
 # Los cinco de conquista, cada uno en una palanca distinta: la fuerza del enemigo, cuánto llevas,
 # cuánto aguantas, lo que sabes, y un empujón puntual.
@@ -42,20 +40,19 @@ BUNKER = 'bunker'
 WATCHTOWER = 'vigia'
 MAGAZINE = 'cargas'
 GARAGE = 'cochera'
-# El huerto al aire libre: solo daba raciones.
-ORCHARD = 'huerto_exterior'
+# El que lleva a Ceniza.
+PORT = 'puerto'
 CONQUEST = (BATTERY, ARSENAL, BUNKER, WATCHTOWER, MAGAZINE, GARAGE)
 
 # **Los retirados.** Siguen en el catálogo (quitarlos es una migración de datos, y puede haber
 # colonias con alguno en pie), pero no se ofrecen ni se pueden construir. Búnker, arsenal y silo de
-# cargas solo hacían algo en el tower defence, que ya no existe. El Silo de banco
-# (`STORE`) y el recolector (`HARVESTER`) se quedaron sin función cuando las monedas de los bancos
-# pasaron a ir solas a la cartera (#451): los que estén en pie se quedan. El huerto al aire libre
-# (`ORCHARD`) solo daba comida, que ya no frena a los colonos (#465): los que estén en pie se quedan.
-# La batería de sitio (`BATTERY`) solo abarataba las obras de conquista, que se han ido con la
-# conquista jugada (#488, #530): las que estén en pie se quedan sin efecto.
-RETIRED = (BATTERY, BUNKER, ARSENAL, MAGAZINE, STORE, HARVESTER, ORCHARD)
-LOGISTICS = (CREW, STORE, PURIFIER, HARVESTER)
+# cargas solo hacían algo en el tower defence, que ya no existe. La batería de sitio (`BATTERY`) solo
+# abarataba las obras de conquista, que se han ido con la conquista jugada (#488, #530): las que estén
+# en pie se quedan sin efecto. El Puerto (`PORT`) pedía las primeras plantas, que se fueron con la
+# terraformación (#830): mientras no se decida cómo se abre Ceniza (`docs/diseno.md` §12) no se
+# levanta, y el que esté en pie sigue sirviendo.
+RETIRED = (BATTERY, BUNKER, ARSENAL, MAGAZINE, PORT)
+LOGISTICS = (CREW, PURIFIER)
 ALL = LOGISTICS + CONQUEST
 
 
@@ -101,7 +98,7 @@ GARAGE_LEVELS = 5
 # por dónde va la rampa.
 
 def is_support(blueprint):
-    """Si este plano es uno de los ocho."""
+    """Si este plano es uno de los de apoyo."""
     return blueprint is not None and blueprint.key in ALL
 
 
@@ -113,12 +110,11 @@ def _standing(parcels, key):
     ]
 
 
-def factor_averias(parcels, colonos, estado=None):
-    """Por cuánto se multiplica lo que dura una avería: las grúas en pie, los mecánicos que forman
-    los `colonos` llegados y los umbrales cruzados del planeta (`estado`)."""
+def factor_averias(parcels, colonos):
+    """Por cuánto se multiplica lo que dura una avería: las grúas en pie y los mecánicos que
+    forman los `colonos` llegados."""
     factor = (GRUA_REPARA ** len(_standing(parcels, CREW))
-              * MECANICO_REPARA ** poblacion.mecanicos(colonos)
-              * planeta.factor_averias(estado))
+              * MECANICO_REPARA ** poblacion.mecanicos(colonos))
     return max(SUELO_DE_AVERIA, factor)
 
 

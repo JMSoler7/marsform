@@ -56,7 +56,6 @@ export default function SidePanel({
   // En estrecho, la ayuda abierta.
   const full = narrow && !collapsed && !isBuildSection(section)
   const wallet = walletOf(player)
-  const goals = player?.planeta?.metas
 
   return (
     <div className={`dock${narrow ? (full ? ' is-full' : ' is-sheet') : ''}${collapsed ? ' is-collapsed' : ''}`}>
@@ -112,7 +111,6 @@ export default function SidePanel({
             loaded={!!player}
             onBuild={onBuild}
             onArm={onArm}
-            goals={goals}
           />
         )}
         {/* Reiniciar vive en Ayuda, y no en el raíl junto a las pestañas. Es la única acción que

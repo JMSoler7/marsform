@@ -5,7 +5,7 @@ export default function GarageNotice({ notice, busy, onClose }) {
   const gone = Number(notice.quitadas ?? 0)
   return (
     <div className="aviso-explorador riveted" role="status" data-testid="aviso-cocheras">
-      <div className="aviso-umbral">
+      <div className="aviso-hallazgo">
         <span>
           <b>Las cocheras ya no dan autómatas: los mejoran.</b>
           {gone > 0 && (

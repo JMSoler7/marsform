@@ -47,25 +47,6 @@ const GREENHOUSE = `
   <rect x="5" y="51" width="54" height="4" rx="1.5" fill="#0a2b26" stroke="#00d9a3" stroke-width="1.2"/>
 </svg>`
 
-const BANK = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <ellipse cx="32" cy="56" rx="20" ry="3.5" fill="#000" opacity=".3"/>
-  <path d="M32 8 L58 23 L6 23 Z" fill="#b98f36"/>
-  <path d="M32 8 L58 23 L46 23 Z" fill="#000" opacity=".15"/>
-  <rect x="7" y="23" width="50" height="4.5" rx="1" fill="#e0be62"/>
-  <rect x="12" y="28" width="6" height="19" fill="#e0be62"/>
-  <rect x="23" y="28" width="6" height="19" fill="#e0be62"/>
-  <rect x="35" y="28" width="6" height="19" fill="#e0be62"/>
-  <rect x="46" y="28" width="6" height="19" fill="#e0be62"/>
-  <rect x="12" y="28" width="2" height="19" fill="#fff" opacity=".25"/>
-  <rect x="23" y="28" width="2" height="19" fill="#fff" opacity=".25"/>
-  <rect x="35" y="28" width="2" height="19" fill="#fff" opacity=".25"/>
-  <rect x="46" y="28" width="2" height="19" fill="#fff" opacity=".25"/>
-  <rect x="5" y="47" width="54" height="6" rx="1.5" fill="#b98f36"/>
-  <circle cx="32" cy="37" r="8.5" fill="#fdcb6e" stroke="#7a5c14" stroke-width="1.6"/>
-  <circle cx="32" cy="37" r="4.5" fill="none" stroke="#7a5c14" stroke-width="1.4"/>
-</svg>`
-
 const CORE = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <ellipse cx="32" cy="56" rx="20" ry="3.5" fill="#000" opacity=".3"/>
@@ -107,7 +88,6 @@ const SOLDIER = `
 // únicas piezas de arte vectorial del juego y el día que haga falta un edificio de agua vuelven.
 export const SPRITES = {
   solar: SOLAR,
-  banco: BANK,
   raso: SOLDIER,
   core: CORE,
 }

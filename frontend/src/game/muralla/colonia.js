@@ -1,42 +1,26 @@
 /**
  * La colonia que se ve detrás de la muralla: desierto con edificios, los mismos del mapa. Y lo que
  * pasa al cerrar la celda: un anillo de luz sale de la muralla y levanta chispas.
- *
- * Aquí no crece nada hasta que el planeta madura (`verde`): lo verde es terraformar.
  */
 import * as THREE from 'three'
 import { modeloEdificio } from './edificios'
 import { azar, clamp, lerp } from './geometria'
 import { brillo, ico, malla } from './modelos'
-import { B, C, T, une, varios } from './piezas'
+import { C, une, varios } from './piezas'
 
-const { PI, sin, hypot, min } = Math
+const { PI, sin, hypot } = Math
 
 /** `[x, z, plano]` de cada edificio, detrás de la muralla. */
 const EDIFICIOS = [
-  [-18.5, -21, 'solar'], [-18.5, -13, 'banco'], [-18.5, -5, 'piezas'], [-18.5, 3, 'vivienda'],
+  [-18.5, -21, 'solar'], [-18.5, -13, 'cochera'], [-18.5, -5, 'piezas'], [-18.5, 3, 'vivienda'],
   [-18.5, 11, 'solar'], [-18.5, 19, 'acopio'], [-27, -21, 'acopio'], [-27, -13, 'vivienda'],
-  [-27, -5, 'solar'], [-27, 3, 'perforadora'], [-27, 11, 'banco'], [-27, 19, 'piezas'],
+  [-27, -5, 'solar'], [-27, 3, 'perforadora'], [-27, 11, 'depuradora'], [-27, 19, 'piezas'],
 ]
 /** Los edificios del mapa miden una casilla pequeña; aquí, junto a los autómatas, casi el doble. */
 const ESCALA = 1.8
 
-export function dibujaColonia(scene, mat, verde = 0) {
+export function dibujaColonia(scene, mat) {
   dibujaEdificios(scene, mat, EDIFICIOS)
-  if (!(verde > 0)) return
-  const R = azar(8)
-  const g = []
-  const cuantos = 60 * min(1, verde)
-  for (let i = 0; i < 60; i++) {
-    const x = -32 + R() * 18.2
-    const z = -24 + R() * 44
-    const s = 0.5 + R() * 0.65
-    if (i >= cuantos || EDIFICIOS.some(([a, b]) => hypot(x - a, z - b) < 4)) continue
-    g.push(T('#5a3a28', [x, 0, z], [x, 0.9 * s, z], 0.13, 0.09, 5),
-      ...varios(3, (k) => B(['#3f8040', '#5a9c46', '#7fb84e'][k], 0.62 * s * (1 - k * 0.2),
-        x + (R() - 0.5) * 0.5, (1 + k * 0.42) * s, z + (R() - 0.5) * 0.4, 1, 1, 1, 1)))
-  }
-  if (g.length) malla(scene, une(g), mat.VC)
 }
 
 /** Planta edificios del mapa, cada uno en su losa. `sitios`, `[x, z, plano, escala]`. */

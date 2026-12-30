@@ -1,4 +1,4 @@
-# El diseño de MarsForm 2: terraformar sin final
+# El diseño de MarsForm 2: conquistar sin final
 
 > **Estado: decidido, por construir (23/12/2026).** Este documento **manda sobre todos los
 > demás**. Los otros documentos de `docs/` son la historia de cómo se llegó hasta aquí: valen
@@ -12,7 +12,7 @@
 | | |
 | --- | --- |
 | **La frase** | Empiezas con once personas y una muralla en Marte. No acabas nunca. |
-| **Qué cambia** | El juego deja de ser un mapa que se completa y pasa a ser un planeta que se transforma, y después otros |
+| **Qué cambia** | El juego deja de ser un mapa que se completa y pasa a ser un sector que se conquista jugando, celda a celda, y después otros |
 | **Qué se queda** | La ficción, los autómatas, la obra por oficios, el arte hecho con código y la costumbre de medir |
 | **Qué se va** | El asedio (tower defence), la arena con WASD y el robot de la Fragua |
 | **El ritmo** | De sesión: se puede estar media hora o una hora jugando, con esperas cortas. Lo largo, solo para lo grande (sección 9, cambiado el 26/12/2026) |
@@ -25,7 +25,7 @@
 - [0. Por qué hacía falta](#0-por-qué-hacía-falta)
 - [1. Qué sigue vigente de los otros documentos](#1-qué-sigue-vigente-de-los-otros-documentos)
 - [2. Las decisiones](#2-las-decisiones)
-- [3. La línea principal: terraformar](#3-la-línea-principal-terraformar)
+- [3. La línea principal: conquistar el sector](#3-la-línea-principal-conquistar-el-sector)
 - [4. Para qué sirve el terreno](#4-para-qué-sirve-el-terreno)
 - [5. La riqueza son reservas](#5-la-riqueza-son-reservas)
 - [6. La población](#6-la-población)
@@ -85,8 +85,8 @@ que el juego crezca solo (sección 10).
 
 Tomadas el 23/12/2026. No se reabren sin hablarlo.
 
-1. **Es un juego de un jugador.** No hay rivales ni multijugador. La competencia es contra el
-   planeta.
+1. **Es un juego de un jugador.** No hay rivales ni multijugador. La competencia es contra los
+   bichos del sector.
 2. **Fuera el asedio.** El tower defence (`GAME_CONQUEST_MODE=siege`, `siege.py`, `boards.py`,
    la pantalla de batalla) se quita. Ojo: `operations.py` todavía importa las castas y los
    rasgos de `siege.py`; eso se mueve a su propio módulo antes de borrar nada.
@@ -97,7 +97,7 @@ Tomadas el 23/12/2026. No se reabren sin hablarlo.
    El tirador de la muralla (§18, 28/12/2026) no la trae de vuelta: no hay WASD ni pelea aparte,
    dispara dentro de la misma partida y se mide con la simulación.
 4. **El ritmo es de sesión** (cambiado el 26/12/2026; antes era «de horas»). Se puede jugar un rato largo seguido; volver más tarde y ser un poco más rico sigue existiendo, pero no es lo único (sección 9).
-5. **No hay final.** Terraformar Marte entero no acaba el juego: hay otros planetas (sección 8).
+5. **No hay final.** Conquistar Marte entero no acaba el juego: hay otros planetas (sección 8).
 6. **El juego crece de noche.** Agentes en un servidor de casa proponen, construyen y miden
    contenido; tú decides qué entra (sección 10).
 
@@ -111,69 +111,46 @@ Tomadas el 24/12/2026:
 9. **Todo lo hace Claude.** Ni para el código, ni para el arte, ni para los textos se usa
    ningún otro servicio de pago (sección 15).
 
+Tomada el 30/12/2026 (#830):
+
+10. **Fuera la terraformación y los bancos.** Se quitan los parámetros del planeta, los umbrales, las
+    etapas del suelo y el verde, los edificios que los movían y los que daban monedas solos. El
+    objetivo es conquistar el sector y mejorar los autómatas (sección 3). Donde otro documento, o
+    una cita antigua de éste, hable de terraformar, gana esta decisión.
+
 ---
 
-## 3. La línea principal: terraformar
+## 3. La línea principal: conquistar el sector
 
-Terraformar deja de ser el decorado y pasa a ser **el objetivo**. Es la ley III de la dirección
-de arte —«fuera óxido, dentro verde»— y la frase «el mapa entero es la barra de progreso»
-llevadas hasta el final.
+> **Cambiado el 30/12/2026** (#830). Antes la línea principal era terraformar. Si vuelve más
+> adelante, y cómo, está abierto (sección 12).
 
-### Los parámetros del planeta
+El objetivo es **conquistar el sector y mejorar los autómatas**, y lo uno empuja a lo otro:
 
-Cada planeta tiene cuatro números globales que suben despacio, durante días, con lo que
-construyes en el terreno conquistado:
+- **Cada celda se gana jugando** (secciones 18 y 21). Da monedas, sitio para construir y lo que haya
+  debajo.
+- **Con lo ganado se mejoran los talleres**: más autómatas, más fuertes y con mejoras (sección 18).
+- **Con mejores autómatas se llega más lejos**: celdas más duras, nidos que abren la niebla (sección
+  19) y saqueos que pagan más (sección 20).
 
-| parámetro | qué lo sube (ejemplos) | qué lo baja |
-| --- | --- | --- |
-| **Temperatura** | calefactores, espejos orbitales, gases de efecto invernadero | tormentas de polvo |
-| **Presión** | liberar gas del subsuelo, sublimar los casquetes | la fuga a la atmósfera, lenta |
-| **Oxígeno** | algas, invernaderos, después el terreno verde | la industria pesada |
-| **Agua** | condensadores, deshielo de los depósitos | la evaporación si hace frío |
-
-Los nombres y las cifras son provisionales: lo que se decide es que **son pocos, globales y
-lentos**, y que cada uno se mueve por cosas distintas para que haya decisiones entre ellos.
-
-### Los umbrales cambian las reglas
-
-Los parámetros no son una barra de experiencia: al cruzar ciertos umbrales, **el juego cambia**.
-Es lo que hace que valga la pena volver. Ejemplos, todos por medir:
-
-- Con presión suficiente, el agua puede estar líquida: aparecen recursos y edificios nuevos.
-- Con temperatura y agua, las primeras plantas fuera de la muralla.
-- Con algo de atmósfera, los autómatas trabajan más rápido (menos polvo, menos frío).
-- **El gran hito: con aire respirable, las personas pueden salir de la muralla.** Rompe la regla
-  más fuerte de la ficción («nada humano sale de la muralla», `automatas.md`) justo cuando te lo
-  has ganado, y abre oficios humanos fuera.
-
-### Las etapas de una celda
-
-Cada celda conquistada pasa por etapas, y **se ve**: regolito → suelo estabilizado → húmedo →
-primeras plantas → verde. Una celda avanza de etapa según lo que tiene alrededor y según los
-parámetros del planeta, no sólo por lo que construyes en ella. El mapa entero va cambiando de
-color con los días, y al abrir el juego se nota cuánto has hecho.
-
-**El suelo madura solo** (decisión #320, 26/12/2026): no hay orden de trabajar la tierra. Las
-celdas conquistadas suben de etapa por sí mismas, poco a poco y empezando por la muralla, hasta
-donde deje el clima.
+**El mapa es la barra de progreso:** cuánto sector es tuyo se ve de un vistazo. Lo conquistado es
+**siempre desierto dentro del muro**, en el mapa y en la batalla: no reverdece.
 
 ---
 
 ## 4. Para qué sirve el terreno
 
-Una celda vale por tres cosas, y ninguna es «llegar a la siguiente»:
+Una celda vale por dos cosas, y ninguna es «llegar a la siguiente»:
 
 1. **Lo que hay debajo.** Depósitos de hielo, metales y minerales que se **extraen y se
    acumulan** (sección 5). El subsuelo ya importaba —los chasis enterrados (`automatas.md`
    §5ter)—; ahora importa siempre. Una celda con un buen depósito vale una obra difícil.
-2. **Lo que construyes encima.** Producción, terraformadores, almacenes, viviendas. Las reglas
+2. **Lo que construyes encima.** Producción, talleres, almacenes, viviendas. Las reglas
    de los edificios de apoyo de `support.py` (adyacencia, «contra el mapa, porcentajes; en tu
    bolsillo, sumas») siguen igual.
-3. **En qué se convierte.** El terreno verde rinde más, cuesta menos de mantener y empuja los
-   parámetros del planeta. Una colonia que sólo conquista y no transforma se queda pobre.
 
-El dinero pasa a ser **un medio**: sirve para conquistar, construir y mantener. La riqueza de
-verdad son las reservas, la gente y el planeta que has cambiado.
+El dinero pasa a ser **un medio**: sirve para conquistar, construir y mantener. **No entra solo**: sale de
+ganar celdas y del saqueo (sección 20). La riqueza de verdad son las reservas, la gente y los autómatas.
 
 ---
 
@@ -199,10 +176,10 @@ La regla de diseño: **lo que se acumula, se ve; lo que se ve, crece mientras no
 Las once personas son, hoy, el límite de la colonia: perder una es perder «un noveno»
 (`automatas.md` §2). En el juego nuevo, **la gente es la recompensa más lenta y más valiosa**:
 
-- Cuando el planeta se vuelve más habitable, **llegan colonos**: naves de la Tierra que sólo
-  aterrizan si hay casillas habitables, viviendas y comida.
+- **Llegan colonos** cuando hay viviendas con plazas libres. (Los que llegaban al cruzar un umbral del
+  planeta se fueron con la terraformación, #830.)
 - Cada persona aumenta la capacidad: más mecánicos, que acortan las averías, más talleres
-  atendidos, y, después del gran hito, oficios fuera de la muralla.
+  atendidos.
 - Once que se convierten en cincuenta y luego en doscientas es la curva larga del juego: se
   cuenta en semanas, no en horas.
 
@@ -210,9 +187,8 @@ Las once personas son, hoy, el límite de la colonia: perder una es perder «un 
 
 ## 7. Los bichos cambian con el planeta
 
-Los bichos no desaparecen: **responden a lo que haces**. Al cambiar el clima, unas castas
-retroceden, otras mutan y aparecen rasgos nuevos. El enemigo evoluciona con tu planeta, y cada
-planeta tiene los suyos (o ninguno).
+Los bichos no son iguales en todas partes: **cuanto más lejos del Núcleo, más castas y más duras**
+(sección 18). Cada planeta tiene los suyos (o ninguno).
 
 Todo dentro de la gramática de `cerraduras-y-llaves.md`: un rasgo nuevo es una cerradura, y
 **tiene que llegar con al menos dos llaves** entre los chasis y los oficios existentes. Ningún
@@ -224,8 +200,7 @@ rasgo hace a nada invulnerable. Es la regla que más va a usar el turno de noche
 
 ### La idea
 
-Marte es el primero, no el único. **Al llegar a un hito** (provisional: la primera atmósfera
-estable, o una población concreta), la colonia puede preparar el salto a otro cuerpo: una luna,
+Marte es el primero, no el único. **Al llegar a un hito** (abierto, sección 12), la colonia puede preparar el salto a otro cuerpo: una luna,
 otro planeta, y más adelante mundos generados. **No hace falta terminar el anterior**: si no,
 volveríamos a tener un final, sólo que más lejos.
 
@@ -236,7 +211,6 @@ color:
 
 | | ejemplos de lo que cambia |
 | --- | --- |
-| **El punto de partida** | atmósfera, temperatura y agua iniciales; un planeta casi sin aire, otro con demasiado |
 | **El subsuelo** | qué depósitos hay y cuánto rinden |
 | **La vida local** | bichos distintos, o ninguno, o algo que no se comporta como bichos |
 | **Las reglas** | gravedad, días más largos, tormentas constantes: modificadores que cambian qué conviene construir |
@@ -246,7 +220,7 @@ que es donde el contenido deja de tener fin (sección 10).
 
 ### Los planetas avanzan en paralelo
 
-Todos los planetas siguen produciendo, terraformándose y creciendo a la vez, cada uno con su
+Todos los planetas siguen produciendo y creciendo a la vez, cada uno con su
 reloj. Es la sensación de imperio que se buscaba: al volver, miras cómo va cada uno.
 
 ### Las conexiones
@@ -254,17 +228,17 @@ reloj. Es la sensación de imperio que se buscaba: al volver, miras cómo va cad
 Los planetas no viven aislados. **Las rutas** entre ellos mueven:
 
 - **Reservas**: Marte, ya rico en hielo, alimenta la primera colonia de una luna seca.
-- **Colonos**: un planeta verde es el que más gente exporta.
+- **Colonos**: el planeta con más viviendas es el que más gente exporta.
 - **Autómatas**: una brigada veterana que se envía para abrir un mundo nuevo.
 
 Un envío tarda **horas o días**, y las rutas se construyen (un puerto en cada extremo) y se
-amplían. Un planeta ya terraformado no se apaga: **pasa a abastecer a los demás**, y ahí tiene
+amplían. Un planeta ya conquistado no se apaga: **pasa a abastecer a los demás**, y ahí tiene
 sentido seguir mejorándolo.
 
 ### Lo que esto pide del código desde el principio
 
 Aunque los planetas lleguen tarde (sección 11), el modelo tiene que nacer con ellos: **el
-planeta es una entidad**, con su semilla, sus parámetros, sus celdas y su reloj. La pista ya
+planeta es una entidad**, con su semilla, sus celdas y su reloj. La pista ya
 está en el código: las tres partidas por cuenta son, en la práctica, tres planetas con su
 semilla (`Parcel.game`, migración `0049_un_planeta_por_partida`). Lo que cambia es que dejan de
 ser tres partidas separadas y pasan a ser los planetas de una sola.
@@ -288,14 +262,13 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
   y qué subir.
 - **El reloj mueve el mundo; tu fuerza sale de jugar** (el dueño, 29/12/2026, #727). Construir y
   mejorar es inmediato en cuanto se paga. La única obra con reloj es levantar el Puerto (6 horas).
-  Con reloj siguen también Marte, la noche y las tormentas, la nave a Ceniza y los averiados. La
-  grúa y los colonos no dan obras en paralelo: reparan, y acortan las averías, igual que los
-  umbrales del planeta.
-- **El progreso offline es un regalo, no el motor.** Con el juego cerrado, bancos (y subvención) y
+  Con reloj siguen también la noche y las tormentas, la nave a Ceniza y los averiados. La
+  grúa y los colonos no dan obras en paralelo: reparan, y acortan las averías.
+- **El progreso offline es un regalo, no el motor.** Con el juego cerrado, las
   perforadoras siguen un rato y se paran al llegar a un tope pequeño: es **un extra con tope**, y al
   volver eres un poco más rico (el dueño, 29/12/2026, #726). El tope cuenta desde la última partida
-  jugada (celda, incursión o saqueo), entre todos los de cada clase, y vale unos dos o tres saqueos
-  de tu nivel; más niveles de banco o de perforadora lo suben algo. Lo que ya tienes no se quita.
+  jugada (celda, incursión o saqueo), entre todas, y vale unos dos o tres saqueos
+  de tu nivel. Las monedas no entran solas (#830). Lo que ya tienes no se quita.
   Pero **nada del juego te obliga a esperar ni a volver**: ni
   temporizadores pensados para traerte de vuelta, ni recompensas por conectarte cada X horas,
   ni límites diarios, ni esperas que solo se saltan pagando.
@@ -312,11 +285,10 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
   que decidir.
 - **Construir y subir de nivel no se esperan.** Lo que se espera es corto: que se repare un
   autómata averiado.
-- **Lo largo es poco y es grande**: un hito del planeta, una celda lejana, una nave de colonos.
+- **Lo largo es poco y es grande**: una celda lejana, una nave de colonos.
   Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
-- **La terraformación sigue siendo lenta**, pero se ve moverse mientras juegas.
 - **No hay toques de relleno** (decisión #320): la faena (un toque cada 30 minutos) se quitó. No
-  se entendía y muchas veces no cambiaba nada a la vista. Lo que daba pasa solo (§3).
+  se entendía y muchas veces no cambiaba nada a la vista.
 
 ### Las reglas del ritmo
 
@@ -367,7 +339,7 @@ en métricas que se pueden simular, y no en ajustar a mano cómo se siente algo.
    (`runway.py` y `brigade.py` son el principio) y dé cifras: tiempo hasta cada hito, rato sin
    decisiones, curva de reservas, estrategias que dominan a todas las demás.
 4. **Objetivos que fijas tú**, del tipo «nunca más de una sesión sin una decisión nueva» o «el
-   primer umbral de presión, entre el día 3 y el 5». El agente ajusta hasta cumplirlos.
+   segundo anillo cerrado, en la primera sesión». El agente ajusta hasta cumplirlos.
 5. **Capturas automáticas** de las páginas de prueba (`mapcheck.html` y compañía), para que el
    agente vea lo que ha hecho. Las páginas ya existen; falta el script que las recorra.
 
@@ -395,7 +367,7 @@ en métricas que se pueden simular, y no en ajustar a mano cómo se siente algo.
 
 ### Lo que el turno sabe hacer bien
 
-Las especies de plantas y algas de cada etapa, con su arte; las mutaciones de los bichos; los
+Las mutaciones de los bichos; los
 depósitos y las rarezas del subsuelo; los acontecimientos (tormentas de polvo, una nave de
 colonos con problemas, una sonda antigua enterrada); los planetas nuevos; y **la historia**:
 qué son los bichos, de dónde sale la chatarra, quién estuvo antes. Cada hito puede revelar un
@@ -412,12 +384,12 @@ noche.
 | --- | --- | --- |
 | **0. Limpieza** | Quitar el asedio, la arena, el robot y la Fragua (moviendo antes las castas que usa `operations.py`); aplanar las migraciones en un esquema nuevo; el catálogo a ficheros de datos | Menos código, y el contenido donde un agente lo puede tocar |
 | **1. El motor y el simulador** | Sacar las reglas de `views.py` y de los modelos a un motor puro; el simulador con métricas; las capturas automáticas | El juego se puede jugar y medir sin servidor |
-| **2. Reservas y terraformación de Marte** | Depósitos y almacenes; los cuatro parámetros; las etapas de las celdas; los primeros umbrales; el ritmo de horas | El núcleo nuevo, en un solo planeta |
-| **3. La población** | Colonos, viviendas, comida, el gran hito de salir de la muralla | La curva larga |
+| **2. Reservas** | Depósitos y almacenes. (Llevaba también la terraformación de Marte, que se hizo y se quitó: #830) | El núcleo nuevo, en un solo planeta |
+| **3. La población** | Colonos y viviendas | La curva larga |
 | **4. El segundo planeta y las rutas** | El planeta como entidad de la partida, un segundo cuerpo escrito a mano, los envíos | El juego deja de tener final |
 | **5. El turno de noche a pleno** | Especies, mutaciones, acontecimientos, historia y mundos generados, noche tras noche | El juego crece solo |
 | **6. La niebla** (puede ir ya, en paralelo a la fase 2) | La niebla en el mapa, que se despeja con incursiones (secciones 13 y 19) | Cada conquista descubre algo |
-| **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo según los parámetros; después conectarse a un autómata y ayudar en una obra (sección 14) | El planeta que transformas, visto desde dentro |
+| **7. El planeta a pie** (aparcada, #196) | El proyecto Godot, la lectura de la partida, el terreno y el cielo; después conectarse a un autómata y ayudar en una obra (sección 14) | El sector que conquistas, visto desde dentro |
 
 ---
 
@@ -426,11 +398,13 @@ noche.
 Estas preguntas **no las decide un agente**: se proponen en una issue y se hablan.
 
 1. **Los seis componentes**: ¿siguen siendo flujos, como la energía, o pasan a reserva?
-2. **Los parámetros**: ¿cuatro (temperatura, presión, oxígeno, agua) o menos? ¿Con qué
-   umbrales y con qué efectos exactos?
-3. **El hito que abre el segundo planeta**, y cuál es ese planeta.
+2. **Si la terraformación vuelve más adelante** (se quitó en la #830) y, si vuelve, con qué forma. Hasta
+   que se decida, no se construye nada de ella.
+3. **Cómo se abre Ceniza**, el segundo planeta. El Puerto pedía el umbral «Primeras plantas», que ya no
+   existe (#830). Mientras no se decida, el Puerto no se puede construir; su código y el de las
+   expediciones se conservan (en pausa: #281, #282, #301, #302, #316).
 4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
-   cada planeta es más grande y la terraformación es lo que marca el progreso?
+   cada planeta es más grande?
 5. ~~**El dinero**~~: resuelta el 29/12/2026: la fuente fuerte de monedas y material es el saqueo
    (sección 20).
 6. **La apertura**: cuánto dura la primera hora rápida y cómo se pasa al ritmo de horas.
@@ -479,7 +453,8 @@ La regla se decide en `motor/niebla.py`.
 > **Aparcado (25/12/2026, decisión #196).** El dueño lo ha probado y no le ve sentido: se sale y
 > se mira, pero no aporta nada a la partida. **No se planifica ni se construye nada más del 3D**,
 > y la consola ya no ofrece bajar al planeta. No se borra: `planeta/`, `/planeta/` y la API se
-> conservan. Lo que sigue en esta sección describe lo que se quería hacer.
+> conservan. Lo que sigue en esta sección describe lo que se quería hacer, con la terraformación que
+> se quitó en la #830: el visor pinta ahora siempre el mismo Marte.
 
 ### La idea
 
@@ -604,11 +579,10 @@ cualquier propuesta de interfaz, también las del agente UX.
 3. **Nada que suene a IA.** Ni frases largas, ni tono de manual, ni «esto te permite…». Escribe
    como un juego: corto, concreto y con la voz de la colonia.
 4. **Las cosas se reconocen por su forma y su color, no por un texto.** Cada familia de
-   instalaciones (energía, terraformación, extracción, población, obra) tiene su color y su
+   instalaciones (energía, máquinas, extracción, población, obra) tiene su color y su
    icono, iguales en el mapa, en la consola y en los indicadores. Si hace falta un texto para
    saber de qué familia es algo, el diseño ha fallado.
-5. **Los indicadores de terraformación, mínimos:** un icono, una barra y la marca del siguiente
-   umbral. Lo demás, al tocar.
+5. **Los indicadores, mínimos:** un icono y una cifra o una barra. Lo demás, al tocar.
 6. **El tutorial es opcional** y se ofrece al empezar una partida, una sola vez por cuenta.
 7. **Es un juego de navegador de escritorio** (el dueño, 27/12/2026): ratón, teclado y pantalla
    grande. **El móvil queda aparcado**: lo que ya hay no se borra, pero no se desarrolla más, y
@@ -644,7 +618,6 @@ unos 93 s de juego).
 
 - La celda se ve desde arriba, pegada a la muralla de la colonia. Hay que **levantar un muro**
   alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya**: desierto dentro del muro.
-  El verde llega solo al terraformar.
 - **Matar levanta el muro** (el dueño, 28/12/2026, #604): cada bicho muerto, lo mate quien lo
   mate, sube un trozo. Entre toda la horda, gigantes incluidos, suman justo lo que faltaba al
   empezar, y el gigante vale mucho más que un bicho menudo.
@@ -704,7 +677,7 @@ Decidido el 28/12/2026 por el dueño (#587): **el jugador mata bichos con el rat
 de cómo se juega. **Matar levanta el muro; los autómatas pelean y eligen dónde.**
 
 - Es una persona **en lo alto de la muralla de la colonia**, con una ametralladora pesada, en un
-  puesto fijo. No camina por la celda: nada humano sale de la muralla hasta el gran hito.
+  puesto fijo. No camina por la celda: nada humano sale de la muralla.
 - Dispara en ráfaga adonde se apunta, a toda la celda y a lo que llega de fuera; el muro no le
   tapa. **Se puede fallar.** Los menudos caen con uno o dos impactos y salen despedidos.
 - **El arma se calienta:** sin soltar, se bloquea un momento. Hay que elegir a qué se dispara.
@@ -840,8 +813,8 @@ Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave
 - **Cuánto paga:** se mide contra la siguiente mejora del taller del Trípode. Irse con tres o cuatro
   vetas da una parte clara de ella; vaciar el campo, casi toda. Lo que no cabe en el almacén se
   pierde, y se dice.
-- **Es la fuente fuerte; bancos y perforadoras, un extra con tope** (§9). Jugando seguido, a ojo,
-  una quinta parte de las monedas sale de los bancos.
+- **Es la fuente fuerte; las perforadoras, un extra con tope** (§9). Las monedas salen de aquí y de ganar
+  celdas.
 - **Sin peso, sin viajes con la carga y sin túneles:** se probaron o se pensaron, y el dueño los
   descartó.
 
