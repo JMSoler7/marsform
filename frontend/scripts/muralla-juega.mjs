@@ -7,8 +7,7 @@
  * la más larga y la más corta, de las ganadas. De las perdidas, `media_perdida` (segundos),
  * `muro_perdida` (la altura media que queda) y `caidos_perdida`.
  *
- * Lo usan `muralla-mide.mjs`, las pruebas del servidor (`tests_muralla.py`) y la calibración del
- * simulador.
+ * Lo usan las pruebas del servidor (`tests_muralla.py`) y la calibración del simulador.
  */
 import { text } from 'node:stream/consumers'
 import { createServer } from 'vite'

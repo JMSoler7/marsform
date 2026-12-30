@@ -140,6 +140,9 @@ hace falta repartir los bichos en casillas.
 
 ## La muralla en las primeras horas: cuánto se gana y cuánto dura (#544, #569, #580)
 
+> El guion `muralla:mide` se retiró en la #844: hoy se mide con `npm --prefix frontend run mide`
+> y los resultados están en [`equilibrio.md`](equilibrio.md).
+
 Medido el 28/12/2026 con `npm --prefix frontend run muralla:mide`: 40 partidas por casilla (margen de
 unos ±15 puntos), siempre las mismas semillas y con el muro intacto. Cada casilla es el porcentaje de
 victorias y la duración media **de las ganadas**. En negrita, menos del 50 % o más de 3 minutos.
