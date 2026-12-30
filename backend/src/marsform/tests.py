@@ -360,9 +360,11 @@ class ColonyTests(TestCase):
         row = ConquistaJugada.objects.get(pk=game['partida'])
         ConquistaJugada.objects.filter(pk=row.pk).update(
             iniciada_en=row.iniciada_en - timedelta(minutes=10))
+        # La primera es la muralla; las siguientes pueden ser un nido (§21).
+        final = ({'pilones': game['dificultad']['pilones']} if game['tipo'] == 'nido'
+                 else {'alturas': [1] * 7})
         answer = self.post(
-            'conquista/terminar/', partida=row.pk, ganada=True,
-            alturas=[1] * 7, duracion=300, caidos=[])
+            'conquista/terminar/', partida=row.pk, ganada=True, duracion=300, caidos=[], **final)
         self.assertNotIn('error', answer)
         self.player.refresh_from_db()
 

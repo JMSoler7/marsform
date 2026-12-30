@@ -1,0 +1,66 @@
+/** Un jugador simulado, para las pruebas (`scripts/pilones.mjs`). `torpe`, de 0 a 1. */
+import { azar as azarDe } from '../muralla/geometria.js'
+
+export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
+  const azar = azarDe(semilla)
+  let ex = 0; let ez = 0; let re = 0; let enfria = false; let piensa = 0; let plan = null
+  const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+  const junto = (p) => J.muros.some((m) => m.de.includes(p) && m.de.some((o) => o !== p && !o.down)) ? 1 : 0
+  function decide() {
+    const { yo, S } = J
+    if (!(S.encendiendo?.carga > 0.4)) {
+      const m = J.escolta.filter((o) => o.down && lejos(o, yo) < 30).sort((a, b) => lejos(a, yo) - lejos(b, yo))[0]
+      if (m && J.bichos.filter((b) => lejos(b, m) < 5).length < 9 - torpe * 4) return m
+    }
+    const on = J.pilones.filter((p) => !p.down)
+    const off = J.pilones.filter((p) => p.down).sort((a, b) => lejos(a, yo) - lejos(b, yo) - (b.carga - a.carga) * 20 - (junto(a) - junto(b)) * 14)
+    const mal = on.filter((p) => p.hp < p.max * (off.length ? 0.4 : 0.75) && p.calma < 2).sort((a, b) => a.hp - b.hp)[0]
+    if (mal && !(S.encendiendo && S.encendiendo.carga > 0.6)) return mal
+    return off[0] ?? on.slice().sort((a, b) => a.hp - b.hp)[0]
+  }
+  return (dt) => {
+    const { yo, mando, canon } = J
+    re -= dt
+    piensa -= dt
+    if (piensa <= 0 || !plan) { piensa = 0.2 + torpe * 0.9; plan = decide() }
+    let cerca = null; let q = 26; let n = 0
+    for (const b of J.bichos) {
+      const d = lejos(b, yo)
+      if (d < 7) n++
+      // Primero, el que muerde lo que hay que guardar.
+      const v = d - (b.va && lejos(b, b.va) < 5 ? 5 : 0)
+      if (v < q && d < 24 && canon.recto(yo.x, yo.z, b.x, b.z, 0)) { q = v; cerca = b }
+    }
+    if (re <= 0) { re = 0.15 + torpe * 0.35; const k = 0.3 + torpe * 1.6; ex = (azar() - 0.5) * k * 2; ez = (azar() - 0.5) * k * 2 }
+    const meta = plan
+    const [gx, gz] = canon.rumbo(yo, meta)
+    let mx = gx - yo.x; let mz = gz - yo.z; const l = Math.hypot(mx, mz) || 1
+    mx /= l; mz /= l
+    const d = lejos(meta, yo)
+    if (d < 3) mx = mz = 0
+    let pega = null
+    for (const b of J.bichos) if ((!pega || lejos(b, yo) < lejos(pega, yo))) pega = b
+    const pd = pega ? lejos(pega, yo) : 99
+    if (pd < 3.6) {
+      // Se aparta girando alrededor de lo que guarda.
+      const ux = (yo.x - pega.x) / (pd || 1); const uz = (yo.z - pega.z) / (pd || 1)
+      const tira = d > 3.5 ? 0.6 : 0.15
+      mx = ux + mx * tira - uz * 0.5; mz = uz + mz * tira + ux * 0.5
+    }
+    mando.x = mx; mando.z = mz
+    const t = cerca
+    enfria = yo.calor > 0.85 ? true : yo.calor < 0.35 ? false : enfria
+    mando.fuego = !!t && !enfria
+    if (t) { mando.ax = t.x + ex; mando.az = t.z + ez }
+    if (t && yo.canon <= 0) {
+      const juntos = J.bichos.reduce((a, b) => a + (lejos(b, t) < 4.5), 0)
+      if ((juntos >= 3 + torpe * 2 || t.coraza) && lejos(t, yo) < 19 && azar() < dt * (6 - torpe * 4)) mando.canon = true
+    }
+    if (yo.salto <= 0 && n > 5 && azar() > torpe * 0.97) mando.salto = true
+    // Los que te siguen: de guardia en los encendidos, primero los más tocados.
+    if (azar() < dt * 0.7) {
+      const on = J.pilones.filter((p) => !p.down).sort((a, b) => a.hp - b.hp)
+      J.escolta.forEach((_, i) => { if (i < 2 && on[i]) { const p = on[i]; J.manda(p.x + 2.2, p.z + 1.5, i) } else if (J.ordenes[i]) J.manda(undefined, undefined, i) })
+    }
+  }
+}

@@ -43,6 +43,7 @@
 - [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
 - [19. La incursión al nido](#19-la-incursión-al-nido)
 - [20. El saqueo](#20-el-saqueo)
+- [21. La conquista a pie: encerrar un nido](#21-la-conquista-a-pie-encerrar-un-nido)
 
 ---
 
@@ -632,6 +633,10 @@ cualquier propuesta de interfaz, también las del agente UX.
 > minijuego. Sustituye a «mandar máquinas y esperar» (la brigada por oficios, §13 y
 > `la-brigada.md`, en la parte de conquistar). La niebla, en la §13.
 
+> **Desde el 30/12/2026 (#754) la muralla es uno de los tipos de conquista**, no el único: hay
+> celdas que se conquistan a pie (§21). Lo que sigue en esta sección es la muralla; donde dice que
+> toda conquista es este minijuego, gana la §21.
+
 ### Por qué
 
 Al quitar el tower defense se quitó lo único que podía salir mal, y no se puso nada en su lugar:
@@ -834,3 +839,57 @@ consejos sobre la marcha, sin ventanas.
 El servidor abre y cierra el saqueo, cobra cada uno una sola vez y comprueba lo mínimo del
 resultado: duración, vetas, tope del botín por nivel y vetas, y caídos. Las cifras, puestas a ojo y
 sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion.js`.
+
+---
+
+## 21. La conquista a pie: encerrar un nido
+
+> **Decidido por el dueño** (#754), después de probar en la rama `prototipo-conquistas` a
+> conquistar andando: «se ve bien el gameplay». La muralla se juega quieto y con la cámara fija, y a
+> la tercera «siempre es lo mismo». Está para **seguir iterando sobre ello**.
+
+Llevas tú el Trípode, te sigue tu escuadra y hay que **encerrar el nido con pilones de luz**:
+encenderlos todos y aguantar 14 s sin que caiga ninguno.
+
+- **Encender** lleva unos segundos al lado del pilón. Entre dos encendidos sube un **muro de luz**
+  que los bichos no cruzan y que protege a sus pilones.
+- **El nido respira:** oleada y calma por turnos, y el marcador lo dice. En la calma se enciende; en
+  la oleada se defiende.
+- Los bichos **muerden los pilones**. El que se apaga conserva media carga.
+- Cada cierto rato sale una **patrulla blindada**, que pide cañonazos.
+- Si se tarda demasiado, **el nido se enfurece** y queda un minuto para cerrarlo.
+- La forma sale de la celda: el nido en medio, con cinco o cuatro pilones, o contra la pared, con
+  tres.
+- Se pierde si cae el Trípode (o quien mande, si en la escuadra no hay ninguno) o si el nido os
+  echa. **Una celda perdida empieza de cero.**
+
+### Qué celda es de qué tipo
+
+Es fijo por celda y lo decide el servidor (`motor/pilones.py`). Van en damero, para que dos vecinas
+procuren no repetir, y algo más de la mitad son nido. **La primera conquista es siempre la muralla**,
+para aprender: hasta ganarla, todas lo son. Una celda con el muro a medias sigue siendo muralla. La
+ficha dice el tipo, con su nombre y su icono.
+
+Entrar, ganar, perder y retirarse, como en la muralla: la misma escuadra elegida (§18), los mismos
+premios y averías, y vuelta al mapa con la celda elegida. El servidor comprueba lo mínimo del
+resultado: duración, pilones y caídos.
+
+### El interruptor
+
+«Conquistas a pie», en ☰, bajo «Pruebas». Es de cada partida, se guarda en el servidor, empieza
+encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
+
+| mando | qué hace |
+| --- | --- |
+| **W A S D** o las flechas | andar |
+| **Clic izquierdo** mantenido | dispara |
+| **Espacio** o **Q** | cañonazo, hacia el ratón |
+| **Mayús** | impulso |
+| **1–3** y las fichas | eligen a uno de la escuadra |
+| **Clic derecho** / **E** | va ahí el elegido (o todos) / vuelve |
+| **P** o **Esc**, **M** | pausa y silencio |
+
+La dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después) y con
+menos brigada vienen menos bichos. Las cifras están en `catalogo/pilones.json`, puestas a ojo y **a
+propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
+(dos nidos y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.

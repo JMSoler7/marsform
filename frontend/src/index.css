@@ -1992,6 +1992,16 @@ button.alarm:hover { filter: brightness(1.2); }
 .escuadra-cuantos button:disabled { opacity: 0.3; cursor: default; }
 .escuadra-cuantos output { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
 
+/* Muralla o nido (§21): ocupa su línea. */
+.celda-tipo {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 .celda-bichos {
   font-size: 20px;
   font-weight: 700;

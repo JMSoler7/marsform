@@ -3,7 +3,7 @@ import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
 
 export default function HelpPanel({
-  config, player, onRaids, onReset, onNews, onTutorial, onLogout, busy,
+  config, player, onRaids, onOnFoot, onReset, onNews, onTutorial, onLogout, busy,
 }) {
   const debugShown = useDebugShown()
 
@@ -23,20 +23,33 @@ export default function HelpPanel({
         )}
       </div>
 
-      {/* Para comparar jugando las dos formas de despejar la niebla (§19). */}
-      {player?.niebla && (
+      {/* Para comparar jugando: las dos formas de despejar la niebla (§19) y las de conquistar (§21). */}
+      {player && (
         <div className="help-tools" role="group" aria-label="Pruebas">
           <p className="help-section">Pruebas</p>
+          {player.niebla && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!player.con_incursiones}
+              className="btn help-switch"
+              disabled={busy}
+              onClick={() => onRaids(!player.con_incursiones)}
+            >
+              <span>Incursiones</span>
+              <strong>{player.con_incursiones ? 'Encendido' : 'Apagado'}</strong>
+            </button>
+          )}
           <button
             type="button"
             role="switch"
-            aria-checked={!!player.con_incursiones}
+            aria-checked={!!player.conquistas_a_pie}
             className="btn help-switch"
             disabled={busy}
-            onClick={() => onRaids(!player.con_incursiones)}
+            onClick={() => onOnFoot(!player.conquistas_a_pie)}
           >
-            <span>Incursiones</span>
-            <strong>{player.con_incursiones ? 'Encendido' : 'Apagado'}</strong>
+            <span>Conquistas a pie</span>
+            <strong>{player.conquistas_a_pie ? 'Encendido' : 'Apagado'}</strong>
           </button>
         </div>
       )}

@@ -152,6 +152,9 @@ class Player(models.Model):
     # El interruptor de «Pruebas»: cómo se despeja. Ver `motor.niebla`.
     con_incursiones = models.BooleanField(
         default=True, help_text='Si la niebla se despeja con incursiones')
+    # El interruptor de «Pruebas»: con él apagado, toda conquista es la muralla. Ver `motor.pilones`.
+    conquistas_a_pie = models.BooleanField(
+        default=True, help_text='Si hay celdas que se conquistan a pie')
     # La última escuadra elegida para la muralla. Ver `motor.muralla.recordar`.
     escuadra = models.JSONField(default=dict, blank=True)
     # El aviso de que las cocheras cambiaron (#704), pendiente de cerrar: `quitadas` y `devuelto`.
