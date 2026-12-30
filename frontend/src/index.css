@@ -3109,7 +3109,7 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .tirador-tramos i { background: rgba(255, 255, 255, 0.12); border-radius: 1px; }
 .tirador-tramos i.is-lleno { background: var(--amber); }
 .tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; text-align: right; }
-.tirador-sube { padding: 2px 6px; min-height: 0; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tirador-sube { padding: 2px 6px; min-height: 0; gap: 4px; flex-wrap: nowrap; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .maquina-tu { grid-column: span 2; }
 .maquina-tu .maquina-cabeza { cursor: default; }
 .maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }

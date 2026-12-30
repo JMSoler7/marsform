@@ -1,5 +1,6 @@
 import AutomatonArt from './AutomatonArt'
 import { Soldado } from './Combate'
+import ResourceIcon from './ResourceIcon'
 import { formatLeft, repairLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
@@ -111,7 +112,12 @@ function Tirador({ tirador, money, busy, onUpgrade }) {
                 onClick={() => onUpgrade(one.key)}
                 data-barra={one.key}
               >
-                {one.tope ? 'Máx.' : `+ ${formatAmount(one.precio)}`}
+                {one.tope ? 'Máx.' : (
+                  <>
+                    <ResourceIcon resource="money" />
+                    {formatAmount(one.precio)}
+                  </>
+                )}
               </button>
             </li>
           )
