@@ -147,7 +147,7 @@ export default function Saqueo({
                 {hud.material != null && (
                   <small>{formatAmount(hud.material)} t de {resourceMeta(J.recurso).label.toLowerCase()}</small>
                 )}
-                {hud.monedas >= 5 && <em>Si caes, salvas {formatAmount(Math.floor(hud.monedas * J.salva))}</em>}
+                {hud.monedas >= 5 && <em>A salvo {formatAmount(Math.floor(hud.monedas * J.salva))}</em>}
               </span>
             </>
           )}
@@ -193,19 +193,23 @@ export default function Saqueo({
           <h2 className={J.S.fin === 'ganas' ? undefined : 'perdida'}>{titulo(J, botin)}</h2>
           {botin && (
             <>
-              <p className="saqueo-botin">
-                <b role="img" aria-label={`+${formatAmount(botin.monedas)} monedas`}>
-                  <ResourceIcon resource="money" size={26} />+{formatAmount(botin.monedas)}
-                </b>
-                {botin.recurso !== 'monedas' && (
-                  <b
-                    role="img"
-                    aria-label={`+${formatAmount(botin.material)} t de ${resourceMeta(botin.recurso).label.toLowerCase()}`}
-                  >
-                    <ResourceIcon resource={botin.recurso} size={26} />+{formatAmount(botin.material)} t
-                  </b>
-                )}
-              </p>
+              {(botin.monedas > 0 || botin.material > 0) && (
+                <p className="saqueo-botin">
+                  {botin.monedas > 0 && (
+                    <b role="img" aria-label={`+${formatAmount(botin.monedas)} monedas`}>
+                      <ResourceIcon resource="money" size={26} />+{formatAmount(botin.monedas)}
+                    </b>
+                  )}
+                  {botin.recurso !== 'monedas' && botin.material > 0 && (
+                    <b
+                      role="img"
+                      aria-label={`+${formatAmount(botin.material)} t de ${resourceMeta(botin.recurso).label.toLowerCase()}`}
+                    >
+                      <ResourceIcon resource={botin.recurso} size={26} />+{formatAmount(botin.material)} t
+                    </b>
+                  )}
+                </p>
+              )}
               {botin.no_cabe > 0 && (
                 <p className="alarm">Almacén lleno: se pierden {formatAmount(botin.no_cabe)} t</p>
               )}

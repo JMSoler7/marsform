@@ -30,10 +30,10 @@ function mision(J) {
   const { S, oruga } = J
   const vida = { nombre: 'Oruga', lleno: oruga.hp / oruga.max, clase: oruga.hp < oruga.max * 0.35 ? 'vida poca' : 'vida' }
   if (S.fase === 'viaje') {
-    return { texto: 'Escolta', barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
+    return { barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
   }
   return {
-    texto: S.parada ? 'Obra parada' : 'Asedio',
+    texto: S.parada ? 'Obra parada' : null,
     alerta: S.parada, barras: [{ nombre: 'Muro', lleno: S.parte }, vida],
   }
 }

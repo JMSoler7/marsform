@@ -9,12 +9,18 @@ export function flecha(yo, o, texto, clase) {
   return { a, texto, clase, x, y }
 }
 
+// Lo que aguanta en pantalla el consejo de guardia, se use o no la orden.
+const DURA_GUARDIA = 10
+
 /** Los mandos que aún no se han usado, de uno en uno. */
 export function primerosMandos(J, hechos) {
   const { t } = J.S
-  if (!hechos.has('andar')) return ['W A S D', 'para andar']
-  if (!hechos.has('disparar')) return ['Clic izquierdo', 'para disparar']
-  if (!hechos.has('canon') && t > 8) return ['Espacio', 'para el cañonazo']
-  if (!hechos.has('escolta') && J.escolta.length > 0 && t > 14) return ['1, 2, 3 y clic derecho', 'para dejar a uno de guardia']
+  if (!hechos.has('andar')) return ['W A S D', 'Andar']
+  if (!hechos.has('disparar')) return ['Clic izquierdo', 'Disparar']
+  if (!hechos.has('canon') && t > 8) return ['Espacio', 'Cañonazo']
+  if (!hechos.has('escolta') && J.escolta.length > 0 && t > 14) {
+    J.guardiaDesde ??= t
+    if (t < J.guardiaDesde + DURA_GUARDIA) return ['1–3 + clic derecho', 'Guardia']
+  }
   return null
 }
