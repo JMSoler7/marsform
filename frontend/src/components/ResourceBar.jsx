@@ -28,6 +28,7 @@ import ResourceIcon from './ResourceIcon'
  * ### Cómo se escribe: el icono y lo que sobra
  *
  * Cada pozo enseña **el icono y el sobrante**, que es la cifra que contesta «¿me llega para esto?».
+ * En los caudales, en escritorio, la sigue «/h», para no confundirla con lo guardado.
  * Ninguno lleva rótulo a la vista: el nombre va en `aria-label`, `title` y el detalle. El gasto, la producción y lo demás salen al tocar el pozo, en una
  * línea bajo la fila (en el móvil no hay `title`).
  *
@@ -111,7 +112,7 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
               title={details[key]}
             >
               <ResourceIcon resource={key} size={17} framed />
-              <Figure value={spare} />
+              <Figure value={spare} perHour />
             </button>
           )
         })}
@@ -143,7 +144,12 @@ export default function ResourceBar({ player, spotlight = null, onSpotlight, chi
   )
 }
 
-/** Lo que va a la derecha del icono: la cifra. */
-function Figure({ value }) {
-  return <b className="res-fig">{formatAmount(value)}</b>
+/** Lo que va a la derecha del icono: la cifra. Los caudales, con «/h»: no es algo guardado. */
+function Figure({ value, perHour = false }) {
+  return (
+    <b className="res-fig">
+      {formatAmount(value)}
+      {perHour && <span className="res-unit">/h</span>}
+    </b>
+  )
 }

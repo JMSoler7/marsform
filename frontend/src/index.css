@@ -389,6 +389,13 @@ button:disabled {
   letter-spacing: 0.02em;
 }
 
+/* La unidad de los caudales. Sin color propio: en negativo se apaga el mismo rojo de la cifra. */
+.res-unit {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+
 .res-trend {
   font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
@@ -2980,6 +2987,8 @@ button.alarm:hover { filter: brightness(1.2); }
   .build-card-rates, .family-grid .build-card-name, .situation-stock, .situation-stock .res-fig,
   .hud-planet { font-size: var(--t-s); }
   .res-fig, .franja-item, .franja-empty { font-size: var(--t-m); }
+  /* El «/h» es solo de escritorio. */
+  .res-unit { display: none; }
   .card-title, .hoja-marcha .franja-item, .ahora .franja-item.is-running { font-size: var(--t-l); }
 
   /* La barra de recursos, en una fila: pozos bajos a la vista, con el dedo agrandado por fuera. */
