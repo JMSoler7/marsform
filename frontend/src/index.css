@@ -2903,7 +2903,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 /* ── la barra de abajo (escritorio) ───────────────────────────
-   Construir, Conquistar, Subir, ▦ y ☰, centrada; encima, los relojes de lo que está en marcha. Si la
+   Máquinas, Saqueo y ☰, centrada; encima, los relojes de lo que está en marcha. Si la
    consola abierta la fuera a tapar (ventana pequeña), se corre a la izquierda. Ver `BarraAcciones`. */
 .hud-layer > .barra {
   position: absolute;

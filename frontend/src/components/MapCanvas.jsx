@@ -187,7 +187,7 @@ export default function MapCanvas({
   sheet = false,
   // Con «Construir» abierto salen las chapas de familia de todos los edificios. Ver `drawTags`.
   building = false,
-  // ▦ y ☰, solo en el móvil (en escritorio van en `BarraAcciones`). En estrecho se quitan cuando
+  // ▦ y ☰, solo en el móvil (en escritorio, ☰ va en `BarraAcciones`). En estrecho se quitan cuando
   // otra cosa ocupa el sitio de la hoja. Ver `GamePage`.
   mandos = true,
   consoleOpen = false,
