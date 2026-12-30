@@ -16,7 +16,8 @@ const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
- * es, muralla, nido u oruga (§21), qué hay dentro, qué da (monedas y un módulo, o un taller) y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
+ * es, muralla, nido u oruga (§21), qué hay dentro, qué da (monedas y un módulo, o un taller) y el botón. Una
+ * celda que no toca la colonia lleva un candado en vez del glifo del tipo, sin botín y sin botón.
  */
 export default function CeldaMuralla({
   briefing, parcel, player, busy, onConquer, onSquad, onLoot,
@@ -68,7 +69,12 @@ export default function CeldaMuralla({
     <div className="card" data-coach="conquer-ficha">
       <div className="celda-reto">
         <span className="celda-tipo" data-tipo={tipo}>
-          <Glyph name={tipo} size={18} />
+          {fuera ? (
+            <span className="celda-fuera" role="img" aria-label="Fuera de la muralla"
+              title="Fuera de la muralla">
+              <Glyph name="lock" size={18} />
+            </span>
+          ) : <Glyph name={tipo} size={18} />}
           {TIPOS[tipo]}
         </span>
         {nido && <span className="celda-bichos">{NIVELES[nido.nivel]}</span>}
@@ -89,17 +95,14 @@ export default function CeldaMuralla({
         )}
       </div>
       <div className="celda-premio">
-        {fuera && (
-          <span className="celda-fuera" role="img" aria-label="Fuera de la muralla"
-            title="Fuera de la muralla">
-            <Glyph name="lock" size={14} />
+        {/* Fuera de la muralla todavía no se puede cobrar: sin botín. */}
+        {!fuera && (
+          <span className="celda-monedas" role="img"
+            aria-label={`Botín: ${formatAmount(briefing.loot ?? 0)}`} title="Botín">
+            <ResourceIcon resource="money" size={14} />
+            +{formatAmount(briefing.loot ?? 0)}
           </span>
         )}
-        <span className="celda-monedas" role="img"
-          aria-label={`Botín: ${formatAmount(briefing.loot ?? 0)}`} title="Botín">
-          <ResourceIcon resource="money" size={14} />
-          +{formatAmount(briefing.loot ?? 0)}
-        </span>
         {cofre > 0 && (
           <span className="celda-monedas" role="img"
             aria-label={`Cofre: ${formatAmount(cofre)}`} title="Cofre">
