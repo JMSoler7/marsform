@@ -1084,6 +1084,19 @@ button:disabled {
   color: var(--paper);
 }
 
+/* Producción a la izquierda y consumo a la derecha; si no caben, el consumo baja entero. */
+.flows {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 10px;
+}
+.flows .stat-value { white-space: nowrap; }
+.flows .tag { align-items: baseline; font-family: inherit; font-size: inherit; }
+.flows .tag .res-icon { align-self: center; }
+.flows > [aria-label="Consume"] { margin-left: auto; }
+.flows > [aria-label="Consume"] .stat-value { flex-wrap: wrap; }
+
 /* Lo que gana la serie siguiente, junto y centrado. */
 .stat-gain,
 .stat-lack {
@@ -2604,27 +2617,22 @@ button.alarm:hover { filter: brightness(1.2); }
  * de campo: filas separadas por una raya finísima, cifras en monoespaciada para que los millares
  * se alineen, y la fila de ahora con un galón a la izquierda. Ver `LevelTable`.
  */
-.ladder-block {
-  margin-top: 12px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(230, 201, 164, 0.14);
-}
+.ladder-block { margin-top: 12px; }
 
-/* La fila que despliega la tabla: a todo el ancho, para el dedo. */
+/* El «Nivel 1 ›» bajo el nombre, que despliega la tabla. El margen negativo agranda el blanco del
+   ratón sin mover la línea. */
 .ladder-toggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 8px 0;
+  gap: 4px;
+  margin: -4px -6px;
+  padding: 4px 6px;
   border: 0;
   background: none;
-  font-family: var(--letra);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #e6c9a4;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
   cursor: pointer;
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import AmountTags from './AmountTags'
 import Glyph from './Glyph'
-import LevelTable from './LevelTable'
+import LevelTable, { nearLevels } from './LevelTable'
 import Automata from './Automata'
 import Yacimiento from './Yacimiento'
 import ResourceIcon from './ResourceIcon'
@@ -206,6 +206,10 @@ function BuildingPanel({
    * tocan y que no son ya su dueño. Si el servidor no está de acuerdo, lo dice al pulsar.
    */
   const [open, setOpen] = useState(false)
+  // La tabla de niveles, plegada: la abre el «Nivel 1 ›» de la cabecera.
+  const [levelsOpen, setLevelsOpen] = useState(false)
+  const hasTable = nearLevels(ladder, parcel.level).length > 1
+  const levelName = `${isPost ? 'Serie' : 'Nivel'} ${parcel.level}`
   const host = parcel.blueprint === 'cochera' ? (parcel.attached_to ?? null) : null
   // La máquina del taller de esta cochera: dice qué mejoras le sirven.
   const machine = host
@@ -232,7 +236,17 @@ function BuildingPanel({
           {/* En un taller el nivel es su **serie**, que es lo que decide lo que pega la máquina. */}
           {(showLevel || green) && (
             <p className="card-sub" style={{ color: output.color }}>
-              {showLevel && `${isPost ? 'Serie' : 'Nivel'} ${parcel.level}`}
+              {showLevel && (hasTable ? (
+                <button
+                  type="button"
+                  className="ladder-toggle"
+                  aria-expanded={levelsOpen}
+                  onClick={() => setLevelsOpen((was) => !was)}
+                >
+                  {levelName}
+                  <Glyph name="chevron" size={10} />
+                </button>
+              ) : levelName)}
               {green && (
                 <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
                   <Glyph name="sprout" size={13} />
@@ -275,41 +289,8 @@ function BuildingPanel({
         />
       )}
 
-      {!isPost && (
-        <>
-          {parcel.resource && (
-            <Stat label="Produce" color={output.color}>
-              +{formatAmount(perHour(parcel.rate))}/h
-              {next && <span className="stat-next">→ +{formatAmount(perHour(next.rate))}/h</span>}
-            </Stat>
-          )}
-        </>
-      )}
-
-      {pasivo === 'monedas' && (
-        <Passive
-          player={player} kind="monedas" label="Todos los bancos"
-          color={resourceMeta('money').color} onLoot={onLoot}
-        />
-      )}
-      {pasivo === 'material' && (
-        <Passive
-          player={player} kind="material" label="Todas las perforadoras" unit=" t"
-          color={veta ? resourceMeta(veta).color : FAMILIES.extraccion.color} onLoot={onLoot}
-        />
-      )}
-
-      {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
-      {!isPost && Object.keys(parcel.upkeep ?? {}).length > 0 && (
-        <Stat label="Consume">
-          <AmountTags amounts={parcel.upkeep} perHour sign="−" />
-          {next && Object.keys(next.upkeep).length > 0 && (
-            <span className="stat-next">
-              → <AmountTags amounts={next.upkeep} perHour muted sign="−" />
-            </span>
-          )}
-        </Stat>
-      )}
+      {/* Lo que da y lo que gasta, en una fila y por hora, como los indicadores de arriba. */}
+      {!isPost && <Flows parcel={parcel} next={next} color={output.color} />}
 
       {/* Solo lo que falta para sostener el nivel siguiente, y cuánto por hora. */}
       {lacking.length > 0 && (
@@ -343,6 +324,20 @@ function BuildingPanel({
             )
           })}
         </p>
+      )}
+
+      {/* El saqueo, pegado al botón de subir. */}
+      {pasivo === 'monedas' && (
+        <Passive
+          player={player} kind="monedas" label="Todos los bancos"
+          color={resourceMeta('money').color} onLoot={onLoot}
+        />
+      )}
+      {pasivo === 'material' && (
+        <Passive
+          player={player} kind="material" label="Todas las perforadoras" unit=" t"
+          color={veta ? resourceMeta(veta).color : FAMILIES.extraccion.color} onLoot={onLoot}
+        />
       )}
 
       {/* En un taller, lo que se gana al subir va pegado al botón. */}
@@ -406,7 +401,7 @@ function BuildingPanel({
         </>
       )}
 
-      <LevelTable
+      {levelsOpen && <LevelTable
         rows={ladder}
         level={parcel.level}
         wallet={balances}
@@ -417,7 +412,46 @@ function BuildingPanel({
         efectos={parcel.blueprint === 'cochera'
           ? machine?.mejoras_posibles?.find((one) => one.key === parcel.mejora)?.efectos ?? []
           : null}
-      />
+      />}
+    </div>
+  )
+}
+
+/**
+ * Producción a la izquierda y consumo a la derecha, «ahora → después»: el «/h» y el icono, una vez.
+ */
+function Flows({ parcel, next, color }) {
+  const upkeep = parcel.upkeep ?? {}
+  const consumes = Object.keys(upkeep).length > 0
+  if (!parcel.resource && !consumes) return null
+  // Un nivel siguiente sin consumo conocido no se compara.
+  const then = next && Object.keys(next.upkeep ?? {}).length > 0 ? next.upkeep : null
+  const hourly = (value) => formatAmount(perHour(value))
+
+  return (
+    <div className="flows">
+      {parcel.resource && (
+        <Stat label="Produce" color={color}>
+          +{hourly(parcel.rate)}{next
+            ? <span className="stat-next">→ +{hourly(next.rate)}/h</span>
+            : '/h'}
+        </Stat>
+      )}
+      {consumes && (
+        <Stat label="Consume">
+          {Object.entries(upkeep).map(([key, rate]) => {
+            const meta = resourceMeta(key)
+            return (
+              <span key={key} className="tag" style={{ '--res': meta.color }} title={meta.label}>
+                −{hourly(rate)}{then
+                  ? <span className="stat-next">→ −{hourly(then[key])}/h</span>
+                  : '/h'}
+                <ResourceIcon resource={key} size={14} />
+              </span>
+            )
+          })}
+        </Stat>
+      )}
     </div>
   )
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import Automata from './Automata'
 import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
@@ -9,9 +8,9 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
  * **Los niveles del edificio** que tocan decidir: el de ahora y los tres siguientes, con lo que
  * cuesta cada uno y qué da a cambio (decisión #717). Cerca del máximo salen los que queden.
  *
- * Plegada tras una fila, «Niveles» («Series» en un taller): el precio del siguiente ya está en el
- * botón de subir, y la tabla es para quien la pide (diseño §17). Contesta al paso que viene sin
- * scroll: cuánto cuestan los próximos niveles y, en un taller, cuál trae otro autómata («+1» con su
+ * Plegada tras el «Nivel 1 ›» de la cabecera de la ficha («Serie 2 ›» en un taller): el precio del
+ * siguiente ya está en el botón de subir, y la tabla es para quien la pide (diseño §17). Contesta
+ * al paso que viene sin scroll: cuánto cuestan los próximos niveles y, en un taller, cuál trae otro autómata («+1» con su
  * dibujo), que es por lo que ese nivel cuesta bastante más.
  *
  * ### De dónde salen las cifras
@@ -46,12 +45,15 @@ import { formatAmount, missingText, perHour, resourceMeta } from '../game/resour
 /** Cuántos niveles se enseñan por delante del de ahora. */
 const AHEAD = 3
 
+/** Las filas que enseña la tabla. Con una sola no hay tabla, ni botón que la abra. */
+export function nearLevels(rows, level) {
+  return (rows ?? []).filter((row) => row.level >= level && row.level <= level + AHEAD)
+}
+
 export default function LevelTable({
   rows, level, wallet, isPost, soldier = null, resource, efectos = null,
 }) {
-  // Se pliega sola al abrir otra ficha: `BuildingPanel` lleva la celda de `key`.
-  const [open, setOpen] = useState(false)
-  const near = (rows ?? []).filter((row) => row.level >= level && row.level <= level + AHEAD)
+  const near = nearLevels(rows, level)
   if (near.length <= 1) return null
 
   const meta = isPost ? null : resourceMeta(resource)
@@ -60,103 +62,92 @@ export default function LevelTable({
 
   return (
     <div className="ladder-block">
-      <button
-        type="button"
-        className="ladder-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-      >
-        {isPost ? 'Series' : 'Niveles'}
-        <Glyph name="chevron" size={12} />
-      </button>
-      {open && (
-        <table className="ladder">
-          <thead>
-            <tr>
-              <th className="ladder-lvl">{isPost ? 'Serie' : 'Nivel'}</th>
-              <th className="ladder-cost">
-                <ResourceIcon resource="money" size={12} /> Cuesta
+      <table className="ladder">
+        <thead>
+          <tr>
+            <th className="ladder-lvl">{isPost ? 'Serie' : 'Nivel'}</th>
+            <th className="ladder-cost">
+              <ResourceIcon resource="money" size={12} /> Cuesta
+            </th>
+            {isPost ? (
+              <>
+                <th className="ladder-out">Vida</th>
+                <th className="ladder-out">Daño</th>
+              </>
+            ) : (
+              <th className="ladder-out">
+                {efectos ? 'Mejora'
+                  : <><ResourceIcon resource={resource} size={12} /> Produce</>}
               </th>
-              {isPost ? (
-                <>
-                  <th className="ladder-out">Vida</th>
-                  <th className="ladder-out">Daño</th>
-                </>
-              ) : (
-                <th className="ladder-out">
-                  {efectos ? 'Mejora'
-                    : <><ResourceIcon resource={resource} size={12} /> Produce</>}
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {near.map((row) => {
-              const cost = Number(row.cost?.money ?? 0)
-              const next = row.level === level + 1
-              const now = row.level === level
-              const short = next && lacks('money', cost)
-              const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
-              // Las máquinas que suma este nivel. El 1 no suma: es con lo que se empieza.
-              const chassis = soldier?.type?.ladder
-              const slots = isPost && row.level > 1
-                ? slotsAt(chassis, row.level) - slotsAt(chassis, row.level - 1)
-                : 0
-              return (
-                <tr
-                  key={row.level}
-                  className={[
-                    now ? 'is-now' : '',
-                    next ? 'is-next' : '',
-                  ].filter(Boolean).join(' ')}
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {near.map((row) => {
+            const cost = Number(row.cost?.money ?? 0)
+            const next = row.level === level + 1
+            const now = row.level === level
+            const short = next && lacks('money', cost)
+            const reserves = Object.entries(row.cost ?? {}).filter(([key]) => key !== 'money')
+            // Las máquinas que suma este nivel. El 1 no suma: es con lo que se empieza.
+            const chassis = soldier?.type?.ladder
+            const slots = isPost && row.level > 1
+              ? slotsAt(chassis, row.level) - slotsAt(chassis, row.level - 1)
+              : 0
+            return (
+              <tr
+                key={row.level}
+                className={[
+                  now ? 'is-now' : '',
+                  next ? 'is-next' : '',
+                ].filter(Boolean).join(' ')}
+              >
+                <td className="ladder-lvl">
+                  {row.level}
+                  {now && <span className="ladder-mark">ahora</span>}
+                  {slots > 0 && (
+                    <Automata count={slots} level={row.level} role={soldier.role} size={20} />
+                  )}
+                </td>
+                <td
+                  className={`ladder-cost${short ? ' is-short' : ''}`}
+                  style={next && !short ? { color: money.color } : undefined}
                 >
-                  <td className="ladder-lvl">
-                    {row.level}
-                    {now && <span className="ladder-mark">ahora</span>}
-                    {slots > 0 && (
-                      <Automata count={slots} level={row.level} role={soldier.role} size={20} />
-                    )}
-                  </td>
-                  <td
-                    className={`ladder-cost${short ? ' is-short' : ''}`}
-                    style={next && !short ? { color: money.color } : undefined}
-                  >
-                    {formatAmount(cost)}
-                    {reserves.map(([key, amount]) => (
-                      <span
-                        key={key}
-                        className={`tag${next && lacks(key, amount) ? ' is-short' : ''}`}
-                        style={{ '--res': resourceMeta(key).color, marginLeft: 6 }}
-                        title={next && lacks(key, amount)
-                          ? `Te faltan: ${missingText({ [key]: amount }, wallet)}`
-                          : resourceMeta(key).label}
-                      >
-                        <ResourceIcon resource={key} size={11} />
-                        {formatAmount(amount)}
-                      </span>
-                    ))}
-                  </td>
-                  {(isPost
-                    // Sin daño, una raya y no un cero.
-                    ? [row.vida, row.dano].map((value) => (
-                      Number(value) > 0 ? Number(value).toLocaleString('es-ES') : '—'
-                    ))
-                    : [efectos ? efectos[row.level - 1] ?? '—' : `${formatAmount(perHour(row.rate))}/h`]
-                  ).map((value, i) => (
-                    <td
-                      key={i}
-                      className="ladder-out"
-                      style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
+                  {formatAmount(cost)}
+                  {reserves.map(([key, amount]) => (
+                    <span
+                      key={key}
+                      className={`tag${next && lacks(key, amount) ? ' is-short' : ''}`}
+                      style={{ '--res': resourceMeta(key).color, marginLeft: 6 }}
+                      title={next && lacks(key, amount)
+                        ? `Te faltan: ${missingText({ [key]: amount }, wallet)}`
+                        : resourceMeta(key).label}
                     >
-                      {value}
-                    </td>
+                      <ResourceIcon resource={key} size={11} />
+                      {formatAmount(amount)}
+                    </span>
                   ))}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      )}
+                </td>
+                {(isPost
+                  // Sin daño, una raya y no un cero.
+                  ? [row.vida, row.dano].map((value) => (
+                    Number(value) > 0 ? Number(value).toLocaleString('es-ES') : '—'
+                  ))
+                  : [efectos ? efectos[row.level - 1] ?? '—' : `${formatAmount(perHour(row.rate))}/h`]
+                ).map((value, i) => (
+                  <td
+                    key={i}
+                    className="ladder-out"
+                    style={next ? { color: meta?.color ?? '#FFB894' } : undefined}
+                  >
+                    {value}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }
