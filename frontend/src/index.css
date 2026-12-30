@@ -162,7 +162,18 @@ button:disabled {
   position: relative;
 }
 
+/* El mapa en 3D, debajo del lienzo de las marcas, que es el que oye el ratón. */
+.map-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .map-canvas {
+  /* Encima del 3D. */
+  position: relative;
   display: block;
   /* Guante de trabajo en lugar de la flecha del sistema; `grab` mientras no haya arte. */
   cursor: grab;
