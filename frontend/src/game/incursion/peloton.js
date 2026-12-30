@@ -29,6 +29,8 @@ export const YO = {
  * - y, si hacen falta: `alMorir(b)`, `alEstallar(x, z, r, mio)`, `alDisparar()`, `alCanonear()`,
  *   `velocidad(b)`, `cruzan(x0, z0, dx, dz, largo)` (lo que para una bala además de los bichos) y
  *   `trasTiro(m, quien, cruzados)`.
+ * - en la incursión: `oye` (desde dónde os oyen los dormidos), `mordisco` y `cuerpo` (lo que
+ *   ocupáis para ellos) y `estorbo` (`{ cerca, cada, minimo }`: lo que te frena cada uno encima).
  * - solo en la conquista a pie (`../pilones/simulacion.js`): `salida` y `escolta` (dónde y cuántos
  *   empiezan), `olvido` (lo deprisa que se pierde lo que llevabas levantando a uno), `cosas()` (lo
  *   que los bichos muerden además de a vosotros), `golpea(o, n)`, `elige(b)` (a por qué va uno) y,
@@ -220,8 +222,17 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       mx = yo.ix * 3.1
       mz = yo.iz * 3.1
     }
-    yo.x += mx * yo.velocidad * dt
-    yo.z += mz * yo.velocidad * dt
+    // Con `estorbo`, cada bicho que tienes encima te frena: solo el impulso te saca de en medio.
+    let paso = 1
+    if (reglas.estorbo && yo.impulso <= 0) {
+      let encima = 0
+      for (const b of bichos) {
+        if (!b.dead && !b.dormido && hypot(b.x - yo.x, b.z - yo.z) < b.d.r + reglas.estorbo.cerca) encima += b.k ? 2 : 1
+      }
+      paso = max(reglas.estorbo.minimo, 1 - encima * reglas.estorbo.cada)
+    }
+    yo.x += mx * yo.velocidad * paso * dt
+    yo.z += mz * yo.velocidad * paso * dt
     yo.mv = min(1, hypot(mx, mz))
     C.encierra(yo, 1.1)
     const dx = mando.ax - yo.x
@@ -378,8 +389,10 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     if (b.lento > 0) b.lento -= dt
     if (b.cebo && ((b.cebo.s -= dt) <= 0 || b.cebo.m.down)) b.cebo = null
     if (b.dormido) {
-      const r = b.k === 2 ? 8 : 7.5
-      if (todos.some((m) => !m.down && hypot(m.x - b.x, m.z - b.z) < r)) despierta(b.x, b.z, 5)
+      // Con `oye`, os oyen venir de lejos, si no hay pared por medio, y se levantan en tropel.
+      const r = reglas.oye ?? (b.k === 2 ? 8 : 7.5)
+      if (todos.some((m) => !m.down && hypot(m.x - b.x, m.z - b.z) < r
+        && (!reglas.oye || C.recto(m.x, m.z, b.x, b.z, 0)))) despierta(b.x, b.z, reglas.oye ? 9 : 5)
       return
     }
     if (b.stun > 0) {
@@ -418,7 +431,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
         b.wind = 0.95
         return
       }
-    } else if (q < b.d.r + (m.r ? m.r + 0.25 : 1.15)) {
+    } else if (q < b.d.r + (m.r ? m.r + 0.25 : reglas.mordisco ?? 1.15)) {
       b.a = atan2(m.z - b.z, m.x - b.x)
       b.bite -= dt
       if (b.bite <= 0) {
@@ -467,7 +480,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
         const dx = a.x - m.x
         const dz = a.z - m.z
         const q = hypot(dx, dz) || 0.01
-        const l = a.d.r + (m.r ?? 0.8)
+        const l = a.d.r + (m.r ?? reglas.cuerpo ?? 0.8)
         if (q < l) {
           a.x += (dx / q) * (l - q)
           a.z += (dz / q) * (l - q)

@@ -8,33 +8,58 @@ import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearAnillo } from './anillo'
 import { crearEscenario } from './escenario'
 import { CARGA } from './simulacion'
+import { azar } from '../muralla/geometria'
 
-const { PI, cos, sin, min, max, hypot, floor } = Math
+const { PI, cos, sin, min, max, hypot, floor, atan2, abs } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 // Con hielo o con vetas, las paredes cambian de color en una de cada dos franjas.
 const TENIDAS = { hielo: ['#a9dcea', 0.75], deposito: ['#e0a63a', 0.6] }
+// Tres terrenos, según la semilla del nido: roca roja, ceniza y ocre.
+const TERRENOS = [
+  { bandas: BANDAS, arena: ['#b07a58', '#d9ab80'], cielo: '#5a2a2c' },
+  { bandas: ['#6f6470', '#574c5c', '#857a86', '#4a4050', '#7a6e7c', '#3e3444'], arena: ['#8a7780', '#b9a6aa'], cielo: '#3a2c3c' },
+  { bandas: ['#c9a05a', '#a8803f', '#d8b672', '#8f6a33', '#bf9650', '#7a5a2c'], arena: ['#bf9866', '#e8cf9c'], cielo: '#6a4a2c' },
+]
+// La muralla de la que se sale: cierra el cañón por detrás de la salida.
+const PUERTA = { x: -7.6, hueco: 3.4, alto: 5.2 }
 
 export function crearEscena(lienzo, J) {
   const canon = J.canon
   // Los túneles abiertos llevan la misma barra que el gigante.
-  const bocas = J.tuneles.map((u) => ({
-    uid: `tunel-${u.i}`, barra: true, x: u.x, z: u.z, d: { s: 1 }, hp0: u.max,
+  const conBarra = (u, uid, s) => ({
+    uid, barra: true, x: u.x, z: u.z, d: { s }, hp0: u.max, nido: !!u.nido,
     get hp() { return u.hp },
     get dead() { return u.sellado },
     get estallidos() { return u.estallidos },
-  }))
+  })
+  const bocas = [...J.tuneles.map((u) => conBarra(u, `tunel-${u.i}`, 1)), conBarra(J.coraza, 'coraza', 2.6)]
   // Aquí el gigante está metido en faena cuando despierta; el túnel, cuando lo tienes cerca.
-  const entrado = (b) => (b.barra ? hypot(b.x - J.yo.x, b.z - J.yo.z) < 18 : !b.dormido)
+  const entrado = (b) => (b.nido ? J.S.alerta : b.barra ? hypot(b.x - J.yo.x, b.z - J.yo.z) < 18 : !b.dormido)
   const E = crearEscenario(lienzo, J, { entrado, bocas })
   const { scene, mat, fx, rr, R, calma, disco, estallido, polvo } = E
   const xs = canon.nodos.map((n) => n[0])
   const zs = canon.nodos.map((n) => n[1])
+  const terreno = J.primera ? TERRENOS[0] : TERRENOS[floor(azar(J.canon.nodos.length * 7919 + floor(canon.nido[0] * 13))() * 3)]
+  scene.background.set(terreno.cielo)
+  scene.fog.color.set(terreno.cielo)
+  const [nx, nz, nr] = canon.nido
+  // Detrás de la muralla el suelo sigue llano: es el patio de la colonia, no más roca.
+  const conPatio = (x, z) => {
+    const w = canon.pared(x, z)
+    if (x > PUERTA.x + 1) return w
+    const patio = max(abs(z) - 17, PUERTA.x - 26 - x)
+    return patio < w.d ? { d: patio, px: PUERTA.x - 8, pz: 0 } : w
+  }
 
   E.suelo({
     xs,
     zs,
     tenida: TENIDAS[J.pista],
-    sombra: (x, z) => max(0, 1 - hypot(x - canon.nido[0], z - canon.nido[1]) / 24),
+    pared: conPatio,
+    bandas: terreno.bandas,
+    arena: terreno.arena,
+    // Cuanto más cerca del nido, más negro: se nota que se llega.
+    sombra: (x, z) => max(0, 1 - hypot(x - nx, z - nz) / (nr + 34)) ** 1.4,
   })
   function pintaPista() {
     if (J.pista === 'hielo' || J.pista === 'deposito') {
@@ -68,15 +93,71 @@ export function crearEscena(lienzo, J) {
   }
 
   pintaPista()
-  // La salida: el portón y una baliza.
-  malla(scene, une(C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, -5), C('#8f959e', 0.8, 5, 1.2, -5.5, 2.5, 5),
-    C('#6c727b', 1, 1, 11, -5.5, 5.2, 0), C('#e0a33a', 1.06, 0.35, 11.05, -5.5, 4.75, 0)), mat.METAL)
-  malla(scene, luces(C('#fff', 0.2, 0.3, 8.6, -4.95, 5.2, 0)), brillo('#7df0ff', 2.6), false)
+  // La salida: la puerta de nuestra muralla, que cierra el cañón de lado a lado, y una baliza.
+  {
+    const { x, hueco, alto } = PUERTA
+    const largo = 15
+    const lienzo = (z) => {
+      const n = 9
+      return [
+        C('#9a948a', 1.7, alto, largo, x, alto / 2, z), C('#8d877b', 2.3, 0.6, largo, x, 0.3, z),
+        C('#e0a33a', 1.76, 0.18, largo, x, alto - 0.5, z),
+        varios(n, (i) => C('#a39d90', 1.7, 0.6, (largo / n) * 0.55, x, alto + 0.3, z - largo / 2 + (largo / n) * (i + 0.5))),
+        // Los contrafuertes, por fuera.
+        varios(3, (i) => C('#857f74', 0.9, alto * 0.7, 0.9, x + 1.1, alto * 0.35, z - largo / 2 + (largo / 3) * (i + 0.5))),
+      ]
+    }
+    const lado = (s) => [
+      lienzo(s * (hueco + 1.2 + largo / 2)),
+      // La torre de la puerta, con su foco.
+      C('#7d786f', 3, alto + 2.6, 2.4, x, (alto + 2.6) / 2, s * (hueco + 1.2)),
+      C('#e0a33a', 3.2, 0.5, 2.6, x, alto + 2.6, s * (hueco + 1.2)),
+      C('#5f5b54', 2.4, 0.9, 1.8, x, alto + 3.3, s * (hueco + 1.2)),
+      // La hoja, abierta hacia fuera.
+      C('#4b4e57', hueco * 0.95, alto - 1.2, 0.35, x + 1.6 + hueco * 0.45, (alto - 1.2) / 2, s * (hueco + 0.2)),
+      varios(3, (i) => C('#e0a33a', hueco * 0.95, 0.14, 0.4, x + 1.6 + hueco * 0.45, 0.9 + i * 1.3, s * (hueco + 0.2))),
+      // Erizos y sacos a la entrada.
+      varios(2, (i) => [0.6, 2.2, 3.8].map((g) => T('#3a3d44', [x + 6 + i * 4 - cos(g) * 1.1, 0, s * (6 + i * 1.5) - sin(g) * 1.1],
+        [x + 6 + i * 4 + cos(g) * 1.1, 1.5, s * (6 + i * 1.5) + sin(g) * 1.1], 0.12, 0.12, 4))),
+      varios(5, (i) => B('#8a7a5a', 0.5, x + 3.2 + (i % 3) * 0.95, 0.3 + floor(i / 3) * 0.5, s * (hueco + 2.6), 1.2, 0.6, 0.8, 0)),
+    ]
+    malla(scene, une(lado(-1), lado(1),
+      C('#6c727b', 2.2, 1.3, hueco * 2 + 2.4, x, alto + 0.9, 0), C('#e0a33a', 2.26, 0.3, hueco * 2 + 2.4, x, alto + 0.3, 0),
+      // El rastrillo, levantado.
+      C('#33363d', 0.5, 1.8, hueco * 2, x, alto - 0.9, 0),
+      // La losa de la entrada, con las marcas hacia el cañón.
+      C('#77736c', 13, 0.14, hueco * 2 + 3, x + 5, 0.07, 0),
+      varios(4, (i) => [-1, 1].map((s) => C('#e0a33a', 1.6, 0.16, 0.3, x + 3 + i * 2.6, 0.08, s * 0.9, 0, s * 0.6)))), mat.METAL)
+    malla(scene, luces(C('#fff', 0.2, 0.3, hueco * 2, x + 1.15, alto + 0.9, 0),
+      [-1, 1].map((s) => C('#fff', 0.5, 0.5, 0.9, x + 1.3, alto + 3.3, s * (hueco + 1.2)))), brillo('#7df0ff', 2.6), false)
+    for (const s of [-1, 1]) {
+      const foco = new THREE.SpotLight('#cfefff', 45, 40, 0.5, 0.8, 1.2)
+      foco.position.set(x + 1.3, alto + 3.3, s * (hueco + 1.2))
+      foco.target.position.set(x + 22, 0, s * 2)
+      scene.add(foco, foco.target)
+    }
+  }
   const baliza = disco('#7df0ff', 6)
   baliza.position.set(canon.salida[0], 0.25, canon.salida[1])
 
-  // El nido: el núcleo, los huevos y las costillas. Todo bajo: hay que quedarse justo aquí.
-  const [nx, nz] = canon.nido
+  // El nido. Por donde se llega queda abierto; por detrás (lejos de la cámara), las espinas altas.
+  const llegada = atan2(canon.nodos[canon.camino[1]][1] - nz, canon.nodos[canon.camino[1]][0] - nx)
+  const QUITINA = ['#2a121e', '#3a1c30', '#1e0d18']
+  const espinas = varios(15, (i) => {
+    const a = llegada + 0.55 + (i / 14) * (PI * 2 - 1.1)
+    const q = nr - rr(0.6, 2.2)
+    const [bx, bz] = [nx + cos(a) * q, nz + sin(a) * q]
+    // Las de delante, bajas, para no tapar a nadie.
+    const alto = (sin(a) < 0.15 ? rr(8, 12.5) : rr(2.4, 3.6)) * (J.primera ? 0.7 : 1)
+    const hacia = (k, y) => [bx - cos(a) * alto * k, y, bz - sin(a) * alto * k]
+    return [
+      T(QUITINA[i % 3], [bx, 0, bz], hacia(0.08, alto * 0.45), 0.85, 0.55, 6),
+      T(QUITINA[(i + 1) % 3], hacia(0.08, alto * 0.45), hacia(0.27, alto * 0.8), 0.55, 0.3, 6),
+      T('#4a2440', hacia(0.27, alto * 0.8), hacia(0.5, alto), 0.3, 0.03, 6),
+      // Un espolón a media altura.
+      T(QUITINA[0], hacia(0.06, alto * 0.4), [bx + cos(a + 1.3) * 1.6, alto * 0.62, bz + sin(a + 1.3) * 1.6], 0.24, 0.02, 5),
+    ]
+  })
   const costillas = varios(9, (i) => {
     const a = (i / 9) * PI * 2
     const en = (r, y) => [nx + cos(a) * r, y, nz + sin(a) * r]
@@ -85,27 +166,83 @@ export function crearEscena(lienzo, J) {
       T('#4a2440', en(3.7, 1.6), en(2.4, 2.4), 0.3, 0.05, 6),
     ]
   })
-  const huevos = varios(34, () => {
+  const huevos = varios(J.primera ? 30 : 70, () => {
     const a = rr(0, 6.3)
-    const q = rr(6.5, 9.5)
-    return B(['#c98a5a', '#a86a48', '#d9a06a'][floor(R() * 3)], rr(0.4, 0.75), nx + cos(a) * q, 0.4,
+    const q = rr(6.5, nr - 1.5)
+    return B(['#c98a5a', '#a86a48', '#d9a06a'][floor(R() * 3)], rr(0.4, 0.85), nx + cos(a) * q, 0.4,
       nz + sin(a) * q, 0.85, 1.25, 0.85, 1)
   })
+  // Los despojos: lo que queda de los que entraron antes.
+  const despojos = varios(7, (i) => {
+    const a = llegada + rr(-1.2, 1.2)
+    const q = rr(nr * 0.5, nr + 10)
+    const [x, z] = [nx + cos(a) * q, nz + sin(a) * q]
+    if (canon.pared(x, z).d > -1.5) return []
+    return i % 2
+      ? [C('#5f6670', 1.4, 0.7, 1, x, 0.3, z, 0.3, rr(0, 3), 0.2), T('#3a3d44', [x, 0.3, z], [x + 1.2, 1.3, z + 0.5], 0.1, 0.08, 5),
+        C('#e0a33a', 0.5, 0.2, 0.7, x + 0.6, 0.2, z - 0.7, 0, rr(0, 3))]
+      : varios(4, (k) => T('#d8cdb8', [x + k * 0.35 - 0.6, 0, z], [x + k * 0.35 - 0.6 + rr(-0.2, 0.2), rr(0.7, 1.3), z + rr(-0.5, 0.5)], 0.07, 0.03, 4))
+  })
+  malla(scene, une(espinas, despojos), mat.VC)
   // Con material propio: desde la carga se vuelven translúcidos, para que no tapen a nadie.
   const restos = mat.METAL.clone()
   malla(scene, une(costillas, huevos), restos)
-  const nucleo = malla(scene, ico(1.7, 2), new THREE.MeshStandardMaterial({
+  // Las venas: bajan del nido por el camino, y laten hacia él.
+  const venas = brillo('#9fc22e', 0.4)
+  {
+    const tiras = []
+    const ruta = canon.camino.map((i) => canon.nodos[i])
+    let hecho = 0
+    for (let i = 0; i < ruta.length - 1 && hecho < nr + 48; i++) {
+      const [ax, az] = ruta[i]
+      const [bx, bz] = ruta[i + 1]
+      const l = hypot(bx - ax, bz - az)
+      for (const lado of [-1, 0, 1]) {
+        let [px, pz] = [ax, az]
+        const n = Math.ceil(l / 2.2)
+        for (let k = 1; k <= n && hecho + (k / n) * l < nr + 48; k++) {
+          const t = k / n
+          const fuera = lado * (1.6 + sin(k * 1.7 + i) * 0.9) + rr(-0.5, 0.5)
+          const qx = ax + (bx - ax) * t - ((bz - az) / l) * fuera
+          const qz = az + (bz - az) * t + ((bx - ax) / l) * fuera
+          const g = max(0.04, 0.17 * (1 - (hecho + t * l) / (nr + 50)))
+          if (canon.pared(qx, qz).d < -0.6) tiras.push(T('#fff', [px, 0.12, pz], [qx, 0.12, qz], g, g * 0.85, 4))
+          ;[px, pz] = [qx, qz]
+        }
+      }
+      hecho += l
+    }
+    if (tiras.length) malla(scene, luces(tiras), venas, false)
+  }
+  const nucleo = malla(scene, ico(1.9, 2), new THREE.MeshStandardMaterial({
     color: '#4a1a2c', emissive: '#c8f04a', emissiveIntensity: 0.3, roughness: 0.25, flatShading: true,
   }))
-  nucleo.position.set(nx, 0.6, nz)
-  const luzNido = new THREE.PointLight('#c8f04a', 16, 18, 1.5)
-  luzNido.position.set(nx, 3, nz)
-  scene.add(luzNido)
+  nucleo.position.set(nx, 0.7, nz)
+  // La coraza: placas de quitina sobre el núcleo, que se agrietan y saltan.
+  const coraza = new THREE.Group()
+  coraza.position.set(nx, 0, nz)
+  scene.add(coraza)
+  const placas = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.45, metalness: 0.2, flatShading: true, emissive: '#ff3a10', emissiveIntensity: 0,
+  })
+  malla(coraza, une(varios(11, (i) => {
+    const a = (i / 11) * PI * 2 + rr(-0.15, 0.15)
+    const alto = i % 2 ? 2.1 : 1.1
+    return [
+      pon(tinta(ico(1.25, 0), QUITINA[i % 3]), cos(a) * 2.1, alto, sin(a) * 2.1, 0.55, 1.25, 1, 0, -a, i % 2 ? 0.5 : 0.2),
+      T(QUITINA[2], [cos(a) * 2.9, 0, sin(a) * 2.9], [cos(a) * 2.5, 2.6 + (i % 3) * 0.5, sin(a) * 2.5], 0.3, 0.02, 5),
+    ]
+  }), pon(tinta(ico(1.9, 1), QUITINA[0]), 0, 2.7, 0, 1, 0.5, 1)), placas)
+  const luzNido = new THREE.PointLight('#c8f04a', 22, 26, 1.5)
+  luzNido.position.set(nx, 3.4, nz)
+  const luzIra = new THREE.PointLight('#ff3a10', 0, 34, 1.4)
+  luzIra.position.set(nx, 5, nz)
+  scene.add(luzNido, luzIra)
   /** De 0 (macizo) a 1 (translúcido). */
   let velo = 0
   function vela(sube, dt) {
     velo = max(0, min(1, velo + (sube ? dt : -dt) * 3))
-    for (const [m, hasta] of [[restos, 0.35], [nucleo.material, 0.3]]) {
+    for (const [m, hasta] of [[restos, 0.35], [nucleo.material, 0.3], [placas, 0.4]]) {
       const ve = velo > 0
       if (m.transparent !== ve) {
         m.transparent = ve
@@ -174,6 +311,18 @@ export function crearEscena(lienzo, J) {
   let ultimo = 0
   const propios = {
     sellado({ x, z }) { polvo(x, z, 10, 2.5, '#a06a4a', 3, 1.4, 0.7) },
+    // El nido os oye: un fogonazo rojo y una onda que cruza la sala.
+    alerta({ x, z }) {
+      fx.wave(x, z, nr * 1.5, '#ff5a2a', 1.1)
+      fx.boomLight(x, z, '#ff3a10', calma ? 40 : 160)
+      fx.burst(x, 1.5, z, 40, ['#c8f04a', '#4a2440', '#ff5a2a'], 10, { up: 9, s: 1.3 })
+    },
+    rota({ x, z }) {
+      coraza.visible = false
+      fx.wave(x, z, 9, '#c8f04a', 0.6)
+      fx.burst(x, 1.6, z, 70, QUITINA.concat('#c8f04a'), 13, { up: 12, s: 2 })
+      fx.boomLight(x, z, '#c8f04a', calma ? 40 : 200)
+    },
     // Una emboscada no es un túnel: el suelo se raja, salta a pedazos y la grieta se queda.
     brota({ x, z }) {
       // Una raja larga y quebrada, con sus ramales: ni redonda ni con borde de piedras.
@@ -228,14 +377,23 @@ export function crearEscena(lienzo, J) {
         v.cerrado.visible = u.sellado
         v.luz.material.emissiveIntensity = 0.7 + sin(S.t * 3 + i) * 0.25
       })
-      const late = calma ? 1 : 1 + sin(S.t * (S.fase === 'ida' ? 2 : 6)) * 0.05
-      nucleo.scale.set(late, late * 0.7, late)
-      nucleo.material.emissiveIntensity = 0.16 + (late - 1) * 1.2
-      luzNido.intensity = 16 * late
+      const prisa = S.fase !== 'ida' ? 6 : S.alerta ? 4 : 1.6
+      const late = calma ? 1 : 1 + sin(S.t * prisa) * (S.alerta ? 0.08 : 0.04)
+      const abierto = J.coraza.sellado
+      nucleo.scale.set(late, late * (abierto ? 0.9 : 0.7), late)
+      nucleo.material.emissiveIntensity = (abierto ? 0.5 : 0.16) + (late - 1) * 2.4
+      luzNido.intensity = (abierto ? 34 : 22) * late
+      // Las placas se agrietan en rojo según pierden aguante, y tiemblan con cada golpe.
+      const rota = 1 - max(0, J.coraza.hp) / J.coraza.max
+      placas.emissiveIntensity = rota * 0.9 + (S.alerta ? 0.08 + (late - 1) * 1.5 : 0)
+      coraza.scale.setScalar(1 + (late - 1) * 0.4)
+      luzIra.intensity = S.alerta && !abierto ? 30 + sin(S.t * 5) * 14 : 0
+      venas.emissiveIntensity = calma ? 0.4 : 0.22 + 0.3 * max(0, sin(S.t * prisa * 0.5)) + (S.alerta ? 0.35 : 0)
       vela(S.fase !== 'ida', dt)
       // Y a los autómatas se les ve aunque se les eche la horda encima.
       E.transparenta(S.fase !== 'ida')
       bomba.visible = S.fase !== 'ida'
+      coraza.visible = !abierto
       piloto.visible = S.fase === 'huida' ? S.cuenta % 0.5 > 0.25 : (S.carga * 13) % 1 > 0.5
       baliza.rotation.y = -S.t * 0.5
       baliza.material.opacity = S.fase === 'huida' ? 1 : 0.35

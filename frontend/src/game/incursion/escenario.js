@@ -131,7 +131,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
    * El suelo, que sube en escalones donde empieza la pared. `xs` y `zs`, hasta dónde llega el mapa;
    * `tenida`, el color de una de cada dos franjas; `sombra(x, z)`, de 0 a 1, lo oscuro del suelo.
    */
-  function suelo({ xs, zs, tenida, sombra, pared = canon.pared }) {
+  function suelo({ xs, zs, tenida, sombra, pared = canon.pared, bandas = BANDAS, arena = ['#b07a58', '#d9ab80'] }) {
     limites = [xs, zs]
     const [x0, x1] = [Math.min(...xs) - 34, Math.max(...xs) + 34]
     const [z0, z1] = [Math.min(...zs) - 40, Math.max(...zs) + 30]
@@ -141,7 +141,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
     const c = new Float32Array(p.count * 3)
     const K = new THREE.Color()
     const tinte = new THREE.Color(tenida?.[0])
-    const [claro, hondo] = [new THREE.Color('#d9ab80'), new THREE.Color('#2e1428')]
+    const [claro, hondo] = [new THREE.Color(arena[1]), new THREE.Color('#1c0a1a')]
     const ruido = (x, z) => sin(x * 0.31 + sin(z * 0.23) * 2) * 0.5 + sin(z * 0.37 + x * 0.11) * 0.3
       + sin((x - z) * 0.9) * 0.2
     for (let i = 0; i < p.count; i++) {
@@ -158,11 +158,11 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       const alto = d <= 0 ? n * 0.1 : min(9, (k + f) * 2.1) * (1 - 0.45 * delante)
       p.setXYZ(i, x, alto, z)
       if (d <= 0.1) {
-        K.set('#b07a58').lerp(claro, min(1, max(0, n * 0.6 + 0.4)))
+        K.set(arena[0]).lerp(claro, min(1, max(0, n * 0.6 + 0.4)))
           .lerp(hondo, min(0.8, sombra(x, z) * 1.1))
       } else {
         const banda = floor(alto / 1.05)
-        K.set(BANDAS[banda % BANDAS.length])
+        K.set(bandas[banda % bandas.length])
         if (tenida && banda % 2 === 0) K.lerp(tinte, tenida[1])
         K.multiplyScalar(f < 1 ? 0.5 : 0.72)
       }
@@ -181,7 +181,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       const { d } = pared(x, z)
       if (d <= -1.3 || d >= 0.4) continue
       const s = rr(0.25, 0.9)
-      piedras.push(pon(tinta(ico(s, 0), BANDAS[i % 6]), x, s * 0.3, z, 1, 0.8, 1, rr(0, 3), rr(0, 3), 0))
+      piedras.push(pon(tinta(ico(s, 0), bandas[i % 6]), x, s * 0.3, z, 1, 0.8, 1, rr(0, 3), rr(0, 3), 0))
     }
     if (piedras.length) malla(scene, une(piedras), mat.VC)
   }
@@ -368,6 +368,12 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       v.g.rotation.y = -m.a
       // La torreta ya mira donde el cuerpo.
       if (v.sano.rodillo) v.sano.rodillo.rotation.z -= m.mv * 14 * dt
+      // El soldado anda: las piernas se alternan mientras se mueve, y se juntan al parar.
+      if (v.sano.piernas) {
+        v.paso = m.mv && !m.down ? (v.paso ?? 0) + dt * 11 : 0
+        const abre = m.mv && !m.down ? sin(v.paso) * 0.6 : 0
+        v.sano.piernas.forEach((g, k) => { g.rotation.z += ((k ? -abre : abre) - g.rotation.z) * min(1, dt * 18 + (dt <= 0 ? 1 : 0)) })
+      }
       v.halo.position.set(m.x, 0.2, m.z)
       v.halo.scale.setScalar(m.down ? 3.6 : m.yo ? 2.4 : 1.5)
       v.halo.material.opacity = m.down || m.yo ? 1 : 0.3

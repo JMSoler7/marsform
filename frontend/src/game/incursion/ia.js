@@ -29,8 +29,8 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
       ex = (azar() - 0.5) * k * 2
       ez = (azar() - 0.5) * k * 2
     }
-    const tunel = J.tuneles.find((t) => !t.sellado && Math.hypot(t.x - yo.x, t.z - yo.z) < 21
-      && canon.recto(yo.x, yo.z, t.x, t.z, 0))
+    const tunel = [...J.tuneles, ...(S.alerta ? [J.coraza] : [])].find((t) => !t.sellado
+      && Math.hypot(t.x - yo.x, t.z - yo.z) < 21 && canon.recto(yo.x, yo.z, t.x, t.z, 0))
     const meta = S.fase === 'huida' ? canon.salida : canon.nido
     const [gx, gz] = canon.rumbo(yo, { x: meta[0], z: meta[1] })
     let mx = gx - yo.x
@@ -39,7 +39,11 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
     mx /= l
     mz /= l
     const prisa = S.fase === 'huida'
-    if (S.fase === 'carga' && Math.hypot(yo.x - canon.nido[0], yo.z - canon.nido[1]) < 4) mx = mz = 0
+    const alNido = Math.hypot(yo.x - canon.nido[0], yo.z - canon.nido[1])
+    if (S.fase === 'carga' && alNido < 4) mx = mz = 0
+    // Con la coraza entera se le dispara desde fuera, sin meterse en medio.
+    if (S.fase === 'ida' && !J.coraza.sellado && alNido < 12 && alNido > 5
+      && canon.recto(yo.x, yo.z, canon.nido[0], canon.nido[1], 0)) mx = mz = 0
     // Tras un recodo no hay a qué pararse a disparar: se sigue andando.
     if (!prisa && cerca && q < 12 && canon.recto(yo.x, yo.z, cerca.x, cerca.z, 0)) {
       // Con bichos encima recula; con ellos a tiro, se para.
@@ -54,7 +58,8 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
     }
     mando.x = mx
     mando.z = mz
-    const t = cerca && q < 20 ? cerca : tunel
+    // A la coraza se le tira aunque haya bichos lejos: si no, no cae nunca.
+    const t = cerca && q < (tunel?.nido ? 9 : 20) ? cerca : tunel
     enfria = yo.calor > 0.85 ? true : yo.calor < 0.35 ? false : enfria
     mando.fuego = !!t && !enfria
     if (t) {

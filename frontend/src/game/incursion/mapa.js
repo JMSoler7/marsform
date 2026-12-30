@@ -9,13 +9,16 @@ const { abs, hypot, min, max, sin, cos, atan2, floor, PI } = Math
 
 export const FORMAS = ['pasillo', 'salas', 'horquilla', 'anillo']
 // Los que duermen en un cañón entero, antes de contar el nivel y la escolta.
-const DORMIDOS = 120
-const EN_EMBOSCADA = 52
+const DORMIDOS = 150
+const EN_EMBOSCADA = 60
 // El nivel a partir del cual el cañón ya no se alarga más.
 const NIVEL_LARGO = 7
 // Lo que hay como poco de un túnel a una emboscada y a una grieta: con lo que se desperdigan al
 // salir, nada asoma a menos de 7 de un túnel.
 export const LEJOS = { emboscada: 12, grieta: 10 }
+// El cañón, más ancho que el plano y algo más largo: hay sitio para rodear, y ellos ocupan más.
+const ANCHO = 1.32
+const LARGO = 1.14
 
 /**
  * Un plano vacío y con qué se va llenando. `nodos` son `[x, z, medio ancho]`, y el 0 es la salida,
@@ -237,10 +240,10 @@ export function creaCanon(semilla, { primera = false, nivel = 1, tuneles = 6 } =
   const forma = primera ? 'corta' : formaDe(semilla)
   const k = min(1, max(0, nivel - 1) / (NIVEL_LARGO - 1))
   const plan = primera ? corto(R) : PLANOS[forma](R, k)
-  const nodos = plan.nodos.map(([x, z, r]) => [x, z * lado, r])
-  const desde = (i, dx, dz) => [nodos[i][0] + dx, nodos[i][1] + dz * lado]
+  const nodos = plan.nodos.map(([x, z, r]) => [x * LARGO, z * lado * LARGO, r * ANCHO])
+  const desde = (i, dx, dz) => [nodos[i][0] + dx * ANCHO, nodos[i][1] + dz * lado * ANCHO]
   const nido = nodos[plan.nido]
-  const aristas = plan.aristas
+  const aristas = plan.aristas.map(([i, j, estrecho, ancho]) => [i, j, estrecho, ancho && ancho * ANCHO])
 
   /** Lo que falta para la pared (negativo dentro) y el punto del eje del que cuelga. */
   function pared(x, z) {
@@ -413,7 +416,7 @@ export function creaCanon(semilla, { primera = false, nivel = 1, tuneles = 6 } =
     grupos: plan.grupos.map(({ i, dx, dz, r, peso, n, gordos }) => {
       const [x, z] = desde(i, dx, dz)
       const todos = n ?? Math.round((DORMIDOS * peso) / pesos)
-      return { x, z, r, n: todos, gordos: gordos ?? Math.round(todos * 0.25) }
+      return { x, z, r: r * ANCHO, n: todos, gordos: gordos ?? Math.round(todos * 0.25) }
     }),
     grietas,
     guardian: alNido(PI + 0.45 * lado, nido[2] * 0.55),

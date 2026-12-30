@@ -408,8 +408,8 @@ export default function GamePage() {
   /** Montar un módulo guardado en una de las máquinas de su chasis. */
   const handleMount = async (indice, soldier) => {
     const done = await workAction(() => api.post('/marsform/maquinas/montar/', { indice, soldier }))
-    // El aviso de la celda recién ganada pasa a decir dónde ha quedado.
-    if (done) setPremio((was) => was && { ...was, elegir: false, indice: null, soldier })
+    // Elegida la máquina, el aviso de la celda recién ganada se cierra solo.
+    if (done) setPremio(null)
   }
 
   /** Comprar un nivel de una barra del tirador. */

@@ -189,9 +189,10 @@ async function juega(base) {
   // El módulo, montado solo en la única máquina.
   const aviso = page.locator('[data-testid="premio"]')
   await aviso.waitFor()
-  assert.match(await aviso.innerText(), /Montado en Trípode 1/i)
+  assert.match(await aviso.innerText(), /Ya está montado/i)
+  assert.equal(await aviso.locator('.is-nuevo').count() > 0, true, 'la tarjeta no enseña lo ganado')
   await foto('3-modulo')
-  await aviso.getByRole('button', { name: 'Al mapa' }).click()
+  await aviso.locator('[data-testid="maquina-elige"]').click()
   jugador = await pide('player/')
   assert.ok(jugador.soldiers[0].modulos.some((one) => one.nivel > 0), 'el módulo no está montado')
   assert.equal(jugador.modulos_guardados.length, 0)
@@ -269,9 +270,9 @@ async function juega(base) {
     }
     // El módulo de la celda: se cierra su aviso (o se elige la primera máquina).
     await aviso.waitFor()
-    const elegir = aviso.locator('.premio-elegir .btn-go').first()
-    if (await elegir.count()) await elegir.click()
-    await aviso.getByRole('button', { name: 'Al mapa' }).click()
+    const elegir = aviso.locator('[data-testid="maquina-elige"]').first()
+    await elegir.click()
+    await aviso.waitFor({ state: 'detached' })
   }
   assert.ok(tomado, 'no se ha llegado al taller')
   // La máquina nueva se anuncia y queda en el parque, con su número.

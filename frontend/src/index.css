@@ -3142,5 +3142,16 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .maquina-modulos li.is-puesto b { color: var(--amber); }
 .maquina-efectos { margin: 0; font-size: 11px; opacity: 0.8; }
 .maquinas-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
-.premio-elegir { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.premio-elegir { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.premio { max-width: min(920px, calc(100vw - 32px)); width: auto; align-items: center; }
+.premio .maquina { width: 268px; }
+.maquina-barras li { grid-template-columns: 92px minmax(0, 1fr) 30px; opacity: 0.5; }
+.maquina-barras li.is-puesto, .maquina-barras li.is-gana { opacity: 1; }
+.maquina-barras li.is-gana .tirador-nombre { color: #9fe870; }
+.maquina-barras li.is-gana .tirador-nivel { color: #9fe870; }
+.tirador-tramos i.is-nuevo { background: #9fe870; animation: tramo-nuevo 0.9s ease-in-out infinite alternate; }
+@keyframes tramo-nuevo { from { opacity: 0.45; } to { opacity: 1; } }
+.maquina-elige { font: inherit; color: inherit; text-align: left; cursor: pointer; border: 1px solid transparent; }
+.maquina-elige:hover:not(:disabled), .maquina-elige:focus-visible { border-color: #9fe870; }
+.maquina-elige .maquina-cabeza { cursor: inherit; }
 .celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }

@@ -17,7 +17,7 @@ import { cuerpoAutomata } from './automatas'
 import { crearBarras } from './barras'
 import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
-import { crearCierre, dibujaColonia } from './colonia'
+import { crearCierre } from './colonia'
 import { dibujaAmbiente, LUCES, ponLuz } from './luz'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
@@ -211,7 +211,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     malla(scene, mergeGeometries(g), mat.VC)
   }
 
-  dibujaColonia(scene, mat)
+  // Dentro del muro no se pinta nada por ahora (el dueño, 30/12/2026): los edificios sueltos no
+  // decían nada. Queda por decidir qué va ahí (`docs/diseno.md` §12).
   dibujaAmbiente(scene, luz)
 
   // ---------- los muros ----------

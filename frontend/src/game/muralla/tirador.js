@@ -85,13 +85,21 @@ export function cuerpoInfante(mat, caido = false) {
   cuerpo.scale.setScalar(G * 1.2)
   cuerpo.position.y = 1.29 * G * 1.2
   b.add(cuerpo)
-  malla(cuerpo, une(figura(COLOR).filter((parte) => parte !== tripode), ametralladora(1.1)), mat.METAL)
+  // Sin las piernas del puesto: las suyas van aparte, colgadas de la cadera, para que ande.
+  malla(cuerpo, une(figura(COLOR).slice(3), ametralladora(1.1)), mat.METAL)
+  const piernas = [-1, 1].map((s) => {
+    const g = new THREE.Group()
+    g.position.set(-0.92, -0.5, 0)
+    malla(g, une(pierna(COLOR, s, -0.9)).translate(0.92, 0.5, 0), mat.METAL)
+    cuerpo.add(g)
+    return g
+  })
   if (!caido) malla(cuerpo, luces(C('#fff', 0.05, 0.1, 0.36, -0.585, 0.66, 0)), brillo(COLOR.visera, 1.15), false)
   if (caido) {
     cuerpo.rotation.x = Math.PI / 2
     cuerpo.position.y = 0.45
   }
-  return { b }
+  return { b, piernas }
 }
 
 /**
