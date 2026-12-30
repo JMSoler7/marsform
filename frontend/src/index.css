@@ -2057,6 +2057,15 @@ button.alarm:hover { filter: brightness(1.2); }
   cursor: pointer;
 }
 
+/* Lo que se intuye en la niebla: un punto que late, sin decir qué máquina es. */
+.world-algo {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffc478 0%, rgba(255, 150, 70, 0) 70%);
+}
+
 /* El inventario: una fila por edificio, y la cifra a la derecha en tabular para poder compararlas
    de un barrido vertical. */
 .stock-list { display: flex; flex-direction: column; }
@@ -3092,21 +3101,17 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   text-transform: uppercase;
   color: var(--amber);
 }
-.maquinas-tirador, .maquinas-guardados, .maquina { padding: 8px; }
-.tirador-barras { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.tirador-barra {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-  padding: 6px 8px;
-  text-align: left;
-  min-width: 0;
-}
-.tirador-nombre { display: flex; justify-content: space-between; gap: 6px; }
-.tirador-nombre b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; }
-.tirador-efecto { font-size: 11px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.maquinas-guardados, .maquina { padding: 8px; }
+.tirador-barras { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
+.tirador-barras li { display: grid; grid-template-columns: 96px minmax(0, 1fr) 16px 76px; align-items: center; gap: 6px; }
+.tirador-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tirador-tramos { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; height: 8px; }
+.tirador-tramos i { background: rgba(255, 255, 255, 0.12); border-radius: 1px; }
+.tirador-tramos i.is-lleno { background: var(--amber); }
+.tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; text-align: right; }
+.tirador-sube { padding: 2px 6px; min-height: 0; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.maquina-tu { grid-column: span 2; }
+.maquina-tu .maquina-cabeza { cursor: default; }
 .maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .maquina { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .maquina-cabeza {

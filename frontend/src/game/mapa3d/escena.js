@@ -310,29 +310,28 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     meta(s)
   }
 
-  // Los talleres por encontrar, a la vista a través de la niebla: sus siluetas (#831).
-  // En ámbar y algo más grandes que la máquina: sobre una niebla parda, una sombra oscura no se ve.
-  const sombra = new THREE.MeshBasicMaterial({ color: '#ffb44a', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false })
+  // Los talleres por encontrar, a través de la niebla: **solo se intuye que hay algo** (#831). Un
+  // resplandor tenue, el mismo para todos: qué máquina guarda no se sabe hasta despejar la zona.
+  // Varios discos, uno dentro de otro, cada vez más claros hacia el centro.
+  const sombra = new THREE.MeshBasicMaterial({ color: '#ffb44a', transparent: true, opacity: 0.055, depthTest: false, depthWrite: false, fog: false })
+  const manchas = [0.95, 0.8, 0.65, 0.5, 0.36, 0.22, 0.1].map((r) => new THREE.CircleGeometry(CS * r, 28).rotateX(-Math.PI / 2))
   let siluetas = { clave: '', g: null }
   function meta(s) {
-    const tapados = talleresPerdidos(s.config, s.player).filter((m) => inFog(s.known, m.x, m.y))
-    const clave = tapados.map((m) => `${m.role},${m.x},${m.y}`).join('|')
+    // Lo despejado, como lo entiende la niebla (`niebla.js`): sin sectores, lo que se alcanza a ver.
+    const tapados = talleresPerdidos(s.config, s.player).filter((m) => inFog(s.known ?? s.seen, m.x, m.y))
+    const clave = tapados.map((m) => `${m.x},${m.y}`).join('|')
     if (siluetas.clave === clave) return
     if (siluetas.g) scene.remove(siluetas.g)
     siluetas = { clave, g: null }
     if (!clave) return
     const todas = new THREE.Group()
     for (const m of tapados) {
-      const g = new THREE.Group()
-      for (const { g: geo } of piezas.pieza(`automata:${CHASIS_DE[m.role]}:1`)) {
+      manchas.forEach((geo, i) => {
         const o = new THREE.Mesh(geo, sombra)
         o.renderOrder = 6
-        g.add(o)
-      }
-      g.position.set(medio(m.x), 0.4, medio(m.y))
-      g.rotation.set(0, -0.6, 0.14)
-      g.scale.setScalar(1.5)
-      todas.add(g)
+        o.position.set(medio(m.x), 0.6 + i * 0.01, medio(m.y))
+        todas.add(o)
+      })
     }
     scene.add(todas)
     siluetas.g = todas

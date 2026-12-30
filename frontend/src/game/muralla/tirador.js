@@ -75,6 +75,26 @@ const armamento = () => [ametralladora(), C('#5f6b52', 0.36, 0.32, 0.26, 0.42, -
   lados((s) => [C('#737c62', 0.06, 0.72, 0.42, 0.98, 0.02, 0.36 * s, 0, s * 0.35), varios(3, (i) => B('#929b7d', 0.03, 1.02, -0.24 + i * 0.26, 0.45 * s, 1, 1, 1, 0))])]
 
 /**
+ * El mismo soldado, **a pie**: es quien llevas en las conquistas a pie (`docs/diseno.md` §21). Sin
+ * puesto ni trípode, con la ametralladora en las manos. Mira a lo largo de X, con los pies en el
+ * suelo. `caido`, tumbado.
+ */
+export function cuerpoInfante(mat, caido = false) {
+  const b = new THREE.Group()
+  const cuerpo = new THREE.Group()
+  cuerpo.scale.setScalar(G * 1.2)
+  cuerpo.position.y = 1.29 * G * 1.2
+  b.add(cuerpo)
+  malla(cuerpo, une(figura(COLOR).filter((parte) => parte !== tripode), ametralladora(1.1)), mat.METAL)
+  if (!caido) malla(cuerpo, luces(C('#fff', 0.05, 0.1, 0.36, -0.585, 0.66, 0)), brillo(COLOR.visera, 1.15), false)
+  if (caido) {
+    cuerpo.rotation.x = Math.PI / 2
+    cuerpo.position.y = 0.45
+  }
+  return { b }
+}
+
+/**
  * `gira` apunta a lo largo de X; dentro, `arma` es lo que retrocede y `boca`, donde sale el fogonazo.
  * Las alturas van desde el suelo y `puesto` es la altura del arma.
  */

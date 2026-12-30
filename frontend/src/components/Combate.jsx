@@ -50,6 +50,20 @@ export function Botones({ combate, acabada, children }) {
  * Un autómata en la barra: tú, con la recarga del cañón (y la del impulso, de 0 a 1, si se da); los
  * que te siguen, una ficha pequeña con el retrato y la vida, o lo que falta para levantarlos.
  */
+/** Tú, a pie: casco con visera y hombreras, con los colores del tirador de la muralla. */
+export function Soldado({ size = 42 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 42 42" aria-hidden="true">
+      <path d="M7 40c0-9 5-13 14-13s14 4 14 13z" fill="#454a3e" />
+      <path d="M5 33c1-5 5-7 9-7v6zM37 33c-1-5-5-7-9-7v6z" fill="#95a07c" />
+      <path d="M11 19c0-8 4-13 10-13s10 5 10 13v3H11z" fill="#95a07c" />
+      <path d="M9 20h24v3H9z" fill="#c3caa8" />
+      <path d="M14 23h14v4c0 2-3 4-7 4s-7-2-7-4z" fill="#23252a" />
+      <path d="M15 24h12v2H15z" fill="#7de8ff" />
+    </svg>
+  )
+}
+
 export function Tarjeta({ a, impulso }) {
   const etiqueta = [a.nombre, a.estado].filter(Boolean).join(': ')
   if (!a.yo) {
@@ -71,7 +85,7 @@ export function Tarjeta({ a, impulso }) {
     <button type="button" className="sel combate-yo" tabIndex={-1} aria-label={etiqueta}>
       <span className="muralla-tarjeta">
         <span className="muralla-icono-automata">
-          <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />
+          {a.chasis === 'infante' ? <Soldado /> : <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />}
         </span>
         <span className="muralla-datos">
           {a.estado && (

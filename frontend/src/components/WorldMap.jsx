@@ -6,7 +6,6 @@ import { encuadre } from '../game/encuadre'
 import { inWorld } from '../game/terrain'
 import { inFog, knownCells } from '../game/niebla'
 import Glyph from './Glyph'
-import RoleBadge from './RoleBadge'
 import { useEscape } from '../hooks/useEscape'
 
 /**
@@ -200,9 +199,9 @@ export default function WorldMap({
                   top: `${((one.y - view.frame.y + 0.5) / view.frame.side) * 100}%`,
                 }}
                 onClick={() => go(one.x, one.y)}
-                aria-label={soldierTypes?.find((t) => t.key === one.key)?.name ?? one.key}
+                aria-label="Algo entre la niebla"
               >
-                <RoleBadge role={one.role} size={16} />
+                <span className="world-algo" />
               </button>
             ))}
           </div>

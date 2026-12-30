@@ -33,7 +33,7 @@ function mision(J) {
     return { barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
   }
   return {
-    texto: S.parada ? 'Obra parada' : null,
+    texto: S.parada ? 'Obra lenta' : null,
     alerta: S.parada, barras: [{ nombre: 'Muro', lleno: S.parte }, vida],
   }
 }

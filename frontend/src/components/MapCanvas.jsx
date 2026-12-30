@@ -1344,8 +1344,8 @@ export default function MapCanvas({
       drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock)
       // Las siluetas de los talleres por encontrar, **encima de la niebla** (#831).
       talleresPerdidos(s.config, s.player).forEach((goal) => {
-        if (inFog(s.known, goal.x, goal.y)) {
-          drawFarCache(ctx, goal.x, goal.y, tile, chassisPainter(goal.role))
+        if (inFog(s.known ?? s.seen, goal.x, goal.y)) {
+          drawFarCache(ctx, goal.x, goal.y, tile)
         }
       })
       ctx.restore()

@@ -1,7 +1,7 @@
 /**
- * Las reglas de la conquista a pie, sin dibujo (`docs/diseno.md` §21): llevas tú el Trípode y te
+ * Las reglas de la conquista a pie, sin dibujo (`docs/diseno.md` §21): vas tú a pie, el soldado, y te
  * sigue tu escuadra; hay que encender todos los pilones de alrededor del nido y aguantar sin que
- * caiga ninguno. El combate es el de la incursión (`../incursion/peloton.js`). Se avanza con
+ * caiga ninguno; con el cerco cerrado, queda acabar con los bichos que sigan vivos. El combate es el de la incursión (`../incursion/peloton.js`). Se avanza con
  * `paso(dt)`; lo que hay que enseñar se deja en `sucesos`.
  *
  * `datos` es lo que contesta `conquista/empezar` de una celda de nido: las cifras salen de
@@ -38,7 +38,7 @@ export function crearConquista(datos) {
   const tope = N.paciencia
   const rabia = () => 1 + (max(0, S.t - tope) / 40) ** 2
 
-  // El que manda es un Trípode; sin ninguno en la escuadra, el primero.
+  // Mandas tú, el soldado; de la escolta, el Trípode va el primero.
   const i = max(0, datos.automatas.findIndex((a) => a.chasis === 'raso'))
   const automatas = [datos.automatas[i], ...datos.automatas.filter((_, k) => k !== i)]
   const pilones = M.pilones.map(([x, z], k) => ({
@@ -49,13 +49,14 @@ export function crearConquista(datos) {
   const P = crearPeloton({
     automatas, C, R, rr, S, mando, emite,
     reglas: {
-      escolta: 3, salida: M.salida, olvido: 0.15,
-      acaba: (f) => acaba(f, 'Tu Trípode ha caído'),
+      personaje: true, escolta: 3, salida: M.salida, olvido: 0.15,
+      acaba: (f) => acaba(f, 'Has caído'),
       dano: (n) => n * N.dano * rabia(),
       cura: { yo: 3.5, otro: 3 },
       cosas: () => pilones.filter((p) => !p.down),
       golpea(p, n) {
-        if (p.down || S.fin) return
+        // Con el cerco cerrado, el muro ya es firme: no lo tumban.
+        if (p.down || S.fin || nido.cerrado) return
         // Cada muro que sale de un pilón lo protege: encendidos seguidos, aguantan más.
         p.hp -= n * N.dano * rabia() * [1, 0.62, 0.36][p.muros]
         p.calma = 0
@@ -76,6 +77,8 @@ export function crearConquista(datos) {
   const muros = M.muros.map(([a, b]) => ({
     a: punta(a), b: punta(b), de: [a, b].filter((o) => typeof o === 'number').map((o) => pilones[o]), h: 0,
   }))
+  // Nuestra muralla es maciza: nadie la cruza.
+  C.maciza([[M.muralla, -16, M.muralla, 16, 1.1]])
   let trazado = ''
   let avisado = false
   const encendidos = () => pilones.filter((p) => !p.down)
@@ -199,6 +202,10 @@ export function crearConquista(datos) {
       // El nido contesta.
       if (faltan) pare((4 + n * 2) * N.ritmo, { va: p })
     }
+    if (nido.cerrado) {
+      limpia(dt)
+      return
+    }
     nidoVive(dt)
     // Los tramos entre dos encendidos suben; si se apaga uno, caen.
     for (const m of muros) m.h = max(0, min(1, m.h + (m.de.every((p) => !p.down) ? dt / 1.5 : -dt * 2)))
@@ -214,7 +221,27 @@ export function crearConquista(datos) {
     if (nido.aguanta < G.aguanta) return
     nido.cerrado = true
     emite('cerrado', { x: nido.x, z: nido.z })
-    di('Encerrado', 2.4)
+    // El nido ya no pare y el muro es firme: queda acabar con los que siguen fuera.
+    for (const b of P.bichos) b.va = null
+    if (vivos()) di('Encerrado: acaba con los que quedan', 3)
+    else {
+      di('Encerrado', 2.4)
+      acaba('ganas')
+    }
+  }
+
+  /**
+   * Con el cerco cerrado: se gana al caer el último bicho. Todos van a por vosotros, y si alguno se
+   * queda donde no se le alcanza, a los `LIMPIA` segundos los que queden huyen: no se alarga.
+   */
+  const LIMPIA = 50
+  function limpia(dt) {
+    nido.limpia = (nido.limpia ?? 0) + dt
+    S.quedan = vivos()
+    for (const b of P.bichos) b.va = null
+    if (S.quedan && nido.limpia < LIMPIA) return
+    for (const b of P.bichos) if (!b.dead) P.hiere(b, 1e6, 0, 0)
+    di('Celda limpia', 2.4)
     acaba('ganas')
   }
 
@@ -276,7 +303,7 @@ export function crearConquista(datos) {
         ganada: S.fin === 'ganas',
         pilones: encendidos().length,
         duracion: S.t,
-        caidos: P.todos.filter((m) => m.down).map((m) => m.id),
+        caidos: P.escolta.filter((m) => m.down).map((m) => m.id),
       }
     },
   }

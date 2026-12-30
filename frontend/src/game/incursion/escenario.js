@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { cuerpoAutomata } from '../muralla/automatas'
+import { cuerpoInfante } from '../muralla/tirador'
 import { crearBarras } from '../muralla/barras'
 import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from '../muralla/bichos'
 import { COLORES } from '../muralla/colores'
@@ -195,10 +196,12 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
   // ---------- los autómatas ----------
   const cuerpos = [J.yo, ...J.escolta].map((m) => {
     const g = new THREE.Group()
-    const sano = cuerpoAutomata(m.chasis, mat, m.nivel, false, m.mejoras)
-    const roto = cuerpoAutomata(m.chasis, mat, m.nivel, true, m.mejoras)
+    // A pie, quien manda es el soldado y no una máquina (`peloton.js`, `personaje`).
+    const persona = m.chasis === 'infante'
+    const sano = persona ? cuerpoInfante(mat) : cuerpoAutomata(m.chasis, mat, m.nivel, false, m.mejoras)
+    const roto = persona ? cuerpoInfante(mat, true) : cuerpoAutomata(m.chasis, mat, m.nivel, true, m.mejoras)
     g.add(sano.b, roto.b)
-    if (m.yo) g.scale.setScalar(1.12)
+    if (m.yo && !persona) g.scale.setScalar(1.12)
     scene.add(g)
     const halo = disco(m.yo ? '#7df0ff' : COLORES[m.chasis] ?? '#e2f6fc', 2)
     return { g, sano, roto, halo, siluetas: [] }

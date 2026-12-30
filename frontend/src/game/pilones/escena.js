@@ -37,6 +37,21 @@ export function crearEscena(lienzo, J) {
     sombra: (x, z) => max((sin(x * 0.09) * sin(z * 0.13) + 1) * 0.14, junto(x, z, nido, 14)),
   })
 
+  // ---------- nuestra muralla, a la espalda ----------
+  {
+    const [alto, l] = [3, 30]
+    const n = Math.round(l / 1.5)
+    const g = new THREE.Group()
+    g.position.set(J.M.muralla, 0, 0)
+    g.rotation.y = -PI / 2
+    scene.add(g)
+    malla(g, une(C('#9a948a', l + 0.5, alto, 1.3, 0, alto / 2, 0), C('#8d877b', l + 0.5, 0.5, 1.8, 0, 0.25, 0), C('#e0a33a', l + 0.5, 0.16, 1.36, 0, alto - 0.35, 0),
+      varios(n, (i) => C('#a39d90', (l / n) * 0.55, 0.55, 1.3, -l / 2 + (l / n) * (i + 0.5), alto + 0.25, 0))), mat.VC)
+    for (const z of [-15, 15]) {
+      malla(scene, une(pon(tinta(cil(1.7, 2.1, 5, 8), '#7d786f'), J.M.muralla, 2.4, z), pon(tinta(cil(2.1, 1.8, 0.7, 8), '#e0a33a'), J.M.muralla, 5, z)), mat.VC)
+    }
+  }
+
   // ---------- las rocas y el nido ----------
   malla(scene, une(T0.penas.flatMap(([x, z, r]) => varios(5, (i) => pon(tinta(ico(r * (i ? rr(0.45, 0.65) : 1), 1), BANDAS[(i + floor(abs(x))) % 6]),
     x + (i ? cos(i * 1.6) * r * 0.65 : 0), i ? rr(0.2, 0.8) : r * 0.55, z + (i ? sin(i * 1.6) * r * 0.65 : 0), 1, i ? 0.8 : 1.25, 1, rr(0, 3), rr(0, 3))))), mat.VC)

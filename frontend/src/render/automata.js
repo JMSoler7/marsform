@@ -284,10 +284,15 @@ export function drawCache(ctx, x, y, tile, painter, clock = 0) {
  * La silueta de un chasis que está en la niebla: el mismo pincel que `drawCache`, apagado y sin
  * nada de la celda (ni duna, ni sombra, ni óptica).
  */
-export function drawFarCache(ctx, x, y, tile, painter) {
-  if (!painter) return
+export function drawFarCache(ctx, x, y, tile) {
+  // Solo se intuye que hay algo: un resplandor, el mismo para todas las máquinas.
+  const cx = x * tile + tile / 2
+  const cy = y * tile + tile / 2
+  const d = ctx.createRadialGradient(cx, cy, 0, cx, cy, tile * 0.8)
+  d.addColorStop(0, 'rgba(255,196,120,0.4)')
+  d.addColorStop(1, 'rgba(255,150,70,0)')
   ctx.save()
-  ctx.globalAlpha = 0.6
-  painter(ctx, x * tile + tile / 2, y * tile + tile * 0.66, tile * 0.3)
+  ctx.fillStyle = d
+  ctx.fillRect(cx - tile, cy - tile, tile * 2, tile * 2)
   ctx.restore()
 }
