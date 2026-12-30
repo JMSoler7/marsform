@@ -18,6 +18,7 @@ import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
 import { GREEN_STAGE } from '../game/terraform'
 import { producerOf } from '../game/catalogue'
+import { yacimiento } from '../game/terrain'
 import { slotsAt } from '../game/ladder'
 import { useTicker } from '../hooks/useTicker'
 
@@ -49,7 +50,7 @@ export default function ParcelPanel({
 
   if (origin && selected.x === origin.x && selected.y === origin.y) {
     return (
-      <OriginPanel origin={origin} config={config} player={player} />
+      <OriginPanel origin={origin} config={config} player={player} onLoot={onLoot} />
     )
   }
 
@@ -171,6 +172,13 @@ function BuildingPanel({
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
   const next = parcel.next_level ?? null
+  // Lo que se junta solo entre partidas, si este edificio es de los que juntan.
+  const pasivo = (parcel.resource === 'money' && 'monedas')
+    || (parcel.blueprint === 'perforadora' && 'material')
+  // La barra de una perforadora, del color de lo que saca de su celda.
+  const veta = pasivo === 'material' && yacimiento(parcel.x, parcel.y, config, player?.map_seed)
+  // Lleno, la ficha ya ofrece el saqueo: no se repite bajo el precio.
+  const lleno = !!pasivo && !!livePassive(player, pasivo)?.lleno
   // Con un solo nivel (nivel 1 y sin precio de subida) el «Nivel 1» promete una subida que no hay.
   const showLevel = isPost || parcel.level > 1 || !!parcel.next_upgrade_cost
   const lacking = upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom)
@@ -279,9 +287,17 @@ function BuildingPanel({
         </>
       )}
 
-      {parcel.resource === 'money' && <Passive player={player} kind="monedas" label="Bancos" />}
-      {parcel.blueprint === 'perforadora' && (
-        <Passive player={player} kind="material" label="Perforadoras" unit=" t" />
+      {pasivo === 'monedas' && (
+        <Passive
+          player={player} kind="monedas" label="Todos los bancos"
+          color={resourceMeta('money').color} onLoot={onLoot}
+        />
+      )}
+      {pasivo === 'material' && (
+        <Passive
+          player={player} kind="material" label="Todas las perforadoras" unit=" t"
+          color={veta ? resourceMeta(veta).color : FAMILIES.extraccion.color} onLoot={onLoot}
+        />
       )}
 
       {/* Por hora, como los indicadores de arriba: son las mismas cifras. */}
@@ -365,7 +381,7 @@ function BuildingPanel({
         <ReserveFix
           cost={parcel.next_upgrade_cost} wallet={balances} reservas={player?.reservas}
           onShowSources={onShowSources}
-          onLoot={lacking.length === 0 ? onLoot : undefined}
+          onLoot={lacking.length === 0 && !lleno ? onLoot : undefined}
         />
       )}
 
@@ -595,21 +611,42 @@ function SoldierStats({ soldier, next, ladder }) {
   )
 }
 
-/** Cuánto llevan desde la última partida los bancos o las perforadoras, entre todos, y su tope. */
-function Passive({ player, kind, label, unit = '' }) {
+/**
+ * Cuánto llevan desde la última partida los bancos o las perforadoras, **entre todos**: una barra,
+ * con las cifras al pasar el ratón. Lleno, en su sitio, el botón que lleva al saqueo.
+ */
+function Passive({ player, kind, label, color, unit = '', onLoot }) {
   const data = livePassive(player, kind)
   if (!data) return null
+  if (data.lleno) {
+    return (
+      <button type="button" className="btn btn-sm btn-block btn-lleno" onClick={onLoot}>
+        Lleno · Saqueo{'\u00a0'}›
+      </button>
+    )
+  }
+  const text = `${label} · ${formatAmount(data.lleva)} / ${formatAmount(data.tope)}${unit}`
   return (
-    <>
-      <Stat label={label}>
-        {formatAmount(data.lleva)} / {formatAmount(data.tope)}{unit}
-      </Stat>
-      {data.lleno && <p className="alarm">Lleno: juega una partida</p>}
-    </>
+    <div
+      className="pasivo"
+      role="meter"
+      aria-label={text}
+      aria-valuemin={0}
+      aria-valuemax={data.tope}
+      aria-valuenow={data.lleva}
+      title={text}
+    >
+      <div className="track">
+        <div
+          className="track-fill"
+          style={{ background: color, width: `${(data.lleva / data.tope) * 100 || 0}%` }}
+        />
+      </div>
+    </div>
   )
 }
 
-function OriginPanel({ origin, config, player }) {
+function OriginPanel({ origin, config, player, onLoot }) {
   const money = resourceMeta('money')
 
   return (
@@ -625,7 +662,10 @@ function OriginPanel({ origin, config, player }) {
         +{formatAmount(perHour(config?.market?.stipend_rate))}/h
       </Stat>
       {/* La subvención llena el mismo tope que los bancos. */}
-      <Passive player={player} kind="monedas" label="Acumulado" />
+      <Passive
+        player={player} kind="monedas" label="Todos los bancos"
+        color={money.color} onLoot={onLoot}
+      />
     </>
   )
 }

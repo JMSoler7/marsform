@@ -1137,6 +1137,17 @@ button.tag {
   transition: width var(--normal) var(--ease-out);
 }
 
+/* Lo que juntan bancos o perforadoras: la barra fina, con aire para acertar con el ratón. */
+.pasivo { padding: 5px 0; }
+.pasivo .track { height: 6px; margin: 0; }
+
+/* Lleno: ámbar de aviso, no el rojo de avería. */
+.btn.btn-lleno {
+  margin: 4px 0;
+  background: var(--amber);
+  color: var(--ink);
+}
+
 .note {
   margin: 8px 0 0;
   font-size: 11.5px;

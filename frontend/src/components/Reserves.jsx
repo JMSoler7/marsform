@@ -26,7 +26,7 @@ export default function Reserves({ reserves, bar = false }) {
     + (reserve.llena
       ? ' · almacén lleno: una nave de acopio sube el techo'
       : reserve.parada
-        ? ' · Lleno: juega una partida'
+        ? ' · Lleno'
         : ` · entran ${formatAmount(reserve.por_hora)} a la hora`)
 
   return (

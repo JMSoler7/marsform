@@ -33,6 +33,7 @@
  *   ?umbral    el aviso de un umbral recién cruzado (con `?agua`, el agua líquida)
  *   ?parado   el planeta sin terraformadores: cada parámetro dice qué edificio lo sube
  *   ?sinreservas  las tres reservas a cero y sin entrada: la fila no sale
+ *   ?pasivo=900  la barra de bancos y perforadoras, con tope 1756; con 1756, «Lleno · Saqueo»
  *   ?falta=saqueo|acopio  las subidas y la Depuradora piden una reserva que no hay, o más de
  *             la que cabe: el botón bajo el precio (con `?sel=x,y`, o en el detalle de la ficha)
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
@@ -637,6 +638,11 @@ const PLAYER = {
   xp_into: 190,
   xp_next: 840,
   money: '1840',
+  // `?pasivo=900`: lo que llevan bancos y perforadoras de un tope de 1756; con 1756, llenos.
+  pasivo: params.has('pasivo') ? {
+    monedas: { lleva: params.get('pasivo'), tope: '1756' },
+    material: { lleva: params.get('pasivo'), tope: '1756' },
+  } : null,
   // El planeta, como lo manda `serialize_planet`.
   planeta: (() => {
     // `?marte=quieto|sube`: los valores de partida, sin hitos. Una partida recién empezada, quieta.
