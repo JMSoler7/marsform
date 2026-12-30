@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Celda fuera de la muralla: el candado en la cabecera y sin premio",
+    "texto": "En las celdas que aún no tocan tu muralla, el candado sale ahora junto al nombre de la conquista y ya no se anuncian monedas que todavía no puedes cobrar.",
+    "pr": 846,
+    "issue": 823
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Fuera la terraformación y los bancos",
     "texto": "Se acabó terraformar: ahora se trata de conquistar el sector y mejorar tus autómatas. Los edificios de terraformar y los bancos se han retirado y te hemos devuelto lo que costaron; las monedas salen de ganar celdas y del saqueo.",
     "issue": 830
