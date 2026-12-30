@@ -24,7 +24,7 @@ function mision(J) {
     hecho: !p.down, lleno: p.down ? p.carga : p.hp / p.max, mal: !p.down && p.calma < 1.2,
   }))
   const dice = (texto, alerta = false) => ({ texto, alerta, pilones: casillas })
-  if (nido.cerrado) return dice('Encerrado')
+  if (nido.cerrado) return dice(S.fin ? 'Encerrado' : `Acaba con ellos · ${S.quedan ?? ''}`, true)
   if (J.pilones.every((p) => !p.down)) {
     return dice(`Aguanta · ${Math.max(0, Math.ceil(G.aguanta - nido.aguanta))} s`, true)
   }

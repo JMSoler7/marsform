@@ -105,7 +105,7 @@ export default function APie({
     espera: ESPERA_FIN,
     guarda: (J) => { if (!terminada.current) guardaAMedias(partida.id, J.resultado()) },
     tecla: (codigo, J, quieto) => {
-      const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(codigo.replace('Numpad', 'Digit'))
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(codigo.replace('Numpad', 'Digit'))
       if (n < 0 || !J.escolta[n]) return modo.tecla?.(codigo, J, quieto) ?? false
       if (!quieto) J.elegido = J.elegido === n ? null : n
       return true

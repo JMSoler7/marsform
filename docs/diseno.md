@@ -813,7 +813,7 @@ sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion
 > la tercera «siempre es lo mismo». Está para **seguir iterando sobre ello**. La oruga (#755) es el
 > segundo tipo.
 
-En las dos llevas tú el Trípode y te sigue tu escuadra.
+En las dos **vas tú a pie, el soldado de la torre**, y todas tus máquinas (hasta cuatro, el Trípode incluido) van de escolta y se pueden averiar (el dueño, 30/12/2026: «lo importante es no morir nosotros ni la oruga»). El soldado dispara, lanza la carga y esquiva como antes el Trípode que mandabas.
 
 ### Los pilones
 
@@ -829,7 +829,13 @@ encenderlos todos y aguantar 14 s sin que caiga ninguno.
 - Si se tarda demasiado, **los bichos se enfurecen** y queda un minuto para cerrarlo.
 - La forma sale de la celda: la guarida en medio, con cinco o cuatro pilones, o contra la pared, con
   tres.
-- Se pierde si cae el Trípode (o quien mande, si en la escuadra no hay ninguno) o si los bichos os
+- **Nuestra muralla está a un lado del campo** y se sale de ella (el dueño, 30/12/2026: «técnicamente
+  es algo que queremos anexionar a nuestros muros»). Con la guarida en medio, **el cerco sale de
+  nuestra muralla y vuelve a ella**: lo que encierra pasa a ser colonia.
+- **Con el cerco cerrado no se gana aún:** la guarida deja de parir, los pilones ya no caen y hay
+  que **acabar con los bichos que queden**. Se gana al caer el último; los que no se alcancen huyen
+  a los 50 s, para que no se alargue.
+- Se pierde si caes tú o si los bichos os
   echan. **Una celda perdida empieza de cero.**
 
 ### La oruga
@@ -839,12 +845,15 @@ muralla: tiene que sobrevivir al asedio.**
 
 - **La travesía:** la oruga cruza un campo abierto hacia nuestra muralla. Llegan hordas por los
   lados, su ruido despierta las madrigueras del camino y hay recambios que la reparan.
-- **El asedio:** se planta delante de la muralla y levanta otra más afuera, tramo a tramo. Llega con
-  la vida que le hayas salvado. **Mientras la muerden, la obra se para**; si la destruyen, se pierde.
+- **El asedio:** llega hasta nuestra muralla y se planta **pegada a ella**: se aguanta con el muro
+  a la espalda. Levanta otra más afuera, tramo a tramo, **de la muralla vieja hacia fuera**, así el
+  campo de delante queda abierto hasta el final. Llega con la vida que le hayas salvado. **Mientras
+  la muerden, la obra va mucho más lenta, pero no se para** (parada del todo, con la horda del final
+  encima no acababa nunca); si la destruyen, se pierde.
 - **La descarga** (**F**): quita de encima a los que la muerden, cada 20 s. La lanza el jugador. Un
   consejo la enseña la primera vez que la muerden.
 - Acompañarla sin que nadie la muerda la repara despacio.
-- Se pierde si la destruyen o si cae el Trípode. **Una celda perdida empieza de cero.**
+- Se pierde si la destruyen o si caes tú. **Una celda perdida empieza de cero.**
 
 La dificultad crece con el anillo, como en los pilones, y **en los anillos 1 y 2 no hay gigante** en el
 asedio. Las cifras están en `catalogo/oruga.json`, puestas a ojo y por lo fácil; las reglas, en
@@ -902,7 +911,7 @@ colonos. El juego es: **elegir celda, ganarla, ver qué guardaba**.
 - Hay **24 talleres**: cuatro por chasis (Trípode, Nevera, Oruga, Zumbador, Rodillo y Remachadora).
   Uno, el primer Trípode, es tuyo al empezar; los otros 23 están por el mapa, en celdas fijas para
   cada partida.
-- **Se ven a través de la niebla**, como siluetas. Con los nidos, es lo único que deja ver: son el
+- **Se intuyen a través de la niebla**: un resplandor tenue, igual para todos, que no dice qué máquina guarda (el dueño, 30/12/2026: «más misterio… que se intuya algo y fuera»). Con los nidos, es lo único que deja ver: son el
   objetivo lejano.
 - **Tomar su celda da su máquina**, con su número («Trípode 2») y sus módulos propios. Su celda es
   más dura que las corrientes.

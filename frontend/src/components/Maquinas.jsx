@@ -1,8 +1,7 @@
-import AmountTags from './AmountTags'
 import AutomatonArt from './AutomatonArt'
-import Glyph from './Glyph'
+import { Soldado } from './Combate'
 import { formatLeft, repairLeft } from '../game/clock'
-import { formatAmount, walletOf } from '../game/resources'
+import { formatAmount } from '../game/resources'
 import { useTicker } from '../hooks/useTicker'
 
 /** «Trípode 2»: el nombre de su chasis y su número entre las de ese chasis. */
@@ -24,16 +23,14 @@ export default function Maquinas({
   useTicker(1000)
   const soldiers = player?.soldiers ?? []
   const guardados = player?.modulos_guardados ?? []
-  const wallet = walletOf(player)
   const money = Number(player?.money ?? 0)
 
   return (
     <div className="bandeja maquinas">
       {error && <p className="console-error">{error}</p>}
       <div className="plate maquinas-caja" role="group" aria-label="Máquinas">
-        <Tirador tirador={player?.tirador} money={money} wallet={wallet} busy={busy} onUpgrade={onUpgrade} />
-
         <div className="maquinas-fila">
+          <Tirador tirador={player?.tirador} money={money} busy={busy} onUpgrade={onUpgrade} />
           {soldiers.map((soldier) => (
             <Maquina key={soldier.id} soldier={soldier} onShow={onShow} />
           ))}
@@ -72,44 +69,54 @@ export default function Maquinas({
   )
 }
 
-/** La ametralladora del jugador: una barra por mejora, con lo que da, lo siguiente y su precio. */
-function Tirador({ tirador, money, wallet, busy, onUpgrade }) {
+/** Los tramos de cada barra: se va llenando al subir de nivel; pasado el último, sigue la cifra. */
+const TRAMOS = 10
+
+/**
+ * Tú, el soldado: **una tarjeta más, la primera**, con una barra por habilidad que se llena al subir
+ * de nivel, y el botón con lo que cuesta el siguiente.
+ */
+function Tirador({ tirador, money, busy, onUpgrade }) {
   const barras = tirador?.barras ?? []
+  const total = barras.reduce((sum, one) => sum + Number(one.nivel ?? 0), 0)
   return (
-    <div className="well maquinas-tirador" data-coach="gunner">
-      <p className="maquinas-rotulo">
-        <Glyph name="flag" size={13} />
-        Tu ametralladora
-      </p>
-      <div className="tirador-barras">
+    <div className="well maquina maquina-tu" data-coach="gunner">
+      <div className="maquina-cabeza">
+        <Soldado size={44} />
+        <span>
+          <b>Tú</b>
+          <span className="maquina-estado">Ametralladora · nivel {total}</span>
+        </span>
+      </div>
+      <ul className="tirador-barras">
         {barras.map((one) => {
           const alcanza = Number(one.precio) <= money
           const hint = one.tope
             ? `${one.nombre}: al máximo`
             : `${one.nombre} ${one.nivel + 1}: ${one.siguiente}. ${formatAmount(one.precio)} monedas`
+          const lleno = one.tope ? TRAMOS : Math.min(TRAMOS, one.nivel)
           return (
-            <button
-              key={one.key}
-              type="button"
-              className={`btn tirador-barra${!one.tope && alcanza ? ' btn-go' : ''}`}
-              disabled={busy || one.tope || !alcanza}
-              title={hint}
-              aria-label={hint}
-              onClick={() => onUpgrade(one.key)}
-              data-barra={one.key}
-            >
-              <span className="tirador-nombre">
-                <b>{one.nombre}</b>
-                <span className="tirador-nivel">{one.nivel}</span>
+            <li key={one.key} title={one.nivel > 0 ? `${one.nombre} ${one.nivel}: ${one.efecto}` : one.nombre}>
+              <span className="tirador-nombre">{one.nombre}</span>
+              <span className="tirador-tramos" aria-label={`Nivel ${one.nivel}`}>
+                {Array.from({ length: TRAMOS }, (_, i) => <i key={i} className={i < lleno ? 'is-lleno' : ''} />)}
               </span>
-              <span className="tirador-efecto">{one.nivel > 0 ? one.efecto : '—'}</span>
-              {one.tope
-                ? <span className="tirador-efecto">Máx.</span>
-                : <AmountTags amounts={{ money: one.precio }} wallet={wallet} />}
-            </button>
+              <b className="tirador-nivel">{one.nivel}</b>
+              <button
+                type="button"
+                className={`btn btn-sm tirador-sube${!one.tope && alcanza ? ' btn-go' : ''}`}
+                disabled={busy || one.tope || !alcanza}
+                title={hint}
+                aria-label={hint}
+                onClick={() => onUpgrade(one.key)}
+                data-barra={one.key}
+              >
+                {one.tope ? 'Máx.' : `+ ${formatAmount(one.precio)}`}
+              </button>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </div>
   )
 }

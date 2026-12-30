@@ -1,7 +1,8 @@
 /**
  * Las reglas de la oruga, sin dibujo (`docs/diseno.md` §21). Dos fases: la **travesía**, en la que
  * cruza el campo hasta nuestra muralla, y el **asedio**, en el que se planta delante y levanta otra
- * más afuera, tramo a tramo. Mientras la muerden, la obra se para; si la destruyen, se pierde. El
+ * más afuera, tramo a tramo. Mientras la muerden, la obra va lenta; si la destruyen o caes tú, se
+ * pierde. Quien manda es el soldado; las máquinas van de escolta. El
  * combate es el de la incursión (`../incursion/peloton.js`). Se avanza con `paso(dt)`; lo que hay
  * que enseñar se deja en `sucesos`.
  *
@@ -58,14 +59,14 @@ export function crearConquista(datos) {
     calma: 9, muerden: 0,
   }
 
-  // El que manda es un Trípode; sin ninguno en la escuadra, el primero.
+  // Mandas tú, el soldado; de la escolta, el Trípode va el primero.
   const i = max(0, datos.automatas.findIndex((a) => a.chasis === 'raso'))
   const automatas = [datos.automatas[i], ...datos.automatas.filter((_, k) => k !== i)]
   const P = crearPeloton({
     automatas, C, R, rr, S, mando, emite,
     reglas: {
-      escolta: 3, salida: M.salida, olvido: 0.15,
-      acaba: (f) => acaba(f, 'Tu Trípode ha caído'),
+      personaje: true, escolta: 3, salida: M.salida, olvido: 0.15,
+      acaba: (f) => acaba(f, 'Has caído'),
       dano: (n) => n * N.dano,
       cura: { yo: 3.5, otro: 3 },
       cosas: () => (oruga.down ? [] : [oruga]),
@@ -98,7 +99,10 @@ export function crearConquista(datos) {
   const torres = [-15, 0, 15].map((z) => ({ x: M.muralla, z, tiro: 0 }))
   const vieja = [M.muralla, -44, M.muralla, 44, 1.1]
   C.maciza([vieja])
-  /** Los tramos en el orden en que suben: de los extremos del arco hacia la oruga. */
+  /**
+   * Los tramos en el orden en que suben: de la muralla vieja hacia fuera, por los dos lados a la vez.
+   * El campo de delante queda abierto hasta el final, y lo último que se cierra es la punta.
+   */
   const tramos = Array.from({ length: N.tramos }, (_, k) => {
     const j = k % 2 ? N.tramos - 1 - (k >> 1) : k >> 1
     return { a: M.arco[j], b: M.arco[j + 1], h: 0 }
@@ -175,9 +179,10 @@ export function crearConquista(datos) {
   }
 
   function asedio(dt) {
-    // Con los dientes encima no puede construir.
+    // Con los dientes encima construye mucho más despacio, pero no se para: si se parase, con la
+    // horda del final encima la obra no acabaría nunca.
     S.parada = oruga.calma < G.para
-    if (!S.parada) S.obra = min(N.tramos, S.obra + dt / G.tramo)
+    S.obra = min(N.tramos, S.obra + (dt / G.tramo) * (S.parada ? G.mordida : 1))
     if (floor(S.obra) !== puestos) {
       puestos = floor(S.obra)
       C.maciza([vieja, ...tramos.slice(0, puestos).map((o) => [...o.a, ...o.b, 0.8])])
@@ -289,7 +294,7 @@ export function crearConquista(datos) {
         ganada: S.fin === 'ganas',
         tramos: floor(S.obra),
         duracion: S.t,
-        caidos: P.todos.filter((m) => m.down).map((m) => m.id),
+        caidos: P.escolta.filter((m) => m.down).map((m) => m.id),
       }
     },
   }

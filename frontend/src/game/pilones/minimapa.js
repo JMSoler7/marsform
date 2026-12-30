@@ -29,6 +29,7 @@ export function crearMinimapa(J) {
     c.lineCap = 'round'
     for (const [x, z, r] of canon.claros) punto(x, z, r, '#3f6d80')
     for (const [x, z, r] of canon.penas) punto(x, z, r, '#14303e')
+    raya([[J.M.muralla, -16], [J.M.muralla, 16]], 1.6, '#c9c2b4')
     const late = S.t % 0.5 < 0.25
     punto(nido.x, nido.z, nido.r, nido.cerrado ? '#22404c' : '#8a3a2a')
     for (const m of muros) raya([m.a, m.b], m.h > 0.5 ? 1.8 : 0.5, m.h > 0.5 ? '#7df0ff' : 'rgba(125,240,255,.35)')

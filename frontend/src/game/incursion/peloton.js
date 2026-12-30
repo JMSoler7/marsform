@@ -15,6 +15,8 @@ export const CASTAS = [
 export const YO = {
   vida: 120, cadencia: 0.09, alcance: 27, dano: 5.5, calor: 0.021, enfria: 0.42, bloqueo: 1.3,
   radio: 4.6, golpe: 95, salto: 2.2,
+  // A pie (`personaje`): lo que tarda en volver su carga y lo que corre, como un Trípode de serie.
+  recarga: 5, velocidad: 8,
 }
 
 /**
@@ -31,12 +33,14 @@ export const YO = {
  *   empiezan), `olvido` (lo deprisa que se pierde lo que llevabas levantando a uno), `cosas()` (lo
  *   que los bichos muerden además de a vosotros), `golpea(o, n)`, `elige(b)` (a por qué va uno) y,
  *   en el mapa, `ve` (la línea de tiro). Un bicho con `coraza` recibe esa parte de cada bala.
+ * - `personaje`: quien manda eres tú, el soldado, y **todas** las máquinas van de escolta (una más)
+ *   y se pueden averiar. Sin él, mandas el Trípode.
  */
 export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   const hace = (o) => ({
     y: 0, a: 0, hp: o.max, down: false, rev: 0, calma: 9, mv: 0, fire: 0, cd: 0, hab: 3, ...o,
   })
-  const [jefe, ...resto] = automatas
+  const [jefe, ...resto] = reglas.personaje ? [null, ...automatas] : automatas
   const de = (a) => ({
     id: a.id, chasis: a.chasis, nombre: a.nombre, nivel: a.nivel,
     // Lo que da el taller: la vida dice la serie; el daño y la recarga, lo suyo.
@@ -46,12 +50,18 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     doble: a.doble ?? 0, area: a.area ?? 1,
     recarga: a.recarga, velocidad: a.velocidad,
   })
+  // El soldado no es de ningún taller: sin `id` (no se avería) y con cifras propias.
+  const suyo = jefe ? de(jefe) : {
+    id: null, nivel: 1, serie: 1, mejoras: {}, blindaje: 1, prisa: 1, doble: 0, area: 1,
+    recarga: YO.recarga, velocidad: YO.velocidad,
+  }
   const yo = hace({
-    ...de(jefe), yo: true, chasis: 'raso', nombre: 'Trípode', x: reglas.salida?.[0] ?? 0, z: reglas.salida?.[1] ?? 0,
-    max: YO.vida * de(jefe).serie * de(jefe).blindaje, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
+    ...suyo, yo: true, chasis: jefe ? 'raso' : 'infante', nombre: jefe ? 'Trípode' : 'Tú',
+    x: reglas.salida?.[0] ?? 0, z: reglas.salida?.[1] ?? 0,
+    max: YO.vida * suyo.serie * suyo.blindaje, calor: 0, bloqueo: 0, canon: 0, salto: 0, impulso: 0,
   })
-  const escolta = resto.slice(0, reglas.escolta ?? 2).map((a, i) => hace({
-    ...de(a), x: (reglas.salida?.[0] ?? 0) - (i > 1 ? 5 : 3), z: (reglas.salida?.[1] ?? 0) + [-2.5, 2.5, 0][i],
+  const escolta = resto.slice(0, (reglas.escolta ?? 2) + (reglas.personaje ? 1 : 0)).map((a, i) => hace({
+    ...de(a), x: (reglas.salida?.[0] ?? 0) - (i > 1 ? 5 : 3), z: (reglas.salida?.[1] ?? 0) + [-2.5, 2.5, -1.5, 1.5][i],
     max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie * de(a).blindaje,
   }))
   const todos = [yo, ...escolta]

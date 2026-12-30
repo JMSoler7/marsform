@@ -10,10 +10,11 @@ const { cos, sin, PI, hypot } = Math
 export function creaMapa(semilla, tramos) {
   const R = azar(semilla)
   const lado = R() < 0.5 ? 1 : -1
-  const ruta = [[60, 14 * lado], [40, 10 * lado], [22, -9 * lado], [2, -7 * lado], [-20, 0]]
   const radio = 22
   const muralla = -42
-  // El muro nuevo: un arco delante del viejo, con la oruga en la punta.
+  // Llega hasta nuestra muralla y se planta pegada a ella: se aguanta con el muro a la espalda.
+  const ruta = [[60, 14 * lado], [40, 10 * lado], [22, -9 * lado], [2, -7 * lado], [muralla + 5, 0]]
+  // El muro nuevo: un arco delante del viejo, que la envuelve.
   const arco = Array.from({ length: tramos + 1 }, (_, i) => {
     const a = -PI / 2 + (i * PI) / tramos
     return [muralla + cos(a) * radio, sin(a) * radio]
