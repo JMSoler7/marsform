@@ -1908,6 +1908,8 @@ button.alarm:hover { filter: brightness(1.2); }
   text-transform: uppercase;
 }
 
+.celda-fuera { display: flex; }
+
 .celda-bichos {
   font-size: 20px;
   font-weight: 700;
@@ -1968,8 +1970,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* El dibujo cae bajo en su lienzo: se sube a la altura de las monedas. */
 .celda-premio .yacimiento canvas { position: relative; top: -4px; }
-
-.celda-fuera { display: flex; color: var(--paper-dim); }
 
 .yacimiento {
   display: flex;
