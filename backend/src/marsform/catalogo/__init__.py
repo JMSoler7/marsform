@@ -246,6 +246,21 @@ def leer_pilones(ruta=DIRECTORIO / 'pilones.json'):
     return datos
 
 
+def leer_oruga(ruta=DIRECTORIO / 'oruga.json'):
+    """Las cifras de la conquista a pie, escoltando la oruga. Ver `motor.oruga`."""
+    datos = leer_json(ruta)
+    secciones = {'niveles', 'brigada', 'reglas', 'descarga', 'duracion'}
+    if not isinstance(datos, dict) or set(datos) != secciones:
+        raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
+    niveles = comprobar_entradas(
+        datos['niveles'],
+        {'key', 'desde_anillo', 'ritmo', 'vida', 'dano', 'cosa', 'gigante'}, ruta.name)
+    desde = [nivel['desde_anillo'] for nivel in niveles]
+    if not desde or desde[0] != 1 or desde != sorted(set(desde)):
+        raise CatalogoError(f'{ruta.name}: «niveles» van por «desde_anillo», empezando en el 1')
+    return datos
+
+
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):
     """Que sea una lista de objetos con justo esos campos y sin claves repetidas.
 
@@ -283,3 +298,4 @@ MURALLA = leer_muralla()
 INCURSION = leer_incursion()
 SAQUEO = leer_saqueo()
 PILONES = leer_pilones()
+ORUGA = leer_oruga()

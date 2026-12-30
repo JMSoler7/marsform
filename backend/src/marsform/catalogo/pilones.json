@@ -1,5 +1,5 @@
 {
-  "mas_nidos": 15,
+  "mas_nidos": 65,
   "formas": [5, 4, 3],
   "niveles": [
     {"key": "facil", "desde_anillo": 1, "ritmo": 0.85, "vida": 1.2, "dano": 0.22, "cosa": 2.2, "paciencia": 210},

@@ -52,10 +52,10 @@ async function mandaGuardada(partida, { alturas, duracion, caidos }) {
  * averían. Sin ello, o si el servidor no lo acepta, la celda se queda como al empezar.
  *
  * Va aparte del minijuego para que la pantalla principal lo use sin bajarse su trozo del build.
- * `abierta` es una de `player.conquistas`: la de un nido (§21) se cierra a su manera.
+ * `abierta` es una de `player.conquistas`: una a pie (§21, con `tipo`) se cierra a su manera.
  */
 export async function cierraVieja(abierta) {
-  if (abierta.tipo === 'nido') {
+  if (abierta.tipo) {
     await cierraNido(abierta)
     return
   }

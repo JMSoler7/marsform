@@ -43,7 +43,7 @@
 - [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
 - [19. La incursión al nido](#19-la-incursión-al-nido)
 - [20. El saqueo](#20-el-saqueo)
-- [21. La conquista a pie: encerrar un nido](#21-la-conquista-a-pie-encerrar-un-nido)
+- [21. Las conquistas a pie: el nido y la oruga](#21-las-conquistas-a-pie-el-nido-y-la-oruga)
 
 ---
 
@@ -842,13 +842,18 @@ sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion
 
 ---
 
-## 21. La conquista a pie: encerrar un nido
+## 21. Las conquistas a pie: el nido y la oruga
 
 > **Decidido por el dueño** (#754), después de probar en la rama `prototipo-conquistas` a
 > conquistar andando: «se ve bien el gameplay». La muralla se juega quieto y con la cámara fija, y a
-> la tercera «siempre es lo mismo». Está para **seguir iterando sobre ello**.
+> la tercera «siempre es lo mismo». Está para **seguir iterando sobre ello**. La oruga (#755) es el
+> segundo tipo.
 
-Llevas tú el Trípode, te sigue tu escuadra y hay que **encerrar el nido con pilones de luz**:
+En las dos llevas tú el Trípode y te sigue tu escuadra.
+
+### El nido
+
+Hay que **encerrar el nido con pilones de luz**:
 encenderlos todos y aguantar 14 s sin que caiga ninguno.
 
 - **Encender** lleva unos segundos al lado del pilón. Entre dos encendidos sube un **muro de luz**
@@ -863,20 +868,39 @@ encenderlos todos y aguantar 14 s sin que caiga ninguno.
 - Se pierde si cae el Trípode (o quien mande, si en la escuadra no hay ninguno) o si el nido os
   echa. **Una celda perdida empieza de cero.**
 
+### La oruga
+
+Al dueño «la oruga le encanta», aunque la encontró muy difícil. **No basta con que llegue viva a la
+muralla: tiene que sobrevivir al asedio.**
+
+- **La travesía:** la oruga cruza un campo abierto hacia nuestra muralla. Llegan hordas por los
+  lados, su ruido despierta las madrigueras del camino y hay recambios que la reparan.
+- **El asedio:** se planta delante de la muralla y levanta otra más afuera, tramo a tramo. Llega con
+  la vida que le hayas salvado. **Mientras la muerden, la obra se para**; si la destruyen, se pierde.
+- **La descarga** (**F**): quita de encima a los que la muerden, cada 20 s. La lanza el jugador. Un
+  consejo la enseña la primera vez que la muerden.
+- Acompañarla sin que nadie la muerda la repara despacio.
+- Se pierde si la destruyen o si cae el Trípode. **Una celda perdida empieza de cero.**
+
+La dificultad crece con el anillo, como en el nido, y **en los anillos 1 y 2 no hay gigante** en el
+asedio. Las cifras están en `catalogo/oruga.json`, puestas a ojo y por lo fácil; las reglas, en
+`frontend/src/game/oruga/simulacion.js`.
+
 ### Qué celda es de qué tipo
 
-Es fijo por celda y lo decide el servidor (`motor/pilones.py`). Van en damero, para que dos vecinas
-procuren no repetir, y algo más de la mitad son nido. **La primera conquista es siempre la muralla**,
-para aprender: hasta ganarla, todas lo son. Una celda con el muro a medias sigue siendo muralla. La
-ficha dice el tipo, con su nombre y su icono.
+Es fijo por celda y lo decide el servidor (`motor/pilones.py`). Van por turnos de cuatro, para que
+dos vecinas procuren no repetir: **una de cada cuatro es oruga**, y del resto hay algo más de nidos
+que de murallas. **La primera conquista es siempre la muralla**, para aprender: hasta ganarla, todas
+lo son. Una celda con el muro a medias sigue siendo muralla. La ficha dice el tipo, con su nombre y
+su icono.
 
 Entrar, ganar, perder y retirarse, como en la muralla: la misma escuadra elegida (§18), los mismos
 premios y averías, y vuelta al mapa con la celda elegida. El servidor comprueba lo mínimo del
-resultado: duración, pilones y caídos.
+resultado: duración, pilones o tramos, y caídos.
 
 ### El interruptor
 
-«Conquistas a pie», en ☰, bajo «Pruebas». Es de cada partida, se guarda en el servidor, empieza
+«Conquistas a pie», en ☰, bajo «Pruebas». Gobierna el nido y la oruga. Es de cada partida, se guarda en el servidor, empieza
 encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 
 | mando | qué hace |
@@ -885,11 +909,12 @@ encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 | **Clic izquierdo** mantenido | dispara |
 | **Espacio** o **Q** | cañonazo, hacia el ratón |
 | **Mayús** | impulso |
+| **F** | la descarga de la oruga |
 | **1–3** y las fichas | eligen a uno de la escuadra |
 | **Clic derecho** / **E** | va ahí el elegido (o todos) / vuelve |
 | **P** o **Esc**, **M** | pausa y silencio |
 
-La dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después) y con
-menos brigada vienen menos bichos. Las cifras están en `catalogo/pilones.json`, puestas a ojo y **a
+En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después) y con
+menos brigada vienen menos bichos. Las cifras del nido están en `catalogo/pilones.json`, puestas a ojo y **a
 propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
 (dos nidos y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.

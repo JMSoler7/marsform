@@ -11,9 +11,11 @@ import { formatAmount } from '../game/resources'
 import { bichos } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
+const TIPOS = { muralla: 'Muralla', nido: 'Nido', oruga: 'Oruga' }
+
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
- * es, muralla o nido (§21), qué hay dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
+ * es, muralla, nido u oruga (§21), qué hay dentro, qué da y el botón. Una celda que no toca la colonia lleva un candado y no lleva botón.
  */
 export default function CeldaMuralla({
   briefing, parcel, player, busy, onConquer, onSquad, onLoot,
@@ -40,9 +42,11 @@ export default function CeldaMuralla({
   const seElige = !fuera && !sinLibres && !abiertas && elegidos.length > 0
     && (clases.length > 1 || libres > tope || elegidos.length < Math.min(tope, libres))
   const entran = elegidos.length || libres
-  const nido = briefing.tipo === 'nido' ? briefing.nido : null
-  // Un nido no guarda nada: cada vez empieza de cero.
-  const levantado = nido ? 0 : muroLevantado(parcel)
+  const tipo = TIPOS[briefing.tipo] ? briefing.tipo : 'muralla'
+  const nido = tipo === 'nido' ? briefing.nido : null
+  const oruga = tipo === 'oruga' ? briefing.oruga : null
+  // A pie no se guarda nada: cada vez empieza de cero.
+  const levantado = tipo === 'muralla' ? muroLevantado(parcel) : 0
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   // Todos averiados: en vez de «Conquistar», el saqueo, que se juega igual (§20).
   const reparando = sinLibres && regreso != null
@@ -60,13 +64,14 @@ export default function CeldaMuralla({
   return (
     <div className="card">
       <div className="celda-reto">
-        <span className="celda-tipo" data-tipo={nido ? 'nido' : 'muralla'}>
-          <Glyph name={nido ? 'nido' : 'muralla'} size={18} />
-          {nido ? 'Nido' : 'Muralla'}
+        <span className="celda-tipo" data-tipo={tipo}>
+          <Glyph name={tipo} size={18} />
+          {TIPOS[tipo]}
         </span>
-        {nido ? (
-          <span className="celda-bichos">{nido.pilones} pilones</span>
-        ) : (
+        {nido && <span className="celda-bichos">{nido.pilones} pilones</span>}
+        {oruga && <span className="celda-bichos">{oruga.tramos} tramos</span>}
+        {oruga?.gigante && <span className="celda-gigante">con gigante</span>}
+        {tipo === 'muralla' && (
           <>
             <span className="celda-bichos">
               {bichos(partida)} bichos{partida.vida_bichos >= 1.15 ? ' duros' : ''}

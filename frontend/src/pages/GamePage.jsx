@@ -37,7 +37,7 @@ import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import Muralla from '../components/Muralla'
-import Pilones from '../components/Pilones'
+import APie from '../components/APie'
 import Incursion from '../components/Incursion'
 import Saqueo from '../components/Saqueo'
 import SaqueoEntrada from '../components/SaqueoEntrada'
@@ -1250,7 +1250,7 @@ export default function GamePage() {
       )}
 
       {conquista && player && (() => {
-        const Conquest = conquista.tipo === 'nido' ? Pilones : Muralla
+        const Conquest = ['nido', 'oruga'].includes(conquista.tipo) ? APie : Muralla
         return (
           <Conquest
             key={intento}

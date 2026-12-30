@@ -6,9 +6,11 @@ Las cifras llegan en `reglas`, el contenido de `catalogo/pilones.json`.
 import math
 from typing import NamedTuple
 
-# Los dos tipos de conquista de una celda.
+# Los tipos de conquista de una celda. A pie, el nido y la oruga (`motor.oruga`).
 MURALLA = 'muralla'
 NIDO = 'nido'
+ORUGA = 'oruga'
+A_PIE = (NIDO, ORUGA)
 
 DURACION = 'duracion'
 PILONES = 'pilones'
@@ -31,11 +33,17 @@ class Final(NamedTuple):
 def tipo_de(x, y, semilla, azar, *, reglas):
     """El tipo de una celda, fijo para cada partida. `azar` es un número propio de la celda.
 
-    Va en damero, para que dos vecinas procuren no repetir: unas son nido siempre y, de las otras,
-    `mas_nidos` de cada cien también, así que hay algo más de nidos que de murallas.
+    Va por turnos de cuatro, para que dos vecinas procuren no repetir: un turno es oruga, otro
+    nido, otro muralla y, del último, `mas_nidos` de cada cien son nido y el resto muralla. Así una
+    de cada cuatro es oruga, y hay algo más de nidos que de murallas.
     """
-    if (x + y + semilla) % 2 == 0:
+    turno = (x + 2 * y + semilla) % 4
+    if turno == 0:
+        return ORUGA
+    if turno == 2:
         return NIDO
+    if turno == 1:
+        return MURALLA
     return NIDO if azar % 100 < reglas['mas_nidos'] else MURALLA
 
 
@@ -81,9 +89,19 @@ def revisar(*, ganada, pilones, duracion, caidos, automatas, transcurrido, dific
 
     Mínima, como en la muralla: `pilones` son los que estaban encendidos al acabar; ganada, todos.
     """
-    total = dificultad['pilones']
-    if type(pilones) is not int or not 0 <= pilones <= total or (ganada and pilones != total):
-        return Rechazo(PILONES)
+    return revisar_a_pie(
+        ganada=ganada, hechos=pilones, total=dificultad['pilones'], motivo=PILONES,
+        duracion=duracion, caidos=caidos, automatas=automatas, transcurrido=transcurrido,
+        dificultad=dificultad, reglas=reglas)
+
+
+def revisar_a_pie(*, ganada, hechos, total, motivo, duracion, caidos, automatas, transcurrido,
+                  dificultad, reglas):
+    """Lo común de las conquistas a pie: `hechos` de `total` (pilones o tramos), la duración y los
+    caídos.
+    """
+    if type(hechos) is not int or not 0 <= hechos <= total or (ganada and hechos != total):
+        return Rechazo(motivo)
     if (not _numero(duracion) or duracion < 0
             or duracion > min(dificultad['duracion_maxima'],
                               transcurrido + reglas['duracion']['margen'])):

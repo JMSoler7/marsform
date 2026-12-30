@@ -15,6 +15,7 @@
     "incursion:navegador": "node scripts/incursion.mjs",
     "saqueo:navegador": "node scripts/saqueo.mjs",
     "pilones:navegador": "node scripts/pilones.mjs",
+    "oruga:navegador": "node scripts/oruga.mjs",
     "muralla": "node scripts/muralla.mjs",
     "muralla:mide": "node scripts/muralla-mide.mjs"
   },

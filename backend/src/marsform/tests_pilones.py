@@ -1,4 +1,4 @@
-"""La conquista a pie, encerrar un nido con pilones (`docs/diseno.md` §21)."""
+"""La conquista a pie, el nido con pilones y la oruga (`docs/diseno.md` §21)."""
 from datetime import timedelta
 from decimal import Decimal
 
@@ -7,9 +7,9 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
-from .catalogo import PILONES
+from .catalogo import ORUGA, PILONES
 from .models import Averia, ConquistaJugada, Parcel, Planeta, Player
-from .motor import pilones
+from .motor import oruga, pilones
 from .serializers import azar_de_celda
 
 API = '/api/marsform/'
@@ -24,12 +24,15 @@ class MotorTests(SimpleTestCase):
                 x, y, semilla, azar_de_celda(x, y, semilla), reglas=PILONES)
             for x in lado for y in lado}
 
-    def test_algo_mas_de_la_mitad_son_nido_y_las_vecinas_procuran_no_repetir(self):
+    def test_una_de_cada_cuatro_es_oruga_y_las_vecinas_procuran_no_repetir(self):
         for semilla in (1, 2, 12345):
             with self.subTest(semilla=semilla):
                 tipos = self.tipos(semilla)
                 nidos = sum(tipo == pilones.NIDO for tipo in tipos.values()) / len(tipos)
-                self.assertTrue(0.52 < nidos < 0.65, nidos)
+                orugas = sum(tipo == pilones.ORUGA for tipo in tipos.values()) / len(tipos)
+                murallas = 1 - nidos - orugas
+                self.assertTrue(0.22 < orugas < 0.28, orugas)
+                self.assertGreater(nidos, murallas)
                 parejas = [
                     tipo != tipos[x + dx, y + dy]
                     for (x, y), tipo in tipos.items() for dx, dy in ((1, 0), (0, 1))
@@ -47,6 +50,27 @@ class MotorTests(SimpleTestCase):
     def test_la_forma_da_cinco_cuatro_o_tres_pilones(self):
         self.assertEqual(
             [self.dificultad(1, azar=azar)['pilones'] for azar in (0, 1, 2)], [5, 4, 3])
+
+    def test_en_los_anillos_1_y_2_la_oruga_no_tiene_gigante(self):
+        self.assertEqual(
+            [oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)['gigante']
+             for anillo in (1, 2, 3, 6)],
+            [False, False, True, True])
+
+    def test_que_se_cree_del_final_de_la_oruga(self):
+        dificultad = oruga.dificultad(1, cuadrilla=[], reglas=ORUGA)
+        datos = dict(
+            ganada=True, tramos=10, duracion=120, caidos=[], automatas=[1], transcurrido=120,
+            dificultad=dificultad, reglas=ORUGA)
+        self.assertIsInstance(oruga.revisar(**datos), pilones.Final)
+        self.assertIsInstance(
+            oruga.revisar(**{**datos, 'ganada': False, 'tramos': 0, 'duracion': 3}), pilones.Final)
+        for motivo, cambios in (
+                (oruga.TRAMOS, {'tramos': 9}), (oruga.TRAMOS, {'tramos': 11, 'ganada': False}),
+                (oruga.TRAMOS, {'tramos': None}), (pilones.DURACION, {'duracion': 60}),
+                (pilones.CAIDOS, {'caidos': [2]})):
+            with self.subTest(cambios=cambios):
+                self.assertEqual(oruga.revisar(**{**datos, **cambios}), pilones.Rechazo(motivo))
 
     def test_con_menos_brigada_vienen_menos_y_muerden_menos(self):
         poca, entera = self.dificultad(3, cuadrilla=[{'fuerza': 1}]), self.dificultad(3)
@@ -108,13 +132,20 @@ class ApiTests(TestCase):
             player=self.player, parcel=parcel, semilla=1, dificultad={},
             resultado=ConquistaJugada.GANADA, iniciada_en=self.player.last_tick_at)
 
-    def nido(self):
-        """Una celda pegada a la colonia que sea de nido."""
+    def nido(self, tipo='nido'):
+        """Una celda pegada a la colonia que sea de ese tipo."""
         for x, y in ((1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (0, 2)):
-            if self.ficha(x, y).get('tipo') == 'nido' and self.ficha(x, y)['adjacent']:
+            if self.ficha(x, y).get('tipo') == tipo and self.ficha(x, y)['adjacent']:
                 return x, y
-        # No puede pasar: van en damero.
-        return self.fail('no hay ningún nido junto a la colonia')
+        # Según la semilla, ninguna de las de al lado: la colonia se alarga hasta ella.
+        for x in range(2, 7):
+            if self.ficha(x, 0).get('tipo') == tipo:
+                for paso in range(1, x):
+                    Parcel.objects.update_or_create(
+                        planeta=Planeta.de(self.player), x=paso, y=0,
+                        defaults={'owner': self.player})
+                return x, 0
+        return self.fail(f'no hay ninguna celda de {tipo} cerca de la colonia')
 
     def empezar(self, x, y):
         response = self.post('conquista/empezar/', {'x': x, 'y': y})
@@ -124,7 +155,7 @@ class ApiTests(TestCase):
     def terminar(self, partida, ganada, caidos=(), **cambios):
         datos = {
             'partida': partida['partida'], 'ganada': ganada, 'duracion': 90,
-            'pilones': partida['dificultad']['pilones'] if ganada else 1, 'caidos': list(caidos)}
+            'pilones': partida['dificultad'].get('pilones') if ganada else 1, 'caidos': list(caidos)}
         return self.post('conquista/terminar/', {**datos, **cambios})
 
     def adelantar(self, segundos=120):
@@ -219,3 +250,42 @@ class ApiTests(TestCase):
         self.assertEqual(primera['semilla'], segunda['semilla'])
         self.assertEqual(primera['dificultad']['forma'], segunda['dificultad']['forma'])
         self.assertEqual(primera['dificultad']['anillo'], terrain.cell_ring(x, y))
+
+    def test_la_oruga_se_ve_en_la_ficha_y_se_empieza_igual(self):
+        self.aprendida()
+        x, y = self.nido('oruga')
+        ficha = self.ficha(x, y)
+        partida = self.empezar(x, y)
+
+        self.assertEqual(partida['tipo'], 'oruga')
+        self.assertEqual(ficha['oruga']['tramos'], partida['dificultad']['tramos'])
+        self.assertEqual(set(partida['reglas']), {'reglas', 'descarga'})
+        self.assertEqual(
+            self.jugador()['conquistas'],
+            [{'partida': partida['partida'], 'x': x, 'y': y, 'tipo': 'oruga'}])
+        self.post('player/a-pie/', {'activas': False})
+        self.assertEqual(self.ficha(x, y)['tipo'], 'muralla')
+
+    def test_ganar_con_la_oruga_paga_y_perder_averia_sin_guardar_nada(self):
+        self.aprendida()
+        x, y = self.nido('oruga')
+        partida = self.empezar(x, y)
+
+        response = self.terminar(
+            partida, False, duracion=0, tramos=4, caidos=[partida['automatas'][0]['id']])
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Averia.objects.count(), 1)
+        self.assertEqual(Parcel.objects.get(planeta=Planeta.de(self.player), x=x, y=y).muralla, [])
+
+        Averia.objects.all().delete()
+        ficha = self.ficha(x, y)
+        partida = self.empezar(x, y)
+        self.adelantar(200)
+        self.assertEqual(self.terminar(partida, True, duracion=150, tramos=9).status_code, 400)
+
+        response = self.terminar(partida, True, duracion=150, tramos=10)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Decimal(response.json()['botin']), Decimal(ficha['loot']))
+        self.assertEqual(response.json()['parcel']['owner'], 'pilones')
