@@ -368,6 +368,12 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       v.g.rotation.y = -m.a
       // La torreta ya mira donde el cuerpo.
       if (v.sano.rodillo) v.sano.rodillo.rotation.z -= m.mv * 14 * dt
+      // El soldado anda: las piernas se alternan mientras se mueve, y se juntan al parar.
+      if (v.sano.piernas) {
+        v.paso = m.mv && !m.down ? (v.paso ?? 0) + dt * 11 : 0
+        const abre = m.mv && !m.down ? sin(v.paso) * 0.6 : 0
+        v.sano.piernas.forEach((g, k) => { g.rotation.z += ((k ? -abre : abre) - g.rotation.z) * min(1, dt * 18 + (dt <= 0 ? 1 : 0)) })
+      }
       v.halo.position.set(m.x, 0.2, m.z)
       v.halo.scale.setScalar(m.down ? 3.6 : m.yo ? 2.4 : 1.5)
       v.halo.material.opacity = m.down || m.yo ? 1 : 0.3

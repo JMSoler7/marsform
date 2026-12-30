@@ -121,44 +121,76 @@ function Tirador({ tirador, money, busy, onUpgrade }) {
   )
 }
 
-/** Una máquina: su retrato, su número, si está averiada y sus ocho módulos. */
-function Maquina({ soldier, onShow }) {
+/**
+ * Una máquina: su retrato, su número, si está averiada y sus módulos, **cada uno con su barra**.
+ * `gana` (`{ key, niveles, puesto }`) enseña sobre la barra lo que da un módulo recién encontrado:
+ * lo que ganaría, o lo que acaba de ganar si ya está `puesto`. Con `onPick`, toda la tarjeta es un
+ * botón.
+ */
+export function Maquina({ soldier, onShow, gana, onPick, busy }) {
   const left = repairLeft(soldier)
-  const puestos = (soldier.modulos ?? []).filter((one) => one.nivel > 0)
-  const total = (soldier.modulos ?? []).reduce((sum, one) => sum + Number(one.nivel ?? 0), 0)
-  return (
-    <div className="well maquina" data-chasis={soldier.type?.key} data-testid="maquina">
-      <button
-        type="button"
-        className="maquina-cabeza"
-        title="Ver su taller en el mapa"
-        onClick={() => onShow?.(soldier.x, soldier.y)}
-      >
-        <AutomatonArt size={44} level={1} role={soldier.role} />
-        <span>
-          <b>{nombreDeMaquina(soldier)}</b>
-          <span className="maquina-estado">
-            {left != null && left > 0
-              ? `Averiada · ${formatLeft(left)}`
-              : `${total} ${total === 1 ? 'módulo' : 'módulos'}`}
-          </span>
+  const lista = soldier.modulos ?? []
+  const puestos = lista.filter((one) => one.nivel > 0)
+  const total = lista.reduce((sum, one) => sum + Number(one.nivel ?? 0), 0)
+  const cabeza = (
+    <>
+      <AutomatonArt size={44} level={1} role={soldier.role} />
+      <span>
+        <b>{nombreDeMaquina(soldier)}</b>
+        <span className="maquina-estado">
+          {left != null && left > 0
+            ? `Averiada · ${formatLeft(left)}`
+            : `${total} ${total === 1 ? 'nivel de módulos' : 'niveles de módulos'}`}
         </span>
-      </button>
-      <ul className="maquina-modulos" aria-label="Módulos">
-        {(soldier.modulos ?? []).map((one) => (
-          <li
-            key={one.key}
-            className={one.nivel > 0 ? 'is-puesto' : ''}
-            title={one.nivel > 0 ? `${one.nombre} ${one.nivel}: ${one.efecto}` : `${one.nombre}: sin montar`}
-          >
-            <span>{one.nombre}</span>
-            <b>{one.nivel > 0 ? one.nivel : '·'}</b>
-          </li>
-        ))}
+      </span>
+    </>
+  )
+  const cuerpo = (
+    <>
+      {onPick
+        ? <span className="maquina-cabeza">{cabeza}</span>
+        : (
+          <button type="button" className="maquina-cabeza" title="Ver su taller en el mapa" onClick={() => onShow?.(soldier.x, soldier.y)}>
+            {cabeza}
+          </button>
+        )}
+      <ul className="tirador-barras maquina-barras" aria-label="Módulos">
+        {lista.map((one) => {
+          const suyo = gana && gana.key === one.key
+          // Lo que ya tenía y lo nuevo: si ya está puesto, lo nuevo son sus últimos niveles.
+          const antes = suyo && gana.puesto ? Math.max(0, one.nivel - gana.niveles) : one.nivel
+          const despues = suyo ? antes + gana.niveles : one.nivel
+          return (
+            <li
+              key={one.key}
+              className={`${despues > 0 ? 'is-puesto' : ''}${suyo ? ' is-gana' : ''}`}
+              title={one.nivel > 0 ? `${one.nombre} ${one.nivel}: ${one.efecto}` : `${one.nombre}: sin montar`}
+            >
+              <span className="tirador-nombre">{one.nombre}</span>
+              <span className="tirador-tramos" aria-label={`Nivel ${one.nivel}`}>
+                {Array.from({ length: TRAMOS }, (_, i) => (
+                  <i key={i} className={i < Math.min(TRAMOS, antes) ? 'is-lleno' : i < Math.min(TRAMOS, despues) ? 'is-nuevo' : ''} />
+                ))}
+              </span>
+              <b className="tirador-nivel">{suyo ? `${antes}→${despues}` : one.nivel || '·'}</b>
+            </li>
+          )
+        })}
       </ul>
-      {puestos.length > 0 && (
+      {!gana && puestos.length > 0 && (
         <p className="maquina-efectos">{puestos.map((one) => one.efecto).join(' · ')}</p>
       )}
-    </div>
+    </>
   )
+  if (onPick) {
+    return (
+      <button
+        type="button" className="well maquina maquina-elige" disabled={busy} onClick={onPick}
+        data-chasis={soldier.type?.key} data-testid="maquina-elige"
+      >
+        {cuerpo}
+      </button>
+    )
+  }
+  return <div className="well maquina" data-chasis={soldier.type?.key} data-testid="maquina">{cuerpo}</div>
 }
