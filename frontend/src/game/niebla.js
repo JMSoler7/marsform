@@ -5,7 +5,8 @@
  * pregunta. Las partidas sin niebla traen `null`, y entonces no hay celda que lo esté.
  */
 
-import { cellKey } from './city'
+// Con la extensión: los tests importan este módulo desde Node.
+import { cellKey } from './city.js'
 
 /** Las celdas que no están en la niebla, o `null` si la partida no tiene. */
 export function knownCells(player) {
@@ -25,6 +26,16 @@ export function hintAt(player, x, y) {
 /** El nido a tiro que hay en (x, y), o `null`. Sin incursiones no hay ninguno. */
 export function nestAt(player, x, y) {
   return (player?.niebla?.nidos ?? []).find((one) => one.x === x && one.y === y) ?? null
+}
+
+/**
+ * El nido más cercano a la colonia (`colonia`, sus celdas), o `null` si no hay ninguno. El desempate
+ * va por coordenada para que la marca del tutorial no salte.
+ */
+export function nearestNest(nidos, colonia) {
+  const lejos = (nido) => Math.min(...colonia.map((c) => (nido.x - c.x) ** 2 + (nido.y - c.y) ** 2))
+  return [...(nidos ?? [])]
+    .sort((a, b) => lejos(a) - lejos(b) || a.y - b.y || a.x - b.x)[0] ?? null
 }
 
 /** La pista en una frase corta, para la ficha. */

@@ -587,6 +587,30 @@ export default function GamePage() {
    * El foco la lee en su propio fotograma. Ver `MapCanvas` y `Coach`.
    */
   const hintRect = useRef(null)
+  /*
+   * **La tarjeta de la niebla señala un nido** (`fogStep`): al salir se aparta lo que tape el mapa
+   * y, si el nido queda fuera de la vista, la cámara va a él. Una sola vez: después manda el
+   * jugador, que tiene que poder abrir su ficha.
+   */
+  const nestCard = review == null && step?.key === 'fog' && !!step.at
+    && !returnOpen && !conquista && !raid && !loot
+  useEffect(() => {
+    if (!nestCard) return undefined
+    setSelected(null)
+    setDockOpen(false)
+    // Dos fotogramas: el mapa tiene que haber medido ya esta celda y no la del paso anterior.
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        const box = hintRect.current
+        const floor = document.querySelector('.barra')?.getBoundingClientRect().top
+          ?? window.innerHeight
+        const inside = box && box.x >= 0 && box.y >= 0
+          && box.x + box.w <= window.innerWidth && box.y + box.h <= floor
+        if (!inside) setFocus({ ...step.at, at: Date.now() })
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [nestCard])
 
   const runAction = async (request) => {
     setBusy(true)
@@ -876,6 +900,8 @@ export default function GamePage() {
 
   /** Bajar al cañón del nido. */
   const handleRaid = (nido, escolta) => {
+    // Entrar con la tarjeta de la niebla delante la da por leída.
+    if (review == null && step?.key === 'fog') teach(step.ack)
     enciendeSonido()
     setError(null)
     setRaid({ nido: { x: nido.x, y: nido.y }, escolta })

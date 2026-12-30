@@ -59,7 +59,7 @@ export default function NidoPanel({
     config?.yacimientos?.clases?.find((one) => one.key === clave)?.name ?? clave)
 
   return (
-    <div className="card nido-ficha">
+    <div className="card nido-ficha" data-coach="nido">
       <p className="card-title">Nido · nivel {nido.nivel}</p>
       <p className="nido-despeja">
         Despeja {nido.despeja} {nido.despeja === 1 ? 'celda' : 'celdas'}
