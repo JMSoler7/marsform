@@ -98,10 +98,10 @@
   /* La esquina cortada de botones y avisos. */
   --visor-corte: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 
-  /* Ancho del panel acoplado, y cuánto sitio le deja al mapa. Se separan porque al
-     colapsar el panel sigue midiendo lo mismo (se desliza fuera) pero deja de ocupar. */
+  /* Ancho del panel acoplado, y cuánto sitio le quita al mapa: nada, que en escritorio no hay
+     panel y en el móvil va por encima. */
   --dock-panel: 348px;
-  --dock-w: var(--dock-panel);
+  --dock-w: 0px;
 
   /* Lo que se comen la muesca y las barras del sistema a pantalla completa. */
   --sa-t: env(safe-area-inset-top, 0px);
@@ -1743,7 +1743,30 @@ button.alarm:hover { filter: brightness(1.2); }
 .help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 .help-tools .help-switch { justify-content: space-between; gap: 8px; }
-.help-section { width: 100%; margin: 0; color: var(--paper-faint); text-transform: uppercase; }
+.help-tools.is-pruebas { padding-top: 8px; border-top: 1px solid rgba(176, 130, 86, 0.45); }
+/* El interruptor, dibujado: verde encendido y gris apagado. */
+.help-knob {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 16px;
+  border: 2px solid var(--hud-edge);
+  border-radius: 8px;
+  background: #827a74;
+}
+.help-knob::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff6e6;
+  transition: transform var(--fast) var(--ease-out);
+}
+[aria-checked='true'] > .help-knob { background: var(--green-new); }
+[aria-checked='true'] > .help-knob::after { transform: translateX(14px); }
 
 /* La ficha de un nido y con quién se entra. */
 .nido-despeja { margin: 6px 0 0; font-size: 19px; font-weight: 700; }
@@ -2998,6 +3021,23 @@ button.alarm:hover { filter: brightness(1.2); }
 .barra-botones .franja-item.barra-icono { min-width: 48px; font-size: 18px; font-weight: 700; }
 .barra-botones .franja-item.is-on { border-color: var(--amber); }
 .barra-relojes { display: flex; gap: 6px; }
+
+/* El menú de ☰: encima de su botón, alineado con su borde derecho y tan alto como lo que lleva. */
+.barra-menu-ancla { position: relative; display: flex; pointer-events: auto; }
+.menu-ayuda {
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+/* Con las dos clases: gana al `relative` de `.riveted`. */
+.menu-ayuda.riveted { position: absolute; }
+.menu-ayuda-cuerpo { padding: 8px; }
+.menu-ayuda .help-tools { gap: 6px; margin-bottom: 6px; }
+.menu-ayuda .help-tools .btn { min-height: 34px; padding: 6px 8px; }
 
 /* La bandeja de «Construir», justo encima de los botones: tan ancha como sus fichas. */
 .bandeja {

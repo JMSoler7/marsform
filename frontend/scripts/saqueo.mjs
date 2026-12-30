@@ -182,13 +182,12 @@ async function juega(base) {
   // ── la entrada ────────────────────────────────────────────────────────
   // Con ☰ abierto: al salir al saqueo se cierra, y al volver al mapa sigue cerrado.
   await page.locator('.barra-botones').getByRole('button', { name: /Ayuda|Menú|☰/ }).click()
-  await page.locator('.dock:not(.is-collapsed)').waitFor()
+  await page.locator('.menu-ayuda').waitFor()
   await page.keyboard.press('4')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
-  assert.equal(await page.locator('.dock:not(.is-collapsed)').count(), 0, '☰ sigue abierto')
-  assert.equal(await page.locator('.dock .console-body button').count(), 0, '☰ sigue montado')
+  assert.equal(await page.locator('.menu-ayuda').count(), 0, '☰ sigue abierto')
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
-  assert.equal(await page.locator('.dock:not(.is-collapsed)').count(), 0, '☰ ha vuelto')
+  assert.equal(await page.locator('.menu-ayuda').count(), 0, '☰ ha vuelto')
   await page.keyboard.press('4')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   await page.waitForTimeout(500)

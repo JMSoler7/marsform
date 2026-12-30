@@ -21,6 +21,7 @@ import SituationColumn from '../components/SituationColumn'
 import MarteCompacto from '../components/MarteCompacto'
 import Reserves from '../components/Reserves'
 import BarraAcciones from '../components/BarraAcciones'
+import MenuAyuda from '../components/MenuAyuda'
 import { BuildingsTray } from '../components/BuildingsPanel'
 import MapCanvas from '../components/MapCanvas'
 import SidePanel, { SECTIONS, isBuildSection } from '../components/SidePanel'
@@ -561,7 +562,7 @@ export default function GamePage() {
   }
   const replayTutorial = () => {
     setSelected(null)
-    if (oneSlot) setDockOpen(false)
+    setDockOpen(false)
     const live = tutorialStep({ ...tour, selected: null, parcel: null, seen: 0 })
     if (!live || live.closing) setReview(0)
     else answerTutorial(true)
@@ -1142,7 +1143,7 @@ export default function GamePage() {
   const showColumn = apaisado ? !popup && !dockOpen
     : narrow && !step && !reviewStep(review, player.con_incursiones) && !popup && !dockOpen
 
-  // En escritorio «Construir» es la bandeja sobre la barra, y el panel lateral solo la ayuda.
+  // En escritorio «Construir» es la bandeja sobre la barra, y la ayuda el menú de ☰: no hay panel lateral.
   const tray = !oneSlot && dockOpen && isBuildSection(section)
   const panelOpen = dockOpen && !tray
   const coached = step?.key?.match(/^build:([^:]+):/)?.[1]
@@ -1157,14 +1158,6 @@ export default function GamePage() {
       className="game-shell"
       // La celda elegida, a la vista de las pruebas (`scripts/muralla.mjs`).
       data-celda={selectedKey ?? undefined}
-      // --dock-w es lo que la consola le quita al mapa. Plegada no quita nada, y los controles del
-      // mapa se recolocan solos sin saber nada de la consola.
-      style={{
-        // En estrecho la consola abierta (hoja o pantalla entera) no quita nada por la derecha.
-        // En horizontal el mapa ya deja libre el carril (ver `index.css`).
-        // La bandeja de «Construir» tampoco quita nada.
-        '--dock-w': panelOpen && !oneSlot ? 'var(--dock-panel)' : '0px',
-      }}
     >
       <MapCanvas
         paused={!!conquista || !!raid || !!loot}
@@ -1386,9 +1379,7 @@ export default function GamePage() {
             onPlanetWork={planetWork}
           />
         )}
-        {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Va dentro de
-            la capa del HUD, con la consola, porque las dos comparten la columna de la derecha y una
-            se aparta de la otra con `--dock-w`. Ver `ParcelPopup`. */}
+        {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Ver `ParcelPopup`. */}
         {popup && (
           <ParcelPopup
             onClose={() => setSelected(null)}
@@ -1419,7 +1410,7 @@ export default function GamePage() {
             }}
           />
         )}
-        <SidePanel
+        {oneSlot && <SidePanel
           section={section}
           // Elegir pestaña a mano deja de señalar.
           onSection={(next) => { point(); setSection(next) }}
@@ -1444,8 +1435,7 @@ export default function GamePage() {
           onOnFoot={saveOnFoot}
           collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
-          barra={!oneSlot}
-        />
+        />}
         {!oneSlot && (
           <BarraAcciones
             player={player}
@@ -1456,6 +1446,21 @@ export default function GamePage() {
             onLoot={handleLoot}
             onWorld={() => setWorld(true)}
             onHelp={toggleHelp}
+            menu={panelOpen && (
+              <MenuAyuda
+                error={error}
+                onClose={() => setDockOpen(false)}
+                config={config}
+                player={player}
+                busy={busy}
+                onLogout={logout}
+                onReset={handleReset}
+                onNews={news.reread}
+                onTutorial={replayTutorial}
+                onRaids={saveRaids}
+                onOnFoot={saveOnFoot}
+              />
+            )}
             bandeja={tray && (
               <BuildingsTray
                 blueprints={blueprints}

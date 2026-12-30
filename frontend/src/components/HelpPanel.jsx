@@ -25,8 +25,7 @@ export default function HelpPanel({
 
       {/* Para comparar jugando: las dos formas de despejar la niebla (§19) y las de conquistar (§21). */}
       {player && (
-        <div className="help-tools" role="group" aria-label="Pruebas">
-          <p className="help-section">Pruebas</p>
+        <div className="help-tools is-pruebas" role="group" aria-label="Pruebas">
           {player.niebla && (
             <button
               type="button"
@@ -37,7 +36,7 @@ export default function HelpPanel({
               onClick={() => onRaids(!player.con_incursiones)}
             >
               <span>Incursiones</span>
-              <strong>{player.con_incursiones ? 'Encendido' : 'Apagado'}</strong>
+              <i className="help-knob" aria-hidden="true" />
             </button>
           )}
           <button
@@ -49,7 +48,7 @@ export default function HelpPanel({
             onClick={() => onOnFoot(!player.conquistas_a_pie)}
           >
             <span>Conquistas a pie</span>
-            <strong>{player.conquistas_a_pie ? 'Encendido' : 'Apagado'}</strong>
+            <i className="help-knob" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -65,7 +64,7 @@ export default function HelpPanel({
             onClick={() => setDebugShown(!debugShown)}
           >
             <span>Botones de depuración</span>
-            <strong>{debugShown ? 'Encendido' : 'Apagado'}</strong>
+            <i className="help-knob" aria-hidden="true" />
           </button>
         </div>
       )}
