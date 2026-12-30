@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Barra de abajo en escritorio: fuera el botón ▦ y su ventana del sector",
+    "texto": "En el ordenador, la barra de abajo queda en Máquinas, Saqueo y el menú: se ha quitado el botón del mapa pequeño, y para ver más terreno basta con alejar con la rueda.",
+    "pr": 847,
+    "issue": 842
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Celda fuera de la muralla: el candado en la cabecera y sin premio",
     "texto": "En las celdas que aún no tocan tu muralla, el candado sale ahora junto al nombre de la conquista y ya no se anuncian monedas que todavía no puedes cobrar.",
     "pr": 846,
