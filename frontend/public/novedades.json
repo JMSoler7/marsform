@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Incursiones, sin interruptor: una sola forma de despejar la niebla",
+    "texto": "La niebla se despeja ya de una sola forma, destruyendo nidos; desaparece el interruptor «Incursiones» de ☰ y quien lo tenía apagado sigue viendo todo lo que veía.",
+    "pr": 804,
+    "issue": 796
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Muralla: «fácil», «normal» o «difícil», como el nido y la oruga",
     "texto": "Antes de entrar, las celdas de muralla ya dicen «fácil», «normal» o «difícil», como los nidos y la oruga, para que puedas compararlas de un vistazo.",
     "pr": 803,
