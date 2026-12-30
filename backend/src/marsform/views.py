@@ -25,13 +25,13 @@ from .models import (
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
-from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_de_planeta, parte,
+from .motor import (construccion, expedicion, incursion, muralla, niebla, parte,
                     oruga, pilones, planeta, poblacion, reservas, saqueo, talleres, toma,
-                    terraformacion, zonas)
+                    zonas)
 from .serializers import (
     azar_de_celda, blueprint_levels, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta,
     serialize_blueprint, serialize_briefing, serialize_game, serialize_parcel, serialize_player,
-    serialize_reserves, serialize_soldier_type, serialize_story, tipo_de_celda)
+    serialize_reserves, serialize_soldier_type, tipo_de_celda)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -121,12 +121,6 @@ EXPEDITION_REFUSED = {
 }
 
 
-PLANET_WORK_REFUSED = {
-    obras_de_planeta.OTRO_CUERPO: 'Las obras de planeta solo se hacen en Marte',
-    obras_de_planeta.SIN_MONEDAS: 'No te llegan las monedas',
-}
-
-
 def is_origin(x, y):
     return (x, y) == tuple(settings.GAME_ORIGIN)
 
@@ -165,7 +159,7 @@ def _active_player(user):
 
 def _player_for_update(user):
     """Lock the player row: every action reads and writes balances, so two requests
-    landing at once must not both spend or collect the same resources."""
+    landing at once must not both spend the same resources."""
     while True:
         pk = _active_player(user).pk
         # Si mientras esperábamos el candado la han archivado, se vuelve a buscar.
@@ -180,29 +174,25 @@ def _tick(player):
     Avanzan **todos los planetas** de la partida. Devuelve las parcelas y los autómatas del que se
     mira.
 
-    Las obras se cierran **antes** de leer las parcelas activas, y ese orden importa: un banco que
-    terminó hace media hora tiene que estar en la lista para que se cuente lo que ha producido, y
-    para que la respuesta no enseñe una obra que ya no existe.
+    Las obras se cierran **antes** de leer las parcelas activas, y ese orden importa: lo que
+    terminó hace media hora tiene que estar en la lista, y la respuesta no puede enseñar una obra que
+    ya no existe.
     """
     now = timezone.now()
     _expire_games(player, now)
-    # **Antes de cambiar nada**: las celdas que ya eran verdes en el último tick. Lo que se vuelva
-    # verde ahora (una obra, una conquista, un umbral) no rinde más por el tiempo anterior.
-    verdes = player.verdes_por_cuerpo()
     # Antes de poner al día los planetas, para que el recién alcanzado cuente desde que se llegó.
     _land_expeditions(player, now)
-    # **El planeta, antes de cerrar las obras**: necesita saber cuándo vence cada una para contar su
-    # aporte solo desde entonces, y `finish_works` borra esa hora.
-    _advance_planets(player, now, verdes)
+    # **Las reservas, antes de cerrar las obras**: necesitan saber cuándo vence cada una para contar lo
+    # suyo solo desde entonces, y `finish_works` borra esa hora.
+    _advance_planets(player, now)
     # Los colonos, igual: antes de cerrar las obras.
     _advance_population(player, now)
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             player.finish_works(now)
-            _mature_soil(player, now)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
-    touched = player.advance(now, parcels, verdes)
+    touched = player.advance(now, parcels)
     for parcel in touched:
         parcel.save(update_fields=['stored'])
     player.save()
@@ -210,9 +200,9 @@ def _tick(player):
 
 
 def _repair_seconds(player, anillo):
-    """Lo que dura la avería de quien cae ahora, con lo que la acortan las grúas, los colonos y
-    los umbrales del planeta que se mira."""
-    factor = support.factor_averias(player.active_parcels(), player.colonos, Planeta.de(player))
+    """Lo que dura la avería de quien cae ahora, con lo que la acortan las grúas y los
+    colonos."""
+    factor = support.factor_averias(player.active_parcels(), player.colonos)
     return muralla.segundos_de_averia(anillo, reglas=MURALLA, factor=factor)
 
 
@@ -233,70 +223,47 @@ def _expire_games(player, now):
     Averia.objects.filter(soldier__parcel__owner=player, hasta__lte=now).delete()
 
 
-def _advance_planets(player, now, verdes):
-    """Poner al día todos los planetas de la partida. `verdes` va por cuerpo."""
-    tope = player.topes_pasivos()[1]
+def _advance_planets(player, now):
+    """Poner al día todos los planetas de la partida."""
+    tope = player.tope_de_perforadoras()
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
-            _advance_planet(player, now, verdes.get(cuerpo, frozenset()), tope)
+            _advance_planet(player, now, tope)
 
 
 def _land_expeditions(player, now):
     """Crear el planeta de las expediciones que ya han llegado, con su reloj en la hora de llegada."""
     for trip in player.expediciones.filter(llego_en__isnull=True, llega_en__lte=now):
         Planeta.objects.get_or_create(
-            partida=player, cuerpo=trip.destino,
-            defaults={**planeta.iniciales(trip.destino), 'avanzado_en': trip.llega_en})
+            partida=player, cuerpo=trip.destino, defaults={'avanzado_en': trip.llega_en})
         trip.llego_en = trip.llega_en
         trip.save(update_fields=['llego_en'])
 
 
 def _advance_population(player, now):
-    """Dar la gente de los umbrales cruzados y llenar las plazas de los módulos terminados. No
-    guarda: lo hace quien llama.
+    """Llenar las plazas de los módulos terminados. No guarda: lo hace quien llama.
 
-    Los colonos son de la partida: cuentan los umbrales y las viviendas de todos sus planetas.
+    Los colonos son de la partida: cuentan las viviendas de todos sus planetas.
     """
     parcels = []
     for cuerpo in player.cuerpos():
         with player.en(cuerpo):
             parcels += Planeta.parcelas_de(player)
-            new = poblacion.de_umbrales(
-                planeta.cruzados(Planeta.de(player)), player.gente_de_umbrales)
-        player.gente_de_umbrales = {**player.gente_de_umbrales, **new}
-        player.colonos += sum(new.values())
     player.colonos = poblacion.avanzar(
         player.colonos, player.last_tick_at, now, altas=poblacion.altas(parcels),
-        de_umbral=sum(player.gente_de_umbrales.values())).colonos
+        con_casa=player.colonos_con_casa).colonos
 
 
-def _advance_planet(player, now, verdes, tope):
-    """Poner al día el planeta y las reservas de la partida y guardarlos."""
+def _advance_planet(player, now, tope):
+    """Poner al día las reservas del planeta que se mira y guardarlas."""
     world = Planeta.de(player)
-    parcels = Planeta.parcelas_de(player)
-    # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
     player.de_perforadoras += reservas.avanzar(
-        world, parcels, world.avanzado_en, now, semilla=player.map_seed,
+        world, Planeta.parcelas_de(player), world.avanzado_en, now, semilla=player.map_seed,
         libre=max(Decimal('0'), tope - player.de_perforadoras),
         origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=verdes, cuerpo=world.cuerpo, ciclo=world.ciclo())
-    contributions = planeta.aportes(
-        parcels, world.avanzado_en, now,
-        origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-        verdes=verdes, ciclo=world.ciclo())
-    planeta.avanzar(world, contributions, now, semilla=world.semilla)
+        cuerpo=world.cuerpo, ciclo=world.ciclo())
+    world.avanzado_en = max(world.avanzado_en, now)
     world.save()
-
-
-def _mature_soil(player, now):
-    """El suelo del planeta que se mira madura solo. Ver `terraformacion.madurar`."""
-    world = Planeta.de(player)
-    changed, world.suelo_desde = terraformacion.madurar(
-        player.niveles(), player.madurado(), world.suelo_desde, now,
-        planeta.tope_de_etapa(world))
-    for (x, y), steps in changed.items():
-        player.terreno().filter(x=x, y=y).update(madurado=steps)
-    world.save(update_fields=['suelo_desde'])
 
 
 @api_view(['POST'])
@@ -341,7 +308,7 @@ def get_player(request):
     # sincronización periódica, así que basta con encenderlo para que se terminen.
     if _instant(request):
         # Lo de antes se cuenta con las obras aún en pie: al darlas por hechas se pierde su hora.
-        _advance_planets(player, timezone.now(), player.verdes_por_cuerpo())
+        _advance_planets(player, timezone.now())
         for cuerpo in player.cuerpos():
             with player.en(cuerpo):
                 for parcel in player.works():
@@ -353,12 +320,10 @@ def get_player(request):
 
 def _foto(player, parcels):
     """La colonia tal como está, para compararla en la próxima visita. Ver `motor.parte`."""
-    world = Planeta.de(player)
     return parte.foto(
         celdas=player.cells_held(),
         edificios=[(p.x, p.y, p.blueprint.key, p.level) for p in parcels],
         reservas=player.reserves(),
-        planeta={key: getattr(world, key) for key in planeta.PARAMETROS},
     )
 
 
@@ -390,8 +355,7 @@ def get_report(request):
     seconds = int((now - visit.tomada_en).total_seconds())
     report = parte.parte(
         visit.foto, _foto(player, active), segundos=seconds,
-        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, cuerpo=Planeta.de(player).cuerpo,
-        enterrados=terrain.buried_keys())
+        minimo_segundos=settings.GAME_PARTE_SEGUNDOS, enterrados=terrain.buried_keys())
     if report is None:
         return Response({'parte': None})
 
@@ -403,15 +367,6 @@ def get_report(request):
          'subida': str(report['reservas'][clase['key']])}
         for clase in terrain.YACIMIENTOS['clases'] if clase['key'] in report['reservas']
     ]
-    rules = planeta.reglas(Planeta.de(player))
-    report['planeta'] = [
-        {'key': one['key'], 'name': one['name'], 'unidad': one['unidad'],
-         'subida': str(report['planeta'][one['key']])}
-        for one in rules['parametros'] if one['key'] in report['planeta']
-    ]
-    crossed = report.pop('umbrales')
-    report['historia'] = serialize_story(
-        [umbral for umbral in rules['umbrales'] if umbral['key'] in crossed])
     report['segundos'] = seconds
     report['llenos'] = [
         one['name'] for one in serialize_reserves(Planeta.de(player)) if one['llena']]
@@ -667,10 +622,9 @@ def get_map(request):
 
     # De una celda en la niebla solo se dice que existe.
     hidden = player.niebla()
-    verdes = player.verdes()
     return Response([
         {'x': p.x, 'y': p.y, 'estado': 'niebla'} if hidden(p.x, p.y)
-        else serialize_parcel(p, player, now, colony=active, verdes=verdes)
+        else serialize_parcel(p, player, now, colony=active)
         for p in parcels
     ])
 
@@ -737,9 +691,10 @@ def get_config(request):
             'max_level': settings.GAME_XP_MAX_LEVEL,
         },
         'resources': [{'key': r.value, 'label': r.label} for r in Resource],
-        'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
-        'market': {
-            'stipend_rate': str(settings.GAME_STIPEND_RATE),
+        'origin': {
+            'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME,
+            # La luz que da sin placas, por segundo.
+            'energia': str(settings.GAME_ORIGIN_POWER),
         },
     })
 
@@ -778,7 +733,7 @@ def list_ladders(request):
 
     Todas, sin filtrar por lo que esta colonia puede comprar o ya sabe: es la tabla que el panel de
     la parcela dibuja abajo, y lo que se mira ahí es un edificio que **ya está en el mapa**. Los
-    talleres, la grúa, la vigía y el recolector no se venden en el catálogo —se encuentran— y son
+    talleres, la grúa y la vigía no se venden en el catálogo —se encuentran— y son
     justo los que tienen la escalera que interesa leer.
 
     Es dato de referencia: no depende del jugador ni de la partida, así que se pide una vez al
@@ -841,9 +796,6 @@ def _construction_refused(rejected):
     """La respuesta a un `construccion.Rechazo`."""
     if rejected.motivo == construccion.SIN_CAUDAL:
         message = _no_capacity(rejected.faltas)
-    elif rejected.motivo == construccion.SIN_UMBRAL:
-        nombre = planeta.todos_los_umbrales()[rejected.umbral]['name']
-        message = f'Necesita {nombre.lower()}'
     elif rejected.motivo == construccion.SIN_RESERVAS:
         message = _no_reserves(rejected.faltas)
     else:
@@ -1652,7 +1604,6 @@ def build_on_parcel(request):
         obras=player.works(),
         sabe=blueprint is not None and player.knows(blueprint),
         yacimiento=terrain.yacimiento(x, y, player.map_seed, player.cuerpo_actual),
-        estado=Planeta.de(player),
     )
     if rejected:
         return _construction_refused(rejected)
@@ -1732,7 +1683,7 @@ def relocate_building(request):
     tuviera en el silo y, si es un puesto, con su soldado y los puntos de vida que le queden.
     Y es **gratis**, a propósito: reordenar la ciudad es la clase de cosa que un jugador quiere
     poder hacer sin pagar una multa, y aquí hay motivos para querer hacerlo — la forma del recinto
-    decide las sendas y las etapas de terraformación, y hay tres reglas que dependen de quién esté al
+    decide las sendas, y hay tres reglas que dependen de quién esté al
     lado de quién (el almacén dobla el silo, la depuradora baja el consumo y la cochera da plaza).
     Cobrar por colocar bien la manzana sería cobrar por jugar.
 
@@ -1792,8 +1743,8 @@ def relocate_building(request):
         return Response({'error': NO_DEPOSIT}, status=400)
 
     # Solo se muda el autómata de un **taller**. Una fila de autómata colgando de una parcela que
-    # ya no lo es está huérfana, y llevársela con el huerto sería mudar una máquina a un
-    # invernadero.
+    # ya no lo es está huérfana, y llevársela sería mudar una máquina a un
+    # almacén.
     soldier = (
         Soldier.objects.filter(parcel=source).first()
         if source.blueprint.kind == BuildingKind.SOLDIER else None
@@ -1881,9 +1832,8 @@ def relocate_building(request):
     around = player.active_parcels()
     # Todas las celdas en juego, no solo las dos del edificio: el cliente tiene que repintar también
     # las que dejaron las cocheras.
-    verdes = player.verdes()
     parcels = [
-        serialize_parcel(row, player, colony=around, verdes=verdes) for row in rows.values()]
+        serialize_parcel(row, player, colony=around) for row in rows.values()]
     return Response({'player': serialize_player(player), 'parcels': parcels})
 
 
@@ -1938,9 +1888,8 @@ def attach_garage(request):
     # respuesta. Sin él, el mapa seguiría creyendo que esa cochera es parte suya hasta el siguiente
     # refresco — y levantar el taller se llevaría una cochera que ya no es de nadie.
     touched = [garage, host] + ([before] if before is not None and before.pk != host.pk else [])
-    verdes = player.verdes()
     parcels = [
-        serialize_parcel(parcel, player, colony=around, verdes=verdes) for parcel in touched]
+        serialize_parcel(parcel, player, colony=around) for parcel in touched]
     return Response({'player': serialize_player(player), 'parcels': parcels})
 
 
@@ -2029,39 +1978,12 @@ def upgrade_parcel(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
-def buy_planet_work(request):
-    """Pagar una obra de planeta: el parámetro sube al momento. Ver `motor.obras_de_planeta`."""
-    parametro = request.data.get('parametro')
-    if parametro not in planeta.PARAMETROS:
-        return Response({'error': 'Esa obra no existe'}, status=400)
-
-    player = _player_for_update(request.user)
-    # Primero al día: lo que ha pasado hasta ahora se cuenta sin la subida.
-    now, _, _ = _tick(player)
-    world = Planeta.de(player)
-    purchase = obras_de_planeta.comprar(world, parametro, player.money)
-    if isinstance(purchase, obras_de_planeta.Rechazo):
-        return Response({'error': PLANET_WORK_REFUSED[purchase.motivo]}, status=400)
-
-    obras_de_planeta.aplicar(world, purchase)
-    world.save(update_fields=[parametro, 'obras'])
-    player.money -= purchase.precio
-    # La subida puede cruzar un umbral, que trae gente.
-    _advance_population(player, now)
-    player.save(update_fields=['money', 'colonos', 'gente_de_umbrales'])
-    return Response({'player': serialize_player(player)})
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
 def skip_clock(request):
     """Que pase un minuto **ahora**. Herramienta de depuración.
 
     ### Cómo se hace pasar el tiempo en un juego que no tiene bucle
 
-    Aquí no hay proceso de fondo: todo lo que avanza —la subvención, las monedas de los bancos, las
-    obras, las averías— se calcula al leer, comparando el reloj de ahora
+    Aquí no hay proceso de fondo: todo lo que avanza —las perforadoras, las obras, las averías— se calcula al leer, comparando el reloj de ahora
     con una marca guardada. Ver `Player.advance`.
 
     Así que la única forma honesta de adelantar un minuto es **mover las marcas un minuto hacia
@@ -2070,7 +1992,7 @@ def skip_clock(request):
     hace que el propio juego calcule un minuto de más, con sus mismas fórmulas.
 
     Se mueven **todas** las marcas de una vez. Adelantar solo unas sería peor que no adelantar:
-    dejaría la colonia en un instante que su reloj no puede explicar —un banco que ha producido un
+    dejaría la colonia en un instante que su reloj no puede explicar —una perforadora que ha sacado un
     minuto más que la obra de al lado— y eso es justo la clase de estado que este juego promete que
     no existe.
 
@@ -2095,7 +2017,7 @@ def skip_clock(request):
 
     player = _player_for_update(request.user)
 
-    # El reloj de la colonia: la subvención y los bancos.
+    # El reloj de la colonia.
     player.last_tick_at = player.last_tick_at - jump
     player.save(update_fields=['last_tick_at'])
 
@@ -2146,9 +2068,8 @@ def skip_tutorial(request):
 
     ### Qué hace
 
-    Lo mismo que el tour, en una petición: toma las cuatro celdas más blandas de la frontera,
-    levanta la cadena en ellas —placa, pozo, huerto, banco—, cobra lo que el banco tenga y sube el
-    taller del Trípode a serie 2. Y lo hace **por las mismas puertas que el jugador**: el botín se
+    Lo mismo que el tour, en una petición: toma las celdas más blandas de la frontera, levanta
+    la cadena en ellas —placa y fábrica de piezas— y sube el taller del Trípode a serie 2. Y lo hace **por las mismas puertas que el jugador**: el botín se
     paga con `_take_cell`, los edificios se cobran de la cartera y el ascenso también. Al terminar,
     la partida está en un estado que se podría haber jugado a mano.
 
@@ -2159,7 +2080,7 @@ def skip_tutorial(request):
 
     ### Por qué está detrás de `GAME_DEBUG_TOOLS`
 
-    Porque regala cuatro celdas y un ascenso. La bandera solo la enciende `settings/development.py`,
+    Porque regala dos celdas y un ascenso. La bandera solo la enciende `settings/development.py`,
     así que en producción esta ruta contesta 403 y no hay forma de llamarla — la misma regla que el
     interruptor de obra instantánea, y por la misma razón: el cliente pide, el servidor concede.
     """
@@ -2170,7 +2091,7 @@ def skip_tutorial(request):
     now, active, _ = _tick(player)
 
     # Y las obras de construcción a medias se dan por terminadas, que es lo que significa «al
-    # momento»: si el jugador pulsó el atajo con el banco a medio levantar, el banco está en pie.
+    # momento»: si el jugador pulsó el atajo con la fábrica a medio levantar, está en pie.
     for parcel in player.terreno().exclude(ready_at__isnull=True):
         parcel.finish_work()
         parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
@@ -2281,8 +2202,7 @@ def reset_game(request):
     # libres eran de todos. Ahora son de esta partida y se van con ella: empezar de nuevo es
     # empezar con el planeta intacto, que es lo que «volver a empezar» tiene que significar.
     Parcel.objects.filter(planeta__partida=player).delete()
-    # Los planetas vuelven a sus valores de salida: se borran y el primero se crea de nuevo al
-    # leerlo.
+    # Los planetas se borran y el primero se crea de nuevo al leerlo.
     Planeta.objects.filter(partida=player).delete()
     Expedicion.objects.filter(partida=player).delete()
     player.mirando = planeta.MARTE
@@ -2293,13 +2213,12 @@ def reset_game(request):
     # nueva», y dos sitios que dicen con cuánto dinero se empieza acaban discrepando.
     fields = Player._meta
     player.money = fields.get_field('money').default
-    player.stipend = fields.get_field('stipend').default
-    player.de_bancos = player.de_perforadoras = Decimal('0')
+    player.de_perforadoras = Decimal('0')
     player.unlocked = []
     player.escuadra = {}
     player.xp = 0
     player.colonos = 0
-    player.gente_de_umbrales = {}
+    player.colonos_con_casa = 0
     player.last_tick_at = timezone.now()
     player.save()
 
@@ -2314,7 +2233,7 @@ def reset_game(request):
 """Aquí vivía el mercado de comida.
 
 Vendía existencias de comida a un precio deliberadamente malo, y era la única forma de convertir
-producción en monedas antes de tener un banco. Se ha ido con las existencias: la comida ya no se
+producción en monedas. Se ha ido con las existencias: la comida ya no se
 acumula, así que no hay nada que vender — lo que hay es un caudal, y un caudal se sostiene o no se
 sostiene.
 """

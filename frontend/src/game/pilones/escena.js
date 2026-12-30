@@ -12,7 +12,7 @@ const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24'
 const TENIDA = ['#5d7a2c', 0.4]
 // La colonia, detrás de la salida: `[x, z, plano, escala]` de cada edificio y el llano que las sostiene.
 // Quedan en el borde del primer encuadre, sin tapar a nadie.
-const COLONIA = [[-57.6, -6.5, 'banco', 1.7], [-54.5, 3, 'solar', 1.5]]
+const COLONIA = [[-57.6, -6.5, 'cochera', 1.7], [-54.5, 3, 'solar', 1.5]]
 const LLANO = [-54, -3, 12]
 
 export function crearEscena(lienzo, J) {

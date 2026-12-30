@@ -1,5 +1,8 @@
 # El ritmo: dónde espera el que juega seguido
 
+> **Aviso (30/12/2026, #830):** la terraformación, los bancos y la subvención se han quitado del juego. Lo
+> que se cuenta aquí de ellos es historia: esas medidas no se han repetido.
+
 > Medido el 26/12/2026: primero sin cambiar nada (issue #255) y después de acortar los relojes
 > (issue #256). Se vuelve a medir con `python backend/manage.py simular --ritmo --partidas 20`
 > (ahora tarda bastante más de 10 minutos, porque la colonia crece mucho más) y, espera a espera,

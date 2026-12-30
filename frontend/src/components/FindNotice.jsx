@@ -8,7 +8,7 @@ export default function FindNotice({ finds }) {
       {finds.map((find) => {
         const family = FAMILIES[find.familia]
         return (
-          <div key={find.key} className="aviso-umbral">
+          <div key={find.key} className="aviso-hallazgo">
             {family && (
               <span className="family-mark" role="img" aria-label={family.name} style={{ color: family.color }}>
                 <Glyph name={family.glyph} size={14} />

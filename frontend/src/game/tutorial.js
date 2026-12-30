@@ -5,9 +5,9 @@
  *
  * Es **la apertura entera**: objetivos que encadenan solos.
  *
- *     conquista → placa → conquista → banco → conquista → fábrica de piezas
- *                                                              ↓
- *                      el mapa ← saqueo ← niebla ← sube el taller
+ *     conquista → placa → conquista → fábrica de piezas
+ *                                            ↓
+ *     el mapa ← saqueo ← niebla ← sube el taller
  *
  * Cada conquista da una celda vacía y cada celda vacía pide el siguiente eslabón de la cadena, así
  * que el tour no tiene que inventarse deberes: **va detrás del bucle que el juego ya tiene**.
@@ -39,7 +39,6 @@
  */
 
 import { formatLeft } from './clock'
-import { liveMoney } from './economy'
 import { primerRegreso } from './muralla/libres'
 import { nearestNest } from './niebla'
 import { cacheKey, cellDefence } from './terrain'
@@ -64,24 +63,19 @@ export const TUTORIAL_FINISHED = FINISHED
 /**
  * **La cadena**, en el orden en el que se puede construir.
  *
- * No es una lista de deberes: es una dependencia. La placa no consume nada y el banco bebe luz, así
- * que construirlos al revés es imposible — el servidor no deja levantar lo que no se puede
+ * No es una lista de deberes: es una dependencia. La placa no consume nada y la fábrica bebe luz,
+ * así que construirlas al revés es imposible — el servidor no deja levantar lo que no se puede
  * sostener, ver `Player.can_support` — y el tour solo sigue el orden que la propia colonia impone.
  *
- * **Eran cuatro** —placa, pozo, huerto, banco— cuando el agua y la comida existían. La escalera de
- * los componentes se llevó esos dos y puso otro: la **fábrica de piezas**, que es lo que el taller
- * necesita para crecer desde que el módulo de aterrizaje no las regala. Y ése es el tour entero,
- * porque es la partida entera en pequeño: conquistar da sitio, la placa da luz, el banco da
- * monedas, la fábrica deja crecer al taller, y el taller da máquinas más fuertes.
+ * Y ése es el tour entero, porque es la partida entera en pequeño: conquistar da sitio y monedas, la
+ * placa da luz, la **fábrica de piezas** deja crecer al taller, y el taller da máquinas más fuertes.
  *
- * Lo que viene después ya no es una lista, es una elección —otro banco, otra fábrica, más serie— y
+ * Lo que viene después ya no es una lista, es una elección —otra placa, otra fábrica, más serie— y
  * eso no se enseña con un foco.
  */
 export const CHAIN = [
   { key: 'solar', name: 'placa solar', article: 'una',
     why: 'da luz sin consumir nada' },
-  { key: 'banco', name: 'banco', article: 'un',
-    why: 'hace monedas' },
   { key: 'piezas', name: 'fábrica de piezas', article: 'una',
     why: 'sin piezas el Trípode no sube' },
 ]
@@ -100,7 +94,7 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
-  ['Construir', 'En tu celda: placa solar, banco y fábrica de piezas.'],
+  ['Construir', 'En tu celda: placa solar y fábrica de piezas.'],
   ['Subir el taller', 'Cada serie hace más fuerte a su autómata; algunas traen otro.'],
   ['Niebla', NIEBLA_DE_NIDOS],
   ['Saqueo', SAQUEO],
@@ -173,16 +167,16 @@ export function tutorialStep(state) {
      * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
      * Con la cartera de aterrizaje la cuenta sale con holgura —lo mide
      * `test_the_opening_pays_for_its_own_tour`, jugando el tour—. Si aun así falta, la tarjeta dice
-     * cuánto e ilumina «Saqueo»: la espera sola puede no acabarse, que los bancos tienen tope. El
+     * cuánto e ilumina «Saqueo»: las monedas no entran solas. El
      * paso avanza en cuanto las monedas llegan, vengan de donde vengan.
      */
     const price = Number(post?.next_upgrade_cost?.money ?? 0)
-    const short = price - liveMoney(player)
+    const short = price - Number(player?.money ?? 0)
     if (short > 0) return { ...waitStep(short), goal: total() - 4 }
     return { ...onCell(UPGRADE, post, state), goal: total() - 4 }
   }
 
-  // ── la cadena: una celda y su eslabón, cuatro veces ─────────────────────
+  // ── la cadena: una celda y su eslabón ─────────────────────
   const link = CHAIN.find((one) => !built.has(one.key))
   const step = CHAIN.indexOf(link)
   const empty = mine.find((parcel) => parcel.level < 1 && !parcel.building)

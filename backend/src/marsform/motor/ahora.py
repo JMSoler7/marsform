@@ -51,8 +51,6 @@ class Colonia:
     margen: dict
     existencias: dict
     semilla: int
-    # El estado del planeta.
-    estado: object = None
     # El cuerpo del planeta, que dice hasta dónde llega el sector.
     cuerpo: str = planeta.MARTE
     # Las celdas con una conquista a medio jugar.
@@ -99,40 +97,16 @@ def _sobra(colonia, plano):
     return colonia.margen.get(plano.produces, 0) >= SOBRA_DESDE * plano.rate_at(1)
 
 
-def _faltan_para_el_hito(colonia):
-    """Los parámetros que el próximo hito pide, aún no alcanzados, y que nada de la colonia sube, ni
-    en pie ni en obra. El próximo hito es el primero del cuerpo sin conseguir.
-    """
-    estado = colonia.estado
-    if estado is None:
-        return set()
-    conseguidos = planeta.cruzados(estado)
-    siguiente = next(
-        (u for u in planeta.reglas(estado)['umbrales'] if u not in conseguidos), None)
-    if siguiente is None:
-        return set()
-    suben = set()
-    for parcela in colonia.parcelas:
-        if parcela.blueprint:
-            suben.update(parcela.blueprint.aporte_planeta or ())
-    return {
-        key for key, minimo in siguiente['minimos'].items()
-        if getattr(estado, key) < minimo and key not in suben}
-
-
 def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
     """Lo que se puede levantar ya en algún solar, o `None`.
 
-    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. Por delante de
-    todo va el terraformador que sube lo que pide el próximo hito (`docs/diseno.md` §3), mientras
-    la colonia no tenga, ni en pie ni en obra, nada que lo suba. No cuenta los productores de lo
-    que ya sobra.
+    Señala antes un plano del que no haya ninguno y, entre iguales, el más barato. No cuenta los
+    productores de lo que ya sobra.
     """
     solares = sorted(
         (p for p in colonia.parcelas if p.level < 1 and not construccion.en_marcha(p)),
         key=lambda p: (terrain.cell_ring(p.x, p.y), p.x, p.y))
     tiene = {p.blueprint.key for p in colonia.parcelas if p.blueprint}
-    faltan = _faltan_para_el_hito(colonia)
     posibles = []
     for plano in planos:
         if _sobra(colonia, plano):
@@ -145,16 +119,15 @@ def construir(colonia, planos, *, sabe, yacimiento_en, ajustes):
         for parcela in solares:
             rechazo = construccion.puede_levantar(
                 parcela, plano, activas=colonia.activas, obras=colonia.obras, sabe=sabe(plano),
-                yacimiento=yacimiento_en(parcela.x, parcela.y), estado=colonia.estado)
+                yacimiento=yacimiento_en(parcela.x, parcela.y))
             if rechazo is None and _huecos(parcela, plano, colonia, tuple(ajustes.GAME_ORIGIN)):
                 posibles.append((
-                    faltan.isdisjoint(plano.aporte_planeta or ()),
                     plano.key in tiene, Decimal(precio.coste.get(economia.MONEY, 0)), plano.key,
                     plano, parcela))
                 break
     if not posibles:
         return None
-    *_, plano, parcela = min(posibles, key=lambda uno: uno[:4])
+    *_, plano, parcela = min(posibles, key=lambda uno: uno[:3])
     return Opcion(CONSTRUIR, parcela.x, parcela.y, plano.key, len(posibles))
 
 
@@ -254,18 +227,15 @@ def almacen(colonia, planos):
     )
 
 
-def _una_obra(colonia, planos, levantar, ascenso):
+def _una_obra(colonia, levantar, ascenso):
     """Construir y subir comparten un hueco: cuál de las dos opciones sale, o `None`.
 
-    Construir, si es el terraformador que pide el próximo hito; si no, subir, si acerca la tercera
-    plaza del Trípode; y si no, construir, o subir cuando no hay qué construir.
+    Subir, si acerca la tercera plaza del Trípode; y si no, construir, o subir cuando no hay qué
+    construir.
     """
-    if levantar and ascenso:
-        plano = next(p for p in planos if p.key == levantar.plano)
-        del_hito = not _faltan_para_el_hito(colonia).isdisjoint(plano.aporte_planeta or ())
-        if not del_hito and any(
-                _da_plaza(p) for p in colonia.activas if (p.x, p.y) == (ascenso.x, ascenso.y)):
-            return ascenso
+    if levantar and ascenso and any(
+            _da_plaza(p) for p in colonia.activas if (p.x, p.y) == (ascenso.x, ascenso.y)):
+        return ascenso
     return levantar or ascenso
 
 
@@ -285,7 +255,7 @@ def opciones(
             ajustes=ajustes),
         incursionar(colonia, nidos),
         _una_obra(
-            colonia, planos,
+            colonia,
             construir(colonia, planos, sabe=sabe, yacimiento_en=yacimiento_en, ajustes=ajustes),
             subir(colonia)),
         almacen(colonia, planos),

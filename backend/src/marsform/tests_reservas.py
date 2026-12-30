@@ -233,7 +233,7 @@ class ReservasDeLaPartidaTests(TestCase):
 
         # Un día fuera: la perforadora se para en su tope, por debajo de lo que cabe.
         datos = self.post('player/skip-clock/', seconds=86400).json()['player']
-        tope = float(datos['pasivo']['material']['tope'])
+        tope = float(datos['perforadoras']['tope'])
         parado = self.reservas(datos)['hielo']
         self.assertAlmostEqual(float(parado['cantidad']), tope, delta=0.01)
         self.assertEqual((parado['parada'], parado['llena']), (True, False))

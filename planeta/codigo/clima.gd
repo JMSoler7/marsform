@@ -1,13 +1,15 @@
 extends RefCounted
 ## Cómo se ve Marte según sus parámetros (diseno.md §14): el cielo, el hielo y el agua.
 ##
-## Aquí no hay reglas del juego. Si el agua puede estar líquida lo dicen los `umbrales` que manda el
-## servidor; los tramos de abajo solo deciden cuánto se nota cada parámetro en el dibujo.
+## La terraformación se quitó del juego (#830): el servidor ya no manda parámetros ni umbrales, así que
+## Marte sale siempre como en `HOY`. Los parámetros solo se mueven a la fuerza, para las capturas.
 
 const F := preload("res://codigo/formas.gd")
 const CIELO := preload("res://codigo/cielo.gdshader")
 const AGUA := preload("res://codigo/agua.gdshader")
 
+## El Marte de partida.
+const HOY := {"temperatura": -60.0, "presion": 0.6, "oxigeno": 0.0, "agua": 0.0}
 ## Presión (kPa) a la que el cielo es el de hoy y a la que ya es azul del todo.
 const PRESION_ROSA := 0.6
 const PRESION_AZUL := 20.0
@@ -30,12 +32,12 @@ var _agua_material: ShaderMaterial
 
 
 func _init(partida: Dictionary) -> void:
-	var marte: Dictionary = partida["marte"]
+	var marte: Dictionary = partida.get("marte", HOY)
 	aire = smoothstep(PRESION_ROSA, PRESION_AZUL, float(marte["presion"]))
 	deshielo = smoothstep(HIELO_ENTERO, HIELO_FUNDIDO, float(marte["temperatura"]))
 	# La raíz hace que las primeras gotas ya se vean.
 	llenado = sqrt(clampf(float(marte["agua"]) / AGUA_DE_SOBRA, 0.0, 1.0))
-	liquida = "agua_liquida" in partida["umbrales"]
+	liquida = "agua_liquida" in partida.get("umbrales", [])
 	# Sin agua líquida no hay dónde crezcan.
 	algas = clampf(float(marte["oxigeno"]) / OXIGENO_DE_ALGAS, 0.0, 1.0) if liquida else 0.0
 
@@ -45,7 +47,7 @@ func _init(partida: Dictionary) -> void:
 ## no toca la partida del servidor.
 static func forzar(partida: Dictionary, texto: String) -> Dictionary:
 	var forzada := partida.duplicate()
-	var marte: Dictionary = partida["marte"].duplicate()
+	var marte: Dictionary = partida.get("marte", HOY).duplicate()
 	for trozo in texto.split(",", false):
 		var par := trozo.split(":")
 		if par.size() == 2 and marte.has(par[0].strip_edges()) and par[1].strip_edges().is_valid_float():

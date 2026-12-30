@@ -54,13 +54,6 @@ export const P = {
 }
 
 /*
- * Aquí vivía `STAGES`, la rampa de cinco colores de la terraformación. Se fue con el mosaico de
- * parcelas: la etapa de una celda ya no se pinta como un relleno de color - que es un canal con
- * bordes duros, y de ahí venía la sensación de cuadrícula dentro del muro - sino como la densidad
- * de las matas de hierba. Ver `paintColonyGround` en render/terrain.js.
- */
-
-/*
  * Aquí estaba `factionColour`, que decidía el color de una muralla según de quién fuera: azul la
  * tuya, violeta la del vecino. Se ha ido con el multijugador — no hay vecino — y con ella la
  * entrada `theirs` de la paleta. La muralla es siempre tuya, así que su color es `P.mine` y no hace

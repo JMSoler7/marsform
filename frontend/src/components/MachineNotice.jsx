@@ -6,7 +6,7 @@ export default function MachineNotice({ machines }) {
   return (
     <div className="aviso-explorador riveted" role="status">
       {machines.map((one) => (
-        <div key={one.id} className="aviso-umbral">
+        <div key={one.id} className="aviso-hallazgo">
           <AutomatonArt size={34} level={one.level} role={one.role} />
           <b>+{one.count} {chassisCount(one.role, one.count)}</b>
         </div>

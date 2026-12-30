@@ -8,11 +8,10 @@ from statistics import median
 
 from django.conf import settings
 from django.core.management import CommandError, call_command
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase
 
 from . import ritmo, simulador, terrain
 from .equilibrio import equilibrio
-from .motor import planeta
 
 
 class SimuladorTests(SimpleTestCase):
@@ -56,9 +55,8 @@ class SinDecisionesTests(SimpleTestCase):
         cuenta.pasa(200, None)
         self.assertEqual((cuenta.total, cuenta.mas_largo), (680, 230))
 
-    @override_settings(GAME_STIPEND_RATE=Decimal('0.5'))
     @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
-    def test_la_espera_es_la_de_juntar_lo_mas_barato(self, _):
+    def test_sin_monedas_esperar_no_basta(self, _):
         # Recién aterrizada: sin celdas libres ni partidas, solo cabe subir el taller.
         partida = simulador.Partida(semilla=1, radio=2)
         taller = partida.maquinas[0].parcela
@@ -68,7 +66,7 @@ class SinDecisionesTests(SimpleTestCase):
         partida._margen = sobrado
 
         partida.cartera.money = coste - 60
-        self.assertEqual(partida.espera_de_decision(), 120)   # 60 monedas a 0,5 por segundo
+        self.assertIsNone(partida.espera_de_decision())   # las monedas no entran solas
         partida.cartera.money = coste
         self.assertEqual(partida.espera_de_decision(), 0)
 
@@ -99,19 +97,6 @@ class SesionesTests(SimpleTestCase):
         # La del aterrizaje y una cada dos horas, hasta que cae la última celda.
         self.assertEqual(partida.sesiones, -(-partida.segundos // 7200))
 
-    def test_entre_sesiones_los_bancos_y_la_subvencion_van_a_la_cartera(self):
-        partida = simulador.Partida(semilla=1, radio=2, cada=8)
-        banco = partida._anexionar(1, 1)
-        banco.blueprint, banco.level = partida.planos[simulador.BANCO], 1
-        partida._cambio()
-        monedas = partida.cartera.money
-
-        partida._correr_hasta(partida.now + timedelta(hours=8))
-
-        ritmo = banco.blueprint.rate_at(1) + settings.GAME_STIPEND_RATE
-        self.assertAlmostEqual(partida.cartera.money, monedas + ritmo * 8 * 3600, delta=1)
-        self.assertEqual((banco.stored, partida.cartera.stipend), (0, 0))
-
     @patch.object(simulador.Partida, '_puede_jugar', return_value=False)
     @patch.object(simulador.Partida, 'empezar_partida', return_value=False)
     def test_sin_nada_que_empezar_ni_en_marcha_la_partida_se_atasca(self, *_):
@@ -134,9 +119,8 @@ class SesionesTests(SimpleTestCase):
 
         self.assertEqual(
             set(resumen),
-            {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'atascadas', 'cada_horas',
-             'reservas', 'sesiones', 'poblacion', 'tramos', 'puerto',
-             'conquista', 'obras_de_planeta'})
+            {'radio', 'partidas', 'semillas', 'anillos', 'chasis', 'atascadas', 'cada_horas',
+             'reservas', 'sesiones', 'poblacion', 'tramos', 'conquista'})
         self.assertEqual(resumen['cada_horas'], 2)
         self.assertEqual(
             set(resumen['tramos']['2']),
@@ -221,57 +205,6 @@ class ReservasTests(SimpleTestCase):
         self.assertEqual((cifras['partidas'], cifras['mediana']), (0, None))
 
 
-class AguaLiquidaTests(SimpleTestCase):
-
-    @equilibrio
-    def test_llega_entre_los_minutos_45_y_90_al_jugador_conectado(self):
-        # El objetivo del dueño (decisión #350): el primer cambio de Marte, en la primera sesión y
-        # hacia la hora. La partida se corta a los 90 minutos.
-        partidas = ritmo.jugar(range(1, 6), 20, horas=1.5)
-
-        llegadas = [p.resultado.umbrales.get('agua_liquida') for p in partidas]
-        self.assertNotIn(None, llegadas)
-        self.assertGreaterEqual(median(llegadas), 45 * 60)
-        self.assertLessEqual(median(llegadas), 90 * 60)
-
-    def test_la_salida_de_texto_dice_el_hito(self):
-        for opciones in ({}, {'partidas': 2}):
-            salida = StringIO()
-            call_command('simular', radio=3, cada=8.0, stdout=salida, **opciones)
-            self.assertIn('agua líquida', salida.getvalue())
-
-
-class PrimeraEscarchaTests(SimpleTestCase):
-
-    @equilibrio
-    def test_llega_entre_las_4_y_las_6_horas_al_jugador_conectado(self):
-        # El hito intermedio (decisión #393): una segunda meta para la primera sesión larga. La
-        # partida se corta a las 6 horas.
-        partidas = ritmo.jugar(range(1, 4), 20, horas=6)
-
-        llegadas = [p.resultado.umbrales.get('primera_escarcha') for p in partidas]
-        self.assertNotIn(None, llegadas)
-        self.assertGreaterEqual(median(llegadas), 4 * 3600)
-        self.assertLessEqual(median(llegadas), 6 * 3600)
-
-
-class ViviendaMasCaraTests(SimpleTestCase):
-
-    def test_lo_mas_caro_cuenta_el_precio_del_siguiente_modulo(self):
-        partida = simulador.Partida(semilla=1, radio=4)
-        celdas = [(x, y) for x in range(-2, 3) for y in range(-2, 3)
-                  if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)]
-        for celda in celdas[:8]:
-            modulo = partida._anexionar(*celda)
-            modulo.blueprint, modulo.level = partida.planos['vivienda'], 1
-        partida._cambio()
-
-        siguiente = simulador.poblacion.precio_de_modulo(
-            partida.planos['vivienda'].cost_at(0), 8)['money']
-
-        self.assertEqual(partida._precio_mas_caro(), siguiente)
-
-
 class MonedasTests(SimpleTestCase):
 
     def cartera(self, horas):
@@ -286,35 +219,7 @@ class MonedasTests(SimpleTestCase):
         self.assertLessEqual(self.cartera(5), 216000)
 
 
-class PrimerasPlantasTests(SimpleTestCase):
-
-    @equilibrio
-    def test_llegan_entre_el_dia_5_y_el_8_al_que_vuelve_cada_8_horas(self):
-        # El objetivo del dueño (issue #116), y después, los primeros colonos. Con radio 3 el mapa
-        # se acaba antes, así que hay que pedir que la partida siga.
-        partidas = [
-            simulador.simular(semilla, radio=3, cada=8, dias=10) for semilla in range(1, 10)]
-
-        resumen = simulador.resumir(partidas)
-
-        cifras = resumen['umbrales']['primeras_plantas']
-        self.assertEqual(cifras['partidas'], len(partidas))
-        self.assertGreaterEqual(cifras['mediana'], 120)
-        self.assertLessEqual(cifras['mediana'], 192)
-        self.assertGreater(resumen['poblacion']['colonos_al_final']['maximo'], 0)
-
-
-class AireRespirableTests(SimpleTestCase):
-
-    @equilibrio
-    def test_llega_entre_el_dia_15_y_el_28_al_que_vuelve_cada_8_horas(self):
-        # El objetivo del dueño (issue #118): entre la tercera y la cuarta semana. Con radio 3 el
-        # mapa se acaba hacia el día 10, así que hay que pedir que la partida siga.
-        partida = simulador.simular(semilla=1, radio=3, cada=8, dias=28)
-
-        dia = partida.umbrales['aire_respirable'] / 86400
-        self.assertGreaterEqual(dia, 15)
-        self.assertLessEqual(dia, 28)
+class DiasTests(SimpleTestCase):
 
     def test_sin_dias_la_partida_acaba_con_el_mapa_y_con_ellos_sigue_hasta_ese_dia(self):
         for cada in (None, 8):
@@ -324,128 +229,6 @@ class AireRespirableTests(SimpleTestCase):
             # Acaba en el primer paso del reloj que llega al día pedido.
             self.assertGreaterEqual(larga.segundos, 5 * 86400)
             self.assertLess(larga.segundos, 5 * 86400 + simulador.PASO_MAXIMO)
-
-    def test_el_informe_dice_en_que_dia_se_cruza(self):
-        for opciones in ({}, {'partidas': 2}):
-            salida = StringIO()
-            call_command('simular', radio=3, cada=8.0, dias=28.0, stdout=salida, **opciones)
-            self.assertRegex(salida.getvalue(), r'aire respirable.*día +\d')
-
-
-class InvernaderoTests(SimpleTestCase):
-
-    def invernaderos(self, partida):
-        return [
-            p for p in partida.parcelas.values()
-            if p.blueprint is not None and p.blueprint.key == 'invernadero']
-
-    def test_lo_construye_solo_despues_de_cruzar_el_umbral(self):
-        partida = simulador.Partida(semilla=1, radio=2)
-        for celda in ((1, 1), (-1, 1), (1, -1), (-1, -1), (0, 2), (2, 0)):
-            partida._anexionar(*celda)
-        solar = partida._anexionar(2, 2)
-        solar.blueprint, solar.level = partida.planos['solar'], 1
-        partida._cambio()
-
-        def terraformar():
-            # Con dinero de sobra y la cuadrilla libre cada vez.
-            for _ in range(20):
-                partida.cartera.money = Decimal('100000')
-                if not partida._terraformar():
-                    return
-                for parcela in list(partida.obras()):
-                    simulador.construccion.terminar(parcela)
-                partida._cambio()
-
-        terraformar()
-        self.assertEqual(self.invernaderos(partida), [])
-
-        partida.planeta.presion = Decimal('6')
-        terraformar()
-        self.assertEqual(len(self.invernaderos(partida)), 1)
-
-
-class PuertoTests(SimpleTestCase):
-
-    def preparada(self, plantas):
-        """Una colonia con luz, renta y sitio, con el umbral de las primeras plantas o sin él."""
-        partida = simulador.Partida(semilla=1, radio=6, cada=8)
-        celdas = [(x, y) for x in range(-3, 4) for y in range(-3, 4)
-                  if (x, y) not in partida.parcelas and (x, y) != tuple(settings.GAME_ORIGIN)]
-        for celda in celdas:
-            partida._anexionar(*celda)
-        libres = [p for p in partida.libres() if partida.yacimiento(p) is None]
-        for parcela, clave, nivel in zip(libres, ('solar', 'banco', 'piezas'), (5, 1, 1)):
-            parcela.blueprint, parcela.level = partida.planos[clave], nivel
-        if plantas:
-            minimos = planeta.todos_los_umbrales()['primeras_plantas']['minimos']
-            for parametro, valor in minimos.items():
-                setattr(partida.planeta, parametro, Decimal(valor))
-        partida.cartera.money = Decimal('100000')
-        partida._cambio()
-        return partida
-
-    def puertos(self, partida):
-        return [p for p in partida.parcelas.values() if p.blueprint_id == simulador.PUERTO]
-
-    def jugar(self, partida, sesiones=30):
-        """Comprar cada ocho horas, sin conquistar ni terraformar: solo el Puerto."""
-        for _ in range(sesiones):
-            partida.cartera.money = Decimal('100000')
-            while partida._puerto():
-                pass
-            partida._correr_hasta(partida.now + timedelta(hours=8))
-
-    def test_con_las_primeras_plantas_lo_termina_y_apunta_su_hora(self):
-        partida = self.preparada(plantas=True)
-
-        self.jugar(partida)
-
-        (puerto,) = self.puertos(partida)
-        self.assertEqual(puerto.level, 1)
-        # Antes hay que juntar las reservas: perforadoras y, como no caben, una nave de acopio.
-        claves = [p.blueprint_id for p in partida.parcelas.values()]
-        self.assertEqual(claves.count(simulador.PERFORADORA), len(simulador.reservas.CLASES))
-        self.assertEqual(claves.count(simulador.ACOPIO), 1)
-        self.assertGreater(partida.resultado.puerto, 8 * 3600)
-        self.assertLessEqual(partida.resultado.puerto, partida._segundos())
-
-    def test_la_hora_es_la_de_terminar_la_obra_y_no_la_de_empezarla(self):
-        partida = self.preparada(plantas=True)
-        coste = partida.planos[simulador.PUERTO].cost_at(0)
-        for clase in simulador.reservas.CLASES:
-            setattr(partida.planeta, clase, Decimal(coste[clase]))
-
-        self.assertTrue(partida._puerto())
-        (puerto,) = self.puertos(partida)
-        termina = int((puerto.ready_at - simulador.INICIO).total_seconds())
-        self.assertIsNone(partida.resultado.puerto)
-        partida._correr_hasta(partida.now + timedelta(days=2))
-
-        self.assertEqual(partida.resultado.puerto, termina)
-
-    def test_sin_las_primeras_plantas_no_lo_construye(self):
-        partida = self.preparada(plantas=False)
-
-        self.jugar(partida)
-
-        self.assertEqual(self.puertos(partida), [])
-        self.assertIsNone(partida.resultado.puerto)
-
-    def test_el_resumen_solo_cuenta_las_partidas_que_lo_terminan(self):
-        con = simulador.Resultado(1, 3, puerto=7200, completada=True)
-        sin = simulador.Resultado(2, 3, completada=True)
-
-        self.assertEqual(
-            simulador.resumir([con, sin])['puerto'],
-            {'partidas': 1, 'mediana': 2, 'minimo': 2, 'maximo': 2})
-
-    def test_la_salida_de_texto_dice_el_puerto(self):
-        for opciones in ({}, {'partidas': 2}):
-            salida = StringIO()
-            call_command('simular', radio=1, stdout=salida, **opciones)
-            self.assertIn('puerto', salida.getvalue())
-
 
 class TramosTests(SimpleTestCase):
 
@@ -527,9 +310,8 @@ class ResumenTests(SimpleTestCase):
 
         self.assertEqual(
             set(resumen),
-            {'radio', 'partidas', 'semillas', 'umbrales', 'anillos', 'chasis', 'sin_decisiones',
-             'atascadas', 'reservas', 'poblacion', 'tramos', 'puerto',
-             'conquista', 'obras_de_planeta'})
+            {'radio', 'partidas', 'semillas', 'anillos', 'chasis', 'sin_decisiones',
+             'atascadas', 'reservas', 'poblacion', 'tramos', 'conquista'})
         self.assertEqual(list(resumen['tramos']), ['1', '2', '3'])
         self.assertEqual(
             set(resumen['tramos']['2']),

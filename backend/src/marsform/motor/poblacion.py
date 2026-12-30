@@ -5,9 +5,9 @@ módulo de vivienda llegan al momento tantos colonos como plazas libres haya: so
 Nadie muere ni se va: si las plazas bajan, los que están se quedan, y rehacer un
 módulo no trae a nadie hasta que haya más plazas que gente.
 
-Cada umbral del planeta trae además un grupo (`colonos` en `planeta.json`), una sola vez. Vienen con
-su casa: llegan aunque no haya plazas libres y no ocupan las de los módulos, así que puede haber más
-gente que plazas.
+Las partidas de cuando se terraformaba pueden tener además colonos **con casa propia** (los que
+trajeron los umbrales del planeta): se quedan y no ocupan las plazas de los módulos, así que puede
+haber más gente que plazas.
 
 Lo que frena es el precio: cada módulo cuesta `ENCARECE_POR_MODULO` veces lo que el anterior del
 mismo planeta (ver `precio_de_modulo`).
@@ -67,16 +67,6 @@ def mecanicos(colonos):
     return colonos // COLONOS_POR_MECANICO
 
 
-def de_umbrales(cruzados, ya_dados):
-    """La gente que falta por dar de los umbrales `cruzados`, `{key: colonos}`.
-
-    `ya_dados` son las `key` de los que ya la trajeron.
-    """
-    return {
-        umbral['key']: umbral['colonos'] for umbral in cruzados
-        if umbral['colonos'] and umbral['key'] not in ya_dados}
-
-
 class Llegada(NamedTuple):
     cuando: object
     colonos: int
@@ -88,18 +78,18 @@ class Poblacion(NamedTuple):
     llegadas: list
 
 
-def avanzar(colonos, desde, now, *, altas, de_umbral=0):
+def avanzar(colonos, desde, now, *, altas, con_casa=0):
     """Llenar las plazas de los módulos terminados hasta `now`.
 
     `desde` es la última vez que se contó y `altas`, lo que da `altas`. Cada llegada lleva la hora en
     que se terminó su módulo (`desde` si ya estaba en pie). Contar de una vez o a trozos da lo mismo.
-    `de_umbral` son los que, de `colonos`, trajo un umbral: no ocupan plaza.
+    `con_casa` son los que, de `colonos`, no ocupan plaza.
     """
     llegadas = []
     terminados = sorted(
         desde if alta is None else alta for alta in altas if alta is None or alta <= now)
     for modulos, cuando in enumerate(terminados, start=1):
-        libres = plazas(modulos) - (colonos - de_umbral)
+        libres = plazas(modulos) - (colonos - con_casa)
         if libres > 0:
             colonos += libres
             llegadas.append(Llegada(cuando, libres))

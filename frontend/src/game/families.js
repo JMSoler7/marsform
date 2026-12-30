@@ -9,10 +9,8 @@
  */
 export const FAMILIES = {
   energia: { name: 'Energía', glyph: 'bolt', color: '#E0A33A' }, // ámbar
-  terraformacion: { name: 'Terraformación', glyph: 'terraformacion', color: '#7FC96B' }, // verde nuevo
   extraccion: { name: 'Extracción', glyph: 'extraccion', color: '#8FB8C4' }, // hielo
   poblacion: { name: 'Población', glyph: 'poblacion', color: '#3F7FBF' }, // azul propio
   obra: { name: 'Obra', glyph: 'build', color: '#8A6242' }, // madera y chapa
-  dinero: { name: 'Dinero', glyph: 'coins', color: '#E8C08A' }, // duna
   maquinas: { name: 'Máquinas', glyph: 'maquinas', color: '#C97A4A' }, // regolito
 }

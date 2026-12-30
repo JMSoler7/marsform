@@ -22,7 +22,7 @@ import { useEscape } from '../hooks/useEscape'
  *   cifra de verdad, y al lado va **cuántos quedan por desenterrar en esta partida**, que es lo que
  *   dice si merece la pena seguir empujando en una dirección.
  * * **Único** — los talleres: `0/1` por definición.
- * * **Sin tope** — bancos, placas, fábricas: el denominador es el terreno, así que va la cifra sola.
+ * * **Sin tope** — placas, fábricas: el denominador es el terreno, así que va la cifra sola.
  *
  * Es una herramienta de depuración porque **puede que no se quede**: el jugador dijo «no sé si es una
  * feature que implementaré o no». Vive detrás del interruptor de depuración como los otros cuatro

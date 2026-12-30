@@ -53,20 +53,20 @@ def _por_hora(en_pie, semilla, cuerpo):
             continue
         clase = terrain.yacimiento(p.x, p.y, semilla, cuerpo)
         if clase is not None:
-            total[clase] += cantidad * p.rinde
+            total[clase] += cantidad
     return total
 
 
 def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts,
-            verdes=frozenset(), cuerpo=planeta.MARTE, ciclo=None, libre=None):
+            cuerpo=planeta.MARTE, ciclo=None, libre=None):
     """Sumar al estado lo extraído entre `desde` y `now`, sin pasar del techo de cada tramo.
 
     El reloj no es suyo: `desde` es hasta cuándo está contado el planeta, y ponerlo en `now` es cosa
-    de `planeta.avanzar`. Lo que ya estuviera por encima del techo se queda como está. Con `ciclo`
+    de quien llama. Lo que ya estuviera por encima del techo se queda como está. Con `ciclo`
     (ver `planeta.Ciclo`), de noche no extrae la perforadora que se quede sin energía.
 
     `libre` es lo que las perforadoras aún pueden sacar, entre todas las clases, antes de llegar a su
-    tope (ver `saqueo.topes_pasivos`); sin él, no hay más límite que el techo. Devuelve lo sumado.
+    tope (ver `saqueo.tope_de_perforadoras`); sin él, no hay más límite que el techo. Devuelve lo sumado.
     """
     sumado = ZERO
     if now <= desde or not any(
@@ -74,7 +74,7 @@ def avanzar(estado, parcelas, desde, now, *, semilla, origin_power, origin_parts
         return sumado
     for a, b, en_pie in tramos(
             parcelas, desde, now, origin_power=origin_power, origin_parts=origin_parts,
-            verdes=verdes, ciclo=ciclo):
+            ciclo=ciclo):
         techo = _techo(en_pie)
         tramo = (b - a) // timedelta(microseconds=1)
         por_hora = _por_hora(en_pie, semilla, cuerpo)
@@ -119,10 +119,9 @@ def _llenar(estado, por_hora, techo, horas, libre):
     return sumado
 
 
-def situacion(parcelas, now, *, semilla, origin_power, origin_parts, verdes=frozenset(),
+def situacion(parcelas, now, *, semilla, origin_power, origin_parts,
               cuerpo=planeta.MARTE, ciclo=None):
     """El techo y lo que se extrae **por hora** en este momento: `(techo, {clase: por_hora})`."""
     ((_, _, en_pie),) = tramos(
-        parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts, verdes=verdes,
-        ciclo=ciclo)
+        parcelas, now, now, origin_power=origin_power, origin_parts=origin_parts, ciclo=ciclo)
     return _techo(en_pie), _por_hora(en_pie, semilla, cuerpo)

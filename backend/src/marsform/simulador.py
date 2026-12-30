@@ -9,23 +9,8 @@ cobrar y guardar, que en el juego hacen las vistas.
 
 Hay dos políticas, y las dos deciden lo mismo y en el mismo orden; cambia **cuándo** pueden hacerlo.
 La de siempre está conectada todo el rato: sostiene el caudal, sube talleres mientras la próxima
-partida no esté clara, levanta otro banco y juega la conquista de la celda más cercana.
-
-Antes que todo eso, terraforma: quiere `TERRAFORMADORES` edificios de cada plano que sube un
-parámetro del planeta, primero los que pide el umbral pendiente que va antes en el catálogo, y los
-sube si el plano deja. Los que piden un umbral los levanta cuando ya está cruzado. Si no le llega para
-uno, no ahorra: sigue con lo demás.
-
-### Las obras de planeta
-
-Con lo que sobra después de comprar, el jugador paga obras de planeta (ver
-`motor/obras_de_planeta.py`), la más barata cada vez. Sobra lo que pasa de lo más caro que podría
-querer comprar (`_precio_mas_caro`). Con todos los umbrales cruzados deja de comprarlas. No cuentan
-como decisión en el rato sin decisiones.
-
-### El suelo
-
-Madura solo con el reloj (`terraformacion.madurar`): el jugador no hace nada.
+partida no esté clara y juega la conquista de la celda más cercana. Las monedas salen solo de las
+celdas: los saqueos no se simulan.
 
 ### La conquista
 
@@ -36,16 +21,9 @@ Perdida, la celda guarda lo levantado, que mejora el siguiente intento, y los ca
 averiados. Juega la celda más cercana que dé al menos `GANA_BASTA` de ganar y, si no hay ninguna, la
 más probable. Sube talleres mientras la próxima no llegue a `GANA_TRANQUILO`.
 
-### El Puerto
-
-Cuando están las primeras plantas, y después de terraformar, levanta el `PUERTO`. Si no le llegan
-las reservas, pone lo que haga falta para juntarlas (ver «Las reservas»). Tampoco ahorra para él: lo
-paga la primera vez que se le mira con todo en la mano, y mientras tanto sigue con lo demás, subidas
-de taller incluidas. De cada partida se apunta cuándo queda terminado.
-
 ### Las reservas
 
-Después de terraformar, y con algún banco ya en pie, si el Puerto o la subida de algún taller piden
+Si la subida de algún taller pide
 una reserva que no le llega, pone una
 perforadora sobre un yacimiento de esa clase (una por clase); y si pide más de lo que cabe, otra
 nave de acopio. No las busca de antemano. Lo que no perfora lo pone, mientras puede, fuera de los
@@ -56,29 +34,21 @@ que el jugador gaste nada a esa hora. Una partida que acaba antes de una marca n
 
 ### La población
 
-Después de terraformar, levanta módulos de vivienda, uno cada vez, en cuanto puede pagar el siguiente
-(cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`, que también dicen la que trae
-cada umbral del planeta; de cada
+Lo primero, levanta módulos de vivienda, uno cada vez, en cuanto puede pagar el siguiente
+(cada uno cuesta más). La gente llega al terminarse, con las reglas de `motor/poblacion.py`; de cada
 partida se apunta cuándo llega el primer colono y cuántos hay al acabar. Los colonos forman mecánicos, que
 acortan las averías.
 
-### El planeta
-
-Avanza con las reglas de `motor/planeta.py`, y cada umbral cruzado es un hito (con el margen de un
-paso del reloj). Cuando ya están cruzados todos se deja de contar, que con la colonia grande es caro.
-
 ### Cuánto dura
 
-La partida acaba al tomar todo el mapa, o cuando no queda nada que hacer. Los hitos del planeta se
-cuentan en semanas, así que con `dias` no acaba antes de ese día: el reloj sigue, el planeta sube con
-lo que haya en pie y el jugador sigue haciendo lo que pueda.
+La partida acaba al tomar todo el mapa, o cuando no queda nada que hacer. Con `dias` no
+acaba antes de ese día: el reloj sigue y el jugador hace lo que pueda.
 
 ### El jugador por sesiones
 
 Con `cada`, el jugador solo aparece cada tantas horas, empezando por el aterrizaje: compra, juega
 partidas durante `MINUTOS_DE_SESION` y se va (`docs/diseno.md` §9). Entre sesiones el reloj sigue
-—terminan las construcciones y los bancos y la subvención entran solos, como en el juego—, pero no
-se decide nada. Cada banco produce desde que termina su obra (con el margen de un paso del reloj).
+—terminan las construcciones y sacan las perforadoras, como en el juego—, pero no se decide nada.
 En vez del rato sin decisiones se cuentan las sesiones, y en cuántas de ellas no
 había nada que decidir al llegar. También en cuántas se llega con alguna reserva en el
 techo, mirado antes de comprar, y cuándo se llena un almacén por primera vez (con el margen de un
@@ -108,9 +78,8 @@ tiene tramo.
 
 * **Las cocheras**: el jugador no las construye, así que sus autómatas van sin mejoras.
 * **La IA que calibra es sencilla**: quien juega de verdad gana más.
-
-Como en el juego, los bancos y la subvención van solos a la cartera (`economia.advance`). El tope
-desde la última partida (`saqueo.topes_pasivos`) no se aplica: el simulador no juega saqueos.
+* **Los saqueos**, ni el tope de las perforadoras desde la última partida
+  (`saqueo.tope_de_perforadoras`).
 """
 
 from collections import Counter
@@ -125,8 +94,8 @@ from django.conf import settings
 
 from . import bootstrap, calibracion, catalogo, support, terrain
 from .models import Player
-from .motor import (construccion, economia, muralla, obras_de_planeta, planeta, planos,
-                    poblacion, reservas, talleres, terraformacion, toma, zonas)
+from .motor import (construccion, economia, muralla, planeta, planos, poblacion,
+                    reservas, talleres, toma, zonas)
 
 ZERO = Decimal('0')
 
@@ -138,18 +107,9 @@ PASO_MAXIMO = 600
 # Lo que dura una incursión, contada de juego.
 SEGUNDOS_DE_INCURSION = 150
 
-#: El plano que se levanta cuando no hay ningún taller que subir ya mismo.
-BANCO = 'banco'
-
-#: Cuántos edificios de cada plano que terraforma quiere tener el jugador.
-TERRAFORMADORES = 1
-
 #: Los planos de las reservas: el que las saca y el que les sube el techo.
 PERFORADORA = 'perforadora'
 ACOPIO = 'acopio'
-
-#: El edificio que abre el segundo planeta (`docs/diseno.md` §8).
-PUERTO = construccion.PUERTO
 
 #: La probabilidad de ganar con la que el jugador se atreve, y con la que deja de subir talleres.
 GANA_BASTA = 0.6
@@ -179,7 +139,6 @@ class Parcela:
     attached_to: object = None
     attached_to_id: int = None
     stored: Decimal = ZERO
-    madurado: int = 0
 
     @property
     def blueprint_id(self):
@@ -230,21 +189,16 @@ class EnJuego:
 class Cartera:
     money: Decimal
     last_tick_at: datetime
-    stipend: Decimal = ZERO
 
 
 class Planeta:
-    """El estado que piden `motor.planeta` y `motor.reservas`: un valor por parámetro y por reserva,
-    y hasta cuándo está contado."""
+    """El estado que pide `motor.reservas`: un valor por reserva, y hasta cuándo está contado."""
 
     def __init__(self, avanzado_en):
         # El simulador juega solo en Marte.
         self.cuerpo = planeta.MARTE
-        self.__dict__.update(planeta.iniciales(self.cuerpo))
         self.__dict__.update(dict.fromkeys(reservas.CLASES, ZERO))
         self.avanzado_en = avanzado_en
-        self.suelo_desde = None
-        self.obras = {}
 
 
 @dataclass
@@ -273,10 +227,6 @@ class Resultado:
     # El tramo de cada uno de los primeros anillos completados: `{anillo: Tramo}`.
     tramos: dict = field(default_factory=dict)
     chasis: dict = field(default_factory=dict)
-    # Cuándo se cruzó cada umbral del planeta, por `key`.
-    umbrales: dict = field(default_factory=dict)
-    # Cuándo quedó terminado el Puerto (`None` si no).
-    puerto: int = None
     # Lo que había de cada reserva en cada marca alcanzada: `{horas: {clase: cantidad}}`.
     reservas: dict = field(default_factory=dict)
     celdas: int = 0
@@ -304,9 +254,6 @@ class Resultado:
     # tripulación del aterrizaje.
     primer_colono: int = None
     colonos: int = 0
-    # Las obras de planeta: cuántas se han comprado de cada parámetro y las monedas que han costado.
-    obras_de_planeta: dict = field(default_factory=dict)
-    monedas_en_obras: float = 0
 
     @property
     def anillo_atascado(self):
@@ -390,7 +337,6 @@ class Partida:
         # Las celdas libres que tocan la colonia.
         self.frontera = set()
         self.colonos = 0
-        self.gente_de_umbrales = {}
         self.quedan = {anillo: 8 * anillo for anillo in range(1, radio + 1)}
         self.resultado = Resultado(semilla, radio, cada=cada)
         self.silencios = Silencios()
@@ -409,7 +355,6 @@ class Partida:
         parcela.level = 1
         self._montar(parcela)
         self._cambio()
-        self._madurar()
 
     # ── la colonia ────────────────────────────────────────────────────────
 
@@ -420,15 +365,6 @@ class Partida:
         self._margen = None
         self._precios = None
         self._situacion = None
-        self._verdes = None
-
-    def verdes(self):
-        """Las celdas en las que el edificio rinde más. Ver `motor.terraformacion`."""
-        if self._verdes is None:
-            self._verdes = terraformacion.verdes(
-                {celda: p.level for celda, p in self.parcelas.items()},
-                planeta.tope_de_etapa(self.planeta), self._madurado())
-        return self._verdes
 
     def activas(self):
         if self._activas is None:
@@ -445,7 +381,7 @@ class Partida:
 
         Pedírselo al motor con todas las parcelas crece con el cuadrado de la colonia (cada una
         busca depuradoras a su lado). Aquí no hay ninguna, ni construida ni enterrada, así que
-        cada edificio consume lo mismo esté donde esté, y produce según su celda sea verde o no.
+        cada edificio consume y produce lo mismo esté donde esté.
         """
         if self._margen is None:
             margen = economia.headroom(
@@ -457,13 +393,12 @@ class Partida:
             iguales = {}
             for parcela in self.activas():
                 assert parcela.blueprint.key != support.PURIFIER
-                clave = (parcela.blueprint.key, parcela.level,
-                         (parcela.x, parcela.y) in self.verdes())
+                clave = (parcela.blueprint.key, parcela.level)
                 iguales.setdefault(clave, []).append(parcela)
             for clave, grupo in iguales.items():
                 if clave not in self._aportes:
                     self._aportes[clave] = economia.headroom(
-                        grupo[:1], origin_power=ZERO, origin_parts=ZERO, verdes=self.verdes())
+                        grupo[:1], origin_power=ZERO, origin_parts=ZERO)
                 for recurso, cantidad in self._aportes[clave].items():
                     margen[recurso] += cantidad * len(grupo)
             self._margen = margen
@@ -562,7 +497,7 @@ class Partida:
             self._situacion = reservas.situacion(
                 [p for p in self.parcelas.values() if p.blueprint is not None], self.now,
                 semilla=self.semilla, origin_power=settings.GAME_ORIGIN_POWER,
-                origin_parts=settings.GAME_ORIGIN_PARTS, verdes=self.verdes())
+                origin_parts=settings.GAME_ORIGIN_PARTS)
         return self._situacion
 
     def _levantar(self, plano, vistos=(), clase=None):
@@ -573,7 +508,7 @@ class Partida:
         parcela = self._solar_para(plano, clase)
         if parcela is None or construccion.puede_levantar(
                 parcela, plano, activas=self.activas(), obras=self.obras(),
-                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela), estado=self.planeta):
+                sabe=self._sabe(plano), yacimiento=self.yacimiento(parcela)):
             return False
         precio = construccion.precio_de_levantar(
             plano, monedas=self.cartera.money, margen=self.margen(),
@@ -636,14 +571,6 @@ class Partida:
             setattr(self.planeta, clase,
                     getattr(self.planeta, clase) - Decimal(precio.coste.get(clase, 0)))
 
-    def _puerto(self):
-        """Levantar el Puerto o poner lo que falte para pagarlo. Devuelve si se ha empezado algo."""
-        plano = self.planos[PUERTO]
-        if (construccion.falta_umbral(plano, self.planeta)
-                or construccion.tiene_ya(self.parcelas.values(), plano)):
-            return False
-        return self._levantar(plano) or self._abastecer([plano.cost_at(0)])
-
     def _extraer(self):
         """Poner lo que haga falta para pagar las subidas de taller que piden reservas."""
         return self._abastecer([
@@ -653,9 +580,6 @@ class Partida:
     def _abastecer(self, pedidos):
         """Poner una perforadora o una nave de acopio para poder pagar estos costes. Devuelve si se
         ha empezado algo."""
-        # Primero la renta: sin banco no perfora, y con la subida parada el hueco es para él.
-        if not self._bancos():
-            return False
         faltan = {
             clase for coste in pedidos
             for clase in construccion.reservas_que_faltan(coste, self._existencias())}
@@ -686,34 +610,6 @@ class Partida:
             subibles,
             key=lambda p: (p.blueprint.cost_at(p.level)[economia.MONEY], p.x, p.y))
 
-    def _pendientes(self):
-        """Los umbrales del planeta que todavía no se han cruzado."""
-        return [u for u in planeta.reglas(self.planeta)['umbrales']
-                if u['key'] not in self.resultado.umbrales]
-
-    def _terraformar(self):
-        """Levantar o subir un edificio que terraforma. Devuelve si se ha empezado algo."""
-        pendientes = self._pendientes()
-
-        def turno(plano):
-            return next(
-                (i for i, umbral in enumerate(pendientes)
-                 if not umbral['minimos'].keys().isdisjoint(plano.aporte_planeta)),
-                len(pendientes))
-
-        terraformadores = sorted(
-            (p for p in self.planos.values() if p.aporte_planeta),
-            key=lambda p: (turno(p), p.key))
-        for plano in terraformadores:
-            en_pie = [
-                p for p in self.parcelas.values()
-                if p.blueprint is not None and p.blueprint.key == plano.key]
-            if len(en_pie) < TERRAFORMADORES and self._levantar(plano):
-                return True
-            if any(self._subir(p) for p in en_pie if p.level >= 1):
-                return True
-        return False
-
     # ── la población ──────────────────────────────────────────────────────
 
     def _modulos(self):
@@ -727,16 +623,14 @@ class Partida:
         return self._levantar(self.planos[poblacion.VIVIENDA])
 
     def _comprar_una(self):
-        """Una compra, por orden: terraformar, el Puerto, alojar, las reservas, el cuello de botella y,
-        si no, otro banco."""
-        if self._terraformar() or self._puerto() or self._alojar() or self._extraer():
+        """Una compra, por orden: alojar, las reservas y el cuello de botella."""
+        if self._alojar() or self._extraer():
             return True
         for parcela in self._cuellos():
             if self.cartera.money >= parcela.blueprint.cost_at(parcela.level)[economia.MONEY]:
                 if self._subir(parcela):
                     return True
-        por_subir = any(m.parcela.level < m.parcela.blueprint.max_level for m in self.maquinas)
-        return por_subir and self._levantar(self.planos[BANCO])
+        return False
 
     def comprar(self):
         """Comprar todo lo que la política quiera. Devuelve cuántas compras han sido."""
@@ -744,34 +638,6 @@ class Partida:
         while self._comprar_una():
             compras += 1
         return compras
-
-    def _precio_mas_caro(self):
-        """Las monedas de lo más caro que se podría levantar o subir."""
-        # El módulo de vivienda, al precio del siguiente y no al del primero.
-        precios = [
-            construccion.coste_de_levantar(p, self._modulos()) for p in self.planos.values()]
-        precios += [p.blueprint.cost_at(p.level) for p in self.activas()]
-        return max(Decimal(precio.get(economia.MONEY, 0)) for precio in precios)
-
-    def comprar_obras_de_planeta(self):
-        """Gastar lo que sobra en obras de planeta, la más barata cada vez."""
-        if not self._pendientes():
-            return
-        reserva = self._precio_mas_caro()
-        while True:
-            parametro = min(
-                planeta.PARAMETROS,
-                key=lambda k: obras_de_planeta.precio(k, self.planeta.obras.get(k, 0)))
-            compra = obras_de_planeta.comprar(
-                self.planeta, parametro, self.cartera.money - reserva)
-            if isinstance(compra, obras_de_planeta.Rechazo):
-                return
-            obras_de_planeta.aplicar(self.planeta, compra)
-            self.cartera.money -= compra.precio
-            self.resultado.monedas_en_obras += float(compra.precio)
-            self._apuntar_umbrales(planeta.cruzados(self.planeta))
-            # Lo verde depende de los umbrales, y lo que se puede pagar, de la cartera.
-            self._cambio()
 
     def _libres_para_jugar(self):
         """Una máquina por plaza libre."""
@@ -867,7 +733,7 @@ class Partida:
         self.avances[juego.celda] = juego.avance
         hasta = self.now + timedelta(seconds=muralla.segundos_de_averia(
             terrain.cell_ring(*juego.celda), reglas=catalogo.MURALLA,
-            factor=support.factor_averias(self.activas(), self.colonos, self.planeta)))
+            factor=support.factor_averias(self.activas(), self.colonos)))
         for maquina in juego.caidos:
             maquina.busy_count += 1
             self.averias.append((maquina, hasta))
@@ -879,31 +745,14 @@ class Partida:
                 maquina.busy_count -= 1
                 self.averias.remove(averia)
 
-    # ── el suelo ──────────────────────────────────────────────────────────
-
-    def _niveles(self):
-        return {celda: p.level for celda, p in self.parcelas.items()}
-
-    def _madurado(self):
-        return {celda: p.madurado for celda, p in self.parcelas.items() if p.madurado}
-
-    def _madurar(self):
-        cambios, self.planeta.suelo_desde = terraformacion.madurar(
-            self._niveles(), self._madurado(), self.planeta.suelo_desde, self.now,
-            planeta.tope_de_etapa(self.planeta))
-        for celda, pasos in cambios.items():
-            self.parcelas[celda].madurado = pasos
-        if cambios:
-            self._cambio()
-
     # ── lo que el jugador puede decidir ───────────────────────────────────
 
     def espera_de_decision(self):
         """Segundos hasta que el jugador puede levantar, subir o jugar algo.
 
         Cero si ya puede. `None` si esperando no basta: hace falta que termine una obra o una avería. Entre dos
-        pasos del reloj solo cambian el dinero y las reservas, así que la espera es la de juntar lo
-        que cuesta lo que antes se pueda pagar de lo que no tiene otro impedimento.
+        pasos del reloj solo cambian las reservas, así que la espera es la de juntar lo que cuesta lo
+        que antes se pueda pagar de lo que no tiene otro impedimento.
         """
         if self._precios is None:
             self._precios = self._precios_posibles()
@@ -921,29 +770,15 @@ class Partida:
     def _espera_de(self, coste):
         """Segundos hasta juntar este precio, o `None` si esperando no se junta."""
         segundos = ZERO
-        falta = Decimal(coste.get(economia.MONEY, 0)) - self.cartera.money
-        if falta > ZERO:
-            caudal = self._caudal_de_monedas()
-            if caudal <= ZERO:
-                return None
-            segundos = falta / caudal
+        # Las monedas no entran solas.
+        if Decimal(coste.get(economia.MONEY, 0)) > self.cartera.money:
+            return None
         for clase, falta in construccion.reservas_que_faltan(coste, self._existencias()).items():
             techo, por_hora = self.situacion()
             if coste[clase] > techo or not por_hora[clase]:
                 return None
             segundos = max(segundos, falta * 3600 / por_hora[clase])
         return int(segundos.to_integral_value(rounding=ROUND_UP))
-
-    def _bancos(self):
-        return [p for p in self.activas() if p.blueprint.produces == economia.MONEY]
-
-    def _caudal_de_monedas(self):
-        return settings.GAME_STIPEND_RATE + sum(
-            (self._renta(p, self.verdes()) for p in self._bancos()), ZERO)
-
-    def _renta(self, banco, verdes):
-        """Lo que da este banco por segundo."""
-        return banco.blueprint.rate_at(banco.level) * terraformacion.rendimiento(banco, verdes)
 
     def _puede_jugar(self):
         return (self.en_juego is None and any(m.slots > m.busy_count for m in self.maquinas)
@@ -959,14 +794,13 @@ class Partida:
 
         # Para las reglas, todas las celdas libres son iguales, y también todos los edificios del
         # mismo tipo y nivel: basta con preguntar por uno. La cochera queda fuera: además tiene
-        # que tocar un taller, y es más cara y consume más que un banco, así que nunca es lo
-        # único ni lo más barato que se puede levantar.
+        # que tocar un taller, y el jugador no las construye.
         # La perforadora es la excepción: pide una libre con yacimiento.
         for plano in self.planos.values():
             libre = self._solar_para(plano)
             if libre is None or plano.key == support.GARAGE or construccion.puede_levantar(
                     libre, plano, activas=activas, obras=obras, sabe=self._sabe(plano),
-                    yacimiento=self.yacimiento(libre), estado=self.planeta):
+                    yacimiento=self.yacimiento(libre)):
                 continue
             precios.append(construccion.precio_de_levantar(
                 plano, monedas=sobrado, margen=self.margen(), existencias=de_sobra,
@@ -1015,18 +849,14 @@ class Partida:
         return max(1, min(PASO_MAXIMO, *esperas))
 
     def avanzar(self, segundos):
-        """Poner la colonia al día, en el mismo orden que el juego: obras, conquista y caja."""
-        # Antes de cambiar nada, como `views._tick`: lo verde al empezar el paso.
-        verdes = self.verdes()
+        """Poner la colonia al día, en el mismo orden que el juego: obras y conquista."""
         antes = self.now
         self.now += timedelta(seconds=segundos)
         # Antes de cerrar las obras: el motor parte el intervalo donde termina cada una.
-        self._avanzar_planeta(verdes)
+        self._avanzar_reservas()
         self._avanzar_poblacion(antes)
         for parcela in list(self.obras()):
             if parcela.ready_at <= self.now:
-                if parcela.blueprint.key == PUERTO:
-                    self.resultado.puerto = int((parcela.ready_at - INICIO).total_seconds())
                 construccion.terminar(parcela)
                 self._cambio()
 
@@ -1034,62 +864,29 @@ class Partida:
         if self.en_juego is not None and self.en_juego.acaba <= self.now:
             self._acabar_partida()
 
-        # Como `views._tick`: después de las conquistas.
-        self._madurar()
-
-        self._caja(verdes)
+        self.cartera.last_tick_at = self.now
         if self.cada is not None:
             if self.resultado.primer_almacen_lleno is None and self._almacen_lleno():
                 self.resultado.primer_almacen_lleno = self._segundos()
 
     def _avanzar_poblacion(self, antes):
         despues = poblacion.avanzar(
-            self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()),
-            de_umbral=sum(self.gente_de_umbrales.values()))
+            self.colonos, antes, self.now, altas=poblacion.altas(self.parcelas.values()))
         self.colonos = despues.colonos
         if despues.llegadas and self.resultado.primer_colono is None:
             self.resultado.primer_colono = int(
                 (despues.llegadas[0].cuando - INICIO).total_seconds())
 
-    def _recibir(self, umbral):
-        """La gente que trae un umbral recién cruzado, como `views._advance_population`."""
-        nuevos = poblacion.de_umbrales([umbral], self.gente_de_umbrales)
-        if not nuevos:
-            return
-        self.gente_de_umbrales.update(nuevos)
-        self.colonos += sum(nuevos.values())
-        if self.resultado.primer_colono is None:
-            self.resultado.primer_colono = self._segundos()
-        self._cambio()
-
-    def _avanzar_planeta(self, verdes):
+    def _avanzar_reservas(self):
         parcelas = [p for p in self.parcelas.values() if p.blueprint is not None]
-        self._apuntar_reservas(parcelas, verdes)
-        # Las reservas primero: comparten el reloj, y `planeta.avanzar` lo mueve.
+        self._apuntar_reservas(parcelas)
         reservas.avanzar(
             self.planeta, parcelas, self.planeta.avanzado_en, self.now, semilla=self.semilla,
             cuerpo=self.planeta.cuerpo,
-            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-            verdes=verdes)
-        if not self._pendientes():
-            self.planeta.avanzado_en = self.now
-            return
-        aportes = planeta.aportes(
-            parcelas, self.planeta.avanzado_en, self.now,
-            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-            verdes=verdes)
-        self._apuntar_umbrales(planeta.avanzar(
-            self.planeta, aportes, self.now, semilla=self.semilla))
+            origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
+        self.planeta.avanzado_en = self.now
 
-    def _apuntar_umbrales(self, cruzados):
-        for umbral in cruzados:
-            if umbral['key'] not in self.resultado.umbrales:
-                self.resultado.umbrales[umbral['key']] = self._segundos()
-                self._recibir(umbral)
-                # Lo que se desbloquea cambia lo que se puede decidir, y el tope, lo verde.
-                self._cambio()
-
-    def _apuntar_reservas(self, parcelas, verdes):
+    def _apuntar_reservas(self, parcelas):
         """Apuntar las reservas de las marcas que caen en el paso que se está dando.
 
         Se calculan sobre una copia: partir el paso en la marca cambiaría la partida.
@@ -1102,8 +899,7 @@ class Partida:
             reservas.avanzar(
                 copia, parcelas, self.planeta.avanzado_en, marca, semilla=self.semilla,
                 cuerpo=self.planeta.cuerpo,
-                origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS,
-                verdes=verdes)
+                origin_power=settings.GAME_ORIGIN_POWER, origin_parts=settings.GAME_ORIGIN_PARTS)
             self.resultado.reservas[horas] = {
                 clase: float(getattr(copia, clase)) for clase in reservas.CLASES}
 
@@ -1111,16 +907,6 @@ class Partida:
         """Si alguna reserva está en el techo."""
         techo, _ = self.situacion()
         return any(cantidad >= techo for cantidad in self._existencias().values())
-
-    def _producir(self, parcelas, verdes):
-        economia.advance(
-            self.cartera, parcelas, self.now,
-            stipend_rate=settings.GAME_STIPEND_RATE,
-            verdes=verdes)
-
-    def _caja(self, verdes):
-        """Lo de los bancos y la subvención va a la cartera a cada paso, esté o no el jugador."""
-        self._producir(self._bancos(), verdes)
 
     # ── las dos políticas ─────────────────────────────────────────────────
 
@@ -1141,7 +927,6 @@ class Partida:
                 self.silencios.decision()
                 self.tramo.silencios.decision()
             self.comprar()
-            self.comprar_obras_de_planeta()
             if self.empezar_partida():
                 self.silencios.decision()
                 self.tramo.silencios.decision()
@@ -1172,12 +957,10 @@ class Partida:
                 self.tramo.sesiones_sin_decision += 1
             fin = self.now + timedelta(minutes=MINUTOS_DE_SESION)
             hecho = self.comprar()
-            self.comprar_obras_de_planeta()
             while self.now < fin and self._sigue() and self.empezar_partida():
                 hecho += 1
                 self._correr_hasta(self.en_juego.acaba)
                 hecho += self.comprar()
-                self.comprar_obras_de_planeta()
             if (not hecho and not self._por_delante() and self.paso() is None
                     and self._esperar_no_sirve()):
                 break
@@ -1188,21 +971,18 @@ class Partida:
         """Dejar correr el reloj sin jugador, hasta `hora` o hasta que la partida acabe."""
         while self.now < hora and self._sigue():
             queda = int((hora - self.now).total_seconds())
-            # Nunca más de un paso, aunque no haya nada en marcha: el planeta sigue subiendo y el
-            # umbral se apunta al final del paso en que se cruza.
+            # Nunca más de un paso, aunque no haya nada en marcha: las perforadoras siguen sacando.
             paso = self.paso()
             self.avanzar(min(PASO_MAXIMO if paso is None else paso, queda))
 
     def _esperar_no_sirve(self):
         """Sin nada en marcha, si por más sesiones que pasen no se va a poder empezar nada."""
-        if self.espera_de_decision() is None or self._caudal_de_monedas() <= ZERO:
+        if self.espera_de_decision() is None:
             return True
-        # Mientras entren reservas, esperar puede abrir una compra.
+        # Mientras entren reservas, esperar puede abrir una compra. Monedas no entran.
         techo, por_hora = self.situacion()
-        if any(por_hora[c] and getattr(self.planeta, c) < techo for c in reservas.CLASES):
-            return False
-        # Con dinero para pagar cualquier precio, tener más no cambia lo que hace el jugador.
-        return self.cartera.money >= self._precio_mas_caro()
+        return not any(
+            por_hora[c] and getattr(self.planeta, c) < techo for c in reservas.CLASES)
 
     def jugar(self):
         """Jugar hasta tomar todas las celdas, o hasta que no quede nada que hacer."""
@@ -1216,7 +996,6 @@ class Partida:
         resultado.completada = self._entera()
         resultado.segundos = self._segundos()
         resultado.colonos = self.colonos
-        resultado.obras_de_planeta = dict(self.planeta.obras)
         resultado.sin_decisiones = self.silencios.total
         resultado.tramo_sin_decisiones = self.silencios.mas_largo
         for parcela in sorted(self.activas(), key=lambda p: (p.blueprint.key, p.level)):
@@ -1286,13 +1065,6 @@ def resumir(resultados):
         'radio': radio,
         'partidas': len(resultados),
         'semillas': [r.semilla for r in resultados],
-        'umbrales': {
-            umbral['key']: _cifras(
-                [r.umbrales[umbral['key']] / 3600
-                 for r in resultados if umbral['key'] in r.umbrales])
-            for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']
-        },
-        'puerto': _cifras([r.puerto / 3600 for r in resultados if r.puerto is not None]),
         'anillos': {
             str(anillo): _cifras(
                 [r.anillos[anillo] / 3600 for r in resultados if anillo in r.anillos])
@@ -1326,10 +1098,6 @@ def resumir(resultados):
             'primer_colono_horas': _cifras(
                 [r.primer_colono / 3600 for r in resultados if r.primer_colono is not None]),
             'colonos_al_final': _cifras([r.colonos for r in resultados]),
-        },
-        'obras_de_planeta': {
-            'compradas': _cifras([sum(r.obras_de_planeta.values()) for r in resultados]),
-            'monedas': _cifras([r.monedas_en_obras for r in resultados]),
         },
         'conquista': {
             'partidas': _cifras([r.partidas for r in resultados]),

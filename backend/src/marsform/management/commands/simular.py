@@ -15,12 +15,11 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from marsform import ritmo, simulador
-from marsform.motor import planeta
 
 
 class Command(BaseCommand):
-    help = ('Juega partidas en memoria y dice cuándo se alcanza cada anillo, chasis y umbral del '
-            'planeta, cuánto rato se pasa sin decisiones y cuántas se atascan.')
+    help = ('Juega partidas en memoria y dice cuándo se alcanza cada anillo y chasis, '
+            'cuánto rato se pasa sin decisiones y cuántas se atascan.')
 
     def add_arguments(self, parser):
         parser.add_argument('--semilla', type=int, default=1,
@@ -34,7 +33,7 @@ class Command(BaseCommand):
                                  'conectado todo el rato.')
         parser.add_argument('--dias', type=float,
                             help='La partida no acaba antes de este día, aunque el mapa ya esté '
-                                 'entero: para ver los umbrales que tardan semanas.')
+                                 'entero.')
         parser.add_argument('--ritmo', action='store_true',
                             help='Medir las esperas del jugador conectado (ver `docs/ritmo.md`).')
         parser.add_argument('--json', action='store_true', help='El resumen, en JSON.')
@@ -88,15 +87,8 @@ class Command(BaseCommand):
             f'\nUna partida: semilla {partida.semilla}, radio {partida.radio}'))
         hitos = [(s, f'anillo {anillo}') for anillo, s in partida.anillos.items()]
         hitos += [(s, f'chasis {clave}') for clave, s in partida.chasis.items()]
-        hitos += [(s, self._umbral(clave)) for clave, s in partida.umbrales.items()]
-        dias = {self._umbral(clave) for clave in partida.umbrales}
-        if partida.puerto is not None:
-            hitos.append((partida.puerto, 'puerto'))
-            dias.add('puerto')
         for segundos, nombre in sorted(hitos):
-            # Los umbrales y el Puerto, además, en días contados desde el aterrizaje (el primero es el 0).
-            dia = f'  (día {segundos / 86400:.1f})' if nombre in dias else ''
-            self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h{dia}')
+            self.stdout.write(f'  {nombre:<20} {segundos / 3600:8.2f} h')
         if partida.completada:
             # Con `--dias` la partida sigue después, y la hora final ya no es la del mapa entero.
             entero = max(partida.anillos.values())
@@ -107,11 +99,6 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 f'  atascada en el anillo {partida.anillo_atascado} con {partida.celdas} celdas '
                 f'a las {partida.segundos / 3600:.2f} h'))
-        for umbral in planeta.CUERPOS[planeta.MARTE]['umbrales']:
-            if umbral['key'] not in partida.umbrales:
-                self.stdout.write(f'  {self._umbral(umbral["key"]):<20} sin alcanzar')
-        if partida.puerto is None:
-            self.stdout.write(f'  {"puerto":<20} sin terminar')
         for anillo, tramo in partida.tramos.items():
             if partida.cada is None:
                 decisiones = f'sin decisiones, {tramo.sin_decisiones / 3600:.2f} h seguidas'
@@ -155,18 +142,6 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_HEADING(f'\n{cuales}, radio {resumen["radio"]}'))
 
         self._cabecera('horas hasta cada hito')
-        for clave, cifras in resumen['umbrales'].items():
-            self._fila(self._umbral(clave), cifras, resumen['partidas'])
-        for clave, cifras in resumen['umbrales'].items():
-            if cifras['partidas']:
-                dias = {k: cifras[k] / 24 for k in ('mediana', 'minimo', 'maximo')}
-                self._fila(
-                    f'{self._umbral(clave)}, día', {**cifras, **dias}, resumen['partidas'])
-        puerto = resumen['puerto']
-        self._fila('puerto', puerto, resumen['partidas'])
-        if puerto['partidas']:
-            dias = {k: puerto[k] / 24 for k in ('mediana', 'minimo', 'maximo')}
-            self._fila('puerto, día', {**puerto, **dias}, resumen['partidas'])
         for anillo, cifras in resumen['anillos'].items():
             self._fila(f'anillo {anillo}', cifras, resumen['partidas'])
         for clave, cifras in resumen['chasis'].items():
@@ -194,10 +169,6 @@ class Command(BaseCommand):
                 ('colonos al final', 'colonos_al_final')):
             self._fila(nombre, resumen['poblacion'][clave], resumen['partidas'])
 
-        self._cabecera('obras de planeta')
-        for nombre, clave in (('compradas', 'compradas'), ('monedas gastadas', 'monedas')):
-            self._fila(nombre, resumen['obras_de_planeta'][clave], resumen['partidas'])
-
         if 'sesiones' in resumen:
             self._cabecera(f'sesiones, una cada {resumen["cada_horas"]:g} h')
             for nombre, clave in (
@@ -218,11 +189,6 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f'    en el anillo {anillo}: {cuantas}'))
         if atascadas['semillas']:
             self.stdout.write(f'    semillas: {", ".join(map(str, atascadas["semillas"]))}')
-
-    def _umbral(self, clave):
-        return next(
-            u['name'] for u in planeta.CUERPOS[planeta.MARTE]['umbrales']
-            if u['key'] == clave).lower()
 
     def _cabecera(self, titulo):
         self.stdout.write(f'\n  {titulo:<24} {"mediana":>9} {"mínimo":>9} {"máximo":>9}')

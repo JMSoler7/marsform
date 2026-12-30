@@ -6,7 +6,9 @@ el mapa no cambia. Las reservas y los parámetros ya estaban en la fila del plan
 
 from django.db import migrations
 
-from marsform.motor import planeta
+# Lo que traía Marte al empezar el día de esta migración. Va copiado: la terraformación ya no existe
+# (#830) y una migración no puede depender del catálogo de hoy.
+MARTE = {'cuerpo': 'marte', 'temperatura': '-60', 'presion': '0.6', 'oxigeno': '0', 'agua': '0'}
 
 
 def al_planeta(apps, schema_editor):
@@ -17,8 +19,7 @@ def al_planeta(apps, schema_editor):
         # El planeta se creaba la primera vez que hacía falta: puede que no esté.
         mundo = Planeta.objects.filter(partida_id=partida_id).first()
         if mundo is None:
-            mundo = Planeta.objects.create(
-                partida_id=partida_id, cuerpo=planeta.MARTE, **planeta.iniciales())
+            mundo = Planeta.objects.create(partida_id=partida_id, **MARTE)
         mundo.semilla = partida_id
         mundo.save(update_fields=['semilla'])
         Parcel.objects.filter(game_id=partida_id).update(planeta_id=mundo.pk)

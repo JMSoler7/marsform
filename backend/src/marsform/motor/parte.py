@@ -1,19 +1,15 @@
 """El parte de la colonia: qué ha cambiado desde la última visita (`docs/diseno.md` §9).
 
 Se compara una foto de la colonia guardada entonces con otra de ahora. La foto es un diccionario que
-se puede guardar en JSON: las celdas conquistadas, los edificios en pie, las reservas y los
-parámetros del planeta. La hora va aparte.
+se puede guardar en JSON: las celdas conquistadas, los edificios en pie y las reservas.
+La hora va aparte.
 """
 
 from collections import Counter
 from decimal import Decimal
-from types import SimpleNamespace
-
-from . import planeta
 
 # Subidas más pequeñas no se cuentan: el parte las enseñaría como «+0».
 MINIMO_RESERVA = Decimal('1')
-MINIMO_PARAMETRO = Decimal('0.01')
 
 
 def _clave(x, y):
@@ -25,17 +21,16 @@ def _celda(clave):
     return int(x), int(y)
 
 
-def foto(*, celdas, edificios, reservas, planeta):
+def foto(*, celdas, edificios, reservas):
     """La foto de una colonia.
 
     `celdas` son los `(x, y)` conquistados; `edificios`, `(x, y, plano, nivel)` de los que están en
-    pie; `reservas` y `planeta`, `{clave: Decimal}`.
+    pie; `reservas`, `{clave: Decimal}`.
     """
     return {
         'celdas': sorted(_clave(x, y) for x, y in celdas),
         'edificios': {_clave(x, y): [plano, nivel] for x, y, plano, nivel in edificios},
         'reservas': {clave: str(valor) for clave, valor in reservas.items()},
-        'planeta': {clave: str(valor) for clave, valor in planeta.items()},
     }
 
 
@@ -75,22 +70,12 @@ def _subidas(antes, ahora, minimo):
     return subidas
 
 
-def _cruzados(valores, cuerpo):
-    """Las claves de los umbrales de `cuerpo` cruzados con los parámetros de una foto."""
-    estado = SimpleNamespace(cuerpo=cuerpo, **{
-        **planeta.iniciales(cuerpo),
-        **{clave: Decimal(valor) for clave, valor in valores.items()}})
-    return [umbral['key'] for umbral in planeta.cruzados(estado)]
-
-
-def parte(antes, ahora, *, segundos, minimo_segundos, cuerpo, enterrados=frozenset()):
+def parte(antes, ahora, *, segundos, minimo_segundos, enterrados=frozenset()):
     """Lo que ha cambiado entre dos fotos, o `None` si no toca enseñar nada.
 
     `segundos` son los que han pasado desde la primera. No sale si son menos de `minimo_segundos`
     o si no hay nada que contar. Los almacenes llenos no son cambios: los
     añade quien llama a un parte que ya sale.
-
-    `umbrales` son las claves de los de `cuerpo` que se han cruzado entre una foto y otra.
     """
     if segundos < minimo_segundos:
         return None
@@ -101,10 +86,5 @@ def parte(antes, ahora, *, segundos, minimo_segundos, cuerpo, enterrados=frozens
             for x, y in sorted(map(_celda, set(ahora['celdas']) - set(antes['celdas'])))
         ],
         'reservas': _subidas(antes['reservas'], ahora['reservas'], MINIMO_RESERVA),
-        'planeta': _subidas(antes['planeta'], ahora['planeta'], MINIMO_PARAMETRO),
-        'umbrales': [
-            clave for clave in _cruzados(ahora['planeta'], cuerpo)
-            if clave not in _cruzados(antes['planeta'], cuerpo)
-        ],
     }
     return cambios if any(cambios.values()) else None

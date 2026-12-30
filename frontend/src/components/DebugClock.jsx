@@ -5,7 +5,7 @@ import Glyph from './Glyph'
  *
  * ### Por qué hace falta un botón para esto
  *
- * Casi todo lo que este juego hace tarda: un banco llena su silo, una obra se levanta, una brigada
+ * Casi todo lo que este juego hace tarda: una perforadora llena el almacén, una obra se levanta, una brigada
  * vacía un nido, una celda machacada se cura. Todo eso se calcula al leer —no hay proceso de fondo—
  * así que probar **lo que pasa después** significaba esperar de verdad, con el cronómetro del
  * mundo real, una y otra vez.

@@ -3,32 +3,30 @@ import {
 } from './resources'
 
 /**
- * El orden de las familias en «Construir»: primero lo de la apertura (luz, monedas y piezas), que es
- * lo que más veces se abre. A qué familia va cada plano lo dice el servidor (`familia`).
+ * El orden de las familias en «Construir»: primero lo de la apertura (luz y piezas), que es lo
+ * que más veces se abre. A qué familia va cada plano lo dice el servidor (`familia`).
  */
 export const FAMILY_ORDER = [
-  'energia', 'dinero', 'maquinas', 'terraformacion', 'extraccion', 'poblacion', 'obra',
+  'energia', 'maquinas', 'extraccion', 'poblacion', 'obra',
 ]
 
 /**
  * **Si un plano se puede levantar ahora**, y si no, por qué. Es el criterio de la franja
- * (`motor.ahora`) sin la parcela: sin umbral pendiente, pagable, sostenible, no repetido si es único
- *. Lo usan la ficha, la chapa de la pestaña y el orden del catálogo.
+ * (`motor.ahora`) sin la parcela: pagable, sostenible y no repetido si es único. Lo usan la ficha, la
+ * chapa de la pestaña y el orden del catálogo.
  *
- * Devuelve `{ can, sealed, affordable, short, taken, free }`: `sealed` es el umbral que falta (o
- * nada) y `short`, los pares `[recurso, consumo]` que la colonia no puede sostener.
+ * Devuelve `{ can, affordable, short, taken }`: `short` son los pares `[recurso, consumo]` que la
+ * colonia no puede sostener.
  */
-export function buildState(blueprint, { wallet, headroom, goals }) {
-  // Sale del planeta que llega con cada sincronización, así que se desbloquea solo al cruzarlo.
-  const sealed = goals?.find((goal) => goal.key === blueprint.pide_umbral && !goal.conseguido)
+export function buildState(blueprint, { wallet, headroom }) {
   const affordable = canAfford(wallet, blueprint.build_cost)
   // Los caudales no se pagan, se sostienen. Se cuenta lo que el edificio aporta además
   // de lo que se lleva, igual que hace el servidor: un pozo bebe luz y da agua.
   //
   // Lo que se mira es **antes contra después**, no si el resultado llega a cero, porque el margen
   // puede partir de rojo: los edificios que se desentierran por el mapa se plantan sin pasar por
-  // esta puerta. Ver `Player.can_support`. Con la regla absoluta, una colonia a la que un
-  // recolector dejó sin energía no podía construir la placa solar que lo arreglaba.
+  // esta puerta. Ver `Player.can_support`. Con la regla absoluta, una colonia a la que una
+  // vigía dejó sin energía no podía construir la placa solar que lo arreglaba.
   const short = Object.entries(blueprint.upkeep_lvl1 ?? {}).filter(([key, rate]) => {
     const spare = Number(headroom?.[key] ?? 0)
     const gain = key === blueprint.produces ? perHour(blueprint.rate_lvl1) : 0
@@ -36,21 +34,16 @@ export function buildState(blueprint, { wallet, headroom, goals }) {
     return after < 0 && after < spare
   })
   const taken = !!blueprint.built
-  const can = !sealed && affordable && short.length === 0 && !taken
-  return { can, sealed, affordable, short, taken }
+  const can = affordable && short.length === 0 && !taken
+  return { can, affordable, short, taken }
 }
 
-/** El orden dentro de una familia: las que se pueden, las que no y las que piden un umbral. */
+/** El orden dentro de una familia: las que se pueden y las que no. */
 export function byReadiness(blueprints, colony) {
-  const rank = (blueprint) => {
-    const { can, sealed } = buildState(blueprint, colony)
-    if (sealed) return 2
-    return can ? 0 : 1
-  }
+  const rank = (blueprint) => (buildState(blueprint, colony).can ? 0 : 1)
   // `sort` es estable: dentro de cada grupo queda el orden del catálogo.
   return [...blueprints].sort((a, b) => rank(a) - rank(b))
 }
-
 
 /** El plano del catálogo que produce ese caudal; sin él, la colonia todavía no puede levantarlo. */
 export function producerOf(blueprints, resource) {
@@ -87,33 +80,18 @@ export function hasBuildable(group, colony) {
   return !!group && group.cards.some((blueprint) => buildState(blueprint, colony).can)
 }
 
-/**
- * La familia en la que se abre «Construir»: la primera con algo que levantar; si no hay ninguna, la
- * primera que no esté entera tras un umbral.
- */
+/** La familia en la que se abre «Construir»: la primera con algo que levantar o, si no hay, la primera. */
 export function defaultFamily(groups, colony) {
-  const unsealed = (group) => group.cards.some((blueprint) => !buildState(blueprint, colony).sealed)
-  const group = groups.find((one) => hasBuildable(one, colony))
-    ?? groups.find(unsealed) ?? groups[0]
-  return group?.familia ?? null
+  return (groups.find((one) => hasBuildable(one, colony)) ?? groups[0])?.familia ?? null
 }
 
-/**
- * El catálogo agrupado por familia, sin las familias vacías.
- *
- * Lo que pide un hito posterior al próximo no sale: tardará demasiado para ocupar sitio. `asked`
- * son las claves que salen siempre, porque alguien las está señalando.
- */
-export function byFamily(blueprints, colony, asked = []) {
-  const { goals } = colony
-  const next = goals?.find((goal) => !goal.conseguido)
-  const near = ({ key, pide_umbral: umbral }) => !umbral || asked.includes(key)
-    || umbral === next?.key || !!goals?.some((goal) => goal.key === umbral && goal.conseguido)
-  const visible = (blueprints ?? []).filter(near)
+/** El catálogo agrupado por familia, sin las familias vacías. */
+export function byFamily(blueprints, colony) {
   return FAMILY_ORDER
     .map((familia) => ({
       familia,
-      cards: byReadiness(visible.filter((blueprint) => blueprint.familia === familia), colony),
+      cards: byReadiness(
+        (blueprints ?? []).filter((blueprint) => blueprint.familia === familia), colony),
     }))
     .filter((group) => group.cards.length > 0)
 }

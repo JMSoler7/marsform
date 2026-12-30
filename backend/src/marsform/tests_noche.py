@@ -4,10 +4,8 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone as reloj
@@ -137,24 +135,6 @@ class MotorDeNocheTests(SimpleTestCase):
 
         self.assertEqual(produce, [1 + planos.leer()['solar'].rate_at(1), 1])
 
-    def test_los_terraformadores_tambien_paran(self):
-        calefactor = planos.leer()['calefactor']
-        parcelas = [Parcela(calefactor, 1, 1), Parcela(planos.leer()['solar'], 20, 20)]
-        hasta = AMANECE + 2 * (DIA + NOCHE)
-        subidas = []
-        for ciclo in (None, CICLO):
-            mundo = SimpleNamespace(
-                **planeta.iniciales('ceniza'), cuerpo='ceniza', avanzado_en=AMANECE)
-            aportes = planeta.aportes(
-                parcelas, AMANECE, hasta, ciclo=ciclo,
-                origin_power=Decimal('0'), origin_parts=Decimal('0'))
-            planeta.avanzar(mundo, aportes, hasta, semilla=SEMILLA)
-            subidas.append(mundo.temperatura - planeta.iniciales('ceniza')['temperatura'])
-
-        self.assertGreater(subidas[0], 0)
-        self.assertAlmostEqual(subidas[1], subidas[0] * 40 / 56, places=6)
-
-
 class PartidaDeNocheTests(TestCase):
 
     def setUp(self):
@@ -162,7 +142,7 @@ class PartidaDeNocheTests(TestCase):
         self.player = Player.objects.create(user=user)
         bootstrap_colony(self.player)
         self.ceniza = Planeta.objects.create(
-            partida=self.player, cuerpo='ceniza', **planeta.iniciales('ceniza'))
+            partida=self.player, cuerpo='ceniza')
         self.player.mirando = 'ceniza'
         self.player.money = Decimal('100000')
         self.player.save(update_fields=['mirando', 'money'])
@@ -205,14 +185,14 @@ class PartidaDeNocheTests(TestCase):
 
     def test_de_noche_se_levanta_lo_mismo_que_de_dia(self):
         self.celda('solar', 5, 5)
-        self.celda('banco', 5, 6)
+        self.celda('piezas', 5, 6)
         libre = self.celda(None, 6, 6)
         respuestas = []
         for cuando in (self.dia, self.noche):
             with self.a_las(cuando):
                 margen = self.partida()['headroom']
-                # Un banco más pide la placa: de noche no hay con qué, de día sí.
-                respuesta = self.construir('banco', 6, 6)
+                # Una fábrica más pide la placa: de noche no hay con qué, de día sí.
+                respuesta = self.construir('piezas', 6, 6)
             respuestas.append((margen, respuesta.status_code))
             Parcel.objects.filter(pk=libre.pk).update(
                 blueprint=None, level=0, pending_level=0, ready_at=None)
@@ -222,10 +202,10 @@ class PartidaDeNocheTests(TestCase):
 
     def test_la_noche_no_deja_saltarse_la_regla(self):
         self.celda(None, 6, 6)
-        self.celda('banco', 5, 6)
+        self.celda('piezas', 5, 6)
 
         with self.a_las(self.noche):
-            respuesta = self.construir('banco', 6, 6)
+            respuesta = self.construir('piezas', 6, 6)
 
         self.assertEqual(respuesta.status_code, 400, respuesta.content)
 
@@ -237,25 +217,3 @@ class PartidaDeNocheTests(TestCase):
                 produce.append(Decimal(self.partida()['production']['energy']))
 
         self.assertGreater(produce[0], produce[1])
-
-    def test_los_bancos_sin_energia_no_ingresan_de_noche(self):
-        # Dos bancos piden más de lo que da el Núcleo solo.
-        bancos = [self.celda('banco', 5, 5), self.celda('banco', 8, 8)]
-        self.celda('solar', 2, 2)
-        una_noche = self.noche - MINUTO + NOCHE
-
-        def monedas():
-            return Player.objects.get(pk=self.player.pk).money
-
-        antes = monedas()
-        with self.a_las(una_noche, desde=self.noche - MINUTO):
-            self.partida()
-        # Solo la subvención (y el minuto de día de cada punta).
-        subvencion = settings.GAME_STIPEND_RATE * Decimal(str(NOCHE.total_seconds()))
-        de_los_bancos = monedas() - antes - subvencion
-        self.assertLess(de_los_bancos, 2 * bancos[0].blueprint.rate_at(1) * 180)
-
-        antes = monedas()
-        with self.a_las(una_noche + MINUTO, desde=una_noche):
-            self.partida()
-        self.assertGreater(monedas() - antes, settings.GAME_STIPEND_RATE * 60 + 1)

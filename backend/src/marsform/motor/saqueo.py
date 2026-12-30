@@ -98,25 +98,19 @@ def valores(destino, *, mejora_monedas, mejora_material, reglas):
     }
 
 
-def topes_pasivos(*, mejora_monedas, mejora_material, niveles_bancos, niveles_perforadoras, reglas):
-    """Lo más que meten los bancos (con la subvención) y las perforadoras desde la última partida
-    jugada (issue #726): `(monedas, material)`, entre todos los de cada clase.
+def tope_de_perforadoras(*, mejora_monedas, mejora_material, niveles, reglas):
+    """Lo más que sacan las perforadoras desde la última partida jugada (issue #726), entre todas.
 
-    Son unos saqueos tranquilos de tu nivel, vaciados sin la propina. Más niveles de bancos o de
-    perforadoras suben algo el tope, sin llegar nunca a `saqueos + extra`.
+    Son unos saqueos tranquilos de tu nivel, vaciados sin la propina. Más `niveles` de perforadoras
+    suben algo el tope, sin llegar nunca a `saqueos + extra`.
     """
-    def tope(recurso, niveles):
-        uno = valores(
-            {'recurso': recurso, 'tipo': 'tranquilo', 'arriba': False},
-            mejora_monedas=mejora_monedas, mejora_material=mejora_material, reglas=reglas)
-        vale = (sum(uno['material']) if recurso != MONEDAS
-                else sum(uno['monedas']) + uno['bichos'])
-        ajuste = reglas['pasivo']
-        cuantos = ajuste['saqueos'] + ajuste['extra'] * niveles / (niveles + ajuste['niveles'])
-        return round(vale * cuantos)
-
     # Cualquier recurso que no sean monedas vale lo mismo.
-    return tope(MONEDAS, niveles_bancos), tope('material', niveles_perforadoras)
+    uno = valores(
+        {'recurso': 'material', 'tipo': 'tranquilo', 'arriba': False},
+        mejora_monedas=mejora_monedas, mejora_material=mejora_material, reglas=reglas)
+    ajuste = reglas['tope_perforadoras']
+    cuantos = ajuste['saqueos'] + ajuste['extra'] * niveles / (niveles + ajuste['niveles'])
+    return round(sum(uno['material']) * cuantos)
 
 
 def _numero(valor):

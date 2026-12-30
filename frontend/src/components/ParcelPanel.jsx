@@ -10,13 +10,12 @@ import NieblaPanel from './NieblaPanel'
 import CeldaMuralla from './CeldaMuralla'
 import { inFog, knownCells } from '../game/niebla'
 import { FAMILIES } from '../game/families'
-import { liveMoney, livePassive } from '../game/economy'
+import { drillsLoad } from '../game/economy'
 import {
   canAfford, formatAmount, missingText, perHour, resourceMeta, walletOf,
 } from '../game/resources'
 import { formatLeft, liveLeft, liveProgress } from '../game/clock'
 import { cellKey } from '../game/city'
-import { GREEN_STAGE } from '../game/terraform'
 import { producerOf } from '../game/catalogue'
 import { yacimiento } from '../game/terrain'
 import { slotsAt } from '../game/ladder'
@@ -46,11 +45,11 @@ export default function ParcelPanel({
   const origin = config?.origin
   // El monedero: las monedas y las reservas. Va como diccionario porque quien mira un precio no
   // tiene por qué saber cuáles se pueden pagar.
-  const balances = { ...walletOf(player), money: liveMoney(player) }
+  const balances = walletOf(player)
 
   if (origin && selected.x === origin.x && selected.y === origin.y) {
     return (
-      <OriginPanel origin={origin} config={config} player={player} onLoot={onLoot} />
+      <OriginPanel origin={origin} />
     )
   }
 
@@ -164,20 +163,15 @@ function BuildingPanel({
   const output = isPost
     ? { color: '#E0684C', label: 'Autómata' }
     : resourceMeta(parcel.resource)
-  // Si la celda es verde, y cuánto más rinde en ella lo que se produce. Las dos cosas del servidor.
-  const green = player?.etapas?.[cellKey(parcel.x, parcel.y)] === GREEN_STAGE
-  const bonus = Number(player?.planeta?.rendimiento_en_verde ?? 1) - 1
   // Lo que valdría el nivel+1. Al lado de cada cifra de ahora y no en un bloque aparte,
   // porque una mejora es un trato - más producción por más consumo - y la única forma de
   // juzgarlo es contra lo que el edificio hace hoy.
   const next = parcel.next_level ?? null
-  // Lo que se junta solo entre partidas, si este edificio es de los que juntan.
-  const pasivo = (parcel.resource === 'money' && 'monedas')
-    || (parcel.blueprint === 'perforadora' && 'material')
+  const drill = parcel.blueprint === 'perforadora'
   // La barra de una perforadora, del color de lo que saca de su celda.
-  const veta = pasivo === 'material' && yacimiento(parcel.x, parcel.y, config, player?.map_seed)
+  const veta = drill && yacimiento(parcel.x, parcel.y, config, player?.map_seed)
   // Lleno, la ficha ya ofrece el saqueo: no se repite bajo el precio.
-  const lleno = !!pasivo && !!livePassive(player, pasivo)?.lleno
+  const lleno = drill && !!drillsLoad(player)?.lleno
   // Con un solo nivel (nivel 1 y sin precio de subida) el «Nivel 1» promete una subida que no hay.
   const showLevel = isPost || parcel.level > 1 || !!parcel.next_upgrade_cost
   const lacking = upgradeShortfall(parcel.upkeep, next?.upkeep, player?.headroom)
@@ -219,9 +213,8 @@ function BuildingPanel({
     ? workshopsTouching(parcel, colony).filter((shop) => shop.x !== host?.x || shop.y !== host?.y)
     : []
 
-  // Sin notas que abrir no hay «?»: en una placa o un banco sin celda verde no queda ninguna.
-  const hasDetail = green
-    || parcel.blueprint === 'cochera'
+  // Sin notas que abrir no hay «?»: en una placa no queda ninguna.
+  const hasDetail = parcel.blueprint === 'cochera'
     || (parcel.blueprint === 'puerto' && !!player?.expedicion
       && !player.expedicion.alcanzado && player.expedicion.segundos == null)
 
@@ -234,9 +227,9 @@ function BuildingPanel({
             {parcel.blueprint_name}
           </p>
           {/* En un taller el nivel es su **serie**, que es lo que decide lo que pega la máquina. */}
-          {(showLevel || green) && (
+          {showLevel && (
             <p className="card-sub" style={{ color: output.color }}>
-              {showLevel && (hasTable ? (
+              {hasTable ? (
                 <button
                   type="button"
                   className="ladder-toggle"
@@ -246,12 +239,7 @@ function BuildingPanel({
                   {levelName}
                   <Glyph name="chevron" size={10} />
                 </button>
-              ) : levelName)}
-              {green && (
-                <span className="green-mark" role="img" aria-label="Celda verde" title="Celda verde">
-                  <Glyph name="sprout" size={13} />
-                </span>
-              )}
+              ) : levelName}
             </p>
           )}
         </div>
@@ -327,15 +315,9 @@ function BuildingPanel({
       )}
 
       {/* El saqueo, pegado al botón de subir. */}
-      {pasivo === 'monedas' && (
-        <Passive
-          player={player} kind="monedas" label="Todos los bancos"
-          color={resourceMeta('money').color} onLoot={onLoot}
-        />
-      )}
-      {pasivo === 'material' && (
-        <Passive
-          player={player} kind="material" label="Todas las perforadoras" unit=" t"
+      {drill && (
+        <DrillsLoad
+          player={player}
           color={veta ? resourceMeta(veta).color : FAMILIES.extraccion.color} onLoot={onLoot}
         />
       )}
@@ -381,16 +363,6 @@ function BuildingPanel({
 
       {open && (
         <>
-          {green && (
-            <p className="note">
-              <strong>Celda verde.</strong>{' '}
-              {parcel.produce_algo
-                ? `Produce un ${bonus.toLocaleString('es-ES', { style: 'percent' })} más`
-                  // En el nivel máximo no hay tabla de la que avisar.
-                  + `${parcel.next_upgrade_cost ? '; la tabla no lo cuenta' : ''}.`
-                : 'Este edificio no gana nada con ella.'}
-            </p>
-          )}
           {parcel.blueprint === 'cochera' && (
             <p className="note">
               {host
@@ -645,11 +617,11 @@ function SoldierStats({ soldier, next, ladder }) {
 }
 
 /**
- * Cuánto llevan desde la última partida los bancos o las perforadoras, **entre todos**: una barra,
- * con las cifras al pasar el ratón. Lleno, en su sitio, el botón que lleva al saqueo.
+ * Cuánto llevan desde la última partida las perforadoras, **entre todas**: una barra, con las cifras
+ * al pasar el ratón. Lleno, en su sitio, el botón que lleva al saqueo.
  */
-function Passive({ player, kind, label, color, unit = '', onLoot }) {
-  const data = livePassive(player, kind)
+function DrillsLoad({ player, color, onLoot }) {
+  const data = drillsLoad(player)
   if (!data) return null
   if (data.lleno) {
     return (
@@ -658,7 +630,7 @@ function Passive({ player, kind, label, color, unit = '', onLoot }) {
       </button>
     )
   }
-  const text = `${label} · ${formatAmount(data.lleva)} / ${formatAmount(data.tope)}${unit}`
+  const text = `Todas las perforadoras · ${formatAmount(data.lleva)} / ${formatAmount(data.tope)} t`
   return (
     <div
       className="pasivo"
@@ -679,26 +651,18 @@ function Passive({ player, kind, label, color, unit = '', onLoot }) {
   )
 }
 
-function OriginPanel({ origin, config, player, onLoot }) {
-  const money = resourceMeta('money')
+function OriginPanel({ origin }) {
+  const { label, color } = resourceMeta('energy')
 
   return (
     <>
       <div className="card-head">
         <p className="card-title" style={{ flex: 1 }}>
-          <FamilyMark familia="dinero" />
+          <FamilyMark familia="energia" />
           {origin.name}
         </p>
       </div>
-
-      <Stat label="Subvención" color={money.color}>
-        +{formatAmount(perHour(config?.market?.stipend_rate))}/h
-      </Stat>
-      {/* La subvención llena el mismo tope que los bancos. */}
-      <Passive
-        player={player} kind="monedas" label="Todos los bancos"
-        color={money.color} onLoot={onLoot}
-      />
+      <Stat label={label} color={color}>+{formatAmount(perHour(origin.energia))}/h</Stat>
     </>
   )
 }

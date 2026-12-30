@@ -1,6 +1,6 @@
 # MarsForm
 
-Terraformar Marte sin final. El diseño manda en [`docs/diseno.md`](docs/diseno.md); cómo se trabaja,
+Conquistar Marte, celda a celda, con autómatas. El diseño manda en [`docs/diseno.md`](docs/diseno.md); cómo se trabaja,
 en [`CLAUDE.md`](CLAUDE.md).
 
 ## Instalarlo en Android

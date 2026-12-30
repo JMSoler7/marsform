@@ -3,7 +3,6 @@ import ast
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from types import SimpleNamespace
 from pathlib import Path
 
 from django.test import SimpleTestCase
@@ -72,18 +71,16 @@ class ParcelaDeObra:
 @dataclass
 class Colonia:
     money: Decimal = Decimal('0')
-    stipend: Decimal = Decimal('0')
     last_tick_at: datetime = AHORA
 
 
 PLACA = Plano('solar', produces='energy', rate=Decimal('2'))
 TALLER = Plano('taller', upkeep={'energy': Decimal('1')})
 DEPURADORA = Plano(support.PURIFIER, upkeep={'energy': Decimal('0.5')})
-BANCO = Plano('banco', produces='money', rate=Decimal('0.2'))
 
 
-def avanzar(colonia, parcelas, ahora=UNA_HORA, stipend_rate=Decimal('0')):
-    return economia.advance(colonia, parcelas, ahora, stipend_rate=stipend_rate)
+def avanzar(colonia, parcelas, ahora=UNA_HORA):
+    return economia.advance(colonia, parcelas, ahora)
 
 
 class CaudalTests(SimpleTestCase):
@@ -130,33 +127,15 @@ class CaudalTests(SimpleTestCase):
 
 class RelojTests(SimpleTestCase):
 
-    def test_el_banco_y_la_subvencion_van_a_la_cartera_sin_tope(self):
-        banco = Parcela(0, 0, BANCO, stored=Decimal('30'))
-        colonia = Colonia(stipend=Decimal('5'))
-        self.assertEqual(avanzar(colonia, [banco], stipend_rate=Decimal('0.1')), [banco])
-        # Lo guardado (30 y 5) y una hora de cada uno (720 y 360).
-        self.assertEqual(colonia.money, Decimal('1115'))
-        self.assertEqual((banco.stored, colonia.stipend), (Decimal('0'), Decimal('0')))
-        self.assertEqual(colonia.last_tick_at, UNA_HORA)
+    def test_las_monedas_no_entran_solas(self):
+        colonia = Colonia(money=Decimal('10'))
+        self.assertEqual(avanzar(colonia, [Parcela(0, 0, PLACA)]), [])
+        self.assertEqual((colonia.money, colonia.last_tick_at), (Decimal('10'), UNA_HORA))
 
-    def test_con_tope_se_para_hasta_la_siguiente_partida(self):
-        def dentro(ahora, colonia):
-            economia.advance(
-                colonia, [Parcela(0, 0, BANCO)], ahora, stipend_rate=Decimal('0.1'),
-                tope=Decimal('500'))
-            return colonia.money
-
-        dia, mes = (SimpleNamespace(
-            money=Decimal('0'), stipend=Decimal('0'), last_tick_at=AHORA,
-            de_bancos=Decimal('0')) for _ in range(2))
-        self.assertEqual(dentro(AHORA + timedelta(days=1), dia), Decimal('500'))
-        self.assertEqual(dentro(AHORA + timedelta(days=30), mes), Decimal('500'))
-        self.assertEqual(dentro(AHORA + timedelta(days=31), mes), Decimal('500'))
-
-        # Jugar una partida lo pone en marcha otra vez.
-        mes.de_bancos = Decimal('0')
-        self.assertEqual(
-            dentro(AHORA + timedelta(days=31, seconds=100), mes), Decimal('530'))
+    def test_un_silo_sin_energia_no_fabrica(self):
+        silo = Parcela(0, 0, Plano(support.MAGAZINE))
+        economia.advance(Colonia(), [silo], UNA_HORA, trabajado={(0, 0): Decimal('0')})
+        self.assertEqual(silo.stored, Decimal('0'))
 
     def test_el_silo_de_cargas_fabrica_hasta_su_tope(self):
         silo = Parcela(0, 0, Plano(support.MAGAZINE))
@@ -166,12 +145,12 @@ class RelojTests(SimpleTestCase):
         self.assertEqual(silo.stored, Decimal(support.MAGAZINE_STOCK))
 
     def test_un_intervalo_demasiado_corto_se_aplaza(self):
-        banco = Parcela(0, 0, BANCO)
+        silo = Parcela(0, 0, Plano(support.MAGAZINE))
         colonia = Colonia()
         self.assertEqual(
-            avanzar(colonia, [banco], AHORA + timedelta(milliseconds=100)), [])
+            avanzar(colonia, [silo], AHORA + timedelta(milliseconds=100)), [])
         self.assertEqual(colonia.last_tick_at, AHORA)
-        self.assertEqual(banco.stored, Decimal('0'))
+        self.assertEqual(silo.stored, Decimal('0'))
 
 
 class ObrasDeConstruccionTests(SimpleTestCase):
@@ -242,9 +221,8 @@ class ObrasDeConstruccionTests(SimpleTestCase):
         self.levantar(obra, self.puerto)
         self.assertEqual(
             construccion.puede_levantar(
-                ParcelaDeObra(2, 0), self.puerto, activas=[], obras=[obra], sabe=True,
-                estado=None).motivo,
-            construccion.SIN_UMBRAL)
+                ParcelaDeObra(2, 0), self.puerto, activas=[], obras=[obra], sabe=True).motivo,
+            construccion.YA_HAY_PUERTO)
         self.assertTrue(construccion.tiene_ya([obra], self.puerto))
 
     def test_sin_caudal(self):

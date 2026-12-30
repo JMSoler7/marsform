@@ -14,8 +14,8 @@ Ver `docs/diseno.md` §10.
 
 Aquí está también `yacimientos.json`, las
 clases de yacimiento y sus frecuencias, que lee `terrain.py` de la misma forma. Y `historia.json`,
-el fragmento de la historia que revela cada umbral de `planeta.json` y cada hito de `HITOS`: se lee
-aquí, al importar, y tampoco va a la base. Igual que `muralla.json`, las cifras de la conquista
+el fragmento de la historia que revela cada hito de `HITOS`: se lee aquí, al importar, y tampoco va a
+la base. Igual que `muralla.json`, las cifras de la conquista
 jugada (`motor.muralla`).
 """
 import json
@@ -32,11 +32,9 @@ DIRECTORIO = Path(__file__).resolve().parent
 CHASIS = 'chasis.json'
 EDIFICIOS = 'edificios.json'
 # Los campos de un edificio que se pueden omitir, con lo que valen entonces.
-OPCIONALES = {
-    'aporte_planeta': {}, 'extrae_por_hora': '0.00', 'sube_techo': '0.00', 'pide_umbral': '',
-}
-# Los hitos que también revelan historia sin ser umbrales del planeta, con su nombre. Cuándo se
-# alcanza cada uno lo dice `serializers.hitos_alcanzados`.
+OPCIONALES = {'extrae_por_hora': '0.00', 'sube_techo': '0.00'}
+# Los hitos que revelan historia, con su nombre. Cuándo se alcanza cada uno lo dice
+# `serializers.hitos_alcanzados`.
 HITOS = {'primeros_colonos': 'Primeros colonos', 'puerto': 'Puerto'}
 
 
@@ -66,18 +64,9 @@ def cargar(directorio=DIRECTORIO, using=DEFAULT_DB_ALIAS):
         planos.filter(key__in=[fila['key'] for fila in edificios]).update(soldier_type=None)
 
         for fila in edificios:
-            aporte = fila['aporte_planeta']
-            if not isinstance(aporte, dict) or set(aporte) - set(planeta.PARAMETROS):
-                raise CatalogoError(
-                    f'{EDIFICIOS}, «{fila["key"]}»: aporte_planeta solo admite '
-                    f'{", ".join(planeta.PARAMETROS)}')
             if fila['familia'] not in Familia.values:
                 raise CatalogoError(
                     f'{EDIFICIOS}, «{fila["key"]}»: familia solo admite {", ".join(Familia.values)}')
-            umbrales = list(planeta.todos_los_umbrales())
-            if fila['pide_umbral'] not in ('', *umbrales):
-                raise CatalogoError(
-                    f'{EDIFICIOS}, «{fila["key"]}»: pide_umbral solo admite {", ".join(umbrales)}')
             referencia = fila['soldier_type']
             if referencia is not None:
                 donde = f'{EDIFICIOS}, «{fila["key"]}»'
@@ -132,20 +121,17 @@ def leer_yacimientos(ruta=DIRECTORIO / 'yacimientos.json'):
 
 
 def leer_historia(ruta=DIRECTORIO / 'historia.json'):
-    """El fragmento de cada umbral y de cada hito, `{key: {'titulo', 'texto'}}`. Uno por umbral de
-    cualquier cuerpo y uno por cada uno de `HITOS`."""
+    """El fragmento de cada uno de `HITOS`, `{key: {'titulo', 'texto'}}`."""
     filas = comprobar_entradas(leer_json(ruta), {'key', 'titulo', 'texto'}, ruta.name)
-    umbrales = list(planeta.todos_los_umbrales())
-    claves = [*umbrales, *HITOS]
     for fila in filas:
         donde = f'{ruta.name}, «{fila["key"]}»'
-        if fila['key'] not in claves:
-            raise CatalogoError(f'{donde}: no es un umbral ni un hito; solo hay {", ".join(claves)}')
+        if fila['key'] not in HITOS:
+            raise CatalogoError(f'{donde}: no es un hito; solo hay {", ".join(HITOS)}')
         for campo in ('titulo', 'texto'):
             if not isinstance(fila[campo], str) or not fila[campo].strip():
                 raise CatalogoError(f'{donde}: «{campo}» no puede estar vacío')
     historia = {fila['key']: {'titulo': fila['titulo'], 'texto': fila['texto']} for fila in filas}
-    if faltan := [key for key in claves if key not in historia]:
+    if faltan := [key for key in HITOS if key not in historia]:
         raise CatalogoError(f'{ruta.name}: falta el fragmento de: {", ".join(faltan)}')
     return historia
 
@@ -227,7 +213,7 @@ def leer_saqueo(ruta=DIRECTORIO / 'saqueo.json'):
     """Las cifras del saqueo. Ver `motor.saqueo`."""
     datos = leer_json(ruta)
     claves = {'vetas', 'pica', 'tipos', 'arriba', 'nivel_por_fuerza', 'bichos',
-              'monedas_con_material', 'material', 'pasivo', 'salva', 'pleno', 'duracion'}
+              'monedas_con_material', 'material', 'tope_perforadoras', 'salva', 'pleno', 'duracion'}
     if not isinstance(datos, dict) or set(datos) != claves:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(claves))}')
     if len(datos['vetas']) != 6 or len(datos['pica']) != 6:

@@ -12,13 +12,12 @@ from .motor import parte
 API = '/api/marsform/'
 
 
-def foto(celdas=(), edificios=(), reservas=None, planeta=None):
-    return parte.foto(
-        celdas=celdas, edificios=edificios, reservas=reservas or {}, planeta=planeta or {})
+def foto(celdas=(), edificios=(), reservas=None):
+    return parte.foto(celdas=celdas, edificios=edificios, reservas=reservas or {})
 
 
 def comparar(antes, ahora, segundos=3600, **cambios):
-    return parte.parte(antes, ahora, segundos=segundos, minimo_segundos=1800, cuerpo='marte', **cambios)
+    return parte.parte(antes, ahora, segundos=segundos, minimo_segundos=1800, **cambios)
 
 
 class MotorTests(SimpleTestCase):
@@ -32,11 +31,10 @@ class MotorTests(SimpleTestCase):
 
     def test_obras_celdas_y_subidas(self):
         antes = foto(
-            [(0, 1)], [(0, 1, 'raso', 1)], {'hielo': Decimal('10'), 'metales': Decimal('50')},
-            {'presion': Decimal('1')})
+            [(0, 1)], [(0, 1, 'raso', 1)], {'hielo': Decimal('10'), 'metales': Decimal('50')})
         ahora = foto(
             [(0, 1), (1, 1)], [(0, 1, 'raso', 2), (1, 1, 'solar', 1)],
-            {'hielo': Decimal('35.5'), 'metales': Decimal('20')}, {'presion': Decimal('1.5')})
+            {'hielo': Decimal('35.5'), 'metales': Decimal('20')})
 
         cambios = comparar(antes, ahora)
 
@@ -46,7 +44,6 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(cambios['celdas'], [{'x': 1, 'y': 1}])
         # Lo que ha bajado no se cuenta.
         self.assertEqual(cambios['reservas'], {'hielo': Decimal('25.5')})
-        self.assertEqual(cambios['planeta'], {'presion': Decimal('0.5')})
 
     def test_una_mudanza_no_es_una_obra(self):
         celdas = [(0, 1), (1, 1)]
@@ -61,8 +58,8 @@ class MotorTests(SimpleTestCase):
 
     def test_una_subida_que_se_leeria_como_cero_no_cuenta(self):
         self.assertIsNone(comparar(
-            foto(reservas={'hielo': Decimal('1')}, planeta={'agua': Decimal('1')}),
-            foto(reservas={'hielo': Decimal('1.9')}, planeta={'agua': Decimal('1.009')})))
+            foto(reservas={'hielo': Decimal('1')}),
+            foto(reservas={'hielo': Decimal('1.9')})))
 
 
 @override_settings(GAME_PARTE_SEGUNDOS=1800)

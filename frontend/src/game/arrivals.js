@@ -21,8 +21,7 @@ export function newMachines(before, now) {
  * si no ha llegado nadie. Ver `CrewNotice`.
  *
  * `before` y `now` son `{ key, people, mechanics }`; `key` distingue la partida, `people` son
- * `poblacion.colonos` sin `poblacion.colonos_de_umbral` (esos los dice `ThresholdNotice`) y `mechanics`,
- * `poblacion.mecanicos`.
+ * `poblacion.colonos` y `mechanics`, `poblacion.mecanicos`.
  */
 export function newPeople(before, now) {
   if (!before || before.key !== now.key) return null

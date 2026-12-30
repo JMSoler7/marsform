@@ -70,19 +70,11 @@ static func _cuerpo(padre: Node3D, clave: String) -> Vector3:
 					var placa := F.caja(padre, Vector3(x, 1.1, z), Vector3(3.2, 0.14, 2.4), F.MIO)
 					placa.rotation.x = deg_to_rad(30)
 			return Vector3(7.2, 1.8, 6.0)
-		"banco":
-			F.caja(padre, Vector3.ZERO, Vector3(5.6, 3.0, 4.6), F.SENDA)
-			for x in [-2.1, -0.7, 0.7, 2.1]:
-				F.cilindro(padre, Vector3(x, 0, 2.6), 0.26, 3.0, F.METAL_CLARO)
-			F.caja(padre, Vector3(0, 3.0, 0.2), Vector3(6.2, 0.5, 5.6), F.AMBAR)
-			F.cupula(padre, Vector3(0, 3.5, 0), 1.6, F.AMBAR)
-			return Vector3(6.2, 3.6, 5.6)
-		"almacen", "acopio":
-			var tapa := F.LONA if clave == "almacen" else F.MADERA
+		"acopio":
 			for x in [-1.8, 1.8]:
 				for z in [-1.6, 1.6]:
 					F.cilindro(padre, Vector3(x, 0, z), 1.4, 3.0, F.METAL)
-					F.cupula(padre, Vector3(x, 3.0, z), 1.4, tapa)
+					F.cupula(padre, Vector3(x, 3.0, z), 1.4, F.MADERA)
 			return Vector3(6.4, 3.6, 6.0)
 		"cochera":
 			F.caja(padre, Vector3(0, 0, -1.8), Vector3(6.4, 2.4, 0.3), F.METAL)
@@ -105,11 +97,6 @@ static func _cuerpo(padre: Node3D, clave: String) -> Vector3:
 			F.caja(padre, Vector3(0, 5.9, 0), Vector3(2.4, 1.3, 2.4), F.LONA)
 			F.cilindro(padre, Vector3(0, 7.2, 0), 2.1, 1.1, F.MIO, 0.0, 4)
 			return Vector3(2.8, 3.0, 2.8)
-		"recolector":
-			F.cilindro(padre, Vector3.ZERO, 2.4, 1.6, F.METAL)
-			F.cilindro(padre, Vector3(0, 1.6, 0), 1.0, 1.8, F.LONA_CLARA, 2.6)
-			F.cilindro(padre, Vector3(0, 3.4, 0), 0.2, 1.2, F.AMBAR)
-			return Vector3(4.8, 3.4, 4.8)
 		"bunker", "arsenal", "cargas", "bateria":
 			F.cilindro(padre, Vector3.ZERO, 3.2, 1.8, F.BASALTO_CLARO, 2.5, 6)
 			F.cupula(padre, Vector3(0, 1.8, 0), 1.7, F.METAL)
@@ -124,35 +111,21 @@ static func _cuerpo(padre: Node3D, clave: String) -> Vector3:
 			elif clave == "cargas":
 				F.caja(padre, Vector3(2.6, 0, 2.6), Vector3(1.4, 1.0, 1.4), F.AMBAR)
 			return Vector3(5.8, 3.0, 5.8)
-		"calefactor":
-			F.cilindro(padre, Vector3.ZERO, 2.4, 1.0, F.METAL)
-			F.pieza(padre, _barra(1.3, 3.2), Vector3(0, 2.6, 0), F.AMBAR, true)
-			F.cilindro(padre, Vector3(0, 4.2, 0), 2.0, 0.5, F.METAL, 0.8)
-			return Vector3(4.8, 4.6, 4.8)
-		"extractor", "perforadora":
-			var color := F.METAL if clave == "extractor" else F.AMBAR
+		"perforadora":
 			for x in [-1.6, 1.6]:
-				var pata := F.caja(padre, Vector3(x, 0, 0), Vector3(0.35, 5.4, 0.35), color)
+				var pata := F.caja(padre, Vector3(x, 0, 0), Vector3(0.35, 5.4, 0.35), F.AMBAR)
 				pata.rotation.z = signf(x) * 0.28
-			F.caja(padre, Vector3(0, 5.2, 0), Vector3(2.0, 0.6, 1.2), color)
+			F.caja(padre, Vector3(0, 5.2, 0), Vector3(2.0, 0.6, 1.2), F.AMBAR)
 			F.cilindro(padre, Vector3(0, 0.6, 0), 0.25, 4.6, F.TINTA)
 			F.cilindro(padre, Vector3.ZERO, 0.8, 0.6, F.OXIDO_OSCURO, 0.3)
 			F.caja(padre, Vector3(2.4, 0, -2.0), Vector3(2.0, 1.6, 2.0), F.LONA)
 			return Vector3(5.0, 3.0, 4.0)
-		"condensador", "depuradora":
+		"depuradora":
 			F.caja(padre, Vector3.ZERO, Vector3(5.6, 0.8, 4.6), F.METAL)
 			for x in [-1.4, 1.4]:
 				F.cilindro(padre, Vector3(x, 0.8, 0), 1.2, 2.8, F.HIELO_CLARO, 0.9, 10)
 				F.cilindro(padre, Vector3(x, 3.6, 0), 1.3, 0.25, F.AGUA)
 			return Vector3(5.6, 3.8, 4.6)
-		"invernadero":
-			F.cilindro(padre, Vector3.ZERO, 3.6, 0.6, F.METAL, -1.0, 10)
-			F.cilindro(padre, Vector3(0, 0.6, 0), 3.0, 0.3, F.VERDE, -1.0, 10)
-			for i in 6:
-				var giro := TAU * i / 6.0
-				F.cupula(padre, Vector3(cos(giro) * 1.8, 0.9, sin(giro) * 1.8), 0.6, F.VERDE_NUEVO)
-			F.cupula(padre, Vector3(0, 0.6, 0), 3.4, Color(F.HIELO_CLARO, 0.35))
-			return Vector3(7.0, 3.6, 7.0)
 		"puerto":
 			# La pista vacía y, a los lados, dos brazos de amarre que se cierran por arriba.
 			F.cilindro(padre, Vector3.ZERO, 3.6, 0.5, F.BASALTO_CLARO, -1.0, 12)
@@ -177,13 +150,3 @@ static func _cuerpo(padre: Node3D, clave: String) -> Vector3:
 	# Un plano que el visor todavía no conoce: un barracón liso.
 	F.caja(padre, Vector3.ZERO, Vector3(5.0, 2.6, 4.0), F.LONA)
 	return Vector3(5.0, 2.6, 4.0)
-
-
-static func _barra(radio: float, alto: float) -> CylinderMesh:
-	var malla := CylinderMesh.new()
-	malla.top_radius = radio
-	malla.bottom_radius = radio
-	malla.height = alto
-	malla.radial_segments = 8
-	malla.rings = 0
-	return malla

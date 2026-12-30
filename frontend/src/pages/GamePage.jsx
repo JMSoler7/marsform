@@ -8,8 +8,6 @@ import DebugSkip from '../components/DebugSkip'
 import DebugClock from '../components/DebugClock'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import ColonyReport, { useColonyReport } from '../components/ColonyReport'
-import WallNotice from '../components/WallNotice'
-import ThresholdNotice from '../components/ThresholdNotice'
 import FindNotice from '../components/FindNotice'
 import MachineNotice from '../components/MachineNotice'
 import CrewNotice from '../components/CrewNotice'
@@ -18,7 +16,7 @@ import { newMachines, newPeople } from '../game/arrivals'
 import { useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import SituationColumn from '../components/SituationColumn'
-import MarteCompacto from '../components/MarteCompacto'
+import PopulationPanel from '../components/PopulationPanel'
 import Reserves from '../components/Reserves'
 import BarraAcciones from '../components/BarraAcciones'
 import MenuAyuda from '../components/MenuAyuda'
@@ -55,12 +53,11 @@ import { inFog, knownCells, nestAt } from '../game/niebla'
 import {
   TUTORIAL_FINISHED, acked, remember, reviewStep, suggestedCell, tutorialStep,
 } from '../game/tutorial'
-import { crossedThresholds } from '../game/terraform'
 import { countFinds, newFinds } from '../game/finds'
 
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
-// Lo que dura un aviso que se va solo: un umbral cruzado o un edificio desenterrado.
+// Lo que dura un aviso que se va solo: un edificio desenterrado o unos colonos.
 const TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
@@ -168,11 +165,11 @@ export default function GamePage() {
     api.get('/marsform/config/').then((res) => setConfig(res.data))
   }, [player?.planeta?.cuerpo])
 
-  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia y con los
-  // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.
+  // El catálogo dice lo que tarda cada obra y eso cambia con el tamaño de la colonia, así que
+  // se vuelve a pedir cuando cambia.
   useEffect(() => {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
-  }, [player?.parcels_owned, player?.planeta?.umbrales?.length])
+  }, [player?.parcels_owned])
 
   /** Ask the server what taking this cell involves. */
   // La escuadra que se está cambiando en la ficha, sin usar todavía: `{ x, y, chasis }`.
@@ -354,39 +351,7 @@ export default function GamePage() {
     if (news.fresh.length > 0) news.markFresh()
   }
 
-  /*
-   * **Un umbral cruzado mientras juegas** es un aviso que se va solo. Con la pestaña oculta o el
-   * parte sin contestar no se compara: la foto anterior se queda, y lo que cuente la ventana de
-   * vuelta no se repite. El de salir de la muralla es de `WallNotice`.
-   */
-  const [thresholdToast, setThresholdToast] = useState(null)
-  const seenPlanet = useRef(null)
-  const toldByReport = useRef(new Set())
-  useEffect(() => {
-    colonyReport.report?.historia.forEach((story) => toldByReport.current.add(story.key))
-    if (!player?.planeta || colonyReport.pending || document.hidden) return
-    const now = { seed: player.map_seed, planet: player.planeta }
-    const fresh = crossedThresholds(seenPlanet.current, now)
-      .filter((goal) => !goal.sale_de_la_muralla && !toldByReport.current.has(goal.key))
-    seenPlanet.current = now
-    // Si hay otro esperando, se juntan: en una partida pueden cruzarse dos.
-    if (fresh.length > 0) {
-      setThresholdToast((shown) => [
-        ...(shown ?? []).filter((old) => !fresh.some((goal) => goal.key === old.key)), ...fresh,
-      ])
-    }
-  }, [player?.planeta, player?.map_seed, colonyReport.pending, colonyReport.report])
-  // Con la ventana de vuelta o una conquista delante, el aviso espera: no se gasta sin verse.
-  const thresholdHidden = returnOpen || !!conquista || !!raid || looting
-  useEffect(() => {
-    if (!thresholdToast || thresholdHidden) return undefined
-    const timer = setTimeout(() => setThresholdToast(null), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [thresholdToast, thresholdHidden])
-  const crossed = thresholdHidden ? []
-    : (thresholdToast ?? []).filter((goal) => !toldByReport.current.has(goal.key))
-
-  // Un edificio desenterrado (grúa, vigía), con la misma espera que el umbral: con la
+  // Un edificio desenterrado (grúa, vigía), con espera: con la
   // pestaña oculta no se compara, y con una ventana delante el aviso no se gasta.
   const [findToast, setFindToast] = useState(null)
   const seenFinds = useRef(null)
@@ -436,8 +401,7 @@ export default function GamePage() {
   // Colonos que acaban de llegar, con la misma espera.
   const [peopleToast, setPeopleToast] = useState(null)
   const seenPeople = useRef(null)
-  const settlers = player?.poblacion
-    && player.poblacion.colonos - player.poblacion.colonos_de_umbral
+  const settlers = player?.poblacion?.colonos
   const mechanics = player?.poblacion?.mecanicos
   useEffect(() => {
     if (settlers == null || document.hidden) return
@@ -1079,7 +1043,7 @@ export default function GamePage() {
     setDockOpen(true)
   }
 
-  /** Al catálogo, a la ficha del edificio que piden Marte, la colonia o un precio en reservas. */
+  /** Al catálogo, a la ficha del edificio que piden la colonia o un precio en reservas. */
   const handleShowSources = (key) => {
     point(key)
     setError(null)
@@ -1126,7 +1090,7 @@ export default function GamePage() {
    * cosa necesita ese sitio: el tutorial, la ficha y la consola. ▦ y ☰ van con ella.
    */
   // En horizontal es el carril de la derecha (o su franja), y la ficha y la consola la sustituyen. En
-  // escritorio no hay columna: `MarteCompacto`, las reservas junto a los pozos y `BarraAcciones`.
+  // escritorio no hay columna: la gente y las reservas junto a los pozos y `BarraAcciones`.
   const showColumn = apaisado ? !popup && !dockOpen
     : narrow && !step && !reviewStep(review) && !popup && !dockOpen
 
@@ -1134,9 +1098,6 @@ export default function GamePage() {
   const tray = !oneSlot && dockOpen && isBuildSection(section)
   const panelOpen = dockOpen && !tray
   const coached = step?.key?.match(/^build:([^:]+):/)?.[1]
-
-  const planetWork = (parametro) => runAction(
-    () => api.post('/marsform/planeta/obra/', { parametro }))
 
   // El mundo ocupa toda la pantalla y la interfaz flota encima. Antes el mapa era una
   // columna con una barra arriba y otra al lado, que es la maquetación de una web.
@@ -1198,7 +1159,6 @@ export default function GamePage() {
         {player?.aviso_cocheras && (
           <GarageNotice notice={player.aviso_cocheras} busy={busy} onClose={handleCloseNotice} />
         )}
-        {crossed.length > 0 && <ThresholdNotice goals={crossed} />}
         {lootToast && !findHidden && (
           <div className="aviso-explorador riveted aviso-botin" role="status">
             <b>+{formatAmount(lootToast)} monedas</b>
@@ -1208,13 +1168,6 @@ export default function GamePage() {
         {machineToast && !findHidden && <MachineNotice machines={machineToast} />}
         {peopleToast && !findHidden && <CrewNotice {...peopleToast} />}
       </div>
-
-      {/* El gran hito del planeta. El último de la fila: espera al chasis y al parte. */}
-      <WallNotice
-        planet={player?.planeta}
-        seed={player?.map_seed}
-        waiting={Boolean(discovery) || !colonyReport.loaded || returnOpen || !!conquista || !!raid || looting}
-      />
 
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
           de la capa del HUD por lo mismo que el cartel de hallazgo — no es un panel, es una capa
@@ -1341,7 +1294,17 @@ export default function GamePage() {
             spotlight={spotlight}
             onSpotlight={setSpotlight}
           >
-            {!oneSlot && <Reserves reserves={player?.reservas ?? []} bar />}
+            {!oneSlot && (
+              <>
+                <Reserves reserves={player?.reservas ?? []} bar />
+                <PopulationPanel
+                  bar
+                  population={player?.poblacion}
+                  stories={player?.planeta?.historia}
+                  onShowSources={handleShowSources}
+                />
+              </>
+            )}
           </ResourceBar>
           {showColumn && (
             <SituationColumn
@@ -1351,21 +1314,11 @@ export default function GamePage() {
               open={situationOpen}
               onToggle={chooseSituation}
               onShowSources={handleShowSources}
-              busy={busy}
-              onPlanetWork={planetWork}
               onGo={handleGoNow}
               onShowCell={handleShowSoldier}
             />
           )}
         </div>
-        {!oneSlot && (
-          <MarteCompacto
-            player={player}
-            busy={busy}
-            onShowSources={handleShowSources}
-            onPlanetWork={planetWork}
-          />
-        )}
         {/* La celda elegida, en su ventana: es lo que antes era la pestaña «Parcela». Ver `ParcelPopup`. */}
         {popup && (
           <ParcelPopup
@@ -1452,7 +1405,6 @@ export default function GamePage() {
                 wallet={walletOf(player)}
                 reservas={player?.reservas}
                 headroom={player?.headroom}
-                goals={player?.planeta?.metas}
                 loaded={!!player}
                 // En el paso «ficha y después celda» del tutorial, pulsar la ficha la coge aunque
                 // la celda ya esté elegida (se llega así de ganarla): si no, construiría de un clic.

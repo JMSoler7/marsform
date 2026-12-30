@@ -30,7 +30,7 @@ import {
   drawClimbers, drawInfestation, drawKills, drawRaiders, drawRemains, planHunt,
 } from '../render/swarm'
 import {
-  BASE, CHUNK, paintAprons, paintChunk, paintColonyGround, paintPaths,
+  BASE, CHUNK, paintAprons, paintChunk, paintPaths,
 } from '../render/terrain'
 import { drawChest } from '../render/chest'
 import { drawYacimiento } from '../render/yacimiento'
@@ -348,7 +348,7 @@ export default function MapCanvas({
   /**
    * Las máquinas que montan guardia: un taller terminado es un autómata en pie.
    *
-   * Solo los talleres. La vigía ve y no dispara y un banco no
+   * Solo los talleres. La vigía ve y no dispara y una placa no
    * tiene con qué: quien mata a un bicho en el muro tiene que ser algo que el jugador reconozca
    * como un arma, porque el trazador sale de su celda.
    */
@@ -970,29 +970,7 @@ export default function MapCanvas({
     }
 
     // ── capa 2: la colonia ──────────────────────────────────────────
-    // Dentro del muro hay aire y agua, así que dentro del muro **todo es prado**. Se pinta de una
-    // vez y no celda a celda: la etapa de cada casilla sigue contando - va en la densidad de las
-    // matas - pero el suelo es continuo, porque un mosaico de parcelas verdes era exactamente la
-    // cuadrícula que la ley II le prohíbe al paisaje de fuera. Ver `paintColonyGround`.
-    const stages = new Map()
-    // La etapa la calcula el servidor; aquí solo se pinta.
-    const served = s.player?.etapas ?? {}
-    for (let x = startX; x <= endX; x++) {
-      for (let y = startY; y <= endY; y++) {
-        const key = cellKey(x, y)
-        if (s.isOrigin(x, y)) {
-          if (s.mine?.keys.has(key) && served[key]) stages.set(key, served[key])
-          continue
-        }
-        const parcel = s.parcels.get(key)
-        if (!parcel?.owner || !s.isVisible(x, y)) continue
-        const stage = served[key] ?? 0
-        if (stage > 0) stages.set(key, stage)
-      }
-    }
-    const stopTurf = span('prado')
-    paintColonyGround(ctx, stages, tile)
-    stopTurf()
+    // Dentro del muro, el mismo desierto que fuera.
 
     // Sendas desde el Núcleo, que ahora es el centro de la ciudad y no un vecino.
     if (s.mine && lod !== 'orbita') {
@@ -1228,10 +1206,9 @@ export default function MapCanvas({
           if (s.isOrigin(x, y)) {
             standing.push({
               x, y, kind: 'core', level: 5,
-              // No sale del catálogo: lo que da son monedas.
-              familia: 'dinero',
-              // El Núcleo se enciende con las monedas: la subvención también es dinero.
-              lit: s.spotlight === 'money',
+              // No sale del catálogo: lo que da es luz.
+              familia: 'energia',
+              lit: s.spotlight === 'energy',
             })
             continue
           }
@@ -1285,7 +1262,7 @@ export default function MapCanvas({
        *
        * Los edificios se ordenan por Y para que el de delante tape al de detrás, y eso es lo que da
        * profundidad al mapa. Pero con las chapas dentro de cada edificio, la misma regla se aplicaba
-       * a las cifras: el contador de un banco tapaba la barra de la obra de la celda de detrás, y una
+       * a las cifras: el contador de un edificio tapaba la barra de la obra de la celda de detrás, y una
        * cifra medio tapada no es un dato. Las siluetas se tapan; los datos, no.
        */
       // Las casillas del edificio apuntado o elegido, se señale la que se señale.
@@ -1550,7 +1527,7 @@ export default function MapCanvas({
       const colour = resourceMeta(s.spotlight).color
       const lit = [...s.parcels.values()].filter((one) => one.owner === s.username && one.level >= 1
         && !one.building && one.resource === s.spotlight && inView(one.x, one.y))
-      if (s.spotlight === 'money') lit.push(s.origin)
+      if (s.spotlight === 'energy') lit.push(s.origin)
       lit.forEach(({ x, y }) => {
         const cells = s.footprintOf(x, y)
         on(cells, () => cellGlow(ctx, cells, tile, colour, { fill: 0.3, phase: clock }))

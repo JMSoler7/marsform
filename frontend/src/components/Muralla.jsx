@@ -33,12 +33,6 @@ const CLAVES_USADO = {
   mover: 'marsform.muralla_mover_usado',
 }
 
-/** De 0 a 1, lo verde que está la colonia: la etapa de su celda mediana (3, plantas; 4, verde). */
-function verdor(etapas) {
-  const todas = Object.values(etapas ?? {}).map(Number).sort((a, b) => a - b)
-  return Math.max(0, Math.min(1, ((todas[todas.length >> 1] ?? 0) - 2) / 2))
-}
-
 /**
  * «La muralla avanza» a pantalla completa (`docs/diseno.md` §18): pide la partida al servidor, la
  * juega en el navegador y le manda el resultado. three y las reglas van en su propio trozo del
@@ -108,7 +102,6 @@ export default function Muralla({
         J: reglas.crearPartida(res.data),
         semilla: res.data.semilla,
         anillo: res.data.dificultad.anillo,
-        verde: verdor(player.etapas),
         crearEscena: dibujo.crearEscena,
         dibujaMinimapa: minimapa.dibujaMinimapa,
       })
@@ -145,7 +138,7 @@ export default function Muralla({
     if (!partida) return undefined
     const { J } = partida
     const dibujo = partida.crearEscena(lienzo.current, J, {
-      semilla: partida.semilla, anillo: partida.anillo, verde: partida.verde,
+      semilla: partida.semilla, anillo: partida.anillo,
     })
     escena.current = dibujo
     let raf = 0
