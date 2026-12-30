@@ -26,7 +26,7 @@ que trabaja solo en zion, una issue cada vez (ver `docs/diseno.md` §10).
   sesión normal, mensajes en castellano explicando el porqué, como los del
   historial.
 - **El equilibrio, más adelante** (el dueño, 28/12/2026): primero se pule el juego. Pon cifras
-  razonables a ojo; no midas la curva (`muralla:mide`) ni ajustes
+  razonables a ojo; no midas la curva (`mide`, ver `docs/equilibrio.md`) ni ajustes
   para cumplir porcentajes, duraciones o plazos, salvo que la issue lo pida. Sus tests llevan
   `@equilibrio` (`equilibrio.py`) y se saltan. Si uno sin marcar falla solo por una cifra de
   equilibrio, márcalo, sin borrarlo ni cambiar lo que comprueba, y dilo en el resumen.
