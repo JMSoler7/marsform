@@ -200,6 +200,33 @@ class ApiTests(TestCase):
             self.jugador()['conquistas'],
             [{'partida': partida['partida'], 'x': x, 'y': y, 'tipo': 'nido'}])
 
+    def test_el_jugador_dice_que_celdas_pegadas_son_a_pie_y_su_nivel(self):
+        def a_pie():
+            return {(one['x'], one['y']): one['nivel'] for one in self.jugador()['celdas_a_pie']}
+
+        # Antes de la primera conquista, todo es muralla.
+        self.assertEqual(a_pie(), {})
+        self.aprendida()
+        # Con esta semilla, las dos celdas del anillo 1 son de esos tipos.
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=1)
+        celdas = a_pie()
+        self.assertEqual((celdas[1, 0], celdas[-1, 0]), ('facil', 'facil'))
+        propias = self.player.cells_held()
+        for x, y in celdas:
+            ficha = self.ficha(x, y)
+            self.assertIn(ficha['tipo'], pilones.A_PIE)
+            self.assertTrue(ficha['adjacent'])
+            self.assertNotIn((x, y), propias)
+
+        # Con el muro a medias vuelve a ser muralla.
+        Parcel.objects.update_or_create(
+            planeta=Planeta.de(self.player), x=1, y=0,
+            defaults={'muralla': [1, 0.5, 0, 0, 0, 0.2, 0.4]})
+        self.assertNotIn((1, 0), a_pie())
+
+        self.post('player/a-pie/', {'activas': False})
+        self.assertEqual(a_pie(), {})
+
     def test_ganar_paga_lo_de_la_ficha(self):
         self.aprendida()
         x, y = self.nido()

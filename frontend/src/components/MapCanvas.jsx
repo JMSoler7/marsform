@@ -1351,7 +1351,8 @@ export default function MapCanvas({
       const color = colorDeMarco(cellRing(x, y, s.origin), {
         nido: isBossCell(x, y, s.config, s.origin),
         guardia: cacheKey(x, y, s.config, s.player?.map_seed) != null,
-      }, s.config?.conquest?.dificultad)
+      }, s.config?.conquest?.dificultad,
+      s.player?.celdas_a_pie?.find((one) => one.x === x && one.y === y)?.nivel)
       targetFrame(ctx, x, y, tile, { verde: GLOW.ok, ambar: P.amber, rojo: GLOW.no }[color])
     }
 
