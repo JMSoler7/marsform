@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Fichas de edificio: «Nivel 1 ›» abre la tabla y las cifras van en una fila",
+    "texto": "En la ficha de un edificio, pulsa «Nivel» o «Serie» para ver los próximos niveles; lo que produce y lo que gasta salen juntos en una sola fila.",
+    "pr": 819,
+    "issue": 816
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Ficha de conquista: la escuadra plegada y el yacimiento junto al premio",
     "texto": "La ficha de una celda libre ocupa menos: el yacimiento sale como un icono junto al botín y la escuadra solo muestra sus controles cuando pulsas un autómata.",
     "pr": 818,
