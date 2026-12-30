@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Ficha de conquista: la escuadra plegada y el yacimiento junto al premio",
+    "texto": "La ficha de una celda libre ocupa menos: el yacimiento sale como un icono junto al botín y la escuadra solo muestra sus controles cuando pulsas un autómata.",
+    "pr": 818,
+    "issue": 815
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Entrada del saqueo: una chapa marrón, como las fichas de la colonia",
     "texto": "La pantalla para elegir destino de saqueo ahora es de chapa marrón, como las fichas de la colonia.",
     "pr": 814,
