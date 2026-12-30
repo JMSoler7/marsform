@@ -50,9 +50,10 @@ const PAGINAS = [
   { nombre: 'ficha-nucleo', url: 'mapcheck.html?still&dock=closed&sel=0,0', lista: marcada },
   // Una celda libre vecina, con cofre y algo enterrado, y otra que no toca la colonia.
   { nombre: 'celda-libre', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&cofre', lista: marcada },
-  // La misma, eligiendo quién entra.
-  { nombre: 'celda-escuadra', url: 'mapcheck.html?still&dock=closed&sel=2,3&escuadra&plazas', lista: marcada },
-  // La misma, dura y con gigante.
+  // Otra con yacimiento, con quién entra: plegado y, tras pulsar un retrato, con los contadores.
+  { nombre: 'celda-escuadra', url: 'mapcheck.html?still&dock=closed&sel=3,1&escuadra&plazas', lista: marcada },
+  { nombre: 'celda-escuadra-abierta', url: 'mapcheck.html?still&dock=closed&sel=3,1&escuadra&plazas', lista: marcada, pulsa: '.escuadra-plegada [data-chasis]' },
+  // La primera, dura y con gigante.
   { nombre: 'celda-gigante', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&cofre&gigante', lista: marcada },
   { nombre: 'celda-fuera', url: 'mapcheck.html?still&dock=closed&sel=2,3&boveda&fuera', lista: marcada },
   // «Ahora»: con cosas que hacer, sin ninguna y con la ficha abierta. En el móvil sale plegada

@@ -1979,17 +1979,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* ═══════════════════════════ la celda libre ═══════════════════════════ */
 
-/* La cabecera de la celda libre: lo que hay debajo, si hay algo. El margen deja sitio a la cruz de
-   cerrar. */
-.free-head {
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-  padding-right: 22px;
-}
-
-.free-head:empty { min-height: 10px; }
-
 /* La dificultad de la celda libre: los bichos en grande, el gigante si lo hay y el muro. */
 .celda-reto {
   display: flex;
@@ -2017,6 +2006,18 @@ button.alarm:hover { filter: brightness(1.2); }
   opacity: 0.6;
 }
 .escuadra-uno.va { border-color: var(--paper-dim); opacity: 1; }
+/* Plegada, el grupo entero es un botón, sin más marco que el de cada retrato. */
+.escuadra-plegada {
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.escuadra-plegada:hover .escuadra-uno { background: rgba(255, 225, 190, 0.08); }
 .escuadra-cuantos { display: flex; align-items: center; gap: 3px; }
 .escuadra-cuantos button {
   width: 24px;
@@ -2033,10 +2034,11 @@ button.alarm:hover { filter: brightness(1.2); }
 .escuadra-cuantos button:disabled { opacity: 0.3; cursor: default; }
 .escuadra-cuantos output { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* Muralla o nido (§21): ocupa su línea. */
+/* Muralla o nido (§21): ocupa su línea. El margen deja sitio a la cruz de cerrar. */
 .celda-tipo {
   display: flex;
   flex-basis: 100%;
+  padding-right: 22px;
   align-items: center;
   gap: 6px;
   font-weight: 700;
@@ -2077,6 +2079,9 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .celda-enterrado { display: flex; margin-left: auto; }
+
+/* El dibujo cae bajo en su lienzo: se sube a la altura de las monedas. */
+.celda-premio .yacimiento canvas { position: relative; top: -4px; }
 
 .celda-fuera { display: flex; color: var(--paper-dim); }
 
@@ -2852,7 +2857,6 @@ button.alarm:hover { filter: brightness(1.2); }
   /* La cruz, a la medida del dedo. */
   .pop-close, .sheet-close, .coach-close { width: 44px; height: 44px; }
   .pop-close { top: 2px; right: 2px; }
-  .free-head { min-height: 36px; padding-right: 44px; }
 
   /* Pequeños a la vista y grandes para el dedo: el `::after` agranda la zona que se toca. */
   .build-card-info::after, .detail-toggle::after {
