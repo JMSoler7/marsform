@@ -1,5 +1,5 @@
-"""La niebla (`docs/diseno.md` §13) con las incursiones apagadas: ganar terreno despeja. Las
-incursiones y el interruptor, en `tests_incursion`."""
+"""La niebla (`docs/diseno.md` §13): qué se conoce y qué no. Las incursiones, que son lo que la
+despeja, en `tests_incursion`."""
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
 from .models import BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player
-from .motor import niebla
+from .motor import niebla, zonas
 
 API = '/api/marsform/'
 
@@ -21,20 +21,18 @@ def cuadrado(x, y, pasos):
 
 class MotorTests(SimpleTestCase):
 
-    def conocidas(self, propias=(), vistas=(), vigias=()):
-        return niebla.conocidas(
-            propias=propias, vistas=vistas, vigias=vigias, casa=(), incursiones=False,
-            ajustes=settings)
+    def conocidas(self, propias=(), vistas=(), casa=()):
+        return niebla.conocidas(propias=propias, vistas=vistas, casa=casa, ajustes=settings)
 
-    def test_al_empezar_se_ven_la_muralla_y_sus_vecinas(self):
-        self.assertEqual(
-            self.conocidas(), {(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1, 2)})
+    def test_al_empezar_se_ven_la_muralla_y_la_casa(self):
+        self.assertEqual(self.conocidas(casa=[(1, 1)]), {(0, 0), (0, 1), (1, 1)})
 
-    def test_una_celda_propia_despeja_sus_vecinas_con_las_diagonales(self):
-        self.assertEqual(self.conocidas(propias=[(5, 5)]) - self.conocidas(), cuadrado(5, 5, 1))
+    def test_una_celda_propia_se_ve_sin_despejar_sus_vecinas(self):
+        self.assertEqual(self.conocidas(propias=[(5, 5)]) - self.conocidas(), {(5, 5)})
 
-    def test_la_vigia_ve_a_tres_pasos(self):
-        self.assertEqual(self.conocidas(vigias=[(9, 9)]) - self.conocidas(), cuadrado(9, 9, 3))
+    def test_la_vigia_informa_a_tres_pasos(self):
+        self.assertTrue(niebla.informa_la_vigia([(9, 9)], [(12, 6)]))
+        self.assertFalse(niebla.informa_la_vigia([(9, 9)], [(13, 9)]))
 
     def test_lo_ya_visto_sigue_visto(self):
         self.assertIn((7, 7), self.conocidas(vistas=[(7, 7)]))
@@ -54,8 +52,6 @@ class ApiTests(TestCase):
         response = self.client.get(API + 'player/')
         self.assertEqual(response.status_code, 200, response.content)
         self.player = Player.objects.get(user=user)
-        self.player.con_incursiones = False
-        self.player.save(update_fields=['con_incursiones'])
 
     def jugador(self):
         response = self.client.get(API + 'player/')
@@ -75,15 +71,15 @@ class ApiTests(TestCase):
             defaults={'owner': self.player, **campos})
         return parcel
 
-    def torre(self, x, y, level=1):
-        return self.propia(x, y, level=level, blueprint=BuildingBlueprint.objects.get(key='vigia'))
-
     def test_una_partida_nueva_tiene_niebla(self):
         self.assertTrue(self.player.con_niebla)
 
-    def test_ganar_una_celda_despeja_sus_vecinas(self):
-        self.assertNotIn((0, 3), self.conocidas())
-        self.assertEqual(self.abrir(1, 2).status_code, 201)
+    def test_ganar_una_celda_no_despeja_sus_vecinas(self):
+        casa = self.player.reparto().zonas[zonas.CASA].celdas
+        x, y = min(
+            c for c in casa - {(0, 0), (0, 1)} if abs(c[0]) <= 1 and abs(c[1] - 1) <= 1)
+        antes = self.conocidas()
+        self.assertEqual(self.abrir(x, y).status_code, 201)
         partida = ConquistaJugada.objects.get()
         ConquistaJugada.objects.filter(pk=partida.pk).update(
             iniciada_en=timezone.now() - timezone.timedelta(minutes=5))
@@ -95,8 +91,8 @@ class ApiTests(TestCase):
             content_type='application/json')
 
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertLessEqual(cuadrado(1, 2, 1), self.conocidas())
-        self.assertIn((2, 3), self.conocidas())
+        self.assertTrue(Parcel.objects.filter(owner=self.player, x=x, y=y).exists())
+        self.assertEqual(self.conocidas(), antes)
 
     def test_no_se_conquista_en_la_niebla(self):
         response = self.abrir(5, 5)
@@ -105,11 +101,10 @@ class ApiTests(TestCase):
         self.assertIn('niebla', response.json()['error'])
         self.assertFalse(ConquistaJugada.objects.exists())
 
-    def test_una_partida_empezada_se_pone_al_dia_sola(self):
-        # Una celda ganada antes de que ganar despejara, sin ninguna marca.
+    def test_una_celda_propia_nunca_esta_en_la_niebla(self):
         self.propia(4, 4)
 
-        self.assertLessEqual(cuadrado(4, 4, 1), self.conocidas())
+        self.assertIn((4, 4), self.conocidas())
 
     def test_el_mapa_solo_dice_que_existe(self):
         Parcel.objects.create(planeta=Planeta.de(self.player), x=5, y=5)
@@ -148,24 +143,6 @@ class ApiTests(TestCase):
 
         self.assertTrue(esperadas)
         self.assertEqual({(p['x'], p['y']): p for p in niebla_['pistas']}, esperadas)
-
-    def test_la_vigia_despeja_a_tres_pasos(self):
-        self.torre(5, 0)
-
-        self.assertLessEqual(cuadrado(5, 0, 3), self.conocidas())
-        self.assertNotIn((9, 0), self.conocidas())
-
-    def test_una_vigia_en_obra_no_ve(self):
-        self.torre(5, 0, level=0)
-
-        self.assertNotIn((8, 0), self.conocidas())
-
-    def test_sin_la_torre_lo_visto_se_queda(self):
-        torre = self.torre(5, 0)
-        self.jugador()
-        Parcel.objects.filter(pk=torre.pk).update(blueprint=None, level=0, owner=None)
-
-        self.assertLessEqual(cuadrado(5, 0, 3), self.conocidas())
 
     def test_reiniciar_vuelve_a_la_niebla(self):
         Parcel.objects.create(planeta=Planeta.de(self.player), x=5, y=5, reconocida=True)
@@ -215,3 +192,28 @@ class MigracionTests(TransactionTestCase):
         despues = self.migrar('0031_delete_exploracion')
 
         self.assertTrue(despues.get_model('marsform', 'Parcel').objects.get(pk=parcel.pk).reconocida)
+
+    def test_quien_tenia_las_incursiones_apagadas_conserva_a_la_vista_lo_que_veia(self):
+        ultima = MigrationExecutor(connection).loader.graph.leaf_nodes('marsform')[0][1]
+        self.addCleanup(self.migrar, ultima)
+        antes = self.migrar('0040_conquistas_a_pie')
+        user = antes.get_model('auth', 'User').objects.create(username='apagadas')
+        player = antes.get_model('marsform', 'Player').objects.create(
+            user_id=user.pk, con_niebla=True, con_incursiones=False)
+        planeta = antes.get_model('marsform', 'Planeta').objects.create(
+            partida=player, semilla=5, temperatura=0, presion=0, oxigeno=0, agua=0)
+        vigia, _ = antes.get_model('marsform', 'BuildingBlueprint').objects.get_or_create(
+            key='vigia', defaults={'name': 'Torre de vigía'})
+        Parcel_ = antes.get_model('marsform', 'Parcel')
+        for x, y in ((0, 1), (1, 2), (2, 3)):
+            Parcel_.objects.create(planeta=planeta, x=x, y=y, owner=player)
+        Parcel_.objects.create(
+            planeta=planeta, x=8, y=0, owner=player, blueprint=vigia, level=1)
+        veia = cuadrado(8, 0, 3).union(
+            *(cuadrado(x, y, 1) for x, y in ((0, 0), (0, 1), (1, 2), (2, 3), (8, 0))))
+
+        self.migrar(ultima)
+
+        with override_settings(GAME_NIEBLA=True):
+            partida = Player.objects.get(user_id=user.pk)
+            self.assertLessEqual(veia, partida.conocidas())

@@ -416,8 +416,6 @@ GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 # **La niebla** (`docs/diseno.md` §13). Solo vale para las partidas que se empiecen con ella
 # encendida (ver `Player.con_niebla`). `GAME_NIEBLA=0` la apaga.
 GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
-# Se ven las celdas a esta distancia de la muralla inicial (decisión #78) y de lo conquistado.
-GAME_NIEBLA_VECINAS = 1
 
 # **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
 GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(10 * 60)))

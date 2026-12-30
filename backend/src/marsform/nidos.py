@@ -15,11 +15,11 @@ from .motor import incursion, niebla, zonas
 def a_tiro(player, conocidas=None):
     """El reparto en zonas, las filas guardadas por celda de nido y los índices a tiro.
 
-    Sin niebla, o sin incursiones, no hay nidos. Una zona que ya se ve entera cuenta como despejada.
+    Sin niebla no hay nidos. Una zona que ya se ve entera cuenta como despejada.
     """
     mapa = player.reparto()
     saved = {(row.x, row.y): row for row in Planeta.de(player).zonas.all()}
-    if not (player.con_niebla and player.con_incursiones):
+    if not player.con_niebla:
         return mapa, saved, []
     if conocidas is None:
         conocidas = player.conocidas()
@@ -54,7 +54,7 @@ def ficha(player, mapa, saved, index, *, conocidas, torres):
         'despeja': len(zone.celdas - conocidas),
         'detalle': None,
     }
-    if niebla.informa_la_vigia(torres, zone.celdas, incursiones=player.con_incursiones):
+    if niebla.informa_la_vigia(torres, zone.celdas):
         card['detalle'] = {
             'depositos': dict(Counter(one for one in deposits if one)),
             'gigantes': len(guarded),
@@ -65,7 +65,7 @@ def ficha(player, mapa, saved, index, *, conocidas, torres):
 
 def fichas(player, conocidas=None):
     """Las fichas de los nidos a tiro."""
-    if not (player.con_niebla and player.con_incursiones):
+    if not player.con_niebla:
         return []
     if conocidas is None:
         conocidas = player.conocidas()

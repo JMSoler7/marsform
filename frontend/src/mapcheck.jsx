@@ -40,7 +40,7 @@
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
  *   ?niebla&nido  un nido a tiro en (0,-2), sobre la niebla (con `&sel=0,-2`, su ficha)
- *             Enciende las incursiones; con `&tour=last`, la tarjeta «Niebla» lo señala
+ *             Con `&tour=last`, la tarjeta «Niebla» lo señala
  *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás);
  *             `?averiados` deja a todos fuera (con `&plazas`, alguno libre); `?vuelve=N`, los segundos
  *
@@ -625,7 +625,6 @@ const PLAYER = {
   // `?expedicion`: una nave camino de Ceniza, encima de lo que esté en marcha.
   expedicion: params.has('expedicion') ? { segundos: 26000, nombre: 'Ceniza' } : null,
   niebla: params.has('niebla') ? FOG : null,
-  con_incursiones: params.has('nido'),
   // La semilla decide dónde cayó cada máquina perdida. Con la 1, el servidor las pone en
   // (-3,3) cryo · (6,8) mortero · (-12,-6) zumbador: es la comprobación de que las dos mitades
   // del cálculo caen en la misma celda, que es el único fallo aquí que rompería el juego en
@@ -1213,7 +1212,6 @@ function Harness() {
                 onReset={() => {}}
                 onNews={() => {}}
                 onTutorial={() => {}}
-                onRaids={() => {}}
                 onOnFoot={() => {}}
               />
             )}

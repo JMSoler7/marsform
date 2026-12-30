@@ -149,9 +149,6 @@ class Player(models.Model):
     # quedan con todo reconocido.
     con_niebla = models.BooleanField(
         default=False, help_text='Si esta partida tiene celdas en la niebla')
-    # El interruptor de «Pruebas»: cómo se despeja. Ver `motor.niebla`.
-    con_incursiones = models.BooleanField(
-        default=True, help_text='Si la niebla se despeja con incursiones')
     # El interruptor de «Pruebas»: con él apagado, toda conquista es la muralla. Ver `motor.pilones`.
     conquistas_a_pie = models.BooleanField(
         default=True, help_text='Si hay celdas que se conquistan a pie')
@@ -383,14 +380,10 @@ class Player(models.Model):
 
     def conocidas(self):
         """Las celdas del planeta que se mira que no están en la niebla. Ver `motor.niebla`."""
-        propias = self.terreno()
         return niebla.conocidas(
-            propias=propias.values_list('x', 'y'),
+            propias=self.terreno().values_list('x', 'y'),
             vistas=self.celdas().filter(reconocida=True).values_list('x', 'y'),
-            vigias=propias.filter(
-                blueprint__key=support.WATCHTOWER, level__gte=1).values_list('x', 'y'),
-            casa=self.reparto().zonas[zonas.CASA].celdas if self.con_incursiones else (),
-            incursiones=self.con_incursiones,
+            casa=self.reparto().zonas[zonas.CASA].celdas,
             ajustes=settings)
 
     def recordar(self, celdas):
@@ -410,15 +403,6 @@ class Player(models.Model):
             world = Planeta.de(self)
             Parcel.objects.bulk_create(
                 [Parcel(planeta=world, x=x, y=y, reconocida=True) for x, y in sorted(missing)])
-
-    def poner_incursiones(self, activas):
-        """Cambiar cómo se despeja la niebla. Lo que se ve ahora se apunta antes: cambiar no tapa
-        nada, en ningún planeta. No guarda la partida."""
-        if self.con_niebla:
-            for cuerpo in self.cuerpos():
-                with self.en(cuerpo):
-                    self.recordar(self.conocidas())
-        self.con_incursiones = activas
 
     def reparto(self):
         """Las zonas de la niebla del planeta que se mira. Ver `motor.zonas`."""

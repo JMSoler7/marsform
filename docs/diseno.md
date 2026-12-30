@@ -445,8 +445,8 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 
 > **Decidido el 29/12/2026** por el dueño: la incursión es la forma de despejar la niebla, «pero en
 > lugar de una sola celda, varias, para que no se sienta tan repetitivo». Sustituye a «al ganar una
-> celda se despejan sus vecinas» (28/12/2026), que se puede volver a poner con un interruptor para
-> compararlas jugando.
+> celda se despejan sus vecinas» (28/12/2026). Es la única forma desde la decisión #757: las
+> incursiones, sin interruptor.
 
 De las celdas en la niebla no se sabe qué hay (ni el terreno, ni los bichos, ni lo que hay
 debajo).
@@ -470,18 +470,7 @@ debajo).
   «Gigante» es el que guarda lo enterrado: desde el tercer anillo toda celda trae el suyo, y ése
   no brilla.
 
-### El interruptor
-
-«Incursiones», en ☰, bajo «Pruebas». Es de cada partida, se guarda en el servidor, empieza
-encendido y se cambia cuando se quiera. Es provisional: el dueño elegirá una de las dos formas.
-
-- **Encendido:** lo de arriba.
-- **Apagado:** como antes. Se conoce lo que está a un paso de una celda tuya o de la muralla
-  inicial, la vigía despeja a tres pasos y no hay nidos ni textos de incursiones.
-- **Cambiarlo nunca tapa nada** en ninguno de los dos sentidos. Las zonas despejadas y los túneles
-  sellados se conservan.
-
-La regla se decide en `motor/niebla.py`; la interfaz la sabe por `player.con_incursiones`.
+La regla se decide en `motor/niebla.py`.
 
 ## 14. El planeta a pie: la consola y el autómata en 3D
 

@@ -78,7 +78,7 @@ NOT_ADJACENT = (
     'Esa celda no toca tu ciudad. La muralla encierra un solo recinto, así que solo puedes '
     'conquistar terreno pegado a lo que ya tienes (las diagonales cuentan).'
 )
-IN_FOG = 'Esa celda está en la niebla: gana terreno hasta llegar a ella.'
+IN_FOG = 'Esa celda está en la niebla: destruye su nido para verla.'
 GAME_HERE = 'Ya hay una partida abierta en esa celda'
 NO_FREE_AUTOMATA = 'No tienes ningún autómata libre: están jugando o averiados'
 BAD_SQUAD = 'Elige de 1 a {maximo} autómatas libres'
@@ -200,7 +200,6 @@ def _tick(player):
         with player.en(cuerpo):
             player.finish_works(now)
             _mature_soil(player, now)
-            _keep_watch(player)
     parcels = player.active_parcels()
     soldiers = player.soldiers(parcels)
     touched = player.advance(now, parcels, verdes)
@@ -215,13 +214,6 @@ def _repair_seconds(player, anillo):
     los umbrales del planeta que se mira."""
     factor = support.factor_averias(player.active_parcels(), player.colonos, Planeta.de(player))
     return muralla.segundos_de_averia(anillo, reglas=MURALLA, factor=factor)
-
-
-def _keep_watch(player):
-    """Apuntar lo que despejan las torres de vigía: mudada o derribada la torre, se queda visto."""
-    if player.con_niebla:
-        player.recordar(niebla.despejan_las_vigias(
-            support.watchtowers(player.active_parcels()), incursiones=player.con_incursiones))
 
 
 def _expire_games(player, now):
@@ -1618,24 +1610,6 @@ def finish_loot_run(request):
         'averia_segundos': repair,
         'player': serialize_player(player, player.active_parcels()),
     })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def set_raids(request):
-    """El interruptor «Incursiones» de los ajustes: `activas`. Es de cada partida."""
-    wanted = request.data.get('activas')
-    if type(wanted) is not bool:
-        return Response({'error': 'Falta si se encienden'}, status=400)
-    player = _player_for_update(request.user)
-    _tick(player)
-    if player.con_incursiones != wanted:
-        player.poner_incursiones(wanted)
-        player.save(update_fields=['con_incursiones'])
-        # Al apagarlas, lo que las torres ya alcanzaban se apunta ahora.
-        _keep_watch(player)
-    return Response({'player': serialize_player(player)})
 
 
 @api_view(['POST'])

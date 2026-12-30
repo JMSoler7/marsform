@@ -4,7 +4,7 @@
  *   npm --prefix frontend run incursion:navegador
  *
  * Una partida nueva: conquista una celda, entra en un nido, pierde, repite, gana y ve abrirse la
- * zona. Después apaga y enciende el interruptor «Incursiones». Las capturas quedan en
+ * zona. Las capturas quedan en
  * `frontend/capturas/incursion-*.png`. Como `muralla.mjs`, necesita el Python del backend y el
  * Chromium de Playwright.
  */
@@ -225,22 +225,6 @@ async function juega(base) {
   await foto('7-abierta')
   const ganada = await jugador()
   assert.ok(ganada.niebla.conocidas.length > vistas, 'ganar no ha despejado la zona')
-
-  // ── el interruptor ────────────────────────────────────────────────────
-  await page.getByRole('button', { name: 'Ayuda' }).click()
-  const interruptor = page.getByRole('switch', { name: /Incursiones/ })
-  await interruptor.click()
-  await page.getByRole('switch', { name: 'Incursiones', checked: false }).waitFor()
-  await foto('8-apagado')
-  const apagado = await jugador()
-  assert.equal(apagado.niebla.nidos.length, 0)
-  assert.ok(apagado.niebla.conocidas.length >= ganada.niebla.conocidas.length)
-  await interruptor.click()
-  await page.getByRole('switch', { name: 'Incursiones', checked: true }).waitFor()
-  const encendido = await jugador()
-  assert.ok(encendido.niebla.nidos.length > 0)
-  assert.ok(encendido.niebla.conocidas.length >= apagado.niebla.conocidas.length)
-  await foto('9-encendido')
 
   assert.deepEqual(errores, [])
   console.log('La incursión, de punta a punta: bien.')

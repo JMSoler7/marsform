@@ -172,7 +172,7 @@ export default function GamePage() {
   // umbrales del planeta, así que se vuelve a pedir cuando cambia cualquiera de los dos.
   useEffect(() => {
     api.get('/marsform/blueprints/').then((res) => setBlueprints(res.data))
-  }, [player?.parcels_owned, player?.planeta?.umbrales?.length, player?.con_incursiones])
+  }, [player?.parcels_owned, player?.planeta?.umbrales?.length])
 
   /** Ask the server what taking this cell involves. */
   // La escuadra que se está cambiando en la ficha, sin usar todavía: `{ x, y, chasis }`.
@@ -838,21 +838,6 @@ export default function GamePage() {
     }
   }
 
-  /** El interruptor «Incursiones» (§19): cambia cómo se despeja la niebla, sin recargar. */
-  const saveRaids = async (activas) => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await api.post('/marsform/player/incursiones/', { activas })
-      syncPlayer(res.data.player)
-      await loadMap()
-    } catch (e) {
-      setError(e.response?.data?.error || 'No se ha podido cambiar')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   /** Entrar a jugar la celda. El sonido se abre aquí, con el gesto del jugador. */
   const handleConquer = (cell) => {
     enciendeSonido()
@@ -1143,7 +1128,7 @@ export default function GamePage() {
   // En horizontal es el carril de la derecha (o su franja), y la ficha y la consola la sustituyen. En
   // escritorio no hay columna: `MarteCompacto`, las reservas junto a los pozos y `BarraAcciones`.
   const showColumn = apaisado ? !popup && !dockOpen
-    : narrow && !step && !reviewStep(review, player.con_incursiones) && !popup && !dockOpen
+    : narrow && !step && !reviewStep(review) && !popup && !dockOpen
 
   // En escritorio «Construir» es la bandeja sobre la barra, y la ayuda el menú de ☰: no hay panel lateral.
   const tray = !oneSlot && dockOpen && isBuildSection(section)
@@ -1237,7 +1222,7 @@ export default function GamePage() {
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
         step={returnOpen || conquista || raid || loot ? null
-          : reviewStep(review, player.con_incursiones) ?? step}
+          : reviewStep(review) ?? step}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
         onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
@@ -1433,7 +1418,6 @@ export default function GamePage() {
           onReset={handleReset}
           onNews={news.reread}
           onTutorial={replayTutorial}
-          onRaids={saveRaids}
           onOnFoot={saveOnFoot}
           collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
@@ -1459,7 +1443,6 @@ export default function GamePage() {
                 onReset={handleReset}
                 onNews={news.reread}
                 onTutorial={replayTutorial}
-                onRaids={saveRaids}
                 onOnFoot={saveOnFoot}
               />
             )}
