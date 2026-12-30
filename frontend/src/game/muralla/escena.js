@@ -21,7 +21,8 @@ import { crearCierre, dibujaReserva } from './colonia'
 import { dibujaAmbiente, LUCES, ponLuz } from './luz'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
-import { ASOMA } from './simulacion'
+import { ASOMA, DEBIL, puntoDebil } from './simulacion'
+import { crearDebil } from './debil'
 import { BOCA, cuerpoTirador } from './tirador'
 import { animaBicho, cuerpoBicho, MOLDE, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
@@ -405,6 +406,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
   const balas = new Map()
   const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
+  const debil = crearDebil(scene)
 
   function pintaBichos(dt) {
     const hay = new Set()
@@ -520,7 +522,17 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         fogonazo = 0.05
         retroceso = 1
         SONIDOS.ametralladora()
-        if (e.dio) SONIDOS.impacto()
+        if (e.debil) SONIDOS.debil()
+        else if (e.dio) SONIDOS.impacto()
+        break
+      case 'debil':
+        debil.golpe()
+        fx.burst(e.x, e.y, e.z, 9, ['#ffffff', '#7ff6ff'], 7, { glow: 1, life: 0.35 })
+        break
+      case 'tambaleo':
+        SONIDOS.tambaleo()
+        fx.boomLight(e.x, e.z, '#7ff6ff', calma ? 40 : 320)
+        fx.burst(e.x, DEBIL.alto, e.z, 46, ['#ffffff', '#7ff6ff', '#2fd4ff'], 10, { glow: 1, life: 0.6 })
         break
       case 'recalentada': SONIDOS.recalentada(); break
       case 'armalista': SONIDOS.armalista(); break
@@ -825,6 +837,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         castas.cuenta(e)
       }
       castas.pinta(dt)
+      debil.pinta(J, dt, puntoDebil, DEBIL)
       pintaAutomatas(dt)
       pintaTirador(dt)
       pintaBichos(dt)

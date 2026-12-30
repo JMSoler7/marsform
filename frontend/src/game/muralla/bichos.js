@@ -257,8 +257,10 @@ export function animaBicho(v, b, t, dt) {
   let carga = 0
   let suelta = 0
   if (grande) {
-    if (b.wind > 0) carga = min(1, 1.05 - b.wind)
-    else if (v.cargaba) v.golpe = 0.35
+    // En la muralla la levantada es más larga (`b.levanta`): se alza enseguida y aguanta arriba.
+    if (b.wind > 0) carga = b.levanta ? min(1, (b.levanta - b.wind) / 0.5) : min(1, 1.05 - b.wind)
+    // Si le cortan el pisotón, no da el golpe.
+    else if (v.cargaba && !(b.tambaleo > 0)) v.golpe = 0.35
     v.cargaba = b.wind > 0
     v.golpe = max(0, v.golpe - dt)
     suelta = sin((v.golpe / 0.35) * PI)
@@ -269,10 +271,17 @@ export function animaBicho(v, b, t, dt) {
   }
   v.t.position.set(suelta * 0.5 - carga * 0.2, corre * abs(sin(t * 12 * b.sp + b.ph)) * 0.12, 0)
   v.t.rotation.set(0, 0, carga * (grande ? 0.5 : 0.24) - suelta * 0.16)
+  // Tambaleándose: se escora de lado a lado, hundido y con el morro abajo.
+  if (b.tambaleo > 0) {
+    v.t.position.set(sin(t * 5) * 0.22, -0.18, cos(t * 7) * 0.18)
+    v.t.rotation.set(sin(t * 8) * 0.3, sin(t * 5) * 0.14, -0.16)
+  }
   for (const p of v.patas) {
     const f = b.ph + ((p.f % 2 ^ (p.s > 0)) ? PI : 0)
     p.o.position.set(p.x, p.y, p.z)
-    p.o.rotation.set(-max(0, cos(f)) * (corre ? 0.4 : 0.03), (p.s < 0 ? PI : 0) + p.abre * p.s
+    // Las patas se le abren al tambalearse.
+    p.o.rotation.set(-max(0, cos(f)) * (corre ? 0.4 : 0.03) + (b.tambaleo > 0 ? 0.16 : 0),
+      (p.s < 0 ? PI : 0) + p.abre * p.s
       + sin(f) * (corre ? 0.42 : 0.04), 0)
   }
   for (const p of v.garras) {

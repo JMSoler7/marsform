@@ -22,6 +22,32 @@ export const CASTAS = [
   { hp: 900, v: 2.5, s: 2.15, d: 0, peso: 20, gigante: true },
 ]
 
+/**
+ * El punto débil del gigante: abierto solo mientras levanta las patas para pisar (`levanta`
+ * segundos). Está a `alto` del suelo y `delante` de su centro, y mide `radio` en el plano al que se
+ * apunta. Las balas del tirador que den ahí quitan el daño entero; con `corta` de daño en una misma
+ * levantada, no pisa y se queda `tambaleo` segundos parado. Cifras a ojo.
+ */
+export const DEBIL = { levanta: 1.8, alto: 2.6, delante: 0.8, radio: 1.1, corta: 100, tambaleo: 2.2 }
+// La altura a la que se apunta: la del plano de `escena.apunta`.
+const MIRA = 0.7
+
+/** El punto débil de `b` en la escena, si lo tiene abierto. */
+export function puntoDebil(b) {
+  if (b.k !== 2 || b.dead || !(b.wind > 0) || b.fz > 0) return null
+  return { x: b.x + cos(b.dir) * DEBIL.delante, y: DEBIL.alto, z: b.z + sin(b.dir) * DEBIL.delante }
+}
+
+/**
+ * Dónde hay que apuntar para dar a lo que está en (x, y, z): donde la línea desde la cámara corta el
+ * plano de la mira.
+ */
+export function enPlano(x, y, z) {
+  const [cx, cy, cz] = CAMARA.desde
+  const f = (cy - MIRA) / (cy - y)
+  return [cx + (x - cx) * f, cz + (z - cz) * f]
+}
+
 /** Desde que un tramo asoma del suelo, para: no se cruza andando; a medias, solo saltando. */
 export const ASOMA = 0.12
 // A cuánto se queda cada casta de un muro y cuánto ocupa junto a una piedra o un poste.
@@ -502,9 +528,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   /** Dónde se ve en el plano al que se apunta: el que vuela no está encima de su sombra. */
   function aparente(b) {
     if (b.y < 0.4) return [b.x, b.z]
-    const [cx, cy, cz] = CAMARA.desde
-    const f = (cy - 0.7) / (cy - b.y - b.d.s * 1.1)
-    return [cx + (b.x - cx) * f, cz + (b.z - cz) * f]
+    return enPlano(b.x, b.y + b.d.s * 1.1, b.z)
   }
 
   // Los reventones que van a estallar y el ácido en el aire.
@@ -621,12 +645,51 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     })
   }
 
-  /** Una bala: da al que esté más cerca de donde cae, si hay alguno a su alcance. */
+  /** El gigante cuyo punto débil abierto queda bajo (x, z), y el punto. */
+  function enElDebil(x, z) {
+    let mejor = null
+    let q = DEBIL.radio
+    for (const b of bugs) {
+      const p = !S.end && puntoDebil(b)
+      if (!p) continue
+      const [px, pz] = enPlano(p.x, p.y, p.z)
+      const n = hypot(px - x, pz - z)
+      if (n <= q) {
+        q = n
+        mejor = { b, p }
+      }
+    }
+    return mejor
+  }
+
+  /** Una bala en el punto débil: daño entero y, si ya lleva bastante, se le corta el pisotón. */
+  function acierta({ b, p }) {
+    golpea(b, arma.dano, 0, 0, 0, 0, true)
+    b.picado += arma.dano
+    emite('debil', { x: p.x, y: p.y, z: p.z })
+    if (b.dead || b.picado < DEBIL.corta) return
+    b.wind = 0
+    b.tambaleo = DEBIL.tambaleo
+    b.slam = rr(2.4, 3.2)
+    tiembla(0.8)
+    emite('tambaleo', { x: b.x, z: b.z })
+  }
+
+  /**
+   * Una bala: al punto débil, si cae en él, aunque haya otros delante; si no, al que esté más cerca
+   * de donde cae, si hay alguno a su alcance.
+   */
   function bala() {
     const g = desvio() * PI * 2
     const r = sqrt(desvio()) * DISPERSION
     const x = mando.tiro.x + cos(g) * r
     const z = mando.tiro.z + sin(g) * r
+    const debil = enElDebil(x, z)
+    if (debil) {
+      acierta(debil)
+      emite('tiro', { a: [debil.p.x, debil.p.y, debil.p.z], dio: true, debil: true })
+      return
+    }
     let o = null
     let q = arma.radio
     for (const b of bugs) {
@@ -1180,7 +1243,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (S.end) b.run = 1
         else if (grande) {
           b.slam -= dt
-          if (b.wind > 0) {
+          if (b.tambaleo > 0) b.tambaleo -= dt
+          else if (b.wind > 0) {
             b.wind -= dt
             if (b.wind <= 0) pisoton(b, vivos)
           } else {
@@ -1193,7 +1257,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
                 }))
                 .sort((p, r) => p[2] - r[2])[0]
             if (b.slam <= 0 && o && o[2] < 6.2) {
-              b.wind = 1.05
+              b.wind = b.levanta = DEBIL.levanta
+              b.picado = 0
               b.sx = o[0]
               b.sz = o[1]
               b.dir = atan2(o[1] - b.z, o[0] - b.x)
@@ -1224,7 +1289,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
           b.x += dx * v * dt
           b.z += dz * v * dt
         }
-        if (b.wind <= 0) {
+        if (b.wind <= 0 && !(b.tambaleo > 0)) {
           const a = atan2(dz, dx)
           b.dir += atan2(sin(a - b.dir), cos(a - b.dir)) * min(1, dt * 8)
         }

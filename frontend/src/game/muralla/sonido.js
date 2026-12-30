@@ -87,6 +87,13 @@ export const SONIDOS = {
     o(150, 45, 0.09, 0.5, 'square')
   }),
   impacto: sinPisarse(0.08, () => n(2400, 0.05, 0.22, 4, 900)),
+  // En el punto débil del gigante: un tintineo agudo sobre la ráfaga.
+  debil: sinPisarse(0.08, () => { o(1760, 1320, 0.1, 0.35, 'triangle'); n(5200, 0.05, 0.4, 6, 2600) }),
+  // Cortado el pisotón: cruje y se queja hacia abajo, sin el estallido del golpe.
+  tambaleo: () => {
+    n(3000, 0.3, 0.8, 2, 600)
+    ;[0, 0.28, 0.56].forEach((t, i) => o(420 - i * 90, 170 - i * 40, 0.3, 0.4, 'square', t))
+  },
   // Vapor al bloquearse y el cerrojo al volver.
   recalentada: () => { n(6000, 1, 0.5, 0.8, 1500, 'highpass'); o(520, 180, 0.3, 0.3, 'square') },
   armalista: () => { o(600, 600, 0.05, 0.25, 'square'); o(900, 900, 0.07, 0.25, 'square', 0.08) },
