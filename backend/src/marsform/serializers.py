@@ -707,7 +707,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         # El interruptor de «Pruebas»: si hay celdas que se conquistan a pie.
         'conquistas_a_pie': player.conquistas_a_pie,
         # De las celdas que se pueden conquistar, las que son a pie: el mapa les pinta el marco.
-        'celdas_a_pie': serialize_on_foot(player),
+        'celdas_libres': serialize_free_cells(player),
         # Lo que cambió con las cocheras (#704), hasta que se cierre el aviso. `None`: nada.
         'aviso_cocheras': player.aviso_cocheras or None,
         'ahora': serialize_now(
@@ -880,27 +880,27 @@ def hay_conquistas_a_pie(player):
             and player.conquistas.filter(resultado=ConquistaJugada.GANADA).exists())
 
 
-def serialize_on_foot(player):
-    """Las celdas libres pegadas a la colonia, fuera de la niebla, que son a pie: `x`, `y` y el
-    `nivel` de su anillo (`facil`, `normal` o `dificil`), según el catálogo de su tipo.
+def serialize_free_cells(player):
+    """Las celdas libres pegadas a la colonia y fuera de la niebla: `x`, `y` y el `nivel` de su
+    anillo (`facil`, `normal` o `dificil`), la misma palabra que dirá su ficha. Con él el mapa
+    colorea el marco de la celda apuntada sin preguntar.
     """
-    if not hay_conquistas_a_pie(player):
-        return []
+    a_pie = hay_conquistas_a_pie(player)
     propias = player.cells_held()
     libres = {(p.x, p.y): p for p in player.celdas().filter(owner__isnull=True)}
     frontera = {(x + dx, y + dy) for x, y in propias for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     frontera -= propias | {tuple(settings.GAME_ORIGIN)}
     hidden = player.niebla()
-    niveles = {pilones.NIDO: catalogo.PILONES, pilones.ORUGA: catalogo.ORUGA}
     celdas = []
     for x, y in sorted(frontera):
         if not terrain.in_world(x, y, player.cuerpo_actual) or hidden(x, y):
             continue
         cell = libres.get((x, y)) or Parcel(x=x, y=y)
-        tipo = tipo_de_celda(cell, player, True)
-        if tipo in pilones.A_PIE:
-            nivel = pilones.nivel_de(cell.ring, reglas=niveles[tipo])['key']
-            celdas.append({'x': x, 'y': y, 'nivel': nivel})
+        # La muralla va por los niveles del nido (ver `dificultad_de_muralla`).
+        reglas = (catalogo.ORUGA if tipo_de_celda(cell, player, a_pie) == pilones.ORUGA
+                  else catalogo.PILONES)
+        nivel = pilones.nivel_de(cell.ring, reglas=reglas)['key']
+        celdas.append({'x': x, 'y': y, 'nivel': nivel})
     return celdas
 
 

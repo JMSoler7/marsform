@@ -6,7 +6,7 @@ import { segundaMaquina } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
 import { bossTier, holdingIntegrity } from '../game/holdings'
 import {
-  cacheKey, cellDefence, cellRing, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
+  cacheKey, cellDefence, hasChest, inWorld, isBossCell, liveDefence, yacimiento,
 } from '../game/terrain'
 import {
   WORKSHOP_ROLE, buildingPainter, drawBuilding, drawTags, drawWorks,
@@ -1348,11 +1348,8 @@ export default function MapCanvas({
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
       && touchesColony(s.owned, s.hover.x, s.hover.y)) {
       const { x, y } = s.hover
-      const color = colorDeMarco(cellRing(x, y, s.origin), {
-        nido: isBossCell(x, y, s.config, s.origin),
-        guardia: cacheKey(x, y, s.config, s.player?.map_seed) != null,
-      }, s.config?.conquest?.dificultad,
-      s.player?.celdas_a_pie?.find((one) => one.x === x && one.y === y)?.nivel)
+      const color = colorDeMarco(
+        s.player?.celdas_libres?.find((one) => one.x === x && one.y === y)?.nivel)
       targetFrame(ctx, x, y, tile, { verde: GLOW.ok, ambar: P.amber, rojo: GLOW.no }[color])
     }
 
