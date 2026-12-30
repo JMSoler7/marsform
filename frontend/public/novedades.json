@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Marco del mapa: en nido y oruga, el color de su dificultad",
+    "texto": "En las celdas de nido y de oruga, el marco del mapa ya enseña su dificultad: verde si es fácil, ámbar si es normal y rojo si es difícil.",
+    "pr": 773,
+    "issue": 771
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Ficha de nido y oruga: fácil, normal o difícil",
     "texto": "La ficha de un nido o una oruga dice ahora si la conquista es fácil, normal o difícil.",
     "pr": 772,
