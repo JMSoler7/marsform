@@ -40,6 +40,15 @@ import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import { drawHalfWall, drawWalls } from '../render/wall'
 import Glyph from './Glyph'
 
+/** El marco ámbar del tutorial. En la celda ya elegida no: ahí está el anillo de selección. */
+function drawHintMark(ctx, { hint, selected }, tile, clock) {
+  if (selected && selected.x === hint.x && selected.y === hint.y) return
+  ctx.save()
+  ctx.globalAlpha = 0.55 + 0.45 * Math.sin(clock * 3)
+  targetFrame(ctx, hint.x, hint.y, tile, P.amber)
+  ctx.restore()
+}
+
 // La celda sube de 44 a 96 px. Un edificio ilustrado no se lee a 44 - queda un sello dentro
 // de un cuadro - y la consecuencia buscada es que caben menos celdas en pantalla, así que
 // cada conquista pesa más.
@@ -1176,14 +1185,9 @@ export default function MapCanvas({
      * dos marcos concéntricos en la misma casilla se leen como un error de dibujo.
      */
     if (s.hint) {
-      const shown = s.isVisible(s.hint.x, s.hint.y)
-        && !(s.selected && s.selected.x === s.hint.x && s.selected.y === s.hint.y)
-      if (shown) {
-        const beat = 0.55 + 0.45 * Math.sin(clock * 3)
-        ctx.save()
-        ctx.globalAlpha = beat
-        targetFrame(ctx, s.hint.x, s.hint.y, tile, P.amber)
-        ctx.restore()
+      // Un nido se marca más abajo, encima de la niebla.
+      if (s.isVisible(s.hint.x, s.hint.y) && !nestAt(s.player, s.hint.x, s.hint.y)) {
+        drawHintMark(ctx, s, tile, clock)
       }
       /*
        * **Dónde cae esa celda en la pantalla**, para quien esté señalándola desde fuera del lienzo.
@@ -1269,6 +1273,8 @@ export default function MapCanvas({
       || nestAt(s.player, s.hover.x, s.hover.y))) {
       targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
     }
+    // La marca del tutorial sobre un nido, que está en la niebla.
+    if (s.hint && nestAt(s.player, s.hint.x, s.hint.y)) drawHintMark(ctx, s, tile, clock)
 
     /*
      * Aquí se marcaban **todas** las casillas propias vacías con una elipse de tiza mientras el

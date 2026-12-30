@@ -243,7 +243,12 @@ function cardSpot(hole, holes) {
   }
   const below = hole.top + hole.height + gap
   // 170 es lo que mide la tarjeta más alta. Con menos sitio que eso, se pone arriba.
-  if (below + 170 < floor) return { left, top: below, width }
+  if (below + 170 < floor) {
+    // Sin pisar otro agujero (la ficha del nido, a la derecha): se corre a su izquierda.
+    const other = holes.slice(1).find((one) => one.left < left + width && one.left + one.width > left
+      && one.top < below + 170 && one.top + one.height > below)
+    return { left: other ? Math.max(12, other.left - width - gap) : left, top: below, width }
+  }
   // Encima, y por encima también de los otros agujeros que pisaría: con la ficha en la bandeja, la
   // celda donde hay que soltarla queda justo arriba.
   const top = Math.min(...holes

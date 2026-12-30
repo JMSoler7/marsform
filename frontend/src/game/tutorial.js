@@ -42,6 +42,7 @@ import { formatLeft } from './clock'
 import { liveMoney } from './economy'
 import { primerRegreso } from './muralla/libres'
 import { muroLevantado } from './muralla/muro'
+import { nearestNest } from './niebla'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -165,8 +166,7 @@ export function tutorialStep(state) {
     const post = mine.find((parcel) => parcel.soldier)
     if (Number(post?.level ?? 1) > 1) {
       if (read < READ_FOG) {
-        const text = player.con_incursiones ? NIEBLA_DE_NIDOS : FOG.text
-        return { ...FOG, text, goal: total() - 3 }
+        return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: total() - 3 }
       }
       if (read < READ_LOOT) return { ...LOOT, goal: total() - 2 }
       const text = player.con_incursiones ? MAPA_DE_NIDOS : LAST.text
@@ -312,6 +312,15 @@ function onCell(step, post, state) {
   }
 }
 
+/** La tarjeta de la niebla. Con incursiones señala el nido más cercano y, abierta, su ficha. */
+function fogStep(player, colonia) {
+  if (!player.con_incursiones) return FOG
+  const card = { ...FOG, text: NIEBLA_DE_NIDOS }
+  const nido = nearestNest(player.niebla?.nidos, colonia)
+  if (!nido) return card
+  return { ...card, at: { x: nido.x, y: nido.y }, targets: ['map', '[data-coach="nido"]'] }
+}
+
 /** La cuenta de lo que falta para el ascenso: no señala nada porque no hay nada que pulsar. */
 function waitStep(missing) {
   return {
@@ -332,7 +341,8 @@ const UPGRADE = {
 /*
  * Las tres tarjetas del cierre: solo se leen, y con `closing`, que dice que ya no queda nada por
  * hacer en la partida. La del saqueo además ilumina su botón de la barra, y pulsarlo cuenta como
- * leerla (ver `GamePage`); sin barra sale sin foco.
+ * leerla (ver `GamePage`); sin barra sale sin foco. La de la niebla ilumina un nido (`fogStep`), y
+ * la da por leída entrar en la incursión.
  */
 const FOG = {
   key: 'fog',
