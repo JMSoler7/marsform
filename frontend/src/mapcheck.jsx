@@ -39,6 +39,9 @@
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
+ *   ?etapa=N  lo que ha madurado el suelo de la ciudad, de 0 (desierto) a 4 (verde)
+ *   ?despejado  el sector entero sin niebla, que es el caso malo del mapa en 3D (con `&big&out=3`)
+ *   ?abre     con `&niebla`, a los dos segundos se despeja un trozo: la niebla se abre
  *   ?niebla&nido  un nido a tiro en (0,-2), sobre la niebla (con `&sel=0,-2`, su ficha)
  *             Con `&tour=last`, la tarjeta «Niebla» lo señala
  *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás);
@@ -555,6 +558,11 @@ if (params.has('muralla')) {
     }))
 }
 
+/** `?despejado`: el sector entero, conocido. */
+const CLEAR = {
+  conocidas: Array.from({ length: 41 * 41 }, (_, i) => [(i % 41) - 20, Math.floor(i / 41) - 20]), pistas: [], nidos: [],
+}
+
 /** `?niebla`: se conoce todo lo que está a un paso de la colonia, y alrededor hay tres pistas. */
 const FOG = (() => {
   const known = new Set()
@@ -624,7 +632,7 @@ const PLAYER = {
   ahora: params.has('ahora') ? NOW : null,
   // `?expedicion`: una nave camino de Ceniza, encima de lo que esté en marcha.
   expedicion: params.has('expedicion') ? { segundos: 26000, nombre: 'Ceniza' } : null,
-  niebla: params.has('niebla') ? FOG : null,
+  niebla: params.has('niebla') ? FOG : params.has('despejado') ? CLEAR : null,
   // La semilla decide dónde cayó cada máquina perdida. Con la 1, el servidor las pone en
   // (-3,3) cryo · (6,8) mortero · (-12,-6) zumbador: es la comprobación de que las dos mitades
   // del cálculo caen en la misma celda, que es el único fallo aquí que rompería el juego en
@@ -698,7 +706,7 @@ const PLAYER = {
   etapas: Object.fromEntries(
     [...parcels.values(), { x: 0, y: 0, owner: ME }]
       .filter((p) => p.owner === ME)
-      .map((p) => [`${p.x},${p.y}`, params.has('agua') ? 2 : 1])),
+      .map((p) => [`${p.x},${p.y}`, Number(params.get('etapa') ?? (params.has('agua') ? 2 : 1))])),
   // La población, como la manda `serialize_population`.
   poblacion: {
     // `?sincolonos`: nadie ha llegado todavía.
@@ -928,9 +936,13 @@ function Harness() {
   // sprites y las letras cargados y dos fotogramas de margen.
   React.useEffect(() => {
     Promise.all([spritesReady, document.fonts.ready]).then(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        document.documentElement.dataset.listo = '1'
-      }))
+      // Con el mapa en 3D, además, que la escena haya pintado.
+      const ya = () => {
+        const mapa = document.querySelector('.map-3d')
+        if (mapa && !mapa.dataset.listo) requestAnimationFrame(ya)
+        else requestAnimationFrame(() => { document.documentElement.dataset.listo = '1' })
+      }
+      requestAnimationFrame(ya)
     })
   }, [])
 
@@ -969,6 +981,16 @@ function Harness() {
       parcels_owned: 1,
       soldiers: PLAYER.soldiers.map((one) => ({ ...one, out: wanted === 2 ? one.slots : 0 })),
     }
+  // `?abre`: lo que queda al este se despeja, como al destruir un nido en (6, 1).
+  const [opened, setOpened] = React.useState(null)
+  React.useEffect(() => {
+    if (!params.has('abre')) return undefined
+    const timer = setTimeout(() => setOpened({
+      ...shown,
+      niebla: { ...FOG, conocidas: [...FOG.conocidas, ...Array.from({ length: 25 }, (_, i) => [4 + (i % 5), Math.floor(i / 5) - 1])] },
+    }), 2000)
+    return () => clearTimeout(timer)
+  }, [])
   const world = tourWorld ? tourWorld.parcels : parcels
   const lesson = (wanted == null && !tour) ? null : tutorialStep({
     player: shown,
@@ -1020,7 +1042,8 @@ function Harness() {
       <MapCanvas
         parcels={world}
         username={ME}
-        player={shown}
+        player={opened ?? shown}
+        openFrom={opened ? { x: 6, y: 1 } : null}
         config={CONFIG}
         selected={selected}
         onSelect={(x, y) => {

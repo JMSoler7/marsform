@@ -380,6 +380,7 @@ export function planHunt({ guards, posts, isFree, tile, clock }) {
         px: event.from[0] + (event.at[0] - event.from[0]) * walk,
         py: event.from[1] + (event.at[1] - event.from[1]) * walk,
         kind: event.kind, facing: event.at[0] >= event.from[0] ? 1 : -1,
+        hacia: event.post.toward,
         phase: (clock * 1.6 + event.seed) % 1,
       })
     } else if (t < SHOT_END) {
@@ -389,6 +390,7 @@ export function planHunt({ guards, posts, isFree, tile, clock }) {
         px: event.at[0] - event.post.toward.x * hammer * tile,
         py: event.at[1] - event.post.toward.y * hammer * tile,
         kind: event.kind, facing: event.post.toward.x >= 0 ? 1 : -1,
+        hacia: event.post.toward,
         phase: (clock * 3.2 + event.seed) % 1,
       })
     }

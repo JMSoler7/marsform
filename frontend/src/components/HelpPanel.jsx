@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import Glyph from './Glyph'
 import { setDebugShown, useDebugShown } from '../game/debug'
+import { setMapa3d, useMapa3d } from '../game/mapa3d/preferencia'
 
 export default function HelpPanel({
   config, player, onOnFoot, onReset, onNews, onTutorial, onLogout, busy,
 }) {
   const debugShown = useDebugShown()
+  const mapa3d = useMapa3d()
 
   return (
     <div>
@@ -23,7 +25,7 @@ export default function HelpPanel({
         )}
       </div>
 
-      {/* Para comparar jugando: las dos formas de conquistar (§21). */}
+      {/* Para comparar jugando: las dos formas de conquistar (§21) y el mapa en 3D o en 2D. */}
       {player && (
         <div className="help-tools is-pruebas" role="group" aria-label="Pruebas">
           <button
@@ -35,6 +37,16 @@ export default function HelpPanel({
             onClick={() => onOnFoot(!player.conquistas_a_pie)}
           >
             <span>Conquistas a pie</span>
+            <i className="help-knob" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={mapa3d}
+            className="btn help-switch"
+            onClick={() => setMapa3d(!mapa3d)}
+          >
+            <span>Mapa en 3D</span>
             <i className="help-knob" aria-hidden="true" />
           </button>
         </div>

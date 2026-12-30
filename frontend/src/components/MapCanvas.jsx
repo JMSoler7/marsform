@@ -38,6 +38,9 @@ import { liveLeft, liveProgress } from '../game/clock'
 import { resourceMeta } from '../game/resources'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import { drawHalfWall, drawWalls } from '../render/wall'
+import { deFrente, enPantalla, marcaNiebla, tumbado } from '../game/mapa3d/marcas'
+import { useMapa3d } from '../game/mapa3d/preferencia'
+import { casillasVistas, vista } from '../game/mapa3d/vista'
 import Glyph from './Glyph'
 
 /** El marco ámbar del tutorial. En la celda ya elegida no: ahí está el anillo de selección. */
@@ -114,22 +117,53 @@ function levelOfDetail(tile) {
   return 'ciudad'
 }
 
+/** El recuadro de la pantalla que ocupa la casilla en el mapa en 3D. */
+function cellBox(lente, camera, { x, y }) {
+  const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => enPantalla(lente, camera, x + i, y + j))
+  const left = Math.min(...corners.map((p) => p.x))
+  const top = Math.min(...corners.map((p) => p.y))
+  return {
+    x: left,
+    y: top,
+    w: Math.max(...corners.map((p) => p.x)) - left,
+    h: Math.max(...corners.map((p) => p.y)) - top,
+  }
+}
+
+/** Las teclas que mueven el mapa, y hacia dónde. */
+const PAN_KEYS = {
+  ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
+  ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1],
+}
+
+/**
+ * A qué alturas del 3D se puede pulsar un edificio, en casillas, y a cuánto de su centro. La última,
+ * solo el Núcleo, que es el alto.
+ */
+const TALL = [[0.32, 0.34, false], [0.62, 0.2, true]]
+
 /**
  * Si la celda del Núcleo ha quedado fuera de lo que se ve: fuera del lienzo, o lo que asoma, entero
  * bajo un panel. Un panel que tape el centro del lienzo no cuenta: ahí deja el Núcleo «centrar», y
  * el botón no se iría nunca.
  */
-function originHidden(canvas, camera, origin) {
+function originHidden(canvas, camera, origin, lente) {
   const box = canvas.getBoundingClientRect()
   const tile = BASE_TILE * camera.zoom
   const midX = box.left + box.width / 2
   const midY = box.top + box.height / 2
-  const x = midX + (origin.x - camera.x) * tile
-  const y = midY + (origin.y - camera.y) * tile
+  const place = lente ? cellBox(lente, camera, origin) : {
+    x: box.width / 2 + (origin.x - camera.x) * tile,
+    y: box.height / 2 + (origin.y - camera.y) * tile,
+    w: tile,
+    h: tile,
+  }
+  const x = box.left + place.x
+  const y = box.top + place.y
   const left = Math.max(x, box.left)
-  const right = Math.min(x + tile, box.right)
+  const right = Math.min(x + place.w, box.right)
   const top = Math.max(y, box.top)
-  const bottom = Math.min(y + tile, box.bottom)
+  const bottom = Math.min(y + place.h, box.bottom)
   if (left >= right || top >= bottom) return true
   const panels = document.querySelectorAll('.situation, .marte, .parcel-pop, .dock:not(.is-collapsed)')
   return [...panels].some((panel) => {
@@ -176,6 +210,18 @@ export default function MapCanvas({
   openFromRef.current = openFrom
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
+  // El mapa en 3D (`game/mapa3d`), solo en escritorio: se pinta en su lienzo, debajo, y este queda
+  // transparente para las marcas y la entrada. Si la tarjeta gráfica falla, se vuelve al 2D.
+  const canvas3dRef = useRef(null)
+  const [broken, setBroken] = useState(false)
+  const wants3d = useMapa3d()
+  const narrow = useNarrow()
+  const apaisado = useApaisado()
+  const in3d = wants3d && !broken && !narrow && !apaisado
+  const in3dRef = useRef(in3d)
+  in3dRef.current = in3d
+  const map3d = useRef(null)
+  const keysDown = useRef(new Set())
   const [size, setSize] = useState({ w: 800, h: 600 })
   const [dropTile, setDropTile] = useState(null)
   const [hover, setHover] = useState(null)
@@ -342,7 +388,6 @@ export default function MapCanvas({
    * Se vigila el tamaño de la hoja porque crece cuando llega el informe de la celda. En cuanto el
    * jugador arrastra el mapa, manda él: la hoja ya no lo mueve.
    */
-  const narrow = useNarrow()
   const panned = useRef(false)
   useEffect(() => {
     panned.current = false
@@ -377,7 +422,6 @@ export default function MapCanvas({
 
   // En horizontal la ficha y la consola van encima del mapa, a la derecha: si tapan la celda
   // elegida, el mapa la trae al hueco.
-  const apaisado = useApaisado()
   useEffect(() => {
     const cover = document.querySelector('.parcel-pop, .dock:not(.is-collapsed)')
     if (!apaisado || !selected || !cover) return
@@ -523,20 +567,41 @@ export default function MapCanvas({
     ramparts, guards, hint,
   }
 
-  const worldAt = useCallback((sx, sy) => {
-    const { zoom, x, y } = cam.current
-    const tile = BASE_TILE * zoom
-    return {
-      x: x + (sx - size.w / 2) / tile,
-      y: y + (sy - size.h / 2) / tile,
-    }
-  }, [size.w, size.h])
+  /** Las cuentas de la cámara del 3D para un zoom, o `null` en el mapa plano. */
+  const lensAt = (zoom) => {
+    const { w, h } = scene.current.size
+    return in3dRef.current ? vista(w, h, BASE_TILE * zoom) : null
+  }
 
-  const tileAt = useCallback((event) => {
+  /** Lo que hay bajo el píxel (sx, sy), en casillas contadas desde el centro de la cámara. */
+  const offsetAt = (sx, sy, zoom) => {
+    const { w, h } = scene.current.size
+    const lens = lensAt(zoom)
+    if (lens) return lens.aSuelo(sx, sy)
+    const tile = BASE_TILE * zoom
+    return { x: (sx - w / 2) / tile, y: (sy - h / 2) / tile }
+  }
+
+  const tileAt = (event) => {
     const rect = canvasRef.current.getBoundingClientRect()
-    const world = worldAt(event.clientX - rect.left, event.clientY - rect.top)
-    return { x: Math.floor(world.x), y: Math.floor(world.y) }
-  }, [worldAt])
+    const { x, y, zoom } = cam.current
+    const sx = event.clientX - rect.left
+    const sy = event.clientY - rect.top
+    const at = offsetAt(sx, sy, zoom)
+    const cell = { x: Math.floor(x + at.x), y: Math.floor(y + at.y) }
+    const lens = lensAt(zoom)
+    if (!lens || armed || relocating || press.current.cell) return cell
+    // En el 3D lo alto de un edificio cae sobre la casilla de detrás: pulsarlo es pulsar el edificio.
+    for (const [tall, reach, only] of TALL) {
+      const top = lens.aSuelo(sx, sy, tall)
+      const front = { x: Math.floor(x + top.x), y: Math.floor(y + top.y) }
+      const inner = Math.abs(x + top.x - front.x - 0.5) < reach && Math.abs(y + top.y - front.y - 0.5) < reach
+      if (!inner) continue
+      if (isOrigin(front.x, front.y)) return front
+      if (!only && (parcels.get(cellKey(front.x, front.y))?.level ?? 0) >= 1) return front
+    }
+    return cell
+  }
 
   /** El terreno del chunk, pintado una vez y guardado. El planeta no cambia nunca. */
   const chunkFor = useCallback((cx, cy) => {
@@ -582,9 +647,10 @@ export default function MapCanvas({
         c.zoom = c.zoomTarget
       }
       if (c.zoom !== before && c.anchor) {
-        const shift = 1 / (BASE_TILE * before) - 1 / (BASE_TILE * c.zoom)
-        c.x += (c.anchor.sx - scene.current.size.w / 2) * shift
-        c.y += (c.anchor.sy - scene.current.size.h / 2) * shift
+        const was = offsetAt(c.anchor.sx, c.anchor.sy, before)
+        const is = offsetAt(c.anchor.sx, c.anchor.sy, c.zoom)
+        c.x += was.x - is.x
+        c.y += was.y - is.y
       }
 
       // Viaje a una celda concreta: lo piden las fichas y el sector. Se
@@ -614,18 +680,30 @@ export default function MapCanvas({
       }
 
       if (pausedRef.current) {
+        keysDown.current.clear()
         raf = requestAnimationFrame(step)
         return
       }
+      // Con el teclado, la cámara lleva una velocidad fija en pantalla.
+      if (keysDown.current.size > 0) {
+        const pace = (900 / (BASE_TILE * c.zoom)) * dt
+        keysDown.current.forEach((key) => {
+          c.x += PAN_KEYS[key][0] * pace
+          c.y += PAN_KEYS[key][1] * pace
+        })
+        c.goX = null
+        c.goY = null
+      }
       const started = performance.now()
-      draw(ctx, now / 1000)
+      if (in3dRef.current) draw3d(ctx, now / 1000)
+      else draw(ctx, now / 1000)
       // El fotograma medido es lo que ajusta el presupuesto de bichos: si la máquina no llega,
       // hay menos bichos y el mapa sigue fluido. Ver render/perf.js.
       frame(performance.now() - started, dt)
       // Medir paneles cuesta: unas pocas veces por segundo basta.
       if (now - looked > 150) {
         looked = now
-        setLost(originHidden(canvas, c, scene.current.origin))
+        setLost(originHidden(canvas, c, scene.current.origin, lensAt(c.zoom)))
       }
       raf = requestAnimationFrame(step)
     }
@@ -650,6 +728,53 @@ export default function MapCanvas({
     canvas.style.height = `${size.h}px`
   }, [size.w, size.h])
 
+  // La escena en 3D. Se carga aparte, porque trae three.js, y se monta de nuevo si se vuelve a encender.
+  useEffect(() => {
+    if (!in3d) return undefined
+    const canvas = canvas3dRef.current
+    let alive = true
+    const fail = (error) => {
+      if (!alive) return
+      console.error('El mapa en 3D no ha podido arrancar; se vuelve al 2D.', error)
+      setBroken(true)
+    }
+    import('../game/mapa3d/escena').then(({ crearMapa3d }) => {
+      if (!alive) return
+      map3d.current = crearMapa3d(canvas, { alPerder: () => fail('contexto perdido') })
+      window.__mapa3d = map3d.current
+    }).catch(fail)
+    return () => {
+      alive = false
+      map3d.current?.cierra()
+      map3d.current = null
+    }
+  }, [in3d])
+
+  // Las flechas y WASD mueven el mapa. Ni escribiendo ni con una ventana delante.
+  useEffect(() => {
+    if (!in3d) return undefined
+    const down = (e) => {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+      if (!PAN_KEYS[key] || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (pausedRef.current || e.target?.closest?.('input, textarea, select, [contenteditable], [role="dialog"]')) return
+      if (document.querySelector('[role="dialog"], .coach-mask')) return
+      // Las flechas, además, desplazarían el panel que tuviera el foco.
+      e.preventDefault()
+      keysDown.current.add(key)
+    }
+    const up = (e) => keysDown.current.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key)
+    const none = () => keysDown.current.clear()
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', none)
+    return () => {
+      none()
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', none)
+    }
+  }, [in3d])
+
   // `p` enciende y apaga el contador de rendimiento, solo con las herramientas de depuración a la
   // vista. Se ignora si el foco está en un campo de texto, que es lo que separa un atajo de un teclado
   // que se come las letras.
@@ -672,7 +797,7 @@ export default function MapCanvas({
    * **La niebla que se abre.** Se compara con lo último que se pintó: con una partida delante no se
    * pinta (`paused`), así que lo ganado se ve abrirse justo al volver al mapa.
    */
-  function drawReveal(ctx, s, tile, clock) {
+  function openingNow(s, clock) {
     const memory = revealed.current
     const seed = s.player?.map_seed
     if (memory.known !== s.known || memory.seed !== seed) {
@@ -691,7 +816,11 @@ export default function MapCanvas({
       memory.known = s.known
       memory.seed = seed
     }
-    const { opening } = memory
+    return memory.opening
+  }
+
+  function drawReveal(ctx, s, tile, clock) {
+    const opening = openingNow(s, clock)
     if (!opening) return
     // Desde un nido, por anillos: primero él y luego cada vez más lejos.
     const waves = new Map()
@@ -713,7 +842,7 @@ export default function MapCanvas({
       left = true
       drawOpening(ctx, cells, tile, Math.max(0, own))
     }
-    if (!left) memory.opening = null
+    if (!left) revealed.current.opening = null
   }
 
   /**
@@ -721,7 +850,7 @@ export default function MapCanvas({
    * corto en lo que acaba de levantarse o de subir de nivel. Como la niebla, se compara con lo
    * último que se pintó.
    */
-  function drawBuilt(ctx, s, tile, clock) {
+  function drawBuilt(ctx, s, tile, clock, on = (cells, paint) => paint()) {
     const memory = built.current
     const world = `${s.player?.map_seed}:${s.player?.planeta?.cuerpo}`
     if (memory.parcels !== s.parcels || memory.world !== world) {
@@ -755,7 +884,7 @@ export default function MapCanvas({
     memory.flashes = memory.flashes.filter((flash) => clock - flash.at < BUILT_SECONDS)
     const still = memory.flashes.length > 0
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    memory.flashes.forEach(({ x, y, side, at }) => {
+    memory.flashes.forEach(({ x, y, side, at }) => on([{ x, y }, { x: x + side - 1, y: y + side - 1 }], () => {
       const t = (clock - at) / BUILT_SECONDS
       // Sin movimiento, el marco se queda quieto y solo se apaga.
       const grow = still ? 0 : 1 - (1 - t) ** 3
@@ -787,7 +916,7 @@ export default function MapCanvas({
         }
       }
       ctx.restore()
-    })
+    }))
   }
 
   function draw(ctx, clock) {
@@ -1259,6 +1388,25 @@ export default function MapCanvas({
     ctx.save()
     ctx.translate(offsetX, offsetY)
 
+    drawInteraction(ctx, s, tile, clock)
+
+    ctx.restore()
+
+    // Lo que ha costado este fotograma, para quien lo quiera ver. `?perf` en la URL o la tecla
+    // `p`. No es una herramienta de jugador: es la única forma honesta de decir «esto va a 60»
+    // en vez de «esto parece que va bien en mi máquina».
+    count({
+      sprites: swarm.drawn, parches: swarm.patched, libres: free.length,
+      celda: Math.round(tile),
+    })
+    drawPerfOverlay(ctx, w, h)
+  }
+
+  /**
+   * La interacción: lo elegido, lo señalado y dónde caería lo que se lleva en la mano. `on` coloca
+   * cada marca en sus casillas: en el mapa plano no hace nada; en el 3D, tumba el lienzo.
+   */
+  function drawInteraction(ctx, s, tile, clock, on = (cells, paint) => paint()) {
     /*
      * La celda elegida, **iluminada entera**. Y si lo que hay en ella ocupa más de una casilla
      * —un edificio grande— se ilumina su cuadrado: ver `footprintOf`, que es lo que arregla que un
@@ -1267,14 +1415,15 @@ export default function MapCanvas({
      */
     if (s.selected && (s.isVisible(s.selected.x, s.selected.y)
       || inFog(s.known, s.selected.x, s.selected.y))) {
-      selectionRing(ctx, s.footprintOf(s.selected.x, s.selected.y), tile, clock)
+      const cells = s.footprintOf(s.selected.x, s.selected.y)
+      on(cells, () => selectionRing(ctx, cells, tile, clock))
     }
     if (s.hover && !s.relocating && (hintAt(s.player, s.hover.x, s.hover.y)
       || nestAt(s.player, s.hover.x, s.hover.y))) {
-      targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7')
+      on([s.hover], () => targetFrame(ctx, s.hover.x, s.hover.y, tile, '#7FD8F7'))
     }
     // La marca del tutorial sobre un nido, que está en la niebla.
-    if (s.hint && nestAt(s.player, s.hint.x, s.hint.y)) drawHintMark(ctx, s, tile, clock)
+    if (s.hint && nestAt(s.player, s.hint.x, s.hint.y)) on([s.hint], () => drawHintMark(ctx, s, tile, clock))
 
     /*
      * Aquí se marcaban **todas** las casillas propias vacías con una elipse de tiza mientras el
@@ -1292,13 +1441,13 @@ export default function MapCanvas({
      * plantar a ciegas, que es justo lo que el verde y el rojo vinieron a arreglar.
      */
     if (!s.dropTile && s.armed && s.hover && !s.relocating) {
-      dropIndicator(
-        ctx, s.dropCells(s.hover, s.armed), tile, s.canBuildOn(s.hover, s.armed),
-      )
+      const cells = s.dropCells(s.hover, s.armed)
+      on(cells, () => dropIndicator(ctx, cells, tile, s.canBuildOn(s.hover, s.armed)))
     }
 
     if (s.dropTile) {
-      dropIndicator(ctx, s.dropTile.cells ?? [s.dropTile], tile, s.dropTile.valid)
+      const cells = s.dropTile.cells ?? [s.dropTile]
+      on(cells, () => dropIndicator(ctx, cells, tile, s.dropTile.valid))
     }
 
     // El edificio levantado: se marca de dónde sale y se enseña un fantasma en el destino.
@@ -1306,15 +1455,16 @@ export default function MapCanvas({
       // El bloque de origen entero, no solo la casilla del edificio: lo que se levanta es el taller
       // **con sus cocheras**, y verlo marcado es lo que explica por qué el destino pide tanto sitio.
       s.blockAt(s.relocating.x, s.relocating.y).forEach((cell) => {
-        targetFrame(ctx, cell.x, cell.y, tile, '#7FD8F7')
+        on([cell], () => targetFrame(ctx, cell.x, cell.y, tile, '#7FD8F7'))
       })
       if (s.hover) {
         const valid = s.canDrop(s.hover.x, s.hover.y)
         const landing = s.blockAt(s.hover.x, s.hover.y)
         // El destino, iluminado entero y en el color de la respuesta: verde si el bloque cabe, rojo
         // si no. Es el mismo dibujo que el de arrastrar una ficha, porque es la misma pregunta.
-        cellGlow(ctx, landing, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.2 })
-        if (valid) {
+        on(landing, () => cellGlow(ctx, landing, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.2 }))
+        // En el 3D, el fantasma lo pinta la escena.
+        if (valid && !in3dRef.current) {
           ctx.globalAlpha = 0.62
           landing.forEach((cell) => {
             drawBuilding(ctx, {
@@ -1335,9 +1485,11 @@ export default function MapCanvas({
         ctx.strokeStyle = '#7FD8F7'
         ctx.lineWidth = Math.max(2.5, tile * 0.04)
         ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.arc(cx, cy, tile * 0.34, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2)
-        ctx.stroke()
+        on([press.current.cell], () => {
+          ctx.beginPath()
+          ctx.arc(cx, cy, tile * 0.34, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2)
+          ctx.stroke()
+        })
       }
     }
 
@@ -1350,18 +1502,89 @@ export default function MapCanvas({
       const { x, y } = s.hover
       const color = colorDeMarco(
         s.player?.celdas_libres?.find((one) => one.x === x && one.y === y)?.nivel)
-      targetFrame(ctx, x, y, tile, { verde: GLOW.ok, ambar: P.amber, rojo: GLOW.no }[color])
+      on([s.hover], () => targetFrame(ctx, x, y, tile, { verde: GLOW.ok, ambar: P.amber, rojo: GLOW.no }[color]))
     }
+  }
 
-    ctx.restore()
+  /**
+   * El mapa en 3D: el mundo lo pinta la escena en su lienzo, y aquí encima van las marcas y las cifras.
+   */
+  function draw3d(ctx, clock) {
+    const s = scene.current
+    const { w, h } = s.size
+    if (!w || !h) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const c = cam.current
+    const tile = BASE_TILE * c.zoom
+    const lens = vista(w, h, tile)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, w, h)
+    // Mientras carga, el fondo de siempre: el del contenedor.
+    if (!map3d.current) return
 
-    // Lo que ha costado este fotograma, para quien lo quiera ver. `?perf` en la URL o la tecla
-    // `p`. No es una herramienta de jugador: es la única forma honesta de decir «esto va a 60»
-    // en vez de «esto parece que va bien en mi máquina».
-    count({
-      sprites: swarm.drawn, parches: swarm.patched, libres: free.length,
-      celda: Math.round(tile),
+    const opening = openingNow(s, clock)
+    const landing = s.relocating && s.hover && s.canDrop(s.hover.x, s.hover.y)
+      ? s.blockAt(s.hover.x, s.hover.y) : []
+    const stop = span('3d')
+    map3d.current.pinta(s, c, lens, clock, { apertura: opening, mudanza: landing })
+    stop()
+    // Cinco segundos dan de sobra para el nido más grande.
+    if (opening && clock - opening.at > OPENING_SECONDS + 5) revealed.current.opening = null
+    canvas3dRef.current.dataset.listo = '1'
+
+    const on = (cells, paint) => tumbado(ctx, lens, c, cells, tile, paint)
+    const { startX, endX, startY, endY } = casillasVistas(lens, w, h, c.x, c.y)
+    const inView = (x, y) => x >= startX && x <= endX && y >= startY && y <= endY
+    const pointed = new Set([s.hover, s.selected].filter(Boolean)
+      .flatMap((one) => s.footprintOf(one.x, one.y)).map((one) => cellKey(one.x, one.y)))
+    const drilling = s.armed === DRILL || s.relocating?.kind === DRILL
+
+    if (s.known) marcaNiebla(ctx, lens, c, s, tile, clock)
+    // Lo que produce el recurso encendido en la barra; con las monedas, también el Núcleo.
+    if (s.spotlight != null) {
+      const colour = resourceMeta(s.spotlight).color
+      const lit = [...s.parcels.values()].filter((one) => one.owner === s.username && one.level >= 1
+        && !one.building && one.resource === s.spotlight && inView(one.x, one.y))
+      if (s.spotlight === 'money') lit.push(s.origin)
+      lit.forEach(({ x, y }) => {
+        const cells = s.footprintOf(x, y)
+        on(cells, () => cellGlow(ctx, cells, tile, colour, { fill: 0.3, phase: clock }))
+      })
+    }
+    s.parcels.forEach((parcel) => {
+      const { x, y } = parcel
+      if (!inView(x, y) || !s.isVisible(x, y) || s.isOrigin(x, y)) return
+      const here = pointed.has(cellKey(x, y))
+      // El yacimiento que tapa un edificio, cuando hay que saber dónde está.
+      if ((parcel.blueprint || parcel.covered) && (drilling || here)) {
+        const kind = yacimiento(x, y, s.config, s.player?.map_seed)
+        if (kind) deFrente(ctx, lens, c, x + 0.2, y + 0.8, 0, tile, () => drawYacimiento(ctx, x, y, tile, kind))
+      }
+      if (!parcel.blueprint || parcel.covered) return
+      const side = parcel.footprint ?? 1
+      const tag = { x, y, tile, clock, kind: parcel.blueprint, familia: parcel.familia, span: side }
+      if (parcel.building) {
+        deFrente(ctx, lens, c, x + side / 2, y + side / 2, 0.75, tile, () => drawTags(ctx, {
+          ...tag, x: x + side / 2 - 0.5, y: y + side / 2 - 0.12, works: true, done: liveProgress(parcel), seconds: liveLeft(parcel),
+        }))
+      } else if (parcel.level >= 1 && (s.building || here)) {
+        deFrente(ctx, lens, c, x + 0.16, y + side - 0.17, 0, tile, () => drawTags(ctx, { ...tag, tagged: true }))
+      }
     })
+    drawBuilt(ctx, s, tile, clock, on)
+
+    if (s.hint) {
+      if (s.isVisible(s.hint.x, s.hint.y) && !nestAt(s.player, s.hint.x, s.hint.y)) {
+        on([s.hint], () => drawHintMark(ctx, s, tile, clock))
+      }
+      if (onHintRect) {
+        const box = canvasRef.current.getBoundingClientRect()
+        const place = cellBox(lens, c, s.hint)
+        onHintRect({ ...place, x: box.left + place.x, y: box.top + place.y })
+      }
+    }
+    drawInteraction(ctx, s, tile, clock, on)
+    count({ ...map3d.current.info(), celda: Math.round(tile) })
     drawPerfOverlay(ctx, w, h)
   }
 
@@ -1536,7 +1759,6 @@ export default function MapCanvas({
       return
     }
     const c = cam.current
-    const tile = BASE_TILE * c.zoom
     const dx = e.clientX - d.sx
     const dy = e.clientY - d.sy
     const slop = touch ? DRAG_SLOP_TOUCH : DRAG_SLOP_MOUSE
@@ -1549,8 +1771,11 @@ export default function MapCanvas({
     }
     // El temblor de un toque no mueve el mapa ni lo deja rodando.
     if (touch && !d.moved) return
-    const nextX = d.camX - dx / tile
-    const nextY = d.camY - dy / tile
+    // Lo que se agarró se queda bajo la mano.
+    const from = offsetAt(d.sx - rect.left, d.sy - rect.top, c.zoom)
+    const to = offsetAt(e.clientX - rect.left, e.clientY - rect.top, c.zoom)
+    const nextX = d.camX + from.x - to.x
+    const nextY = d.camY + from.y - to.y
     // Velocidad instantánea, para que soltar deje la cámara rodando.
     const now = performance.now()
     const elapsed = Math.max(8, now - d.lastT) / 1000
@@ -1739,6 +1964,7 @@ export default function MapCanvas({
             : 'Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo'}
         </p>
       )}
+      {in3d && <canvas ref={canvas3dRef} className="map-3d" aria-hidden="true" />}
       <canvas
         ref={canvasRef}
         className={`map-canvas${relocating ? ' is-lifting' : ''}`}
