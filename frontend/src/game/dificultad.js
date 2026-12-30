@@ -47,23 +47,18 @@ export function colorDeMarco(anillo, celda, curvas, nivelAPie) {
   return 'ambar'
 }
 
-/**
- * Cuántos bichos hay que matar en una partida, gigantes incluidos: lo que enseña la barra al
- * empezar (`J.restan`). `dificultad` es la del servidor, con su `horda` sin gigantes.
- */
-export function bichos(dificultad) {
-  return Number(dificultad.horda ?? 0) + Number(dificultad.gigantes ?? 0)
-}
+/** La palabra de cada `nivel` que manda el servidor, igual en los tres tipos de conquista. */
+export const NIVELES = { facil: 'fácil', normal: 'normal', dificil: 'difícil' }
 
-/** La dificultad entera en pocas palabras, para «Ahora»: «155 bichos, con gigante». */
+/** La dificultad en pocas palabras, para «Ahora»: «normal, con gigante». */
 export function resumen(dificultad) {
   if (!dificultad) return ''
-  // Las conquistas a pie (§21) no se cuentan en bichos.
+  // De las conquistas a pie (§21) solo se dice cuál es.
   if (dificultad.tipo === 'nido') return 'un nido'
   if (dificultad.tipo === 'oruga') return 'la oruga'
   const giants = Number(dificultad.gigantes ?? 0)
   return [
-    `${bichos(dificultad)} bichos`,
+    NIVELES[dificultad.nivel],
     giants === 1 && 'con gigante',
     giants > 1 && `con ${giants} gigantes`,
   ].filter(Boolean).join(', ')
