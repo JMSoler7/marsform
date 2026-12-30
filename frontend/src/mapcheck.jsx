@@ -38,6 +38,7 @@
  *   ?plantas  conseguidos los hitos hasta las primeras plantas: ya puede haber celdas verdes (tope 4)
  *   ?solo=k   un único edificio en el mapa, para mirar su silueta sin vecinos
  *   ?fuera    la celda elegida queda fuera de la muralla
+ *   ?niebla&nido  un nido a tiro en (0,-2), sobre la niebla (con `&sel=0,-2`, su ficha)
  *   ?jugando / ?averiados   una plaza de cada taller jugando, o averiada (contando atrás);
  *             `?averiados` deja a todos fuera (con `&plazas`, alguno libre); `?vuelve=N`, los segundos
  *
@@ -566,8 +567,13 @@ const FOG = (() => {
     while (known.has(`${x},${y}`)) y -= 1
     return { x, y }
   }
+  const nido = above(0)
   return {
     conocidas: [...known].map((k) => k.split(',').map(Number)),
+    nidos: params.has('nido') ? [{
+      ...nido, nivel: 2, despeja: 6, pista: 'deposito', sellados: [], tuneles: 3,
+      celdas: [[nido.x, nido.y], [nido.x, nido.y - 1]], detalle: null,
+    }] : [],
     pistas: [
       { ...above(-1), brillo: true, veta: false },
       { ...above(0), brillo: false, veta: true },

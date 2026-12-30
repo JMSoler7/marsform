@@ -1,6 +1,7 @@
 import Glyph from './Glyph'
 import NidoPanel from './NidoPanel'
 import ParcelPanel from './ParcelPanel'
+import { ofreceSaqueo } from '../game/muralla/libres'
 import { inFog, knownCells, nestAt } from '../game/niebla'
 
 /**
@@ -39,6 +40,8 @@ export default function ParcelPopup({ onClose, onRaid, ...panel }) {
   // Un nido a tiro tiene su ficha; en la niebla no hay nada más que contar.
   const nido = nestAt(panel.player, x, y)
   const tapada = inFog(knownCells(panel.player), x, y)
+  // Bajo la ficha del nido, la de la celda libre.
+  const conConquista = !tapada && !panel.parcel?.owner
   return (
     <div className="plate riveted parcel-pop">
       <button
@@ -59,7 +62,9 @@ export default function ParcelPopup({ onClose, onRaid, ...panel }) {
             config={panel.config}
             busy={panel.busy}
             onEnter={onRaid}
-            conConquista={!tapada && !panel.parcel?.owner}
+            onLoot={panel.onLoot}
+            conConquista={conConquista}
+            conSaqueo={conConquista && ofreceSaqueo(panel.briefing, panel.player)}
           />
         )}
         {!(nido && tapada) && <ParcelPanel {...panel} />}

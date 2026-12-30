@@ -25,3 +25,13 @@ export function primerRegreso(player) {
     .map((one) => repairLeft(one)).filter((left) => left != null)
   return esperas.length > 0 ? Math.min(...esperas) : null
 }
+
+/**
+ * Si la ficha de una celda libre ofrece el saqueo en vez de «Conquistar»: es de la muralla, no queda
+ * nadie libre ni partida abierta y alguno está por volver (`CeldaMuralla`).
+ */
+export function ofreceSaqueo(briefing, player) {
+  return !!briefing?.partida && briefing.adjacent !== false
+    && automatasLibres(player) === 0 && (player?.conquistas ?? []).length === 0
+    && primerRegreso(player) != null
+}

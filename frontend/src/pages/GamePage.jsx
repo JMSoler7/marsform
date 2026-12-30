@@ -1282,6 +1282,10 @@ export default function GamePage() {
           onPlayer={syncPlayer}
           onClose={closeRaid}
           onWon={winRaid}
+          onLoot={() => {
+            closeRaid()
+            handleLoot()
+          }}
           onRetry={() => setIntento((n) => n + 1)}
         />
       )}

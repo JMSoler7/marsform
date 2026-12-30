@@ -5,7 +5,9 @@ import Glyph from './Glyph'
 import ResourceIcon from './ResourceIcon'
 import { chassisCount } from '../game/chasis'
 import { formatLeft } from '../game/clock'
-import { automatasLibres, libresPorChasis, primerRegreso } from '../game/muralla/libres'
+import {
+  automatasLibres, libresPorChasis, ofreceSaqueo, primerRegreso,
+} from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
 import { formatAmount } from '../game/resources'
 import { bichos } from '../game/dificultad'
@@ -49,7 +51,7 @@ export default function CeldaMuralla({
   const levantado = tipo === 'muralla' ? muroLevantado(parcel) : 0
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   // Todos averiados: en vez de «Conquistar», el saqueo, que se juega igual (§20).
-  const reparando = sinLibres && regreso != null
+  const reparando = ofreceSaqueo(briefing, player)
   if (sinLibres) {
     boton = 'Sin autómatas libres'
   } else if (!abiertas && levantado === 0 && !seElige) {
@@ -117,7 +119,7 @@ export default function CeldaMuralla({
           clases={clases} elegidos={elegidos} tope={tope} disabled={busy} onChange={onSquad}
         />
       )}
-      {!fuera && reparando && (
+      {reparando && (
         <button
           ref={entrar}
           type="button"

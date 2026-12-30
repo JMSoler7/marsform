@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import { formatLeft } from '../game/clock'
-import { cuadrilla, ESCOLTA } from '../game/incursion/escolta'
-import { automatasLibres, primerRegreso } from '../game/muralla/libres'
+import { cuadrilla, ESCOLTA, LIDER } from '../game/incursion/escolta'
+import { primerRegreso } from '../game/muralla/libres'
 import { biomeOfCell } from '../render/terrain'
 import { useIntro } from '../hooks/useIntro'
 
@@ -22,9 +22,12 @@ const cuantos = (cuenta, nombre) => Object.entries(cuenta)
 
 /**
  * La ficha de un nido (`docs/diseno.md` §19): qué despeja, su nivel, la pista, con quién se entra y
- * «Entrar». Con una vigía cerca, además, qué hay dentro.
+ * «Entrar». Con una vigía cerca, además, qué hay dentro. Sin quien mande, el saqueo (§20), salvo que
+ * la ficha de la celda ya lo ofrezca (`conSaqueo`).
  */
-export default function NidoPanel({ nido, player, config, busy, onEnter, conConquista }) {
+export default function NidoPanel({
+  nido, player, config, busy, onEnter, onLoot, conConquista, conSaqueo,
+}) {
   const entrar = useRef(null)
   // Con la celda a la vista, Intro es de «Conquistar».
   const nada = useRef(null)
@@ -37,7 +40,13 @@ export default function NidoPanel({ nido, player, config, busy, onEnter, conConq
     ? escolta.filter((one) => one !== i)
     : [...escolta, i].slice(-ESCOLTA))
   const abierta = (player?.incursiones ?? []).length > 0
-  const regreso = !lider && automatasLibres(player) === 0 ? primerRegreso(player) : null
+  const sinMando = !lider && !abierta
+  // Cuándo vuelve quien puede mandar: un Trípode, o cualquiera donde no hay ninguno (`cuadrilla`).
+  const soldados = player?.soldiers ?? []
+  const tripodes = soldados.filter((one) => one.type?.key === LIDER)
+  const mandan = tripodes.length > 0 ? tripodes : soldados
+  const regreso = sinMando ? primerRegreso({ soldiers: mandan }) : null
+  const averiados = mandan.reduce((total, one) => total + Number(one.averiados ?? 0), 0)
   const { detalle } = nido
   const terrenos = {}
   if (detalle && config?.origin) {
@@ -89,20 +98,36 @@ export default function NidoPanel({ nido, player, config, busy, onEnter, conConq
           ))}
         </div>
       )}
-      <button
-        ref={entrar}
-        type="button"
-        className="btn btn-go btn-block"
-        disabled={busy || (!lider && !abierta)}
-        onClick={() => onEnter(nido, elegidos && escolta.map((i) => libres[i].id))}
-      >
-        {regreso != null ? (
-          <>
-            <Glyph name="maquinas" size={14} />
-            <span className="btn-tiempo">{formatLeft(regreso)}</span>
-          </>
-        ) : lider || abierta ? 'Entrar' : 'Trípode ocupado'}
-      </button>
+      {!sinMando && (
+        <button
+          ref={entrar}
+          type="button"
+          className="btn btn-go btn-block"
+          disabled={busy}
+          onClick={() => onEnter(nido, elegidos && escolta.map((i) => libres[i].id))}
+        >
+          Entrar
+        </button>
+      )}
+      {sinMando && !conSaqueo && (
+        <>
+          <button
+            ref={entrar}
+            type="button"
+            className="btn btn-go btn-block"
+            title="Intro"
+            onClick={onLoot}
+          >
+            <Glyph name="chest" size={14} />
+            Saqueo
+          </button>
+          {regreso != null && (
+            <p className="note">
+              {averiados} {averiados === 1 ? 'averiado' : 'averiados'} · {formatLeft(regreso)}
+            </p>
+          )}
+        </>
+      )}
     </div>
   )
 }
