@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Entrada del saqueo: avisar antes de salir si el almacén de ese material está lleno",
+    "texto": "Antes de salir de saqueo, cada destino avisa si el almacén de ese material está lleno o cuántas toneladas caben.",
+    "pr": 783,
+    "issue": 780
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Construir: fuera los «?» de las fichas; el detalle, al parar el ratón",
     "texto": "En «Construir» ya no hay «?» sobre las fichas: deja el ratón encima o haz clic derecho para ver qué es cada edificio.",
     "pr": 779,
