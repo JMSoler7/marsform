@@ -14,6 +14,8 @@ import { bichos } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
 const TIPOS = { muralla: 'Muralla', nido: 'Nido', oruga: 'Oruga' }
+// La dificultad de una conquista a pie (§21), según el `nivel` que manda el servidor.
+const NIVELES = { facil: 'fácil', normal: 'normal', dificil: 'difícil' }
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
@@ -70,8 +72,8 @@ export default function CeldaMuralla({
           <Glyph name={tipo} size={18} />
           {TIPOS[tipo]}
         </span>
-        {nido && <span className="celda-bichos">{nido.pilones} pilones</span>}
-        {oruga && <span className="celda-bichos">{oruga.tramos} tramos</span>}
+        {nido && <span className="celda-bichos">{NIVELES[nido.nivel]}</span>}
+        {oruga && <span className="celda-bichos">{NIVELES[oruga.nivel]}</span>}
         {oruga?.gigante && <span className="celda-gigante">con gigante</span>}
         {tipo === 'muralla' && (
           <>

@@ -266,6 +266,15 @@ class ApiTests(TestCase):
         self.post('player/a-pie/', {'activas': False})
         self.assertEqual(self.ficha(x, y)['tipo'], 'muralla')
 
+    def test_la_ficha_del_nido_y_de_la_oruga_dice_su_nivel(self):
+        self.aprendida()
+        # Con esta semilla, las dos celdas del anillo 1 son de esos tipos.
+        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=1)
+        for x, tipo in ((1, 'nido'), (-1, 'oruga')):
+            ficha = self.ficha(x, 0)
+            self.assertEqual(ficha['tipo'], tipo)
+            self.assertEqual(ficha[tipo]['nivel'], 'facil')
+
     def test_ganar_con_la_oruga_paga_y_perder_averia_sin_guardar_nada(self):
         self.aprendida()
         x, y = self.nido('oruga')
