@@ -289,7 +289,8 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 GAME_CACHE_BANDS = (
     # Los talleres por encontrar (#831): un taller es una máquina, cuatro por chasis. El primer
     # Trípode es el del aterrizaje, así que aquí hay 23. Cerca, los chasis nuevos; lejos, las copias.
-    (1, 2, 'raso', 1),
+    # Ninguno en el anillo 1: ahí está la celda del aterrizaje, que ya tiene su taller.
+    (2, 2, 'raso', 1),
     (3, 4, 'cryo', 1),
     (4, 5, 'mortero', 1),
     (4, 5, 'raso', 1),

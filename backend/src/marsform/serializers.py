@@ -442,17 +442,14 @@ def serialize_fog(player):
 
 
 def _enterrado(parcel, player):
-    """Lo que traería tomar la celda, para su miniatura, o `None`. Un chasis que ya se tiene no
-    trae nada (ver `motor.toma.tomar`).
-    """
+    """El taller que hay en la celda, para su miniatura, o `None`. Un taller es una máquina: da
+    otra aunque ya se tenga una de su chasis (#831)."""
     key = terrain.cache_key(parcel.x, parcel.y, player.map_seed)
     blueprint = (BuildingBlueprint.objects.select_related('soldier_type').filter(key=key).first()
                  if key else None)
     if blueprint is None:
         return None
     chasis = blueprint.kind == BuildingKind.SOLDIER
-    if chasis and key in (player.unlocked or ()):
-        return None
     return {
         'key': key,
         # De un chasis, el nombre de la máquina.
@@ -632,6 +629,9 @@ def serialize_briefing(parcel, player, pedida=None):
         # Si la celda esconde algo.
         'guarded': guarded,
         'enterrado': _enterrado(parcel, player),
+        # Lo que se gana además de las monedas: un taller, que se ve, o un módulo, que no se dice
+        # cuál es hasta ganarla (#831).
+        'premio': 'taller' if terrain.cache_key(parcel.x, parcel.y, player.map_seed) else 'modulo',
         # Las monedas del cofre enterrado, que se cobran al ganarla. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
