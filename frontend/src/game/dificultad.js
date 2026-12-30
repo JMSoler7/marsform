@@ -30,8 +30,16 @@ export function ritmoYGigantes(anillo, { nido, guardia }, curvas) {
   return { ritmo: Number(ritmo.toFixed(2)), gigantes }
 }
 
-/** El color del marco en el mapa: `'verde'`, `'ambar'` o `'rojo'`. Sin curvas todavía, ámbar. */
-export function colorDeMarco(anillo, celda, curvas) {
+/** El marco de cada nivel de una conquista a pie (§21). */
+const MARCO_A_PIE = { facil: 'verde', normal: 'ambar', dificil: 'rojo' }
+
+/**
+ * El color del marco en el mapa: `'verde'`, `'ambar'` o `'rojo'`. `nivelAPie` es el de una celda de
+ * nido o de oruga (`player.celdas_a_pie`); sin él la celda es de muralla y salen sus curvas. Sin
+ * curvas todavía, ámbar.
+ */
+export function colorDeMarco(anillo, celda, curvas, nivelAPie) {
+  if (nivelAPie) return MARCO_A_PIE[nivelAPie]
   if (!curvas) return 'ambar'
   const { ritmo, gigantes } = ritmoYGigantes(anillo, celda, curvas)
   if (cuantos(ritmo) === 'enjambre' || gigantes >= 2) return 'rojo'
