@@ -461,8 +461,10 @@ debajo).
   semilla. La zona de la colonia se ve desde el principio y no tiene nido.
 - **Se despeja destruyendo el nido** (§19): se abre la zona entera, desde el nido y sin ventanas.
   Ganar una celda no despeja las vecinas. Lo visto no vuelve a la niebla.
-- **Los nidos a tiro se ven sobre la niebla**, con el contorno de lo que tapan: los de las zonas
-  pegadas a lo conocido. Mientras quede niebla, hay alguno.
+- **Los nidos a tiro se ven sobre la niebla**: los de las zonas que tocan por un lado algo ya
+  descubierto, sea o no de la colonia. Mientras quede niebla, hay alguno.
+- **Toda la niebla se puede señalar** (el dueño, 30/12/2026): se ilumina la zona entera, en azul si
+  se puede entrar y en gris si aún no colinda. Se pulsa en cualquier punto de ella.
 - **La torre de vigía no despeja:** de las zonas a tres pasos dice qué hay antes de entrar
   (terrenos, depósitos y bichos).
 - **En la niebla se intuyen cosas:** en las celdas pegadas a lo conocido se ve un brillo si hay
@@ -641,7 +643,8 @@ medir y equilibrar, está en `docs/prototipos/la-muralla-avanza-ia.cjs` (en «Tr
 unos 93 s de juego).
 
 - La celda se ve desde arriba, pegada a la muralla de la colonia. Hay que **levantar un muro**
-  alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya** y reverdece.
+  alrededor, tramo a tramo; cuando se cierra el último, **la celda es tuya**: desierto dentro del muro.
+  El verde llega solo al terraformar.
 - **Matar levanta el muro** (el dueño, 28/12/2026, #604): cada bicho muerto, lo mate quien lo
   mate, sube un trozo. Entre toda la horda, gigantes incluidos, suman justo lo que faltaba al
   empezar, y el gigante vale mucho más que un bicho menudo.
