@@ -162,7 +162,7 @@ class AperturaTests(TestCase):
         x, y = self.celda_marcada()
         self.jugar(x, y, ganada=False)
 
-        # Con todas las plazas fuera, el tour enseña la tarjeta sin foco.
+        # Con todas las plazas fuera, el tour enseña la tarjeta que manda al saqueo.
         taller = self.estado()['soldiers'][0]
         self.assertEqual(taller['out'], taller['slots'])
         self.assertEqual(self.post('conquista/empezar/', {'x': x, 'y': y}).status_code, 400)

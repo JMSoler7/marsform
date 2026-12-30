@@ -96,6 +96,8 @@ const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se
 const MAPA_DE_SIEMPRE = 'Cada taller trae una máquina nueva.'
 const MAPA_DE_NIDOS = 'Destruye nidos para llegar a los talleres enterrados: traen máquinas nuevas.'
 const SAQUEO = 'Sal a por monedas y material.'
+/** El botón «Saqueo» de la barra. */
+const SAQUEO_BOTON = '[data-coach="loot"]'
 
 const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
@@ -177,7 +179,8 @@ export function tutorialStep(state) {
      * final del tour, así que señalar un botón que no se puede pulsar no es un paso: es un cierre.
      * Con la cartera de aterrizaje la cuenta sale con holgura —lo mide
      * `test_the_opening_pays_for_its_own_tour`, jugando el tour—. Si aun así falta, la tarjeta dice
-     * cuánto, sin foco, y el paso avanza solo: las monedas entran en la cartera sin tocar nada.
+     * cuánto e ilumina «Saqueo»: la espera sola puede no acabarse, que los bancos tienen tope. El
+     * paso avanza en cuanto las monedas llegan, vengan de donde vengan.
      */
     const price = Number(post?.next_upgrade_cost?.money ?? 0)
     const short = price - liveMoney(player)
@@ -198,7 +201,7 @@ export function tutorialStep(state) {
  * («Seguir», si quedó a medias).
  *
  * Sin autómatas libres —caídos en una partida perdida o abandonada— el botón está apagado: la
- * tarjeta sale sin foco, con lo que falta para el primero, hasta que vuelvan.
+ * tarjeta dice lo que falta para el primero e ilumina «Saqueo», que se puede jugar mientras.
  */
 function takeStep(state, step) {
   const { player, selected, parcel, briefing } = state
@@ -210,9 +213,11 @@ function takeStep(state, step) {
     const back = primerRegreso(player)
     return {
       key: 'rest',
-      target: null,
+      target: SAQUEO_BOTON,
       title: 'Sin autómatas libres',
-      text: back == null ? 'Espera a que vuelvan.' : `Vuelven en ${formatLeft(back)}.`,
+      text: back == null
+        ? 'Mientras vuelven, saqueo.'
+        : `Vuelven en ${formatLeft(back)}. Mientras, saqueo.`,
     }
   }
 
@@ -321,13 +326,13 @@ function fogStep(player, colonia) {
   return { ...card, at: { x: nido.x, y: nido.y }, targets: ['map', '[data-coach="nido"]'] }
 }
 
-/** La cuenta de lo que falta para el ascenso: no señala nada porque no hay nada que pulsar. */
+/** La cuenta de lo que falta para el ascenso, con el foco en donde se consigue. */
 function waitStep(missing) {
   return {
     key: 'money',
-    target: null,
+    target: SAQUEO_BOTON,
     title: 'Falta caja',
-    text: `Faltan monedas: ${Math.ceil(missing)}.`,
+    text: `Faltan monedas: ${Math.ceil(missing)}. Ve de saqueo.`,
   }
 }
 
@@ -354,7 +359,7 @@ const FOG = {
 
 const LOOT = {
   key: 'loot',
-  target: '[data-coach="loot"]',
+  target: SAQUEO_BOTON,
   closing: true,
   ack: READ_LOOT,
   title: 'Saqueo',
