@@ -114,7 +114,6 @@ export function targetFrame(ctx, x, y, tile, colour = '#FFE08A') {
   const px = x * tile
   const py = y * tile
   const inset = tile * 0.08
-  const arm = tile * 0.27
 
   ctx.globalAlpha = 0.13
   ctx.fillStyle = colour
@@ -124,6 +123,15 @@ export function targetFrame(ctx, x, y, tile, colour = '#FFE08A') {
   ctx.strokeStyle = colour
   ctx.lineWidth = Math.max(2.5, tile * 0.04)
   ctx.lineCap = 'round'
+  corners(ctx, x, y, tile)
+}
+
+/** Los cuatro galones de las esquinas de una casilla, con el trazo que traiga el lienzo. */
+function corners(ctx, x, y, tile) {
+  const px = x * tile
+  const py = y * tile
+  const inset = tile * 0.08
+  const arm = tile * 0.27
   ;[
     [px + inset, py + inset, 1, 1],
     [px + tile - inset, py + inset, -1, 1],
@@ -136,6 +144,23 @@ export function targetFrame(ctx, x, y, tile, colour = '#FFE08A') {
     ctx.lineTo(cx, cy + sy * arm)
     ctx.stroke()
   })
+}
+
+/**
+ * Una celda que se puede atacar: las esquinas del marco de objetivo, finas y tenues, sin relleno. El
+ * filo oscuro debajo es para que se lean también sobre la arena clara.
+ */
+export function targetCorners(ctx, x, y, tile) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(20,14,11,.3)'
+  ctx.lineWidth = Math.max(3, tile * 0.038)
+  corners(ctx, x, y, tile)
+  ctx.strokeStyle = 'rgba(255,241,194,.65)'
+  ctx.lineWidth = Math.max(1.25, tile * 0.018)
+  corners(ctx, x, y, tile)
+  ctx.restore()
 }
 
 /**
