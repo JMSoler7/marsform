@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Medidor de equilibrio: jugador tipo por anillo y los cinco modos",
+    "texto": "Ahora se puede medir lo difícil que es cada modo en cada anillo y cuánto cuesta mejorar al tirador, sin cambiar todavía ninguna cifra.",
+    "pr": 849,
+    "issue": 844,
+    "interno": true
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Guardar en cada partida los módulos y las mejoras con que se entra",
     "texto": "Cada partida guarda ahora con qué módulos y mejoras del tirador se entró, para poder equilibrar el juego.",
     "pr": 848,
