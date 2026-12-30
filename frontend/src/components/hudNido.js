@@ -40,8 +40,13 @@ function consejo(J, hechos, explica) {
   const { t } = J.S
   const mando = primerosMandos(J, hechos)
   if (mando) return mando
-  if (t > 16 && t < 30) return ['Muro', 'entre pilones']
-  if (t > 32 && t < 44) return ['Espacio', 'el cañonazo rompe a los blindados']
+  // Un pilón que se ha apagado conserva parte de la carga (`base`): ya se sabe encender.
+  if (J.pilones.every((p) => p.down && !p.base)) return ['Junto al pilón', 'se enciende']
+  // Los demás van después, se encienda cuando se encienda el primero.
+  J.muroDesde ??= Math.max(16, t)
+  if (t >= J.muroDesde && t < J.muroDesde + 14) return ['Muro', 'entre pilones']
+  const canon = Math.max(32, J.muroDesde + 16)
+  if (t >= canon && t < canon + 12) return ['Espacio', 'el cañonazo rompe a los blindados']
   return null
 }
 
