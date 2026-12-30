@@ -43,7 +43,7 @@
 - [18. La conquista se juega: «La muralla avanza»](#18-la-conquista-se-juega-la-muralla-avanza)
 - [19. La incursión al nido](#19-la-incursión-al-nido)
 - [20. El saqueo](#20-el-saqueo)
-- [21. Las conquistas a pie: el nido y la oruga](#21-las-conquistas-a-pie-el-nido-y-la-oruga)
+- [21. Las conquistas a pie: los pilones y la oruga](#21-las-conquistas-a-pie-los-pilones-y-la-oruga)
 
 ---
 
@@ -831,7 +831,7 @@ sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion
 
 ---
 
-## 21. Las conquistas a pie: el nido y la oruga
+## 21. Las conquistas a pie: los pilones y la oruga
 
 > **Decidido por el dueño** (#754), después de probar en la rama `prototipo-conquistas` a
 > conquistar andando: «se ve bien el gameplay». La muralla se juega quieto y con la cámara fija, y a
@@ -840,22 +840,22 @@ sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion
 
 En las dos llevas tú el Trípode y te sigue tu escuadra.
 
-### El nido
+### Los pilones
 
-Hay que **encerrar el nido con pilones de luz**:
+Hay que **encerrar con pilones de luz la guarida de los bichos**:
 encenderlos todos y aguantar 14 s sin que caiga ninguno.
 
 - **Encender** lleva unos segundos al lado del pilón. Entre dos encendidos sube un **muro de luz**
   que los bichos no cruzan y que protege a sus pilones.
-- **El nido respira:** oleada y calma por turnos, y el marcador lo dice. En la calma se enciende; en
+- **La guarida respira:** oleada y calma por turnos, y el marcador lo dice. En la calma se enciende; en
   la oleada se defiende.
 - Los bichos **muerden los pilones**. El que se apaga conserva media carga.
 - Cada cierto rato sale una **patrulla blindada**, que pide cañonazos.
-- Si se tarda demasiado, **el nido se enfurece** y queda un minuto para cerrarlo.
-- La forma sale de la celda: el nido en medio, con cinco o cuatro pilones, o contra la pared, con
+- Si se tarda demasiado, **los bichos se enfurecen** y queda un minuto para cerrarlo.
+- La forma sale de la celda: la guarida en medio, con cinco o cuatro pilones, o contra la pared, con
   tres.
-- Se pierde si cae el Trípode (o quien mande, si en la escuadra no hay ninguno) o si el nido os
-  echa. **Una celda perdida empieza de cero.**
+- Se pierde si cae el Trípode (o quien mande, si en la escuadra no hay ninguno) o si los bichos os
+  echan. **Una celda perdida empieza de cero.**
 
 ### La oruga
 
@@ -871,14 +871,14 @@ muralla: tiene que sobrevivir al asedio.**
 - Acompañarla sin que nadie la muerda la repara despacio.
 - Se pierde si la destruyen o si cae el Trípode. **Una celda perdida empieza de cero.**
 
-La dificultad crece con el anillo, como en el nido, y **en los anillos 1 y 2 no hay gigante** en el
+La dificultad crece con el anillo, como en los pilones, y **en los anillos 1 y 2 no hay gigante** en el
 asedio. Las cifras están en `catalogo/oruga.json`, puestas a ojo y por lo fácil; las reglas, en
 `frontend/src/game/oruga/simulacion.js`.
 
 ### Qué celda es de qué tipo
 
 Es fijo por celda y lo decide el servidor (`motor/pilones.py`). Van por turnos de cuatro, para que
-dos vecinas procuren no repetir: **una de cada cuatro es oruga**, y del resto hay algo más de nidos
+dos vecinas procuren no repetir: **una de cada cuatro es oruga**, y del resto hay algo más de pilones
 que de murallas. **La primera conquista es siempre la muralla**, para aprender: hasta ganarla, todas
 lo son. Una celda con el muro a medias sigue siendo muralla. La ficha dice el tipo, con su nombre y
 su icono.
@@ -889,7 +889,7 @@ resultado: duración, pilones o tramos, y caídos.
 
 ### El interruptor
 
-«Conquistas a pie», en ☰, bajo «Pruebas». Gobierna el nido y la oruga. Es de cada partida, se guarda en el servidor, empieza
+«Conquistas a pie», en ☰, bajo «Pruebas». Gobierna los pilones y la oruga. Es de cada partida, se guarda en el servidor, empieza
 encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 
 | mando | qué hace |
@@ -904,6 +904,6 @@ encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 | **P** o **Esc**, **M** | pausa y silencio |
 
 En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después) y con
-menos brigada vienen menos bichos. Las cifras del nido están en `catalogo/pilones.json`, puestas a ojo y **a
+menos brigada vienen menos bichos. Las cifras de los pilones están en `catalogo/pilones.json`, puestas a ojo y **a
 propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
-(dos nidos y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.
+(dos guaridas y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.

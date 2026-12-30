@@ -54,7 +54,7 @@ export const NIVELES = { facil: 'fácil', normal: 'normal', dificil: 'difícil' 
 export function resumen(dificultad) {
   if (!dificultad) return ''
   // De las conquistas a pie (§21) solo se dice cuál es.
-  if (dificultad.tipo === 'nido') return 'un nido'
+  if (dificultad.tipo === 'nido') return 'los pilones'
   if (dificultad.tipo === 'oruga') return 'la oruga'
   const giants = Number(dificultad.gigantes ?? 0)
   return [

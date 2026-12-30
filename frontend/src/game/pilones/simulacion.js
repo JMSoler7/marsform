@@ -113,7 +113,7 @@ export function crearConquista(datos) {
       if (S.t < 8 && !P.todos.some((m) => lejos(m, nido) < 19) && !pilones.some((p) => p.carga > 0)) return
       nido.despierto = true
       S.temblor = 0.5
-      di('El nido despierta')
+      di('Despiertan')
       pare(8 * N.ritmo)
     }
     // Oleada y calma, por turnos.
@@ -145,12 +145,12 @@ export function crearConquista(datos) {
     if (!avisado && S.t > tope) {
       avisado = true
       S.temblor = 0.8
-      di('¡El nido se enfurece! Un minuto para cerrarlo', 3.4)
+      di('¡Se enfurecen! Un minuto', 3.4)
     }
     // Sin cerrar, no se alarga más: os echan.
     S.queda = S.t > tope && !nido.cerrado ? tope + 60 - S.t : null
     if (S.queda !== null && S.queda <= 0 && encendidos().length < pilones.length) {
-      acaba('caes', 'El nido os ha echado')
+      acaba('caes', 'Os han echado')
       return
     }
     S.encendiendo = null
@@ -214,7 +214,7 @@ export function crearConquista(datos) {
     if (nido.aguanta < G.aguanta) return
     nido.cerrado = true
     emite('cerrado', { x: nido.x, z: nido.z })
-    di('Nido encerrado', 2.4)
+    di('Encerrado', 2.4)
     acaba('ganas')
   }
 

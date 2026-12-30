@@ -24,7 +24,7 @@ function mision(J) {
     hecho: !p.down, lleno: p.down ? p.carga : p.hp / p.max, mal: !p.down && p.calma < 1.2,
   }))
   const dice = (texto, alerta = false) => ({ texto, alerta, pilones: casillas })
-  if (nido.cerrado) return dice('Nido encerrado')
+  if (nido.cerrado) return dice('Encerrado')
   if (J.pilones.every((p) => !p.down)) {
     return dice(`Aguanta · ${Math.max(0, Math.ceil(G.aguanta - nido.aguanta))} s`, true)
   }
@@ -53,7 +53,7 @@ function consejo(J, hechos, explica) {
 export const NIDO = {
   prueba: '__nido',
   mandos: MANDOS,
-  mapa: 'El nido y sus pilones',
+  mapa: 'Los pilones',
   ganadas: 'marsform.nido_ganadas',
   carga: () => Promise.all([
     import('../game/pilones/simulacion'), import('../game/pilones/escena'),
