@@ -872,12 +872,22 @@ def cuadrilla_libre(soldiers, *, todos=False):
     return crew
 
 
+# Las que pide el tutorial mientras enseña a construir: una por eslabón de `CHAIN`, en
+# `frontend/src/game/tutorial.js`.
+CONQUISTAS_DEL_TUTORIAL = 3
+
+
 def hay_conquistas_a_pie(player):
     """Si ahora hay celdas que se conquistan a pie: con el interruptor encendido y después de haber
-    ganado una conquista, que la primera es la muralla, para aprender.
+    ganado una conquista, que la primera es la muralla, para aprender. Con el tutorial en marcha,
+    después de las que pide: hasta entonces solo enseña la muralla.
     """
-    return (player.conquistas_a_pie
-            and player.conquistas.filter(resultado=ConquistaJugada.GANADA).exists())
+    if not player.conquistas_a_pie:
+        return False
+    ganadas = player.conquistas.filter(resultado=ConquistaJugada.GANADA).count()
+    if ganadas >= CONQUISTAS_DEL_TUTORIAL:
+        return True
+    return ganadas > 0 and Cuenta.tutorial_de(player.user_id) != Cuenta.TUTORIAL_SI
 
 
 def serialize_free_cells(player):
