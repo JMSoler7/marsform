@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Conquistar con la oruga: escoltarla hasta la muralla y aguantar el asedio",
+    "texto": "Nueva conquista a pie: escolta la oruga hasta la muralla, protégela mientras levanta la nueva y quítale los bichos de encima con su descarga (F).",
+    "pr": 760,
+    "issue": 755
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Conquistar un nido a pie: encerrarlo con pilones de luz",
     "texto": "Algunas celdas se conquistan ahora a pie: lleva tu Trípode, rodea el nido con pilones de luz y aguanta hasta encerrarlo.",
     "pr": 759,
