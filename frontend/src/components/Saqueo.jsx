@@ -142,13 +142,7 @@ export default function Saqueo({
                 <b>{hud.nave.texto}</b>
                 <kbd>{hud.nave.cuenta ?? 'F'}</kbd>
               </button>
-              <span className="saqueo-bodega">
-                <b>{formatAmount(hud.monedas)}</b>
-                {hud.material != null && (
-                  <small>{formatAmount(hud.material)} t de {resourceMeta(J.recurso).label.toLowerCase()}</small>
-                )}
-                {hud.monedas >= 5 && <em>A salvo {formatAmount(Math.floor(hud.monedas * J.salva))}</em>}
-              </span>
+              <Bodega monedas={hud.monedas} material={hud.material} recurso={J.recurso} salva={J.salva} />
             </>
           )}
         </div>
@@ -234,6 +228,28 @@ export default function Saqueo({
         </div>
       )}
     </div>
+  )
+}
+
+/** Lo que se lleva encima. Vacía no se ve, pero guarda su hueco para que «Nave» no se mueva. */
+function Bodega({ monedas, material, recurso, salva }) {
+  const meta = resourceMeta(recurso)
+  const dinero = `${formatAmount(monedas)} monedas`
+  const carga = `${formatAmount(material)} t de ${meta.label.toLowerCase()}`
+  return (
+    <span className={`saqueo-bodega${monedas > 0 || material > 0 ? '' : ' vacia'}`}>
+      {monedas > 0 && (
+        <b role="img" aria-label={dinero} title={dinero}>
+          <ResourceIcon resource="money" size={20} />{formatAmount(monedas)}
+        </b>
+      )}
+      {material > 0 && (
+        <small role="img" aria-label={carga} title={carga} style={{ color: meta.color }}>
+          <ResourceIcon resource={recurso} size={20} />{formatAmount(material)} t
+        </small>
+      )}
+      {monedas >= 5 && <em>A salvo {formatAmount(Math.floor(monedas * salva))}</em>}
+    </span>
   )
 }
 

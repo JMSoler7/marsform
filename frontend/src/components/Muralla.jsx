@@ -577,7 +577,7 @@ export default function Muralla({
 
           {hud.combo > 2 && (
             <p className="muralla-combo">
-              <span className="muralla-cifra">×{hud.combo}</span><small>de golpe</small>
+              <span className="muralla-cifra">×{hud.combo}</span>
             </p>
           )}
 

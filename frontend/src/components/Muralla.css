@@ -450,7 +450,6 @@
   text-align: center;
   pointer-events: none;
 }
-.muralla-combo small { display: block; font-size: 18px; font-weight: 600; color: var(--visor-texto); }
 
 .muralla-mandos {
   position: absolute;
