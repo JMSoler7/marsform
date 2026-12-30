@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Tutorial: mientras enseña a construir, todas las celdas son muralla",
+    "texto": "Mientras el tutorial te enseña a construir, tus tres primeras conquistas son siempre de muralla.",
+    "pr": 813,
+    "issue": 811
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Saqueo y conquistas a pie: fuera ceros, rótulo repetido y consejos en frase",
     "texto": "Menos ruido al saquear y conquistar a pie: fuera los «+0» y los rótulos repetidos, los consejos son más cortos y la descarga de la oruga está ahora en la barra de arriba.",
     "pr": 810,
