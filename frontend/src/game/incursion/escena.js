@@ -23,15 +23,16 @@ const TERRENOS = [
 // La muralla de la que se sale: cierra el cañón por detrás de la salida.
 const PUERTA = { x: -7.6, hueco: 3.4, alto: 5.2 }
 
-// Cómo es el nido. `oscuro`, cuánto se apaga el cañón al acercarse; `niebla`, el color al que tira.
+// Cómo es el nido: el del juego es `fauces` (el dueño, 30/12/2026), con los capullos del osario;
+// los otros dos quedan para comparar (`incursioncheck.html?estilo=`). `oscuro`, cuánto se apaga el cañón al acercarse; `niebla`, el color al que tira.
 const ESTILOS = {
   colmena: { quitina: ['#2a121e', '#3a1c30', '#1e0d18'], punta: '#4a2440', brillo: '#c8f04a', venas: '#9fc22e', ira: '#ff3a10', oscuro: 0, niebla: '#1a0a14' },
   fauces: { quitina: ['#140a0c', '#22100f', '#0c0607'], punta: '#5a1410', brillo: '#ff2a10', venas: '#b3200c', ira: '#ff2a10', huevos: ['#5a1c14', '#3a120e', '#7a2a1a'], oscuro: 0.86, niebla: '#070304' },
   osario: { quitina: ['#a89e8a', '#968c7a', '#bdb4a0'], punta: '#d8d0be', brillo: '#7fc8e8', venas: '#8fb8c8', ira: '#4a9fd0', huevos: ['#d9d2c0', '#c4baa4', '#ece6d6'], oscuro: 0.7, niebla: '#141a20' },
 }
 
-export function crearEscena(lienzo, J, { estilo = 'colmena' } = {}) {
-  const EST = ESTILOS[estilo] ?? ESTILOS.colmena
+export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
+  const EST = ESTILOS[estilo] ?? ESTILOS.fauces
   const canon = J.canon
   // Los túneles abiertos llevan la misma barra que el gigante.
   const conBarra = (u, uid, s) => ({
@@ -273,8 +274,8 @@ export function crearEscena(lienzo, J, { estilo = 'colmena' } = {}) {
         return varios(7, (k) => T(QUITINA[k % 3], pt(k / 7), pt((k + 1) / 7), 0.7 - k * 0.08, 0.62 - k * 0.08, 5))
       })), mat.VC)
   }
-  if (estilo === 'osario') {
-    // Capullos colgados de las espinas de atrás, telas entre ellas y montones de huesos.
+  if (estilo !== 'colmena') {
+    // Capullos colgados de las espinas de atrás, con lo que queda de los que entraron antes.
     const cap = varios(11, (i) => {
       const a = -PI / 2 + (i - 5) * 0.27
       const q = nr - rr(2.5, 5.5)
@@ -287,6 +288,10 @@ export function crearEscena(lienzo, J, { estilo = 'colmena' } = {}) {
         i % 3 === 0 ? C('#5f6670', 0.25, 1.1, 0.25, x + 0.3, y - 1.3, z + 0.2, 0.2, 0, 0.3) : T('#d8cdb8', [x, y - 1, z], [x + 0.3, y - 1.9, z + 0.2], 0.08, 0.05, 4),
       ]
     })
+    malla(scene, une(cap), mat.VC)
+  }
+  if (estilo === 'osario') {
+    // Telas entre las espinas y montones de huesos.
     const telas = varios(26, () => {
       const [a, b] = [rr(-PI, 0.2), rr(-PI, 0.2)]
       return T('#e8e1d4', [nx + cos(a) * (nr - 2), rr(3, 9), nz + sin(a) * (nr - 2)], [nx + cos(b) * rr(2, nr - 3), rr(1.5, 7), nz + sin(b) * rr(2, nr - 3)], 0.035, 0.035, 3)
@@ -300,7 +305,7 @@ export function crearEscena(lienzo, J, { estilo = 'colmena' } = {}) {
         B('#f2ecde', 0.32, x, 0.3, z, 1, 0.85, 1.1, 1), B('#141a20', 0.09, x + 0.12, 0.36, z + 0.27), B('#141a20', 0.09, x - 0.12, 0.36, z + 0.27),
       ]
     })
-    malla(scene, une(cap, telas, huesos), mat.VC)
+    malla(scene, une(telas, huesos), mat.VC)
   }
   // Cuanto más cerca del nido, menos luz: al final solo alumbráis vosotros y él.
   const focos = []
