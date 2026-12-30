@@ -116,16 +116,20 @@ class ZonasTests(SimpleTestCase):
                 mapa = zonas.reparto(semilla, 8)
                 colonia, despejadas = {ATERRIZAJE}, set()
                 while len(despejadas) < len(mapa.zonas) - 1:
-                    tiro = zonas.a_tiro(mapa, despejadas=despejadas, colonia=colonia)
-                    quedan = len(mapa.zonas) - 1 - len(despejadas)
-                    self.assertGreaterEqual(len(tiro), min(2, quedan), (semilla, nombre))
+                    vistas = set(colonia).union(
+                        *(mapa.zonas[i].celdas for i in despejadas | {zonas.CASA}))
+                    tiro = zonas.a_tiro(mapa, despejadas=despejadas, conocidas=vistas)
+                    self.assertTrue(tiro, (semilla, nombre))
                     self.assertNotIn(zonas.CASA, tiro)
                     self.assertFalse(set(tiro) & despejadas)
-                    # Todas las que tocan la colonia están.
-                    for x, y in colonia:
-                        for celda in pegadas(x, y) & set(mapa.de):
-                            if mapa.de[celda] not in despejadas | {zonas.CASA}:
-                                self.assertIn(mapa.de[celda], tiro)
+                    # Están las que tocan por un lado algo descubierto, y ninguna más.
+                    for i, zona in enumerate(mapa.zonas):
+                        if i in despejadas | {zonas.CASA}:
+                            continue
+                        colinda = any(
+                            lado in vistas for x, y in zona.celdas
+                            for lado in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+                        self.assertEqual(i in tiro, colinda, (semilla, nombre, i))
                     libres = sorted(
                         celda for celda in mapa.de
                         if celda not in colonia | {(0, 0)}
@@ -136,7 +140,7 @@ class ZonasTests(SimpleTestCase):
                     else:
                         despejadas.add(azar.choice(tiro))
                 self.assertEqual(
-                    zonas.a_tiro(mapa, despejadas=despejadas, colonia=colonia), [])
+                    zonas.a_tiro(mapa, despejadas=despejadas, conocidas=colonia), [])
 
     def test_el_nivel_crece_con_el_anillo_y_la_pista(self):
         niveles = [incursion.nivel(anillo) for anillo in range(2, 21)]
@@ -204,6 +208,23 @@ class ApiTests(ApiBase):
             self.assertIn(nido['pista'], (None, 'gigante', 'hielo', 'deposito'))
             self.assertIn([nido['x'], nido['y']], nido['celdas'])
             self.assertEqual(nido['sellados'], [])
+
+    def test_el_mapa_trae_toda_la_niebla_por_sectores(self):
+        niebla = self.jugador()['niebla']
+
+        sectores = [n['celdas'] for n in niebla['nidos']] + niebla['lejos']
+        celdas = [tuple(c) for sector in sectores for c in sector]
+        self.assertEqual(len(celdas), len(set(celdas)))
+        self.assertEqual(
+            set(celdas) | {tuple(c) for c in niebla['conocidas']}, set(self.player.reparto().de))
+
+    def test_despejar_una_zona_pone_a_tiro_las_que_colindan_con_ella(self):
+        mapa = self.player.reparto()
+        antes = {(n['x'], n['y']) for n in self.nidos()}
+        self.player.recordar(mapa.zonas[mapa.de[min(antes)]].celdas)
+
+        nuevos = {(n['x'], n['y']) for n in self.nidos()} - antes
+        self.assertTrue(nuevos)
 
     def test_empezar_da_semilla_nivel_tuneles_y_automatas_ocupados(self):
         partida = self.empezada()

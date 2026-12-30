@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { crearEscenario } from '../incursion/escenario'
 import { COLORES } from '../muralla/colores'
-import { dibujaCupulas } from '../muralla/invernaderos'
+import { dibujaEdificios } from '../muralla/colonia'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { C, une, varios } from '../muralla/piezas'
 import { crearLotes } from './lotes'
@@ -10,9 +10,9 @@ import { crearLotes } from './lotes'
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#5d7a2c', 0.4]
-// La colonia, detrás de la salida: `[x, z, radio]` de cada cúpula y el llano que las sostiene.
+// La colonia, detrás de la salida: `[x, z, plano, escala]` de cada edificio y el llano que las sostiene.
 // Quedan en el borde del primer encuadre, sin tapar a nadie.
-const CUPULAS = [[-57.6, -6.5, 3.2], [-54.5, 3, 2.7]]
+const COLONIA = [[-57.6, -6.5, 'banco', 1.7], [-54.5, 3, 'solar', 1.5]]
 const LLANO = [-54, -3, 12]
 
 export function crearEscena(lienzo, J) {
@@ -50,7 +50,7 @@ export function crearEscena(lienzo, J) {
   malla(guarida, une(varios(9, (i) => tinta(pon(ico(0.62, 1), cos(i * 0.7) * q * 0.75, nido.r * 0.55 + (i % 3) * 0.4, sin(i * 0.7) * q * 0.75), '#fff'))), bocaNido, false)
 
   // ---------- la colonia, detrás ----------
-  dibujaCupulas(scene, mat, CUPULAS)
+  dibujaEdificios(scene, mat, COLONIA)
 
   const anillo = (r, color, orden = 4) => {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.55, r, 96, 1, PI / 2, -PI * 2).rotateX(-PI / 2),

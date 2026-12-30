@@ -4,10 +4,6 @@
  * Son los mismos dibujos que en el mapa en 2D (`render/overlay.js` y compañía), que pintan en
  * coordenadas de una rejilla plana. Aquí solo se tumba el lienzo para que cada uno caiga en su sitio.
  */
-import { drawHint } from '../../render/fog'
-import { cellKey } from '../city'
-import { inFog } from '../niebla'
-
 /**
  * Dónde cae el punto (x, y) del mapa en la pantalla. `lente` es de `vista.js` y `c`, la cámara.
  */
@@ -42,35 +38,29 @@ export function deFrente(ctx, lente, c, x, y, alto, tile, dibuja) {
   ctx.restore()
 }
 
-const VERDE = '#d4f04a'
-
-/** Lo que se intuye en la niebla y el contorno de la zona que tapa cada nido a tiro. */
-export function marcaNiebla(ctx, lente, c, s, tile, reloj) {
-  const { pistas = [], nidos = [] } = s.player?.niebla ?? {}
-  pistas.forEach((p) => deFrente(ctx, lente, c, p.x + 0.5, p.y + 0.5, 0, tile, () => drawHint(ctx, p, tile, reloj)))
-  const oculta = (x, y) => inFog(s.known, x, y)
-  nidos.forEach(({ celdas }) => {
-    const zona = new Set(celdas.map(([x, y]) => cellKey(x, y)))
-    ctx.save()
-    ctx.beginPath()
-    celdas.forEach(([x, y]) => {
-      if (!oculta(x, y)) return
-      for (const [dx, dy, x0, y0, x1, y1] of [[0, -1, 0, 0, 1, 0], [1, 0, 1, 0, 1, 1], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1]]) {
-        if (zona.has(cellKey(x + dx, y + dy)) && oculta(x + dx, y + dy)) continue
-        const a = enPantalla(lente, c, x + x0, y + y0)
-        const b = enPantalla(lente, c, x + x1, y + y1)
-        ctx.moveTo(a.x, a.y)
-        ctx.lineTo(b.x, b.y)
-      }
-    })
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = 'rgba(30,14,8,.55)'
-    ctx.lineWidth = Math.max(3, tile * 0.07)
-    ctx.stroke()
-    ctx.setLineDash([tile * 0.14, tile * 0.1])
-    ctx.strokeStyle = VERDE
-    ctx.lineWidth = Math.max(1.5, tile * 0.03)
-    ctx.stroke()
-    ctx.restore()
-  })
+/**
+ * El rótulo del sector señalado, junto al ratón: qué da entrar, o que todavía no se llega. `en` es la
+ * casilla señalada.
+ */
+export function rotulaSector(ctx, lente, c, sector, en) {
+  const { nido, celdas } = sector
+  const p = enPantalla(lente, c, en.x + 0.5, en.y + 0.2)
+  const texto = nido ? `Nido ${nido.nivel} · ${celdas.length} ${celdas.length === 1 ? 'celda' : 'celdas'}` : 'Aún no colinda'
+  ctx.save()
+  ctx.font = '600 13px "Chakra Petch", sans-serif'
+  const w = ctx.measureText(texto).width + 20
+  const x = p.x - w / 2
+  const y = p.y - 44
+  ctx.fillStyle = 'rgba(16,10,12,.86)'
+  ctx.strokeStyle = nido ? '#58d8e8' : '#8a7f92'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, 26, 4)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = nido ? '#e8fbff' : '#c9c0cf'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(texto, p.x, y + 13.5)
+  ctx.restore()
 }

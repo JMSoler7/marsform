@@ -131,6 +131,13 @@ export function crearPiezas() {
     mata: () => una(une(B('#fff', 0.24, 0, 0.18, 0, 1, 1.1, 1, 1), B('#e8f0c8', 0.17, 0.2, 0.12, 0.1, 1, 1, 1, 1)), mat.VC),
     mesa: () => una(une(varios(4, (k) => tinta(new THREE.CylinderGeometry(0.93 - k * 0.13, 1 - k * 0.13, 0.25, 9)
       .rotateY(k * 0.5).translate(0, (k + 0.5) * 0.25, 0), k % 2 ? ROCA[3] : ROCA[4]))), mat.VC, false),
+    /** Un depósito en la niebla: cristales tan altos que asoman. Sin decir de qué es. */
+    veta: () => una(une(varios(6, (k) => {
+      const a = k * 1.05 + 0.4
+      const h = [5.2, 4.5, 4.2, 4.8, 4, 4.4][k]
+      const r = k ? 0.8 : 0
+      return T(k % 2 ? '#e2a36a' : '#b8693c', [cos(a) * r * 0.7, 0, sin(a) * r * 0.7], [cos(a) * r * 1.35, h, sin(a) * r * 1.35], 1.15, 0.05, 5)
+    })), mat.METAL),
     hielo: () => una(mergeGeometries(vetas.hielo()), hielo),
     metales: () => una(une(vetas.metales()), mat.METAL),
     minerales: () => una(une(vetas.minerales()), mat.METAL),

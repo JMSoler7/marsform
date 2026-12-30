@@ -524,7 +524,7 @@ class Partida:
         """La zona en la que toca hacer incursión, o `None`: la más cercana a tiro."""
         cubiertas = self.despejadas | {
             i for i, zona in enumerate(self.mapa.zonas) if zona.celdas <= self.vistas}
-        tiro = zonas.a_tiro(self.mapa, despejadas=cubiertas, colonia=set(self.parcelas))
+        tiro = zonas.a_tiro(self.mapa, despejadas=cubiertas, conocidas=self.vistas)
         return min(tiro, key=lambda i: (zonas.anillo(*self.mapa.zonas[i].nido), i), default=None)
 
     def defensa(self, x, y):

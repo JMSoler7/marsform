@@ -14,8 +14,6 @@ CASA = 0
 # celda y media cada dos anillos o así.
 CELDAS_CERCA = 10
 CELDAS_LEJOS = 20
-# Cuántos nidos se procura que haya a tiro.
-A_TIRO_MINIMO = 2
 
 
 class Zona(NamedTuple):
@@ -132,28 +130,14 @@ def reparto(semilla, radio):
     return Reparto(hechas, de)
 
 
-def a_tiro(mapa, *, despejadas, colonia):
+def a_tiro(mapa, *, despejadas, conocidas):
     """Los índices de las zonas con nido a las que se puede entrar, ordenados.
 
-    Están a tiro las zonas sin despejar que tocan una celda de la colonia (diagonales incluidas).
-    Si son menos de `A_TIRO_MINIMO` —se ha despejado alrededor y todavía no se ha conquistado
-    hasta allí— se completan con las más cercanas: mientras quede niebla siempre hay a dónde ir.
-    `despejadas` son índices; la de casa no cuenta nunca.
+    Como al conquistar, solo lo que colinda: las zonas sin despejar con una celda pegada, por un
+    lado, a algo ya descubierto. Lo descubierto son `conocidas`, la zona de casa y las de
+    `despejadas` (índices). El sector no tiene huecos, así que mientras quede niebla hay alguna.
     """
-    pendientes = set(range(len(mapa.zonas))) - set(despejadas) - {CASA}
-    hay = set()
-    vistas = set(colonia) or {(0, 0)}
-    orilla = vistas
-    distancia = 0
-    while pendientes - hay and orilla and (distancia <= 1 or len(hay) < A_TIRO_MINIMO):
-        nuevas = {mapa.de[c] for c in orilla if c in mapa.de} & pendientes - hay
-        if distancia <= 1:
-            hay |= nuevas
-        else:
-            hay.update(sorted(nuevas)[:A_TIRO_MINIMO - len(hay)])
-        orilla = {
-            vecina for celda in orilla for vecina in _alrededor(*celda)
-            if vecina in mapa.de and vecina not in vistas}
-        vistas = vistas | orilla
-        distancia += 1
-    return sorted(hay)
+    cubiertas = set(despejadas) | {CASA}
+    vistas = set(conocidas).union(*(mapa.zonas[indice].celdas for indice in cubiertas))
+    return sorted({
+        mapa.de[lado] for celda in vistas for lado in _lados(*celda) if lado in mapa.de} - cubiertas)

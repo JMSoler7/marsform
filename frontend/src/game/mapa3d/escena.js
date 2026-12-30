@@ -311,6 +311,10 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
       if (!ve(x, y)) return
       quieto.pon('nido', medio(x), planeta.suelo.altura(medio(x), medio(y)), medio(y), { s: 0.95 })
     })
+    // Lo que se intuye en la niebla: de un depósito, las puntas que asoman por encima del polvo.
+    ;(s.player?.niebla?.pistas ?? []).forEach(({ x, y, veta }) => {
+      if (veta && ve(x, y)) quieto.pon('veta', medio(x), 0, medio(y) + 0.6, { s: 1, giro: h01(x, y, 190) * 6.3 })
+    })
     quieto.acaba()
     if (bichos.length > TOPE_BICHOS) {
       // Los más cercanos al centro de la pantalla.
@@ -466,6 +470,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
       if (nuevo) planeta.suelo.pon(s.enclosed, s.player?.etapas)
       if (nuevo || visto.known !== s.known || visto.seen !== s.seen) planeta.niebla.pon(s)
       planeta.niebla.abre(apertura, reloj)
+      planeta.niebla.senala(s.sector ?? null, reloj)
       // Se monta con dos casillas de más, para no repetirlo en cada paso de la cámara.
       const cabe = montado && r.startX >= montado.startX && r.endX <= montado.endX
         && r.startY >= montado.startY && r.endY <= montado.endY

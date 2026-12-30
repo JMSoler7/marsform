@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { crearEscenario } from '../incursion/escenario'
 import { COLORES } from '../muralla/colores'
-import { dibujaCupulas } from '../muralla/invernaderos'
+import { dibujaEdificios } from '../muralla/colonia'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearLotes } from '../pilones/lotes'
@@ -10,8 +10,8 @@ import { crearLotes } from '../pilones/lotes'
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#b07a3a', 0.35]
-// La colonia, pegada por detrás a la muralla vieja: `[x, z, radio]` de cada cúpula.
-const CUPULAS = [[-47.5, -21, 3.4], [-48.5, -7.5, 3.9], [-47.5, 7.5, 3]]
+// La colonia, pegada por detrás a la muralla vieja: `[x, z, plano, escala]` de cada edificio.
+const COLONIA = [[-47.5, -21, 'solar', 1.8], [-48.5, -7.5, 'banco', 2], [-47.5, 7.5, 'piezas', 1.7]]
 
 export function crearEscena(lienzo, J) {
   const { M, S, oruga: o } = J
@@ -39,8 +39,8 @@ export function crearEscena(lienzo, J) {
     return luz
   })
 
-  // ---------- la colonia: las cúpulas, la muralla vieja y sus torres ----------
-  dibujaCupulas(scene, mat, CUPULAS)
+  // ---------- la colonia: sus edificios, la muralla vieja y sus torres ----------
+  dibujaEdificios(scene, mat, COLONIA)
   /** Un tramo de muro macizo de `a` a `b`, apoyado en el suelo. */
   const tramo = (a, b, alto, claro) => {
     const l = hypot(b[0] - a[0], b[1] - a[1])
