@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Nido y oruga: marcador y avisos de una o dos palabras",
+    "texto": "En el nido y la oruga, el marcador y los avisos dicen ahora una o dos palabras, para leerlos de un vistazo en plena pelea.",
+    "pr": 768,
+    "issue": 765
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Nido y oruga: la colonia, con las cúpulas de cristal de la muralla en vez de bolas verdes",
     "texto": "En el nido y en la oruga, la colonia se ve ahora con sus cúpulas de cristal y bosque dentro, en vez de bolas verdes.",
     "pr": 767,
