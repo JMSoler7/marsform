@@ -399,7 +399,7 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 2. **Si la terraformación vuelve más adelante** (se quitó en la #830) y, si vuelve, con qué forma. Hasta
    que se decida, no se construye nada de ella.
 3. **Cómo se abre Ceniza**, el segundo planeta: irá en una ampliación (DLC, #831). Su código y el de
-   las expediciones se conservan (en pausa: #281, #282, #301, #302, #316).
+   las expediciones se conservan. Hay que rediseñarlo desde cero (#838).
 4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
    cada planeta es más grande?
 5. ~~**El dinero**~~: resuelta el 29/12/2026: la fuente fuerte de monedas y material es el saqueo
