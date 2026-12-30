@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Incursión sin Trípode en pie: la ficha del nido y la derrota llevan al saqueo",
+    "texto": "Si tu Trípode está averiado, la ficha del nido y la derrota de la incursión te llevan ahora al saqueo, con un Trípode de repuesto.",
+    "pr": 761,
+    "issue": 751
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Conquistar con la oruga: escoltarla hasta la muralla y aguantar el asedio",
     "texto": "Nueva conquista a pie: escolta la oruga hasta la muralla, protégela mientras levanta la nueva y quítale los bichos de encima con su descarga (F).",
     "pr": 760,
