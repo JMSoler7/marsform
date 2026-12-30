@@ -1,0 +1,221 @@
+"""La conquista a pie, encerrar un nido con pilones (`docs/diseno.md` §21)."""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth.models import User
+from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from . import terrain
+from .catalogo import PILONES
+from .models import Averia, ConquistaJugada, Parcel, Planeta, Player
+from .motor import pilones
+from .serializers import azar_de_celda
+
+API = '/api/marsform/'
+
+
+class MotorTests(SimpleTestCase):
+
+    def tipos(self, semilla):
+        lado = range(-10, 11)
+        return {
+            (x, y): pilones.tipo_de(
+                x, y, semilla, azar_de_celda(x, y, semilla), reglas=PILONES)
+            for x in lado for y in lado}
+
+    def test_algo_mas_de_la_mitad_son_nido_y_las_vecinas_procuran_no_repetir(self):
+        for semilla in (1, 2, 12345):
+            with self.subTest(semilla=semilla):
+                tipos = self.tipos(semilla)
+                nidos = sum(tipo == pilones.NIDO for tipo in tipos.values()) / len(tipos)
+                self.assertTrue(0.52 < nidos < 0.65, nidos)
+                parejas = [
+                    tipo != tipos[x + dx, y + dy]
+                    for (x, y), tipo in tipos.items() for dx, dy in ((1, 0), (0, 1))
+                    if (x + dx, y + dy) in tipos]
+                self.assertGreater(sum(parejas) / len(parejas), 0.75)
+
+    def dificultad(self, anillo, azar=0, cuadrilla=None):
+        return pilones.dificultad(anillo, azar=azar, cuadrilla=cuadrilla or [], reglas=PILONES)
+
+    def test_el_nivel_sale_del_anillo(self):
+        self.assertEqual(
+            [self.dificultad(anillo)['nivel'] for anillo in (1, 2, 3, 5, 6, 20)],
+            ['facil', 'facil', 'normal', 'normal', 'dificil', 'dificil'])
+
+    def test_la_forma_da_cinco_cuatro_o_tres_pilones(self):
+        self.assertEqual(
+            [self.dificultad(1, azar=azar)['pilones'] for azar in (0, 1, 2)], [5, 4, 3])
+
+    def test_con_menos_brigada_vienen_menos_y_muerden_menos(self):
+        poca, entera = self.dificultad(3, cuadrilla=[{'fuerza': 1}]), self.dificultad(3)
+        self.assertLess(poca['ritmo'], entera['ritmo'])
+        self.assertLess(poca['dano'], entera['dano'])
+
+    def revisar(self, **cambios):
+        datos = dict(
+            ganada=True, pilones=5, duracion=60, caidos=[], automatas=[1, 2], transcurrido=60,
+            dificultad=self.dificultad(1), reglas=PILONES)
+        datos.update(cambios)
+        return pilones.revisar(**datos)
+
+    def test_que_se_cree_del_final(self):
+        self.assertIsInstance(self.revisar(), pilones.Final)
+        self.assertIsInstance(
+            self.revisar(ganada=False, pilones=0, duracion=0, transcurrido=0), pilones.Final)
+        casos = (
+            (pilones.PILONES, {'pilones': 4}),
+            (pilones.PILONES, {'pilones': 6, 'ganada': False}),
+            (pilones.PILONES, {'pilones': None}),
+            (pilones.DURACION, {'duracion': 20}),
+            (pilones.DURACION, {'duracion': 120}),
+            (pilones.DURACION, {'duracion': 60, 'transcurrido': 5}),
+            (pilones.DURACION, {'duracion': float('nan')}),
+            (pilones.CAIDOS, {'caidos': [3]}),
+            (pilones.CAIDOS, {'caidos': [1, 1]}),
+        )
+        for motivo, cambios in casos:
+            with self.subTest(cambios=cambios):
+                self.assertEqual(self.revisar(**cambios), pilones.Rechazo(motivo))
+
+
+@override_settings(GAME_NIEBLA=False)
+class ApiTests(TestCase):
+
+    def setUp(self):
+        user = User.objects.create_user(username='pilones', password='pilones123')
+        self.client.defaults['HTTP_AUTHORIZATION'] = (
+            f'Bearer {RefreshToken.for_user(user).access_token}')
+        self.jugador()
+        self.player = Player.objects.get(user=user)
+
+    def jugador(self):
+        response = self.client.get(API + 'player/')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def post(self, ruta, datos):
+        return self.client.post(API + ruta, datos, content_type='application/json')
+
+    def ficha(self, x, y):
+        return self.client.get(API + 'parcels/briefing/', {'x': x, 'y': y}).json()
+
+    def aprendida(self):
+        """Una conquista ya ganada: desde entonces hay nidos."""
+        parcel, _ = Parcel.objects.get_or_create(planeta=Planeta.de(self.player), x=9, y=9)
+        ConquistaJugada.objects.create(
+            player=self.player, parcel=parcel, semilla=1, dificultad={},
+            resultado=ConquistaJugada.GANADA, iniciada_en=self.player.last_tick_at)
+
+    def nido(self):
+        """Una celda pegada a la colonia que sea de nido."""
+        for x, y in ((1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (0, 2)):
+            if self.ficha(x, y).get('tipo') == 'nido' and self.ficha(x, y)['adjacent']:
+                return x, y
+        # No puede pasar: van en damero.
+        return self.fail('no hay ningún nido junto a la colonia')
+
+    def empezar(self, x, y):
+        response = self.post('conquista/empezar/', {'x': x, 'y': y})
+        self.assertEqual(response.status_code, 201, response.content)
+        return response.json()
+
+    def terminar(self, partida, ganada, caidos=(), **cambios):
+        datos = {
+            'partida': partida['partida'], 'ganada': ganada, 'duracion': 90,
+            'pilones': partida['dificultad']['pilones'] if ganada else 1, 'caidos': list(caidos)}
+        return self.post('conquista/terminar/', {**datos, **cambios})
+
+    def adelantar(self, segundos=120):
+        for game in ConquistaJugada.objects.filter(resultado=''):
+            game.iniciada_en -= timedelta(seconds=segundos)
+            game.save(update_fields=['iniciada_en'])
+
+    def test_la_primera_conquista_es_la_muralla(self):
+        self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 0), (-1, 0), (0, -1))},
+                         {'muralla'})
+        self.assertEqual(self.empezar(1, 0)['tipo'], 'muralla')
+
+    def test_el_interruptor_cambia_la_celda_en_los_dos_sentidos(self):
+        self.assertTrue(self.jugador()['conquistas_a_pie'])
+        self.aprendida()
+        x, y = self.nido()
+        for activas, tipo in ((False, 'muralla'), (True, 'nido')):
+            response = self.post('player/a-pie/', {'activas': activas})
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()['player']['conquistas_a_pie'], activas)
+            self.assertEqual(self.ficha(x, y)['tipo'], tipo)
+        self.assertEqual(self.post('player/a-pie/', {'activas': 'sí'}).status_code, 400)
+
+    def test_una_celda_con_el_muro_a_medias_sigue_siendo_muralla(self):
+        self.aprendida()
+        x, y = self.nido()
+        Parcel.objects.update_or_create(
+            planeta=Planeta.de(self.player), x=x, y=y,
+            defaults={'muralla': [1, 0.5, 0, 0, 0, 0.2, 0.4]})
+        self.assertEqual(self.ficha(x, y)['tipo'], 'muralla')
+
+    def test_la_ficha_y_la_partida_dicen_lo_mismo(self):
+        self.aprendida()
+        x, y = self.nido()
+        ficha = self.ficha(x, y)
+        partida = self.empezar(x, y)
+
+        self.assertEqual(partida['tipo'], 'nido')
+        self.assertEqual(ficha['nido']['pilones'], partida['dificultad']['pilones'])
+        self.assertEqual(set(partida['reglas']), {'reglas', 'pilon', 'respira'})
+        self.assertEqual(
+            self.jugador()['conquistas'],
+            [{'partida': partida['partida'], 'x': x, 'y': y, 'tipo': 'nido'}])
+
+    def test_ganar_paga_lo_de_la_ficha(self):
+        self.aprendida()
+        x, y = self.nido()
+        ficha = self.ficha(x, y)
+        partida = self.empezar(x, y)
+        self.adelantar()
+
+        response = self.terminar(partida, True)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Decimal(response.json()['botin']), Decimal(ficha['loot']))
+        self.assertEqual(response.json()['parcel']['owner'], 'pilones')
+        self.assertFalse(Averia.objects.exists())
+
+    def test_perder_averia_a_los_caidos_y_la_celda_empieza_de_cero(self):
+        self.aprendida()
+        x, y = self.nido()
+        partida = self.empezar(x, y)
+
+        response = self.terminar(
+            partida, False, duracion=0, caidos=[partida['automatas'][0]['id']])
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Averia.objects.count(), 1)
+        parcel = Parcel.objects.get(planeta=Planeta.de(self.player), x=x, y=y)
+        self.assertIsNone(parcel.owner)
+        self.assertEqual(parcel.muralla, [])
+        self.assertEqual(self.ficha(x, y)['tipo'], 'nido')
+
+    def test_no_se_gana_sin_todos_los_pilones_ni_antes_de_tiempo(self):
+        self.aprendida()
+        x, y = self.nido()
+        partida = self.empezar(x, y)
+
+        self.assertEqual(self.terminar(partida, True, duracion=1).status_code, 400)
+        self.adelantar()
+        self.assertEqual(self.terminar(partida, True, pilones=1).status_code, 400)
+        self.assertFalse(Parcel.objects.filter(
+            planeta=Planeta.de(self.player), x=x, y=y, owner=self.player).exists())
+
+    def test_la_forma_es_fija_para_cada_celda(self):
+        self.aprendida()
+        x, y = self.nido()
+        primera = self.empezar(x, y)
+        self.terminar(primera, False, duracion=0)
+        segunda = self.empezar(x, y)
+
+        self.assertEqual(primera['semilla'], segunda['semilla'])
+        self.assertEqual(primera['dificultad']['forma'], segunda['dificultad']['forma'])
+        self.assertEqual(primera['dificultad']['anillo'], terrain.cell_ring(x, y))

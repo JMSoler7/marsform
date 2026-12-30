@@ -43,7 +43,7 @@ export default function SidePanel({
   section, onSection, error, player, config, blueprints,
   busy, buildTarget, collapsed, onToggle,
   onBuild, onArm, onShowSources, onLoot, onLogout,
-  onReset, onNews, onTutorial, onRaids,
+  onReset, onNews, onTutorial, onRaids, onOnFoot,
   // La ficha que se queda cogida: se instala con un clic en el mapa, y con Ctrl no se suelta. Ver
   // `GamePage` y `MapCanvas`.
   armed,
@@ -128,6 +128,7 @@ export default function SidePanel({
             config={config}
             player={player}
             onRaids={onRaids}
+            onOnFoot={onOnFoot}
             onReset={onReset}
             onNews={onNews}
             onTutorial={onTutorial}

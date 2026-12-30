@@ -19,20 +19,19 @@ from . import support
 from . import terrain
 from . import visor
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .catalogo import INCURSION, MURALLA, SAQUEO
+from .catalogo import INCURSION, MURALLA, PILONES, SAQUEO
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (construccion, expedicion, incursion, muralla, niebla, obras_de_planeta, parte,
-    planeta, poblacion, reservas, saqueo, talleres, toma, terraformacion, zonas)
+                    pilones, planeta, poblacion, reservas, saqueo, talleres, toma, terraformacion,
+                    zonas)
 from .serializers import (
-    blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint, serialize_briefing,
-    serialize_game,
-    serialize_parcel, serialize_player, serialize_reserves, serialize_soldier_type,
-    serialize_story,
-)
+    azar_de_celda, blueprint_levels, cuadrilla_libre, escuadra_propuesta, serialize_blueprint,
+    serialize_briefing, serialize_game, serialize_parcel, serialize_player, serialize_reserves,
+    serialize_soldier_type, serialize_story, tipo_de_celda)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -90,6 +89,7 @@ GAME_REFUSED = {
     muralla.SIN_CERRAR: 'La partida no está ganada: queda muro por cerrar',
     muralla.CERRADA: 'Con el muro cerrado, la partida está ganada',
     muralla.CAIDOS: 'Los autómatas caídos no son de esta partida',
+    pilones.PILONES: 'Los pilones encendidos no cuadran con la partida',
 }
 NOT_IN_RANGE = 'Ese nido no está a tiro'
 NO_LEADER = 'El Trípode no está libre'
@@ -1099,12 +1099,12 @@ def _game_at(player, x, y):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def start_game(request):
-    """Empezar a jugar la conquista de una celda (`docs/diseno.md` §18).
+    """Empezar a jugar la conquista de una celda (`docs/diseno.md` §18 y §21).
 
     Entran los de `escuadra` (una lista de chasis, uno por autómata, todos libres y como mucho los
     de `muralla.json`), que quedan ocupados hasta que se termine; sin ella, la propuesta (ver
-    `motor.muralla.proponer`). Devuelve la semilla, la dificultad, las alturas de las que se parte y
-    los autómatas.
+    `motor.muralla.proponer`). Devuelve el `tipo`, la semilla, la dificultad, los autómatas y, según
+    el tipo, las alturas de las que se parte y el tirador o las reglas del nido.
     """
     x, y, error = _target_coords(request)
     if error:
@@ -1138,14 +1138,21 @@ def start_game(request):
         player.escuadra = muralla.recordar(chassis, chosen, reglas=MURALLA)
         player.save(update_fields=['escuadra'])
 
-    heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
     seed = player.map_seed
+    kind = tipo_de_celda(parcel, player)
+    crew_stats = [stats for _, stats in crew]
+    if kind == pilones.NIDO:
+        heights = None
+        difficulty = pilones.dificultad(
+            parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
+    else:
+        heights = muralla.alturas_de(parcel.muralla, reglas=MURALLA)
+        difficulty = muralla.dificultad(
+            parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
+            alturas=heights, cuadrilla=crew_stats, reglas=MURALLA)
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
-        semilla=terrain.cell_hash(x + seed, y + seed * 7),
-        dificultad=muralla.dificultad(
-            parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
-            alturas=heights, cuadrilla=[stats for _, stats in crew], reglas=MURALLA))
+        semilla=terrain.cell_hash(x + seed, y + seed * 7), dificultad=difficulty)
     automata = []
     for soldier, stats in crew:
         unit = ConquistaAutomata.objects.create(conquista=game, soldier=soldier)
@@ -1153,10 +1160,12 @@ def start_game(request):
             'id': unit.pk, 'soldier': soldier.pk, 'chasis': soldier.soldier_type.key,
             'nombre': soldier.soldier_type.name, 'nivel': soldier.level, **stats})
 
+    how = ({'reglas': {clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')}}
+           if kind == pilones.NIDO else
+           {'alturas': heights, 'tirador': muralla.tirador(reglas=MURALLA)})
     return Response({
-        'partida': game.pk, 'x': x, 'y': y, 'semilla': game.semilla,
-        'dificultad': game.dificultad, 'alturas': heights, 'automatas': automata,
-        'tirador': muralla.tirador(reglas=MURALLA),
+        'partida': game.pk, 'tipo': kind, 'x': x, 'y': y, 'semilla': game.semilla,
+        'dificultad': game.dificultad, 'automatas': automata, **how,
         'player': serialize_player(player, active),
     }, status=201)
 
@@ -1165,10 +1174,11 @@ def start_game(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def finish_game(request):
-    """Terminar una conquista jugada. Pide `partida`, `ganada`, `alturas`, `duracion` y `caidos`
-    (los `id` de autómata que dio `start_game`).
+    """Terminar una conquista jugada. Pide `partida`, `ganada`, `duracion`, `caidos` (los `id` de
+    autómata que dio `start_game`) y, según el tipo, las `alturas` del muro o los `pilones`
+    encendidos.
 
-    Ganada, la celda es tuya. Perdida, se queda con sus tramos y los
+    Ganada, la celda es tuya. Perdida, se queda con sus tramos (un nido, no) y los
     caídos se averían un rato, más largo cuanto más lejos está la celda (`averia_segundos` en la
     respuesta). Rendirse es perder.
     """
@@ -1184,12 +1194,17 @@ def finish_game(request):
         return Response({'error': NO_GAME}, status=400)
 
     units = {unit.pk: unit for unit in game.automatas.all()}
-    result = muralla.revisar(
-        ganada=won, alturas=request.data.get('alturas'), duracion=request.data.get('duracion'),
-        caidos=request.data.get('caidos', []), automatas=units,
-        transcurrido=(now - game.iniciada_en).total_seconds(), dificultad=game.dificultad,
-        reglas=MURALLA)
-    if isinstance(result, muralla.Rechazo):
+    a_pie = game.dificultad.get('tipo') == pilones.NIDO
+    common = {
+        'ganada': won, 'duracion': request.data.get('duracion'),
+        'caidos': request.data.get('caidos', []), 'automatas': units,
+        'transcurrido': (now - game.iniciada_en).total_seconds(), 'dificultad': game.dificultad,
+    }
+    if a_pie:
+        result = pilones.revisar(**common, pilones=request.data.get('pilones'), reglas=PILONES)
+    else:
+        result = muralla.revisar(**common, alturas=request.data.get('alturas'), reglas=MURALLA)
+    if isinstance(result, (muralla.Rechazo, pilones.Rechazo)):
         return Response({'error': GAME_REFUSED[result.motivo]}, status=400)
 
     game.resultado = ConquistaJugada.GANADA if won else ConquistaJugada.PERDIDA
@@ -1206,8 +1221,10 @@ def finish_game(request):
             loot = _take_cell(parcel, player, now)
             parcel.save()
         else:
-            parcel.muralla = result.alturas
-            parcel.save(update_fields=['muralla'])
+            # Un nido perdido empieza de cero: no hay nada que guardar en la celda.
+            if not a_pie:
+                parcel.muralla = result.alturas
+                parcel.save(update_fields=['muralla'])
             until = now + timedelta(seconds=repair)
             for pk in result.caidos:
                 units[pk].caido = True
@@ -1608,6 +1625,22 @@ def set_raids(request):
         player.save(update_fields=['con_incursiones'])
         # Al apagarlas, lo que las torres ya alcanzaban se apunta ahora.
         _keep_watch(player)
+    return Response({'player': serialize_player(player)})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def set_on_foot(request):
+    """El interruptor «Conquistas a pie» de los ajustes: `activas`. Es de cada partida."""
+    wanted = request.data.get('activas')
+    if type(wanted) is not bool:
+        return Response({'error': 'Falta si se encienden'}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    if player.conquistas_a_pie != wanted:
+        player.conquistas_a_pie = wanted
+        player.save(update_fields=['conquistas_a_pie'])
     return Response({'player': serialize_player(player)})
 
 

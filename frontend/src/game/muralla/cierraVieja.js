@@ -1,4 +1,5 @@
 import api from '../../api/client'
+import { cierraVieja as cierraNido } from '../pilones/cierraVieja'
 
 // La partida que se está jugando, por si se recarga a medias: `{ partida, ...resultado() }`.
 const CLAVE = 'marsform.muralla_a_medias'
@@ -51,8 +52,14 @@ async function mandaGuardada(partida, { alturas, duracion, caidos }) {
  * averían. Sin ello, o si el servidor no lo acepta, la celda se queda como al empezar.
  *
  * Va aparte del minijuego para que la pantalla principal lo use sin bajarse su trozo del build.
+ * `abierta` es una de `player.conquistas`: la de un nido (§21) se cierra a su manera.
  */
-export async function cierraVieja({ partida, x, y }) {
+export async function cierraVieja(abierta) {
+  if (abierta.tipo === 'nido') {
+    await cierraNido(abierta)
+    return
+  }
+  const { partida, x, y } = abierta
   const datos = guardada(partida)
   if (datos) {
     try {

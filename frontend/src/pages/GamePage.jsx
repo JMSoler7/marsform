@@ -37,6 +37,7 @@ import {
   CELL, cellAction, opensCatalogue, opensDetail,
 } from '../game/selection'
 import Muralla from '../components/Muralla'
+import Pilones from '../components/Pilones'
 import Incursion from '../components/Incursion'
 import Saqueo from '../components/Saqueo'
 import SaqueoEntrada from '../components/SaqueoEntrada'
@@ -334,6 +335,10 @@ export default function GamePage() {
   useEffect(() => {
     if (briefing) loadBriefing(briefing.x, briefing.y)
   }, [crew, loadBriefing])
+  // Y el tipo de la celda, del interruptor «Conquistas a pie».
+  useEffect(() => {
+    if (briefing) loadBriefing(briefing.x, briefing.y)
+  }, [player?.conquistas_a_pie])
 
   /*
    * **La ventana de vuelta.** Solo sale si hay parte de la colonia: las
@@ -794,6 +799,20 @@ export default function GamePage() {
     }
   }
 
+  /** El interruptor «Conquistas a pie» (§21): cambia el tipo de las celdas, sin recargar. */
+  const saveOnFoot = async (activas) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.post('/marsform/player/a-pie/', { activas })
+      syncPlayer(res.data.player)
+    } catch (e) {
+      setError(e.response?.data?.error || 'No se ha podido cambiar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   /** El interruptor «Incursiones» (§19): cambia cómo se despeja la niebla, sin recargar. */
   const saveRaids = async (activas) => {
     setBusy(true)
@@ -813,9 +832,12 @@ export default function GamePage() {
   const handleConquer = (cell) => {
     enciendeSonido()
     setError(null)
-    const own = briefing?.propia && briefing.x === cell.x && briefing.y === cell.y
+    const shown = briefing?.x === cell.x && briefing.y === cell.y ? briefing : null
     squad.current = null
-    setConquista({ x: cell.x, y: cell.y, escuadra: own ? briefing.escuadra.chasis : undefined })
+    setConquista({
+      x: cell.x, y: cell.y, tipo: shown?.tipo,
+      escuadra: shown?.propia ? shown.escuadra.chasis : undefined,
+    })
   }
 
   /** De vuelta al mapa, con la celda jugada delante. */
@@ -1227,26 +1249,29 @@ export default function GamePage() {
         </div>
       )}
 
-      {conquista && player && (
-        <Muralla
-          key={intento}
-          celda={conquista}
-          player={player}
-          onPlayer={syncPlayer}
-          onParcel={applyParcel}
-          onClose={closeConquest}
-          onWon={showConquest}
-          onLoot={() => {
-            closeConquest()
-            handleLoot()
-          }}
-          onRetry={() => {
-            // La elegida ya está guardada: de nuevo entra la propuesta, con los que sigan libres.
-            setConquista(({ x, y }) => ({ x, y }))
-            setIntento((n) => n + 1)
-          }}
-        />
-      )}
+      {conquista && player && (() => {
+        const Conquest = conquista.tipo === 'nido' ? Pilones : Muralla
+        return (
+          <Conquest
+            key={intento}
+            celda={conquista}
+            player={player}
+            onPlayer={syncPlayer}
+            onParcel={applyParcel}
+            onClose={closeConquest}
+            onWon={showConquest}
+            onLoot={() => {
+              closeConquest()
+              handleLoot()
+            }}
+            onRetry={() => {
+              // La elegida ya está guardada: de nuevo entra la propuesta, con los que sigan libres.
+              setConquista(({ x, y, tipo }) => ({ x, y, tipo }))
+              setIntento((n) => n + 1)
+            }}
+          />
+        )
+      })()}
 
       {raid && player && (
         <Incursion
@@ -1386,6 +1411,7 @@ export default function GamePage() {
           onNews={news.reread}
           onTutorial={replayTutorial}
           onRaids={saveRaids}
+          onOnFoot={saveOnFoot}
           collapsed={!panelOpen}
           onToggle={() => setDockOpen((open) => !open)}
           barra={!oneSlot}

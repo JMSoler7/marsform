@@ -11,9 +11,9 @@ from . import nidos
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, Cuenta, Parcel, Planeta, Player, Resource)
+    CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
 from .motor import (
-    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, planeta,
+    ahora, construccion, expedicion, muralla, niebla, obras_de_planeta, pilones, planeta,
     poblacion, reservas, terraformacion, toma)
 
 
@@ -686,10 +686,11 @@ def serialize_player(player, parcels=None, soldiers=None):
         'soldiers': [serialize_soldier(soldier) for soldier in soldiers],
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
-            {'partida': pk, 'x': x, 'y': y}
-            for pk, x, y in player.conquistas.filter(
+            {'partida': pk, 'x': x, 'y': y,
+             **({'tipo': pilones.NIDO} if dificultad.get('tipo') == pilones.NIDO else {})}
+            for pk, x, y, dificultad in player.conquistas.filter(
                 resultado='', parcel__planeta__cuerpo=player.cuerpo_actual,
-            ).values_list('pk', 'parcel__x', 'parcel__y')
+            ).values_list('pk', 'parcel__x', 'parcel__y', 'dificultad')
         ],
         # Y las incursiones, por lo mismo: `x` e `y` son las del nido. `sellados`, los túneles que
         # ya lo estaban, que hay que devolver al cerrarla.
@@ -707,6 +708,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         'niebla': serialize_fog(player),
         # El interruptor de «Pruebas»: cómo se despeja la niebla.
         'con_incursiones': player.con_incursiones,
+        # El otro: si hay celdas que se conquistan a pie.
+        'conquistas_a_pie': player.conquistas_a_pie,
         # Lo que cambió con las cocheras (#704), hasta que se cierre el aviso. `None`: nada.
         'aviso_cocheras': player.aviso_cocheras or None,
         'ahora': serialize_now(
@@ -751,12 +754,18 @@ def serialize_now(player, *, parcels, soldiers, works, world, reserves):
 
     cuadrilla = [stats for _, stats in escuadra_propuesta(cuadrilla_libre(soldiers), player)]
 
+    a_pie = hay_conquistas_a_pie(player)
+
     def difficulty(x, y):
         cell = free_ground.get((x, y)) or Parcel(x=x, y=y)
-        return muralla.dificultad(
+        partida = muralla.dificultad(
             cell.ring, nido=cell.is_boss, guardia=terrain.is_guarded(x, y, colony.semilla),
             alturas=muralla.alturas_de(cell.muralla, reglas=catalogo.MURALLA),
             cuadrilla=cuadrilla, reglas=catalogo.MURALLA)
+        # La franja elige por las cifras de la muralla; de un nido, además, dice que lo es.
+        if tipo_de_celda(cell, player, a_pie) == pilones.NIDO:
+            partida['tipo'] = pilones.NIDO
+        return partida
 
     hidden = player.niebla()
     blueprints = list(BuildingBlueprint.objects.all())
@@ -864,6 +873,32 @@ def cuadrilla_libre(soldiers, *, todos=False):
     return crew
 
 
+def hay_conquistas_a_pie(player):
+    """Si ahora hay celdas que se conquistan a pie: con el interruptor encendido y después de haber
+    ganado una conquista, que la primera es la muralla, para aprender.
+    """
+    return (player.conquistas_a_pie
+            and player.conquistas.filter(resultado=ConquistaJugada.GANADA).exists())
+
+
+def azar_de_celda(x, y, seed):
+    """El número propio de una celda del que salen su tipo y la forma de su nido."""
+    mezcla = terrain.cell_hash(x * 31 + seed % 8191, y * 57 + 409)
+    return terrain.cell_hash(mezcla % 65536, (mezcla // 65536) % 65536)
+
+
+def tipo_de_celda(parcel, player, a_pie=None):
+    """`motor.pilones.MURALLA` o `NIDO`. Una celda con el muro a medias sigue siendo muralla."""
+    if a_pie is None:
+        a_pie = hay_conquistas_a_pie(player)
+    if (not a_pie or muralla.alturas_de(parcel.muralla, reglas=catalogo.MURALLA)
+            != catalogo.MURALLA['alturas_iniciales']):
+        return pilones.MURALLA
+    seed = player.map_seed
+    return pilones.tipo_de(
+        parcel.x, parcel.y, seed, azar_de_celda(parcel.x, parcel.y, seed), reglas=catalogo.PILONES)
+
+
 def serialize_briefing(parcel, player, pedida=None):
     """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga. Las cifras
     son las de la escuadra `pedida` (chasis), o las de la propuesta si no vale o no se pide.
@@ -878,8 +913,17 @@ def serialize_briefing(parcel, player, pedida=None):
     entran = ([crew[i] for i in elegidos] if elegidos is not None
               else escuadra_propuesta(crew, player))
     cuadrilla = [stats for _, stats in entran]
+    tipo = tipo_de_celda(parcel, player)
+    nido = {}
+    if tipo == pilones.NIDO:
+        datos = pilones.dificultad(
+            parcel.ring, azar=azar_de_celda(parcel.x, parcel.y, player.map_seed),
+            cuadrilla=cuadrilla, reglas=catalogo.PILONES)
+        nido = {'nido': {'pilones': datos['pilones'], 'nivel': datos['nivel']}}
 
     return {
+        'tipo': tipo,
+        **nido,
         'x': parcel.x,
         'y': parcel.y,
         'ring': parcel.ring,
