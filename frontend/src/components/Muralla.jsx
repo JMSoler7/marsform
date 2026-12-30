@@ -676,8 +676,10 @@ export function Averias({ caidos, vuelven }) {
 }
 
 /**
- * La tarjeta de un autómata en la barra: su icono con el número sobre su color, la habilidad (lista, recargando,
- * averiado o parado) y la vida. El nombre no se escribe: queda en el `title` y en la etiqueta.
+ * Un autómata en la barra. El elegido, una tarjeta grande: su icono con el número sobre su color, la
+ * habilidad (lista, recargando, averiado o parado) y la vida. Los demás, una ficha pequeña sin texto:
+ * icono, número, vida y, debajo, la recarga; caído, la barra de vida dice cuánto va de reparación.
+ * El nombre no se escribe: queda en el `title` y en la etiqueta.
  */
 function Tarjeta({ b, n, elegida, onPointerDown }) {
   const caido = b.down || b.parado
@@ -686,25 +688,44 @@ function Tarjeta({ b, n, elegida, onPointerDown }) {
   const vida = Math.round(b.vida * 100)
   const dice = caido ? estado
     : lista ? `${b.accion}, lista` : `${b.accion}, faltan ${Math.ceil(b.falta)} s`
-  return (
-    <button
-      type="button"
-      className={`${elegida ? 'sel' : ''}${b.down ? ' down' : ''}`}
-      aria-pressed={elegida}
-      aria-label={`${n}. ${b.nombre}: ${dice}. Vida: ${vida} %`}
-      title={b.nombre}
-      onPointerDown={onPointerDown}
-    >
-      <span className="muralla-tarjeta">
-        <span className="muralla-icono-automata">
-          <AutomatonArt size={42} chasis={b.chasis} level={b.nivel} />
-          <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+  const boton = {
+    type: 'button',
+    'aria-pressed': elegida,
+    'aria-label': `${n}. ${b.nombre}: ${dice}. Vida: ${vida} %`,
+    title: b.nombre,
+    onPointerDown,
+  }
+  const icono = (
+    <span className="muralla-icono-automata">
+      <AutomatonArt size={42} chasis={b.chasis} level={b.nivel} />
+      <i style={{ background: COLORES[b.chasis] }}>{n}</i>
+    </span>
+  )
+  if (!elegida) {
+    return (
+      <button {...boton} className={`combate-ficha${b.down ? ' caida' : b.parado ? ' parada' : ''}`}>
+        {icono}
+        <span className="muralla-vida">
+          <s
+            className={!b.down && b.vida < 0.35 ? 'poca' : ''}
+            style={{ width: `${(b.down ? b.rev : b.vida) * 100}%` }}
+          />
         </span>
+        <span className={`muralla-recarga${lista ? ' lista' : ''}`}>
+          <u style={{ width: `${(caido ? 0 : lista ? 1 : 1 - b.espera) * 100}%` }} />
+        </span>
+      </button>
+    )
+  }
+  return (
+    <button {...boton} className={`sel${b.down ? ' down' : ''}`}>
+      <span className="muralla-tarjeta">
+        {icono}
         <span className="muralla-datos">
           <span className={`muralla-estado${lista ? ' lista' : ''}${caido ? ' caido' : ''}`}>
             {!lista && <u style={{ width: `${(b.down ? b.rev : caido ? 0 : 1 - b.espera) * 100}%` }} />}
             <b>{estado}</b>
-            {lista && elegida && <kbd>Espacio</kbd>}
+            {lista && <kbd>Espacio</kbd>}
             {!lista && !caido && <em>{Math.ceil(b.falta)} s</em>}
           </span>
           <span className="muralla-vida">

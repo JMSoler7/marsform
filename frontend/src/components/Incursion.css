@@ -20,26 +20,12 @@
 }
 .incursion-meta.apura { color: #ff2a18; }
 .incursion .muralla-tarjetas > button { cursor: default; }
-/* La tuya, ancha; la escolta, fichas fijas. Ninguna usa la disposición estrecha de la muralla. */
+/* La tuya, ancha, sin la disposición estrecha de la muralla. La escolta, fichas (`Muralla.css`). */
 .incursion .muralla-tarjetas > button.combate-yo {
   flex: 0 1 280px;
   min-width: 220px;
   container-type: normal;
 }
-.incursion .muralla-tarjetas > button.combate-ficha {
-  flex: none;
-  width: 60px;
-  container-type: normal;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-.combate-ficha .muralla-vida { width: 48px; height: 6px; }
-/* Caída: el retrato apagado, y la raya dice cuánto falta para levantarla. */
-.combate-ficha.caida .muralla-icono-automata { filter: grayscale(1) brightness(0.5); }
-.combate-ficha.caida .muralla-vida s { background: var(--visor-ambar); }
 /* La recarga del impulso, bajo tu vida: apagada hasta que está. */
 .combate-impulso { display: block; height: 3px; background: #000; }
 .combate-impulso u { display: block; height: 100%; background: var(--visor-cian); opacity: 0.45; }

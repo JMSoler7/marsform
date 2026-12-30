@@ -312,7 +312,27 @@
 .muralla-vida { display: block; height: 7px; background: #000; overflow: hidden; }
 .muralla-vida s { display: block; height: 100%; background: var(--visor-vida); }
 .muralla-vida s.poca { background: var(--visor-alerta); }
-/* Justo de ancho (cuatro autómatas a 1280): todo un poco más prieto, para que quepan la habilidad
+/* Los que no están elegidos, en este y en los demás combates: fichas pequeñas, sin texto. */
+.muralla-barra .muralla-tarjetas > button.combate-ficha {
+  flex: none;
+  width: 60px;
+  container-type: normal;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.combate-ficha .muralla-vida { width: 48px; height: 6px; }
+/* Caída o parada: el retrato apagado. Caída, la raya dice cuánto falta para levantarla. */
+.combate-ficha.caida .muralla-icono-automata,
+.combate-ficha.parada .muralla-icono-automata { filter: grayscale(1) brightness(0.5); }
+.combate-ficha.caida .muralla-vida s { background: var(--visor-ambar); }
+/* La recarga de la habilidad: apagada mientras se llena, en ámbar cuando está. */
+.muralla-recarga { display: block; width: 48px; height: 3px; background: #000; }
+.muralla-recarga u { display: block; height: 100%; background: var(--visor-carga); }
+.muralla-recarga.lista u { background: var(--visor-ambar); }
+/* Justo de ancho: todo un poco más prieto, para que quepan la habilidad
    más larga y «Espacio». */
 @container (min-width: 200px) and (max-width: 229px) {
   .muralla-tarjeta { gap: 7px; padding: 0 5px; }
