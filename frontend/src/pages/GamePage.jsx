@@ -1000,11 +1000,13 @@ export default function GamePage() {
     if (opensCatalogue(action)) {
       setSection(SECTIONS.BUILD)
       setDockOpen(true)
-    } else if ((sheet || apaisado) && opensDetail(action)) {
-      // La ficha de la celda ocupa el sitio de la consola.
-      setDockOpen(false)
+    } else if (opensDetail(action)) {
+      // En el móvil la ficha de la celda ocupa el sitio de la consola. En escritorio solo se va la
+      // bandeja, que no tiene nada que ver con la celda elegida; ni con una ficha en la mano ni en
+      // los pasos de construir del tutorial, que cuentan con ella.
+      const closeTray = tray && !armed && !step?.key.startsWith('build:')
+      if (sheet || apaisado || closeTray) setDockOpen(false)
     }
-
   }
 
   /**
