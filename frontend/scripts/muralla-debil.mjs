@@ -91,11 +91,13 @@ assert.ok(menudos.every((b) => b.hp === b.hp0), 'la bala del punto se la lleva u
 const F = levanta(monta())
 cerca(tiro(F, [F.g.x, F.g.z + 1]), arma.dano * arma.gigante, 'fuera del punto')
 
-// La misma bala, fuera de la levantada.
-const S = monta()
-assert.equal(puntoDebil(S.g), null, 'el punto está abierto sin levantar las patas')
-S.g.slam = 99
-cerca(tiro(S, punto), arma.dano * arma.gigante, 'fuera de la levantada')
+// La misma bala, con el gigante en el mismo sitio y sin levantar las patas.
+assert.equal(puntoDebil(monta().g), null, 'el punto está abierto sin levantar las patas')
+const S = levanta(monta())
+const sitio = diana(S.g)
+Object.assign(S.g, { wind: 0, slam: 99 })
+assert.equal(puntoDebil(S.g), null, 'el punto sigue abierto al bajar las patas')
+cerca(tiro(S, sitio), arma.dano * arma.gigante, 'fuera de la levantada')
 
 /** Lo que hay que mirar para saber si ha pisado. */
 const estado = ({ J }) => ({ vida: J.bots[0].hp, muro: J.segs.map((s) => s.h) })
