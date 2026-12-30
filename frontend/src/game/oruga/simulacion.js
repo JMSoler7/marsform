@@ -171,7 +171,7 @@ export function crearConquista(datos) {
     S.vienen = []
     relevo = 2.5
     emite('planta', { x: oruga.x, z: oruga.z })
-    di('¡Asedio! Protégela hasta cerrar el muro', 3.6)
+    di('¡Asedio!', 3.6)
   }
 
   function asedio(dt) {
@@ -271,7 +271,7 @@ export function crearConquista(datos) {
     if (!S.fin) reparte()
   }
 
-  di('Llévala a la muralla', 3)
+  di('Escolta', 3)
 
   return {
     S, M, G, DESCARGA, canon: C, oruga, madrigueras, recambios, torres, tramos, en, total, yo,

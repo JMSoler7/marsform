@@ -17,7 +17,7 @@ function flechas(J) {
     if (!out.some((f) => Math.abs(f.a - nueva.a) < 0.35)) out.push(nueva)
   }
   const mal = oruga.calma < 1.2
-  if (lejos(oruga) > 14) out.push(flecha(yo, oruga, mal ? 'Muerden la oruga' : 'Oruga', mal ? '' : 'azul'))
+  if (lejos(oruga) > 14) out.push(flecha(yo, oruga, mal ? '¡Oruga!' : 'Oruga', mal ? '' : 'azul'))
   if (S.fase === 'viaje' && oruga.hp < oruga.max * 0.8) {
     const [r] = J.recambios.filter((o) => o.hay).sort((a, b) => lejos(a) - lejos(b))
     if (r && lejos(r) > 13) out.push(flecha(yo, r, 'Recambio', 'verde'))
@@ -30,10 +30,10 @@ function mision(J) {
   const { S, oruga } = J
   const vida = { nombre: 'Oruga', lleno: oruga.hp / oruga.max, clase: oruga.hp < oruga.max * 0.35 ? 'vida poca' : 'vida' }
   if (S.fase === 'viaje') {
-    return { texto: 'Llévala a la muralla', barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
+    return { texto: 'Escolta', barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
   }
   return {
-    texto: S.parada ? 'La muerden: obra parada' : 'Protégela: levanta el muro',
+    texto: S.parada ? 'Obra parada' : 'Asedio',
     alerta: S.parada, barras: [{ nombre: 'Muro', lleno: S.parte }, vida],
   }
 }
@@ -42,12 +42,12 @@ function mision(J) {
 function consejo(J, hechos, explica) {
   const { S, oruga } = J
   if (S.descargas > 0) localStorage.setItem(CLAVE_DESCARGA, '1')
-  else if (S.mordida && !localStorage.getItem(CLAVE_DESCARGA)) return ['F', 'la oruga se los quita de encima']
+  else if (S.mordida && !localStorage.getItem(CLAVE_DESCARGA)) return ['F', 'Descarga']
   if (!explica) return null
   const mando = primerosMandos(J, hechos)
   if (mando) return mando
-  if (S.fase === 'viaje' && S.t > 16 && S.t < 30) return ['A su lado', 'la reparas, si nadie la muerde']
-  if (S.fase === 'asedio' && oruga.calma < 1.5) return ['Quítaselos', 'mientras la muerden no construye']
+  if (S.fase === 'viaje' && S.t > 16 && S.t < 30) return ['A su lado', 'repara']
+  if (S.fase === 'asedio' && oruga.calma < 1.5) return ['Quítaselos']
   return null
 }
 

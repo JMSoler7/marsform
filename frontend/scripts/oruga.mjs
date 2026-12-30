@@ -305,7 +305,7 @@ async function juega(base) {
     return { fin: N.J.S.fin, muerden: N.J.oruga.muerden, mordida: N.J.S.mordida }
   }, [condicion, despues])
   console.log('mordida', await quieto('J.S.mordida'))
-  await page.getByText('la oruga se los quita de encima').waitFor()
+  await page.locator('.incursion-ayuda', { hasText: 'Descarga' }).waitFor()
   await foto('5-consejo')
   console.log('asedio', await hasta('J.S.obra >= 4.4'))
   await foto('6-asedio')
