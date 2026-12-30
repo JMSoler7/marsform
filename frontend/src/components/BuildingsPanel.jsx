@@ -217,7 +217,11 @@ export function BuildingsTray({
       armed={armed === blueprint.key}
       pointedAt={pointed?.key === blueprint.key ? pointed.at : null}
       detail={detail === blueprint.key}
-      onDetail={(show) => setDetail(show ? blueprint.key : null)}
+      // Cerrar una no cierra la que se haya abierto en otra.
+      onDetail={(show) => setDetail((was) => {
+        if (show) return blueprint.key
+        return was === blueprint.key ? null : was
+      })}
       onBuild={onBuild}
       onArm={onArm}
     />
