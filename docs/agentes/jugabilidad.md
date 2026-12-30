@@ -41,3 +41,17 @@ ronda el torno te da **uno**: céntrate en él. El mapa y los menús son del age
 - Juega también en el navegador si tu cuenta puede llegar a ese modo, y mira capturas de distintos
   momentos.
 - Di siempre qué has jugado y qué no has podido ver.
+
+## Aquí no hay tarjeta gráfica
+
+El navegador de zion pinta con el procesador, a unas **2 imágenes por segundo** (medido el
+30/12/2026). En el ordenador del dueño, no. Sin dibujar, en cambio, una partida entera se calcula en
+menos de un segundo.
+
+- **Analiza sin dibujar.** El navegador, solo para las capturas.
+- **No juegues a tiempo real en el navegador.** Pon `marsform_prueba` en el `localStorage` antes de
+  cargar: la batalla abierta se maneja con `window.__muralla` o el nombre de su modo (`parar()`,
+  `avanza(dt, false)` sin pintar y `avanza(dt, true)` para los fotogramas de la captura). El ejemplo
+  está en `frontend/scripts/incursion.mjs`.
+- **No propongas nada por rendimiento, tirones o fluidez**, ni juzgues si disparar da gusto: eso solo
+  lo sabe el dueño.
