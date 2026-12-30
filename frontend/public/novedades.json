@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-30",
+    "titulo": "Pulsar otra celda cierra la bandeja de «Construir»",
+    "texto": "Al pulsar otra celda del mapa, la bandeja de «Construir» se cierra y queda solo la ficha de lo que has elegido.",
+    "pr": 787,
+    "issue": 785
+  },
+  {
+    "fecha": "2026-12-30",
     "titulo": "Barra de recursos: la electricidad y los componentes, con «/h» para no confundirlos con lo guardado",
     "texto": "En la barra de arriba, la electricidad y los componentes llevan ahora «/h», para distinguir lo que sobra por hora de lo que tienes guardado.",
     "pr": 784,
