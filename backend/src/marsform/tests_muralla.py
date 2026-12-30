@@ -123,6 +123,25 @@ class MotorTests(SimpleTestCase):
             self.assertGreater(cinco[clave], uno[clave], clave)
         self.assertLess(cinco['recarga'], uno['recarga'])
 
+    def test_cada_celda_tiene_su_plaga_y_las_castas_llegan_por_anillos(self):
+        def salen(anillo):
+            return [muralla.plaga_de(anillo, azar, reglas=MURALLA) for azar in range(0, 240000, 100)]
+
+        self.assertEqual({one and one['key'] for one in salen(1)}, {None})
+        for anillo, claves in (
+                (2, {'reventones'}), (3, {'reventones', 'alados'}),
+                (4, {'reventones', 'alados', 'escupidores', 'mezcla'}),
+                (20, {'reventones', 'alados', 'escupidores', 'mezcla'})):
+            with self.subTest(anillo=anillo):
+                plagas = salen(anillo)
+                self.assertEqual({one['key'] for one in plagas if one}, claves)
+                # Un tercio de las celdas, sin castas nuevas.
+                self.assertAlmostEqual(plagas.count(None) / len(plagas), 1 / 3, places=2)
+        plaga = next(one for one in salen(3) if one and one['key'] == 'alados')
+        self.assertEqual(plaga['nombre'], 'Enjambre alado')
+        self.assertEqual(plaga['castas']['alado']['parte'], 0.18)
+        self.assertEqual(plaga['castas']['alado']['vida'], 0.7)
+
     def test_la_averia_crece_con_el_anillo_y_tiene_tope(self):
         segundos = [muralla.segundos_de_averia(anillo, reglas=MURALLA) for anillo in range(1, 21)]
         self.assertEqual(segundos[0], 30)
@@ -256,6 +275,17 @@ class ApiTests(TestCase):
 
         self.terminar(partida, False, duracion=0)
         self.assertEqual(informe()['alturas'], [1, 0.5, 0, 0, 0, 0.2, 0.4])
+
+    def test_la_ficha_dice_la_plaga_y_es_la_de_la_partida(self):
+        plaga = {'key': 'alados', 'nombre': 'Enjambre alado', 'aviso': 'Alados', 'castas': {}}
+        with mock.patch('marsform.motor.muralla.plaga_de', return_value=plaga) as sortea:
+            ficha = self.client.get(API + 'parcels/briefing/', {'x': 1, 'y': 1}).json()['partida']
+            partida = self.empezada()
+
+        self.assertEqual(ficha['plaga'], plaga)
+        self.assertEqual(partida['dificultad']['plaga'], plaga)
+        # La misma celda, el mismo azar.
+        self.assertEqual(len({llamada.args for llamada in sortea.call_args_list}), 1)
 
     def test_el_informe_no_cambia_con_todos_los_automatas_averiados(self):
         def cifras():
@@ -717,6 +747,63 @@ class ChoquesTests(SimpleTestCase):
         self.assertEqual(medida['atascados'], 0, medida)
         # Con un solo hueco, entran por él.
         self.assertEqual(medida['entrado'], medida['sueltos'], medida)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class CastasTests(SimpleTestCase):
+    """El alado, el reventón y el escupidor (#824), en la simulación de verdad
+    (`muralla-castas.mjs`).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # La primera, la mezcla: trae las tres.
+        cls.plagas = {'mezcla': 4, 'reventones': 2, 'alados': 3, 'escupidores': 4}
+        casos = []
+        for clave, anillo in cls.plagas.items():
+            uno = caso(('raso', 'raso', 'cryo'), anillo, nivel=2, partidas=0)
+            uno['dificultad']['plaga'] = next(
+                plaga for plaga in (
+                    muralla.plaga_de(anillo, azar, reglas=MURALLA) for azar in range(0, 9900, 100))
+                if plaga and plaga['key'] == clave)
+            casos.append(uno)
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-castas.mjs')],
+            input=json.dumps({'casos': casos, 'partidas': 4}),
+            capture_output=True, text=True, check=True, timeout=300)
+        cls.medida = json.loads(salida.stdout)
+
+    def test_al_alado_no_le_dan_los_canones_y_el_hielo_lo_tumba(self):
+        alado = self.medida['alado']
+        self.assertEqual(alado['canones'], 0, alado)
+        self.assertGreater(alado['menudo'], 0, alado)
+        for como in ('hielo', 'tirador', 'estallido', 'pasa'):
+            self.assertTrue(alado[como], alado)
+
+    def test_el_reventon_dana_a_los_de_al_lado_y_helado_no(self):
+        reventon = self.medida['reventon']
+        self.assertGreater(reventon['estalla'], 0, reventon)
+        self.assertEqual(reventon['helado'], 0, reventon)
+        self.assertGreater(reventon['hiere'], 0, reventon)
+
+    def test_la_gota_del_escupidor_calienta_el_arma_y_nada_mas(self):
+        escupidor = self.medida['escupidor']
+        cifras = MURALLA['plagas']['castas']['escupidor']
+        self.assertAlmostEqual(escupidor['calor'], cifras['calor'], delta=0.02)
+        self.assertEqual(escupidor['dano'], 0, escupidor)
+        self.assertTrue(
+            cifras['lejos'][0] - 1 <= escupidor['lejos'] <= cifras['lejos'][1], escupidor)
+
+    def test_con_castas_nuevas_la_celda_siempre_se_acaba_y_se_puede_ganar(self):
+        for clave, medida in zip(self.plagas, self.medida['partidas'], strict=True):
+            with self.subTest(plaga=clave):
+                self.assertEqual(medida['eternas'], 0, medida)
+                self.assertGreater(medida['ganadas'], 0, medida)
+                self.assertTrue(medida['salen'], medida)
+        self.assertEqual(
+            set(self.medida['partidas'][0]['salen']), {'alado', 'reventon', 'escupidor'})
 
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),

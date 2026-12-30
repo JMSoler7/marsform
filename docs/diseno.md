@@ -678,6 +678,26 @@ unos 93 s de juego).
 - **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
   último hueco es el momento más intenso.
 
+### Las plagas: tres castas nuevas
+
+Decidido el 30/12/2026 por el dueño (#824), después de que su hija dijera «pero si esto siempre es lo
+mismo» y de jugar un prototipo. Salen de la misma horda: cuentan igual para levantar el muro y el
+minimapa las pinta de su color. Cada una pide jugar distinto.
+
+| casta | qué hace | cómo se le gana |
+| --- | --- | --- |
+| **Alado** (azul) | vuela por encima del muro y muerde algo más flojo | los cañones de los autómatas no le dan; sí el tirador, un estallido o el hielo, que lo tumba |
+| **Reventón** (verde, con saco) | al morir estalla, hiere a bichos y autómatas, y encadena; junto a su presa se hincha y revienta solo | dispararle entre los suyos; helado no estalla |
+| **Escupidor** (morado) | se queda lejos y escupe ácido al tirador, que le calienta el arma; tres vivos como mucho | matarlo primero; entre los últimos, viene directo como los demás |
+
+- **Cada celda tiene su plaga, que sale de su semilla:** una casta que manda, o la mezcla. En el
+  anillo 1 no hay ninguna; desde el 2, reventones; desde el 3, alados; desde el 4, escupidores y la
+  mezcla. Una de cada tres celdas, sin castas nuevas.
+- **Se ve en la ficha antes de entrar** («Enjambre alado», «Reventones», «Escupidores», «De todo») y
+  al empezar un aviso corto dice cómo se le gana.
+- Las cifras, en `plagas` de `catalogo/muralla.json`, puestas a ojo y tirando a fácil. Solo salen en
+  la muralla, no en los modos a pie.
+
 ### El tirador
 
 Decidido el 28/12/2026 por el dueño (#587): **el jugador mata bichos con el ratón**, y es la base

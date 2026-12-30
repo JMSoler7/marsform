@@ -93,7 +93,13 @@ function pintaBichos(c, J, px) {
   for (const b of J.bugs) {
     if (b.dead) continue
     if (b.k === 2) grandes.push(b)
-    else punto(b, PUNTO[b.k] * px)
+    else if (!b.tipo) punto(b, PUNTO[b.k] * px)
+  }
+  // Las castas de la plaga, cada una de su color.
+  for (const b of J.bugs) {
+    if (b.dead || !b.tipo) continue
+    c.fillStyle = { alado: '#5fe0ff', reventon: '#2ee06a', escupidor: '#c060ff' }[b.tipo]
+    punto(b, PUNTO[1] * px * (b.tipo === 'escupidor' ? 1.6 : 1.1))
   }
   for (const o of grandes) disco(c, o.x, o.z, PUNTO[2] * px, BICHO, '#ff3018', 2.5 * px)
 }

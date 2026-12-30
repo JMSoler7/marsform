@@ -23,8 +23,9 @@ import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } fro
 import { une } from './piezas'
 import { ASOMA } from './simulacion'
 import { BOCA, cuerpoTirador } from './tirador'
-import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from './bichos'
+import { animaBicho, cuerpoBicho, MOLDE, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
+import { crearCastas } from './castas'
 import { crearRestos } from './restos'
 import { COLORES } from './colores'
 import { crearEfectos } from './efectos'
@@ -400,7 +401,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
   // ---------- bichos y proyectiles ----------
   const molde = moldesDeBicho(luz.bichos)
   const vivos = new Map()
-  const libres = [[], [], []]
+  const libres = [[], [], [], [], [], []]
+  const castas = crearCastas({ scene, J, fx, calma })
   const balas = new Map()
   const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
@@ -418,7 +420,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
       }
       let v = vivos.get(b.uid)
       if (!v) {
-        v = libres[b.k].pop() ?? cuerpoBicho(b.k, b.d.s, molde)
+        v = libres[MOLDE[b.tipo] ?? b.k].pop() ?? cuerpoBicho(MOLDE[b.tipo] ?? b.k, b.d.s, molde)
         v.t.rotation.set(0, 0, 0)
         v.t.position.set(0, 0, 0)
         v.golpe = 0
@@ -429,7 +431,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
       v.g.position.set(b.x, b.y, b.z)
       const m = b.fz > 0 ? molde.hielo : b.hurt > 0 ? molde.herido : molde.normal
       visteBicho(v, m, molde)
-      v.g.scale.setScalar(b.d.s)
+      v.g.scale.setScalar(b.d.s * (b.talla ?? 1))
+      if (b.tipo) castas.bicho(v, b)
       if (b.fly) {
         v.t.rotation.set(b.rx, 0, b.rz)
         continue
@@ -818,7 +821,11 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, verde = 0 }) {
     },
     /** Un fotograma. `dt` es el tiempo de juego; `real`, el que ha pasado de verdad. */
     pinta(dt, real) {
-      for (const e of J.sucesos) cuenta(e)
+      for (const e of J.sucesos) {
+        cuenta(e)
+        castas.cuenta(e)
+      }
+      castas.pinta(dt)
       pintaAutomatas(dt)
       pintaTirador(dt)
       pintaBichos(dt)
