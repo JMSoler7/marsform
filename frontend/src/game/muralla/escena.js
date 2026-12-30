@@ -17,7 +17,7 @@ import { cuerpoAutomata } from './automatas'
 import { crearBarras } from './barras'
 import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
-import { crearCierre } from './colonia'
+import { crearCierre, dibujaReserva } from './colonia'
 import { dibujaAmbiente, LUCES, ponLuz } from './luz'
 import { AZUL, coronaGeo, GROSOR, muroEntero, posteGeo, torreGeo, tramoGeo } from './muralla'
 import { une } from './piezas'
@@ -44,7 +44,7 @@ const PISADA = new THREE.Color('#b98462')
  *
  * Dentro del muro hay desierto pisado, como en el mapa.
  */
-export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
+export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ren = new THREE.WebGLRenderer({
     canvas: lienzo, antialias: true, powerPreference: 'high-performance',
@@ -318,6 +318,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma }) {
     }
   }
 
+  // Detrás del muro, las máquinas que no han salido.
+  dibujaReserva(scene, mat, reserva)
   const cierre = crearCierre(scene)
 
   // ---------- los autómatas ----------
