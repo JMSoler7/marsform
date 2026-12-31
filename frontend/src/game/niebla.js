@@ -28,6 +28,11 @@ export function nestAt(player, x, y) {
   return (player?.niebla?.nidos ?? []).find((one) => one.x === x && one.y === y) ?? null
 }
 
+/** Si (x, y) cae en la zona del nido: lo que despeja al caer. */
+export function enZona(nido, x, y) {
+  return !!nido?.celdas.some(([a, b]) => a === x && b === y)
+}
+
 const porNiebla = new WeakMap()
 
 /**

@@ -23,7 +23,7 @@ import { liveProgress } from '../clock'
 import { talleresPerdidos } from '../convoy'
 import { FAMILIES } from '../families'
 import { bossTier } from '../holdings'
-import { inFog } from '../niebla'
+import { enZona, inFog } from '../niebla'
 import { cacheKey, cellDefence, hasChest, inWorld, isBossCell, yacimiento } from '../terrain'
 import { clamp, lerp, tramos } from '../muralla/geometria'
 import { moldesDeBicho } from '../muralla/bichos'
@@ -366,8 +366,11 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
 
   // Los talleres por encontrar, a través de la niebla: **solo se intuye que hay algo** (#831). Un
   // resplandor tenue, el mismo para todos: qué máquina guarda no se sabe hasta despejar la zona.
-  // Varios discos, uno dentro de otro, cada vez más claros hacia el centro.
+  // Varios discos, uno dentro de otro, cada vez más claros hacia el centro. Con el nido de su zona
+  // elegido se encienden y laten: van encima del polvo (`renderOrder`) y así también del azul.
   const sombra = new THREE.MeshBasicMaterial({ color: '#ffb44a', transparent: true, opacity: 0.055, depthTest: false, depthWrite: false, fog: false })
+  const encendida = sombra.clone()
+  encendida.color.set('#ffc23c')
   const manchas = [0.95, 0.8, 0.65, 0.5, 0.36, 0.22, 0.1].map((r) => new THREE.CircleGeometry(CS * r, 28).rotateX(-Math.PI / 2))
   let siluetas = { clave: '', g: null }
   function meta(s) {
@@ -380,15 +383,30 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     if (!clave) return
     const todas = new THREE.Group()
     for (const m of tapados) {
+      const una = new THREE.Group()
+      una.position.set(medio(m.x), 0.6, medio(m.y))
+      una.userData = { x: m.x, y: m.y }
       manchas.forEach((geo, i) => {
         const o = new THREE.Mesh(geo, sombra)
         o.renderOrder = 6
-        o.position.set(medio(m.x), 0.6 + i * 0.01, medio(m.y))
-        todas.add(o)
+        o.position.y = i * 0.01
+        una.add(o)
       })
+      todas.add(una)
     }
     scene.add(todas)
     siluetas.g = todas
+  }
+
+  /** Enciende y hace latir los resplandores de la zona del nido elegido; los demás, tenues. */
+  function enciende(nido, reloj) {
+    const late = calma ? 0.5 : 0.5 + 0.5 * sin(reloj * 4)
+    encendida.opacity = 0.2 + late * 0.2
+    siluetas.g?.children.forEach((una) => {
+      const si = enZona(nido, una.userData.x, una.userData.y)
+      una.children.forEach((o) => { o.material = si ? encendida : sombra })
+      una.scale.setScalar(si ? 1 + late * 0.2 : 1)
+    })
   }
 
   // ---------- el edificio que se está mudando, como un fantasma en su destino ----------
@@ -537,6 +555,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
 
       piezas.late(calma ? 0 : reloj)
       planeta.niebla.pinta(calma ? 0 : reloj)
+      enciende(s.nido, reloj)
       ponFantasmas(mudanza)
       mueveBichos(s, reloj, r)
       ren.info.reset()
