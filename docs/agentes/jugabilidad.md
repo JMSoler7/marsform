@@ -25,8 +25,8 @@ ronda el torno te da **uno**: céntrate en él. El mapa y los menús son del age
 - **No puedes saber si algo es divertido: el dueño sí.** Lo que haya dicho al jugar o al contestar
   ideas pesa más que tu análisis. Presenta cada idea como una hipótesis: qué falla, qué cambia y cómo
   se notaría al jugar.
-- **No propongas solo subir o bajar cifras.** La dificultad y la economía son de otro agente, que aún
-  no está en marcha. Propón situaciones, decisiones, enemigos, ritmo y respuesta a lo que haces.
+- **No propongas solo subir o bajar cifras.** La dificultad y la economía son de otro agente
+  (`dificultad.md`). Propón situaciones, decisiones, enemigos, ritmo y respuesta a lo que haces.
 - Mejor cambiar o quitar una regla que añadir otra. Nada de barras, paneles ni textos nuevos para
   explicar una mecánica.
 - Que se pueda hacer en una sesión de trabajo, o que se pueda probar un primer trozo.
