@@ -69,6 +69,26 @@ class MotorTests(SimpleTestCase):
         self.assertEqual(
             (datos['vida'], datos['ritmo'], datos['dano']), (2.4, 1.92, 0.99))
 
+    def test_desde_el_anillo_7_cada_anillo_trae_mas_bichos_y_que_muerden_mas(self):
+        modos = (
+            ('pilones', PILONES, self.dificultad),
+            ('oruga', ORUGA,
+             lambda anillo: oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)),
+        )
+        for modo, reglas, dificultad in modos:
+            with self.subTest(modo=modo):
+                self.assertEqual(
+                    [round(pilones.factor_de_lejos(anillo, reglas=reglas), 2)
+                     for anillo in (1, 6, 7, 11, 16, 20)],
+                    [1, 1, 1.05, 1.25, 1.5, 1.5])
+                seis = dificultad(6)
+                for anillo, factor in ((7, 1.05), (16, 1.5), (20, 1.5)):
+                    lejos = dificultad(anillo)
+                    # Las cifras salen redondeadas: `ritmo` a centésimas y `dano` a milésimas.
+                    self.assertAlmostEqual(lejos['ritmo'], seis['ritmo'] * factor, delta=0.01)
+                    self.assertAlmostEqual(lejos['dano'], seis['dano'] * factor, delta=0.001)
+                self.assertEqual(seis['vida'], dificultad(20)['vida'])
+
     def test_que_se_cree_del_final_de_la_oruga(self):
         dificultad = oruga.dificultad(1, cuadrilla=[], reglas=ORUGA)
         datos = dict(

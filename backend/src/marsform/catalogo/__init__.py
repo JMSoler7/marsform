@@ -236,7 +236,8 @@ def leer_pilones(ruta=DIRECTORIO / 'pilones.json'):
     """Las cifras de la conquista a pie, encerrando un nido con pilones. Ver `motor.pilones`."""
     datos = leer_json(ruta)
     secciones = {
-        'mas_nidos', 'formas', 'niveles', 'brigada', 'reglas', 'pilon', 'respira', 'duracion'}
+        'mas_nidos', 'formas', 'niveles', 'lejos', 'brigada', 'reglas', 'pilon', 'respira',
+        'duracion'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     if type(datos['mas_nidos']) is not int or not 0 <= datos['mas_nidos'] <= 100:
@@ -249,13 +250,14 @@ def leer_pilones(ruta=DIRECTORIO / 'pilones.json'):
     desde = [nivel['desde_anillo'] for nivel in niveles]
     if not desde or desde[0] != 1 or desde != sorted(set(desde)):
         raise CatalogoError(f'{ruta.name}: «niveles» van por «desde_anillo», empezando en el 1')
+    _comprobar_lejos(datos['lejos'], ruta.name)
     return datos
 
 
 def leer_oruga(ruta=DIRECTORIO / 'oruga.json'):
     """Las cifras de la conquista a pie, escoltando la oruga. Ver `motor.oruga`."""
     datos = leer_json(ruta)
-    secciones = {'niveles', 'brigada', 'reglas', 'descarga', 'duracion'}
+    secciones = {'niveles', 'lejos', 'brigada', 'reglas', 'descarga', 'duracion'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
     niveles = comprobar_entradas(
@@ -264,7 +266,19 @@ def leer_oruga(ruta=DIRECTORIO / 'oruga.json'):
     desde = [nivel['desde_anillo'] for nivel in niveles]
     if not desde or desde[0] != 1 or desde != sorted(set(desde)):
         raise CatalogoError(f'{ruta.name}: «niveles» van por «desde_anillo», empezando en el 1')
+    _comprobar_lejos(datos['lejos'], ruta.name)
     return datos
+
+
+def _comprobar_lejos(lejos, fichero):
+    """Cuánto más duras son las conquistas a pie lejos. Ver `motor.pilones.factor_de_lejos`."""
+    if (not isinstance(lejos, dict) or set(lejos) != {'desde_anillo', 'paso', 'tope'}
+            or type(lejos['desde_anillo']) is not int or lejos['desde_anillo'] < 1
+            or not all(type(lejos[clave]) in (int, float) and 0 <= lejos[clave] < float('inf')
+                       for clave in ('paso', 'tope'))):
+        raise CatalogoError(
+            f'{fichero}: «lejos» lleva justo desde_anillo (entero desde 1), paso y tope '
+            '(números de 0 en adelante)')
 
 
 def comprobar_entradas(filas, campos, fichero, opcionales=frozenset()):

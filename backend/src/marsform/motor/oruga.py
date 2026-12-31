@@ -4,29 +4,30 @@ dice `motor.pilones.tipo_de`.
 
 Las cifras llegan en `reglas`, el contenido de `catalogo/oruga.json`.
 """
-from .pilones import ORUGA, nivel_de, revisar_a_pie
+from .pilones import ORUGA, factor_de_lejos, nivel_de, revisar_a_pie
 
 TRAMOS = 'tramos'
 
 
 def dificultad(anillo, *, cuadrilla, reglas):
     """Los parámetros de la partida, que se congelan al empezar. Como en el nido, con menos brigada
-    que la de referencia vienen menos bichos y muerden menos.
+    que la de referencia vienen menos bichos y muerden menos; lejos, más.
     """
     nivel = nivel_de(anillo, reglas=reglas)
     brigada = reglas['brigada']
     fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / brigada['fuerza']) if cuadrilla else 1
     factor = brigada['minimo'] + (1 - brigada['minimo']) * fuerza
     obra = reglas['reglas']
+    lejos = factor_de_lejos(anillo, reglas=reglas)
     return {
         'tipo': ORUGA,
         'anillo': anillo,
         'nivel': nivel['key'],
         'tramos': obra['tramos'],
         'gigante': nivel['gigante'],
-        'ritmo': round(nivel['ritmo'] * factor, 2),
+        'ritmo': round(nivel['ritmo'] * factor * lejos, 2),
         'vida': nivel['vida'],
-        'dano': round(nivel['dano'] * factor, 3),
+        'dano': round(nivel['dano'] * factor * lejos, 3),
         'cosa': nivel['cosa'],
         # La travesía y después todos los tramos: antes no se puede ganar.
         'duracion_minima': int(reglas['duracion']['travesia'] + obra['tramos'] * obra['tramo']) - 1,
