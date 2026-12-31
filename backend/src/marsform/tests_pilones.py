@@ -8,6 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
 from .catalogo import ORUGA, PILONES
+from .equilibrio import equilibrio
 from .models import Averia, ConquistaJugada, Cuenta, Parcel, Planeta, Player
 from .motor import oruga, pilones
 from .serializers import azar_de_celda
@@ -56,6 +57,12 @@ class MotorTests(SimpleTestCase):
             [oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)['gigante']
              for anillo in (1, 2, 3, 6)],
             [False, False, True, True])
+
+    @equilibrio
+    def test_en_dificil_la_oruga_trae_bichos_mas_duros_mas_y_que_muerden_mas(self):
+        datos = oruga.dificultad(6, cuadrilla=[], reglas=ORUGA)
+        self.assertEqual(
+            (datos['vida'], datos['ritmo'], datos['dano']), (2.4, 1.92, 0.99))
 
     def test_que_se_cree_del_final_de_la_oruga(self):
         dificultad = oruga.dificultad(1, cuadrilla=[], reglas=ORUGA)
