@@ -29,7 +29,8 @@ function mision(J) {
     const { reina } = S
     if (!reina) return dice(S.fin ? 'Encerrado' : 'Algo sube de la guarida…', true)
     return {
-      ...dice(reina.dead ? 'La reina ha caído' : 'Mata a la reina', true),
+      ...dice(reina.dead ? 'La reina ha caído'
+        : S.aturdida > 0 ? '¡Aturdida! ¡Ahora!' : 'Coraza cerrada: haz que se estrelle', true),
       barras: [{ nombre: 'Reina', lleno: Math.max(0, reina.hp / reina.hp0) }],
     }
   }
