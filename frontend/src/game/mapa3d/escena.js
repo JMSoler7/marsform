@@ -35,7 +35,7 @@ import { crearPiezas, ESC } from './piezas'
 import { alBorde, crearSuelo, HONDO, ORLA } from './suelo'
 import { CS, FOV, MY, MZ, casillasVistas } from './vista'
 
-const { PI, sin, cos, atan2, min, max, round, hypot } = Math
+const { PI, sin, cos, atan2, min, max, round, hypot, floor, abs } = Math
 const LADOS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const TRAMOS = tramos()
 /** Bichos sueltos a la vez, como mucho. */
@@ -133,6 +133,58 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
 
   // ---------- montar lo quieto ----------
   let bichos = []
+  // Las máquinas de los talleres, de ronda por las celdas de dentro del muro.
+  let maquinas = []
+  // Por dónde pisa en cada celda: por el medio si está vacía y, si hay algo construido, por la
+  // esquina de la puerta.
+  const PARADA = [0.8, 0.84]
+  const PASO_RONDA = 0.55
+
+  /** La ronda de la máquina del taller de (x, y): de celda en celda, siempre por dentro. */
+  function ronda(s, x, y) {
+    const celdas = [[x, y]]
+    let antes = null
+    for (let k = 0; k < 14; k++) {
+      const [a, b] = celdas.at(-1)
+      const cabe = LADOS.map(([i, j]) => [a + i, b + j])
+        .filter(([i, j]) => s.mine?.inside(i, j) && !(antes && antes[0] === i && antes[1] === j))
+      if (!cabe.length) break
+      antes = [a, b]
+      celdas.push(cabe[floor(h01(x * 7 + k, y * 13 + a + b * 3, 77) * cabe.length) % cabe.length])
+    }
+    const puntos = celdas.map(([a, b]) => {
+      const lleno = s.isOrigin(a, b) || s.parcels.get(cellKey(a, b))?.blueprint
+      const [i, j] = lleno ? PARADA : [0.4 + h01(a, b, 79) * 0.2, 0.4 + h01(a, b, 80) * 0.2]
+      return [(a + i) * CS, (b + j) * CS]
+    })
+    const largos = [0]
+    for (let i = 1; i < puntos.length; i++) {
+      largos.push(largos[i - 1] + hypot(puntos[i][0] - puntos[i - 1][0], puntos[i][1] - puntos[i - 1][1]))
+    }
+    return { puntos, largos, desfase: h01(x, y, 78) * 40 }
+  }
+
+  /** Cada máquina, por donde va de su ronda: de ida y de vuelta, sin prisa. */
+  function mueveMaquinas(t) {
+    for (const m of maquinas) {
+      const total = m.largos.at(-1)
+      if (!total) {
+        vivo.pon(m.clave, m.puntos[0][0], 0, m.puntos[0][1], { s: 0.42, giro: -0.6 })
+        continue
+      }
+      const u = (t * PASO_RONDA * CS * 0.25 + m.desfase) % (total * 2)
+      const vuelve = u > total
+      const d = vuelve ? total * 2 - u : u
+      let i = 1
+      while (i < m.largos.length - 1 && m.largos[i] < d) i++
+      const [x0, z0] = m.puntos[i - 1]
+      const [x1, z1] = m.puntos[i]
+      const k = (d - m.largos[i - 1]) / (m.largos[i] - m.largos[i - 1])
+      vivo.pon(m.clave, lerp(x0, x1, k), abs(sin(t * 7 + m.desfase)) * 0.035, lerp(z0, z1, k), {
+        s: 0.42, giro: -atan2(z1 - z0, x1 - x0) + (vuelve ? PI : 0),
+      })
+    }
+  }
   let montado = null
 
   function muralla(s, ve) {
@@ -198,7 +250,8 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     const s0 = (0.84 + min(parcel.level, 4) * 0.025) * huella
     quieto.pon(`edificio:${clase}`, cx, 0, cz, { s: s0 })
     if (WORKSHOP_ROLE[clase]) {
-      quieto.pon(`automata:${clase}:${min(3, parcel.level)}`, cx + CS * 0.27, 0, cz + CS * 0.38, { s: 0.42, giro: -0.6 })
+      // Su máquina no se queda en la puerta: hace la ronda por dentro del muro (`mueveMaquinas`).
+      maquinas.push({ clave: `automata:${clase}:${min(3, parcel.level)}`, ...ronda(s, x, y) })
     }
     if (clase === 'cochera' && parcel.attached_to) {
       const hx = medio(parcel.attached_to.x)
@@ -267,6 +320,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     const ve = (x, y) => x >= r.startX && x <= r.endX && y >= r.startY && y <= r.endY
     quieto.empieza()
     bichos = []
+    maquinas = []
     const pocos = (r.endX - r.startX) * (r.endY - r.startY) > 420
     const { radio } = planeta
     muralla(s, ve)
@@ -395,6 +449,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
       enjambre.pon(o.b, t)
     }
     vivo.empieza()
+    mueveMaquinas(t)
     if (!calma) caceria(s, reloj, r)
     vivo.acaba()
     enjambre.acaba()
