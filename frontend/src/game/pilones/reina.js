@@ -1,7 +1,6 @@
 /**
- * Los cuerpos de la reina de la guarida. Los tres miran a +x, miden lo mismo y se animan igual:
- * patas, golpe de las armas al avisar, y los élitros, que se abren cuando está aturdida y dejan
- * los sacos al aire.
+ * El cuerpo de la reina de la guarida, una segadora. Mira a +x: anda, alza las guadañas al avisar y,
+ * aturdida, abre los élitros y deja los sacos al aire.
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -104,7 +103,7 @@ const grupo = (padre, x = 0, y = 0, z = 0) => {
 }
 
 /**
- * El armazón que comparten: el grupo, los materiales y la animación. `monta` pone la carne y
+ * El armazón: el grupo, los materiales y la animación. `monta` pone la carne y
  * apunta en `piezas` lo que se mueve.
  */
 function reina(scene, colores, monta) {
@@ -120,10 +119,10 @@ function reina(scene, colores, monta) {
   const saco = new THREE.MeshStandardMaterial({ color: '#1a2604', emissive: colores.saco, emissiveIntensity: 0.9, roughness: 0.25 })
   const velo = new THREE.MeshPhysicalMaterial({ color: colores.saco, transparent: true, opacity: 0.34, roughness: 0.08, clearcoat: 1, depthWrite: false })
   const cuerpo = grupo(g)
-  const piezas = { patas: [], armas: [], elitros: [], bocas: [], colas: [] }
+  const piezas = { patas: [], armas: [], elitros: [], bocas: [] }
 
   const api = {
-    cuerpo, piezas, piel, coraza, hueso, ojos, saco,
+    cuerpo, piezas, piel, coraza, hueso, ojos,
     /** Los sacos de huevos: la yema que brilla dentro de una bolsa transparente. */
     sacos(padre, lista) {
       junta(padre, lista.map(([x, y, z, r]) => bulbo(x, y, z, r * 0.62, r * 0.7, r * 0.62, 0.14)), saco, false)
@@ -188,7 +187,6 @@ function reina(scene, colores, monta) {
         p.rotation.y = -lado * alza * 0.25
       })
       piezas.bocas.forEach(({ p, lado }) => { p.rotation.y = lado * (0.05 + (sin(t * 5) + 1) * 0.1 + alza * 0.3) })
-      piezas.colas.forEach(({ p, i }) => { p.rotation.z = sin(t * 1.6 - i * 0.5) * 0.05 + alza * 0.1 * (i ? 1 : 0.4) })
       // Aturdida se desploma y tiembla.
       cuerpo.position.y = b.dead ? 0 : sin(t * 2.2) * 0.13 - abre * 0.7
       cuerpo.rotation.x = abre && !b.dead ? sin(t * 23) * 0.02 * abre : 0
@@ -201,41 +199,8 @@ function reina(scene, colores, monta) {
   }
 }
 
-/** A · La matriarca: una termita colosal, casi toda vientre. */
-const matriarca = (scene) => reina(scene, {
-  piel: ['#9a5a43', '#4a1f1c', '#d8a27a'], coraza: ['#3d1a12', '#1a0806', '#8a4a22'],
-  hueso: ['#d9bf90', '#8a6534', '#f5e8c8'], ojos: '#ffb020', saco: '#b6ff1f',
-}, ({ cuerpo, piezas, piel, coraza, hueso, ojos, sacos, elitros, pata }) => {
-  junta(cuerpo, [
-    bulbo(-2.8, 2.7, 0, 2.3, 2, 2.3, 0.05, 0.07), bulbo(-5.3, 2.6, 0, 2.7, 2.3, 2.7, 0.06, 0.09),
-    bulbo(-7.9, 2.2, 0, 2.2, 1.9, 2.2, 0.07, 0.09), bulbo(-9.8, 1.6, 0, 1.3, 1.2, 1.3, 0.08, 0.06),
-    bulbo(0, 3, 0, 1.7, 1.45, 1.6),
-  ], piel)
-  sacos(cuerpo, [-3, -4.4, -5.8, -7.2, -8.4].flatMap((x, i) => [1, -1].flatMap((l) => [
-    [x, 2.1 + (i % 2) * 0.5, l * (2.35 - (i > 3 ? 0.6 : 0)), 0.72], [x - 0.6, 3.5, l * 1.7, 0.5],
-  ])).concat([[-4.2, 4.6, 0.4, 0.6], [-6.2, 4.7, -0.5, 0.7], [-10.6, 1.5, 0, 0.7]]))
-  elitros(-3.2, 3.9, 2.4, 1.6, 2.6)
-  elitros(-6.6, 3.8, 2.3, 1.55, 2.8)
-  junta(cuerpo, [bulbo(0, 3.7, 0, 1.75, 1.1, 1.75, 0.09)], coraza)
-  const cabeza = grupo(cuerpo, 2.1, 3.1, 0)
-  junta(cabeza, [bulbo(0.3, 0, 0, 1.25, 0.95, 1.1), bulbo(1.2, -0.25, 0, 0.7, 0.55, 0.8)], coraza)
-  junta(cabeza, [1, -1].flatMap((l) => [
-    garfio(V(-0.1, 0.6, l * 0.5), V(-0.6, 2.6, l * 1.4), V(0.9, 3.1, l * 2.1), 0.3),
-    garfio(V(1.4, 0.4, l * 0.35), V(3.6, 2.2, l * 1.2), V(5, 1.2, l * 2.2), 0.09),
-  ]), hueso)
-  junta(cabeza, [1, -1].flatMap((l) => [0, 1, 2].map((i) => bulbo(1.35 - i * 0.28, 0.25 + i * 0.2, l * (0.55 + i * 0.22), 0.17, 0.15, 0.17, 0))), ojos, false)
-  for (const lado of [1, -1]) {
-    const m = grupo(cabeza, 1.3, -0.5, lado * 0.6)
-    junta(m, [garfio(V(0, 0, 0), V(1.9, -0.2, lado * 1.3), V(2.5, -0.6, -lado * 0.3), 0.32)], hueso)
-    piezas.bocas.push({ p: m, lado: -lado })
-  }
-  ;[[0.9, 0.9], [-0.9, 0], [-2.8, -1]].forEach(([x, adelante], i) => {
-    for (const lado of [1, -1]) pata(x, 2.6, 1.5, lado, adelante, 3.9, (i + (lado > 0 ? 0 : 1)) % 2)
-  })
-})
-
-/** B · La segadora: tronco erguido y dos guadañas, como una mantis. */
-const segadora = (scene) => reina(scene, {
+/** La segadora: tronco erguido y dos guadañas, como una mantis. */
+export const creaReina = (scene) => reina(scene, {
   piel: ['#26321f', '#0c1209', '#62743a'], coraza: ['#4a0f14', '#1c0407', '#a3302a'],
   hueso: ['#cfc7a4', '#5d6b3c', '#f0ecd2'], ojos: '#ff2a18', saco: '#ffd21f',
 }, ({ cuerpo, piezas, piel, coraza, hueso, ojos, sacos, elitros, pata }) => {
@@ -272,57 +237,3 @@ const segadora = (scene) => reina(scene, {
     for (const lado of [1, -1]) pata(x, 2.8, 1, lado, adelante, 4.2, (i + (lado > 0 ? 0 : 1)) % 2, 0.36)
   })
 })
-
-/** C · La acorazada: baja y ancha, con pinzas y una cola que se arquea sobre el lomo. */
-const acorazada = (scene) => reina(scene, {
-  piel: ['#2b2430', '#0d0a12', '#6a5a70'], coraza: ['#17131c', '#060509', '#5b3a24'],
-  hueso: ['#c98a3c', '#6e3a14', '#f2c680'], ojos: '#ff6a10', saco: '#3dffb0',
-}, ({ cuerpo, piezas, piel, coraza, hueso, ojos, sacos, elitros, pata, saco }) => {
-  junta(cuerpo, [
-    bulbo(0.2, 2.2, 0, 2.4, 1.2, 2.5), bulbo(-2.4, 2.3, 0, 2.2, 1.3, 2.9, 0.05, 0.07),
-    bulbo(-4.8, 2.2, 0, 2, 1.2, 2.4, 0.06, 0.08),
-  ], piel)
-  junta(cuerpo, [
-    bulbo(0.6, 3, 0, 2.1, 0.95, 2.45, 0.1),
-    [1, -1].flatMap((l) => [-0.4, -2.4, -4.4].map((x) => garfio(V(x, 2.6, l * 2.5), V(x - 0.2, 3.2, l * 3.7), V(x - 1.5, 2.6, l * 4.1), 0.45))),
-  ], coraza)
-  sacos(cuerpo, [-2, -3.4, -4.8].flatMap((x) => [1, -1].map((l) => [x, 3.1, l * 0.95, 0.8]))
-    .concat([[-2.7, 3.5, 0, 0.6], [-4.1, 3.4, 0, 0.6], [-5.7, 2.7, 0, 0.7]]))
-  elitros(-2.5, 3.2, 2, 1.35, 2.85)
-  elitros(-4.9, 3, 1.8, 1.25, 2.3)
-  // La cola: cada eslabón cuelga del anterior, así se mueve entera.
-  let anterior = grupo(cuerpo, -6.2, 2.3, 0)
-  ;[[-1.3, 0.9, 1], [-0.7, 1.6, 0.88], [0.4, 1.7, 0.78], [1.5, 1.2, 0.68], [1.8, 0.2, 0.6]].forEach(([dx, dy, r], i) => {
-    junta(anterior, [tramo(V(0, 0, 0), V(dx, dy, 0), r, r * 0.8)], piel)
-    junta(anterior, [bulbo(dx * 0.5, dy * 0.5, 0, r * 1.15, r * 1.05, r * 1.2, 0.08)], coraza)
-    piezas.colas.push({ p: anterior, i })
-    anterior = grupo(anterior, dx, dy, 0)
-  })
-  junta(anterior, [bulbo(0.4, -0.2, 0, 0.9, 0.75, 0.75)], saco, false)
-  junta(anterior, [garfio(V(1.1, -0.3, 0), V(2.6, -0.6, 0), V(2.4, -2.2, 0), 0.45)], hueso)
-  const cabeza = grupo(cuerpo, 2.6, 2.3, 0)
-  junta(cabeza, [bulbo(0, 0, 0, 1, 0.8, 1.3)], coraza)
-  junta(cabeza, [1, -1].flatMap((l) => [0, 1].map((i) => bulbo(0.85 - i * 0.3, 0.45 + i * 0.12, l * (0.35 + i * 0.4), 0.18, 0.16, 0.18, 0))), ojos, false)
-  for (const lado of [1, -1]) {
-    const m = grupo(cabeza, 0.8, -0.3, lado * 0.45)
-    junta(m, [garfio(V(0, 0, 0), V(1.4, 0, lado * 0.8), V(1.7, -0.5, -lado * 0.2), 0.28)], hueso)
-    piezas.bocas.push({ p: m, lado: -lado })
-    const brazo = grupo(cuerpo, 1.6, 2.4, lado * 1.8)
-    junta(brazo, miembro([V(0, 0, 0), V(1.2, 0.9, lado * 2.2), V(3.3, 0.2, lado * 2)], [0.6, 0.55, 0.45], 1), piel)
-    junta(brazo, [bulbo(4.3, 0.2, lado * 1.9, 1.35, 0.75, 0.9, 0.08)], coraza)
-    junta(brazo, [
-      garfio(V(5, 0.3, lado * 2.3), V(7, 0.6, lado * 2.5), V(7.2, 0.1, lado * 1.2), 0.42),
-      garfio(V(5, 0, lado * 1.4), V(6.4, -0.1, lado * 0.6), V(7, 0, lado * 1.1), 0.3),
-    ], hueso)
-    piezas.armas.push({ p: brazo, lado })
-  }
-  ;[[0.4, 0.9], [-1.5, 0.2], [-3.2, -0.7], [-4.8, -1.6]].forEach(([x, adelante], i) => {
-    for (const lado of [1, -1]) pata(x, 2.2, 1.9, lado, adelante, 3.6, (i + (lado > 0 ? 0 : 1)) % 2, 0.34)
-  })
-})
-
-export const REINAS = [
-  { clave: 'matriarca', nombre: 'A · La matriarca', crea: matriarca },
-  { clave: 'segadora', nombre: 'B · La segadora', crea: segadora },
-  { clave: 'acorazada', nombre: 'C · La acorazada', crea: acorazada },
-]

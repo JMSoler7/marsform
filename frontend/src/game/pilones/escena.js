@@ -5,7 +5,7 @@ import { COLORES } from '../muralla/colores'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { C, une, varios } from '../muralla/piezas'
 import { crearLotes } from './lotes'
-import { REINAS } from './reinas'
+import { creaReina } from './reina'
 
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
@@ -105,8 +105,7 @@ export function crearEscena(lienzo, J) {
   const ordenes = J.escolta.map((m) => disco(COLORES[m.chasis] ?? '#e2f6fc', 1.8))
   const elegido = disco('#ffb03a', 2.6)
   // ---------- los túneles del contraataque, el ácido y la embestida de la reina ----------
-  // Mientras se elige diseño, la página de pruebas dice cuál.
-  const reina = REINAS[globalThis.__reina ?? 0].crea(scene)
+  const reina = creaReina(scene)
   const bocasTunel = []
   const haceTunel = () => {
     const g = new THREE.Group()
