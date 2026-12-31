@@ -12,6 +12,10 @@ frontend/capturas/
 .env
 .env.*
 
+# Lo que deja `make simula`
+/simulaciones/
+backend/.cache/
+
 # Editors / OS
 .vscode/
 .idea/

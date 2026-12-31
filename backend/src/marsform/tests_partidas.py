@@ -1,6 +1,8 @@
 """El parte de partidas (`manage.py partidas`) resume lo jugado sin tocar nada."""
 import json
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.core.management import call_command
 from django.test import override_settings
@@ -50,3 +52,20 @@ class ParteDePartidasTests(ApiBase):
 
     def test_sin_partidas(self):
         self.assertIn('0', self.parte())
+
+    def test_las_simuladas_van_aparte(self):
+        """Lo que sale de `casos_simulados` es lo que lee `--simuladas`, sin mezclarse con el parte."""
+        casos = StringIO()
+        call_command('casos_simulados', '--partidas', '5', '--semilla', '1', stdout=casos)
+        casos = [json.loads(line) for line in casos.getvalue().splitlines()]
+        self.assertEqual(
+            [one['meta']['modo'] for one in casos],
+            ['muralla', 'nido', 'oruga', 'incursion', 'saqueo'])
+        with TemporaryDirectory() as carpeta:
+            Path(carpeta, 'una.jsonl').write_text(''.join(
+                json.dumps({**one['meta'], 'ganada': True, 'duracion': 50, 'caidas': 0}) + '\n'
+                for one in casos), encoding='utf-8')
+            texto = self.parte('--simuladas', '--carpeta', carpeta)
+        self.assertIn('SIMULADAS', texto)
+        self.assertIn('saqueo', texto)
+        self.assertNotIn('saqueo', self.parte())
