@@ -5,7 +5,7 @@ import { COLORES } from '../muralla/colores'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { C, une, varios } from '../muralla/piezas'
 import { crearLotes } from './lotes'
-import { creaReina } from './reina'
+import { REINAS } from './reinas'
 
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
@@ -105,7 +105,8 @@ export function crearEscena(lienzo, J) {
   const ordenes = J.escolta.map((m) => disco(COLORES[m.chasis] ?? '#e2f6fc', 1.8))
   const elegido = disco('#ffb03a', 2.6)
   // ---------- los túneles del contraataque, el ácido y la embestida de la reina ----------
-  const reina = creaReina(scene)
+  // Mientras se elige diseño, la página de pruebas dice cuál.
+  const reina = REINAS[globalThis.__reina ?? 0].crea(scene)
   const bocasTunel = []
   const haceTunel = () => {
     const g = new THREE.Group()
@@ -127,6 +128,13 @@ export function crearEscena(lienzo, J) {
     return m
   }
   const acido = Array.from({ length: 16 }, () => ({ fuera: marca(0.22), dentro: marca(0.45) }))
+  const charcos = Array.from({ length: 16 }, () => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#5f8c0a', transparent: true, opacity: 0.72, depthWrite: false, fog: false }))
+    m.visible = false
+    scene.add(m)
+    return m
+  })
   const amago = new THREE.Mesh(new THREE.BoxGeometry(22, 0.1, 6).translate(11, 0, 0),
     new THREE.MeshBasicMaterial({ color: '#ff3018', transparent: true, opacity: 0.35, depthWrite: false, fog: false, toneMapped: false }))
   amago.visible = false
@@ -158,7 +166,7 @@ export function crearEscena(lienzo, J) {
       const t = S.t
       // Con la reina fuera, la cámara se aleja para verla entera.
       J.zoom = S.reina || S.sale > 0 ? 1.3 : 1
-      reina.pinta(S.reina, dt, t)
+      reina.pinta(S.reina, dt, t, { amaga: !!S.amago, abierta: S.aturdida > 0 })
       J.agujeros.forEach((h, i) => {
         bocasTunel[i] ??= haceTunel()
         bocasTunel[i].position.set(h.x, 0, h.z)
@@ -174,10 +182,19 @@ export function crearEscena(lienzo, J) {
         fuera.scale.setScalar(e.r)
         dentro.scale.setScalar(e.r * max(0.05, 1 - e.t / e.dura))
       })
+      charcos.forEach((m, i) => {
+        const c = J.charcos[i]
+        m.visible = !!c
+        if (!c) return
+        m.position.set(c.x, 0.2 + i * 0.004, c.z)
+        // Se encoge cuando le queda poco.
+        m.scale.setScalar(c.r * Math.min(1, 0.4 + c.t / 5))
+      })
       amago.visible = !!S.amago
       if (S.amago) {
-        amago.position.set(S.amago.x, 0.45, S.amago.z)
+        amago.position.set(S.reina.x, 0.45, S.reina.z)
         amago.rotation.y = -S.amago.a
+        amago.scale.x = S.amago.largo / 22
       }
       bocaNido.emissiveIntensity = nido.cerrado ? 0 : nido.despierto ? (nido.oleada ? 1.3 + sin(t * 7) * 0.4 : 0.4) : 0.3
       guarida.scale.y = nido.cerrado ? 0.45 : 1
