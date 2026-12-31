@@ -5,6 +5,8 @@
  *   &semilla=12  &nivel=4  &pista=hielo|deposito|gigante
  *   &arriba                                   entero, desde arriba; si no, a la altura de juego
  *   &en=0.5                                   por dónde del camino se está, de la salida (0) al nido (1)
+ *   &entra=3                                  el final: huyendo, junto a la puerta, y tantos segundos después
+ *   &estalla=3                                la carga recién puesta, y tantos segundos después
  */
 import { crearEscena } from './game/incursion/escena'
 import { formaDe } from './game/incursion/mapa'
@@ -34,6 +36,28 @@ if (pide.has('alerta')) J.S.alerta = true
 if (pide.has('rota')) { J.S.alerta = true; J.coraza.hp = 0; J.coraza.sellado = true }
 if (pide.has('herida')) { J.S.alerta = true; J.coraza.hp = J.coraza.max * 0.3 }
 const escena = crearEscena(document.querySelector('canvas'), J, { estilo: pide.get('estilo') ?? undefined })
+// Jugar unos segundos de verdad, sin tocar los mandos.
+function corre(segundos) {
+  for (let n = 0; n < segundos * 30; n++) {
+    J.paso(1 / 30)
+    escena.pinta(1 / 30, 0)
+    J.sucesos.length = 0
+  }
+}
+if (pide.has('entra')) {
+  J.S.fase = 'huida'
+  if (pide.has('tarde')) J.S.cuenta = 0.5
+  Object.assign(J.yo, { x: J.canon.puerta[0] + 6, z: 1 })
+  J.escolta.forEach((m, n) => Object.assign(m, { x: J.yo.x + 3, z: n ? 3 : -3 }))
+  for (let n = 0; n < 14; n++) J.bicho(n % 2, J.yo.x + 12 + n, (n % 5) - 2)
+  Object.assign(J.mando, { x: pide.has('tarde') ? 0 : -1, z: 0, ax: J.yo.x - 10, az: 0 })
+  corre(Number(pide.get('entra')))
+}
+if (pide.has('estalla')) {
+  Object.assign(J.S, { alerta: true, fase: 'carga', carga: 0.99 })
+  Object.assign(J.coraza, { hp: 0, sellado: true })
+  corre(Number(pide.get('estalla')))
+}
 if (pide.has('arriba')) escena.entera()
 else for (let n = 0; n < 40; n++) escena.pinta(1 / 30, 0)
 document.title = 'listo'

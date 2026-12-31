@@ -8,6 +8,7 @@ import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearAnillo } from './anillo'
 import { crearEscenario } from './escenario'
 import { CARGA } from './simulacion'
+import { PUERTA } from './mapa'
 import { azar } from '../muralla/geometria'
 
 const { PI, cos, sin, min, max, hypot, floor, atan2, abs } = Math
@@ -20,8 +21,6 @@ const TERRENOS = [
   { bandas: ['#6f6470', '#574c5c', '#857a86', '#4a4050', '#7a6e7c', '#3e3444'], arena: ['#8a7780', '#b9a6aa'], cielo: '#3a2c3c' },
   { bandas: ['#c9a05a', '#a8803f', '#d8b672', '#8f6a33', '#bf9650', '#7a5a2c'], arena: ['#bf9866', '#e8cf9c'], cielo: '#6a4a2c' },
 ]
-// La muralla de la que se sale: cierra el cañón por detrás de la salida.
-const PUERTA = { x: -7.6, hueco: 3.4, alto: 5.2 }
 
 // Cómo es el nido: el del juego es `fauces` (el dueño, 30/12/2026), con los capullos del osario;
 // los otros dos quedan para comparar (`incursioncheck.html?estilo=`). `oscuro`, cuánto se apaga el cañón al acercarse; `niebla`, el color al que tira.
@@ -122,9 +121,6 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       C('#7d786f', 3, alto + 2.6, 2.4, x, (alto + 2.6) / 2, s * (hueco + 1.2)),
       C('#e0a33a', 3.2, 0.5, 2.6, x, alto + 2.6, s * (hueco + 1.2)),
       C('#5f5b54', 2.4, 0.9, 1.8, x, alto + 3.3, s * (hueco + 1.2)),
-      // La hoja, abierta hacia fuera.
-      C('#4b4e57', hueco * 0.95, alto - 1.2, 0.35, x + 1.6 + hueco * 0.45, (alto - 1.2) / 2, s * (hueco + 0.2)),
-      varios(3, (i) => C('#e0a33a', hueco * 0.95, 0.14, 0.4, x + 1.6 + hueco * 0.45, 0.9 + i * 1.3, s * (hueco + 0.2))),
       // Erizos y sacos a la entrada.
       varios(2, (i) => [0.6, 2.2, 3.8].map((g) => T('#3a3d44', [x + 6 + i * 4 - cos(g) * 1.1, 0, s * (6 + i * 1.5) - sin(g) * 1.1],
         [x + 6 + i * 4 + cos(g) * 1.1, 1.5, s * (6 + i * 1.5) + sin(g) * 1.1], 0.12, 0.12, 4))),
@@ -146,8 +142,22 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       scene.add(foco, foco.target)
     }
   }
-  const baliza = disco('#7df0ff', 6)
-  baliza.position.set(canon.salida[0], 0.25, canon.salida[1])
+  // Las hojas de la puerta: abiertas hacia fuera, giran sobre su quicio para cerrarse al final.
+  const hojas = [-1, 1].map((s) => {
+    const { x, hueco, alto } = PUERTA
+    const largo = hueco + 0.25
+    const quicio = new THREE.Group()
+    quicio.position.set(x + 1.1, 0, s * (hueco + 0.2))
+    malla(quicio, une(
+      C('#4b4e57', largo, alto - 1.2, 0.35, largo / 2, (alto - 1.2) / 2, 0),
+      varios(3, (i) => C('#e0a33a', largo, 0.14, 0.4, largo / 2, 0.9 + i * 1.3, 0))), mat.METAL)
+    scene.add(quicio)
+    return { quicio, s }
+  })
+  // Cuánto de cerradas, de 0 a 1.
+  let cierre = 0
+  const baliza = disco('#7df0ff', 3.4)
+  baliza.position.set(canon.puerta[0], 0.25, canon.puerta[1])
 
   // El nido. Por donde se llega queda abierto; por detrás (lejos de la cámara), las espinas altas.
   const llegada = atan2(canon.nodos[canon.camino[1]][1] - nz, canon.nodos[canon.camino[1]][0] - nx)
@@ -393,9 +403,10 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       brillo('#6ff0b4', 2.5), false)
   }
 
-  // La cadena de explosiones del final: lo que lleva y cuándo fue la última.
+  // Lo que lleva acabada, y la mecha de la carga: puesta, el nido revienta a los pocos segundos.
   let final = 0
-  let ultimo = 0
+  let mecha = null
+  const MECHA = 2.6
   const propios = {
     sellado({ x, z }) { polvo(x, z, 10, 2.5, '#a06a4a', 3, 1.4, 0.7) },
     // El nido os oye: un fogonazo rojo y una onda que cruza la sala.
@@ -434,12 +445,13 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       J.S.temblor = max(J.S.temblor, 0.3)
     },
     puesta({ x, z }) {
+      mecha = MECHA
       anillo.destella()
       fx.wave(x, z, CARGA.cerca * 1.6, '#fff0c0', 0.7)
       fx.boomLight(x, z, '#ffd070', calma ? 40 : 200)
     },
     recambio({ x, z }) { fx.wave(x, z, 5, '#6ff0b4', 0.7) },
-    fin({ ganada }) { if (ganada) final = 0.001 },
+    fin() { final = 0.001 },
   }
 
   const marcaCarga = (dt) => anillo.pinta(E.cam, dt, {
@@ -448,16 +460,29 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
   })
   function pinta(dt, real) {
     E.pinta(dt, real, propios, () => {
-      const { S, yo } = J
-      if (S.fin === 'ganas' || S.fin === 'revienta') {
-        // Revienta de dentro afuera, hasta el portón.
-        final += dt
-        if (final < 3 && final - ultimo > 0.14) {
-          ultimo = final
-          const q = S.fin === 'ganas' ? 12 + (1 - final / 3) * 20 : 14 * Math.random()
-          estallido((S.fin === 'ganas' ? 0 : yo.x) + q, yo.z + rr(-7, 7), 6)
+      const { S } = J
+      // La carga revienta el nido: se queda sin casa, y lo que había dentro sale a por vosotros.
+      if (mecha !== null && mecha > 0) {
+        mecha -= dt
+        if (mecha <= 0) {
+          for (let i = 0; i < 7; i++) estallido(nx + rr(-4, 4), nz + rr(-4, 4), 7)
+          fx.wave(nx, nz, 16, '#ffb060', 0.9)
+          fx.boomLight(nx, nz, '#ff8040', calma ? 60 : 320)
+          S.temblor = max(S.temblor, 0.9)
+          nucleo.visible = false
+          bomba.scale.setScalar(0.001)
         }
       }
+      // Entráis y la puerta se cierra detrás; o se cierra contigo fuera.
+      if (final) final += dt
+      const cierra = S.fin === 'ganas' ? (final - 1.5) / 0.7 : S.fin === 'revienta' ? final / 0.7 : 0
+      const ahora = max(0, min(1, cierra))
+      if (ahora >= 1 && cierre < 1) {
+        S.temblor = max(S.temblor, 0.35)
+        fx.wave(PUERTA.x + canon.salida[0] + 1.3, canon.salida[1], 5, '#d9ab80', 0.5)
+      }
+      cierre = ahora
+      for (const { quicio, s } of hojas) quicio.rotation.y = s * cierre * (PI / 2)
       J.tuneles.forEach((u, i) => {
         const v = tuneles[i]
         v.abierto.visible = !u.sellado

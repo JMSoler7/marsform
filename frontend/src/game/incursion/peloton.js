@@ -502,13 +502,21 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       escolta.forEach((m, i) => mueveEscolta(m, i, dt))
     },
     /** Lo que sigue pasando aunque haya acabado: los obuses y los bichos. */
-    remata(dt) {
+    remata(dt, siguen) {
       for (const p of proyectiles) {
         p.t += dt / p.dura
         if (p.t >= 1) estalla(p.x1, p.z1, p.radio, p.golpe, p.mio)
       }
       proyectiles = proyectiles.filter((p) => p.t < 1)
-      if (S.fin !== 'ganas') for (const b of bichos) if (!b.dead) mueveBicho(b, dt)
+      // Ganada, los bichos se quedan quietos, salvo que las reglas los dejen seguir: `siguen(b)`
+      // los pone en su sitio después de moverse (la incursión los deja fuera de la puerta).
+      if (S.fin !== 'ganas' || siguen) {
+        for (const b of bichos) {
+          if (b.dead) continue
+          mueveBicho(b, dt)
+          if (S.fin === 'ganas') siguen(b)
+        }
+      }
       bichos = bichos.filter((b) => !b.dead)
       separa()
     },

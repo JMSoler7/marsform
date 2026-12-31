@@ -6,7 +6,7 @@ const ANCHO = 260
 const ALTO = 180
 
 export function crearMinimapa(J) {
-  const { nodos, aristas, nido, salida, desvio } = J.canon
+  const { nodos, aristas, nido, desvio } = J.canon
   const xs = nodos.map((n) => n[0])
   const zs = nodos.map((n) => n[1])
   const x0 = Math.min(...xs) - 12
@@ -63,8 +63,8 @@ export function crearMinimapa(J) {
     }
     if (desvio && S.recambio && aristas.some(([i, j]) => (
       (nodos[i] === desvio && pisados.has(j)) || (nodos[j] === desvio && pisados.has(i))))) punto(desvio[0], desvio[1], 2.6, '#6ff0b4')
-    // Adónde hay que ir: al nido y, puesta la carga, a la salida.
-    const meta = S.fase === 'huida' ? salida : nido
+    // Adónde hay que ir: al nido y, puesta la carga, a la puerta.
+    const meta = S.fase === 'huida' ? J.canon.puerta : nido
     punto(meta[0], meta[1], 3.4, '#ffb03a')
     for (const m of J.escolta) punto(m.x, m.z, 2, m.down ? '#ff8064' : COLORES[m.chasis] ?? '#e2f6fc')
     punto(yo.x, yo.z, 2.8, '#ffffff')

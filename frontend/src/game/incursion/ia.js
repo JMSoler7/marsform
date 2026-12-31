@@ -31,7 +31,7 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
     }
     const tunel = [...J.tuneles, ...(S.alerta ? [J.coraza] : [])].find((t) => !t.sellado
       && Math.hypot(t.x - yo.x, t.z - yo.z) < 21 && canon.recto(yo.x, yo.z, t.x, t.z, 0))
-    const meta = S.fase === 'huida' ? canon.salida : canon.nido
+    const meta = S.fase === 'huida' ? [canon.puerta[0] - 1, canon.puerta[1]] : canon.nido
     const [gx, gz] = canon.rumbo(yo, { x: meta[0], z: meta[1] })
     let mx = gx - yo.x
     let mz = gz - yo.z
