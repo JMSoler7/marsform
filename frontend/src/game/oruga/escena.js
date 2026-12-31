@@ -11,7 +11,8 @@ const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#b07a3a', 0.35]
 
-export function crearEscena(lienzo, J, { diseno } = {}) {
+// El diseño del juego es el convoy (el dueño, 31/12/2026); los otros quedan en `orugacheck.html`.
+export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
   const { M, S, oruga: o } = J
   const T0 = J.canon
   // Lo que lleva barra de vida sin ser bicho.

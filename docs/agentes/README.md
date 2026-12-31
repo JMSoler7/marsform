@@ -7,14 +7,15 @@ de aquí (`master`) en cada vuelta: para cambiar en qué se fijan, basta con edi
 | --- | --- |
 | [ux-mapa.md](ux-mapa.md) | UX del mapa |
 | [jugabilidad.md](jugabilidad.md) | Jugabilidad de los cinco modos |
+| [dificultad.md](dificultad.md) | Dificultad: las cifras, con las partidas jugadas |
 
 ## Cómo funciona
 
-1. Con la cola de tareas vacía, a uno de los dos le toca jugar.
+1. Con la cola de tareas vacía, a uno de ellos le toca.
 2. Deja **una sola issue**, con la etiqueta `ideas` y **tres ideas como mucho**. Mientras esté
    abierta, ese agente no propone nada más.
 3. El dueño la contesta en el plano de casa: cada idea, sí o no.
 4. Solo las aceptadas se convierten en tareas (`ready-for-agent`), y las hace el constructor.
 
-Entre dos rondas del mismo agente pasan al menos 12 horas. El de equilibrio está pendiente: se
-encenderá cuando los modos dejen de cambiar cada día.
+Entre dos rondas del mismo agente pasan al menos 12 horas. El de dificultad (el dueño, 31/12/2026)
+no juega: lee las partidas de verdad con `python backend/manage.py partidas`.
