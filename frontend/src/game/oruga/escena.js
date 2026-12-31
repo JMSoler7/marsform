@@ -5,12 +5,13 @@ import { COLORES } from '../muralla/colores'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearLotes } from '../pilones/lotes'
+import { cuerpoOruga } from './modelos'
 
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
 const TENIDA = ['#b07a3a', 0.35]
 
-export function crearEscena(lienzo, J) {
+export function crearEscena(lienzo, J, { diseno } = {}) {
   const { M, S, oruga: o } = J
   const T0 = J.canon
   // Lo que lleva barra de vida sin ser bicho.
@@ -74,17 +75,12 @@ export function crearEscena(lienzo, J) {
   // ---------- la oruga ----------
   const g = new THREE.Group()
   scene.add(g)
-  malla(g, une(
-    C('#e0a33a', 5, 1.7, 3, 0, 1.75, 0), C('#cfd6dc', 1.7, 1.3, 2.3, 1.4, 3.1, 0), C('#8f959e', 2.4, 0.9, 2.6, -1.2, 3, 0),
-    varios(2, (k) => C('#3a4148', 5.8, 1.3, 1, 0, 0.7, k ? 1.75 : -1.75)),
-    varios(12, (k) => C('#23252a', 0.3, 1.45, 1.08, -2.5 + (k >> 1), 0.7, k % 2 ? 1.75 : -1.75)),
-    T('#8f959e', [2.6, 1.2, -1.2], [3.7, 0.4, -1.2], 0.25), T('#8f959e', [2.6, 1.2, 1.2], [3.7, 0.4, 1.2], 0.25), C('#e0a33a', 0.3, 1.2, 3.6, 3.7, 0.7, 0),
-  ), mat.VC)
-  malla(g, luces(C('#fff', 0.2, 0.5, 1.9, 2.3, 3.3, 0), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, 1.2), C('#fff', 0.7, 0.25, 0.4, 3.1, 1.9, -1.2)), brillo('#fff0c0', 2.2), false)
-  const baliza = malla(g, luces(B('#fff', 0.35, -1.2, 3.7, 0)), brillo('#ffb03a', 2), false)
+  const modelo = cuerpoOruga(diseno)
+  malla(g, modelo.cuerpo, mat.VC)
+  malla(g, modelo.luces, brillo('#fff0c0', 2.2), false)
+  const baliza = malla(g, luces(B('#fff', 0.35, ...modelo.baliza)), brillo('#ffb03a', 2), false)
   // Plantada, saca las patas y una torre con el haz que levanta el muro.
-  const patas = malla(g, une(varios(4, (k) => T('#e0a33a', [k < 2 ? 1.6 : -1.6, 1.4, 0], [k < 2 ? 2.9 : -2.9, 0, k % 2 ? 3.6 : -3.6], 0.28, 0.4, 8)),
-    T('#5a636c', [-1.2, 3.2, 0], [-1.2, 6.4, 0], 0.4, 0.28), C('#cfd6dc', 1.2, 0.8, 1.2, -1.2, 6.6, 0)), mat.VC)
+  const patas = malla(g, modelo.patas, mat.VC)
   const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1, 6, 1, true).rotateX(PI / 2).translate(0, 0, 0.5), brillo('#7df0ff', 3))
   scene.add(haz)
   // El camino que le queda.
@@ -160,9 +156,10 @@ export function crearEscena(lienzo, J) {
         const z = (actual.a[1] + actual.b[1]) / 2
         const y = actual.h * 2.7
         // La torre está atrás del cuerpo.
-        haz.position.set(o.x - cos(o.a) * 1.2, 6.6, o.z - sin(o.a) * 1.2)
+        const [atras, arriba] = modelo.torre
+        haz.position.set(o.x - cos(o.a) * atras, arriba, o.z - sin(o.a) * atras)
         haz.lookAt(x, y, z)
-        haz.scale.set(1, 1, hypot(x - haz.position.x, y - 6.6, z - haz.position.z))
+        haz.scale.set(1, 1, hypot(x - haz.position.x, y - arriba, z - haz.position.z))
         if (dt > 0 && Math.random() < dt * 40) fx.burst(x + rr(-2, 2), y, z + rr(-2, 2), 2, ['#7df0ff', '#fff0c0'], 5, { glow: 1, life: 0.4 })
       }
       if (!viaje) {
