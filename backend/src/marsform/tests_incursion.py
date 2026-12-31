@@ -13,6 +13,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .catalogo import INCURSION
 from .models import Averia, Incursion, Parcel, Planeta, Player, ZonaDeNiebla
 from .motor import incursion, zonas
+from .nidos import ficha as ficha_de_nido
 
 API = '/api/marsform/'
 ATERRIZAJE = (0, 1)
@@ -201,6 +202,22 @@ class ApiTests(ApiBase):
             self.assertIn(nido['pista'], (None, 'gigante', 'hielo', 'deposito'))
             self.assertIn([nido['x'], nido['y']], nido['celdas'])
             self.assertEqual(nido['sellados'], [])
+
+    def test_cada_nido_dice_la_dificultad_de_su_anillo(self):
+        # Las de todo el sector, no solo las que están a tiro al empezar, que son cercanas.
+        mapa = self.player.reparto()
+        vistas = set()
+        for index, zona in enumerate(mapa.zonas):
+            if zona.nido is None:
+                continue
+            nido = ficha_de_nido(self.player, mapa, {}, index, conocidas=set(), torres=[])
+            anillo = zonas.anillo(*zona.nido)
+            esperada = 'facil' if anillo <= 2 else 'normal' if anillo <= 5 else 'dificil'
+            self.assertEqual(nido['dificultad'], esperada, f'anillo {anillo}')
+            vistas.add(nido['dificultad'])
+        self.assertEqual(vistas, {'facil', 'normal', 'dificil'})
+        for nido in self.nidos():
+            self.assertIn('dificultad', nido)
 
     def test_el_mapa_trae_toda_la_niebla_por_sectores(self):
         niebla = self.jugador()['niebla']

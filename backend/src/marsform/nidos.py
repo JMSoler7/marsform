@@ -7,9 +7,9 @@ Lo usan las vistas de la incursión, el jugador que viaja al cliente y la franja
 from collections import Counter
 
 from . import support, terrain
-from .catalogo import INCURSION
+from .catalogo import INCURSION, PILONES
 from .models import Planeta
-from .motor import incursion, niebla, zonas
+from .motor import incursion, niebla, pilones, zonas
 
 
 def a_tiro(player, conocidas=None):
@@ -36,17 +36,20 @@ def vigias(player):
 
 
 def ficha(player, mapa, saved, index, *, conocidas, torres):
-    """Lo que se sabe de un nido: dónde está, su nivel, la pista, los túneles y qué despeja. Con una
+    """Lo que se sabe de un nido: dónde está, su nivel y su dificultad, la pista, los túneles y qué despeja. Con una
     torre de vigía cerca, además, qué hay dentro."""
     zone = mapa.zonas[index]
     x, y = zone.nido
-    level = incursion.nivel(zonas.anillo(x, y))
+    ring = zonas.anillo(x, y)
+    level = incursion.nivel(ring)
     seed, cuerpo = player.map_seed, player.cuerpo_actual
     row = saved.get(zone.nido)
     deposits = [terrain.yacimiento(cx, cy, seed, cuerpo) for cx, cy in zone.celdas]
     guarded = [c for c in zone.celdas if terrain.is_guarded(*c, seed)]
     card = {
         'x': x, 'y': y, 'nivel': level,
+        # La misma regla por anillo que la muralla (§21); el `nivel` es el de dentro.
+        'dificultad': pilones.nivel_de(ring, reglas=PILONES)['key'],
         'pista': incursion.pista(yacimientos=set(deposits), gigante=bool(guarded)),
         'tuneles': incursion.tuneles(level, reglas=INCURSION),
         'sellados': row.sellados if row else [],

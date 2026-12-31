@@ -4,6 +4,8 @@
  * Son los mismos dibujos que en el mapa en 2D (`render/overlay.js` y compañía), que pintan en
  * coordenadas de una rejilla plana. Aquí solo se tumba el lienzo para que cada uno caiga en su sitio.
  */
+import { NIVELES } from '../dificultad'
+
 /**
  * Dónde cae el punto (x, y) del mapa en la pantalla. `lente` es de `vista.js` y `c`, la cámara.
  */
@@ -45,7 +47,7 @@ export function deFrente(ctx, lente, c, x, y, alto, tile, dibuja) {
 export function rotulaSector(ctx, lente, c, sector, en) {
   const { nido, celdas } = sector
   const p = enPantalla(lente, c, en.x + 0.5, en.y + 0.2)
-  const texto = nido ? `Nido ${nido.nivel} · ${celdas.length} ${celdas.length === 1 ? 'celda' : 'celdas'}` : 'Aún no colinda'
+  const texto = nido ? `Nido ${NIVELES[nido.dificultad]} · ${celdas.length} ${celdas.length === 1 ? 'celda' : 'celdas'}` : 'Aún no colinda'
   ctx.save()
   ctx.font = '600 13px "Chakra Petch", sans-serif'
   const w = ctx.measureText(texto).width + 20
