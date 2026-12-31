@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "Los nidos dicen fácil, normal o difícil, en la ficha y en el rótulo del mapa",
+    "texto": "Los nidos de la niebla dicen ahora si son fáciles, normales o difíciles, igual que las celdas.",
+    "pr": 884,
+    "issue": 880
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "Con un nido elegido, se encienden los resplandores que quedan en su zona",
     "texto": "Al elegir un nido, los resplandores que quedan en su zona se encienden y laten, para ver de un vistazo cuál te acerca a algo.",
     "pr": 883,
