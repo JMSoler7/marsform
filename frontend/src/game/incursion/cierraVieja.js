@@ -39,7 +39,7 @@ export async function cierraVieja({ incursion, sellados }) {
     try {
       await termina(incursion, {
         ganada: datos.ganada, sellados: datos.sellados, caidos: datos.caidos,
-        duracion: datos.duracion,
+        duracion: datos.duracion, detalle: { ...datos.detalle, abandonada: true },
       })
       olvidaAMedias(incursion)
       return
@@ -49,7 +49,9 @@ export async function cierraVieja({ incursion, sellados }) {
     }
   }
   try {
-    await termina(incursion, { ganada: false, sellados, caidos: [], duracion: 0 })
+    await termina(incursion, {
+      ganada: false, sellados, caidos: [], duracion: 0, detalle: { abandonada: true },
+    })
     olvidaAMedias(incursion)
   } catch {
     // Si ya no está abierta, el servidor lo dirá al empezar otra.

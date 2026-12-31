@@ -38,7 +38,7 @@ export async function cierraVieja({ partida }) {
     // Lo guardado, menos a qué partida pertenece.
     const { partida: _, ...final } = datos
     try {
-      await termina(partida, final)
+      await termina(partida, { ...final, detalle: { ...final.detalle, abandonada: true } })
       olvidaAMedias(partida)
       return
     } catch (e) {
@@ -47,7 +47,9 @@ export async function cierraVieja({ partida }) {
     }
   }
   try {
-    await termina(partida, { ganada: false, pilones: 0, tramos: 0, duracion: 0, caidos: [] })
+    await termina(partida, {
+      ganada: false, pilones: 0, tramos: 0, duracion: 0, caidos: [], detalle: { abandonada: true },
+    })
     olvidaAMedias(partida)
   } catch {
     // Si ya no está abierta, el servidor lo dirá al empezar otra.

@@ -275,6 +275,12 @@ export function crearIncursion(datos) {
         sellados: tuneles.filter((t) => t.sellado).map((t) => t.i),
         duracion: S.t,
         caidos: escolta.filter((m) => m.down).map((m) => m.id),
+        // Para medir la dificultad: lo cerca que estuvo. El primero de `vida` eres tú.
+        detalle: {
+          fin: S.fin, fase: S.fase, muertos: S.muertos, carga: Math.round(S.carga * 100) / 100,
+          coraza: Math.round(Math.max(0, coraza.hp) / coraza.max * 100) / 100,
+          vida: P.todos.map((m) => (m.down ? 0 : Math.round(m.hp / m.max * 100) / 100)),
+        },
       }
     },
   }

@@ -1234,6 +1234,11 @@ class ConquistaJugada(models.Model):
     terminada_en = models.DateTimeField(null=True, blank=True)
     # Segundos de juego que dice el cliente.
     duracion = models.FloatField(null=True, blank=True)
+    # Cómo acabó de cerca, para medir la dificultad: lo que cuenta el cliente al cerrar (vida que
+    # quedaba, bichos muertos y por matar, cuánto faltaba), más `reloj` (segundos de reloj),
+    # `abandonada` si se cerró sin jugarla hasta el final y `rechazos` si algún cierre no valió.
+    # Con `abandonada` y sin saber cuánto duró, `duracion` queda en `None`.
+    detalle = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ('iniciada_en', 'id')
@@ -1316,6 +1321,11 @@ class Incursion(models.Model):
     terminada_en = models.DateTimeField(null=True, blank=True)
     # Segundos de juego que dice el cliente.
     duracion = models.FloatField(null=True, blank=True)
+    # Cómo acabó de cerca, para medir la dificultad: lo que cuenta el cliente al cerrar (vida que
+    # quedaba, bichos muertos y por matar, cuánto faltaba), más `reloj` (segundos de reloj),
+    # `abandonada` si se cerró sin jugarla hasta el final y `rechazos` si algún cierre no valió.
+    # Con `abandonada` y sin saber cuánto duró, `duracion` queda en `None`.
+    detalle = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ('iniciada_en', 'id')
@@ -1367,6 +1377,11 @@ class Saqueo(models.Model):
     terminada_en = models.DateTimeField(null=True, blank=True)
     # Segundos de juego, vetas vaciadas y lo cobrado.
     duracion = models.FloatField(null=True, blank=True)
+    # Cómo acabó de cerca, para medir la dificultad: lo que cuenta el cliente al cerrar (vida que
+    # quedaba, bichos muertos y por matar, cuánto faltaba), más `reloj` (segundos de reloj),
+    # `abandonada` si se cerró sin jugarla hasta el final y `rechazos` si algún cierre no valió.
+    # Con `abandonada` y sin saber cuánto duró, `duracion` queda en `None`.
+    detalle = models.JSONField(null=True, blank=True)
     vetas = models.PositiveIntegerField(default=0)
     monedas = models.PositiveBigIntegerField(default=0)
     material = models.PositiveBigIntegerField(default=0)

@@ -1431,6 +1431,15 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       }),
       duracion: Math.round((S.duracion ?? S.t) * 100) / 100,
       caidos: bots.filter((b) => b.down && !b.prestada).map((b) => b.id),
+      // Para medir la dificultad (no cambia nada de la partida): lo cerca que estuvo.
+      detalle: {
+        muro: Math.round(segs.reduce((a, s) => a + (s.lock ? 1 : clamp(s.h, 0, 1)), 0) / segs.length * 1000) / 1000,
+        muertos: S.muertos,
+        restan: bugs.reduce((a, b) => a + (b.dead ? 0 : 1), 0) + masa.esperan.length + porSalir(),
+        horda: total,
+        vida: bots.filter((b) => !b.prestada).map((b) => (b.down ? 0 : Math.round(b.hp / b.max * 100) / 100)),
+        rendida: !!S.rendida,
+      },
     }
   }
 
@@ -1457,7 +1466,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     prog,
     resultado,
     elige: (i) => { if (bots[i] && !bots[i].dormida) mando.sel = i },
-    rendirse: () => { if (!S.end) acaba(false) },
+    rendirse: () => { if (!S.end) { S.rendida = true; acaba(false) } },
     // Para la escena del principio: unos bichos ya en camino.
     bicho,
     // Para probar las castas: una de la plaga, y un golpe.
