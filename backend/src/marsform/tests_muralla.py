@@ -814,9 +814,11 @@ class ChoquesTests(SimpleTestCase):
         self.assertEqual(medida['andando'], 0, medida)
         self.assertEqual(medida['encima'], 0, medida)
         self.assertGreater(medida['saltos'], 0, medida)
-        # Con los mismos bichos, entran menos cuanto más alto, y ninguno al 100 %.
+        # Un muro a medias estorba pero no para (el dueño, 31/12/2026): entran a cualquier altura,
+        # nunca más cuanto más alto, y ninguno al 100 %.
         entrados = medida['porAltura']
-        self.assertEqual(entrados, sorted(set(entrados), reverse=True), medida)
+        self.assertEqual(entrados, sorted(entrados, reverse=True), medida)
+        self.assertTrue(all(n > 0 for n in entrados[:-1]), medida)
         self.assertEqual(entrados[-1], 0, medida)
         self.assertEqual(medida['enPiedra'], 0, medida)
         self.assertEqual(medida['atascados'], 0, medida)
