@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "Oruga y pilones: más duros cuanto más lejos, a partir del anillo 7",
+    "texto": "En los pilones y la oruga, a partir del anillo 7 cada anillo trae más bichos y que muerden más, hasta un 50 % más en los más lejanos.",
+    "pr": 876,
+    "issue": 873
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "Pilones en difícil: un 60 % más de bichos y un 50 % más de mordisco",
     "texto": "Pilones en difícil: vienen más bichos y muerden más fuerte.",
     "pr": 875,
