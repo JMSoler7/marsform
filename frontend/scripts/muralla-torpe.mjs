@@ -62,7 +62,7 @@ function habilidad(J, estado) {
 
 /** Manda un autómata: a reparar al caído o, si le falta faena, al tramo más avanzado. */
 function manda(J, estado) {
-  const vivos = J.bots.filter((b) => !b.down)
+  const vivos = J.bots.filter((b) => !b.down && !b.dormida)
   const caido = J.bots.find((b) => b.down)
   if (caido && vivos.length) {
     const ayudante = vivos.slice().sort((a, c) => distancia(a, caido) - distancia(c, caido))[0]

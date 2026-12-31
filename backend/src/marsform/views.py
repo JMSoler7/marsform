@@ -508,6 +508,30 @@ def _montar(soldier, premio):
     soldier.save(update_fields=['modulos'])
 
 
+def _guardados_para(player, chasis):
+    """Los módulos guardados a la espera de una máquina de este chasis."""
+    return [one for one in player.modulos_guardados or [] if one['chasis'] == chasis]
+
+
+def _maquina_dormida(parcel, player):
+    """La máquina apagada dentro de una celda con taller, o `None` si la celda no lo tiene. Va con
+    los módulos que tendrá al ganarla (ver `_premiar`). Todavía no es del jugador: no se crea nada.
+    """
+    found = terrain.cache_key(parcel.x, parcel.y, player.map_seed)
+    blueprint = (BuildingBlueprint.objects.filter(key=found, kind=BuildingKind.SOLDIER).first()
+                 if found else None)
+    if blueprint is None:
+        return None
+    montados = {}
+    if not _maquinas_de(player, blueprint.key):
+        for premio in _guardados_para(player, blueprint.key):
+            montados = modulos.montar(montados, premio)
+    kind = blueprint.soldier_type
+    return {
+        'chasis': kind.key, 'nombre': kind.name, 'nivel': 1,
+        **muralla.estadisticas(kind.key, montados, reglas=MURALLA)}
+
+
 def _premiar(parcel, player, taller):
     """Lo que se descubre al ganar una celda (#831), ya guardado en `player` (sin `save`).
 
@@ -520,7 +544,7 @@ def _premiar(parcel, player, taller):
         chasis = taller.parcel.blueprint.key
         primera = len(_maquinas_de(player, chasis)) == 1
         if primera:
-            suyos = [one for one in player.modulos_guardados if one['chasis'] == chasis]
+            suyos = _guardados_para(player, chasis)
             for premio in suyos:
                 taller.modulos = modulos.montar(taller.modulos, premio)
             if suyos:
@@ -637,7 +661,8 @@ def start_game(request):
     Entran los de `escuadra` (una lista de chasis, uno por autómata, todos libres y como mucho los
     de `muralla.json`), que quedan ocupados hasta que se termine; sin ella, la propuesta (ver
     `motor.muralla.proponer`). Devuelve el `tipo`, la semilla, la dificultad, los autómatas y, según
-    el tipo, las alturas de las que se parte y el tirador o las reglas del nido.
+    el tipo, las alturas de las que se parte y el tirador o las reglas del nido. En una muralla
+    sobre una celda con taller va además `dormida`, la máquina apagada de dentro (#859).
     """
     x, y, error = _target_coords(request)
     if error:
@@ -704,6 +729,9 @@ def start_game(request):
         how = {'reglas': {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}}
     else:
         how = {'alturas': heights, 'tirador': muralla.tirador(player.tirador, reglas=MURALLA)}
+        dormida = _maquina_dormida(parcel, player)
+        if dormida is not None:
+            how['dormida'] = dormida
     return Response({
         'partida': game.pk, 'tipo': kind, 'x': x, 'y': y, 'semilla': game.semilla,
         'dificultad': game.dificultad, 'automatas': automata, **how,

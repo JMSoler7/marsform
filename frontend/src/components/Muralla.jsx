@@ -234,7 +234,8 @@ export default function Muralla({
     pintaMapa()
     // Hasta la primera victoria, el saludo dice la regla central (§18) y dura para leerlo.
     // Quien ya ha ganado no ve saludo.
-    if (!localStorage.getItem(CLAVE_GANADA)) {
+    // Ni si la máquina dormida ha despertado al empezar: su aviso manda.
+    if (!localStorage.getItem(CLAVE_GANADA) && !J.bots.some((b) => b.prestada && !b.dormida)) {
       setMensaje('Cada baja levanta muro')
       reloj = setTimeout(() => setMensaje(''), 4000)
     }
@@ -398,7 +399,7 @@ export default function Muralla({
   }
 
   /** El autómata que hay bajo el ratón o el dedo, si no es el elegido. */
-  const automataEn = (p, radio) => J.bots.find((b) => b.i !== J.mando.sel
+  const automataEn = (p, radio) => J.bots.find((b) => b.i !== J.mando.sel && !b.dormida
     && [p, p.tiro].some((q) => Math.hypot(b.x - q.x, b.z - q.z) < radio))
 
   const usado = (mando) => {
@@ -486,7 +487,7 @@ export default function Muralla({
   }
 
   const elegido = hud?.bots[hud.sel]
-  const caidos = fin && !J.S.ganada ? J.bots.filter((b) => b.down).length : 0
+  const caidos = fin && !J.S.ganada ? J.bots.filter((b) => b.down && !b.prestada).length : 0
   // Otra partida en la misma celda: perdida, ya guardada y con quien entrar.
   const otraVez = fin && !J.S.ganada && envio && !envio.error && automatasLibres(player) > 0
   // Perdida, ya guardada y sin nadie en pie: queda el saqueo, con el Trípode de repuesto (§20).
@@ -750,7 +751,8 @@ function foto(J) {
     // Los que esperan fuera y los que ya están encima, gigantes incluidos.
     horda: J.restan,
     muro: Math.round(J.prog() * 100),
-    bots: J.bots.map((b) => ({
+    // La dormida no tiene tarjeta hasta despertar. Es la última: los números no se corren.
+    bots: J.bots.filter((b) => !b.dormida).map((b) => ({
       id: b.id, chasis: b.chasis, nombre: b.nombre, accion: b.accion, habilidad: b.habilidad,
       nivel: b.nivel, down: b.down, rev: b.rev, parado: b.stun > 0, espera: b.cd ? b.c / b.cd : 0, falta: b.c,
       vida: b.hp / b.max,

@@ -7,7 +7,9 @@
  * Es una función suelta, sin dependencias, para poder mandarla tal cual a la página.
  */
 export function juegaPaso(J) {
-  const { bots, segs, mando } = J
+  const { segs, mando } = J
+  // La máquina dormida no cuenta hasta que despierta.
+  const bots = J.bots.filter((o) => !o.dormida)
   const bugs = J.bugs.filter((b) => !b.dead && !b.fly)
   const abiertos = segs.filter((s) => !s.lock).sort((a, c) => a.h - c.h)
   const caido = bots.find((o) => o.down)

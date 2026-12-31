@@ -35,6 +35,9 @@ import { SONIDOS } from './sonido'
 const { sin, cos, min, max, abs, hypot, atan2, floor, sqrt, PI, random: R } = Math
 const rr = (a, b) => a + R() * (b - a)
 const PISADA = new THREE.Color('#b98462')
+// Lo que tarda en encenderse la máquina dormida, y cuánto de eso parpadea.
+const ENCENDIDO = 1.4
+const PARPADEO = 0.6
 
 /**
  * Monta la escena en `lienzo` para una partida. Devuelve `pinta(dt, dtReal)`, `apunta(x, y)` (de
@@ -332,6 +335,10 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
     const roto = cuerpoAutomata(b.chasis, mat, b.nivel, true, b.mejoras)
     roto.b.visible = false
     g.add(sano.b, roto.b)
+    // La máquina dormida tiene además su cuerpo apagado.
+    const apagado = b.prestada
+      ? cuerpoAutomata(b.chasis, mat, b.nivel, false, b.mejoras, true) : null
+    if (apagado) g.add(apagado.b)
     const halo = fx.discoPlano(fx.aro, true)
     halo.visible = true
     halo.material.color.set(color)
@@ -361,7 +368,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
       aro.material.color.set(color)
       return aro
     })
-    return { sano, roto, g, halo, chapa, color, alcance, tiron }
+    return { sano, roto, apagado, g, halo, chapa, color, alcance, tiron, encendida: -Infinity }
   })
 
   // ---------- el tirador ----------
@@ -614,6 +621,17 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         SONIDOS.senuelo()
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, J.bots[e.bot].radio, bots[e.bot].color, 0.6)
         break
+      case 'despierta': {
+        const b = J.bots[e.bot]
+        const v = bots[e.bot]
+        v.encendida = J.S.t
+        SONIDOS.despierta()
+        fx.boomLight(b.x, b.z, v.color, calma ? 60 : 420)
+        fx.wave(b.x, b.z, 7, v.color, 1.2)
+        fx.burst(b.x, 1.6, b.z, 40, ['#ffffff', v.color], 8, { glow: 1, life: 0.8 })
+        for (let i = 0; i < 5; i++) fx.puff(b.x + rr(-1.5, 1.5), 0.4, b.z + rr(-1.5, 1.5), '#c98a62', 2, 0.9, 0.5)
+        break
+      }
       case 'enpie':
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
         break
@@ -720,10 +738,27 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
       const v = bots[i]
       const sel = i === J.mando.sel
       v.g.position.set(b.x, b.y, b.z)
+      if (v.apagado) {
+        v.apagado.b.visible = b.dormida
+        v.apagado.b.rotation.y = -b.a
+        v.halo.visible = v.chapa.visible = !b.dormida
+      }
+      if (b.dormida) {
+        v.sano.b.visible = v.roto.b.visible = v.alcance.visible = v.tiron.visible = false
+        return
+      }
       v.sano.b.visible = !b.down
       v.roto.b.visible = b.down
       if (b.down) v.roto.b.rotation.y = -b.a
       else anima(v.sano, b, i, dt)
+      // Encendiéndose: las luces parpadean y el cuerpo se levanta.
+      const lleva = J.S.t - v.encendida
+      if (lleva < ENCENDIDO && !b.down) {
+        const falla = !calma && lleva < PARPADEO && sin(lleva * 42) < 0
+        v.sano.b.visible = !falla
+        v.apagado.b.visible = falla
+        v.sano.b.position.y -= 0.3 * (1 - lleva / ENCENDIDO)
+      }
       v.halo.material.opacity = sel ? 0.95 : 0.22
       v.halo.scale.setScalar(sel ? 1.85 + sin(J.S.t * 5) * 0.08 : 1.5)
       v.halo.rotation.y = J.S.t * 0.7

@@ -89,8 +89,12 @@ const DESPIDE = [14, 8]
 // Dónde aterriza cada autómata; a partir del quinto, en un corro dentro de la celda.
 const SALIDAS = [[4, 1], [7, 4], [7, -3], [0, -8]]
 const salida = (i) => SALIDAS[i] ?? [2 + cos(i * 2.4) * 6, sin(i * 2.4) * 5.5]
+// La máquina dormida de las celdas con taller (#859): dónde está apagada y con cuánto muro (la media
+// de las alturas) se enciende.
+const DORMIDA = [-5, 3.5]
+export const DESPIERTA = 0.5
 
-export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma }) {
+export function crearPartida({ semilla, dificultad, alturas, automatas, tirador: arma, dormida }) {
   // La plaga de la celda, si la tiene: qué castas nuevas trae, en qué parte y con qué cifras.
   const { plaga } = dificultad
   const TIPOS = plaga?.castas ?? {}
@@ -110,11 +114,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   const segs = tramos().map((s) => ({
     ...s, h: alturas[s.i] >= 0.99 ? 1 : alturas[s.i], lock: alturas[s.i] >= 0.99, flash: 0,
   }))
-  const bots = automatas.map((a, i) => {
-    const [x, z] = salida(i)
+  // La máquina del taller va siempre la última. No es de la escuadra: no tiene `id` y no sale en
+  // `caidos`.
+  const entran = dormida ? [...automatas, { ...dormida, id: null, prestada: true }] : automatas
+  const bots = entran.map((a, i) => {
+    const [x, z] = a.prestada ? DORMIDA : salida(i)
     return {
       // El nivel del taller solo se ve: sus cifras ya vienen hechas.
-      i, id: a.id, chasis: a.chasis, nivel: a.nivel ?? 1, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
+      i, id: a.id, prestada: !!a.prestada, dormida: !!a.prestada, chasis: a.chasis, nivel: a.nivel ?? 1, nombre: a.nombre, habilidad: a.habilidad?.key ?? null,
       accion: a.habilidad?.nombre ?? 'Construye',
       // El señuelo: hasta dónde atrae, cuánto dura y lo que le queda.
       radio: (a.habilidad?.radio ?? 0) * (a.area ?? 1), senuelo: 0,
@@ -351,7 +358,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   /** La habilidad del autómata elegido, hacia donde se apunta. */
   function habilidad(b = bots[mando.sel]) {
-    if (!b || !b.habilidad || S.end || b.down || b.stun > 0 || b.c > 0) return
+    if (!b || !b.habilidad || S.end || b.down || b.dormida || b.stun > 0 || b.c > 0) return
     let dx = mando.x - b.x
     let dz = mando.z - b.z
     const q = hypot(dx, dz) || 0.1
@@ -423,7 +430,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   }
 
   function hiere(o, d) {
-    if (S.end) return
+    if (S.end || o.dormida) return
     o.hp -= d
     o.calm = 0
     emite('herido', { x: o.x, z: o.z })
@@ -790,6 +797,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   }
 
   function autómata(b, dt, vivos) {
+    // Apagada: ni se mueve, ni dispara, ni construye.
+    if (b.dormida) return
     b.c = max(0, b.c - dt)
     b.senuelo = max(0, b.senuelo - dt)
     b.imanQueda = max(0, b.imanQueda - dt)
@@ -1344,14 +1353,26 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   /** El autómata elegido va adonde se apunta. */
   function manda() {
     const b = bots[mando.sel]
-    if (!b || b.down || S.end) return
+    if (!b || b.down || b.dormida || S.end) return
     b.tx = mando.x
     b.tz = mando.z
   }
 
+  /** La máquina dormida se enciende, y ya no se apaga. */
+  function despierta() {
+    const b = bots.find((o) => o.dormida)
+    if (!b) return
+    b.dormida = false
+    emite('despierta', { bot: b.i })
+    di(`${b.nombre} se enciende`, 2.6)
+    // Si despierta al empezar, el aviso de la plaga espera su turno.
+    if (!S.dicho) S.plagaDesde = S.t + 2.6
+    tiembla(0.5)
+  }
+
   function paso(dt) {
     S.t += dt
-    const vivos = bots.filter((b) => !b.down)
+    const vivos = bots.filter((b) => !b.down && !b.dormida)
     // Antes de que salga nadie: el que sale lo hace desde donde está en este paso.
     masa.paso(dt)
     if (!S.end) llegada(dt)
@@ -1361,7 +1382,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     caducan(dt)
     bichos(dt, vivos)
     vuelan(dt)
-    if (plaga && !S.dicho && S.t > 0.4) {
+    if (plaga && !S.dicho && S.t > (S.plagaDesde ?? 0.4)) {
       S.dicho = true
       di(plaga.aviso, 3.6)
     }
@@ -1387,7 +1408,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       emite('ganada')
       di('¡Cerrado!', 3)
     }
-    if (!S.end && bots.every((b) => b.down)) {
+    if (!S.end && prog() >= DESPIERTA) despierta()
+    if (!S.end && bots.every((b) => b.down || b.dormida)) {
       acaba(false)
       di('Os han comido', 3)
     }
@@ -1408,7 +1430,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         return Math.round(clamp(s.h, 0, 0.98) * 1000) / 1000
       }),
       duracion: Math.round((S.duracion ?? S.t) * 100) / 100,
-      caidos: bots.filter((b) => b.down).map((b) => b.id),
+      caidos: bots.filter((b) => b.down && !b.prestada).map((b) => b.id),
     }
   }
 
@@ -1434,7 +1456,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     manda,
     prog,
     resultado,
-    elige: (i) => { if (bots[i]) mando.sel = i },
+    elige: (i) => { if (bots[i] && !bots[i].dormida) mando.sel = i },
     rendirse: () => { if (!S.end) acaba(false) },
     // Para la escena del principio: unos bichos ya en camino.
     bicho,
