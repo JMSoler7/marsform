@@ -51,9 +51,17 @@ def nivel_de(anillo, *, reglas):
     return [one for one in reglas['niveles'] if one['desde_anillo'] <= anillo][-1]
 
 
+def factor_de_lejos(anillo, *, reglas):
+    """Por cuánto se multiplican los bichos y su mordisco lejos del Núcleo, donde el nivel ya no
+    sube: un `paso` por anillo desde `desde_anillo`, hasta `tope`. Vale para las dos conquistas a pie.
+    """
+    lejos = reglas['lejos']
+    return 1 + min(lejos['tope'], lejos['paso'] * max(0, anillo - lejos['desde_anillo'] + 1))
+
+
 def dificultad(anillo, *, azar, cuadrilla, reglas):
     """Los parámetros de la partida, que se congelan al empezar. Con menos brigada que la de
-    referencia vienen menos bichos y muerden menos. `cuadrilla` son las `estadisticas` de los
+    referencia vienen menos bichos y muerden menos; lejos, más (`factor_de_lejos`). `cuadrilla` son las `estadisticas` de los
     autómatas que entran; `azar`, el número de la celda, del que sale la forma del mapa.
     """
     nivel = nivel_de(anillo, reglas=reglas)
@@ -62,15 +70,16 @@ def dificultad(anillo, *, azar, cuadrilla, reglas):
     brigada = reglas['brigada']
     fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / brigada['fuerza']) if cuadrilla else 1
     factor = brigada['minimo'] + (1 - brigada['minimo']) * fuerza
+    lejos = factor_de_lejos(anillo, reglas=reglas)
     return {
         'tipo': NIDO,
         'anillo': anillo,
         'nivel': nivel['key'],
         'forma': forma,
         'pilones': pilones,
-        'ritmo': round(nivel['ritmo'] * factor, 2),
+        'ritmo': round(nivel['ritmo'] * factor * lejos, 2),
         'vida': nivel['vida'],
-        'dano': round(nivel['dano'] * factor, 3),
+        'dano': round(nivel['dano'] * factor * lejos, 3),
         'cosa': nivel['cosa'],
         'paciencia': nivel['paciencia'],
         # Encender cada uno y aguantar con todos: antes no se puede ganar.
