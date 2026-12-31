@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "Oruga en difícil: bichos más resistentes, más numerosos y que muerden más",
+    "texto": "En las conquistas difíciles con la oruga, los bichos aguantan más, vienen más y muerden con más fuerza.",
+    "pr": 874,
+    "issue": 872
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "Muralla con taller: la máquina dormida despierta a mitad del muro",
     "texto": "En las celdas con taller, la máquina te espera apagada dentro y se enciende para pelear contigo cuando el muro llega a la mitad.",
     "pr": 863,
