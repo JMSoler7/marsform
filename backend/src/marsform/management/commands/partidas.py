@@ -6,6 +6,7 @@ cuánto duran, con qué se entró y lo cerca que estuvieron (`detalle`, #864).
 import json
 from collections import defaultdict
 from datetime import timedelta
+from pathlib import Path
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -62,6 +63,38 @@ def _fila(partida, modo, nivel, anillo, automatas):
     }
 
 
+def _resumen_simuladas(carpeta, escribe):
+    """Lo que deja `make simula`: aparte, que un jugador simulado no es una persona."""
+    grupos, versiones, errores = defaultdict(list), set(), 0
+    for fichero in sorted(Path(carpeta).glob('*.jsonl')):
+        for linea in fichero.read_text(encoding='utf-8').splitlines():
+            try:
+                fila = json.loads(linea)
+            except ValueError:
+                continue
+            versiones.add(fila.get('version') or '?')
+            if fila.get('error'):
+                errores += 1
+                continue
+            grupos[fila['modo'], fila['nivel'], _tramo(fila['anillo'])].append(fila)
+    if not grupos:
+        escribe(f'No hay partidas simuladas en {carpeta}.')
+        return
+    escribe('Partidas SIMULADAS: sirven para comparar unas cifras con otras, no dicen lo que le '
+            'cuesta a una persona.')
+    escribe(f'Versiones del juego: {", ".join(sorted(versiones))}. Con error: {errores}.')
+    escribe(f'{"modo":<10} {"nivel":<8} {"anillo":<7} {"jugadas":>7} {"ganadas":>8} {"dur. gan.":>10} '
+            f'{"caídas":>7} {"módulos":>8} {"tirador":>8}')
+    for (modo, nivel, tramo), filas in sorted(grupos.items()):
+        ganadas = [one for one in filas if one['ganada']]
+        escribe(f'{modo:<10} {nivel:<8} {tramo:<7} {len(filas):>7} '
+                f'{round(100 * len(ganadas) / len(filas)):>6} % '
+                f'{_media([one["duracion"] for one in ganadas]) or "·":>10} '
+                f'{_media([one["caidas"] for one in filas]):>7} '
+                f'{_media([one["modulos"] for one in filas]):>8} '
+                f'{_media([one["tirador"] for one in filas]):>8}')
+
+
 class Command(BaseCommand):
     help = 'El parte de las partidas jugadas, para medir la dificultad. Solo lee.'
 
@@ -71,6 +104,8 @@ class Command(BaseCommand):
         parser.add_argument(
             '--todas', action='store_true',
             help='También las de las cuentas de los agentes (las que empiezan por «agente»).')
+        parser.add_argument('--simuladas', action='store_true', help='Las de `make simula`, aparte.')
+        parser.add_argument('--carpeta', default='/data/simulaciones', help='Dónde las deja.')
 
     def filas(self, dias, todas):
         desde = timezone.now() - timedelta(days=dias)
@@ -92,6 +127,9 @@ class Command(BaseCommand):
             yield _fila(one, 'saqueo', f'n{one.nivel}', one.nivel, list(one.automatas.all()))
 
     def handle(self, *args, **options):
+        if options['simuladas']:
+            _resumen_simuladas(options['carpeta'], self.stdout.write)
+            return
         filas = list(self.filas(options['dias'], options['todas']))
         if options['json']:
             self.stdout.write(json.dumps(filas, ensure_ascii=False, indent=1))

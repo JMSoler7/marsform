@@ -43,6 +43,12 @@ las situaciones y los enemigos nuevos son del agente de jugabilidad.
    mejor que una persona en unas cosas y peor en otras: sirve para comparar, no para fijar un
    porcentaje.
 
+5. **Las simuladas:** `python backend/manage.py partidas --simuladas`. Son las que el dueño lanza
+   con `make simula` en sus equipos: miles de partidas del jugador simulado, con cargas variadas.
+   Mira la versión con la que se jugaron; si las cifras han cambiado desde entonces, ya no valen.
+   Sirven para ver dónde un modo, un nivel o un anillo se sale de los demás. **No son partidas de
+   verdad** y no se suman a las del parte.
+
 No hace falta jugar en el navegador ni sacar capturas.
 
 ## Lo que manda
