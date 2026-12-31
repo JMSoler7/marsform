@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "Con un nido elegido, se encienden los resplandores que quedan en su zona",
+    "texto": "Al elegir un nido, los resplandores que quedan en su zona se encienden y laten, para ver de un vistazo cuál te acerca a algo.",
+    "pr": 883,
+    "issue": 879
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "El premio de la celda ganada, en la ficha de la derecha y sin ventana en el centro",
     "texto": "Al ganar una celda ya no sale una ventana en el centro: su ficha, a la derecha, enseña el módulo que guardaba y en qué máquina ha quedado, y lo recuerda cuando vuelves a pulsarla.",
     "pr": 881,
