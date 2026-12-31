@@ -9,6 +9,7 @@
 import { azar } from '../muralla/geometria.js'
 import { creaCanon } from './mapa.js'
 import { CASTAS, crearPeloton } from './peloton.js'
+import { PUERTA } from './mapa.js'
 
 const { hypot, cos, sin, min, max, PI, abs, sqrt, floor, ceil } = Math
 
@@ -229,7 +230,7 @@ export function crearIncursion(datos) {
         emite('puesta', { x: nx, z: nz })
         P.manda()
         S.oleada = 0.5
-        emite('di', { texto: '¡Sal de aquí!', s: 2.6 })
+        emite('di', { texto: '¡A la puerta!', s: 2.6 })
         emite('oleada')
       }
     }
@@ -237,15 +238,39 @@ export function crearIncursion(datos) {
       const antes = ceil(S.cuenta)
       S.cuenta -= dt
       if (S.cuenta < 10 && ceil(S.cuenta) < antes) emite('pita')
-      if (hypot(yo.x - C.salida[0], yo.z - C.salida[1]) < 6) acaba('ganas')
+      // Se acaba al entrar por la puerta de la muralla, que se cierra detrás: los bichos se quedan
+      // fuera. La cuenta es lo que la puerta espera abierta.
+      if (yo.x < C.puerta[0] + 1.5 && abs(yo.z - C.puerta[1]) < PUERTA.hueco + 1.5) acaba('ganas')
       else if (S.cuenta <= 0) {
         S.cuenta = 0
-        // La explosión te pilla dentro.
-        yo.down = true
+        // La puerta se cierra contigo fuera.
         acaba('revienta')
       }
     }
   }
+
+  // Ganada: entráis por la puerta, tú delante, y los bichos se quedan contra ella.
+  const umbral = C.salida[0] + PUERTA.x
+  function entra(dt) {
+    S.dentro = (S.dentro ?? 0) + dt
+    P.todos.forEach((m, i) => {
+      if (m.down) return
+      const gx = umbral - 7 - (i % 2) * 2.5
+      const gz = C.salida[1] + [0, -1.6, 1.6, -3, 3][i % 5]
+      // Primero al vano, para no atravesar el muro, y luego adentro.
+      const enVano = m.x < umbral + 1.5
+      const tx = enVano ? gx : umbral + 1
+      const tz = enVano ? gz : C.salida[1] + max(-PUERTA.hueco + 1, min(PUERTA.hueco - 1, m.z - C.salida[1]))
+      const l = hypot(tx - m.x, tz - m.z)
+      if (l < 0.2) return
+      const v = min(l, m.velocidad * 1.15 * dt)
+      m.a = Math.atan2(tz - m.z, tx - m.x)
+      m.x += ((tx - m.x) / l) * v
+      m.z += ((tz - m.z) / l) * v
+      m.mv = 1
+    })
+  }
+  const fuera = (b) => { b.x = max(b.x, umbral + 2 + (b.r ?? 0.6)) }
 
   function paso(dt) {
     S.temblor = max(0, S.temblor - dt * 1.4)
@@ -256,7 +281,8 @@ export function crearIncursion(datos) {
       if (!S.fin) avisa()
       if (!S.fin) mision(dt)
     }
-    P.remata(dt)
+    if (S.fin === 'ganas') entra(dt)
+    P.remata(dt, fuera)
   }
 
   return {
@@ -268,6 +294,8 @@ export function crearIncursion(datos) {
     get faltan() { return max(0, ceil((1 - S.carga) * pone - 1e-6)) },
     manda: P.manda,
     rendirse() { acaba('retirada') },
+    // Para las capturas: un bicho despierto donde se diga.
+    bicho: (k, x, z) => nace(k, x, z),
     /** Lo que se le manda al servidor. */
     resultado() {
       return {

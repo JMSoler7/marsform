@@ -736,12 +736,14 @@ cambiaron después: sección 22.)
 > **Decidido el 29/12/2026** por el dueño, después de jugar el prototipo (rama
 > `prototipo-incursion`): le ha «gustado mucho». Cómo se despeja la niebla, en la §13.
 
-Entras en un cañón con tus autómatas, llegas al nido, pones la carga y sales antes de que reviente.
+Sales por la puerta de la muralla con tus autómatas, llegas al nido, pones la carga, que lo
+revienta, y vuelves a entrar por la puerta antes de que se cierre.
 
 - **Se ve desde arriba**, con los bichos, los efectos, el sonido y los autómatas de la muralla.
 - **Tres fases:** la **ida** (se puede pasar de puntillas entre los que duermen; el tiro
   despierta), la **carga** (hay que quedarse junto al nido mientras sale la horda) y la **huida**
-  (cuenta atrás hasta la salida).
+  (el nido revienta y lo que queda sale a por vosotros; la cuenta atrás es lo que la puerta
+  espera abierta).
 - **Los túneles sueltan bichos** hasta que se sellan a tiros. Sellarlos no es obligatorio y
   **los sellados se quedan sellados** para el siguiente intento.
 - **Vas tú a pie** (el dueño, 30/12/2026) y te siguen hasta tres máquinas de las libres, a elegir,
@@ -754,7 +756,9 @@ Entras en un cañón con tus autómatas, llegas al nido, pones la carga y sales 
   a tiros y cañonazos (lleva barra de vida) antes de poder poner la carga. Mientras aguanta, salen
   defensores de sus grietas.
 - **La primera es corta y fácil** y explica los mandos sobre la marcha, sin ventanas.
-- **Ganada:** revienta el cañón, se vuelve directo al mapa, sin resumen, y la zona se abre.
+- **Ganada:** se acaba al entrar por la puerta, que se cierra detrás con los bichos fuera (el
+  dueño, 31/12/2026: siguen ahí, son las celdas por conquistar). Se vuelve directo al mapa, sin
+  resumen, y la zona se abre. Si la puerta se cierra contigo fuera, pierdes.
 - **Perdida o retirada** (caes tú, o no sales a tiempo): los caídos quedan averiados unos
   minutos y se puede volver a intentar.
 

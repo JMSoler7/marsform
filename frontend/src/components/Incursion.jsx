@@ -14,9 +14,9 @@ import './Muralla.css'
 import './Incursion.css'
 
 // Lo que tarda en salir el resumen, o en volver al mapa si se ha ganado.
-const ESPERA_FIN = { ganas: 3, caes: 1.4, revienta: 2.6, retirada: 0.4 }
+const ESPERA_FIN = { ganas: 3.6, caes: 1.4, revienta: 2.6, retirada: 0.4 }
 const TITULOS = {
-  caes: 'Tu Trípode ha caído', revienta: 'No has salido a tiempo', retirada: 'Retirada',
+  caes: 'Tu Trípode ha caído', revienta: 'La puerta se ha cerrado sin ti', retirada: 'Retirada',
 }
 
 /**
@@ -231,7 +231,7 @@ function foto(J, hechos) {
   const meta = S.fase === 'ida'
     ? (J.coraza.sellado ? 'Pon la carga' : S.alerta ? 'Rompe la coraza' : `Al nido · ${lejos} m`)
     : S.fase === 'carga' ? `Carga ${J.faltan} s`
-      : S.cuenta.toFixed(1).replace('.', ',')
+      : `A la puerta · ${S.cuenta.toFixed(1).replace('.', ',')}`
   // La primera explica los mandos de uno en uno, cuando hacen falta.
   let mando = null
   if (J.primera) {

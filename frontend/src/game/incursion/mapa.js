@@ -18,6 +18,9 @@ const NIVEL_LARGO = 7
 export const LEJOS = { emboscada: 12, grieta: 10 }
 // El cañón, más ancho que el plano y algo más largo: hay sitio para rodear, y ellos ocupan más.
 const ANCHO = 1.32
+// La muralla de la que se sale y a la que se vuelve: cierra el cañón por detrás de la salida.
+// `x`, respecto a la salida; `hueco`, medio vano de la puerta.
+export const PUERTA = { x: -7.6, hueco: 3.4, alto: 5.2 }
 const LARGO = 1.14
 
 /**
@@ -408,6 +411,8 @@ export function creaCanon(semilla, { primera = false, nivel = 1, tuneles = 6 } =
     aristas,
     lado,
     salida: nodos[0],
+    // La boca de la puerta, por fuera: adonde hay que volver.
+    puerta: [nodos[0][0] + PUERTA.x + 3, nodos[0][1]],
     nido,
     desvio: plan.desvio == null ? null : nodos[plan.desvio],
     camino,
