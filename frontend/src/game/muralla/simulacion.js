@@ -55,9 +55,12 @@ const CUERPOS = CASTAS.map((d) => ({ muro: 0.45 + d.s * 1.1, bulto: d.s * 0.9 })
 const AUTOMATA = { muro: 0, bulto: 0.9 }
 // Lo que roe cada bicho por segundo (menudo, gordo); a un tramo por debajo de la mitad, el doble.
 const ROE = [0.0025, 0.005]
-// Saltar un tramo a medias (menudo y gordo; el gigante no salta): cuanto más alto, más se tarda en
-// cada intento (segundos, la base y lo que añade un tramo entero) y menos veces sale (`1 - h`).
-const INTENTO = [0.3, 2]
+// Saltar un tramo a medias (menudo y gordo; el gigante no salta). Un muro a medias estorba, pero
+// no para (el dueño, 31/12/2026): solo el tramo cerrado bloquea del todo. Cuanto más alto, algo más
+// se tarda en cada intento (segundos, la base y lo que añade un tramo entero) y alguna vez más
+// falla: `FALLA * h²`, la mitad de las veces como mucho, con el tramo a punto de cerrarse.
+const INTENTO = [0.25, 0.6]
+const FALLA = 0.5
 // Lo que dura el salto (base y lo que añade la altura) y cuánto pasa por encima del muro.
 const VUELO = [0.45, 0.25]
 const HOLGURA = 1.2
@@ -1055,7 +1058,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     b.intento = (b.intento ?? espera) - dt
     if (b.intento > 0) return
     b.intento = espera
-    if (R() >= 1 - s.h) return
+    if (R() < FALLA * s.h * s.h) return
     const a = salto(b.x, b.z, CUERPOS[b.k], s, muros, redondos)
     if (!a) return
     b.salta = { s, de: [b.x, b.z], a, t: 0, dur: VUELO[0] + VUELO[1] * s.h, alto: s.h * WH + HOLGURA }
