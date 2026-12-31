@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-31",
+    "titulo": "Muralla con taller: la máquina dormida despierta a mitad del muro",
+    "texto": "En las celdas con taller, la máquina te espera apagada dentro y se enciende para pelear contigo cuando el muro llega a la mitad.",
+    "pr": 863,
+    "issue": 859
+  },
+  {
     "fecha": "2026-12-30",
     "titulo": "Muralla: no todas las celdas empiezan con el mismo muro",
     "texto": "No todas las celdas empiezan ya con el mismo muro: unas tienen un flanco entero en pie, otras solo el frente o ruinas bajas, así que mira por dónde te van a colar antes de colocar los autómatas.",
