@@ -282,6 +282,11 @@ export function crearSaqueo(datos) {
         material: S.material,
         duracion: S.t,
         caidos: P.todos.filter((m) => m.down).map((m) => m.id),
+        // Para medir la dificultad: lo cerca que estuvo. El primero de `vida` eres tú.
+        detalle: {
+          muertos: S.muertos, hordas: S.hordas, vacias: S.vacias,
+          vida: P.todos.map((m) => (m.down ? 0 : Math.round(m.hp / m.max * 100) / 100)),
+        },
       }
     },
   }

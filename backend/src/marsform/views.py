@@ -1,3 +1,4 @@
+import math
 from datetime import timedelta
 from decimal import Decimal
 
@@ -739,6 +740,59 @@ def start_game(request):
     }, status=201)
 
 
+# ── lo que se guarda de cada partida para medir la dificultad ────────────────
+
+def _valor_de_detalle(valor):
+    if valor is None or isinstance(valor, (bool, int)):
+        return True
+    if isinstance(valor, float):
+        return math.isfinite(valor)
+    return isinstance(valor, str) and len(valor) <= 40
+
+
+def _detalle(request, previo, transcurrido):
+    """El `detalle` de una partida al cerrarla: lo que ya hubiera, lo que cuenta el cliente y los
+    segundos de reloj. Es solo para medir: lo que no tenga buena pinta se deja fuera, sin rechazar
+    la partida por ello.
+    """
+    detalle = dict(previo or {})
+    cuenta = request.data.get('detalle')
+    if isinstance(cuenta, dict) and len(cuenta) <= 32:
+        for clave, valor in cuenta.items():
+            if not isinstance(clave, str) or len(clave) > 24 or clave in ('reloj', 'rechazos'):
+                continue
+            if _valor_de_detalle(valor) or (
+                    isinstance(valor, list) and len(valor) <= 12
+                    and all(_valor_de_detalle(one) for one in valor)):
+                detalle[clave] = valor
+    detalle['reloj'] = round(transcurrido, 1)
+    return detalle
+
+
+def _apunta_rechazo(partida, motivo, request):
+    """Dejar en la partida, que sigue abierta, por qué no valió un cierre y qué se mandó: sin esto,
+    una partida que acaba cerrándose a cero no dice qué pasó.
+    """
+    detalle = dict(partida.detalle or {})
+    rechazos = list(detalle.get('rechazos', []))
+    if len(rechazos) >= 5:
+        return
+    rechazos.append({
+        'motivo': str(motivo),
+        'enviado': {
+            str(clave)[:24]: repr(valor)[:120] for clave, valor in list(request.data.items())[:12]
+            if clave != 'detalle'},
+    })
+    detalle['rechazos'] = rechazos
+    partida.detalle = detalle
+    partida.save(update_fields=['detalle'])
+
+
+def _duracion_sabida(duracion, detalle):
+    """Una partida abandonada que se cierra a cero no duró cero: no se sabe."""
+    return None if detalle.get('abandonada') and not duracion else duracion
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
@@ -777,12 +831,14 @@ def finish_game(request):
     else:
         result = muralla.revisar(**common, alturas=request.data.get('alturas'), reglas=MURALLA)
     if isinstance(result, (muralla.Rechazo, pilones.Rechazo)):
+        _apunta_rechazo(game, result.motivo, request)
         return Response({'error': GAME_REFUSED[result.motivo]}, status=400)
 
     game.resultado = ConquistaJugada.GANADA if won else ConquistaJugada.PERDIDA
     game.terminada_en = now
-    game.duracion = result.duracion
-    game.save(update_fields=['resultado', 'terminada_en', 'duracion'])
+    game.detalle = _detalle(request, game.detalle, common['transcurrido'])
+    game.duracion = _duracion_sabida(result.duracion, game.detalle)
+    game.save(update_fields=['resultado', 'terminada_en', 'duracion', 'detalle'])
 
     parcel = game.parcel
     loot, found = Decimal('0'), None
@@ -996,12 +1052,14 @@ def finish_raid(request):
         caidos=request.data.get('caidos', []), automatas=units,
         transcurrido=(now - raid.iniciada_en).total_seconds(), reglas=INCURSION)
     if isinstance(result, incursion.Rechazo):
+        _apunta_rechazo(raid, result.motivo, request)
         return Response({'error': RAID_REFUSED[result.motivo]}, status=400)
 
     raid.resultado = Incursion.GANADA if won else Incursion.PERDIDA
     raid.terminada_en = now
-    raid.duracion = result.duracion
-    raid.save(update_fields=['resultado', 'terminada_en', 'duracion'])
+    raid.detalle = _detalle(request, raid.detalle, (now - raid.iniciada_en).total_seconds())
+    raid.duracion = _duracion_sabida(result.duracion, raid.detalle)
+    raid.save(update_fields=['resultado', 'terminada_en', 'duracion', 'detalle'])
 
     raid.zona.sellados = result.sellados
     if won:
@@ -1195,6 +1253,7 @@ def finish_loot_run(request):
         duracion=request.data.get('duracion'), caidos=fallen, automatas=units,
         transcurrido=(now - run.iniciada_en).total_seconds(), valores=run.valores, reglas=SAQUEO)
     if isinstance(result, saqueo.Rechazo):
+        _apunta_rechazo(run, result.motivo, request)
         return Response({'error': RUN_REFUSED[result.motivo]}, status=400)
 
     player.earn(Resource.MONEY, Decimal(result.monedas))
@@ -1203,12 +1262,13 @@ def finish_loot_run(request):
 
     run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
     run.terminada_en = now
-    run.duracion = result.duracion
+    run.detalle = _detalle(request, run.detalle, (now - run.iniciada_en).total_seconds())
+    run.duracion = _duracion_sabida(result.duracion, run.detalle)
     run.vetas = result.vetas
     run.monedas = result.monedas
     run.material = stored
     run.save(update_fields=[
-        'resultado', 'terminada_en', 'duracion', 'vetas', 'monedas', 'material'])
+        'resultado', 'terminada_en', 'duracion', 'vetas', 'monedas', 'material', 'detalle'])
 
     repair = _repair_seconds(player, run.nivel)
     for pk in result.caidos:

@@ -30,6 +30,7 @@ const termina = (datos) => api.post('/marsform/saqueo/terminar/', datos)
 /** Sin nada en la bodega: lo que se manda cuando no hay nada guardado, o no cuadra. */
 const vacio = (saqueo) => ({
   saqueo, fin: 'retirada', picado: [0, 0, 0, 0, 0, 0], monedas: 0, material: 0, duracion: 0, caidos: [],
+  detalle: { abandonada: true },
 })
 
 /**
@@ -40,7 +41,7 @@ export async function cierraVieja({ saqueo }) {
   const datos = guardado(saqueo)
   if (datos) {
     try {
-      await termina(datos)
+      await termina({ ...datos, detalle: { ...datos.detalle, abandonada: true } })
       olvidaAMedias(saqueo)
       return
     } catch (e) {

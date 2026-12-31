@@ -30,12 +30,14 @@ export function olvidaAMedias(partida) {
 
 const termina = (partida, final) => api.post('/marsform/conquista/terminar/', { partida, ...final })
 
-async function mandaGuardada(partida, { alturas, duracion, caidos }) {
+async function mandaGuardada(partida, { alturas, duracion, caidos, detalle: visto }) {
+  // No se jugó hasta el final: lo dice el detalle, que es solo para medir la dificultad.
+  const detalle = { ...visto, abandonada: true }
   let tramos = alturas
   if (alturas.every((a) => a >= CERRADO)) {
     // Estaba ganada y no llegó a mandarse.
     try {
-      await termina(partida, { ganada: true, alturas, duracion, caidos })
+      await termina(partida, { ganada: true, alturas, duracion, caidos, detalle })
       return
     } catch (e) {
       if (e.response?.status !== 400) throw e
@@ -43,7 +45,7 @@ async function mandaGuardada(partida, { alturas, duracion, caidos }) {
     // No ha durado lo mínimo: como perdida no puede ir toda cerrada, se le baja un tramo.
     tramos = [0.98, ...alturas.slice(1)]
   }
-  await termina(partida, { ganada: false, alturas: tramos, duracion: 0, caidos })
+  await termina(partida, { ganada: false, alturas: tramos, duracion, caidos, detalle })
 }
 
 /**
@@ -75,6 +77,7 @@ export async function cierraVieja(abierta) {
     const informe = await api.get('/marsform/parcels/briefing/', { params: { x, y } })
     await termina(partida, {
       ganada: false, alturas: informe.data.partida.alturas, duracion: 0, caidos: [],
+      detalle: { abandonada: true },
     })
     olvidaAMedias(partida)
   } catch {

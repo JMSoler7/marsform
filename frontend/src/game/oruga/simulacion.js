@@ -295,6 +295,13 @@ export function crearConquista(datos) {
         tramos: floor(S.obra),
         duracion: S.t,
         caidos: P.escolta.filter((m) => m.down).map((m) => m.id),
+        // Para medir la dificultad: lo cerca que estuvo. El primero de `vida` eres tú.
+        detalle: {
+          fin: S.fin, causa: S.causa, fase: S.fase, muertos: S.muertos, vivos: vivos(),
+          obra: Math.round(S.obra * 100) / 100, descargas: S.descargas,
+          oruga: Math.round(max(0, oruga.hp) / oruga.max * 100) / 100,
+          vida: P.todos.map((m) => (m.down ? 0 : Math.round(m.hp / m.max * 100) / 100)),
+        },
       }
     },
   }
