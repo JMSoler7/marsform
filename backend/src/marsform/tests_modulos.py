@@ -179,6 +179,10 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
+    def celda_del_mapa(self, x, y):
+        mapa = self.client.get(API + 'map/', {'cx': x, 'cy': y, 'radius': 1}).json()
+        return next(one for one in mapa if (one['x'], one['y']) == (x, y))
+
     def premio_de(self, x, y):
         seed = self.player.map_seed
         parcel = Parcel(x=x, y=y)
@@ -227,6 +231,21 @@ class ApiTests(TestCase):
         self.assertEqual(premio['soldier'], tripode.pk)
         self.assertEqual(tripode.modulos, {esperado['modulo']: esperado['niveles']})
         self.assertEqual(final['player']['modulos_guardados'], [])
+        # La celda lo recuerda, también al volver a pedir el mapa.
+        for celda in (final['parcel'], self.celda_del_mapa(x, y)):
+            self.assertEqual(celda['premio']['modulo'], esperado['modulo'])
+            self.assertEqual(celda['premio']['niveles'], esperado['niveles'])
+            self.assertEqual(celda['premio']['soldier'], tripode.pk)
+
+    def test_una_celda_ganada_antes_dice_el_modulo_pero_no_la_maquina(self):
+        x, y = self.celda_con('raso')
+        self.ganar(x, y)
+        Parcel.objects.filter(x=x, y=y, owner=self.player).update(premio=None)
+
+        premio = self.celda_del_mapa(x, y)['premio']
+
+        self.assertEqual(premio['modulo'], self.premio_de(x, y)['modulo'])
+        self.assertIsNone(premio['soldier'])
 
     def test_el_modulo_cambia_las_cifras_con_las_que_se_pelea(self):
         antes = self.post('conquista/empezar/', x=1, y=1).json()['automatas'][0]
@@ -250,6 +269,9 @@ class ApiTests(TestCase):
         self.assertEqual([(g['chasis'], g['modulo']) for g in guardados],
                          [(esperado['chasis'], esperado['modulo'])])
 
+        self.assertIsNone(final['parcel']['premio']['soldier'])
+        self.assertEqual(guardados[0]['celda'], final['parcel']['premio']['celda'])
+
         # Al encontrar el taller de ese chasis, la máquina sale con lo guardado puesto.
         seed = self.player.map_seed
         tx, ty = next(c for c, k in terrain.cache_map(seed).items() if k == esperado['chasis'])
@@ -269,6 +291,8 @@ class ApiTests(TestCase):
         nueva = Soldier.objects.get(pk=final['premio']['soldier'])
         self.assertEqual(nueva.modulos, {esperado['modulo']: esperado['niveles']})
         self.assertEqual(final['player']['modulos_guardados'], [])
+        premio = self.celda_del_mapa(x, y)['premio']
+        self.assertEqual((premio['modulo'], premio['soldier']), (esperado['modulo'], nueva.pk))
 
     def test_con_dos_maquinas_se_elige_y_repetir_sube_de_nivel(self):
         segundo = self.taller('raso', 5)
@@ -289,6 +313,8 @@ class ApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['player']['modulos_guardados'], [])
+        self.assertEqual(response.json()['parcel']['premio']['soldier'], segundo.pk)
+        self.assertEqual(self.celda_del_mapa(x, y)['premio']['soldier'], segundo.pk)
         segundo.refresh_from_db()
         primero.refresh_from_db()
         self.assertEqual(segundo.modulos, {esperado['modulo']: esperado['niveles']})

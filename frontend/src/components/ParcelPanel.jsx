@@ -2,7 +2,7 @@ import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import NieblaPanel from './NieblaPanel'
 import CeldaMuralla from './CeldaMuralla'
-import { nombreDeMaquina } from './Maquinas'
+import { Maquina, nombreDeMaquina } from './Maquinas'
 import { inFog, knownCells } from '../game/niebla'
 import { formatLeft, repairLeft } from '../game/clock'
 import { cellKey } from '../game/city'
@@ -11,11 +11,11 @@ import { useTicker } from '../hooks/useTicker'
 /**
  * La ficha de la celda elegida (#831). Ya no se construye nada, así que solo hay cuatro casos: el
  * Núcleo, la niebla, una celda libre (lo que hay que vencer y el botón) y una celda tuya, que es el
- * taller de una máquina o terreno asegurado.
+ * taller de una máquina o la que dio un módulo (`PremioDeCelda`).
  */
 export default function ParcelPanel({
   selected, parcel, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines,
+  onConquer, onSquad, onLoot, onMachines, onMount, onShow, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -49,10 +49,10 @@ export default function ParcelPanel({
     .find((one) => one.x === selected.x && one.y === selected.y)
   if (!machine) {
     return (
-      <div className="card" data-testid="celda-asegurada">
-        <p className="card-title">Celda asegurada</p>
-        <p className="note">Su módulo ya está en tus máquinas.</p>
-      </div>
+      <PremioDeCelda
+        premio={parcel.premio} player={player} busy={busy} error={error}
+        onMount={onMount} onShow={onShow}
+      />
     )
   }
 
@@ -85,6 +85,42 @@ export default function ParcelPanel({
         <Glyph name="maquinas" size={13} />
         Máquinas
       </button>
+    </div>
+  )
+}
+
+/**
+ * **Lo que guardaba la celda** (#878): el módulo y, con su barra subiendo, la máquina donde quedó.
+ * Si sigue guardado y hay varias de su chasis, se elige aquí; cerrar la ficha lo deja guardado. De
+ * las celdas ganadas antes de apuntarlo no se sabe la máquina, y solo sale el módulo.
+ */
+function PremioDeCelda({ premio, player, busy, error, onMount, onShow }) {
+  const soldiers = player?.soldiers ?? []
+  // Su sitio entre los guardados es lo que pide el servidor para montarlo.
+  const indice = (player?.modulos_guardados ?? []).findIndex((one) => one.celda === premio?.celda)
+  const guardado = !!premio && indice >= 0
+  const suyas = guardado ? soldiers.filter((one) => one.type?.key === premio.chasis) : []
+  const puesta = !guardado && soldiers.find((one) => one.id === premio?.soldier)
+  const gana = premio && { key: premio.modulo, niveles: premio.niveles }
+
+  return (
+    <div className="card premio-ficha" data-testid="premio-ficha">
+      <p className="card-title">
+        {premio ? `${premio.nombre}${premio.niveles > 1 ? ` +${premio.niveles}` : ''}` : 'Celda asegurada'}
+      </p>
+      {guardado && (
+        <p className="note">
+          {suyas.length > 0 ? '¿En cuál lo montas?' : 'Guardado: aún no tienes su máquina.'}
+        </p>
+      )}
+      {error && <p className="console-error">{error}</p>}
+      {suyas.map((soldier) => (
+        <Maquina
+          key={soldier.id} soldier={soldier} gana={gana} busy={busy}
+          onPick={() => onMount(indice, soldier.id)}
+        />
+      ))}
+      {puesta && <Maquina soldier={puesta} gana={{ ...gana, puesto: true }} onShow={onShow} />}
     </div>
   )
 }

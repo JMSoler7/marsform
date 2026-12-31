@@ -829,6 +829,9 @@ class Parcel(models.Model):
     muralla = models.JSONField(
         default=list, blank=True,
         help_text='Altura (0–1) de cada tramo que dejó una conquista jugada perdida')
+    # Lo que guardaba la celda al ganarla (#878): `chasis`, `modulo`, `niveles` y `soldier`, la
+    # máquina donde quedó montado (nulo mientras sigue guardado). Las ganadas antes no lo tienen.
+    premio = models.JSONField(null=True, blank=True)
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es

@@ -3142,9 +3142,7 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .maquina-modulos li.is-puesto b { color: var(--amber); }
 .maquina-efectos { margin: 0; font-size: 11px; opacity: 0.8; }
 .maquinas-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
-.premio-elegir { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.premio { max-width: min(920px, calc(100vw - 32px)); width: auto; align-items: center; }
-.premio .maquina { width: 268px; }
+.premio-ficha { display: flex; flex-direction: column; gap: 8px; }
 .maquina-barras li { grid-template-columns: 92px minmax(0, 1fr) 30px; opacity: 0.5; }
 .maquina-barras li.is-puesto, .maquina-barras li.is-gana { opacity: 1; }
 .maquina-barras li.is-gana .tirador-nombre { color: #9fe870; }

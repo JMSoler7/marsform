@@ -3,7 +3,6 @@ import api from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import DebugReset from '../components/DebugReset'
 import DiscoveryNotice from '../components/DiscoveryNotice'
-import PremioNotice from '../components/PremioNotice'
 import { NewsNotice, useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import BarraAcciones from '../components/BarraAcciones'
@@ -68,8 +67,6 @@ export default function GamePage() {
   // Recién ganada una celda: el escudo contra la batalla y las monedas que ha dado.
   const [shield, setShield] = useState(false)
   const [lootToast, setLootToast] = useState(null)
-  // Lo que guardaba la celda recién ganada: un módulo. Ver `PremioNotice`.
-  const [premio, setPremio] = useState(null)
   // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
   const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
@@ -243,8 +240,8 @@ export default function GamePage() {
   }, [player?.conquistas_a_pie, player?.tutorial])
 
   // Las novedades del juego, al volver: una ventana cada vez, después del anuncio de máquina.
-  const returnOpen = !discovery && !premio && news.checked && news.fresh.length > 0
-  const findHidden = returnOpen || !!discovery || !!premio || !!conquista || !!raid || looting
+  const returnOpen = !discovery && news.checked && news.fresh.length > 0
+  const findHidden = returnOpen || !!discovery || !!conquista || !!raid || looting
 
   // Las monedas de una celda ganada: con una ventana delante el aviso no se gasta.
   useEffect(() => {
@@ -297,6 +294,9 @@ export default function GamePage() {
   // Un nido tiene su ficha aunque la celda sea un solar.
   const popup = !!selected
     && (opensDetail(selectedAction) || !!nestAt(player, selected.x, selected.y))
+  // Con la ficha de lo que guardaba una celda a la vista, las tarjetas del cierre del tutorial
+  // esperan: la niebla soltaría la celda recién ganada. Con «Máquinas» abierta, no.
+  const leyendoPremio = !!selectedParcel?.premio && panel !== 'machines'
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -348,7 +348,7 @@ export default function GamePage() {
    * jugador, que tiene que poder abrir su ficha.
    */
   const nestCard = review == null && step?.key === 'fog' && !!step.at
-    && !returnOpen && !premio && !discovery && !conquista && !raid && !loot
+    && !returnOpen && !discovery && !conquista && !raid && !loot && !leyendoPremio
   useEffect(() => {
     if (!nestCard) return undefined
     setSelected(null)
@@ -395,7 +395,6 @@ export default function GamePage() {
       // El tutorial no vuelve: es de la cuenta, no de la partida. Está en la Ayuda.
       setReview(null)
       setPanel(null)
-      setPremio(null)
       await loadMap()
       setFocus({ ...origin, at: Date.now() })
     } catch (e) {
@@ -406,11 +405,9 @@ export default function GamePage() {
   }
 
   /** Montar un módulo guardado en una de las máquinas de su chasis. */
-  const handleMount = async (indice, soldier) => {
-    const done = await workAction(() => api.post('/marsform/maquinas/montar/', { indice, soldier }))
-    // Elegida la máquina, el aviso de la celda recién ganada se cierra solo.
-    if (done) setPremio(null)
-  }
+  const handleMount = (indice, soldier) => workAction(
+    () => api.post('/marsform/maquinas/montar/', { indice, soldier }),
+  )
 
   /** Comprar un nivel de una barra del tirador. */
   const handleUpgradeGunner = (barra) => workAction(
@@ -471,17 +468,16 @@ export default function GamePage() {
     loadMap().catch(() => {})
   }
 
-  /** Ganada y guardada: al mapa, con la celda elegida y lo que guardaba a la vista. */
-  const showConquest = ({ botin, premio: found }) => {
+  /** Ganada y guardada: al mapa, con la celda elegida, que en su ficha enseña lo que guardaba. */
+  const showConquest = ({ botin }) => {
     const cell = conquista
     closeConquest()
     setShield(true)
     if (Number(botin) > 0) setLootToast(botin)
     setError(null)
     setPanel(null)
+    // Un taller se anuncia además solo, al llegar su máquina al parque (`DiscoveryNotice`).
     setSelected({ x: cell.x, y: cell.y })
-    // Un taller se anuncia solo, al llegar su máquina al parque (`DiscoveryNotice`).
-    if (found?.modulo) setPremio(found)
   }
 
   /** Bajar al cañón del nido. */
@@ -587,15 +583,6 @@ export default function GamePage() {
         <NewsNotice entries={news.fresh} onClose={news.markFresh} />
       )}
 
-      {/* Lo que guardaba la celda recién ganada. */}
-      <PremioNotice
-        premio={conquista || raid || looting || discovery ? null : premio}
-        player={player}
-        busy={busy}
-        onMount={handleMount}
-        onClose={() => setPremio(null)}
-      />
-
       <div className="avisos">
         {lootToast && !findHidden && (
           <div className="aviso-explorador riveted aviso-botin" role="status">
@@ -609,8 +596,8 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen || premio || discovery || conquista || raid || loot ? null
-          : reviewStep(review) ?? step}
+        step={returnOpen || discovery || conquista || raid || loot ? null
+          : reviewStep(review) ?? (step?.closing && leyendoPremio ? null : step)}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
         onDismiss={() => (review == null ? teach(TUTORIAL_FINISHED) : setReview(null))}
@@ -728,6 +715,9 @@ export default function GamePage() {
             onRaid={handleRaid}
             onLoot={handleLoot}
             onMachines={() => setPanel('machines')}
+            onMount={handleMount}
+            onShow={handleShowSoldier}
+            error={error}
           />
         )}
         <BarraAcciones

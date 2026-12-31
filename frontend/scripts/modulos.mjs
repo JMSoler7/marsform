@@ -186,13 +186,12 @@ async function juega(base) {
   }
   assert.ok(ganada, 'la IA no gana la primera celda')
 
-  // El módulo, montado solo en la única máquina.
-  const aviso = page.locator('[data-testid="premio"]')
-  await aviso.waitFor()
-  assert.match(await aviso.innerText(), /Ya está montado/i)
-  assert.equal(await aviso.locator('.is-nuevo').count() > 0, true, 'la tarjeta no enseña lo ganado')
+  // El módulo, montado solo en la única máquina, en la ficha de la celda y sin ventana delante.
+  const premioFicha = page.locator('[data-testid="premio-ficha"]')
+  await premioFicha.waitFor()
+  assert.equal(await page.locator('.notice-scrim').count(), 0, 'sale una ventana en el centro')
+  assert.equal(await premioFicha.locator('.is-nuevo').count() > 0, true, 'la ficha no enseña lo ganado')
   await foto('3-modulo')
-  await aviso.locator('[data-testid="maquina-elige"]').click()
   jugador = await pide('player/')
   assert.ok(jugador.soldiers[0].modulos.some((one) => one.nivel > 0), 'el módulo no está montado')
   assert.equal(jugador.modulos_guardados.length, 0)
@@ -268,11 +267,11 @@ async function juega(base) {
       tomado = true
       break
     }
-    // El módulo de la celda: se cierra su aviso (o se elige la primera máquina).
-    await aviso.waitFor()
-    const elegir = aviso.locator('[data-testid="maquina-elige"]').first()
-    await elegir.click()
-    await aviso.waitFor({ state: 'detached' })
+    // El módulo de la celda, en su ficha.
+    await premioFicha.waitFor()
+    // Ya sin tutorial: el muro nuevo y la ficha, a la vez.
+    await page.waitForTimeout(2500)
+    await foto('3-sin-tutorial')
   }
   assert.ok(tomado, 'no se ha llegado al taller')
   // La máquina nueva se anuncia y queda en el parque, con su número.
