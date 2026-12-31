@@ -928,7 +928,7 @@ colonos. El juego es: **elegir celda, ganarla, ver qué guardaba**.
   Uno, el primer Trípode, es tuyo al empezar; los otros 23 están por el mapa, en celdas fijas para
   cada partida.
 - **Se intuyen a través de la niebla**: un resplandor tenue, igual para todos, que no dice qué máquina guarda (el dueño, 30/12/2026: «más misterio… que se intuya algo y fuera»). Con los nidos, es lo único que deja ver: son el
-  objetivo lejano.
+  objetivo lejano. Al elegir el nido de su zona, se enciende y late por encima del azul (#879).
 - **Tomar su celda da su máquina**, con su número («Trípode 2») y sus módulos propios. Su celda es
   más dura que las corrientes.
 - **Reparto**: 4 en los anillos 1–5, 8 en los 6–12 y el resto en los 13–20. Nunca dos en celdas

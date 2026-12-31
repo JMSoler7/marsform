@@ -17,7 +17,7 @@ import {
   OPENING_SECONDS, drawFog, drawHint, drawOpening, drawUnknown, drawVignette,
 } from '../render/fog'
 import { paintBeyond } from '../render/sector'
-import { hintAt, inFog, knownCells, nestAt, sectorAt } from '../game/niebla'
+import { enZona, hintAt, inFog, knownCells, nestAt, sectorAt } from '../game/niebla'
 import { drawNests, drawSector } from '../render/nidos'
 import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
@@ -562,6 +562,8 @@ export default function MapCanvas({
     owned, enclosed, known, seen, seenWide, isVisible, isOrigin, mine, dropTile, hover, armed, size,
     // El sector de la niebla que se señala; si no, el del nido elegido.
     sector,
+    // El nido elegido: enciende los resplandores de su zona, señale el ratón lo que señale.
+    nido: nestPicked || null,
     spotlight,
     building,
     footprintOf,
@@ -1351,10 +1353,13 @@ export default function MapCanvas({
       drawReveal(ctx, s, tile, clock)
       if (s.sector) drawSector(ctx, s.sector, tile)
       drawNests(ctx, s.player?.niebla?.nidos ?? [], tile, clock)
-      // Las siluetas de los talleres por encontrar, **encima de la niebla** (#831).
+      // Las siluetas de los talleres por encontrar, **encima de la niebla** (#831). Las de la zona
+      // del nido elegido, encendidas y latiendo.
+      const late = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 4)
       talleresPerdidos(s.config, s.player).forEach((goal) => {
         if (inFog(s.known ?? s.seen, goal.x, goal.y)) {
-          drawFarCache(ctx, goal.x, goal.y, tile)
+          drawFarCache(ctx, goal.x, goal.y, tile, enZona(s.nido, goal.x, goal.y) ? late : null)
         }
       })
       ctx.restore()

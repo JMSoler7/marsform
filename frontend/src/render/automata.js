@@ -284,13 +284,21 @@ export function drawCache(ctx, x, y, tile, painter, clock = 0) {
  * La silueta de un chasis que está en la niebla: el mismo pincel que `drawCache`, apagado y sin
  * nada de la celda (ni duna, ni sombra, ni óptica).
  */
-export function drawFarCache(ctx, x, y, tile) {
-  // Solo se intuye que hay algo: un resplandor, el mismo para todas las máquinas.
+export function drawFarCache(ctx, x, y, tile, late = null) {
+  // Solo se intuye que hay algo: un resplandor, el mismo para todas las máquinas. `late` (de 0 a 1)
+  // lo enciende: es de la zona del nido elegido.
   const cx = x * tile + tile / 2
   const cy = y * tile + tile / 2
-  const d = ctx.createRadialGradient(cx, cy, 0, cx, cy, tile * 0.8)
-  d.addColorStop(0, 'rgba(255,196,120,0.4)')
-  d.addColorStop(1, 'rgba(255,150,70,0)')
+  const r = tile * (late === null ? 0.8 : 0.85 + late * 0.15)
+  const d = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+  if (late === null) {
+    d.addColorStop(0, 'rgba(255,196,120,0.4)')
+    d.addColorStop(1, 'rgba(255,150,70,0)')
+  } else {
+    d.addColorStop(0, 'rgba(255,224,140,1)')
+    d.addColorStop(0.4, `rgba(255,186,60,${0.7 + late * 0.25})`)
+    d.addColorStop(1, 'rgba(255,150,40,0)')
+  }
   ctx.save()
   ctx.fillStyle = d
   ctx.fillRect(cx - tile, cy - tile, tile * 2, tile * 2)
