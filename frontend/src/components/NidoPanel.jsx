@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import { formatLeft } from '../game/clock'
+import { NIVELES } from '../game/dificultad'
 import { cuadrilla, ESCOLTA, LIDER } from '../game/incursion/escolta'
 import { primerRegreso } from '../game/muralla/libres'
 import { biomeOfCell } from '../render/terrain'
@@ -21,7 +22,7 @@ const cuantos = (cuenta, nombre) => Object.entries(cuenta)
   .join(' · ')
 
 /**
- * La ficha de un nido (`docs/diseno.md` §19): qué despeja, su nivel, la pista, con quién se entra y
+ * La ficha de un nido (`docs/diseno.md` §19): qué despeja, su dificultad, la pista, con quién se entra y
  * «Entrar». Con una vigía cerca, además, qué hay dentro. Sin quien mande, el saqueo (§20), salvo que
  * la ficha de la celda ya lo ofrezca (`conSaqueo`).
  */
@@ -60,7 +61,10 @@ export default function NidoPanel({
 
   return (
     <div className="card nido-ficha" data-coach="nido">
-      <p className="card-title">Nido · nivel {nido.nivel}</p>
+      <div className="celda-reto">
+        <p className="card-title">Nido</p>
+        <span className="celda-bichos">{NIVELES[nido.dificultad]}</span>
+      </div>
       <p className="nido-despeja">
         Despeja {nido.despeja} {nido.despeja === 1 ? 'celda' : 'celdas'}
       </p>
