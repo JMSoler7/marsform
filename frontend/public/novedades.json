@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "Pilones en difícil: un 60 % más de bichos y un 50 % más de mordisco",
+    "texto": "Pilones en difícil: vienen más bichos y muerden más fuerte.",
+    "pr": 875,
+    "issue": 871
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "Oruga en difícil: bichos más resistentes, más numerosos y que muerden más",
     "texto": "En las conquistas difíciles con la oruga, los bichos aguantan más, vienen más y muerden con más fuerza.",
     "pr": 874,
