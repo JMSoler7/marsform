@@ -52,7 +52,8 @@ export function dibujaMinimapa(lienzo, J) {
 
   for (const b of J.bots) {
     c.globalAlpha = b.down ? 0.45 : 1
-    disco(c, b.x, b.z, 5 * px, COLORES[b.chasis] ?? '#efe8dc',
+    // La dormida, en gris: no se sabe de qué color es hasta que despierta.
+    disco(c, b.x, b.z, 5 * px, b.dormida ? '#77737c' : COLORES[b.chasis] ?? '#efe8dc',
       b.i === J.mando.sel ? '#fff' : '#1b0d14', (b.i === J.mando.sel ? 2 : 1.2) * px)
   }
   c.globalAlpha = 1

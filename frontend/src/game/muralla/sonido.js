@@ -111,6 +111,10 @@ export const SONIDOS = {
   senuelo: () => [0, 0.16, 0.32].forEach((t) => o(700, 1300, 0.12, 0.3, 'triangle', t)),
   barrera: () => { n(900, 0.25, 0.8, 1, 200); o(180, 90, 0.2, 0.6, 'square'); o(620, 600, 0.2, 0.25, 'square', 0.08) },
   barreracae: () => { n(1400, 0.35, 0.5, 1, 150); o(300, 70, 0.3, 0.35, 'triangle') },
+  despierta: () => {
+    o(60, 420, 0.9, 0.5, 'sawtooth'); n(1200, 0.3, 0.4, 2, 400)
+    ;[330, 494, 660].forEach((f, i) => o(f, f, 0.3, 0.35, 'square', 0.6 + i * 0.1))
+  },
   caida: () => o(400, 60, 0.6, 0.5, 'square'),
   // La carga puesta: el cerrojo y tres notas que suben.
   puesta: () => { n(2600, 0.12, 0.7); [520, 780, 1040].forEach((f, i) => o(f, f, 0.35, 0.4, 'square', i * 0.09)) },

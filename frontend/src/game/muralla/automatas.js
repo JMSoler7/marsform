@@ -96,10 +96,10 @@ const galones = (n, vuela) => varios(n, (i) => lados((s) => C('#ffd27a', 0.07, 0
 /** La avería: planchas sueltas en el suelo, cables fuera y un boquete. */
 const averia = (c) => [C(BASE, 0.6, 0.05, 0.5, 1.15, 0.05, 1.15, 0.12, 0.7), C(c, 0.34, 0.05, 0.26, -1.2, 0.05, 0.95, 0, 0.3, 0.1), varios(4, (i) => T(['#c4432e', '#d9a13a', NEGRO, '#4f7f86'][i], [0.25 + i * 0.07, 1.3, 0.4], [0.45 + i * 0.12, 1.75 - i * 0.09, 0.72 + (i % 2) * 0.16], 0.022, 0.012, 4)), B(NEGRO, 0.3, -0.15, 1.25, 0.42, 1.2, 0.9, 0.4, 1)]
 
-/** Lo ahumado que queda el averiado. */
-function hollin(g) {
+/** Lo ahumado que queda el averiado (y, algo más, lo oscuro que está el apagado). */
+function hollin(g, k = 0.5) {
   const a = g.attributes.color
-  for (let i = 0; i < a.array.length; i++) a.array[i] *= 0.5
+  for (let i = 0; i < a.array.length; i++) a.array[i] *= k
   return g
 }
 
@@ -144,29 +144,31 @@ function armado(m) {
 
 /**
  * El cuerpo de un autómata. `torreta`, `rodillo`, `brazo` y `punta` son las piezas que se mueven.
- * El averiado (`roto`) ya viene ladeado y apagado: a ese no se le anima nada.
+ * El averiado (`roto`) ya viene ladeado y apagado: a ese no se le anima nada. Tampoco al dormido
+ * (`apagado`, #859): entero, pero oscuro, sin luces, agachado y con lo que se mueve caído.
  */
-export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false, mejoras = {}) {
+export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false, mejoras = {}, apagado = false) {
   // El Trípode, y cualquier chasis que el catálogo estrene.
   const clave = CHASIS[chasis] ? chasis : 'raso'
   const c = COLORES[chasis] ?? '#efe8dc'
   const n = max(1, min(3, nivel))
   const d = CHASIS[clave](c, n)
-  const funde = (...g) => (roto ? hollin(une(g)) : une(g))
+  const funde = (...g) => (roto ? hollin(une(g)) : apagado ? hollin(une(g), 0.4) : une(g))
   const b = new THREE.Group()
   const cuerpo = new THREE.Group()
   b.add(cuerpo)
   const o = { b }
   const extra = mejorado(clave, mejoras)
   malla(cuerpo, funde(d.m, galones(n, clave === 'zumbador'), extra.fijo), mat.METAL)
-  if (!roto) malla(cuerpo, luces(d.l), brillo(d.colorLuz ?? LUZ, 1.2), false)
-  if (!roto && extra.verde.length) malla(cuerpo, luces(extra.verde), brillo('#7dff9a', 1.6), false)
+  if (!roto && !apagado) malla(cuerpo, luces(d.l), brillo(d.colorLuz ?? LUZ, 1.2), false)
+  if (!roto && !apagado && extra.verde.length) malla(cuerpo, luces(extra.verde), brillo('#7dff9a', 1.6), false)
   if (d.torreta) {
     o.torreta = new THREE.Group()
     o.torreta.position.y = d.torreta.y
     cuerpo.add(o.torreta)
     malla(o.torreta, funde(d.torreta.m, armado(mejoras)), mat.METAL)
     if (roto) o.torreta.rotation.set(0.2, 0.7, -0.4)
+    if (apagado) o.torreta.rotation.z = -0.35
   }
   if (d.rodillo) {
     o.rodillo = malla(cuerpo, funde(d.rodillo.m), mat.METAL)
@@ -177,10 +179,12 @@ export function cuerpoAutomata(chasis, mat, nivel = 1, roto = false, mejoras = {
     o.brazo.position.set(d.brazo.x, d.brazo.y, 0)
     cuerpo.add(o.brazo)
     malla(o.brazo, funde(d.brazo.m), mat.METAL)
-    o.punta = malla(o.brazo, B('#fff', 0.13, 0, 0, 0, 1, 1, 1, 1), brillo('#ffb060', roto ? 0 : 2), false)
+    o.punta = malla(o.brazo, B('#fff', 0.13, 0, 0, 0, 1, 1, 1, 1), brillo('#ffb060', roto || apagado ? 0 : 2), false)
     o.punta.position.set(...d.brazo.punta)
-    if (roto) o.brazo.rotation.z = -0.75
+    if (roto || apagado) o.brazo.rotation.z = -0.75
   }
+  // El que vuela, en el suelo; los demás, agachados.
+  if (apagado) cuerpo.position.y = clave === 'zumbador' ? -0.85 : -0.3
   if (roto) {
     cuerpo.rotation.set(0.2, 0, clave === 'zumbador' ? -0.3 : 0.16)
     if (clave === 'zumbador') cuerpo.position.y = -0.85

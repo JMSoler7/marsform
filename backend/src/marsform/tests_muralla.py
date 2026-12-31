@@ -606,6 +606,81 @@ class ApiTests(TestCase):
                 response = self.client.post(API + ruta, {'x': 1, 'y': 1})
                 self.assertEqual(response.status_code, 404)
 
+    def con_taller(self, chasis):
+        """La celda (1, 1) guarda un taller de este chasis."""
+        parche = mock.patch(
+            'marsform.terrain.cache_key',
+            side_effect=lambda x, y, seed: chasis if (x, y) == (1, 1) else None)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def guardar_modulo(self, chasis):
+        self.player.modulos_guardados = [{'chasis': chasis, 'modulo': 'blindaje', 'niveles': 1}]
+        self.player.save(update_fields=['modulos_guardados'])
+
+    def test_en_una_celda_con_taller_la_maquina_viene_dormida_y_aun_no_es_tuya(self):
+        self.con_taller('cryo')
+        self.guardar_modulo('cryo')
+        antes = Soldier.objects.count()
+
+        partida = self.empezada()
+
+        dormida = partida['dormida']
+        self.assertEqual((dormida['chasis'], dormida['nombre']), (
+            'cryo', SoldierType.objects.get(key='cryo').name))
+        esperadas = muralla.estadisticas('cryo', {'blindaje': 1}, reglas=MURALLA)
+        for clave, valor in esperadas.items():
+            self.assertEqual(dormida[clave], valor, clave)
+        self.assertNotIn('id', dormida)
+        self.assertEqual(Soldier.objects.count(), antes)
+        self.assertEqual(len(partida['automatas']), ConquistaJugada.objects.get().automatas.count())
+        # Los módulos siguen guardados hasta ganarla.
+        self.player.refresh_from_db()
+        self.assertEqual(len(self.player.modulos_guardados), 1)
+
+    def test_si_ya_hay_una_de_su_chasis_la_dormida_viene_pelada(self):
+        self.taller('cryo', 3)
+        self.con_taller('cryo')
+        self.guardar_modulo('cryo')
+
+        self.assertEqual(self.empezada()['dormida']['modulos'], {})
+
+    def test_con_cuatro_en_la_escuadra_la_dormida_es_la_quinta(self):
+        self.con_cinco_libres()
+        self.con_taller('zumbador')
+
+        partida = self.empezada()
+
+        self.assertEqual(len(partida['automatas']), 4)
+        self.assertEqual(partida['dormida']['chasis'], 'zumbador')
+
+    def test_en_una_celda_sin_taller_no_hay_maquina_dormida(self):
+        self.con_taller(None)
+
+        self.assertNotIn('dormida', self.empezada())
+
+    def test_ganar_la_celda_del_taller_da_una_sola_maquina(self):
+        self.con_taller('cryo')
+        antes = Soldier.objects.count()
+        partida = self.empezada()
+        self.adelantar(90)
+
+        response = self.terminar(partida, True)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['premio']['taller'], 'cryo')
+        self.assertEqual(Soldier.objects.count(), antes + 1)
+
+    def test_perder_la_celda_del_taller_no_da_la_maquina(self):
+        self.con_taller('cryo')
+        antes = Soldier.objects.count()
+        partida = self.empezada()
+
+        response = self.terminar(partida, False, duracion=0)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Soldier.objects.count(), antes)
+
     def test_el_soldado_dice_cuantos_juegan_y_las_averias(self):
         def soldado():
             return self.jugador()['soldiers'][0]
@@ -1072,6 +1147,21 @@ class PuntoDebilTests(SimpleTestCase):
     def test_el_punto_debil_se_abre_al_pisar_y_corta_el_pisoton(self):
         salida = subprocess.run(
             ['node', str(FRONTEND / 'scripts' / 'muralla-debil.mjs')],
+            capture_output=True, text=True, timeout=120)
+
+        self.assertEqual(salida.returncode, 0, salida.stderr)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class DormidaTests(SimpleTestCase):
+    """La máquina dormida de las celdas con taller (#859), en la simulación de verdad
+    (`muralla-dormida.mjs`, que lleva las comprobaciones).
+    """
+
+    def test_duerme_hasta_la_mitad_del_muro_y_no_es_de_la_escuadra(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-dormida.mjs')],
             capture_output=True, text=True, timeout=120)
 
         self.assertEqual(salida.returncode, 0, salida.stderr)
