@@ -1,7 +1,7 @@
 /**
  * Las reglas de la conquista a pie, sin dibujo (`docs/diseno.md` §21): vas tú a pie, el soldado, y te
  * sigue tu escuadra; hay que encender todos los pilones de alrededor del nido y aguantar sin que
- * caiga ninguno; con el cerco cerrado, queda acabar con los bichos que sigan vivos. El combate es el de la incursión (`../incursion/peloton.js`). Se avanza con
+ * caiga ninguno; cada pilón trae un contraataque al encenderse y, con el cerco cerrado, sale la reina: se gana al matarla. El combate es el de la incursión (`../incursion/peloton.js`). Se avanza con
  * `paso(dt)`; lo que hay que enseñar se deja en `sucesos`.
  *
  * `datos` es lo que contesta `conquista/empezar` de una celda de nido: las cifras salen de
@@ -12,7 +12,10 @@ import { CASTAS, crearPeloton } from '../incursion/peloton.js'
 import { creaMapa } from './mapas.js'
 import { creaTerreno } from './terreno.js'
 
-const { hypot, cos, sin, min, max, PI, round, floor } = Math
+const { hypot, cos, sin, min, max, PI, round, floor, sqrt } = Math
+
+/** La reina, con la dificultad en normal: `N.vida` sube su vida y `N.dano`, su ácido. */
+const REINA = { vida: 2600, radio: 3.3, anda: 3.4, pisoton: 40, acido: 46, cada: 5.5, amago: 0.9 }
 
 export function crearConquista(datos) {
   const N = datos.dificultad
@@ -25,7 +28,7 @@ export function crearConquista(datos) {
   const sucesos = []
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const di = (texto, s = 2.2) => emite('di', { texto, s })
-  const S = { t: 0, fin: null, muertos: 0, temblor: 0, vienen: [], encendiendo: null, queda: null, causa: '' }
+  const S = { t: 0, fin: null, muertos: 0, temblor: 0, vienen: [], encendiendo: null, queda: null, causa: '', golpes: 0, cartel: null, reina: null, amago: null }
   const mando = { x: 0, z: 0, ax: 0, az: 0, fuego: false, canon: false, salto: false }
   /** `fin`: `'ganas'`, `'caes'` o `'retirada'`. */
   function acaba(fin, causa = '') {
@@ -36,7 +39,7 @@ export function crearConquista(datos) {
   }
   // Un nido que tarda en cerrarse se enfurece: una partida perdida no se arrastra.
   const tope = N.paciencia
-  const rabia = () => 1 + (max(0, S.t - tope) / 40) ** 2
+  const rabia = () => (S.cerrado ? 1 : 1 + (max(0, S.t - tope) / 40) ** 2)
 
   // Mandas tú, el soldado; de la escolta, el Trípode va el primero.
   const i = max(0, datos.automatas.findIndex((a) => a.chasis === 'raso'))
@@ -46,6 +49,10 @@ export function crearConquista(datos) {
     calma: 9, tiro: 0, muerden: 0, muros: 0,
   }))
 
+  // Lo que trae el contraataque y la reina: los túneles abiertos y el ácido en el aire.
+  const agujeros = []
+  const escupitajos = []
+
   const P = crearPeloton({
     automatas, C, R, rr, S, mando, emite,
     reglas: {
@@ -54,6 +61,16 @@ export function crearConquista(datos) {
       dano: (n) => n * N.dano * rabia(),
       cura: { yo: 3.5, otro: 3 },
       cosas: () => pilones.filter((p) => !p.down),
+      // Un cañonazo sobre un túnel lo derrumba.
+      alEstallar(x, z, r) {
+        for (const h of agujeros) {
+          if (h.vida > 0 && hypot(h.x - x, h.z - z) < r + 1) {
+            h.vida = 0
+            di('Túnel derrumbado', 1.6)
+          }
+        }
+      },
+      velocidad: (b) => (b.rapido ? 1.45 : 1),
       golpea(p, n) {
         // Con el cerco cerrado, el muro ya es firme: no lo tumban.
         if (p.down || S.fin || nido.cerrado) return
@@ -82,6 +99,136 @@ export function crearConquista(datos) {
   let trazado = ''
   let avisado = false
   const encendidos = () => pilones.filter((p) => !p.down)
+
+  /** El contraataque de cada pilón que se enciende por primera vez: cada vez otra cosa. */
+  const CONTRA = [
+    ['blindados', 'Blindados'], ['tunel', '¡Un túnel bajo los pies!'], ['estampida', '¡Estampida!'],
+    ['gigante', '¡Un gigante!'], ['tunel', '¡Otro túnel!'],
+  ]
+  function contraataca(p) {
+    const n = S.golpes++
+    const [que, texto] = CONTRA[n % CONTRA.length]
+    S.cartel = { t: 2.6, texto }
+    S.temblor = 0.7
+    if (que === 'blindados') pare((3 + n) * sqrt(N.ritmo), { blindado: true, va: p })
+    else if (que === 'tunel') {
+      // Del pilón hacia la guarida, sin salirse de por donde se anda.
+      const a = Math.atan2(nido.z - p.z, nido.x - p.x) + rr(-0.5, 0.5)
+      const h = { x: p.x + cos(a) * 7, z: p.z + sin(a) * 7, vida: 14, sale: 0, va: p }
+      agujeros.push(h)
+      emite('estallido', { x: h.x, z: h.z, r: 2.5 })
+    } else if (que === 'estampida') {
+      const lado = R() < 0.5 ? 1 : -1
+      const a = Math.atan2(yo.z - nido.z, yo.x - nido.x) + lado * rr(1, 1.8)
+      const caben = min(round(18 * sqrt(N.ritmo)), G.tope - vivos())
+      for (let k = 0; k < caben; k++) {
+        const q = 24 + (k % 6) * 1.4
+        const g = a + ((k % 5) - 2) * 0.07
+        P.nace(0, nido.x + cos(g) * q, nido.z + sin(g) * q, false, CASTAS[0].hp * N.vida, { va: null, rapido: true })
+      }
+    } else {
+      P.nace(2, nido.x, nido.z + nido.r + 1, false, CASTAS[2].hp * N.vida * 0.45, { va: p })
+      emite('gigante', { x: nido.x, z: nido.z })
+    }
+  }
+
+  function mueveAgujeros(dt) {
+    for (const h of agujeros) {
+      if (h.vida <= 0) continue
+      h.vida -= dt
+      h.sale -= dt
+      if (h.sale > 0 || vivos() >= G.tope) continue
+      h.sale = 1.6 / sqrt(N.ritmo)
+      for (let k = 0; k < 3; k++) {
+        P.nace(0, h.x + rr(-1, 1), h.z + rr(-1, 1), false, CASTAS[0].hp * N.vida, { va: h.va.down ? null : h.va })
+      }
+    }
+  }
+
+  // ---------- la reina ----------
+  function sacaReina() {
+    const b = P.nace(2, nido.x, nido.z, false, REINA.vida * N.vida, { va: null, reina: true })
+    b.d = { ...CASTAS[2], s: 2.6, r: REINA.radio, v: REINA.anda, d: REINA.pisoton }
+    S.reina = b
+    S.turno = 0
+    S.acto = 3.5
+    S.temblor = 1.4
+    S.cartel = { t: 3.5, texto: 'LA REINA DE LA GUARIDA' }
+    emite('estallido', { x: nido.x, z: nido.z, r: 9 })
+    emite('gigante', { x: nido.x, z: nido.z })
+  }
+
+  /** El ácido cae donde estaba marcado: cada andanada da a cada uno una sola vez. */
+  function cae_acido(dt) {
+    for (const e of escupitajos) {
+      e.t -= dt
+      if (e.t > 0) continue
+      emite('estallido', { x: e.x, z: e.z, r: e.r })
+      for (const m of P.todos) {
+        if (m.down || S.fin || m.dada === e.andanada || (m.yo && yo.impulso > 0)
+          || hypot(m.x - e.x, m.z - e.z) > e.r) continue
+        m.dada = e.andanada
+        m.hp -= REINA.acido * N.dano
+        m.calma = 0
+        if (m.yo) emite('golpe', { n: REINA.acido * N.dano })
+        if (m.hp > 0) continue
+        m.hp = 0
+        m.down = true
+        m.rev = 0
+        emite('caida', { x: m.x, z: m.z })
+        if (m.yo) acaba('caes', 'Te ha alcanzado el ácido')
+        else di(`${m.nombre} caída`, 2)
+      }
+    }
+    for (let i = escupitajos.length - 1; i >= 0; i--) if (escupitajos[i].t <= 0) escupitajos.splice(i, 1)
+  }
+
+  function mueveReina(dt) {
+    cae_acido(dt)
+    const r = S.reina
+    if (r.dead) return
+    if (S.amago && (S.amago.t -= dt) <= 0) {
+      r.carga = 0.8
+      S.amago = null
+    }
+    if (r.carga > 0) {
+      // Embiste en línea recta: se esquiva de lado o con el impulso. Arrolla una vez a cada uno.
+      r.carga -= dt
+      r.x += cos(r.a) * 17 * dt
+      r.z += sin(r.a) * 17 * dt
+      C.encierra(r, r.d.r + 0.6)
+      for (const m of P.todos) {
+        if (hypot(m.x - r.x, m.z - r.z) < r.d.r + 1 && m.embestida !== S.turno) {
+          m.embestida = S.turno
+          escupitajos.push({ x: m.x, z: m.z, r: 1.2, t: 0, andanada: `e${S.turno}` })
+        }
+      }
+    }
+    // Herida, se enfurece.
+    const prisa = r.hp < r.hp0 * 0.4 ? 1.5 : 1
+    S.acto -= dt
+    if (S.acto > 0) return
+    S.acto = REINA.cada / prisa
+    const que = ['escupe', 'pare', 'embiste'][S.turno++ % 3]
+    if (que === 'escupe') {
+      di('Ácido: fuera de los círculos', 1.8)
+      const andanada = S.turno
+      const marca = (x, z, q, t) => escupitajos.push({ x, z, r: q, t, dura: t, andanada })
+      for (const m of P.todos) if (!m.down) marca(m.x + rr(-1, 1), m.z + rr(-1, 1), 3.6, 1.4)
+      for (let k = 0; k < 3; k++) marca(yo.x + rr(-9, 9), yo.z + rr(-9, 9), 3, 1.7)
+    } else if (que === 'pare') {
+      di('La reina pare', 1.6)
+      for (let k = 0; k < round(8 * sqrt(N.ritmo)); k++) {
+        const a = rr(0, PI * 2)
+        P.nace(0, r.x + cos(a) * 5, r.z + sin(a) * 5, false, CASTAS[0].hp * N.vida, { va: null })
+      }
+    } else {
+      di('¡Embiste!', 1.4)
+      r.a = Math.atan2(yo.z - r.z, yo.x - r.x)
+      r.stun = REINA.amago
+      S.amago = { x: r.x, z: r.z, a: r.a, t: REINA.amago }
+    }
+  }
 
   function cae(p) {
     Object.assign(p, { down: true, carga: PILON.queda, base: PILON.queda, hp: 0 })
@@ -199,14 +346,18 @@ export function crearConquista(datos) {
       const n = encendidos().length
       const faltan = pilones.length - n
       di(faltan ? `Encendido: ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`}` : '¡Que no caiga ninguno!', 2.4)
-      // El nido contesta.
-      if (faltan) pare((4 + n * 2) * N.ritmo, { va: p })
+      // El nido contraataca.
+      if (!p.estrenado) {
+        p.estrenado = true
+        contraataca(p)
+      }
     }
     if (nido.cerrado) {
-      limpia(dt)
+      remate(dt)
       return
     }
     nidoVive(dt)
+    mueveAgujeros(dt)
     // Los tramos entre dos encendidos suben; si se apaga uno, caen.
     for (const m of muros) m.h = max(0, min(1, m.h + (m.de.every((p) => !p.down) ? dt / 1.5 : -dt * 2)))
     const enPie = muros.filter((m) => m.h > 0.5)
@@ -220,6 +371,9 @@ export function crearConquista(datos) {
     nido.aguanta += dt
     if (nido.aguanta < G.aguanta) return
     nido.cerrado = true
+    S.cerrado = true
+    S.queda = null
+    for (const h of agujeros) h.vida = 0
     emite('cerrado', { x: nido.x, z: nido.z })
     // Lo cercado ya es colonia: los vuestros que se hayan quedado fuera entran, y a los bichos de
     // fuera los fríe el muro. Queda acabar con los de dentro.
@@ -249,29 +403,26 @@ export function crearConquista(datos) {
       }
       emite('impulso', { x: m.x, z: m.z })
     }
-    for (const b of P.bichos) {
-      b.va = null
-      if (!b.dead && !dentro(b)) P.hiere(b, 1e6, 0, 0)
-    }
-    if (vivos()) di('Encerrado: acaba con los que quedan', 3)
-    else {
-      di('Encerrado', 2.4)
-      acaba('ganas')
-    }
+    // Los menudos arden contra el muro; lo que queda es ella.
+    for (const b of P.bichos) if (!b.dead) P.hiere(b, 1e6, 0, 0)
+    S.sale = 2.5
+    di('Encerrado. Algo sube de la guarida…', 2.6)
   }
 
-  /**
-   * Con el cerco cerrado: se gana al caer el último bicho. Todos van a por vosotros, y si alguno se
-   * queda donde no se le alcanza, a los `LIMPIA` segundos los que queden huyen: no se alarga.
-   */
-  const LIMPIA = 50
-  function limpia(dt) {
-    nido.limpia = (nido.limpia ?? 0) + dt
-    S.quedan = vivos()
+  /** Con el cerco cerrado sale la reina, y se gana al matarla. */
+  function remate(dt) {
+    if (S.sale > 0) {
+      S.sale -= dt
+      S.temblor = max(S.temblor, 0.5)
+      if (S.sale <= 0) sacaReina()
+      return
+    }
     for (const b of P.bichos) b.va = null
-    if (S.quedan && nido.limpia < LIMPIA) return
+    mueveReina(dt)
+    if (!S.reina.dead) return
     for (const b of P.bichos) if (!b.dead) P.hiere(b, 1e6, 0, 0)
-    di('Celda limpia', 2.4)
+    escupitajos.length = 0
+    di('La reina ha caído', 3)
     acaba('ganas')
   }
 
@@ -310,6 +461,7 @@ export function crearConquista(datos) {
     if (!S.fin) {
       S.t += dt
       P.mueve(dt)
+      if (S.cartel && (S.cartel.t -= dt) <= 0) S.cartel = null
       if (!S.fin) mision(dt)
     }
     P.remata(dt)
@@ -319,6 +471,7 @@ export function crearConquista(datos) {
   di('Enciende un pilón', 3)
 
   return {
+    agujeros, escupitajos,
     S, M, G, PILON, canon: C, nido, pilones, muros, yo, escolta: P.escolta, mando, sucesos, paso,
     get bichos() { return P.bichos },
     get proyectiles() { return P.proyectiles },
@@ -336,7 +489,7 @@ export function crearConquista(datos) {
         caidos: P.escolta.filter((m) => m.down).map((m) => m.id),
         // Para medir la dificultad: lo cerca que estuvo. El primero de `vida` eres tú.
         detalle: {
-          fin: S.fin, causa: S.causa, muertos: S.muertos, vivos: vivos(), total: pilones.length,
+          fin: S.fin, causa: S.causa, reina: S.reina ? max(0, round(S.reina.hp / S.reina.hp0 * 100) / 100) : null, muertos: S.muertos, vivos: vivos(), total: pilones.length,
           vida: P.todos.map((m) => (m.down ? 0 : Math.round(m.hp / m.max * 100) / 100)),
         },
       }

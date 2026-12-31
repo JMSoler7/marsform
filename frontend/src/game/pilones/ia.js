@@ -18,8 +18,40 @@ export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
     if (mal && !(S.encendiendo && S.encendiendo.carga > 0.6)) return mal
     return off[0] ?? on.slice().sort((a, b) => a.hp - b.hp)[0]
   }
+  /** Con la reina fuera: a media distancia, fuera del ácido y de lado si embiste. */
+  function contraLaReina(dt) {
+    const { yo, mando, S, canon } = J
+    const r = S.reina
+    const d = lejos(r, yo)
+    let mx = 0; let mz = 0
+    const ux = (yo.x - r.x) / (d || 1); const uz = (yo.z - r.z) / (d || 1)
+    if (d < 11) { mx = ux - uz * 0.6; mz = uz + ux * 0.6 } else if (d > 18) { mx = -ux; mz = -uz }
+    const charco = J.escupitajos.find((e) => e.dura && Math.hypot(e.x - yo.x, e.z - yo.z) < e.r + 0.4)
+    if (charco && azar() > torpe * 0.5) {
+      const l = Math.hypot(yo.x - charco.x, yo.z - charco.z) || 1
+      mx = (yo.x - charco.x) / l; mz = (yo.z - charco.z) / l
+      if (yo.salto <= 0 && charco.t < 0.4) mando.salto = true
+    }
+    if (S.amago || r.carga > 0) { mx = -uz; mz = ux }
+    // Acorralado contra algo, tira hacia la guarida.
+    if (canon.pared(yo.x, yo.z).d > -2) { mx += (J.nido.x - yo.x) * 0.1; mz += (J.nido.z - yo.z) * 0.1 }
+    const l = Math.max(1, Math.hypot(mx, mz))
+    mando.x = mx / l; mando.z = mz / l
+    let t = r
+    for (const b of J.bichos) if (!b.dead && !b.reina && lejos(b, yo) < 6) t = b
+    enfria = yo.calor > 0.85 ? true : yo.calor < 0.35 ? false : enfria
+    mando.fuego = !enfria
+    mando.ax = t.x + ex; mando.az = t.z + ez
+    if (yo.canon <= 0 && d < 20 && azar() < dt * (6 - torpe * 4)) { mando.ax = r.x; mando.az = r.z; mando.canon = true }
+    re -= dt
+    if (re <= 0) { re = 0.15 + torpe * 0.35; const k = 0.3 + torpe * 1.6; ex = (azar() - 0.5) * k * 2; ez = (azar() - 0.5) * k * 2 }
+  }
   return (dt) => {
     const { yo, mando, canon } = J
+    if (J.S.reina && !J.S.reina.dead) {
+      contraLaReina(dt)
+      return
+    }
     re -= dt
     piensa -= dt
     if (piensa <= 0 || !plan) { piensa = 0.2 + torpe * 0.9; plan = decide() }
