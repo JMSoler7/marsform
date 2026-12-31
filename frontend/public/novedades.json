@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2026-12-31",
+    "titulo": "El premio de la celda ganada, en la ficha de la derecha y sin ventana en el centro",
+    "texto": "Al ganar una celda ya no sale una ventana en el centro: su ficha, a la derecha, enseña el módulo que guardaba y en qué máquina ha quedado, y lo recuerda cuando vuelves a pulsarla.",
+    "pr": 881,
+    "issue": 878
+  },
+  {
+    "fecha": "2026-12-31",
     "titulo": "Oruga y pilones: más duros cuanto más lejos, a partir del anillo 7",
     "texto": "En los pilones y la oruga, a partir del anillo 7 cada anillo trae más bichos y que muerden más, hasta un 50 % más en los más lejanos.",
     "pr": 876,

@@ -87,6 +87,10 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
             if not intacta(parcel, seed):
                 data['muralla'] = alturas_de_celda(parcel, seed)
 
+    # Lo que guardaba una celda ganada sin taller (#878), para su ficha.
+    if is_owner and not (parcel.blueprint_id or parcel.covered or parcel.is_origin):
+        data['premio'] = serialize_premio(parcel, requesting_player)
+
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
         # El autómata viaja con su taller, porque en el mapa son la misma cosa.
@@ -476,6 +480,26 @@ def serialize_modulo(premio):
         **premio,
         'nombre': modulos.nombre(premio['chasis'], premio['modulo'], reglas=catalogo.MURALLA),
     }
+
+
+def azar_de_premio(x, y, seed):
+    """El número del que sale el módulo de una celda: el mismo siempre en la misma partida."""
+    return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
+
+
+def serialize_premio(parcel, player):
+    """El módulo que dio la celda y la máquina donde quedó (`soldier`, nulo si sigue guardado o no
+    se sabe). `celda` es con lo que se encuentra entre los `modulos_guardados` del jugador.
+
+    De las ganadas antes de apuntarlo, el módulo sale otra vez de la semilla.
+    """
+    premio = parcel.premio or {
+        **modulos.premio(
+            parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed),
+            especial=parcel.is_boss, reglas=catalogo.MURALLA),
+        'soldier': None,
+    }
+    return {**serialize_modulo(premio), 'celda': parcel.pk}
 
 
 def serialize_tirador(player):

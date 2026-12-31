@@ -971,7 +971,8 @@ Las cifras, en `catalogo/muralla.json` (`modulos`); las reglas, en `motor/modulo
 - La barra de abajo: **Máquinas**, **Saqueo**, el sector y la ayuda. «Máquinas» enseña al tirador con
   sus barras, cada máquina con sus módulos y los módulos guardados por montar.
 - Arriba, solo las monedas.
-- Al ganar una celda se vuelve al mapa y un aviso dice qué módulo guardaba y dónde ha quedado. Un
+- Al ganar una celda se vuelve al mapa con ella elegida: lo que guardaba sale en su ficha, a la
+  derecha, con la máquina donde ha quedado (con varias, se elige ahí). La ficha lo recuerda. Un
   taller se anuncia con su máquina.
 
 ### El tutorial: una sola batalla

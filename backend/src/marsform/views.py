@@ -29,6 +29,7 @@ from .motor import (
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
+    azar_de_premio,
     tipo_de_celda,
 )
 
@@ -509,6 +510,14 @@ def _montar(soldier, premio):
     soldier.save(update_fields=['modulos'])
 
 
+def _apuntar_montado(player, guardado, soldier):
+    """La celda de la que salió este módulo guardado recuerda en qué máquina ha quedado."""
+    celda = player.parcels.filter(pk=guardado.get('celda')).first()
+    if celda is not None and celda.premio:
+        celda.premio = {**celda.premio, 'soldier': soldier.pk}
+        celda.save(update_fields=['premio'])
+
+
 def _guardados_para(player, chasis):
     """Los módulos guardados a la espera de una máquina de este chasis."""
     return [one for one in player.modulos_guardados or [] if one['chasis'] == chasis]
@@ -548,6 +557,7 @@ def _premiar(parcel, player, taller):
             suyos = _guardados_para(player, chasis)
             for premio in suyos:
                 taller.modulos = modulos.montar(taller.modulos, premio)
+                _apuntar_montado(player, premio, taller)
             if suyos:
                 taller.save(update_fields=['modulos'])
                 player.modulos_guardados = [
@@ -557,13 +567,18 @@ def _premiar(parcel, player, taller):
     if parcel.is_origin:
         return None
     premio = modulos.premio(
-        parcel.ring, terrain.cell_hash(parcel.x * 7 + player.map_seed, parcel.y * 13 + player.map_seed * 3),
+        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed),
         especial=parcel.is_boss, reglas=MURALLA)
     suyas = _maquinas_de(player, premio['chasis'])
+    parcel.premio = {**premio, 'soldier': None}
     if len(suyas) == 1:
         _montar(suyas[0], premio)
+        parcel.premio['soldier'] = suyas[0].pk
         return {'modulo': serialize_modulo(premio), 'soldier': suyas[0].pk, 'elegir': False}
-    player.modulos_guardados = [*(player.modulos_guardados or []), premio]
+    # El guardado apunta a su celda, para que ésta se entere cuando se monte.
+    if parcel.pk is None:
+        parcel.save()
+    player.modulos_guardados = [*(player.modulos_guardados or []), {**premio, 'celda': parcel.pk}]
     return {'modulo': serialize_modulo(premio), 'soldier': None, 'elegir': len(suyas) > 1,
             'indice': len(player.modulos_guardados) - 1}
 
@@ -895,10 +910,17 @@ def mount_module(request):
     if soldier is None:
         return Response({'error': BAD_MACHINE}, status=400)
     _montar(soldier, premio)
+    _apuntar_montado(player, premio, soldier)
     del kept[index]
     player.modulos_guardados = kept
     player.save(update_fields=['modulos_guardados'])
-    return Response({'player': serialize_player(player)})
+    body = {'player': serialize_player(player)}
+    # Y la celda de la que salió, para que su ficha enseñe la máquina sin esperar a la recarga.
+    celda = player.parcels.filter(pk=premio.get('celda')).select_related('planeta').first()
+    if celda is not None:
+        with player.en(celda.planeta.cuerpo):
+            body['parcel'] = serialize_parcel(celda, player)
+    return Response(body)
 
 
 @api_view(['POST'])

@@ -172,7 +172,8 @@ function takeStep(state) {
 /** El botón «Máquinas» de la barra y, dentro de su panel, el tirador. */
 const MACHINES = {
   key: 'machines',
-  target: '[data-coach="tab-machines"]',
+  // El botón y, al lado, la ficha de la celda ganada, que la máscara no tiene que tapar.
+  targets: ['[data-coach="tab-machines"]', '.parcel-pop:has([data-testid="premio-ficha"])'],
   title: 'Has ganado un módulo',
   text: 'Cada celda guarda uno. Abre «Máquinas»: ya está montado.',
 }
