@@ -4,7 +4,7 @@
   "niveles": [
     {"key": "facil", "desde_anillo": 1, "ritmo": 0.85, "vida": 1.2, "dano": 0.22, "cosa": 2.2, "paciencia": 210},
     {"key": "normal", "desde_anillo": 3, "ritmo": 1.05, "vida": 1.4, "dano": 0.4, "cosa": 1.7, "paciencia": 160},
-    {"key": "dificil", "desde_anillo": 6, "ritmo": 1.2, "vida": 1.6, "dano": 0.55, "cosa": 1.4, "paciencia": 150}
+    {"key": "dificil", "desde_anillo": 6, "ritmo": 1.92, "vida": 1.6, "dano": 0.825, "cosa": 1.4, "paciencia": 150}
   ],
   "brigada": {"fuerza": 4, "minimo": 0.45},
   "reglas": {"ritmo": 3.4, "sube": 1, "gordos": 0.06, "tope": 120, "tarda": 6, "aguanta": 14, "patrulla": 30},

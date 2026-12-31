@@ -59,6 +59,11 @@ class MotorTests(SimpleTestCase):
             [False, False, True, True])
 
     @equilibrio
+    def test_en_dificil_los_pilones_traen_mas_bichos_y_que_muerden_mas(self):
+        datos = self.dificultad(6)
+        self.assertEqual((datos['ritmo'], datos['dano']), (1.92, 0.825))
+
+    @equilibrio
     def test_en_dificil_la_oruga_trae_bichos_mas_duros_mas_y_que_muerden_mas(self):
         datos = oruga.dificultad(6, cuadrilla=[], reglas=ORUGA)
         self.assertEqual(
