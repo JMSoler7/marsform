@@ -107,7 +107,8 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     emite('muerte', { uid: b.uid, x: b.x, z: b.z, k: b.k, s: b.d.s, dx, dz, hielo: b.fz > 0 })
   }
   function hiere(b, n, dx, dz) {
-    b.hp -= n
+    // `blinda` es lo que deja pasar su coraza (la reina de los pilones).
+    b.hp -= n * (b.blinda ?? 1)
     b.golpe = 0.1
     if (b.dormido) despierta(b.x, b.z, 7)
     if (b.hp <= 0) muere(b, dx, dz)

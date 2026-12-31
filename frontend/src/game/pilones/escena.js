@@ -5,6 +5,7 @@ import { COLORES } from '../muralla/colores'
 import { brillo, cil, ico, malla, pon, tinta } from '../muralla/modelos'
 import { C, une, varios } from '../muralla/piezas'
 import { crearLotes } from './lotes'
+import { creaReina } from './reina'
 
 const { PI, cos, sin, max, abs, hypot, atan2, floor, ceil } = Math
 const BANDAS = ['#a9582f', '#8a4229', '#c0693c', '#7a3524', '#b5623a', '#6b2f24']
@@ -103,6 +104,41 @@ export function crearEscena(lienzo, J) {
 
   const ordenes = J.escolta.map((m) => disco(COLORES[m.chasis] ?? '#e2f6fc', 1.8))
   const elegido = disco('#ffb03a', 2.6)
+  // ---------- los túneles del contraataque, el ácido y la embestida de la reina ----------
+  const reina = creaReina(scene)
+  const bocasTunel = []
+  const haceTunel = () => {
+    const g = new THREE.Group()
+    scene.add(g)
+    malla(g, une(varios(8, (i) => pon(tinta(ico(0.8, 0), '#2a1520'), cos(i * 0.8) * 2.1, 0.2, sin(i * 0.8) * 2.1, 1, 0.7, 1, i, i))), mat.VC)
+    const boca = new THREE.Mesh(new THREE.CircleGeometry(1.8, 20).rotateX(-PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#8fd01a', transparent: true, opacity: 0.55, depthWrite: false, fog: false }))
+    boca.position.y = 0.3
+    g.add(boca)
+    return g
+  }
+  // Cada marca de ácido: el círculo entero y, dentro, lo que falta para que caiga.
+  const marca = (opacidad) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#b8ff2a', transparent: true, opacity: opacidad, depthTest: false, depthWrite: false, fog: false, toneMapped: false }))
+    m.renderOrder = 3
+    m.visible = false
+    scene.add(m)
+    return m
+  }
+  const acido = Array.from({ length: 16 }, () => ({ fuera: marca(0.22), dentro: marca(0.45) }))
+  const charcos = Array.from({ length: 16 }, () => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#5f8c0a', transparent: true, opacity: 0.72, depthWrite: false, fog: false }))
+    m.visible = false
+    scene.add(m)
+    return m
+  })
+  const amago = new THREE.Mesh(new THREE.BoxGeometry(22, 0.1, 6).translate(11, 0, 0),
+    new THREE.MeshBasicMaterial({ color: '#ff3018', transparent: true, opacity: 0.35, depthWrite: false, fog: false, toneMapped: false }))
+  amago.visible = false
+  scene.add(amago)
+
   const propios = {
     descarga({ de, a }) {
       fx.traza(de, a)
@@ -127,6 +163,38 @@ export function crearEscena(lienzo, J) {
   function pinta(dt, real) {
     E.pinta(dt, real, propios, () => {
       const t = S.t
+      // Con la reina fuera, la cámara se aleja para verla entera.
+      J.zoom = S.reina || S.sale > 0 ? 1.3 : 1
+      reina.pinta(S.reina, dt, t, { amaga: !!S.amago, abierta: S.aturdida > 0 })
+      J.agujeros.forEach((h, i) => {
+        bocasTunel[i] ??= haceTunel()
+        bocasTunel[i].position.set(h.x, 0, h.z)
+        bocasTunel[i].visible = h.vida > 0
+      })
+      acido.forEach(({ fuera, dentro }, i) => {
+        const e = J.escupitajos[i]
+        const si = !!e && e.dura > 0
+        fuera.visible = dentro.visible = si
+        if (!si) return
+        fuera.position.set(e.x, 0.3, e.z)
+        dentro.position.set(e.x, 0.32, e.z)
+        fuera.scale.setScalar(e.r)
+        dentro.scale.setScalar(e.r * max(0.05, 1 - e.t / e.dura))
+      })
+      charcos.forEach((m, i) => {
+        const c = J.charcos[i]
+        m.visible = !!c
+        if (!c) return
+        m.position.set(c.x, 0.2 + i * 0.004, c.z)
+        // Se encoge cuando le queda poco.
+        m.scale.setScalar(c.r * Math.min(1, 0.4 + c.t / 5))
+      })
+      amago.visible = !!S.amago
+      if (S.amago) {
+        amago.position.set(S.reina.x, 0.45, S.reina.z)
+        amago.rotation.y = -S.amago.a
+        amago.scale.x = S.amago.largo / 22
+      }
       bocaNido.emissiveIntensity = nido.cerrado ? 0 : nido.despierto ? (nido.oleada ? 1.3 + sin(t * 7) * 0.4 : 0.4) : 0.3
       guarida.scale.y = nido.cerrado ? 0.45 : 1
       J.pilones.forEach((p, i) => {

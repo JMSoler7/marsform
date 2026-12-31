@@ -248,6 +248,14 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
     for (const b of J.bichos) {
       // Lo que queda lejos de la cámara no se pinta.
       if (!todo && hypot(b.x - foco.x, b.z - foco.z) > 40) continue
+      // La reina tiene cuerpo propio (`pilones/reina.js`): aquí solo el aviso de su pisotón.
+      if (b.reina) {
+        if (b.wind > 0) {
+          aviso.visible = true
+          aviso.position.set(b.x, 0.35, b.z)
+        }
+        continue
+      }
       if (lotes && b.k < 2) {
         lotes.pon(b, J.S.t)
         continue
@@ -290,6 +298,7 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
   })
 
   const foco = new THREE.Vector3(J.yo.x, 0, J.yo.z)
+  let lejania = 1
   function estallido(x, z, r) {
     restos.explota(x, z, r)
     fx.wave(x, z, r * 1.15, '#ff9a40', 0.4)
@@ -351,7 +360,9 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
     foco.x += (px - foco.x) * k
     foco.z += (pz - foco.z) * k
     const t = calma ? 0 : S.temblor * 0.8
-    cam.position.set(foco.x + rr(-t, t), 26.5, foco.z + 21.5 + rr(-t, t))
+    // `J.zoom` aleja la cámara, poco a poco.
+    lejania += ((J.zoom ?? 1) - lejania) * (1 - Math.exp(-dt * 1.6))
+    cam.position.set(foco.x + rr(-t, t), 26.5 * lejania, foco.z + 21.5 * lejania + rr(-t, t))
     cam.lookAt(foco.x + rr(-t, t) * 0.5, 0, foco.z - 0.6)
     sol.target.position.set(foco.x, 0, foco.z)
     sol.position.set(foco.x - 22, 26, foco.z - 12)

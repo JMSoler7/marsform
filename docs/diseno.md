@@ -846,9 +846,11 @@ encenderlos todos y aguantar 14 s sin que caiga ninguno.
 - **Nuestra muralla está a un lado del campo** y se sale de ella (el dueño, 30/12/2026: «técnicamente
   es algo que queremos anexionar a nuestros muros»). Con la guarida en medio, **el cerco sale de
   nuestra muralla y vuelve a ella**: lo que encierra pasa a ser colonia.
-- **Con el cerco cerrado no se gana aún:** la guarida deja de parir, los pilones ya no caen y hay
-  que **acabar con los bichos que queden**. Se gana al caer el último; los que no se alcancen huyen
-  a los 50 s, para que no se alargue.
+- **Cada pilón contesta a su manera** la primera vez que se enciende: blindados, un túnel que se
+  abre bajo los pies (un cañonazo lo derrumba), una estampida o un gigante.
+- **Con el cerco cerrado no se gana aún:** arden los bichos pequeños y sale **la reina** de la
+  guarida. Escupe ácido donde avisan los círculos, pare y embiste en la franja roja. Se gana al
+  matarla; si te alcanza a ti, se pierde.
 - Se pierde si caes tú o si los bichos os
   echan. **Una celda perdida empieza de cero.**
 

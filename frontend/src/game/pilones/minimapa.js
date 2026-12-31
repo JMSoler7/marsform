@@ -33,7 +33,7 @@ export function crearMinimapa(J) {
     const late = S.t % 0.5 < 0.25
     punto(nido.x, nido.z, nido.r, nido.cerrado ? '#22404c' : '#8a3a2a')
     for (const m of muros) raya([m.a, m.b], m.h > 0.5 ? 1.8 : 0.5, m.h > 0.5 ? '#7df0ff' : 'rgba(125,240,255,.35)')
-    for (const b of J.bichos) punto(b.x, b.z, b.coraza ? 1.4 : 0.9, '#d4f04a')
+    for (const b of J.bichos) punto(b.x, b.z, b.reina ? 4 : b.coraza ? 1.4 : 0.9, b.reina ? '#ff5a1f' : '#d4f04a')
     for (const p of pilones) punto(p.x, p.z, 2.8, p.down ? '#5b7078' : p.calma < 1 && late ? '#ff3018' : '#7df0ff')
     for (const m of J.escolta) punto(m.x, m.z, 1.9, m.down ? '#ff8064' : COLORES[m.chasis] ?? '#e2f6fc')
     punto(J.yo.x, J.yo.z, 2.5, '#ffffff')

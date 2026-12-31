@@ -24,7 +24,16 @@ function mision(J) {
     hecho: !p.down, lleno: p.down ? p.carga : p.hp / p.max, mal: !p.down && p.calma < 1.2,
   }))
   const dice = (texto, alerta = false) => ({ texto, alerta, pilones: casillas })
-  if (nido.cerrado) return dice(S.fin ? 'Encerrado' : `Acaba con ellos · ${S.quedan ?? ''}`, true)
+  if (S.cartel && !nido.cerrado) return dice(S.cartel.texto, true)
+  if (nido.cerrado) {
+    const { reina } = S
+    if (!reina) return dice(S.fin ? 'Encerrado' : 'Algo sube de la guarida…', true)
+    return {
+      ...dice(reina.dead ? 'La reina ha caído'
+        : S.aturdida > 0 ? '¡Aturdida! ¡Ahora!' : 'Coraza cerrada: haz que se estrelle', true),
+      barras: [{ nombre: 'Reina', lleno: Math.max(0, reina.hp / reina.hp0) }],
+    }
+  }
   if (J.pilones.every((p) => !p.down)) {
     return dice(`Aguanta · ${Math.max(0, Math.ceil(G.aguanta - nido.aguanta))} s`, true)
   }
