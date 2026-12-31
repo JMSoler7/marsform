@@ -218,8 +218,8 @@ export function crearConquista(datos) {
     }
   }
 
-  /** La reina no cabe en el muro: se la aparta, hacia la guarida, lo que se haya metido. */
-  function separa(r) {
+  /** Deja a `r` del lado de la guarida, a `radio` de cada muro; dice cuánto se había metido. */
+  function separa(r, radio = r.d.r) {
     let metida = 0
     for (const { a: [ax, az], b: [bx, bz], h } of muros) {
       if (h <= 0.5) continue
@@ -232,8 +232,8 @@ export function crearConquista(datos) {
       const lado = (nido.x - ax) * -dz + (nido.z - az) * dx < 0 ? -1 : 1
       const hondo = (((r.x - ax) * -dz + (r.z - az) * dx) / n) * lado
       // Solo cuenta junto al tramo, no en su prolongación.
-      if (l >= r.d.r || (hondo < 0 && (t === 0 || t === 1))) continue
-      const falta = r.d.r - hondo
+      if (l >= radio || (hondo < 0 && (t === 0 || t === 1))) continue
+      const falta = radio - hondo
       if (falta <= 0) continue
       r.x += (-dz / n) * lado * falta
       r.z += (dx / n) * lado * falta
@@ -565,6 +565,8 @@ export function crearConquista(datos) {
     if (!S.fin) {
       reparte()
       if (S.reina && !S.reina.dead) separa(S.reina)
+      // Cerrado el cerco, de ahí no sale nadie: la reina y vosotros.
+      if (nido.cerrado) for (const m of P.todos) if (!m.down) separa(m, 0.8)
     }
   }
 
