@@ -93,7 +93,6 @@ GAME_REFUSED = {
     oruga.TRAMOS: 'Los tramos levantados no cuadran con la partida',
 }
 NOT_IN_RANGE = 'Ese nido no está a tiro'
-NO_LEADER = 'El Trípode no está libre'
 BAD_ESCORT = 'Esa escolta no está libre'
 RAID_HERE = 'Ya hay una incursión abierta a ese nido'
 NO_RAID = 'Esa incursión ya no está abierta'
@@ -960,28 +959,20 @@ def list_nests(request):
 
 
 def _raid_crew(soldiers, chosen):
-    """Quién entra en una incursión: tú con un Trípode y hasta `incursion.ESCOLTA` más.
+    """Qué máquinas te siguen a una incursión: de una a `incursion.ESCOLTA`, del chasis que sea.
 
-    `chosen` son los `id` de los autómatas elegidos para la escolta (repetido, dos plazas del mismo
-    taller), o `None` para que entren los primeros libres. Devuelve `(cuadrilla, error)`.
+    `chosen` son los `id` de los autómatas elegidos (repetido, dos plazas del mismo taller), o
+    `None` para que entren los primeros libres. Devuelve `(cuadrilla, error)`.
     """
     free = cuadrilla_libre(soldiers)
     if not free:
         return None, NO_FREE_AUTOMATA
-    is_leader = lambda soldier: soldier.soldier_type.key == incursion.LIDER
-    leader = next((one for one in free if is_leader(one[0])), None)
-    if leader is None:
-        # En un planeta sin Trípode manda el primero que haya.
-        if any(one.soldier_type and is_leader(one) for one in soldiers):
-            return None, NO_LEADER
-        leader = free[0]
-    free.remove(leader)
     if chosen is None:
-        return [leader, *free[:incursion.ESCOLTA]], None
-    if (not isinstance(chosen, list) or len(chosen) > incursion.ESCOLTA
+        return free[:incursion.ESCOLTA], None
+    if (not isinstance(chosen, list) or not 1 <= len(chosen) <= incursion.ESCOLTA
             or not all(type(one) is int for one in chosen)):
         return None, BAD_ESCORT
-    crew = [leader]
+    crew = []
     for pk in chosen:
         found = next((one for one in free if one[0].pk == pk), None)
         if found is None:
@@ -997,9 +988,9 @@ def _raid_crew(soldiers, chosen):
 def start_raid(request):
     """Empezar una incursión al nido de la zona de la celda `x`, `y`.
 
-    Entran tú y la `escolta` elegida (ver `_raid_crew`), que quedan ocupados hasta que se termine.
-    Devuelve la semilla, el nivel, los túneles (cuántos y cuáles ya sellados), si es la primera y
-    los autómatas, con el tuyo delante.
+    Vas tú y te sigue la `escolta` elegida (ver `_raid_crew`), que queda ocupada hasta que se
+    termine. Devuelve la semilla, el nivel, los túneles (cuántos y cuáles ya sellados), si es la
+    primera y los autómatas.
     """
     x, y = _coords(request)
     if x is None:

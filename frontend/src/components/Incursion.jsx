@@ -16,7 +16,7 @@ import './Incursion.css'
 // Lo que tarda en salir el resumen, o en volver al mapa si se ha ganado.
 const ESPERA_FIN = { ganas: 3.6, caes: 1.4, revienta: 2.6, retirada: 0.4 }
 const TITULOS = {
-  caes: 'Tu Trípode ha caído', revienta: 'La puerta se ha cerrado sin ti', retirada: 'Retirada',
+  caes: 'Has caído', revienta: 'La puerta se ha cerrado sin ti', retirada: 'Retirada',
 }
 
 /**
@@ -46,14 +46,15 @@ export default function Incursion({
       ])
       for (const vieja of player.incursiones ?? []) await cierraVieja(vieja)
       // En «Otra vez», quien haya quedado averiado ya no puede venir.
-      const libres = cuadrilla(player).libres.map((one) => one.id)
+      const libres = cuadrilla(player).map((one) => one.id)
       const vienen = escolta?.filter((id) => {
         const i = libres.indexOf(id)
         if (i >= 0) libres.splice(i, 1)
         return i >= 0
       })
       const res = await api.post('/marsform/incursion/empezar/', {
-        x: nido.x, y: nido.y, ...(vienen ? { escolta: vienen } : {}),
+        // Si no puede venir ninguna de las elegidas, entran las primeras libres.
+        x: nido.x, y: nido.y, ...(vienen?.length ? { escolta: vienen } : {}),
       })
       onPlayer(res.data.player)
       const J = reglas.crearIncursion(res.data)
@@ -121,8 +122,8 @@ export default function Incursion({
   useEscape(() => { if (error || fin) onClose() })
 
   const perdida = resumen && J.S.fin !== 'ganas' && envio && !envio.error
-  const otraVez = perdida && !!cuadrilla(envio.player).lider
-  // Sin quien mande, en vez de «Otra vez», el saqueo, que se juega igual (§20).
+  const otraVez = perdida && cuadrilla(envio.player).length > 0
+  // Sin ninguna máquina libre, en vez de «Otra vez», el saqueo, que se juega igual (§20).
   const sinNadie = perdida && !otraVez
   const caidos = fin && J.S.fin !== 'ganas' ? J.resultado().caidos.length : 0
 
