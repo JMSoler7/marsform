@@ -204,6 +204,7 @@ def leer_incursion(ruta=DIRECTORIO / 'incursion.json'):
     """Las cifras de las incursiones. Ver `motor.incursion`."""
     datos = leer_json(ruta)
     secciones = {'tuneles': {'base', 'cada_niveles', 'max'},
+                 'premio': {'monedas', 'monedas_por_nivel', 'material', 'material_por_nivel'},
                  'duracion': {'minima', 'maxima', 'margen'}}
     if not isinstance(datos, dict) or set(datos) != set(secciones):
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')

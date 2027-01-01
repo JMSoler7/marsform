@@ -79,19 +79,35 @@ def plano(anillo, azar, tengo, *, chasis, reglas):
     `azar` es el número propio de la celda en esta partida. El de la pieza propia solo sale desde
     cierto anillo.
     """
-    regla = reglas['modulos']['plano']
-    faltan = [
-        {'chasis': uno, 'modulo': one['key']}
-        for uno in chasis for one in sirven(uno, reglas=reglas)
-        if {'chasis': uno, 'modulo': one['key']} not in tengo
-        and (one['key'] != PROPIA or anillo >= regla['propia_desde_anillo'])]
+    faltan = que_faltan(anillo, tengo, chasis=chasis, reglas=reglas)
     if not faltan:
         return None
     if not tengo:
         return faltan[0]
-    if azar % regla['una_de']:
+    if not toca_plano(anillo, azar, reglas=reglas):
         return None
-    return faltan[(azar // regla['una_de']) % len(faltan)]
+    return faltan[(azar // una_de(anillo, reglas=reglas)) % len(faltan)]
+
+
+def una_de(anillo, *, reglas):
+    """Cada cuántas celdas sale un plano en este anillo: más espaciados cuanto más lejos (#943)."""
+    regla = reglas['modulos']['plano']
+    return regla['una_de'] + regla['lejos'] * max(0, anillo - regla['cerca'])
+
+
+def toca_plano(anillo, azar, *, reglas):
+    """Si esta celda es de las que guardan plano o, cuando ya no falta ninguno, una mejora."""
+    return azar % una_de(anillo, reglas=reglas) == 0
+
+
+def que_faltan(anillo, tengo, *, chasis, reglas):
+    """Los planos que aún no se tienen y pueden salir en este anillo."""
+    regla = reglas['modulos']['plano']
+    return [
+        {'chasis': uno, 'modulo': one['key']}
+        for uno in chasis for one in sirven(uno, reglas=reglas)
+        if {'chasis': uno, 'modulo': one['key']} not in tengo
+        and (one['key'] != PROPIA or anillo >= regla['propia_desde_anillo'])]
 
 
 def montar(modulos, premio_):

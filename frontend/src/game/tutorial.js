@@ -18,7 +18,7 @@
 import { formatLeft } from './clock'
 import { primerRegreso } from './muralla/libres'
 import { nearestNest } from './niebla'
-import { sitiosDe } from './construir'
+import { alcanza, precioDeSubir, sitiosDe } from './construir'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -168,7 +168,7 @@ function buildStep({ player, config, parcels, buildOpen, colocando }) {
 function upgradeStep({ player, selected }, mine) {
   const subido = (player?.soldiers ?? []).some((one) => (one.modulos ?? []).some((m) => m.nivel > 1))
   const celda = !subido && mine.find((cell) => cell.modulo?.nivel === 1
-    && Number(player?.money ?? 0) >= cell.modulo.subir)
+    && cell.modulo.subir != null && alcanza(player, precioDeSubir(cell.modulo)))
   if (!celda) return null
   const abierta = selected?.x === celda.x && selected?.y === celda.y
   return {
@@ -177,7 +177,7 @@ function upgradeStep({ player, selected }, mine) {
       ? { target: '.parcel-pop:has([data-testid="celda-taller"])' }
       : { target: 'map', at: { x: celda.x, y: celda.y } }),
     title: 'Sube de nivel',
-    text: abierta ? 'Pulsa «Subir». Solo cuesta monedas.' : 'Pulsa tu módulo.',
+    text: abierta ? 'Pulsa «Subir». Cuesta monedas y material.' : 'Pulsa tu módulo.',
   }
 }
 

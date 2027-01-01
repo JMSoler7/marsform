@@ -29,9 +29,12 @@ from .motor import (
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
-    material_de_celda, plano_de_celda, serialize_premio,
+    nombre_de_plano, serialize_premio,
     tipo_de_celda,
 )
+from .premios import (
+    anillo_de_reto, aplicar_mejora, factor_de_paga, material_de_celda, mejora_de_celda, plano_de_celda,
+    premio_de_nido)
 
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
@@ -553,7 +556,7 @@ def _premiar(parcel, player, taller):
 
     Un **taller** es una máquina nueva; si es la primera de su chasis, se le montan los módulos que
     estuvieran guardados para él. Cualquier otra celda da **material** y, a veces, un **plano**
-    (§23).
+    (§23) o, cuando ya no falta ninguno, una **mejora** de un módulo (#943).
     """
     if taller is not None:
         chasis = taller.parcel.blueprint.key
@@ -580,11 +583,14 @@ def _premiar(parcel, player, taller):
         player.earn(Resource.MONEY.value, Decimal(
             coste[Resource.MONEY.value] + obras.precio_de_subir(1, reglas=OBRAS)))
     player.earn(material, Decimal(cantidad))
+    mejora = None if plano else mejora_de_celda(parcel, player)
     if plano:
         player.planos = [*player.planos, plano]
+    if mejora:
+        aplicar_mejora(mejora)
     parcel.premio = {
         'plano': plano and plano['modulo'], 'chasis': plano and plano['chasis'],
-        'material': material, 'cantidad': cantidad}
+        'material': material, 'cantidad': cantidad, **({'mejora': mejora} if mejora else {})}
     return serialize_premio(parcel, player)
 
 
@@ -620,6 +626,7 @@ def _take_cell(parcel, player, now):
                    if blueprint is not None else None),
         conocidos=player.unlocked,
         ajustes=settings,
+        factor=factor_de_paga(parcel, player.map_seed),
     )
     parcel.capture(player, now)
     player.earn(Resource.MONEY.value, prize.botin)
@@ -718,20 +725,21 @@ def start_game(request):
         player.save(update_fields=['escuadra'])
 
     seed = player.map_seed
+    reto = anillo_de_reto(parcel, seed)
     kind = tipo_de_celda(parcel, player)
     crew_stats = [stats for _, stats in crew]
     if kind == pilones.NIDO:
         heights = None
         difficulty = pilones.dificultad(
-            parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
+            reto, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
     elif kind == pilones.ORUGA:
         heights = None
         difficulty = oruga.dificultad(
-            parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=ORUGA)
+            reto, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=ORUGA)
     else:
         heights = alturas_de_celda(parcel, seed)
         difficulty = dificultad_de_muralla(
-            parcel.ring, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
+            reto, nido=parcel.is_boss, guardia=terrain.is_guarded(x, y, seed),
             alturas=heights, cuadrilla=crew_stats, azar=azar_de_celda(x, y, seed))
     game = ConquistaJugada.objects.create(
         player=player, parcel=parcel, iniciada_en=now,
@@ -904,12 +912,44 @@ def _ganar(parcel, player, now):
     ganado = {
         'monedas': str(player.money - antes),
         'materiales': materiales,
-        'plano': ({'nombre': premio['nombre'], 'efecto': modulos.efecto(
-            premio['chasis'], premio['plano'], 1, reglas=MURALLA)} if premio.get('plano') else None),
+        'plano': (_plano_ganado({'chasis': premio['chasis'], 'modulo': premio['plano']})
+                  if premio.get('plano') else None),
+        'mejora': _mejora_ganada(premio.get('mejora')),
         'maquina': ({'soldier': premio['soldier'], 'nombre': premio['nombre']}
                     if premio.get('taller') else None),
     }
     return loot, found, ganado
+
+
+def _plano_ganado(plano):
+    return {
+        'nombre': nombre_de_plano(plano['chasis'], plano['modulo']),
+        'efecto': modulos.efecto(plano['chasis'], plano['modulo'], 1, reglas=MURALLA)}
+
+
+def _mejora_ganada(mejora):
+    """Lo que se anuncia de una mejora: qué módulo ha subido y a qué nivel."""
+    return mejora and {
+        'nombre': nombre_de_plano(mejora['chasis'], mejora['modulo']), 'nivel': mejora['nivel']}
+
+
+def _cobrar_nido(player, x, y):
+    """Lo que paga despejar un nido (#940) y lo que dan los extractores, ya guardado. Devuelve todo
+    lo que te llevas, como `_ganar`."""
+    da = premio_de_nido(player, x, y)
+    player.earn(Resource.MONEY.value, Decimal(da['monedas']))
+    player.earn(da['material'], Decimal(da['cantidad']))
+    if da['plano']:
+        player.planos = [*(player.planos or []), da['plano']]
+    if da['mejora']:
+        aplicar_mejora(da['mejora'])
+    player.save(update_fields=['money', 'planos'])
+    materiales = _extraer(player)
+    materiales[da['material']] = materiales.get(da['material'], 0) + da['cantidad']
+    return {
+        'nido': True, 'monedas': str(da['monedas']), 'materiales': materiales,
+        'plano': _plano_ganado(da['plano']) if da['plano'] else None,
+        'mejora': _mejora_ganada(da['mejora']), 'maquina': None}
 
 
 # ── la conquista rápida (para probar) ────────────────────────────────────────
@@ -968,8 +1008,8 @@ def quick_raid(request):
     zone.despejada_en = now
     zone.save(update_fields=['despejada_en'])
     player.recordar(mapa.zonas[index].celdas)
-    _extraer(player)
-    return Response({'player': serialize_player(player)})
+    ganado = _cobrar_nido(player, card['x'], card['y'])
+    return Response({'ganado': ganado, 'player': serialize_player(player)})
 
 
 # ── lo que se construye ──────────────────────────────────────────────────────
@@ -1083,7 +1123,7 @@ def build_module(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def upgrade_module(request):
-    """Subir un nivel el módulo de una celda, con monedas (§24). Pide `x` e `y`."""
+    """Subir un nivel el módulo de una celda, con monedas y su material (§24). Pide `x` e `y`."""
     x, y, error = _target_coords(request, request.data)
     if error:
         return Response({'error': error}, status=400)
@@ -1096,9 +1136,9 @@ def upgrade_module(request):
         return Response({'error': NO_MODULE}, status=400)
     if nivel >= OBRAS['modulo']['tope']:
         return Response({'error': MAXED}, status=400)
-    coste = {Resource.MONEY.value: Decimal(obras.precio_de_subir(nivel, reglas=OBRAS))}
+    coste = {r: Decimal(v) for r, v in obras.coste_de_subir(parcel.modulo, nivel, reglas=OBRAS).items()}
     if not player.can_afford(coste):
-        return Response({'error': NO_MONEY}, status=400)
+        return Response({'error': NO_FUNDS}, status=400)
     player.spend(coste)
     player.save(update_fields=['money'])
     soldier.modulos = {**soldier.modulos, parcel.modulo: nivel + 1}
@@ -1366,7 +1406,7 @@ def finish_raid(request):
     """Entregar una incursión. Pide `incursion`, `ganada`, `sellados` (todos los túneles sellados,
     también los de antes), `duracion` y `caidos` (los `id` de autómata que dio `start_raid`).
 
-    Ganada, la zona queda despejada y vista. Perdida o retirada, guarda los túneles sellados y los
+    Ganada, la zona queda despejada y vista, y paga (`ganado`, ver `_cobrar_nido`). Perdida o retirada, guarda los túneles sellados y los
     caídos se averían, como en la muralla.
     """
     raid_id, won = request.data.get('incursion'), request.data.get('ganada')
@@ -1402,17 +1442,19 @@ def finish_raid(request):
     raid.zona.save(update_fields=['sellados', 'despejada_en'])
 
     repair = _repair_seconds(player, raid.anillo)
+    ganado = None
     if won:
         with player.en(raid.zona.planeta.cuerpo):
             mapa = player.reparto()
             player.recordar(mapa.zonas[mapa.de[raid.zona.x, raid.zona.y]].celdas)
-            _extraer(player)
+            ganado = _cobrar_nido(player, raid.zona.x, raid.zona.y)
     else:
         for pk in result.caidos:
             _averiar(units[pk], repair, now)
 
     return Response({
         'ganada': won,
+        'ganado': ganado,
         'sellados': result.sellados,
         'averia_segundos': repair,
         'player': serialize_player(player, player.active_parcels()),

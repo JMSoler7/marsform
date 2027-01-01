@@ -8,7 +8,7 @@ import { Tramos, nombreDeMaquina } from './Maquinas'
 import { inFog, knownCells } from '../game/niebla'
 import { formatLeft, repairLeft } from '../game/clock'
 import { cellKey } from '../game/city'
-import { alrededor, estaVacia, loQueFalta, precioDe, tienePlano } from '../game/construir'
+import { alrededor, estaVacia, loQueFalta, precioDe, precioDeSubir, tienePlano } from '../game/construir'
 import { formatAmount } from '../game/resources'
 import { inWorld } from '../game/terrain'
 import ResourceIcon from './ResourceIcon'
@@ -140,13 +140,17 @@ function FilaDeModulo({
 
 function Subir({ one, player, busy, onUpgrade }) {
   if (one.subir == null) return <span className="taller-candado">Al máximo</span>
+  const precio = precioDeSubir(one)
+  const falta = loQueFalta(player, precio)
   return (
     <button
       type="button" className="btn btn-sm btn-go" title={one.siguiente} data-subir={one.key}
-      disabled={busy || Number(player?.money ?? 0) < one.subir}
+      disabled={busy || !!falta}
       onClick={() => onUpgrade({ x: one.x, y: one.y })}
     >
-      Subir <Precio monedas={one.subir} />
+      {falta
+        ? <>Faltan {formatAmount(falta.cantidad)} <ResourceIcon resource={falta.recurso} size={14} /></>
+        : <>Subir <Precio {...precio} /></>}
     </button>
   )
 }

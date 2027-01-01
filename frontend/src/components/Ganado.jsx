@@ -4,17 +4,18 @@ import { useEscape } from '../hooks/useEscape'
 import { formatAmount, resourceMeta } from '../game/resources'
 
 /**
- * Lo que te llevas al ganar una celda: monedas, material, y el plano o la máquina que guardaba.
+ * Lo que te llevas al ganar una celda o despejar un nido: monedas, material, y el plano o la máquina que guardaba.
  * Sale una vez, al volver al mapa; la celda después ya no lo cuenta.
  */
 export default function Ganado({ ganado, soldier, onClose }) {
   useEscape(onClose, !!ganado)
   if (!ganado) return null
-  const { monedas, materiales, plano, maquina } = ganado
+  const { monedas, materiales, plano, maquina, mejora, nido } = ganado
+  const titulo = nido ? 'Nido despejado' : 'Celda conquistada'
   return (
     <div className="notice-scrim" role="presentation">
-      <div className="notice-card ganado" role="dialog" aria-label="Celda conquistada" data-testid="ganado">
-        <span className="notice-name">Celda conquistada</span>
+      <div className="notice-card ganado" role="dialog" aria-label={titulo} data-testid="ganado">
+        <span className="notice-name">{titulo}</span>
 
         <ul className="ganado-lista">
           {Number(monedas) > 0 && (
@@ -32,6 +33,13 @@ export default function Ganado({ ganado, soldier, onClose }) {
             <span className="notice-eyebrow">Plano nuevo</span>
             <b>{plano.nombre}</b>
             <span>{plano.efecto}</span>
+          </div>
+        )}
+        {mejora && (
+          <div className="well ganado-premio">
+            <span className="notice-eyebrow">Módulo mejorado</span>
+            <b>{mejora.nombre}</b>
+            <span>Sube a nivel {mejora.nivel}</span>
           </div>
         )}
         {maquina && (

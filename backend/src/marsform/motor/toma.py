@@ -14,15 +14,16 @@ WHOLE = Decimal('1')
 # ── lo que paga una celda ────────────────────────────────────────────────────
 
 
-def botin(defensa, *, jefe, ajustes):
+def botin(defensa, *, jefe, ajustes, factor=1):
     """Las monedas que paga tomar una celda con esta defensa **completa**.
 
-    Se mide contra la defensa entera y no contra lo que dejara en pie un intento anterior: se paga
+    `factor` es lo que paga de más una celda infestada. Se mide contra la defensa entera y no contra lo que dejara en pie un intento anterior: se paga
     el terreno ganado y no el número de intentos que costó.
     """
     pago = min(defensa * ajustes.GAME_CONQUEST_LOOT, ajustes.GAME_CONQUEST_LOOT_CAP)
     if jefe:
         pago *= ajustes.GAME_BOSS_LOOT
+    pago *= Decimal(str(factor))
     return pago.quantize(WHOLE, rounding=ROUND_DOWN)
 
 
@@ -57,7 +58,7 @@ class Toma(NamedTuple):
     aprende: str = None
 
 
-def tomar(defensa, *, anillo, jefe, hay_cofre, enterrado, conocidos, ajustes):
+def tomar(defensa, *, anillo, jefe, hay_cofre, enterrado, conocidos, ajustes, factor=1):
     """Qué paga la celda y qué pasa con lo que tenía enterrado.
 
     `defensa` es la completa de la celda, `enterrado` un `Enterrado` o `None`, y `conocidos` las
@@ -68,7 +69,7 @@ def tomar(defensa, *, anillo, jefe, hay_cofre, enterrado, conocidos, ajustes):
     siempre: un taller es una máquina (#831). Un **edificio** no se aprende, porque hay varios repartidos: lo que
     se gana es el que está ahí, y se ganan tantos como celdas se tomen.
     """
-    paga = botin(defensa, jefe=jefe, ajustes=ajustes)
+    paga = botin(defensa, jefe=jefe, ajustes=ajustes, factor=factor)
     aprende = None
     levanta = False
     if enterrado is not None:

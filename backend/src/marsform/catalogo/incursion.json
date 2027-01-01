@@ -1,4 +1,5 @@
 {
   "tuneles": {"base": 3, "cada_niveles": 3, "max": 6},
+  "premio": {"monedas": 300, "monedas_por_nivel": 100, "material": 40, "material_por_nivel": 10},
   "duracion": {"minima": 10, "maxima": 600, "margen": 5}
 }

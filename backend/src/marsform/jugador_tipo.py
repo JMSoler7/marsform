@@ -149,11 +149,15 @@ class _Jugador:
             subidas = [
                 (obras.precio_de_subir(nivel, reglas=OBRAS), i, key)
                 for i, maquina in enumerate(self.maquinas)
-                for key, nivel in maquina['modulos'].items() if nivel < tope]
+                for key, nivel in maquina['modulos'].items()
+                if nivel < tope and self.material[OBRAS['modulo']['de'][key]]
+                >= obras.material_de_subir(nivel, reglas=OBRAS)]
             subida = min(subidas, default=None)
             if subida and subida[0] <= self.monedas and (not barra or subida[0] < barra[0]):
                 precio, i, key = subida
-                self.maquinas[i]['modulos'][key] += 1
+                suyos = self.maquinas[i]['modulos']
+                self.material[OBRAS['modulo']['de'][key]] -= obras.material_de_subir(suyos[key], reglas=OBRAS)
+                suyos[key] += 1
             elif barra and barra[0] <= self.monedas:
                 precio, clave = barra
                 self.tirador[clave] = self.tirador.get(clave, 0) + 1

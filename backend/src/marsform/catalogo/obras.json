@@ -4,12 +4,16 @@
     "monedas": 200,
     "material": 30,
     "tope": 10,
-    "subir": {"monedas": 150, "crece": 1.35},
+    "subir": {"monedas": 150, "crece": 1.35, "material": 10},
     "de": {
       "blindaje": "metales", "motor": "metales", "reparacion": "metales",
       "municion": "minerales", "cadencia": "minerales", "propia": "minerales",
       "refrigeracion": "hielo", "optica": "hielo"
     }
   },
-  "conquista": {"material": 20}
+  "conquista": {
+    "material": 20,
+    "varia": [0.75, 1, 1.5],
+    "infestada": {"una_de": 5, "desde_anillo": 3, "anillos": 2, "paga": 1.75}
+  }
 }

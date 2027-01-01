@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
-import { Nivel } from './CeldaMuralla'
+import { Nivel, Premio, PremioMejora } from './CeldaMuralla'
 import { Soldado } from './Combate'
 import Glyph from './Glyph'
+import ResourceIcon from './ResourceIcon'
 import { formatLeft } from '../game/clock'
 import { cuadrilla, ESCOLTA } from '../game/incursion/escolta'
 import { primerRegreso } from '../game/muralla/libres'
+import { formatAmount, resourceMeta } from '../game/resources'
 import { biomeOfCell } from '../render/terrain'
 import { useIntro } from '../hooks/useIntro'
 
@@ -48,7 +50,7 @@ export default function NidoPanel({
   const soldados = player?.soldiers ?? []
   const regreso = sinNadie ? primerRegreso(player) : null
   const averiados = soldados.reduce((total, one) => total + Number(one.averiados ?? 0), 0)
-  const { detalle } = nido
+  const { detalle, premio } = nido
   const terrenos = {}
   if (detalle && config?.origin) {
     for (const [x, y] of nido.celdas) {
@@ -68,6 +70,22 @@ export default function NidoPanel({
       <p className="nido-despeja">
         Despeja {nido.despeja} {nido.despeja === 1 ? 'celda' : 'celdas'}
       </p>
+      {premio && (
+        <div className="celda-premio" aria-label="Lo que da">
+          <Premio
+            icono={<ResourceIcon resource="money" size={24} />}
+            cifra={`+${formatAmount(premio.monedas)}`} nombre="Monedas"
+          />
+          <Premio
+            icono={<ResourceIcon resource={premio.material.clase} size={24} />}
+            cifra={`+${formatAmount(premio.material.cantidad)}`} nombre={resourceMeta(premio.material.clase).label}
+          />
+          {premio.plano && (
+            <Premio icono={<Glyph name="plano" size={24} />} cifra="?" nombre="Plano" data-premio="plano" />
+          )}
+          {premio.mejora && <PremioMejora />}
+        </div>
+      )}
       {PISTAS[nido.pista] && <p className="note">{PISTAS[nido.pista]}</p>}
       {detalle && (
         <ul className="list nido-detalle" aria-label="Lo que ve la vigía">

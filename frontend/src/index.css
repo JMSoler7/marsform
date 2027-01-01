@@ -1914,6 +1914,15 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #B8F02A;
 }
 
+.celda-infestada {
+  padding: 2px 7px;
+  border: 1px solid #C8F03A;
+  color: #C8F03A;
+  font-family: var(--letra);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
 .celda-plaga[data-plaga='alados'] {
   color: #5FE0FF;
 }
