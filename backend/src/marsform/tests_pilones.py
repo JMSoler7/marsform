@@ -1,6 +1,11 @@
 """La conquista a pie, el nido con pilones y la oruga (`docs/diseno.md` §21)."""
+import json
+import shutil
+import subprocess
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -14,6 +19,7 @@ from .motor import oruga, pilones
 from .serializers import azar_de_celda
 
 API = '/api/marsform/'
+FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
 
 
 class MotorTests(SimpleTestCase):
@@ -134,6 +140,33 @@ class MotorTests(SimpleTestCase):
         for motivo, cambios in casos:
             with self.subTest(cambios=cambios):
                 self.assertEqual(self.revisar(**cambios), pilones.Rechazo(motivo))
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class MuroDeLaOrugaTests(SimpleTestCase):
+    """El asedio con la simulación de verdad (`oruga-muro.mjs`): matar levanta el muro."""
+
+    def test_el_muro_sube_matando_y_se_cierra_con_el_ultimo_bicho(self):
+        casos = [
+            {'semilla': semilla, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+             'dificultad': oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)}
+            for anillo in (1, 3, 6, 15) for semilla in (1, 2, 7, 12345)]
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-muro.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+        for caso, visto in zip(casos, json.loads(salida.stdout)):
+            anillo = caso['dificultad']['anillo']
+            with self.subTest(anillo=anillo, semilla=caso['semilla']):
+                tramos = caso['dificultad']['tramos']
+                # Acaba, así que todos han llegado a donde se les podía dar.
+                self.assertEqual(visto['fin'], 'ganas', visto)
+                self.assertEqual(visto['muroSinMuertes'], 0, visto)
+                self.assertFalse(visto['enteroConVivos'], visto)
+                self.assertEqual(
+                    (visto['obra'], visto['tramos'], visto['vivos']), (tramos, tramos, 0), visto)
+                self.assertEqual(visto['muertos'], visto['horda'], visto)
+                self.assertGreater(
+                    visto['asedio'], ORUGA['duracion']['asedio'], 'el servidor no lo creería')
 
 
 @override_settings(GAME_NIEBLA=False)

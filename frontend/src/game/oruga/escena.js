@@ -151,7 +151,7 @@ export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
         huella[i].visible = m.h < 1
       })
       const actual = J.tramos[floor(S.obra)]
-      haz.visible = !viaje && !S.parada && !S.fin && !!actual
+      haz.visible = !viaje && S.sube > 0 && !S.fin && !!actual
       if (haz.visible) {
         const x = (actual.a[0] + actual.b[0]) / 2
         const z = (actual.a[1] + actual.b[1]) / 2

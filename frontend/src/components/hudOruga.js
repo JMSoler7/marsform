@@ -32,10 +32,7 @@ function mision(J) {
   if (S.fase === 'viaje') {
     return { barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
   }
-  return {
-    texto: S.parada ? 'Obra lenta' : null,
-    alerta: S.parada, barras: [{ nombre: 'Muro', lleno: S.parte }, vida],
-  }
+  return { barras: [{ nombre: 'Muro', lleno: S.parte }, vida] }
 }
 
 /** La descarga se enseña la primera vez que la muerden; el resto, solo en las primeras. */
