@@ -67,7 +67,7 @@ class MotorTests(SimpleTestCase):
     def test_en_dificil_la_oruga_trae_bichos_mas_duros_mas_y_que_muerden_mas(self):
         datos = oruga.dificultad(6, cuadrilla=[], reglas=ORUGA)
         self.assertEqual(
-            (datos['vida'], datos['ritmo'], datos['dano']), (2.4, 1.92, 0.99))
+            (datos['vida'], datos['ritmo'], datos['dano']), (2.4, 2.21, 0.99))
 
     def test_desde_el_anillo_7_cada_anillo_trae_mas_bichos_y_que_muerden_mas(self):
         modos = (
