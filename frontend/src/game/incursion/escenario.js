@@ -12,10 +12,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { cuerpoAutomata } from '../muralla/automatas'
 import { cuerpoInfante } from '../muralla/tirador'
 import { crearBarras } from '../muralla/barras'
-import { animaBicho, cuerpoBicho, moldesDeBicho, visteBicho } from '../muralla/bichos'
+import { animaBicho, cuerpoBicho, duermeBicho, moldesDeBicho, QUIETO, visteBicho } from '../muralla/bichos'
 import { COLORES } from '../muralla/colores'
 import { crearEfectos } from '../muralla/efectos'
 import { azar } from '../muralla/geometria'
+import { ALZA } from './peloton'
 import { brillo, ico, malla, materiales, pon, tinta } from '../muralla/modelos'
 import { T, une, varios } from '../muralla/piezas'
 import { crearRestos } from '../muralla/restos'
@@ -273,11 +274,14 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       }
       v.g.position.set(b.x, b.sale > 0 ? -b.sale * 3 : 0, b.z)
       v.g.rotation.y = -b.a
-      visteBicho(v, b.fz > 0 ? molde.hielo : b.golpe > 0 ? molde.herido : molde.normal, molde)
+      visteBicho(v, b.fz > 0 ? molde.hielo : b.golpe > 0 ? molde.herido : b.dormido ? molde.dormido : molde.normal, molde)
       if (b.dormido) {
-        v.t.rotation.set(0, 0, 0)
-        v.t.position.set(0, -0.25 + sin(J.S.t * 1.5 + b.ph) * 0.04, 0)
-      } else if (b.fz <= 0) animaBicho(v, b, J.S.t, dt)
+        animaBicho(v, QUIETO, 0, 0)
+        duermeBicho(v, b, J.S.t)
+      } else if (b.fz <= 0) {
+        animaBicho(v, b, J.S.t, dt)
+        if (b.alza > 0) duermeBicho(v, b, J.S.t, b.alza / ALZA)
+      }
       if (b.k === 2 && b.wind > 0) {
         aviso.visible = true
         aviso.position.set(b.x, 0.35, b.z)

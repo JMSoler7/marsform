@@ -7,6 +7,9 @@ import { ALCANCE } from '../muralla/geometria.js'
 
 const { hypot, atan2, cos, sin, min, max, PI, sign, abs } = Math
 
+/** Lo que tarda en levantarse uno que despierta (`b.alza` baja de aquí a cero). */
+export const ALZA = 0.55
+
 export const CASTAS = [
   { hp: 11, v: 7, s: 0.46, d: 3, r: 0.6 },
   { hp: 30, v: 5, s: 0.7, d: 7, r: 0.95 },
@@ -81,7 +84,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     const b = {
       uid: ++serie, k, d, x, z, a: rr(-PI, PI), dormido, sp: rr(0.9, 1.12), ph: rr(0, 6),
       hp: vida, hp0: vida, run: false, bite: 0.8, stun: 0, wind: 0, dead: false, fz: 0, lento: 0,
-      cebo: null, think: 0, sale: dormido ? 0 : 0.5, meta: [x, z], golpe: 0, ...extra,
+      cebo: null, think: 0, sale: dormido ? 0 : 0.5, meta: [x, z], golpe: 0, alza: 0, ...extra,
     }
     C.encierra(b, d.r * 0.6)
     // Dónde ha salido.
@@ -94,6 +97,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       if (!b.dormido || hypot(b.x - x, b.z - z) >= r) continue
       b.dormido = false
       b.stun = rr(0.05, 0.4)
+      b.alza = ALZA
       if (b.k === 2) {
         emite('di', { texto: '¡Gigante!', s: 1.6 })
         emite('gigante', { x: b.x, z: b.z })
@@ -382,6 +386,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
 
   function mueveBicho(b, dt) {
     b.golpe = max(0, b.golpe - dt)
+    if (b.alza > 0) b.alza -= dt
     if (b.sale > 0) b.sale -= dt
     b.run = false
     if (b.fz > 0) {

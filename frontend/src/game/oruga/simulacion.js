@@ -11,7 +11,7 @@
  * `catalogo/oruga.json`.
  */
 import { azar } from '../muralla/geometria.js'
-import { CASTAS, crearPeloton } from '../incursion/peloton.js'
+import { ALZA, CASTAS, crearPeloton } from '../incursion/peloton.js'
 import { creaTerreno } from '../pilones/terreno.js'
 import { creaMapa } from './mapa.js'
 
@@ -163,6 +163,7 @@ export function crearConquista(datos) {
       if (!b.dormido) continue
       b.dormido = false
       b.stun = rr(0.05, 0.4)
+      b.alza = ALZA
       b.va = oruga
     }
     horda = reserva = round(G.horda * N.ritmo)
