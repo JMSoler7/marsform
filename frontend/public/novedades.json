@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Al nido vas tú de soldado y eliges hasta tres máquinas, con o sin Trípode",
+    "texto": "Al nido vas tú de soldado y eliges hasta tres máquinas libres; ya no hace falta llevar el Trípode, y si está averiado puedes entrar con otras.",
+    "pr": 893,
+    "issue": 889
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Muralla: desde el anillo 3 los bichos aguantan el doble",
     "texto": "En la muralla, desde el anillo 3 los bichos, gigantes incluidos, aguantan el doble.",
     "pr": 892,
