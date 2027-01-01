@@ -110,6 +110,21 @@ export const GLOW = {
 }
 
 /** Marco de objetivo: galón en las esquinas, forma además de color. */
+/**
+ * Una celda encendida, sin cerco: una losa de luz con un resquicio alrededor, para que un bloque de
+ * varias se lea como celdas y no como una mancha. En el 3D se pinta celda a celda: un cerco común
+ * a un 3×3 no casa con la perspectiva y salía torcido.
+ */
+export function cellLight(ctx, { x, y }, tile, colour, { fill = 0.3, phase = null } = {}) {
+  const beat = phase == null ? 1 : 0.85 + 0.15 * Math.sin(phase * 2.2)
+  const gap = tile * 0.035
+  ctx.save()
+  ctx.globalAlpha = fill * beat
+  ctx.fillStyle = colour
+  ctx.fillRect(x * tile + gap, y * tile + gap, tile - gap * 2, tile - gap * 2)
+  ctx.restore()
+}
+
 export function targetFrame(ctx, x, y, tile, colour = '#FFE08A') {
   const px = x * tile
   const py = y * tile

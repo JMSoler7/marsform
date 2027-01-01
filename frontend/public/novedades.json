@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El taller se ilumina, sin cerco",
+    "texto": "Al elegir un taller o uno de sus módulos ya no sale una línea azul alrededor: se encienden sus nueve celdas, y la elegida más fuerte. Al arrastrar, igual: las celdas de destino se encienden en verde si cabe y en rojo si no."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Taller y módulos, una sola ficha",
     "texto": "Pulsar un módulo abre la misma ficha que su taller, con ese módulo marcado. Desde ahí se construye, se sube y se demuele cada módulo. El taller no se puede demoler."
   },
