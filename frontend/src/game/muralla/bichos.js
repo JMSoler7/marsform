@@ -13,7 +13,7 @@ const { PI, sin, cos, max, min, abs } = Math
 const Y = new THREE.Vector3(0, 1, 0)
 
 /** Un tramo de `p` a `q`, de grueso `a` a grueso `b`, sin tapas; `plano` lo afila. */
-function tramo(p, q, a, b, color, n = 5, plano = 1) {
+export function tramo(p, q, a, b, color, n = 5, plano = 1) {
   const P = new THREE.Vector3(...p)
   const d = new THREE.Vector3(...q).sub(P)
   const largo = d.length()
@@ -22,24 +22,24 @@ function tramo(p, q, a, b, color, n = 5, plano = 1) {
   g.translate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
   return tinta(g, color)
 }
-const bola = (color, x, y, z, sx, sy = sx, sz = sx, rz = 0, detalle = 0) => (
+export const bola = (color, x, y, z, sx, sy = sx, sz = sx, rz = 0, detalle = 0) => (
   tinta(pon(ico(1, detalle), x, y, z, sx, sy, sz, 0, 0, rz), color))
 const une = (...g) => mergeGeometries(g.flat(Infinity))
 const lados = (f) => [-1, 1].map(f)
-const entre = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u)
+export const entre = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u)
 
 /** Un tramo a franjas: de `desde` a `hasta`, del color de la raya. */
-const rayado = (p, q, a, b, c, desde = 0.4, hasta = 0.62, n = 5) => [[0, desde], [desde, hasta], [hasta, 1]]
+export const rayado = (p, q, a, b, c, desde = 0.4, hasta = 0.62, n = 5) => [[0, desde], [desde, hasta], [hasta, 1]]
   .map(([u, v], i) => tramo(entre(p, q, u), entre(p, q, v), a + (b - a) * u, a + (b - a) * v,
     i === 1 ? c.raya : c.negro, n))
 /** Una fila de `n` dientes de `p` a `q`, uno largo y uno corto, que apuntan hacia `d`. */
-const dientes = (p, q, d, n, r, color) => Array.from({ length: n }, (_, i) => {
+export const dientes = (p, q, d, n, r, color) => Array.from({ length: n }, (_, i) => {
   const o = entre(p, q, i / (n - 1))
   return tramo(o, o.map((v, j) => v + d[j] * (i % 2 ? 0.65 : 1)), r, 0, color, 3)
 })
 const vivo = (c, k) => new THREE.Color(c).multiplyScalar(k)
 // Más que blanco: brilla con el resplandor de la escena sin ser una pieza aparte.
-const luz = new THREE.Color('#ffb02a').multiplyScalar(9)
+export const luz = new THREE.Color('#ffb02a').multiplyScalar(9)
 
 /** Las patas de los dos lados: `xs`, dónde nacen; `abre`, lo que se abren las de los extremos. */
 const patas = (xs, y, z, g, abre) => xs.flatMap((x, f) => lados((s) => (
