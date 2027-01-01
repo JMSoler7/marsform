@@ -864,13 +864,11 @@ def finish_game(request):
     game.save(update_fields=['resultado', 'terminada_en', 'duracion', 'detalle'])
 
     parcel = game.parcel
-    loot, found = Decimal('0'), None
+    loot, found, ganado = Decimal('0'), None, None
     repair = _repair_seconds(player, game.dificultad['anillo'])
     with player.en(parcel.planeta.cuerpo):
         if won:
-            loot, found = _take_cell(parcel, player, now)
-            parcel.save()
-            _extraer(player)
+            loot, found, ganado = _ganar(parcel, player, now)
         else:
             # Una celda a pie perdida empieza de cero: no hay nada que guardar en la celda.
             if not a_pie:
@@ -888,10 +886,32 @@ def finish_game(request):
         'botin': str(loot),
         # Lo descubierto: un taller (una máquina nueva) o un módulo, montado o por montar.
         'premio': found,
+        'ganado': ganado,
         'averia_segundos': repair,
         'parcel': celda,
         'player': serialize_player(player, active),
     })
+
+
+def _ganar(parcel, player, now):
+    """Ganar la celda y lo que dan los extractores. Devuelve `(botin, premio, ganado)`; `ganado` es
+    todo lo que te llevas, para anunciarlo."""
+    antes = player.money
+    loot, found = _take_cell(parcel, player, now)
+    parcel.save()
+    materiales = _extraer(player)
+    premio = found or {}
+    if premio.get('material'):
+        materiales[premio['material']] = materiales.get(premio['material'], 0) + premio['cantidad']
+    ganado = {
+        'monedas': str(player.money - antes),
+        'materiales': materiales,
+        'plano': ({'nombre': premio['nombre'], 'efecto': modulos.efecto(
+            premio['chasis'], premio['plano'], 1, reglas=MURALLA)} if premio.get('plano') else None),
+        'maquina': ({'soldier': premio['soldier'], 'nombre': premio['nombre']}
+                    if premio.get('taller') else None),
+    }
+    return loot, found, ganado
 
 
 # ── la conquista rápida (para probar) ────────────────────────────────────────
@@ -918,11 +938,10 @@ def quick_conquest(request):
     if running is not None:
         running.resultado, running.terminada_en = ConquistaJugada.PERDIDA, now
         running.save(update_fields=['resultado', 'terminada_en'])
-    loot, _ = _take_cell(parcel, player, now)
-    parcel.save()
-    _extraer(player)
+    loot, _, ganado = _ganar(parcel, player, now)
     return Response({
         'botin': str(loot),
+        'ganado': ganado,
         'parcel': serialize_parcel(parcel, player),
         'player': serialize_player(player),
     })

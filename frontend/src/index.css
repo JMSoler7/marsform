@@ -3213,3 +3213,18 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .modulo-efecto { margin: 6px 0; font-size: 12px; }
 .modulo-efecto b { color: #9fe870; }
 .celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }
+
+/* ── lo ganado y las pestañas de Máquinas ───────────────────────────────── */
+.ganado { text-align: center; }
+.ganado-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ganado-lista li { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--paper); font-size: 16px; }
+.ganado-premio { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; color: var(--paper); }
+.ganado-premio .notice-eyebrow { color: var(--amber); opacity: 1; }
+.maquinas-pestanas { display: flex; gap: 4px; }
+.maquinas-pestana {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+  min-height: 56px; padding: 5px 2px; font: inherit; font-size: 11px; cursor: pointer;
+  color: var(--paper-dim); background: var(--hud-well); border: 1px solid transparent; border-radius: 5px;
+}
+.maquinas-pestana.is-activa { border-color: var(--amber); color: var(--paper); }
+.maquinas-pestana:disabled { opacity: 0.45; cursor: default; }

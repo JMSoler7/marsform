@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Se ve lo que ganas, y «Máquinas» por pestañas",
+    "texto": "Al ganar una celda sale un aviso con lo que te llevas, y la celda ya no lo repite. «Máquinas» va por pestañas: tú y cada autómata, con candado los que faltan."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El 3×3 de cada máquina, a la vista en el mapa, y el tutorial al día",
     "texto": "Cada taller y sus módulos se ven ahora unidos en el mapa, con luces que marcan el nivel, y el tutorial enseña a construir tu primer módulo y a subirlo.",
     "pr": 921,
