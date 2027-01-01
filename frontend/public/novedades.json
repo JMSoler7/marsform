@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Los extractores, en pozos",
+    "texto": "Los extractores estrenan edificio, de la misma familia que los talleres y los módulos: una plataforma hexagonal con la torre de perforación en celosía, su motor y su broca, la bomba con su depósito y la cinta que sube a la tolva. Los postes y el tejado van del color de lo que saca, y al pie se amontona el hielo, el metal o el mineral."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los módulos, en bastiones",
     "texto": "Los edificios de los módulos ya no son una caseta con un emblema en el tejado. Cada uno es un bastión: una plataforma hexagonal con parapeto, como el reducto de su taller en pequeño, y en el centro la pieza del módulo en grande: la plancha del blindaje, el motor, los proyectiles, el cañón rotativo, los depósitos o el visor."
   },
