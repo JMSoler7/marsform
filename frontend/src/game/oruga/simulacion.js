@@ -1,8 +1,9 @@
 /**
  * Las reglas de la oruga, sin dibujo (`docs/diseno.md` §21). Dos fases: la **travesía**, en la que
  * cruza el campo hasta nuestra muralla, y el **asedio**, en el que se planta delante y levanta otra
- * más afuera, tramo a tramo. Mientras la muerden, la obra va lenta; si la destruyen o caes tú, se
- * pierde. Quien manda es el soldado; las máquinas van de escolta. El
+ * más afuera. **Matar levanta el muro**: la horda del asedio tiene un número, cada bicho muerto,
+ * lo mate quien lo mate, sube un trozo, y el último cierra el último hueco. Si la destruyen o caes
+ * tú, se pierde. Las torres de la muralla vieja empiezan apagadas, y cada recambio enciende una. Quien manda es el soldado; las máquinas van de escolta. El
  * combate es el de la incursión (`../incursion/peloton.js`). Se avanza con `paso(dt)`; lo que hay
  * que enseñar se deja en `sucesos`.
  *
@@ -16,10 +17,18 @@ import { creaMapa } from './mapa.js'
 
 const { hypot, cos, sin, min, max, PI, atan2, round, floor } = Math
 
+// Lo que vale la muerte del gigante, en bichos.
+const PESO_GIGANTE = 20
+// El orden en que las encienden los recambios: primero la del centro.
+const ENCIENDE = [1, 0, 2]
+// Cuando quedan tan pocos, vienen directos a por la oruga y más deprisa.
+const ULTIMOS = 10
+const PRISA = 1.5
+
 export function crearConquista(datos) {
   const N = datos.dificultad
   const { reglas: G, descarga: DESCARGA } = datos.reglas
-  const M = creaMapa(datos.semilla, N.tramos)
+  const M = creaMapa(datos.semilla, N.tramos, N.recorrido)
   const C = creaTerreno(M)
   const R = azar(datos.semilla ^ 0x3c1)
   const rr = (a, b) => a + R() * (b - a)
@@ -27,12 +36,13 @@ export function crearConquista(datos) {
   const emite = (tipo, o) => sucesos.push({ tipo, ...o })
   const di = (texto, s = 2.2) => emite('di', { texto, s })
   /**
-   * `obra`, los tramos levantados. `parte`, de 0 a 1, lo hecho de la fase. `descarga`, lo que le
+   * `obra`, los tramos levantados; `sube`, lo que le queda de verse subir. `parte`, de 0 a 1, lo
+   * hecho de la fase. `ultimos`, si ya solo quedan unos pocos por matar. `descarga`, lo que le
    * falta para volver; `descargas`, cuántas se han lanzado; `mordida`, si ya la han mordido.
    */
   const S = {
     t: 0, fin: null, muertos: 0, temblor: 0, vienen: [], causa: '', fase: 'viaje', parte: 0, obra: 0,
-    parada: false, descarga: 0, descargas: 0, mordida: false,
+    sube: 0, ultimos: false, descarga: 0, descargas: 0, mordida: false,
   }
   const mando = { x: 0, z: 0, ax: 0, az: 0, fuego: false, canon: false, salto: false }
   /** `fin`: `'ganas'`, `'caes'` o `'retirada'`. */
@@ -65,11 +75,13 @@ export function crearConquista(datos) {
   const P = crearPeloton({
     automatas, C, R, rr, S, mando, emite,
     reglas: {
-      personaje: true, escolta: 3, salida: M.salida, olvido: 0.15,
+      personaje: true, escolta: 3, salida: M.salida, olvido: 0.15, rodea: true,
       acaba: (f) => acaba(f, 'Has caído'),
       dano: (n) => n * N.dano,
       cura: { yo: 3.5, otro: 3 },
       cosas: () => (oruga.down ? [] : [oruga]),
+      alMorir: (b) => levanta(b),
+      velocidad: () => (S.ultimos && !S.fin ? PRISA : 1),
       golpea(o, n) {
         if (o.down || S.fin) return
         o.hp -= n * N.dano
@@ -96,7 +108,7 @@ export function crearConquista(datos) {
     for (let k = 0; k < o.n; k++) nace(k % 7 === 3 ? 1 : 0, o.x + rr(-3, 3), o.z + rr(-3, 3), { dormido: true, casa: o })
   }
   const recambios = M.recambios.map(([x, z], k) => ({ i: k, x, z, hay: true }))
-  const torres = [-15, 0, 15].map((z) => ({ x: M.muralla, z, tiro: 0 }))
+  const torres = [-15, 0, 15].map((z) => ({ x: M.muralla, z, tiro: 0, encendida: false }))
   const vieja = [M.muralla, -44, M.muralla, 44, 1.1]
   C.maciza([vieja])
   /**
@@ -111,6 +123,53 @@ export function crearConquista(datos) {
   let lado = 0
   let gigante = false
   let puestos = 0
+  /**
+   * La horda del asedio, que se fija al plantarse: `horda`, los que vienen de fuera; `reserva`, los
+   * que aún no se han anunciado. `peso` es lo que suman todos (con los que ya estaban en el campo y
+   * el gigante) y `hecho`, lo que suman los muertos.
+   */
+  let horda = 0
+  let reserva = 0
+  let peso = 0
+  let hecho = 0
+
+  /** Un bicho muerto sube su trozo de muro; con el último, está entero. */
+  function levanta(b) {
+    if (S.fase !== 'asedio' || S.fin) return
+    hecho += b.k === 2 ? PESO_GIGANTE : 1
+    S.obra = (N.tramos * hecho) / peso
+    S.parte = hecho / peso
+    S.sube = 0.4
+    tramos.forEach((o, k) => { o.h = max(0, min(1, S.obra - k)) })
+    while (puestos < floor(S.obra)) {
+      puestos++
+      C.maciza([vieja, ...tramos.slice(0, puestos).map((o) => [...o.a, ...o.b, 0.8])])
+      const o = tramos[puestos - 1]
+      emite('tramo', { x: (o.a[0] + o.b[0]) / 2, z: (o.a[1] + o.b[1]) / 2 })
+      if (puestos === N.tramos - 2) di('¡Faltan los dos últimos!')
+    }
+    if (hecho >= peso) acaba('ganas')
+  }
+
+  /** Llega a la muralla: se cuenta la horda, y lo que quedaba por el campo viene a por ella. */
+  function planta() {
+    S.fase = 'asedio'
+    S.parte = 0
+    S.vienen = []
+    relevo = 2.5
+    for (const o of madrigueras) o.viva = false
+    const quedan = P.bichos.filter((b) => !b.dead)
+    for (const b of quedan) {
+      if (!b.dormido) continue
+      b.dormido = false
+      b.stun = rr(0.05, 0.4)
+      b.va = oruga
+    }
+    horda = reserva = round(G.horda * N.ritmo)
+    peso = quedan.length + horda + (N.gigante ? PESO_GIGANTE : 0)
+    emite('planta', { x: oruga.x, z: oruga.z })
+    di('¡Asedio!', 3.6)
+  }
 
   function cae() {
     oruga.down = true
@@ -146,19 +205,25 @@ export function crearConquista(datos) {
     return { x: 25, z: rr(-15, 15) }
   }
   /** Una horda que se anuncia con una flecha y sale de `o` al cabo de `falta` segundos. */
-  function horda(o, n, { va = oruga, falta = 2.5, gordos = 0.1 } = {}) {
-    S.vienen.push({ x: o.x, z: o.z, n: max(1, round(n * N.ritmo)), va, falta, gordos })
+  function oleada(o, n, { va = oruga, falta = 2.5, gordos = 0.1, tope = Infinity } = {}) {
+    const cuantos = min(tope, max(1, round(n * N.ritmo)))
+    S.vienen.push({ x: o.x, z: o.z, n: cuantos, va, falta, gordos })
     emite('oleada')
+    return cuantos
   }
   function salen(dt) {
     for (const v of S.vienen) {
       v.falta -= dt
       if (v.falta > 0) continue
-      const n = min(v.n, 120 - vivos())
+      const n = max(0, min(v.n, 120 - vivos()))
+      // En el asedio, los que no caben esperan su turno: la horda tiene un número.
+      v.n = S.fase === 'asedio' ? v.n - n : 0
+      if (v.n > 0) v.falta = 0.5
+      if (!n) continue
       for (let k = 0; k < n; k++) nace(R() < v.gordos ? 1 : 0, v.x + rr(-3.5, 3.5), v.z + rr(-3.5, 3.5), { va: v.va })
       emite('sale', { x: v.x, z: v.z })
     }
-    S.vienen = S.vienen.filter((v) => v.falta > 0)
+    S.vienen = S.vienen.filter((v) => v.n > 0)
   }
 
   function viaje(dt) {
@@ -167,32 +232,15 @@ export function crearConquista(datos) {
     S.parte = oruga.s / total
     if (relevo <= 0) {
       relevo = 7 - S.parte * 2
-      for (let k = 0; k < 2; k++) horda(fuera(k * PI, (k + 1) * PI, 24), 12 + S.parte * 10)
+      for (let k = 0; k < 2; k++) oleada(fuera(k * PI, (k + 1) * PI, 24), 12 + S.parte * 10)
     }
-    if (oruga.s < total) return
-    S.fase = 'asedio'
-    S.parte = 0
-    S.vienen = []
-    relevo = 2.5
-    emite('planta', { x: oruga.x, z: oruga.z })
-    di('¡Asedio!', 3.6)
+    if (oruga.s >= total) planta()
   }
 
   function asedio(dt) {
-    // Con los dientes encima construye mucho más despacio, pero no se para: si se parase, con la
-    // horda del final encima la obra no acabaría nunca.
-    S.parada = oruga.calma < G.para
-    S.obra = min(N.tramos, S.obra + (dt / G.tramo) * (S.parada ? G.mordida : 1))
-    if (floor(S.obra) !== puestos) {
-      puestos = floor(S.obra)
-      C.maciza([vieja, ...tramos.slice(0, puestos).map((o) => [...o.a, ...o.b, 0.8])])
-      const o = tramos[puestos - 1]
-      emite('tramo', { x: (o.a[0] + o.b[0]) / 2, z: (o.a[1] + o.b[1]) / 2 })
-      if (puestos === N.tramos - 2) di('¡Faltan los dos últimos!')
-    }
-    tramos.forEach((o, k) => { o.h = max(0, min(1, S.obra - k)) })
-    S.parte = S.obra / N.tramos
+    S.sube = max(0, S.sube - dt)
     for (const o of torres) {
+      if (!o.encendida) continue
       o.tiro -= dt
       if (o.tiro > 0) continue
       let b = null
@@ -202,22 +250,25 @@ export function crearConquista(datos) {
       emite('descarga', { de: [o.x, 5.6, o.z], a: [b.x, b.d.s * 1.5, b.z] })
       P.hiere(b, 11 * N.vida, 0.6, 0)
     }
-    if (relevo <= 0) {
+    // Lo que ya ha salido de la horda marca el ritmo y cuándo llega el gigante.
+    const salida = 1 - reserva / horda
+    if (relevo <= 0 && reserva > 0) {
       // Cada oleada por un lado, y al final por todos.
-      relevo = 4.6 - S.parte * 1.4
+      relevo = 4.6 - salida * 1.4
       lado = (lado + 1) % 3
       const [a0, a1] = [[-1.4, -0.5], [0.5, 1.4], [-0.45, 0.45]][lado]
-      horda(fuera(a0, a1), 21 + S.parte * 12, { gordos: 0.1 + S.parte * 0.12 })
-      if (S.parte > 0.7) horda(fuera(-1.4, 1.4), 13, { va: null })
+      reserva -= oleada(fuera(a0, a1), 21 + salida * 12, { gordos: 0.1 + salida * 0.12, tope: reserva })
+      if (salida > 0.7 && reserva > 0) reserva -= oleada(fuera(-1.4, 1.4), 13, { va: null, tope: reserva })
     }
-    if (N.gigante && !gigante && S.parte > 0.45) {
+    if (N.gigante && !gigante && salida > 0.45) {
       gigante = true
       const p = fuera(-0.6, 0.6)
       nace(2, p.x, p.z, { va: oruga, vida: 0.9 })
       emite('gigante')
       di('¡Un gigante va a por la oruga!')
     }
-    if (S.obra >= N.tramos) acaba('ganas')
+    S.ultimos = !reserva && !S.vienen.length && (!N.gigante || gigante)
+      && P.bichos.reduce((n, b) => n + !b.dead, 0) <= ULTIMOS
   }
 
   function mision(dt) {
@@ -231,7 +282,11 @@ export function crearConquista(datos) {
       o.hay = false
       oruga.hp = min(oruga.max, oruga.hp + oruga.max * G.recambio)
       emite('recambio', { x: o.x, z: o.z })
-      di('Recambio: oruga reparada')
+      const torre = ENCIENDE.map((i) => torres[i]).find((t) => !t.encendida)
+      if (!torre) continue
+      torre.encendida = true
+      emite('torre', { x: torre.x, z: torre.z })
+      di('Recambio: torre encendida')
     }
     for (const o of madrigueras) {
       if (o.viva && lejos(o, oruga) < 17) {
@@ -254,6 +309,11 @@ export function crearConquista(datos) {
   /** A por qué va cada uno, ya movidos. */
   function reparte() {
     for (const b of P.bichos) {
+      // Los últimos no se entretienen.
+      if (S.ultimos) {
+        b.va = oruga
+        continue
+      }
       if ((b.uid + floor(S.t * 60)) % 45 || b.dormido) continue
       // Con la oruga rodeada, los que sobran van a por vosotros; y al revés.
       if (b.va && b.k !== 2 && oruga.muerden > 20 && lejos(b, oruga) > 7) b.va = null
@@ -282,6 +342,7 @@ export function crearConquista(datos) {
     S, M, G, DESCARGA, canon: C, oruga, madrigueras, recambios, torres, tramos, en, total, yo,
     escolta: P.escolta, mando, sucesos, paso, descarga,
     get bichos() { return P.bichos },
+    hiere: P.hiere,
     get proyectiles() { return P.proyectiles },
     ordenes: P.ordenes,
     // A quien esté elegido o, sin nadie, a todos.

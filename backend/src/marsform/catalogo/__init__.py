@@ -257,9 +257,12 @@ def leer_pilones(ruta=DIRECTORIO / 'pilones.json'):
 def leer_oruga(ruta=DIRECTORIO / 'oruga.json'):
     """Las cifras de la conquista a pie, escoltando la oruga. Ver `motor.oruga`."""
     datos = leer_json(ruta)
-    secciones = {'niveles', 'lejos', 'brigada', 'reglas', 'descarga', 'duracion'}
+    secciones = {'niveles', 'lejos', 'brigada', 'recorridos', 'reglas', 'descarga', 'duracion'}
     if not isinstance(datos, dict) or set(datos) != secciones:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(secciones))}')
+    # Los dibuja `game/oruga/mapa.js`, en este orden.
+    if not isinstance(datos['recorridos'], list) or len(datos['recorridos']) != 4:
+        raise CatalogoError(f'{ruta.name}: «recorridos» son los nombres de los cuatro del mapa')
     niveles = comprobar_entradas(
         datos['niveles'],
         {'key', 'desde_anillo', 'ritmo', 'vida', 'dano', 'cosa', 'gigante'}, ruta.name)

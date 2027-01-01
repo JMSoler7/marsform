@@ -28,7 +28,7 @@ from .motor import (
 )
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
-    serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
+    catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
     azar_de_premio, plano_de_celda, serialize_premio,
     tipo_de_celda,
 )
@@ -441,6 +441,7 @@ def get_config(request):
         },
         # Lo que se construye en una celda tuya, con sus precios (§23).
         'obras': OBRAS,
+        'modulos': catalogo_de_modulos(),
         'world': {
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),
@@ -727,7 +728,8 @@ def start_game(request):
             parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
     elif kind == pilones.ORUGA:
         heights = None
-        difficulty = oruga.dificultad(parcel.ring, cuadrilla=crew_stats, reglas=ORUGA)
+        difficulty = oruga.dificultad(
+            parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=ORUGA)
     else:
         heights = alturas_de_celda(parcel, seed)
         difficulty = dificultad_de_muralla(

@@ -9,28 +9,29 @@ from .pilones import ORUGA, factor_de_lejos, nivel_de, revisar_a_pie
 TRAMOS = 'tramos'
 
 
-def dificultad(anillo, *, cuadrilla, reglas):
+def dificultad(anillo, *, azar=0, cuadrilla, reglas):
     """Los parámetros de la partida, que se congelan al empezar. Como en el nido, con menos brigada
-    que la de referencia vienen menos bichos y muerden menos; lejos, más.
+    que la de referencia vienen menos bichos y muerden menos; lejos, más. `azar` es el número de la celda,
+    del que sale su recorrido.
     """
     nivel = nivel_de(anillo, reglas=reglas)
     brigada = reglas['brigada']
     fuerza = min(1, sum(one['fuerza'] for one in cuadrilla) / brigada['fuerza']) if cuadrilla else 1
     factor = brigada['minimo'] + (1 - brigada['minimo']) * fuerza
-    obra = reglas['reglas']
     lejos = factor_de_lejos(anillo, reglas=reglas)
     return {
         'tipo': ORUGA,
         'anillo': anillo,
         'nivel': nivel['key'],
-        'tramos': obra['tramos'],
+        'recorrido': azar % len(reglas['recorridos']),
+        'tramos': reglas['reglas']['tramos'],
         'gigante': nivel['gigante'],
         'ritmo': round(nivel['ritmo'] * factor * lejos, 2),
         'vida': nivel['vida'],
         'dano': round(nivel['dano'] * factor * lejos, 3),
         'cosa': nivel['cosa'],
-        # La travesía y después todos los tramos: antes no se puede ganar.
-        'duracion_minima': int(reglas['duracion']['travesia'] + obra['tramos'] * obra['tramo']) - 1,
+        # La travesía y lo que tarda en salir la horda del asedio: antes no se puede ganar.
+        'duracion_minima': reglas['duracion']['travesia'] + reglas['duracion']['asedio'] - 1,
         'duracion_maxima': reglas['duracion']['maxima'],
     }
 

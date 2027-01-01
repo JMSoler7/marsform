@@ -1,6 +1,11 @@
 """La conquista a pie, el nido con pilones y la oruga (`docs/diseno.md` §21)."""
+import json
+import shutil
+import subprocess
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -14,6 +19,7 @@ from .motor import oruga, pilones
 from .serializers import azar_de_celda
 
 API = '/api/marsform/'
+FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
 
 
 class MotorTests(SimpleTestCase):
@@ -134,6 +140,88 @@ class MotorTests(SimpleTestCase):
         for motivo, cambios in casos:
             with self.subTest(cambios=cambios):
                 self.assertEqual(self.revisar(**cambios), pilones.Rechazo(motivo))
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class RecorridosDeLaOrugaTests(SimpleTestCase):
+    """Cada celda de oruga tiene su recorrido (`oruga-recorridos.mjs`, con el jugador simulado)."""
+
+    def dificultad(self, azar, anillo=1):
+        return oruga.dificultad(anillo, azar=azar, cuadrilla=[], reglas=ORUGA)
+
+    def test_la_misma_celda_da_siempre_el_mismo_recorrido_y_salen_los_cuatro(self):
+        def recorridos():
+            return [self.dificultad(azar_de_celda(x, y, 7))['recorrido']
+                    for x in range(-6, 7) for y in range(-6, 7)]
+
+        self.assertEqual(recorridos(), recorridos())
+        self.assertEqual(set(recorridos()), {0, 1, 2, 3})
+
+    def test_en_facil_se_llega_al_asedio_y_se_gana_en_los_cuatro_y_por_los_dos_lados(self):
+        # Con la semilla 1 sale por un lado del espejo, y con la 2, por el otro.
+        casos = [
+            {'semilla': semilla, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+             'dificultad': self.dificultad(recorrido)}
+            for recorrido in range(4) for semilla in (1, 2, 7, 12345)]
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-recorridos.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+        vistos = json.loads(salida.stdout)
+        lados, caminos = {}, set()
+        for caso, visto in zip(casos, vistos):
+            recorrido = caso['dificultad']['recorrido']
+            lados.setdefault(recorrido, set()).add(visto['lado'])
+            caminos.add(json.dumps([[x, abs(z)] for x, z in visto['ruta']]))
+            with self.subTest(recorrido=recorrido, semilla=caso['semilla']):
+                self.assertEqual(visto['estorbos'], [])
+                self.assertGreaterEqual(
+                    visto['largo'], ORUGA['duracion']['travesia'], 'el servidor no lo creería')
+                self.assertIsNotNone(visto['planta'], visto['causa'])
+                self.assertEqual(visto['fin'], 'ganas', visto['causa'])
+                self.assertGreater(visto['t'], caso['dificultad']['duracion_minima'])
+        self.assertEqual(lados, {recorrido: {-1, 1} for recorrido in range(4)})
+        self.assertEqual(len(caminos), 4)
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class MuroDeLaOrugaTests(SimpleTestCase):
+    """El asedio con la simulación de verdad (`oruga-muro.mjs`): matar levanta el muro."""
+
+    def test_el_muro_sube_matando_y_se_cierra_con_el_ultimo_bicho(self):
+        casos = [
+            {'semilla': semilla, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+             'dificultad': oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)}
+            for anillo in (1, 3, 6, 15) for semilla in (1, 2, 7, 12345)]
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-muro.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+        for caso, visto in zip(casos, json.loads(salida.stdout)):
+            anillo = caso['dificultad']['anillo']
+            with self.subTest(anillo=anillo, semilla=caso['semilla']):
+                tramos = caso['dificultad']['tramos']
+                # Acaba, así que todos han llegado a donde se les podía dar.
+                self.assertEqual(visto['fin'], 'ganas', visto)
+                self.assertEqual(visto['muroSinMuertes'], 0, visto)
+                self.assertFalse(visto['enteroConVivos'], visto)
+                self.assertEqual(
+                    (visto['obra'], visto['tramos'], visto['vivos']), (tramos, tramos, 0), visto)
+                self.assertEqual(visto['muertos'], visto['horda'], visto)
+                self.assertGreater(
+                    visto['asedio'], ORUGA['duracion']['asedio'], 'el servidor no lo creería')
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class TorresDeLaOrugaTests(SimpleTestCase):
+    """Las torres con la simulación de verdad (`oruga-torres.mjs`): cada recambio enciende una."""
+
+    def test_disparan_tantas_torres_como_recambios_se_recogen(self):
+        caso = {'semilla': 7, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+                'dificultad': oruga.dificultad(3, cuadrilla=[], reglas=ORUGA)}
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-torres.mjs')], input=json.dumps(caso),
+            capture_output=True, text=True, check=True, timeout=120)
+        # La primera, la del centro.
+        self.assertEqual(json.loads(salida.stdout), [[], [0], [-15, 0], [-15, 0, 15]])
 
 
 @override_settings(GAME_NIEBLA=False)

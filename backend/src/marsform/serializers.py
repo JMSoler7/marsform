@@ -259,7 +259,11 @@ def serialize_soldier(soldier):
              'nivel': (soldier.modulos or {}).get(one['key'], 0),
              'efecto': (modulos.efecto(soldier.soldier_type.key, one['key'], soldier.modulos[one['key']],
                                        reglas=catalogo.MURALLA)
-                        if (soldier.modulos or {}).get(one['key']) else '')}
+                        if (soldier.modulos or {}).get(one['key']) else ''),
+             # Lo que daría un nivel más.
+             'siguiente': modulos.efecto(soldier.soldier_type.key, one['key'],
+                                         (soldier.modulos or {}).get(one['key'], 0) + 1,
+                                         reglas=catalogo.MURALLA)}
             for one in modulos.sirven(soldier.soldier_type.key, reglas=catalogo.MURALLA)
         ],
         'out': soldier.busy_count,
@@ -388,7 +392,8 @@ def serialize_player(player, parcels=None, soldiers=None):
         'parcels_owned': player.terreno().count(),
         # The whole army, one entry per soldier. There is no head count to send separately:
         # a soldier is a building, so the roster and the map are the same list.
-        'soldiers': _numerados([serialize_soldier(soldier) for soldier in soldiers]),
+        'soldiers': _con_subidas(
+            _numerados([serialize_soldier(soldier) for soldier in soldiers]), player),
         # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
         'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
         'planos': [
@@ -483,6 +488,34 @@ def _numerados(maquinas):
         cuenta[chasis] = cuenta.get(chasis, 0) + 1
         one['numero'] = cuenta[chasis]
     return maquinas
+
+
+def _con_subidas(maquinas, player):
+    """A cada módulo construido, la celda donde está (`x`, `y`) y lo que cuesta subirlo (`subir`,
+    `None` en el tope): con eso se sube también desde «Máquinas»."""
+    celdas = {
+        (celda.modulo_soldier_id, celda.modulo): celda
+        for celda in player.celdas().filter(owner=player).exclude(modulo='')}
+    for maquina in maquinas:
+        for one in maquina['modulos']:
+            celda = celdas.get((maquina['id'], one['key']))
+            if celda is None or not one['nivel']:
+                continue
+            one['x'], one['y'] = celda.x, celda.y
+            one['subir'] = (obras.precio_de_subir(one['nivel'], reglas=catalogo.OBRAS)
+                            if one['nivel'] < catalogo.OBRAS['modulo']['tope'] else None)
+    return maquinas
+
+
+def catalogo_de_modulos():
+    """Los módulos que hay, por chasis, con lo que da cada uno a nivel 1: lo que enseña
+    «Construir», tenga o no su plano."""
+    return {
+        chasis: [
+            {'key': one['key'], 'nombre': modulos.nombre(chasis, one['key'], reglas=catalogo.MURALLA),
+             'efecto': modulos.efecto(chasis, one['key'], 1, reglas=catalogo.MURALLA)}
+            for one in modulos.sirven(chasis, reglas=catalogo.MURALLA)]
+        for chasis in (kind['key'] for kind in catalogo.MURALLA['automatas'])}
 
 
 def _premio_que_se_ve(parcel, player):

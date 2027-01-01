@@ -53,14 +53,31 @@ export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
     return g
   }
   for (let z = -28; z < 28; z += 8) tramo([M.muralla, z], [M.muralla, z + 8], 3, '#9a948a')
+  // Apagada: corona gris y cañones caídos. Encendida: corona ámbar, aro y piloto cian y un haz al cielo.
   const torres = J.torres.map((t) => {
-    malla(scene, une(pon(tinta(cil(1.7, 2.1, 5, 8), '#7d786f'), t.x, 2.4, t.z), pon(tinta(cil(2.1, 1.8, 0.7, 8), '#e0a33a'), t.x, 5, t.z)), mat.VC)
+    malla(scene, pon(tinta(cil(1.7, 2.1, 5, 8), '#7d786f'), t.x, 2.4, t.z), mat.VC)
+    const apagada = malla(scene, pon(tinta(cil(2.1, 1.8, 0.7, 8), '#3b3936'), t.x, 5, t.z), mat.VC)
+    const viva = new THREE.Group()
+    viva.position.set(t.x, 0, t.z)
+    scene.add(viva)
+    malla(viva, pon(tinta(cil(2.1, 1.8, 0.7, 8), '#e0a33a'), 0, 5, 0), mat.VC)
+    malla(viva, new THREE.TorusGeometry(2.05, 0.18, 6, 24).rotateX(PI / 2).translate(0, 5.4, 0), brillo('#7df0ff', 2.6), false)
+    const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 9, 10, 1, true).translate(0, 10, 0),
+      new THREE.MeshBasicMaterial({ color: '#7df0ff', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+    viva.add(haz)
     const g = new THREE.Group()
     g.position.set(t.x, 5.7, t.z)
     scene.add(g)
     malla(g, une(C('#3a4148', 1.3, 0.9, 1.3, 0, 0, 0), T('#23252a', [0.4, 0.1, 0.3], [2.4, 0.1, 0.3], 0.16), T('#23252a', [0.4, 0.1, -0.3], [2.4, 0.1, -0.3], 0.16)), mat.VC)
-    return g
+    const piloto = malla(g, luces(B('#fff', 0.42, 0, 0.75, 0)), brillo('#7df0ff', 3), false)
+    return { g, viva, apagada, piloto }
   })
+  /** El fogonazo de una torre que se enciende. */
+  const enciende = ({ x, z }) => {
+    fx.wave(x, z, 9, '#7df0ff', 0.9)
+    fx.boomLight(x, z, '#7df0ff', E.calma ? 30 : 180)
+    fx.burst(x, 6, z, 36, ['#7df0ff', '#ffffff'], 10, { glow: 1, life: 0.8 })
+  }
 
   // ---------- el muro nuevo: por dónde irá, y según sube ----------
   const huella = J.tramos.map((m) => {
@@ -106,7 +123,10 @@ export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
   const propios = {
     // El tiro de las torres de la muralla vieja.
     descarga({ de, a }) { fx.traza(de, a) },
+    torre: enciende,
     planta({ x, z }) {
+      // Al encenderse en la travesía quedaban lejos: al llegar se vuelve a ver.
+      for (const t of J.torres) if (t.encendida) enciende(t)
       fx.wave(x, z, 9, '#ffb03a', 0.8)
       polvo(x, z, 14, 4, '#c98a62', 3, 1.2, 0.6)
     },
@@ -151,7 +171,7 @@ export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
         huella[i].visible = m.h < 1
       })
       const actual = J.tramos[floor(S.obra)]
-      haz.visible = !viaje && !S.parada && !S.fin && !!actual
+      haz.visible = !viaje && S.sube > 0 && !S.fin && !!actual
       if (haz.visible) {
         const x = (actual.a[0] + actual.b[0]) / 2
         const z = (actual.a[1] + actual.b[1]) / 2
@@ -163,16 +183,23 @@ export function crearEscena(lienzo, J, { diseno = 'convoy' } = {}) {
         haz.scale.set(1, 1, hypot(x - haz.position.x, y - arriba, z - haz.position.z))
         if (dt > 0 && Math.random() < dt * 40) fx.burst(x + rr(-2, 2), y, z + rr(-2, 2), 2, ['#7df0ff', '#fff0c0'], 5, { glow: 1, life: 0.4 })
       }
+      torres.forEach((v, i) => {
+        const de = J.torres[i]
+        v.viva.visible = v.piloto.visible = de.encendida
+        v.apagada.visible = !de.encendida
+        v.g.rotation.z = de.encendida ? 0 : -0.38
+      })
       if (!viaje) {
         torres.forEach((v, i) => {
           const de = J.torres[i]
+          if (!de.encendida) return
           let cerca = null
           let q = 21
           for (const b of J.bichos) {
             const d = hypot(b.x - de.x, b.z - de.z)
             if (d < q) { q = d; cerca = b }
           }
-          if (cerca) v.rotation.y = -atan2(cerca.z - de.z, cerca.x - de.x)
+          if (cerca) v.g.rotation.y = -atan2(cerca.z - de.z, cerca.x - de.x)
         })
       }
       J.recambios.forEach((r, i) => {

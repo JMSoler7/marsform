@@ -18,7 +18,7 @@
 import { formatLeft } from './clock'
 import { primerRegreso } from './muralla/libres'
 import { nearestNest } from './niebla'
-import { planosPara, tallerAlLado } from './talleres'
+import { sitiosDe } from './construir'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -56,7 +56,7 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
-  ['Módulos', 'Con su plano, constrúyelo pegado a su taller. Súbelo de nivel con monedas.'],
+  ['Módulos', 'Con su plano, «Construir», pegado a su taller. Sube de nivel con monedas.'],
   ['Extractores', 'Dan material cada vez que ganas una batalla.'],
   ['Tu ametralladora', 'Las monedas la mejoran, en «Máquinas». Cada nivel cuesta más.'],
   ['Niebla', NIEBLA_DE_NIDOS],
@@ -120,7 +120,7 @@ export function tutorialStep(state) {
   if (read < READ_MACHINES && !mejorado) {
     const montado = (player?.soldiers ?? []).some(
       (one) => (one.modulos ?? []).some((m) => m.nivel > 0))
-    const build = !montado && buildStep(state, mine)
+    const build = !montado && buildStep(state)
     if (build) return { ...build, goal: 1 }
     const upgrade = upgradeStep(state, mine)
     if (upgrade) return { ...upgrade, goal: 2 }
@@ -143,31 +143,21 @@ export function tutorialStep(state) {
 }
 
 /**
- * Construir el módulo del plano en la celda ganada: primero pulsarla y luego su ficha. `null` si no
- * hay plano que se pueda pagar o celda libre.
+ * Construir el módulo del plano: «Construir», elegirlo y pulsar la celda encendida. `null` si no hay
+ * plano que se pueda pagar o celda donde quepa.
  */
-function buildStep({ player, config, selected }, mine) {
-  const reglas = config?.obras?.modulo
-  const tiene = (key) => Number(player?.reservas?.find((one) => one.key === key)?.cantidad ?? 0)
-  // Solo cabe pegado a un taller cuya máquina tenga un plano sin montar.
-  const cabe = (cell) => {
-    const taller = tallerAlLado(player, cell)
-    return !!taller && planosPara(player, taller).some((one) => tiene(reglas.de[one.key]) >= reglas.material)
-  }
-  const alcanza = reglas && Number(player?.money ?? 0) >= reglas.monedas
-  const ocupada = (cell) => cell.blueprint || cell.modulo || cell.extractor
-    || (cell.x === config?.origin?.x && cell.y === config?.origin?.y)
-  const celda = alcanza && mine.find((cell) => !ocupada(cell) && cabe(cell))
-  if (!celda) return null
-  const abierta = selected?.x === celda.x && selected?.y === celda.y
-  return {
-    key: abierta ? 'build' : 'build:pick',
-    ...(abierta
-      ? { target: '.parcel-pop:has([data-testid="modulos"])' }
-      : { target: 'map', at: { x: celda.x, y: celda.y } }),
-    title: 'Tu primer plano',
-    text: abierta ? 'Constrúyelo: queda unido a tu máquina.' : 'Pulsa el hueco junto a tu taller.',
-  }
+function buildStep({ player, config, parcels, buildOpen, colocando }) {
+  const origin = config?.origin
+  const celdas = (opcion) => sitiosDe(opcion, { player, config, parcels, origin }).celdas
+  const plano = (player?.planos ?? [])
+    .map((one) => ({ tipo: 'modulo', chasis: one.chasis, key: one.key }))
+    .find((opcion) => celdas(opcion).length > 0)
+  if (!plano) return null
+  const title = 'Tu primer plano'
+  const elegido = colocando?.tipo === 'modulo' && celdas(colocando)[0]
+  if (elegido) return { key: 'build:map', target: 'map', at: elegido, title, text: 'Pulsa el hueco junto a tu taller.' }
+  if (buildOpen) return { key: 'build:menu', target: '[data-testid="construir-modulos"]', title, text: 'Elige el módulo.' }
+  return { key: 'build', target: '[data-coach="tab-build"]', title, text: 'Pulsa «Construir».' }
 }
 
 /**

@@ -132,7 +132,6 @@ async function juega(base) {
 
   let jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 1, 'se empieza con una sola máquina')
-  assert.equal(await page.getByRole('button', { name: /Construir/ }).count(), 0, 'sigue «Construir»')
 
   /** Deja jugar a la IA, a tiempo real, hasta que la batalla acaba. Devuelve si se ha ganado. */
   const batalla = async () => {
@@ -192,8 +191,18 @@ async function juega(base) {
   await tarjeta.getByText('Tu primer plano').waitFor()
   await foto('3-plano')
 
-  // Construir en el hueco junto al taller y subirlo un nivel.
-  await page.locator('[data-plano]').click()
+  // «Construir», elegir el módulo, pulsar el hueco junto al taller y subirlo un nivel.
+  await page.keyboard.press('Escape')
+  await tarjeta.getByText('Pulsa «Construir».').waitFor()
+  await page.locator('[data-coach="tab-build"]').click()
+  await tarjeta.getByText('Elige el módulo.').waitFor()
+  await foto('4-menu')
+  await page.locator('.construir-modulos [data-modulo]:not([disabled])').first().click()
+  await tarjeta.getByText('Pulsa el hueco junto a tu taller.').waitFor()
+  await page.waitForTimeout(1500)
+  await foto('4-hueco')
+  const hueco = await aro.boundingBox()
+  await page.mouse.click(hueco.x + hueco.width / 2, hueco.y + hueco.height / 2)
   await tarjeta.getByText('Sube de nivel').waitFor()
   await foto('4-subir')
   await page.locator('[data-subir]').click()

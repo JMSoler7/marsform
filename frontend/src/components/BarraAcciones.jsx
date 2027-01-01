@@ -10,7 +10,7 @@ import ResourceIcon from './ResourceIcon'
 const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
 
 /**
- * **La barra de abajo**: Máquinas, Saqueo y ☰, siempre en el mismo sitio (#831). En el móvil, además,
+ * **La barra de abajo**: Máquinas, Construir, Saqueo y ☰, siempre en el mismo sitio (#831). En el móvil, además,
  * ▦ (el sector en pequeño); en escritorio se quitó (#842).
  *
  * «Máquinas» abre lo que antes era «Construir»: el tirador con sus mejoras y cada máquina con sus
@@ -19,10 +19,12 @@ const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
  *
  * «Máquinas» lleva una moneda cuando hay una mejora nueva a tu alcance (`game/mejoras.js`).
  *
- * Las teclas 1 y 2 pulsan «Máquinas» y «Saqueo».
+ * «Construir» abre el menú de lo que se levanta en tus celdas (§24).
+ *
+ * Las teclas 1, 2 y 3 pulsan «Máquinas», «Construir» y «Saqueo».
  */
 export default function BarraAcciones({
-  player, machinesOpen, mejoraNueva, helpOpen, onMachines, onLoot, onWorld, onHelp, bandeja, menu,
+  player, machinesOpen, buildOpen, mejoraNueva, helpOpen, onMachines, onBuild, onLoot, onWorld, onHelp, bandeja, menu,
 }) {
   const repair = automatasLibres(player) === 0 ? primerRegreso(player) : null
   const pendientes = (player?.modulos_guardados ?? []).length
@@ -81,8 +83,20 @@ export default function BarraAcciones({
         <button
           ref={keyRef('2')}
           type="button"
+          className={`franja-item${buildOpen ? ' is-on' : ''}`}
+          title="Construir (2)"
+          onClick={onBuild}
+          aria-expanded={buildOpen}
+          data-coach="tab-build"
+        >
+          <Glyph name="build" size={18} />
+          <b>Construir</b>
+        </button>
+        <button
+          ref={keyRef('3')}
+          type="button"
           className="franja-item"
-          title="Saqueo (2)"
+          title="Saqueo (3)"
           onClick={onLoot}
           data-coach="loot"
         >

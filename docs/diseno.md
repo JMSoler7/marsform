@@ -887,11 +887,24 @@ muralla: tiene que sobrevivir al asedio.**
 
 - **La travesía:** la oruga cruza un campo abierto hacia nuestra muralla. Llegan hordas por los
   lados, su ruido despierta las madrigueras del camino y hay recambios que la reparan.
+- **Cuatro recorridos** (el dueño, #900): el de siempre, un paso estrecho entre dos madrigueras, un rodeo
+  largo que se puede atajar a pie y uno con los recambios muy apartados. Cuál toca es fijo por celda y lo
+  decide el servidor (`motor/oruga.py`); cada uno puede salir en espejo. Se dibujan en
+  `frontend/src/game/oruga/mapa.js`. La muralla, el arco y el asedio son los mismos en los cuatro, y
+  ninguna travesía dura menos que `duracion.travesia`.
+- **Los recambios encienden las torres** (el dueño, #900): las tres torres de nuestra muralla empiezan
+  apagadas y no disparan. Cada recambio que recoges enciende una, primero la del centro, además de
+  reparar. El marcador dice cuántas van, y la flecha al recambio sale aunque la oruga esté sana. Sin
+  ninguna, el asedio es bastante más duro.
 - **El asedio:** llega hasta nuestra muralla y se planta **pegada a ella**: se aguanta con el muro
   a la espalda. Levanta otra más afuera, tramo a tramo, **de la muralla vieja hacia fuera**, así el
-  campo de delante queda abierto hasta el final. Llega con la vida que le hayas salvado. **Mientras
-  la muerden, la obra va mucho más lenta, pero no se para** (parada del todo, con la horda del final
-  encima no acababa nunca); si la destruyen, se pierde.
+  campo de delante queda abierto hasta el final. Llega con la vida que le hayas salvado; si la
+  destruyen, se pierde.
+- **Matar levanta el muro** (el dueño, 30/12/2026, #910), como en la muralla (§18): la horda del
+  asedio tiene un número, gigante incluido, y cuentan también los que quedaban por el campo al
+  plantarse (los dormidos despiertan y van a por ella). Cada bicho muerto, lo mate quien lo mate,
+  sube un trozo; el gigante vale por veinte. **El último cierra el último hueco y se gana:** sin
+  matar no sube, y los últimos vienen directos y más deprisa.
 - **La descarga** (**F**): quita de encima a los que la muerden, cada 20 s. La lanza el jugador. Un
   consejo la enseña la primera vez que la muerden.
 - Acompañarla sin que nadie la muerda la repara despacio.

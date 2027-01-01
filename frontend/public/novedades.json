@@ -1,6 +1,34 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Vuelve el menú de construir: qué y dónde",
+    "texto": "Vuelve el botón «Construir»: eliges el módulo o extractor, el mapa enciende dónde cabe y con un clic queda levantado; cada taller enseña además sus ocho huecos.",
+    "pr": 920,
+    "issue": 908
+  },
+  {
+    "fecha": "2027-01-01",
+    "titulo": "Oruga: cuatro recorridos distintos según la celda",
+    "texto": "La oruga ya no hace siempre el mismo camino: según la celda te toca un paso estrecho, un rodeo largo, los recambios muy apartados o el de siempre.",
+    "pr": 919,
+    "issue": 914
+  },
+  {
+    "fecha": "2027-01-01",
+    "titulo": "Oruga: cada recambio enciende una torre del muro",
+    "texto": "En la oruga, las torres del muro empiezan apagadas: cada recambio que recojas por el camino enciende una para que dispare en el asedio.",
+    "pr": 918,
+    "issue": 913
+  },
+  {
+    "fecha": "2027-01-01",
+    "titulo": "Oruga: matar levanta el muro y el asedio acaba sin bichos",
+    "texto": "En el asedio de la oruga, el muro ahora se levanta matando bichos: cada uno sube un trozo y, cuando cae el último, la celda es tuya.",
+    "pr": 917,
+    "issue": 910
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Módulos: anexionados al taller y con nivel que sube con monedas",
     "texto": "Los módulos se construyen pegados al taller de su máquina y suben de nivel con monedas; como el mapa cambia, las partidas empiezan de cero.",
     "pr": 915,

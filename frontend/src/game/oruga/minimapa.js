@@ -1,4 +1,4 @@
-/** El mapa pequeño de la oruga: su camino, el muro, los recambios y los bichos. */
+/** El mapa pequeño de la oruga: su camino, el muro y sus torres, los recambios y los bichos. */
 import { COLORES } from '../muralla/colores'
 
 const ANCHO = 230
@@ -31,6 +31,12 @@ export function crearMinimapa(J) {
     for (const [x, z, r] of canon.penas) punto(x, z, r, '#14303e')
     for (const o of J.madrigueras) if (o.viva) punto(o.x, o.z, 3, '#8a3a2a')
     raya([[M.muralla, -30], [M.muralla, 30]], 2.4, '#e2dccb')
+    // Las torres: encendidas, en cian y con halo; apagadas, un hueco.
+    for (const t of J.torres) {
+      if (t.encendida) punto(t.x, t.z, 5, 'rgba(125,240,255,.35)')
+      punto(t.x, t.z, 3, t.encendida ? '#7df0ff' : '#e2dccb')
+      if (!t.encendida) punto(t.x, t.z, 2, '#1a1c20')
+    }
     raya(M.arco, 0.8, 'rgba(125,240,255,.45)')
     for (const o of J.tramos) if (o.h > 0.5) raya([o.a, o.b], 2.2, '#e2dccb')
     if (S.fase === 'viaje') {

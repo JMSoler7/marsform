@@ -61,7 +61,8 @@ def _caso(modo, azar, fotos):
             anillo, azar=de_la_celda, cuadrilla=escuadra, reglas=PILONES)
         datos['reglas'] = {clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')}
     elif modo == 'oruga':
-        datos['dificultad'] = oruga.dificultad(anillo, cuadrilla=escuadra, reglas=ORUGA)
+        datos['dificultad'] = oruga.dificultad(
+            anillo, azar=de_la_celda, cuadrilla=escuadra, reglas=ORUGA)
         datos['reglas'] = {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}
     else:
         alturas = muralla.alturas_de(
