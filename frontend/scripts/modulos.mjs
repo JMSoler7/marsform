@@ -289,7 +289,13 @@ async function juega(base) {
   jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 2, 'el taller no ha dado una máquina')
   await page.locator('[data-coach="tab-machines"]').click()
-  assert.equal(await page.locator('[data-testid="maquina"]').count(), 2)
+  // Cada chasis en su pestaña.
+  let maquinas = 0
+  for (const pestana of await page.locator('[data-pestana]:not([data-pestana="tu"]):enabled').all()) {
+    await pestana.click()
+    maquinas += await page.locator('[data-testid="maquina"]').count()
+  }
+  assert.equal(maquinas, 2)
   await foto('10-dos-maquinas')
   // Los talleres que faltan se ven a través de la niebla: de lejos en el mapa.
   await page.keyboard.press('Escape')

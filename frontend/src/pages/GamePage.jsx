@@ -3,6 +3,7 @@ import api from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import DebugReset from '../components/DebugReset'
 import DiscoveryNotice from '../components/DiscoveryNotice'
+import Ganado from '../components/Ganado'
 import { NewsNotice, useNews } from '../components/News'
 import ResourceBar from '../components/ResourceBar'
 import BarraAcciones from '../components/BarraAcciones'
@@ -18,7 +19,6 @@ import { useEscape } from '../hooks/useEscape'
 import Pista from '../components/Pista'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
-import { formatAmount } from '../game/resources'
 import { apuntaMejorasVistas, hayMejoraNueva, olvidaMejorasVistas } from '../game/mejoras'
 import { CELL, cellAction, opensDetail } from '../game/selection'
 import Muralla from '../components/Muralla'
@@ -43,7 +43,6 @@ import {
 const MAP_RADIUS = 30
 const SYNC_INTERVAL = 20000
 // Lo que dura un aviso que se va solo: las monedas de una celda ganada.
-const TOAST_MS = 4000
 const DEFAULT_ORIGIN = { x: 0, y: 0, name: 'Centro' }
 
 export default function GamePage() {
@@ -75,7 +74,8 @@ export default function GamePage() {
   const [openFrom, setOpenFrom] = useState(null)
   // Recién ganada una celda: el escudo contra la batalla y las monedas que ha dado.
   const [shield, setShield] = useState(false)
-  const [lootToast, setLootToast] = useState(null)
+  // Lo ganado en la última celda, mientras se anuncia.
+  const [ganado, setGanado] = useState(null)
   // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
   const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
@@ -252,13 +252,6 @@ export default function GamePage() {
   const returnOpen = !discovery && news.checked && news.fresh.length > 0
   const findHidden = returnOpen || !!discovery || !!conquista || !!raid || looting
 
-  // Las monedas de una celda ganada: con una ventana delante el aviso no se gasta.
-  useEffect(() => {
-    if (!lootToast || findHidden) return undefined
-    const timer = setTimeout(() => setLootToast(null), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [lootToast, findHidden])
-
   const selectedAction = selected && config
     ? cellAction(selectedParcel, { origin, x: selected.x, y: selected.y })
     : null
@@ -319,7 +312,7 @@ export default function GamePage() {
     && (opensDetail(selectedAction) || !!nestAt(player, selected.x, selected.y))
   // Con la ficha de lo que guardaba una celda a la vista, las tarjetas del cierre del tutorial
   // esperan: la niebla soltaría la celda recién ganada. Con «Máquinas» abierta, no.
-  const leyendoPremio = !!selectedParcel?.premio && panel !== 'machines'
+  const leyendoPremio = !!ganado || (!!selectedParcel?.owner && panel !== 'machines')
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -505,7 +498,12 @@ export default function GamePage() {
 
   /** Conquista rápida (para probar): ganada sin jugar, y la celda queda elegida. */
   const conquerNow = async (cell) => {
-    await workAction(() => api.post('/marsform/conquista/rapida/', { x: cell.x, y: cell.y }))
+    const data = await workAction(() => api.post('/marsform/conquista/rapida/', { x: cell.x, y: cell.y }))
+    if (data) {
+      setShield(true)
+      setGanado(data.ganado)
+      setSelected({ x: cell.x, y: cell.y })
+    }
     loadMap().catch(() => {})
   }
   const clearNow = async (nido) => {
@@ -542,14 +540,13 @@ export default function GamePage() {
   }
 
   /** Ganada y guardada: al mapa, con la celda elegida, que en su ficha enseña lo que guardaba. */
-  const showConquest = ({ botin }) => {
+  const showConquest = ({ ganado: lo }) => {
     const cell = conquista
     closeConquest()
     setShield(true)
-    if (Number(botin) > 0) setLootToast(botin)
+    setGanado(lo ?? null)
     setError(null)
     setPanel(null)
-    // Un taller se anuncia además solo, al llegar su máquina al parque (`DiscoveryNotice`).
     setSelected({ x: cell.x, y: cell.y })
   }
 
@@ -666,27 +663,28 @@ export default function GamePage() {
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <Pista />
       {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
-      <DiscoveryNotice soldier={conquista || raid || looting ? null : discovery} onClose={() => setDiscovery(null)} />
+      <Ganado
+        ganado={conquista || raid || looting ? null : ganado}
+        soldier={player?.soldiers?.find((one) => one.id === ganado?.maquina?.soldier)}
+        onClose={() => {
+          // El autómata nuevo ya se ha contado aquí.
+          if (ganado.maquina) setDiscovery(null)
+          setGanado(null)
+        }}
+      />
+      <DiscoveryNotice soldier={conquista || raid || looting || ganado ? null : discovery} onClose={() => setDiscovery(null)} />
 
       {/* Al volver: las novedades del juego. */}
       {returnOpen && !conquista && !raid && !loot && (
         <NewsNotice entries={news.fresh} onClose={news.markFresh} />
       )}
 
-      <div className="avisos">
-        {lootToast && !findHidden && (
-          <div className="aviso-explorador riveted aviso-botin" role="status">
-            <b>+{formatAmount(lootToast)} monedas</b>
-          </div>
-        )}
-      </div>
-
       {/* El tutorial de la primera conquista: apaga la pantalla menos lo que hay que pulsar. Fuera
           de la capa del HUD por lo mismo que el cartel de hallazgo — no es un panel, es una capa
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen || discovery || conquista || raid || loot ? null
+        step={returnOpen || discovery || conquista || raid || loot || ganado ? null
           : reviewStep(review) ?? (step?.closing && leyendoPremio ? null : step)}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}

@@ -182,6 +182,7 @@ async function juega(base) {
   await page.locator('[data-testid="modulo"]').getByText('Nivel 2').waitFor()
   await foto('5-subido')
   await page.locator('[data-coach="tab-machines"]').click()
+  await page.locator('[data-pestana="shooter"]').click()
   const otra = page.locator(`[data-testid="maquina"] [data-subir="${plano.key}"]`)
   await otra.waitFor()
   await foto('6-maquinas')

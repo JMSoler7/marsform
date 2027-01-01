@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
+import Glyph from './Glyph'
 import { Soldado } from './Combate'
 import ResourceIcon from './ResourceIcon'
 import { formatLeft, repairLeft } from '../game/clock'
 import { formatAmount } from '../game/resources'
+import { CHASSIS } from '../game/muralla/chasis'
 import { useTicker } from '../hooks/useTicker'
 
 /** «Trípode 2»: el nombre de su chasis y su número entre las de ese chasis. */
@@ -22,6 +25,8 @@ export default function Maquinas({
 }) {
   // Las averías corren solas entre sincronizaciones.
   useTicker(1000)
+  // La pestaña abierta: tú, o el papel de un chasis.
+  const [pestana, setPestana] = useState('tu')
   const soldiers = player?.soldiers ?? []
   const guardados = player?.modulos_guardados ?? []
   const money = Number(player?.money ?? 0)
@@ -30,14 +35,33 @@ export default function Maquinas({
     <div className="bandeja maquinas">
       {error && <p className="console-error">{error}</p>}
       <div className="plate maquinas-caja" role="group" aria-label="Máquinas">
-        <div className="maquinas-fila">
-          <Tirador tirador={player?.tirador} money={money} busy={busy} onUpgrade={onUpgrade} />
-          {soldiers.map((soldier) => (
-            <Maquina
-              key={soldier.id} soldier={soldier} onShow={onShow} busy={busy}
-              money={money} onUpgrade={onUpgradeModule}
-            />
-          ))}
+        <div className="maquinas-pestanas" role="tablist">
+          <Pestana activa={pestana === 'tu'} onClick={() => setPestana('tu')} nombre="Tú">
+            <Soldado size={28} />
+          </Pestana>
+          {CHASSIS.map(({ role, name }) => {
+            // Descubierto es tener al menos una; hasta entonces, candado y sin nombre.
+            const tienes = soldiers.some((soldier) => soldier.role === role)
+            return (
+              <Pestana
+                key={role} chasis={role} activa={pestana === role} bloqueada={!tienes}
+                nombre={tienes ? name : 'Sin descubrir'} onClick={() => setPestana(role)}
+              >
+                {tienes ? <AutomatonArt size={28} level={1} role={role} /> : <Glyph name="lock" size={16} />}
+              </Pestana>
+            )
+          })}
+        </div>
+
+        <div className="maquinas-fila" role="tabpanel">
+          {pestana === 'tu'
+            ? <Tirador tirador={player?.tirador} money={money} busy={busy} onUpgrade={onUpgrade} />
+            : soldiers.filter((soldier) => soldier.role === pestana).map((soldier) => (
+              <Maquina
+                key={soldier.id} soldier={soldier} onShow={onShow} busy={busy}
+                money={money} onUpgrade={onUpgradeModule}
+              />
+            ))}
         </div>
 
         {guardados.length > 0 && (
@@ -70,6 +94,20 @@ export default function Maquinas({
         )}
       </div>
     </div>
+  )
+}
+
+/** Una pestaña del menú. La bloqueada no se abre. */
+function Pestana({ activa, bloqueada, nombre, chasis, onClick, children }) {
+  return (
+    <button
+      type="button" role="tab" aria-selected={activa} disabled={bloqueada}
+      className={`maquinas-pestana${activa ? ' is-activa' : ''}`} onClick={onClick}
+      data-pestana={chasis ?? 'tu'}
+    >
+      {children}
+      <span>{nombre}</span>
+    </button>
   )
 }
 

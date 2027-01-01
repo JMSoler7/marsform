@@ -21,7 +21,7 @@ import { useTicker } from '../hooks/useTicker'
  */
 export default function ParcelPanel({
   selected, parcel, parcels, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines, onMount, onShow, onPick, onOpenBuild, onUpgradeModule, onDemolish, error,
+  onConquer, onSquad, onLoot, onMachines, onShow, onPick, onOpenBuild, onUpgradeModule, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -54,17 +54,10 @@ export default function ParcelPanel({
   const machine = (player?.soldiers ?? [])
     .find((one) => one.x === selected.x && one.y === selected.y)
   if (!machine) {
-    const { premio, modulo, extractor } = parcel
+    const { modulo, extractor } = parcel
     return (
       <>
-        {/* Las celdas ganadas antes de la §23 dieron un módulo; las de ahora, material y plano. */}
-        {premio?.modulo ? (
-          <PremioDeCelda
-            premio={premio} player={player} busy={busy} error={error}
-            onMount={onMount} onShow={onShow}
-          />
-        ) : premio && <Botin premio={premio} />}
-        {error && !premio?.modulo && <p className="console-error">{error}</p>}
+        {error && <p className="console-error">{error}</p>}
         {modulo ? (
           <Modulo
             modulo={modulo} obras={config?.obras} player={player} busy={busy}
@@ -119,20 +112,6 @@ export default function ParcelPanel({
         <Glyph name="maquinas" size={13} />
         Máquinas
       </button>
-    </div>
-  )
-}
-
-/** Lo que dio la celda al ganarla (§23): material y, a veces, un plano. */
-function Botin({ premio }) {
-  return (
-    <div className="card premio-ficha" data-testid="premio-ficha">
-      <p className="card-title">
-        {premio.nombre ? `Plano: ${premio.nombre}` : 'Celda asegurada'}
-        <span className="note" style={{ display: 'block' }}>
-          <ResourceIcon resource={premio.material} size={12} /> +{premio.cantidad} t
-        </span>
-      </p>
     </div>
   )
 }
@@ -231,42 +210,6 @@ function Extractor({ material, reglas, busy, onDemolish }) {
       <button type="button" className="btn btn-block" disabled={busy} onClick={onDemolish}>
         Demoler · +{formatAmount(Math.floor(reglas.monedas / 2))}
       </button>
-    </div>
-  )
-}
-
-/**
- * **Lo que guardaba la celda** (#878): el módulo y, con su barra subiendo, la máquina donde quedó.
- * Si sigue guardado y hay varias de su chasis, se elige aquí; cerrar la ficha lo deja guardado. De
- * las celdas ganadas antes de apuntarlo no se sabe la máquina, y solo sale el módulo.
- */
-function PremioDeCelda({ premio, player, busy, error, onMount, onShow }) {
-  const soldiers = player?.soldiers ?? []
-  // Su sitio entre los guardados es lo que pide el servidor para montarlo.
-  const indice = (player?.modulos_guardados ?? []).findIndex((one) => one.celda === premio?.celda)
-  const guardado = !!premio && indice >= 0
-  const suyas = guardado ? soldiers.filter((one) => one.type?.key === premio.chasis) : []
-  const puesta = !guardado && soldiers.find((one) => one.id === premio?.soldier)
-  const gana = premio && { key: premio.modulo, niveles: premio.niveles }
-
-  return (
-    <div className="card premio-ficha" data-testid="premio-ficha">
-      <p className="card-title">
-        {premio ? `${premio.nombre}${premio.niveles > 1 ? ` +${premio.niveles}` : ''}` : 'Celda asegurada'}
-      </p>
-      {guardado && (
-        <p className="note">
-          {suyas.length > 0 ? '¿En cuál lo montas?' : 'Guardado: aún no tienes su máquina.'}
-        </p>
-      )}
-      {error && <p className="console-error">{error}</p>}
-      {suyas.map((soldier) => (
-        <Maquina
-          key={soldier.id} soldier={soldier} gana={gana} busy={busy}
-          onPick={() => onMount(indice, soldier.id)}
-        />
-      ))}
-      {puesta && <Maquina soldier={puesta} gana={{ ...gana, puesto: true }} onShow={onShow} />}
     </div>
   )
 }
