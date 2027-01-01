@@ -416,6 +416,14 @@ export default function GamePage() {
     () => api.post('/marsform/maquinas/montar/', { indice, soldier }),
   )
 
+  /** Construir un extractor en una celda tuya, o demoler lo que haya. */
+  const handleBuild = (cell, material) => workAction(
+    () => api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material }),
+  )
+  const handleDemolish = (cell) => workAction(
+    () => api.post('/marsform/obras/demoler/', { x: cell.x, y: cell.y }),
+  )
+
   /** Comprar un nivel de una barra del tirador. */
   const handleUpgradeGunner = (barra) => workAction(
     () => api.post('/marsform/tirador/mejorar/', { barra }),
@@ -724,6 +732,8 @@ export default function GamePage() {
             onMachines={() => setPanel('machines')}
             onMount={handleMount}
             onShow={handleShowSoldier}
+            onBuild={handleBuild}
+            onDemolish={handleDemolish}
             error={error}
           />
         )}

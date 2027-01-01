@@ -25,6 +25,9 @@ export const RESOURCES = {
   minerales: { key: 'minerales', label: 'Minerales', glyph: 'crystal', color: '#e57fdc', unit: 't' },
 }
 
+/** Los tres materiales (§23). */
+export const MATERIALES = ['hielo', 'metales', 'minerales']
+
 /** Con lo que se pagan los precios: las monedas y lo que hay de cada reserva. */
 export function walletOf(player) {
   return {

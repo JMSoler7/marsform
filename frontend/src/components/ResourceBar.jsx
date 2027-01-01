@@ -1,8 +1,6 @@
-import { formatAmount, resourceMeta } from '../game/resources'
+import { formatAmount, MATERIALES, resourceMeta } from '../game/resources'
 import { ReloadButton } from './News'
 import ResourceIcon from './ResourceIcon'
-
-const MATERIALES = ['hielo', 'metales', 'minerales']
 
 /**
  * El HUD de arriba: las monedas y los tres materiales (`docs/diseno.md` §23).

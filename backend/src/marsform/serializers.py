@@ -90,6 +90,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     # Lo que guardaba una celda ganada sin taller (#878), para su ficha.
     if is_owner and not (parcel.blueprint_id or parcel.covered or parcel.is_origin):
         data['premio'] = serialize_premio(parcel, requesting_player)
+        data['extractor'] = parcel.extractor or None
 
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint

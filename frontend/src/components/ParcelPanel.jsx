@@ -6,6 +6,8 @@ import { Maquina, nombreDeMaquina } from './Maquinas'
 import { inFog, knownCells } from '../game/niebla'
 import { formatLeft, repairLeft } from '../game/clock'
 import { cellKey } from '../game/city'
+import { formatAmount, MATERIALES, resourceMeta } from '../game/resources'
+import ResourceIcon from './ResourceIcon'
 import { useTicker } from '../hooks/useTicker'
 
 /**
@@ -15,7 +17,7 @@ import { useTicker } from '../hooks/useTicker'
  */
 export default function ParcelPanel({
   selected, parcel, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines, onMount, onShow, error,
+  onConquer, onSquad, onLoot, onMachines, onMount, onShow, onBuild, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -49,10 +51,17 @@ export default function ParcelPanel({
     .find((one) => one.x === selected.x && one.y === selected.y)
   if (!machine) {
     return (
-      <PremioDeCelda
-        premio={parcel.premio} player={player} busy={busy} error={error}
-        onMount={onMount} onShow={onShow}
-      />
+      <>
+        <PremioDeCelda
+          premio={parcel.premio} player={player} busy={busy} error={error}
+          onMount={onMount} onShow={onShow}
+        />
+        <Extractor
+          material={parcel.extractor} reglas={config?.obras?.extractor} player={player} busy={busy}
+          onBuild={(material) => onBuild(selected, material)}
+          onDemolish={() => onDemolish(selected)}
+        />
+      </>
     )
   }
 
@@ -85,6 +94,41 @@ export default function ParcelPanel({
         <Glyph name="maquinas" size={13} />
         Máquinas
       </button>
+    </div>
+  )
+}
+
+/** El extractor de una celda tuya (§23): construirlo, eligiendo qué saca, o demolerlo. */
+function Extractor({ material, reglas, player, busy, onBuild, onDemolish }) {
+  if (!reglas) return null
+  if (material) {
+    return (
+      <div className="card" data-testid="extractor">
+        <p className="card-title">
+          <ResourceIcon resource={material} size={18} /> Extractor
+          <span className="note" style={{ display: 'block' }}>+{reglas.da} t por victoria</span>
+        </p>
+        <button type="button" className="btn btn-block" disabled={busy} onClick={onDemolish}>
+          Demoler · +{formatAmount(Math.floor(reglas.monedas / 2))}
+        </button>
+      </div>
+    )
+  }
+  const alcanza = Number(player?.money ?? 0) >= reglas.monedas
+  return (
+    <div className="card" data-testid="extractor">
+      <p className="card-title">
+        Extractor · <ResourceIcon resource="money" size={14} /> {formatAmount(reglas.monedas)}
+        <span className="note" style={{ display: 'block' }}>+{reglas.da} t por victoria</span>
+      </p>
+      {MATERIALES.map((key) => (
+        <button
+          key={key} type="button" className="btn btn-block" disabled={busy || !alcanza}
+          onClick={() => onBuild(key)}
+        >
+          <ResourceIcon resource={key} size={16} /> {resourceMeta(key).label}
+        </button>
+      ))}
     </div>
   )
 }
