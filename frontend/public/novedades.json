@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El 3×3 de cada máquina, a la vista en el mapa, y el tutorial al día",
+    "texto": "Cada taller y sus módulos se ven ahora unidos en el mapa, con luces que marcan el nivel, y el tutorial enseña a construir tu primer módulo y a subirlo.",
+    "pr": 921,
+    "issue": 909
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Vuelve el menú de construir: qué y dónde",
     "texto": "Vuelve el botón «Construir»: eliges el módulo o extractor, el mapa enciende dónde cabe y con un clic queda levantado; cada taller enseña además sus ocho huecos.",
     "pr": 920,
