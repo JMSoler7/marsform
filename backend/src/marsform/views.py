@@ -1144,8 +1144,6 @@ def _loot_runs(player, soldiers, crew):
         semilla=player.map_seed, cuerpo=player.cuerpo_actual, hechos=hechos,
         clases=reservas.CLASES, reglas=SAQUEO)
     for one in out:
-        # Moneda única (#831): todos los destinos pagan en monedas.
-        one['recurso'] = saqueo.MONEDAS
         one['nivel'] = saqueo.nivel(
             [stats['serie'] for _, stats in crew], arriba=one['arriba'], reglas=SAQUEO)
         one['valores'] = saqueo.valores(
@@ -1241,8 +1239,7 @@ def finish_loot_run(request):
     cada veta), `monedas` y `material` (lo que había en la bodega), `duracion` y `caidos` (los `id`
     de autómata que dio `start_loot_run`).
 
-    El botín va a la cartera y a las reservas; lo que no quepa en el almacén se pierde. Los caídos se
-    averían.
+    El botín va a la cartera y a los materiales. Los caídos se averían.
     """
     run_id = request.data.get('saqueo')
     if type(run_id) is not int:
@@ -1270,7 +1267,10 @@ def finish_loot_run(request):
         return Response({'error': RUN_REFUSED[result.motivo]}, status=400)
 
     player.earn(Resource.MONEY, Decimal(result.monedas))
-    stored = 0
+    # Los materiales no tienen techo (`docs/diseno.md` §23): entra todo lo que se traía.
+    stored = result.material if run.recurso != saqueo.MONEDAS else 0
+    if stored:
+        player.earn(run.recurso, Decimal(stored))
     player.save(update_fields=['money'])
 
     run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
@@ -1290,7 +1290,6 @@ def finish_loot_run(request):
     return Response({
         'botin': {
             'monedas': result.monedas, 'recurso': run.recurso, 'material': stored,
-            'no_cabe': result.material - stored if run.recurso != saqueo.MONEDAS else 0,
             'perdido': result.perdido, 'extra': result.extra, 'vetas': result.vetas,
             'pleno': result.pleno,
         },

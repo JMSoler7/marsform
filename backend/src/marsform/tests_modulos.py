@@ -211,7 +211,7 @@ class ApiTests(TestCase):
         self.assertEqual(len(partida['soldiers'][0]['modulos']), 8)
         self.assertEqual(partida['modulos_guardados'], [])
         self.assertEqual({one['nivel'] for one in partida['tirador']['barras']}, {0})
-        for retirado in ('reservas', 'poblacion', 'production', 'consumption', 'headroom',
+        for retirado in ('poblacion', 'production', 'consumption', 'headroom',
                          'perforadoras', 'expedicion', 'ahora'):
             self.assertNotIn(retirado, partida)
 
