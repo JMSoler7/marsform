@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El tutorial enseña a construir",
+    "texto": "Con la primera celda llega un plano y lo que cuesta: lo construyes, lo ves en tu máquina y conoces los extractores.",
+    "issue": 899
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los módulos ahora se construyen",
     "texto": "Ganar una celda da material y, a veces, el plano de un módulo. Con el plano lo construyes en una celda tuya para la máquina que quieras; cada copia es un nivel más.",
     "issue": 898

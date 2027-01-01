@@ -16,7 +16,7 @@ const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
- * es, muralla, nido u oruga (§21), qué hay dentro, qué da (monedas y un módulo, o un taller) y el botón. Una
+ * es, muralla, nido u oruga (§21), qué hay dentro, qué da (monedas y material o un plano, o un taller) y el botón. Una
  * celda que no toca la colonia lleva un candado en vez del glifo del tipo, sin botín y sin botón.
  */
 export default function CeldaMuralla({

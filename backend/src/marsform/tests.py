@@ -455,6 +455,13 @@ class AutomataTests(TestCase):
 class ConqueredGroundTests(ColonyTests):
     """Lo que da ganar una celda, la apertura que se apoya en ello y los atajos de depuración."""
 
+    def setUp(self):
+        super().setUp()
+        # Con un plano ya en la mano: la primera celda con plano paga además lo que cuesta
+        # levantarlo (§23), y aquí se mide lo que paga una celda corriente.
+        self.player.planos = ['blindaje']
+        self.player.save(update_fields=['planos'])
+
     def test_finishing_takes_the_cell_and_pays_for_it(self):
         """Una partida ganada da la celda, el botín y la experiencia, por `views._take_cell`."""
         x, y = self.frontier_cell()
