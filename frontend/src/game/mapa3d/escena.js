@@ -227,7 +227,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     }
     quieto.pon('zocalo', cx, 0, cz, { s: [1, alto, 1] })
     quieto.pon(`modulo:${key}`, cx, alto, cz, { s: 0.85 + (nivel - 1) * 0.025 })
-    quieto.pon(`nivel:${min(10, nivel)}`, cx, alto, cz + 1.1, { s: 1 })
+    quieto.pon(`nivel:${min(10, nivel)}`, cx, alto, cz + 1.36, { s: 0.72 })
   }
 
   /** Lo que quedó en pie de una conquista perdida: los siete tramos, abiertos hacia la colonia. */
