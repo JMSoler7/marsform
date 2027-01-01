@@ -19,7 +19,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/oruga/ia.js'
 import { azar } from '../src/game/muralla/geometria.js'
-import { juegaPaso } from './muralla-ia.mjs'
+import { adelanta, ganaLaPrimera } from './navegador.mjs'
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -73,6 +73,7 @@ try {
   })
   await esperaServidor()
   navegador = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   })
   await juega(`http://127.0.0.1:${servidor.httpServer.address().port}/`)
@@ -89,24 +90,6 @@ try {
     + 'c.creation._destroy_test_db(c.creation._get_test_db_name(), 0)'
   spawnSync('python', ['backend/manage.py', 'shell', '-c', orden], { cwd: REPO })
   await rm(temporal, { recursive: true, force: true })
-}
-
-/**
- * Adelanta el reloj de las partidas y las averías tocando la base de pruebas: el servidor ya no
- * tiene ninguna puerta para hacerlo.
- */
-function adelanta(segundos) {
-  const orden = [
-    'from datetime import timedelta as t',
-    'from django.db import connection as c',
-    'from django.db.models import F',
-    'from marsform.models import Averia, ConquistaJugada',
-    "c.settings_dict['NAME'] = c.creation._get_test_db_name()",
-    `ConquistaJugada.objects.update(iniciada_en=F('iniciada_en') - t(seconds=${segundos}))`,
-    `Averia.objects.update(hasta=F('hasta') - t(seconds=${segundos}))`,
-  ].join('\n')
-  const hecho = spawnSync('python', ['backend/manage.py', 'shell', '-c', orden], { cwd: REPO, encoding: 'utf8' })
-  assert.equal(hecho.status, 0, hecho.stderr)
 }
 
 async function juega(base) {
@@ -157,34 +140,7 @@ async function juega(base) {
   // ── la primera conquista es la muralla ────────────────────────────────
   const { origin } = await pide('config/')
   const elige = ({ x, y }) => page.evaluate(([a, b]) => window.__juego.elige(a, b), [x, y])
-  let primera
-  for (const [dx, dy] of [[1, 1], [-1, 1], [0, 1], [1, 0], [-1, 0], [1, 2], [0, 2], [0, -1]]) {
-    const [x, y] = [origin.x + dx, origin.y + dy]
-    const res = await page.request.get(`${api}/api/marsform/parcels/briefing/?x=${x}&y=${y}`, { headers: cabeceras })
-    if (res.ok() && (await res.json()).adjacent) { primera = { x, y }; break }
-  }
-  assert.ok(primera, 'ninguna celda pegada a la colonia')
-  await elige(primera)
-  await foto('0-primera')
-  await page.locator('.celda-tipo[data-tipo="muralla"]').waitFor()
-  await page.locator('[data-conquistar]').click()
-  await page.waitForFunction(() => window.__muralla)
-  await page.evaluate(() => window.__muralla.parar())
-  adelanta(240)
-  for (let ganada = false; !ganada;) {
-    ganada = await page.evaluate((ia) => {
-      // eslint-disable-next-line no-new-func
-      const paso = new Function(`return (${ia})`)()
-      const M = window.__muralla
-      for (let i = 0; i < 90 && !M.J.S.end; i++) {
-        paso(M.J)
-        M.avanza(1 / 30, false)
-      }
-      if (M.J.S.end && !M.J.S.ganada) throw new Error('la conquista se ha perdido')
-      return !!M.J.S.end
-    }, juegaPaso.toString())
-  }
-  await page.locator('.muralla').waitFor({ state: 'detached' })
+  await ganaLaPrimera(page, pide)
   await recarga()
 
   // ── una celda de oruga a mano ─────────────────────────────────────────

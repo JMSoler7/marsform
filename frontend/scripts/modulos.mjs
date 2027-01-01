@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { juegaPaso } from './muralla-ia.mjs'
+import { adelanta } from './navegador.mjs'
 import { cacheMap } from '../src/game/terrain.js'
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
@@ -133,37 +134,36 @@ async function juega(base) {
   let jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 1, 'se empieza con una sola máquina')
 
-  /** Deja jugar a la IA, a tiempo real, hasta que la batalla acaba. Devuelve si se ha ganado. */
+  /** La IA juega la batalla a saltos, y al servidor se le adelanta el reloj. Devuelve si se ha ganado. */
   const batalla = async () => {
     await page.locator('[data-conquistar]').click()
-    await page.waitForFunction(() => window.__muralla, null, { timeout: 90000 })
-    return page.evaluate((ia) => new Promise((ok) => {
-      // eslint-disable-next-line no-new-func
-      const paso = new Function(`return (${ia})`)()
-      const reloj = setInterval(() => {
+    await page.waitForFunction(() => window.__muralla && !window.__muralla.J.S.end, null, { timeout: 90000 })
+    await page.evaluate(() => window.__muralla.parar())
+    adelanta(600)
+    for (;;) {
+      const fin = await page.evaluate((ia) => {
+        // eslint-disable-next-line no-new-func
+        const paso = new Function(`return (${ia})`)()
         const M = window.__muralla
-        if (!M || M.J.S.end) {
-          clearInterval(reloj)
-          ok(!!M?.J.S.ganada)
-          return
+        for (let i = 0; i < 90 && !M.J.S.end; i++) {
+          paso(M.J)
+          M.avanza(1 / 30, false)
         }
-        paso(M.J)
-      }, 33)
-    }), juegaPaso.toString())
+        return M.J.S.end ? { ganada: !!M.J.S.ganada } : null
+      }, juegaPaso.toString())
+      if (fin) return fin.ganada
+    }
   }
   /** De vuelta al mapa tras la batalla, ganada o perdida. */
   const alMapa = async (ganada) => {
     if (!ganada) await page.getByRole('button', { name: 'Mapa', exact: true }).click()
     await page.locator('.muralla').waitFor({ state: 'detached', timeout: 90000 })
   }
-  /** Espera a que haya una máquina libre: las averías pasan solas. */
+  /** Que haya una máquina libre: las averías pasan solas. */
   const esperaMaquina = async () => {
-    for (let i = 0; i < 80; i++) {
-      jugador = await pide('player/')
-      if (jugador.soldiers.some((one) => one.slots - one.out > 0)) return
-      await page.waitForTimeout(3000)
-    }
-    assert.fail('ninguna máquina vuelve de la avería')
+    adelanta(600)
+    jugador = await pide('player/')
+    assert.ok(jugador.soldiers.some((one) => one.slots - one.out > 0), 'ninguna máquina vuelve de la avería')
   }
 
   // ── el tutorial: una sola batalla ─────────────────────────────────────────
@@ -186,9 +186,8 @@ async function juega(base) {
   assert.ok(ganada, 'la IA no gana la primera celda')
 
   const tarjeta = page.locator('.coach-card')
-  const premioFicha = page.locator('[data-testid="premio-ficha"]')
-  await premioFicha.waitFor()
-  await tarjeta.getByText('Tu primer plano').waitFor()
+  const ganado = page.locator('[data-testid="ganado"]')
+  await ganado.getByText('Plano nuevo').waitFor()
   await foto('3-plano')
 
   // «Construir», elegir el módulo, pulsar el hueco junto al taller y subirlo un nivel.
@@ -275,17 +274,15 @@ async function juega(base) {
       tomado = true
       break
     }
-    // El módulo de la celda, en su ficha.
-    await premioFicha.waitFor()
-    // Ya sin tutorial: el muro nuevo y la ficha, a la vez.
-    await page.waitForTimeout(2500)
+    await ganado.waitFor()
     await foto('3-sin-tutorial')
+    await ganado.getByRole('button', { name: 'Al mapa' }).click()
   }
   assert.ok(tomado, 'no se ha llegado al taller')
   // La máquina nueva se anuncia y queda en el parque, con su número.
-  await page.locator('.notice-card').getByText(/recuperad/i).first().waitFor()
+  await ganado.getByText('Autómata nuevo').waitFor()
   await foto('9-maquina-nueva')
-  await page.locator('.notice-card').getByRole('button', { name: 'Al mapa' }).click()
+  await ganado.getByRole('button', { name: 'Al mapa' }).click()
   jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 2, 'el taller no ha dado una máquina')
   await page.locator('[data-coach="tab-machines"]').click()

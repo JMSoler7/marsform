@@ -19,7 +19,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/pilones/ia.js'
 import { azar } from '../src/game/muralla/geometria.js'
-import { juegaPaso } from './muralla-ia.mjs'
+import { adelanta, daMaquina, ganaLaPrimera } from './navegador.mjs'
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -72,6 +72,7 @@ try {
   })
   await esperaServidor()
   navegador = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   })
   await juega(`http://127.0.0.1:${servidor.httpServer.address().port}/`)
@@ -117,6 +118,8 @@ async function juega(base) {
   const jugador = () => pide('player/')
   await jugador()
   await pide('player/tutorial/', { activo: false })
+  // Dos máquinas: con la única averiada, el final no enseña las averías sino el saqueo.
+  daMaquina(cuenta.username, 'cryo')
   await page.addInitScript(([acceso, refresco]) => {
     localStorage.setItem('marsform_access', acceso)
     localStorage.setItem('marsform_refresh', refresco)
@@ -125,7 +128,7 @@ async function juega(base) {
   const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale|Entendido/ })
   // Los autómatas de vuelta, y el mapa recién cargado: la cámara arranca sobre la colonia.
   const recarga = async () => {
-    await pide('player/skip-clock/', { seconds: 600 })
+    adelanta(600)
     await page.reload()
     await page.locator('.game-shell').waitFor()
     await page.waitForTimeout(2500)
@@ -136,26 +139,7 @@ async function juega(base) {
   await recarga()
 
   // ── la primera conquista es la muralla ────────────────────────────────
-  await page.getByRole('button', { name: /^Conquistar/ }).first().click()
-  await page.locator('.celda-tipo[data-tipo="muralla"]').waitFor()
-  await page.locator('[data-conquistar]').click()
-  await page.waitForFunction(() => window.__muralla)
-  await page.evaluate(() => window.__muralla.parar())
-  await pide('player/skip-clock/', { seconds: 240 })
-  for (let ganada = false; !ganada;) {
-    ganada = await page.evaluate((ia) => {
-      // eslint-disable-next-line no-new-func
-      const paso = new Function(`return (${ia})`)()
-      const M = window.__muralla
-      for (let i = 0; i < 90 && !M.J.S.end; i++) {
-        paso(M.J)
-        M.avanza(1 / 30, false)
-      }
-      if (M.J.S.end && !M.J.S.ganada) throw new Error('la conquista se ha perdido')
-      return !!M.J.S.end
-    }, juegaPaso.toString())
-  }
-  await page.locator('.muralla').waitFor({ state: 'detached' })
+  await ganaLaPrimera(page, pide)
   await recarga()
 
   // ── la ficha de un nido y el interruptor ──────────────────────────────
@@ -178,10 +162,7 @@ async function juega(base) {
     throw new Error('no hay ningún nido a mano')
   }
   const abre = async ({ x, y }) => {
-    const lienzo = await page.locator('canvas').first().boundingBox()
-    await page.mouse.click(
-      lienzo.x + lienzo.width / 2 + (x - origin.x) * 96,
-      lienzo.y + lienzo.height / 2 + (y - origin.y) * 96)
+    await page.evaluate(([a, b]) => window.__juego.elige(a, b), [x, y])
     await page.locator('.celda-tipo').waitFor()
   }
   const celda = await busca()
@@ -224,16 +205,18 @@ async function juega(base) {
   assert.equal(await propias(), tenia, 'retirarse no conquista')
   assert.equal(await averiados(), 0, 'sin caídos no hay averías')
 
-  // ── perder: cae el Trípode ────────────────────────────────────────────
+  // ── perder: caes tú, con una máquina en el suelo ────────────────────────────────────────────
   await page.getByRole('button', { name: 'Otra vez' }).click()
   await page.waitForFunction(() => window.__nido && !window.__nido.J.S.fin)
-  await pide('player/skip-clock/', { seconds: 240 })
+  adelanta(240)
   await page.evaluate(() => {
     const N = window.__nido
     N.parar()
     const p = N.J.pilones[0]
     Object.assign(N.J.yo, { x: p.x + 3, z: p.z })
     for (let i = 0; i < 400 && !N.J.S.fin; i++) N.avanza(1 / 30, false)
+    // Una de la escolta ya en el suelo, y lejos, que de cerca la levantas: es la que se avería.
+    Object.assign(N.J.escolta[0], { hp: 0, down: true, x: N.J.yo.x + 12 })
     N.J.yo.hp = 1
     for (let i = 0; i < 3000 && !N.J.S.fin; i++) N.avanza(1 / 30, false)
     N.avanza(1 / 30, true)
@@ -254,7 +237,7 @@ async function juega(base) {
   await entra()
   const respuesta = page.waitForResponse((r) => r.url().endsWith('/conquista/terminar/'))
   await page.evaluate(() => window.__nido.parar())
-  await pide('player/skip-clock/', { seconds: 400 })
+  adelanta(400)
   const hasta = (condicion) => page.evaluate(([ia, semillas, donde]) => {
     // eslint-disable-next-line no-new-func
     window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__nido.J)

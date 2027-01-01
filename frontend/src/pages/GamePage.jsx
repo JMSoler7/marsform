@@ -12,7 +12,7 @@ import Maquinas from '../components/Maquinas'
 import Construir from '../components/Construir'
 import ModuloIcono from '../components/ModuloIcono'
 import ResourceIcon from '../components/ResourceIcon'
-import { estaVacia, sitiosDe } from '../game/construir'
+import { alrededor, estaVacia, sitiosDe } from '../game/construir'
 import MapCanvas from '../components/MapCanvas'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
@@ -440,6 +440,10 @@ export default function GamePage() {
     setSelected({ x: cell.x, y: cell.y })
   }
 
+  /** Si una celda toca algún taller tuyo. */
+  const junto = ({ x, y }) => (player?.soldiers ?? [])
+    .some((one) => alrededor(one).some((c) => c.x === x && c.y === y))
+
   /** Elegido en «Construir»: con la celda ya puesta, se construye; si no, se encienden en el mapa. */
   const handlePick = (opcion) => {
     if (celdaLibre) {
@@ -844,7 +848,12 @@ export default function GamePage() {
           player={player}
           machinesOpen={panel === 'machines'}
           buildOpen={panel === 'build'}
-          onBuild={() => toggle('build')}
+          onBuild={() => {
+            // En el tutorial hay que elegir un módulo: con una celda que no toca el taller delante no
+            // saldría ninguno, así que se abre el menú entero.
+            if (step?.key === 'build' && celdaLibre && !junto(celdaLibre)) setSelected(null)
+            toggle('build')
+          }}
           mejoraNueva={panel !== 'machines' && hayMejoraNueva(player)}
           helpOpen={panel === 'help'}
           onMachines={() => toggle('machines')}

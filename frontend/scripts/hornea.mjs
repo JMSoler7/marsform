@@ -22,7 +22,7 @@ const vite = await createServer({
   },
 })
 await vite.listen()
-const navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
+const navegador = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const pagina = await navegador.newPage()
   // Una página vacía del mismo origen: ni el juego ni sus llamadas.

@@ -66,7 +66,7 @@ const servidor = await createServer({
 let navegador
 try {
   await servidor.listen()
-  navegador = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
+  navegador = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await navegador.newPage()
   // Una dirección del mismo origen que no arranca el juego: solo hace falta para importar.
   await page.goto(new URL('manifest.webmanifest', servidor.resolvedUrls.local[0]).href)
