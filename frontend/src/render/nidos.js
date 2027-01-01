@@ -2,7 +2,8 @@
  * Los nidos a tiro, latiendo **encima de la niebla** (`docs/diseno.md` §19), y el sector que se
  * señala. `ctx` viene en coordenadas del mundo.
  */
-const VERDE = '#d4f04a'
+const ROJO = '#ff2a10'
+const DIENTE = '#d8cdb8'
 
 /** El sector señalado (`sectorAt`), teñido: azul si se puede entrar, gris si aún no colinda. */
 export function drawSector(ctx, { nido, celdas }, tile) {
@@ -23,19 +24,19 @@ export function drawNests(ctx, nidos, tile, clock) {
   ctx.restore()
 }
 
-/** El nido: la boca, las costillas alrededor y el núcleo encendido. */
+/** El nido, como las fauces de la incursión: la boca, las costillas, los dientes y la brasa. */
 function nido(ctx, cx, cy, tile, late) {
   const r = tile * 0.34
   const brillo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.9)
-  brillo.addColorStop(0, `rgba(212,240,74,${0.35 + 0.25 * late})`)
-  brillo.addColorStop(1, 'rgba(212,240,74,0)')
+  brillo.addColorStop(0, `rgba(255,42,16,${0.35 + 0.25 * late})`)
+  brillo.addColorStop(1, 'rgba(255,42,16,0)')
   ctx.fillStyle = brillo
   ctx.fillRect(cx - r * 1.9, cy - r * 1.9, r * 3.8, r * 3.8)
-  ctx.fillStyle = '#2a1224'
+  ctx.fillStyle = '#0c0607'
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = '#4a2440'
+  ctx.strokeStyle = '#22100f'
   ctx.lineWidth = Math.max(2, tile * 0.07)
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2
@@ -46,7 +47,17 @@ function nido(ctx, cx, cy, tile, late) {
       cx + Math.cos(a + 0.2) * r * 0.55, cy + Math.sin(a + 0.2) * r * 0.55)
     ctx.stroke()
   }
-  ctx.fillStyle = VERDE
+  ctx.fillStyle = DIENTE
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    const largo = r * (i % 2 ? 0.42 : 0.28)
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(a - 0.11) * r, cy + Math.sin(a - 0.11) * r)
+    ctx.lineTo(cx + Math.cos(a + 0.11) * r, cy + Math.sin(a + 0.11) * r)
+    ctx.lineTo(cx + Math.cos(a) * (r - largo), cy + Math.sin(a) * (r - largo))
+    ctx.fill()
+  }
+  ctx.fillStyle = ROJO
   ctx.beginPath()
   ctx.arc(cx, cy, r * (0.32 + 0.07 * late), 0, Math.PI * 2)
   ctx.fill()

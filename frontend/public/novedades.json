@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El nido, las mismas fauces en el mapa y en la batalla",
+    "texto": "En el mapa el nido ya no es un pozo verde: son las fauces rojas con dientes que encuentras al entrar. Y dentro, el rojo tiñe menos y se ve mejor el terreno."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El Núcleo, dentro de la muralla",
     "texto": "Las partidas nuevas empiezan con el Núcleo dentro del muro, unido a tu primer taller por una celda libre que ya es tuya."
   },
