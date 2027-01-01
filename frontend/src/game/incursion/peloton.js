@@ -35,6 +35,7 @@ export const YO = {
  *   empiezan), `olvido` (lo deprisa que se pierde lo que llevabas levantando a uno), `cosas()` (lo
  *   que los bichos muerden además de a vosotros), `golpea(o, n)`, `elige(b)` (a por qué va uno) y,
  *   en el mapa, `ve` (la línea de tiro). Un bicho con `coraza` recibe esa parte de cada bala.
+ * - solo en la oruga (`../oruga/simulacion.js`): `rodea` (nadie se queda contra un muro).
  * - `personaje`: quien manda eres tú, el soldado, y **todas** las máquinas van de escolta (una más)
  *   y se pueden averiar. Sin él, mandas el Trípode.
  */
@@ -447,7 +448,11 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       b.think = rr(0.2, 0.4)
       b.meta = C.rumbo(b, m)
     }
-    const [gx, gz] = hypot(b.meta[0] - b.x, b.meta[1] - b.z) < 1 ? [m.x, m.z] : b.meta
+    // Con el punto de paso encima se va ya a por él. Con `rodea`, solo si no hay pared por medio:
+    // si no, se queda empujando contra la punta de un muro.
+    const llegado = hypot(b.meta[0] - b.x, b.meta[1] - b.z) < 1
+      && (!reglas.rodea || C.recto(b.x, b.z, m.x, m.z, 0))
+    const [gx, gz] = llegado ? [m.x, m.z] : b.meta
     const a = atan2(gz - b.z, gx - b.x)
     const giro = atan2(sin(a - b.a), cos(a - b.a))
     b.a += sign(giro) * min(abs(giro), 9 * dt)

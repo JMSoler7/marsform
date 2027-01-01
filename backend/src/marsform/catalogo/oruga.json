@@ -6,7 +6,7 @@
   ],
   "lejos": {"desde_anillo": 7, "paso": 0.05, "tope": 0.5},
   "brigada": {"fuerza": 4, "minimo": 0.75},
-  "reglas": {"vida": 1050, "anda": 1.9, "tramo": 5, "tramos": 10, "para": 0.9, "mordida": 0.3, "repara": 0.008, "recambio": 0.22},
+  "reglas": {"vida": 1050, "anda": 1.9, "horda": 370, "tramos": 10, "repara": 0.008, "recambio": 0.22},
   "descarga": {"cada": 20, "r": 9.5, "dano": 75},
-  "duracion": {"travesia": 40, "maxima": 600, "margen": 5}
+  "duracion": {"travesia": 40, "asedio": 40, "maxima": 600, "margen": 5}
 }
