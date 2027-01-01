@@ -29,7 +29,7 @@ from .motor import (
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
-    azar_de_premio, plano_de_celda, serialize_premio,
+    material_de_celda, plano_de_celda, serialize_premio,
     tipo_de_celda,
 )
 
@@ -571,16 +571,14 @@ def _premiar(parcel, player, taller):
                 'soldier': taller.pk}
     if parcel.is_origin:
         return None
-    azar = azar_de_premio(parcel.x, parcel.y, player.map_seed)
     plano = plano_de_celda(parcel, player)
-    material, cantidad = obras.material_de(azar, especial=parcel.is_boss, reglas=OBRAS)
+    material, cantidad = material_de_celda(parcel, player, plano)
     if plano and not player.planos:
         # El primer plano llega con lo que cuesta levantarlo y subirlo un nivel: el tutorial hace
         # las dos cosas al momento.
         coste = obras.coste_de_modulo(plano['modulo'], reglas=OBRAS)
         player.earn(Resource.MONEY.value, Decimal(
-            coste.pop(Resource.MONEY.value) + obras.precio_de_subir(1, reglas=OBRAS)))
-        (material, cantidad), = coste.items()
+            coste[Resource.MONEY.value] + obras.precio_de_subir(1, reglas=OBRAS)))
     player.earn(material, Decimal(cantidad))
     if plano:
         player.planos = [*player.planos, plano]

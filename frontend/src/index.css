@@ -1926,23 +1926,70 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #F2E6D8;
 }
 
+/* La dificultad: barras, palabra y el tono del marco de la celda en el mapa. */
+.celda-nivel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid currentColor;
+  font-family: var(--letra);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #E0A33A;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.celda-nivel[data-nivel='facil'] { color: #8EE88E; }
+.celda-nivel[data-nivel='dificil'] { color: #FF8A6A; }
+.celda-nivel-barras { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
+.celda-nivel-barras i { width: 4px; background: currentColor; opacity: 0.25; }
+.celda-nivel-barras i:nth-child(1) { height: 5px; }
+.celda-nivel-barras i:nth-child(2) { height: 9px; }
+.celda-nivel-barras i:nth-child(3) { height: 13px; }
+.celda-nivel-barras i.on { opacity: 1; }
+
+/* Lo que da la celda: una tarjeta por premio. */
 .celda-premio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.premio {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 9px 4px 7px;
+  border: 1px solid rgba(76, 138, 160, 0.45);
+  background: rgba(0, 0, 0, 0.25);
+}
+.premio-icono { display: flex; height: 26px; align-items: center; color: var(--amber); }
+.premio b { font-size: 17px; line-height: 1.1; color: var(--paper); font-variant-numeric: tabular-nums; }
+.premio small { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--paper-dim); }
+.premio[data-premio='plano'] { border-color: var(--visor-cian, #58d8e8); border-style: dashed; }
+.premio[data-premio='plano'] .premio-icono, .premio[data-premio='plano'] b { color: var(--visor-cian, #58d8e8); }
+
+/* La celda que guarda una máquina: se nota antes de leer nada. */
+.celda-ficha.es-especial { box-shadow: inset 0 3px 0 var(--amber); }
+.celda-taller {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 30px;
-  margin: 4px 0 8px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--amber);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 26%, transparent), transparent);
+  animation: celda-taller-late 2.4s ease-in-out infinite;
 }
-
-.celda-monedas {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #E0A33A;
-  font-variant-numeric: tabular-nums;
+.celda-taller span { display: grid; gap: 1px; font-size: 13px; color: var(--paper); }
+.celda-taller small { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--amber); }
+.celda-taller b { font-size: 16px; }
+@keyframes celda-taller-late {
+  50% { box-shadow: 0 0 14px color-mix(in srgb, var(--amber) 55%, transparent); }
 }
-
-.celda-enterrado { display: flex; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .celda-taller { animation: none; } }
 
 /* El dibujo cae bajo en su lienzo: se sube a la altura de las monedas. */
 .celda-premio .yacimiento canvas { position: relative; top: -4px; }

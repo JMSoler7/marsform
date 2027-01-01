@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "La ficha de conquista, más clara",
+    "texto": "La dificultad sale con barras y color: verde, ámbar o rojo, como el marco de la celda en el mapa. Lo que se gana va en tarjetas: las monedas, el material con su cantidad y, si hay plano, una tarjeta de plano que no dice cuál es. La celda que guarda un autómata se anuncia en grande."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Talleres nuevos: los reductos",
     "texto": "Los seis talleres dejan de ser una nave con una pieza en el tejado. Cada uno es ahora un reducto: un recinto hexagonal con parapeto como la muralla, torreones del color de su máquina y, en el centro, esa máquina en grande sobre un pedestal."
   },
