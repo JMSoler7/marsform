@@ -106,43 +106,103 @@ function guerrero(c, { cresta, puas, brazo }) {
   }
 }
 
+/**
+ * El gigante: un ariete acorazado. Lomo jorobado de placas solapadas con una cresta de espinas,
+ * grietas encendidas entre ellas, testuz con cuernos y gorguera, dos mazas por delante (con las
+ * que pisa), seis patas como columnas y una cola con aguijón.
+ */
 function tanque(c) {
-  const cuerpo = [bola(c.negro, -0.4, 0.95, 0, 1.6, 0.5, 1, 0, 1)]
-  // Las placas, montadas de atrás adelante, con una fila de púas en cada borde.
-  for (let i = 4; i >= 0; i--) {
-    const x = 0.55 - i * 0.52
-    const r = 1.22 - abs(i - 1.2) * 0.15
-    cuerpo.push(bola(c.negro, x, 1.05 + r * 0.12, 0, 0.62, r * 0.92, r * 1.08, 0.3, 1))
-    cuerpo.push(lados((s) => [0.35, 0.95].map((a) => tramo(
-      [x + 0.25, 1.15 + cos(a) * r * 0.86, sin(a) * r * s],
-      [x - 0.4, 1.2 + cos(a) * (r + 0.32), sin(a) * (r + 0.3) * s], 0.2, 0, c.raya, 4))))
-  }
+  const claro = '#4b4552'
+  const hueso = '#b9a98f'
+  const brasa = vivo(c.raya, 2.6)
+  const cuerpo = [
+    // El vientre, por debajo de las placas, y las brasas que se le ven por los costados.
+    bola(c.negro, -0.45, 1.05, 0, 1.75, 0.6, 0.95, 0, 1),
+    bola(brasa, -0.35, 1.32, 0, 1.5, 0.42, 1.06, 0, 1),
+  ]
+  // Cinco placas, de la cola a la cruz: [x, alto del lomo, ancho].
+  const placas = [[-1.85, 1.35, 0.72], [-1.3, 1.78, 1], [-0.65, 2.12, 1.2], [0.05, 2.25, 1.28], [0.72, 1.98, 1.1]]
+  placas.forEach(([x, h, w], i) => {
+    cuerpo.push(
+      // La placa y, encima, su canto claro: así se ve dónde acaba una y empieza la otra.
+      bola(c.negro, x, h * 0.62, 0, 0.56, h * 0.42, w, 0.28, 1),
+      bola(claro, x + 0.14, h * 0.66, 0, 0.36, h * 0.42, w * 0.93, 0.28, 1),
+      // La cresta: una espina grande en medio, con la punta de hueso.
+      tramo([x + 0.1, h * 0.98, 0], [x - 0.3, h + 0.42 + i * 0.07, 0], 0.24, 0.1, c.negro, 5, 0.6),
+      tramo([x - 0.3, h + 0.42 + i * 0.07, 0], [x - 0.62, h + 0.78 + i * 0.09, 0], 0.1, 0, hueso, 5, 0.6),
+      lados((s) => [
+        // Dos espinas por lado, hacia atrás, y el colmillo del borde.
+        tramo([x + 0.08, h * 0.9, w * 0.5 * s], [x - 0.45, h * 0.9 + 0.5, w * 0.78 * s], 0.17, 0, c.raya, 4),
+        tramo([x + 0.05, h * 0.66, w * 0.86 * s], [x - 0.5, h * 0.62 + 0.2, (w + 0.5) * s], 0.17, 0, c.negro, 4),
+        tramo([x + 0.12, h * 0.4, w * 0.9 * s], [x - 0.08, h * 0.16, (w + 0.16) * s], 0.15, 0, hueso, 4),
+      ]))
+  })
   cuerpo.push(
-    bola(c.negro, 1.3, 0.98, 0, 0.6, 0.5, 0.66, 0, 1),
-    tramo([1.35, 1.2, 0], [2.35, 1.12, 0], 0.46, 0.14, c.negro, 6),
-    tramo([1.3, 1.36, 0], [2.2, 1.24, 0], 0.32, 0.06, c.raya),
-    tramo([2.3, 1.16, 0], [2.5, 0.72, 0], 0.15, 0, c.negro),
+    // La cola, en tres nudos, y el aguijón.
+    tramo([-2, 1.05, 0], [-2.75, 1.2, 0], 0.46, 0.3, c.negro, 6),
+    bola(claro, -2.75, 1.22, 0, 0.32, 0.3, 0.34),
+    tramo([-2.75, 1.2, 0], [-3.3, 1.72, 0], 0.27, 0.17, c.negro, 6),
+    bola(brasa, -3.3, 1.74, 0, 0.2),
+    tramo([-3.3, 1.72, 0], [-3.2, 2.5, 0], 0.17, 0, hueso, 5),
+    lados((s) => tramo([-2.75, 1.2, 0.2 * s], [-3.15, 1.3, 0.72 * s], 0.13, 0, c.raya, 4)),
+    // El cuello y la testuz, que embiste baja.
+    tramo([0.9, 1.15, 0], [1.6, 1, 0], 0.72, 0.56, c.negro, 7),
+    bola(c.negro, 1.72, 1.02, 0, 0.6, 0.5, 0.64, -0.15, 1),
+    bola(claro, 1.8, 1.24, 0, 0.5, 0.3, 0.5, -0.2, 1),
+    tramo([2, 1.16, 0], [2.62, 0.82, 0], 0.4, 0.2, c.negro, 6),
+    tramo([2.56, 0.86, 0], [2.72, 0.42, 0], 0.17, 0, hueso, 4),
+    // El cuerno del morro.
+    tramo([2.25, 1.15, 0], [2.6, 1.85, 0], 0.18, 0, hueso, 5),
     lados((s) => [
-      dientes([1.6, 1, 0.38 * s], [2.2, 0.98, 0.16 * s], [0.04, -0.26, 0], 3, 0.08, c.raya),
-      bola(luz, 1.68, 1.3, 0.4 * s, 0.08),
+      // La gorguera: un abanico de puntas detrás de la cabeza.
+      [0.25, 0.75, 1.25].map((a, i) => tramo([1.35, 1.25 + cos(a) * 0.35, sin(a) * 0.5 * s],
+        [0.95 - i * 0.05, 1.35 + cos(a) * 1.15, sin(a) * 1.3 * s], 0.24, 0, i % 2 ? c.raya : claro, 4, 0.5)),
+      // Los cuernos: salen de lado y se curvan hacia delante.
+      tramo([1.65, 1.3, 0.42 * s], [1.75, 1.72, 0.98 * s], 0.22, 0.17, c.negro, 6),
+      tramo([1.75, 1.72, 0.98 * s], [2.35, 1.95, 1.08 * s], 0.17, 0.1, hueso, 6),
+      tramo([2.35, 1.95, 1.08 * s], [2.95, 1.75, 0.86 * s], 0.1, 0, hueso, 6),
+      // Tres ojos por lado.
+      bola(luz, 2.08, 1.24, 0.37 * s, 0.1),
+      bola(luz, 1.9, 1.1, 0.52 * s, 0.07),
+      bola(luz, 2.26, 1.1, 0.3 * s, 0.06),
+      dientes([1.9, 0.82, 0.42 * s], [2.52, 0.74, 0.17 * s], [0.04, -0.3, 0], 5, 0.085, hueso),
     ]))
+  // La pata: muslo acorazado que sube, rodilla con púa y una caña que baja como una columna.
   const pata = une(
-    rayado([0, 0, 0], [0, 0.42, 0.85], 0.25, 0.29, c, 0.4, 0.7),
-    bola(c.negro, 0, 0.42, 0.87, 0.3),
-    tramo([0, 0.42, 0.87], [0, -0.3, 1.32], 0.26, 0.2, c.negro),
-    tramo([0, -0.28, 1.31], [0, -0.95, 1.42], 0.2, 0, c.negro))
+    tramo([0, 0, 0], [0, 0.5, 0.72], 0.3, 0.36, c.negro, 6),
+    bola(claro, 0, 0.42, 0.62, 0.3, 0.26, 0.4, 0),
+    bola(c.negro, 0, 0.52, 0.84, 0.34),
+    tramo([0, 0.6, 0.9], [-0.1, 1.05, 1.28], 0.15, 0, hueso, 4),
+    tramo([0, 0.46, 0.9], [0, -0.35, 1.24], 0.3, 0.22, c.negro, 6),
+    tramo([0.06, 0.3, 1.1], [0.05, -0.28, 1.34], 0.13, 0.09, brasa, 4),
+    bola(c.negro, 0, -0.38, 1.25, 0.25),
+    // La pezuña, en tres garras.
+    [-0.55, 0, 0.55].map((a) => tramo([0, -0.4, 1.26], [sin(a) * 0.42, -0.98, 1.3 + cos(a) * 0.3], 0.16, 0, hueso, 4)))
+  // La maza: un brazo corto y grueso que acaba en un puño de placas con púas.
+  const maza = (s) => une(
+    tramo([0, 0, 0], [0.45, 0.28, 0.4 * s], 0.3, 0.3, c.negro, 6),
+    bola(claro, 0.45, 0.3, 0.42 * s, 0.34),
+    tramo([0.45, 0.28, 0.42 * s], [1.15, -0.32, 0.5 * s], 0.28, 0.36, c.negro, 6),
+    tramo([0.6, 0.26, 0.44 * s], [1.1, -0.12, 0.52 * s], 0.16, 0.14, brasa, 4),
+    bola(c.negro, 1.3, -0.5, 0.5 * s, 0.5, 0.46, 0.46, 0, 1),
+    bola(claro, 1.38, -0.38, 0.5 * s, 0.4, 0.34, 0.4, 0, 1),
+    [-0.7, 0, 0.7].map((a) => tramo([1.55, -0.5 + cos(a) * 0.1, (0.5 + sin(a) * 0.34) * s],
+      [2.05, -0.62, (0.5 + sin(a) * 0.5) * s], 0.15, 0, hueso, 4)),
+    tramo([1.25, -0.1, 0.5 * s], [1.05, 0.38, 0.62 * s], 0.15, 0, c.raya, 4))
   return {
     cuerpo: une(cuerpo),
     // El fuego de la boca, que se enciende antes de pisar.
-    fuego: pon(ico(0.26, 1), 1.75, 0.7, 0, 1.1, 0.7, 1.1),
-    patas: patas([0.75, -0.3, -1.25], 0.95, 0.75, pata, 0.5),
-    garras: [],
+    fuego: pon(ico(0.26, 1), 2.05, 0.66, 0, 1.2, 0.7, 1.1),
+    patas: patas([0.6, -0.45, -1.4], 1, 0.72, pata, 0.55),
+    garras: lados((s) => ({ g: maza(s), s, x: 1, y: 1.05, z: 0.72 * s })),
     boca: {
-      x: 1.3, y: 0.52, z: 0,
+      x: 1.6, y: 0.58, z: 0,
       g: une(
-        tramo([0, 0, 0], [0.85, -0.12, 0], 0.32, 0.16, c.negro),
-        tramo([0.82, -0.12, 0], [1.15, 0.15, 0], 0.16, 0, c.negro, 4),
-        lados((s) => dientes([0.3, 0.12, 0.2 * s], [0.8, 0, 0.1 * s], [0.03, 0.24, 0], 3, 0.07, c.raya))),
+        tramo([0, 0, 0], [0.9, -0.1, 0], 0.4, 0.2, c.negro, 6),
+        lados((s) => [
+          tramo([0.75, -0.06, 0.16 * s], [1.15, 0.3, 0.3 * s], 0.14, 0, hueso, 4),
+          dientes([0.25, 0.14, 0.27 * s], [0.8, 0.04, 0.13 * s], [0.03, 0.24, 0], 4, 0.075, hueso),
+        ])),
     },
   }
 }
@@ -309,7 +369,10 @@ export function animaBicho(v, b, t, dt) {
       + sin(f) * (corre ? 0.42 : 0.04), 0)
   }
   for (const p of v.garras) {
-    p.o.rotation.set(0, -p.s * suelta * 0.3, sin(b.ph * 0.5 + p.s) * 0.12 + carga * 0.75 - suelta * 0.8)
+    // Las mazas del gigante se balancean al andar y se alzan más que una garra antes del golpe.
+    p.o.rotation.set(0, -p.s * suelta * 0.3, grande
+      ? sin(b.ph + p.s) * (corre ? 0.16 : 0.03) + carga * 1.1 - suelta * 0.35
+      : sin(b.ph * 0.5 + p.s) * 0.12 + carga * 0.75 - suelta * 0.8)
   }
   v.boca.o.rotation.z = -0.12 - abs(sin(b.ph * 0.3)) * 0.12 - carga * 0.5 + suelta * 0.2
   if (v.fuego) v.fuego.material.emissiveIntensity = 1 + carga * 6 + suelta * 3
