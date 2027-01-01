@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Oruga: cuatro recorridos distintos según la celda",
+    "texto": "La oruga ya no hace siempre el mismo camino: según la celda te toca un paso estrecho, un rodeo largo, los recambios muy apartados o el de siempre.",
+    "pr": 919,
+    "issue": 914
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Oruga: cada recambio enciende una torre del muro",
     "texto": "En la oruga, las torres del muro empiezan apagadas: cada recambio que recojas por el camino enciende una para que dispare en el asedio.",
     "pr": 918,
