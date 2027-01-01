@@ -51,16 +51,18 @@ export default function HelpPanel({
             <span>Mapa en 3D</span>
             <i className="help-knob" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={rapida}
-            className="btn help-switch"
-            onClick={() => setRapida(!rapida)}
-          >
-            <span>Conquista rápida</span>
-            <i className="help-knob" aria-hidden="true" />
-          </button>
+          {config?.debug?.rapida && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={rapida}
+              className="btn help-switch"
+              onClick={() => setRapida(!rapida)}
+            >
+              <span>Conquista rápida</span>
+              <i className="help-knob" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 

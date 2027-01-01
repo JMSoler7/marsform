@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "La conquista rápida, solo para probar",
+    "texto": "La conquista rápida, que es para probar, solo la tienen las cuentas de pruebas.",
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Tus mejoras, también a pie",
     "texto": "Tus mejoras de tirador cuentan también a pie, la dificultad sube poco a poco y el saqueo se endurece, y paga más, según lo lejos que llegues."
   },

@@ -424,7 +424,8 @@ def get_config(request):
     cuerpo = _active_player(request.user).cuerpo_actual
     return Response({
         # Las herramientas de pruebas (reiniciar la partida), solo donde el servidor las concede.
-        'debug': {'tools': settings.GAME_DEBUG_TOOLS},
+        'debug': {
+            'tools': settings.GAME_DEBUG_TOOLS, 'rapida': _puede_ganar_sin_jugar(request.user)},
         # The map is mostly cells nobody has touched, which have no row in the database,
         # so the client works out their defence from these numbers. It only shades tiles
         # with them; the authority on any single cell is /parcels/briefing/.
@@ -956,12 +957,22 @@ def _cobrar_nido(player, x, y):
 
 # ── la conquista rápida (para probar) ────────────────────────────────────────
 
+NOT_A_TESTER = 'Tu cuenta no puede ganar sin jugar'
+
+
+def _puede_ganar_sin_jugar(user):
+    return (settings.GAME_DEBUG_TOOLS or user.is_staff
+            or user.get_username() in settings.GAME_TESTERS)
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def quick_conquest(request):
     """Dar por ganada la conquista de una celda sin jugarla. Pide `x` e `y`. Paga lo mismo que
     jugarla."""
+    if not _puede_ganar_sin_jugar(request.user):
+        return Response({'error': NOT_A_TESTER}, status=403)
     x, y, error = _target_coords(request)
     if error:
         return Response({'error': error}, status=400)
@@ -992,6 +1003,8 @@ def quick_conquest(request):
 @transaction.atomic
 def quick_raid(request):
     """Dar por despejada la zona del nido de la celda `x`, `y` sin jugar la incursión."""
+    if not _puede_ganar_sin_jugar(request.user):
+        return Response({'error': NOT_A_TESTER}, status=403)
     x, y = _coords(request)
     if x is None:
         return Response({'error': 'Faltan coordenadas'}, status=400)
