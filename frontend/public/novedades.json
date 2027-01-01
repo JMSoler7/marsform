@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Los menús, como el visor de la batalla",
+    "texto": "Los menús del mapa dejan la madera y pasan al azul noche, las líneas finas y el ámbar de la batalla: contadores, barra, fichas, «Construir» y «Máquinas»."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El taller, en una lista clara",
     "texto": "Al pulsar un taller ves todos sus módulos por su nombre, con lo que hacen y su barra de nivel. Desde ahí los construyes y los subes, y ves cuáles no tienen plano todavía."
   },

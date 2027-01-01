@@ -46,24 +46,25 @@
   /* La colonia */
   --green: #4E9E52;
   --green-new: #7FC96B;
-  --wood: #8A6242;
-  --wood-hi: #B08256;
+  --wood: #16303f;
+  --wood-hi: #4c8aa0;
   --canvas-tan: #D8C4A0;
 
-  /* Superficies del HUD: equipo de campaña, no instrumentación de nave. */
-  --hud-plate: linear-gradient(#A8825C, #8A6242 42%, #745136);
-  --hud-well: linear-gradient(#2A1E18, #1A1210);
-  --hud-edge: #2A1C12;
-  --hud-lip: rgba(255, 225, 190, 0.42);
+  /* Superficies del HUD: las del visor, como en la batalla (el dueño, 1/1/2027). Antes eran
+     madera y cuero, y los menús del mapa no casaban con el resto del juego. */
+  --hud-plate: #0b1420;
+  --hud-well: #0f1c2a;
+  --hud-edge: #2f5a6e;
+  --hud-lip: transparent;
 
-  --ink: #1C1410;
-  --paper: #F6E7D4;
-  --paper-dim: #C3AB9F;
-  --paper-faint: #93796C;
+  --ink: #0b1420;
+  --paper: #e2f6fc;
+  --paper-dim: #9cc3d0;
+  --paper-faint: #86a9b6;
 
   --mine: #3F7FBF;
   --rival: #C4432E;
-  --amber: #E0A33A;
+  --amber: #ffb03a;
   --crit: #D9483F;
   --ok: #52BA7C;
 
@@ -96,6 +97,7 @@
   --visor-carga: #5e4a3e;
   --visor-velo: rgba(11, 20, 32, 0.88);
   /* La esquina cortada de botones y avisos. */
+  --visor-corte-chico: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
   --visor-corte: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 
   /* Ancho del panel acoplado, y cuánto sitio le quita al mapa: nada, que en escritorio no hay
@@ -204,10 +206,10 @@ button:disabled {
   margin: 0;
   padding: 7px 14px;
   background: var(--hud-plate);
-  border: 2px solid var(--hud-edge);
-  border-radius: 5px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 4px 0 rgba(0, 0, 0, 0.32);
-  color: var(--ink);
+  color: var(--paper);
   font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
@@ -232,9 +234,9 @@ button:disabled {
   display: grid;
   place-items: center;
   background: var(--hud-plate);
-  color: var(--ink);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  color: var(--paper);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   box-shadow: inset 0 1px 0 var(--hud-lip), 0 3px 0 rgba(0, 0, 0, 0.35);
   cursor: pointer;
   font-family: var(--letra);
@@ -281,13 +283,9 @@ button:disabled {
 
 .plate {
   background: var(--hud-plate);
-  border: 2px solid var(--hud-edge);
-  border-radius: 5px;
-  box-shadow:
-    inset 0 1px 0 var(--hud-lip),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.3),
-    0 4px 0 rgba(0, 0, 0, 0.32),
-    0 10px 24px -14px rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--visor-filo);
+  border-radius: 0;
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.8);
 }
 
 /* Remaches. Solo decorativos, y por eso van en pseudoelementos y no en el marcado. */
@@ -303,7 +301,7 @@ button:disabled {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffe6c8, #6b4a30 70%);
+  display: none;
 }
 
 .riveted::before { left: 5px; }
@@ -311,9 +309,8 @@ button:disabled {
 
 .well {
   background: var(--hud-well);
-  border: 2px solid var(--hud-edge);
-  border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.12);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
 }
 
 .stencil {
@@ -322,7 +319,7 @@ button:disabled {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #e6c9a4;
+  color: var(--paper-dim);
 }
 
 /* ── HUD: una fila arriba y la columna debajo, sobre el mapa ─ */
@@ -375,7 +372,7 @@ button:disabled {
 .res-icon-framed {
   width: 26px;
   height: 26px;
-  border-radius: 3px;
+  border-radius: 0;
   background: rgba(0, 0, 0, 0.42);
   border: 1.5px solid rgba(0, 0, 0, 0.6);
   box-shadow:
@@ -504,15 +501,15 @@ button:disabled {
   content: "";
   width: 44px;
   height: 5px;
-  border-radius: 3px;
-  background: rgba(28, 20, 16, 0.55);
+  border-radius: 0;
+  background: rgba(11, 20, 32, 0.55);
 }
 
 /* Almacén lleno: el asa en ámbar, con borde oscuro para que se vea sobre la chapa. */
 .hoja-asa.is-full::before {
   width: 64px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--amber);
   box-shadow: 0 0 0 2px var(--ink);
 }
@@ -580,7 +577,7 @@ button:disabled {
   min-height: 44px;
   background: none;
   border: 0;
-  border-bottom: 1px solid rgba(28, 20, 16, 0.35);
+  border-bottom: 1px solid rgba(11, 20, 32, 0.35);
   color: var(--ink);
   cursor: pointer;
   touch-action: none;
@@ -659,7 +656,7 @@ button:disabled {
   margin-left: auto;
   padding: 3px 8px;
   border: 1px solid rgba(230, 201, 164, 0.4);
-  border-radius: 4px;
+  border-radius: 0;
   background: rgba(230, 201, 164, 0.1);
   font: inherit;
   color: var(--paper);
@@ -673,6 +670,8 @@ button:disabled {
 
 /* ── botones del HUD ─────────────────────────────────────── */
 
+/* Planos y con la esquina cortada, como los de la batalla. La esquina se come el contorno de fuera:
+   el foco va por dentro. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -680,48 +679,28 @@ button:disabled {
   gap: 6px;
   flex-wrap: wrap;
   padding: 9px 12px;
-  background: linear-gradient(#e8c48c, #c99a5e 45%, #ac7c46);
-  color: var(--ink);
-  border: 2px solid var(--hud-edge);
-  border-radius: 5px;
-  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 3px 0 #6b4a2c;
+  background: var(--visor-boton);
+  color: var(--visor-hielo);
+  border: 1px solid var(--visor-filo);
+  border-radius: 0;
+  clip-path: var(--visor-corte-chico);
   cursor: pointer;
   font-family: var(--letra);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  transition: transform var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out);
+  transition: filter var(--fast) var(--ease-out);
 }
 
-.btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 4px 0 #6b4a2c;
-}
+.btn:hover:not(:disabled) { filter: brightness(1.2); }
+.btn:focus-visible { outline: 2px solid var(--visor-cian); outline-offset: -4px; }
+.btn:disabled { filter: saturate(0.35) brightness(0.7); }
 
-.btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.55), 0 1px 0 #6b4a2c;
-}
+.btn-go { background: var(--visor-ambar); color: var(--visor-noche); border-color: var(--visor-ambar); }
+.btn-go:focus-visible { outline-color: var(--visor-noche); }
 
-.btn:disabled {
-  filter: saturate(0.35) brightness(0.7);
-  box-shadow: inset 0 2px 0 rgba(255, 240, 215, 0.25), 0 2px 0 #4a3320;
-}
-
-.btn-go {
-  background: linear-gradient(#9ed99b, #6fb86c 45%, #4f9a4e);
-  box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 3px 0 #2f6b30;
-}
-
-.btn-go:hover:not(:disabled) { box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 4px 0 #2f6b30; }
-.btn-go:active:not(:disabled) { box-shadow: inset 0 2px 0 rgba(240, 255, 235, 0.6), 0 1px 0 #2f6b30; }
-
-.btn-danger {
-  background: linear-gradient(#e59a86, #c4432e 50%, #9b3423);
-  color: #fff2ea;
-  box-shadow: inset 0 2px 0 rgba(255, 220, 210, 0.4), 0 3px 0 #6d2317;
-}
+.btn-danger { background: var(--visor-alerta); color: var(--visor-noche); border-color: var(--visor-alerta); }
 
 .btn-block {
   width: 100%;
@@ -734,15 +713,12 @@ button:disabled {
    porque el relieve es lo que invita, y aquí lo que invita ya es el otro. */
 .btn-ghost {
   background: none;
-  box-shadow: none;
   border-color: transparent;
-  color: var(--paper-faint);
+  clip-path: none;
+  color: var(--paper-dim);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  box-shadow: none;
-  color: var(--paper);
-}
+.btn-ghost:hover:not(:disabled) { color: var(--paper); }
 
 /* Reiniciar, armado: la frase que borra la partida arriba y la salida debajo. En columna y no en
    fila para que el botón rojo conserve el ancho entero — es el que hay que leer, y un rojo a media
@@ -786,11 +762,11 @@ button:disabled {
   justify-content: center;
   align-items: center;
   padding: 7px 4px 6px;
-  background: linear-gradient(#8a6242, #6d4c33);
-  color: #d8bd9b;
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px 4px 2px 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.28);
+  background: #122231;
+  color: #9cc3d0;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0 4px 2px 2px;
+  box-shadow: inset 0 1px 0 transparent;
   cursor: pointer;
   transition: transform var(--fast) var(--ease-out), color var(--fast) var(--ease-out);
 }
@@ -798,8 +774,8 @@ button:disabled {
 .console-tab:hover { color: var(--paper); transform: translateY(-1px); }
 
 .console-tab.is-active {
-  background: linear-gradient(#d9b98c, #b8925f);
-  color: var(--ink);
+  background: #16303f;
+  color: var(--visor-cian);
   box-shadow: inset 0 2px 0 rgba(255, 245, 225, 0.6);
 }
 
@@ -815,7 +791,7 @@ button:disabled {
   padding: 8px 10px;
   background: #3a1f1a;
   border: 2px solid var(--crit);
-  border-radius: 3px;
+  border-radius: 0;
   color: #ffb8a3;
   font-size: 11.5px;
   line-height: 1.45;
@@ -827,7 +803,7 @@ button:disabled {
   overflow-y: auto;
   padding: 12px;
   scrollbar-width: thin;
-  scrollbar-color: #b08256 #2a1c12;
+  scrollbar-color: #4c8aa0 #122231;
 }
 
 .console-body::-webkit-scrollbar {
@@ -835,23 +811,23 @@ button:disabled {
 }
 
 .console-body::-webkit-scrollbar-track {
-  background: #2a1c12;
-  border-radius: 5px;
+  background: #122231;
+  border-radius: 0;
 }
 
 .console-body::-webkit-scrollbar-thumb {
-  background: linear-gradient(#b08256, #8a6242);
-  border: 2px solid #2a1c12;
-  border-radius: 5px;
+  background: #4c8aa0;
+  border: 2px solid #122231;
+  border-radius: 0;
 }
 
 /* ── vocabulario de fichas, compartido por todos los paneles ── */
 
 .card {
-  background: rgba(26, 18, 15, 0.82);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
-  box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.1);
+  background: rgba(18, 34, 49, 0.82);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 transparent;
   padding: 12px;
   margin-bottom: 10px;
 }
@@ -871,8 +847,8 @@ button:disabled {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  border: 2px solid var(--hud-edge);
+  border-radius: 0;
+  border: 1px solid var(--hud-edge);
   background: rgba(0, 0, 0, 0.3);
 }
 
@@ -988,7 +964,7 @@ button.tag {
   padding: 3px 8px;
   background: none;
   border: 1px solid currentColor;
-  border-radius: 5px;
+  border-radius: 0;
   cursor: pointer;
 }
 
@@ -1004,8 +980,8 @@ button.tag {
 .track {
   height: 8px;
   margin: 5px 0 9px;
-  border-radius: 4px;
-  background: #2a1c12;
+  border-radius: 0;
+  background: #122231;
   overflow: hidden;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
@@ -1053,7 +1029,7 @@ button.tag {
   padding: 8px 10px;
   background: rgba(58, 31, 26, 0.9);
   border: 2px solid var(--crit);
-  border-radius: 3px;
+  border-radius: 0;
   color: #ffb8a3;
   font-size: 11.5px;
   line-height: 1.5;
@@ -1116,7 +1092,7 @@ button.alarm:hover { filter: brightness(1.2); }
   margin: 0 0 8px;
   padding: 10px 8px;
   background: rgba(0, 0, 0, 0.3);
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 .chain-arrow {
@@ -1130,7 +1106,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .clickable:hover {
-  border-color: #b08256;
+  border-color: #4c8aa0;
   transform: translateY(-1px);
 }
 
@@ -1138,9 +1114,9 @@ button.alarm:hover { filter: brightness(1.2); }
 .build-card {
   display: flex;
   flex-direction: column;
-  background: rgba(26, 18, 15, 0.82);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  background: rgba(18, 34, 49, 0.82);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   padding: 8px;
   cursor: grab;
   user-select: none;
@@ -1148,7 +1124,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .build-card:hover {
-  border-color: #b08256;
+  border-color: #4c8aa0;
   transform: translateY(-2px);
 }
 
@@ -1160,8 +1136,8 @@ button.alarm:hover { filter: brightness(1.2); }
   height: 76px;
   display: grid;
   place-content: center;
-  border-radius: 3px;
-  background: #d5a874;
+  border-radius: 0;
+  background: #122231;
   margin-bottom: 7px;
   position: relative;
 }
@@ -1190,7 +1166,7 @@ button.alarm:hover { filter: brightness(1.2); }
 /* El botón que sustituye a la frase deja el mismo aire bajo ella. */
 .build-card-detail > .btn { margin-bottom: 7px; }
 /* El color del recurso no se lee sobre el dorado del botón: va sobre fondo oscuro. */
-.build-card-detail > .btn .res-icon { padding: 2px; border-radius: 3px; background: rgba(26, 18, 15, 0.85); }
+.build-card-detail > .btn .res-icon { padding: 2px; border-radius: 0; background: rgba(18, 34, 49, 0.85); }
 
 /* El «?», en la esquina del dibujo. */
 .build-card-info,
@@ -1202,7 +1178,7 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 0;
   border: 1px solid var(--hud-edge);
   border-radius: 50%;
-  background: rgba(26, 18, 15, 0.85);
+  background: rgba(18, 34, 49, 0.85);
   color: var(--paper-dim);
   cursor: pointer;
 }
@@ -1223,9 +1199,9 @@ button.alarm:hover { filter: brightness(1.2); }
   place-items: center;
   height: 34px;
   padding: 0;
-  background: rgba(26, 18, 15, 0.82);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  background: rgba(18, 34, 49, 0.82);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   cursor: pointer;
 }
 
@@ -1275,7 +1251,7 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 8px;
   margin-top: auto;
   padding-top: 6px;
-  border-top: 1px solid rgba(176, 130, 86, 0.3);
+  border-top: 1px solid rgba(76, 138, 160, 0.3);
 }
 
 .build-card-cost { justify-content: space-between; }
@@ -1402,8 +1378,8 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 0;
   background: var(--hud-well);
   color: var(--paper);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   cursor: pointer;
 }
 
@@ -1439,7 +1415,7 @@ button.alarm:hover { filter: brightness(1.2); }
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(20, 12, 9, 0.62);
+  background: rgba(7, 16, 26, 0.62);
   animation: scrim-in 220ms ease-out both;
 }
 
@@ -1452,8 +1428,8 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 10px;
   padding: 16px;
   background: var(--hud-plate);
-  border: 2px solid var(--hud-edge);
-  border-radius: 8px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   box-shadow: inset 0 2px 0 var(--hud-lip), 0 10px 24px rgba(0, 0, 0, 0.55);
   /* Llega como llega el hallazgo: de golpe y pasándose un poco de largo. */
   animation: notice-land 300ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
@@ -1493,8 +1469,8 @@ button.alarm:hover { filter: brightness(1.2); }
   width: 100px;
   height: 100px;
   background: var(--hud-well);
-  border: 2px solid var(--hud-edge);
-  border-radius: 6px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
 }
 
 .notice-id {
@@ -1522,7 +1498,7 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 4px 12px;
   padding: 7px 9px;
   background: var(--hud-well);
-  border-radius: 5px;
+  border-radius: 0;
   font-family: var(--cifras);
   font-size: 11px;
   color: var(--paper-dim);
@@ -1597,7 +1573,7 @@ button.alarm:hover { filter: brightness(1.2); }
   margin-left: 8px;
   padding: 1px 6px;
   border: 1px solid var(--hud-edge);
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 10px;
   letter-spacing: 0.06em;
 }
@@ -1624,15 +1600,15 @@ button.alarm:hover { filter: brightness(1.2); }
 .help-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .help-tools .btn { flex: 1 1 auto; min-height: 40px; }
 .help-tools .help-switch { justify-content: space-between; gap: 8px; }
-.help-tools.is-pruebas { padding-top: 8px; border-top: 1px solid rgba(176, 130, 86, 0.45); }
+.help-tools.is-pruebas { padding-top: 8px; border-top: 1px solid rgba(76, 138, 160, 0.45); }
 /* El interruptor, dibujado: verde encendido y gris apagado. */
 .help-knob {
   position: relative;
   flex: none;
   width: 30px;
   height: 16px;
-  border: 2px solid var(--hud-edge);
-  border-radius: 8px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   background: #827a74;
 }
 .help-knob::after {
@@ -1660,8 +1636,8 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 2px;
   min-width: 52px;
   padding: 4px 6px;
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   background: transparent;
   color: var(--paper);
   font: inherit;
@@ -1716,13 +1692,13 @@ button.alarm:hover { filter: brightness(1.2); }
   margin: 0;
   padding: 3px;
   background: var(--hud-well);
-  border-radius: 4px;
+  border-radius: 0;
 }
 .aviso-explorador {
   padding: 10px 18px;
   background: var(--hud-plate);
-  border: 2px solid var(--hud-edge);
-  border-radius: 8px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   box-shadow: inset 0 2px 0 var(--hud-lip), 0 10px 24px rgba(0, 0, 0, 0.55);
   font-size: 12px;
   color: var(--paper);
@@ -1790,7 +1766,7 @@ button.alarm:hover { filter: brightness(1.2); }
   background: rgba(30, 20, 16, 0.78);
   color: #c9a8ff;
   border: 2px solid #6b4a8a;
-  border-radius: 5px;
+  border-radius: 0;
   cursor: pointer;
   font-family: var(--cifras);
   font-size: 10px;
@@ -1834,7 +1810,7 @@ button.alarm:hover { filter: brightness(1.2); }
 /* Encendido: ámbar de obra, que es el color con el que el juego habla del reloj — y con relleno,
    porque mientras esté encendido todo lo que se lea de cuadrillas y de tiempos es mentira. */
 .hud-debug.is-on {
-  background: linear-gradient(#f0c98e, #d9a94a 45%, #b8862f);
+  background: #ffb03a;
   color: var(--ink);
   border-color: var(--hud-edge);
   font-weight: 700;
@@ -1865,7 +1841,7 @@ button.alarm:hover { filter: brightness(1.2); }
   gap: 2px;
   padding: 3px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 0;
   opacity: 0.6;
 }
 .escuadra-uno.va { border-color: var(--paper-dim); opacity: 1; }
@@ -1873,21 +1849,21 @@ button.alarm:hover { filter: brightness(1.2); }
 .escuadra-plegada {
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 0;
   background: none;
   color: var(--paper);
   font: inherit;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.escuadra-plegada:hover .escuadra-uno { background: rgba(255, 225, 190, 0.08); }
+.escuadra-plegada:hover .escuadra-uno { background: transparent; }
 .escuadra-cuantos { display: flex; align-items: center; gap: 3px; }
 .escuadra-cuantos button {
   width: 24px;
   height: 24px;
   padding: 0;
   border: 1px solid var(--paper-dim);
-  border-radius: 4px;
+  border-radius: 0;
   background: none;
   color: var(--paper);
   font-size: 16px;
@@ -1920,7 +1896,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .celda-gigante {
   padding: 2px 7px;
   border: 1px solid currentColor;
-  border-radius: 5px;
+  border-radius: 0;
   font-family: var(--letra);
   font-size: 11.5px;
   font-weight: 700;
@@ -1931,7 +1907,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .celda-plaga {
   padding: 2px 7px;
   border: 1px solid currentColor;
-  border-radius: 5px;
+  border-radius: 0;
   font-family: var(--letra);
   font-size: 11.5px;
   font-weight: 700;
@@ -2025,9 +2001,9 @@ button.alarm:hover { filter: brightness(1.2); }
 .world-board {
   display: flex;
   justify-content: center;
-  background: rgba(20, 14, 11, 0.5);
+  background: rgba(7, 16, 26, 0.5);
   border: 1px solid rgba(230, 201, 164, 0.14);
-  border-radius: 5px;
+  border-radius: 0;
   padding: 6px;
 }
 
@@ -2089,7 +2065,7 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .stock-tag {
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: 0;
   font-size: 9.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2117,7 +2093,7 @@ button.alarm:hover { filter: brightness(1.2); }
    partida, solo cuenta lo que hay. */
 .hud-debug.is-stock {
   color: #d8cbb4;
-  border-color: #4a4038;
+  border-color: #23414f;
 }
 
 
@@ -2131,8 +2107,8 @@ button.alarm:hover { filter: brightness(1.2); }
   min-height: 36px;
   padding: 6px 10px;
   background: var(--hud-well);
-  border: 2px solid var(--hud-edge);
-  border-radius: 3px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   color: var(--paper);
   font-size: 12px;
   text-align: left;
@@ -2320,7 +2296,7 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .games-flag {
   padding: 2px 6px;
-  border-radius: 3px;
+  border-radius: 0;
   background: rgba(217, 169, 74, 0.18);
   border: 1px solid rgba(217, 169, 74, 0.5);
   color: #f0c98e;
@@ -2410,7 +2386,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .coach-ring {
   position: fixed;
   border: 2px solid #e8c15a;
-  border-radius: 6px;
+  border-radius: 0;
   box-shadow:
     0 0 0 3px rgba(232, 193, 90, 0.22),
     0 0 26px rgba(232, 193, 90, 0.45);
@@ -2429,7 +2405,7 @@ button.alarm:hover { filter: brightness(1.2); }
   position: fixed;
   pointer-events: auto;
   padding: 11px 13px 12px;
-  background: #14100d;
+  background: #0b1420;
   border-color: rgba(232, 193, 90, 0.75);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -2656,15 +2632,15 @@ button.alarm:hover { filter: brightness(1.2); }
   width: 22px;
   height: 22px;
   padding: 0;
-  background: rgba(26, 18, 15, 0.55);
+  background: rgba(18, 34, 49, 0.55);
   color: var(--paper-dim);
   border: 1px solid var(--hud-edge);
-  border-radius: 3px;
+  border-radius: 0;
   cursor: pointer;
   transition: color var(--fast) var(--ease-out), background var(--fast) var(--ease-out);
 }
 
-.pop-close:hover { color: var(--paper); background: rgba(26, 18, 15, 0.85); }
+.pop-close:hover { color: var(--paper); background: rgba(18, 34, 49, 0.85); }
 
 /* ── el menú de construcción ───────────────────────────────────────────────── */
 
@@ -2696,7 +2672,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .fleet-chip {
   display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 8px;
-  background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 6px;
+  background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 0;
   color: inherit; cursor: pointer;
 }
 .fleet-chip[aria-expanded='true'] { border-color: var(--amber); }
@@ -2965,7 +2941,7 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 .bandeja-caja { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; padding: 6px; }
 .bandeja-fila { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 6px; }
-.bandeja-fila.is-bloqueadas { padding-bottom: 6px; border-bottom: 1px solid rgba(176, 130, 86, 0.3); }
+.bandeja-fila.is-bloqueadas { padding-bottom: 6px; border-bottom: 1px solid rgba(76, 138, 160, 0.3); }
 /* La chapa de la causa, delante de su grupo, algo separada del anterior. */
 .bandeja-grupo { display: flex; gap: 6px; }
 .bandeja-grupo:not(:first-child) { margin-left: 8px; }
@@ -2981,9 +2957,9 @@ button.alarm:hover { filter: brightness(1.2); }
   font-size: 18px;
 }
 button.bandeja-causa {
-  background: rgba(26, 18, 15, 0.82);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  background: rgba(18, 34, 49, 0.82);
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   cursor: pointer;
 }
 button.bandeja-causa:hover { border-color: var(--amber); }
@@ -2995,10 +2971,10 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   gap: 4px;
   width: 56px;
   min-height: 96px;
-  background: rgba(26, 18, 15, 0.82);
+  background: rgba(18, 34, 49, 0.82);
   color: var(--amber);
-  border: 2px solid var(--hud-edge);
-  border-radius: 4px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
   cursor: pointer;
 }
 .bandeja-candado.is-on { border-color: var(--amber); }
@@ -3025,7 +3001,7 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--hud-well);
   color: var(--familia);
 }
@@ -3037,7 +3013,7 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   width: 220px;
   margin: 0;
   padding: 8px 10px;
-  background: #2a1c12;
+  background: #122231;
   cursor: default;
   text-align: left;
 }
@@ -3195,8 +3171,8 @@ button.bandeja-causa:hover { border-color: var(--amber); }
   justify-content: center;
   padding: 0;
   background: rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(176, 130, 86, 0.5);
-  border-radius: 4px;
+  border: 1px solid rgba(76, 138, 160, 0.5);
+  border-radius: 0;
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -3217,8 +3193,8 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
   gap: 8px;
   min-height: 42px;
   padding: 3px 8px;
-  border: 1px solid rgba(176, 130, 86, 0.4);
-  border-radius: 4px;
+  border: 1px solid rgba(76, 138, 160, 0.4);
+  border-radius: 0;
 }
 .taller-lista li.is-sin-plano { border-color: transparent; }
 .taller-lista li.is-sin-plano > .res-icon { opacity: 0.45; }
@@ -3245,7 +3221,18 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .maquinas-pestana {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
   min-height: 56px; padding: 5px 2px; font: inherit; font-size: 11px; cursor: pointer;
-  color: var(--paper-dim); background: var(--hud-well); border: 1px solid transparent; border-radius: 5px;
+  color: var(--paper-dim); background: var(--hud-well); border: 1px solid transparent; border-radius: 0;
 }
 .maquinas-pestana.is-activa { border-color: var(--amber); color: var(--paper); }
 .maquinas-pestana:disabled { opacity: 0.45; cursor: default; }
+
+/* ── el visor en los menús del mapa (el dueño, 1/1/2027) ───────────────────────────────────── */
+
+/* Una sola superficie: la ficha de la celda ya no lleva marco dentro de marco. */
+.parcel-pop { padding: 6px; }
+.parcel-pop .pop-body { border: 0; background: none; }
+.coach-card { border-color: var(--visor-ambar); }
+.taller-lista li:not(.is-sin-plano) { background: var(--visor-chapa); }
+.maquinas-pestana.is-activa { border-color: var(--visor-cian); color: var(--visor-cian); }
+/* Sobre el ámbar, el icono de la moneda (ámbar también) no se veía: va en el color del texto. */
+.btn-go .res-icon, .btn-danger .res-icon { color: inherit !important; }
