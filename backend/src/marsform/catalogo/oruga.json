@@ -2,7 +2,7 @@
   "niveles": [
     {"key": "facil", "desde_anillo": 1, "ritmo": 0.85, "vida": 1.2, "dano": 0.22, "cosa": 2.2, "gigante": false},
     {"key": "normal", "desde_anillo": 3, "ritmo": 1.05, "vida": 1.4, "dano": 0.4, "cosa": 1.7, "gigante": true},
-    {"key": "dificil", "desde_anillo": 6, "ritmo": 1.92, "vida": 2.4, "dano": 0.99, "cosa": 1.4, "gigante": true}
+    {"key": "dificil", "desde_anillo": 6, "ritmo": 2.21, "vida": 2.4, "dano": 0.99, "cosa": 1.4, "gigante": true}
   ],
   "lejos": {"desde_anillo": 7, "paso": 0.05, "tope": 0.5},
   "brigada": {"fuerza": 4, "minimo": 0.75},
