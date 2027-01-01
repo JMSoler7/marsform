@@ -15,6 +15,7 @@ import Pista from '../components/Pista'
 import Coach from '../components/Coach'
 import TutorialQuestion from '../components/TutorialQuestion'
 import { formatAmount } from '../game/resources'
+import { apuntaMejorasVistas, hayMejoraNueva, olvidaMejorasVistas } from '../game/mejoras'
 import { CELL, cellAction, opensDetail } from '../game/selection'
 import Muralla from '../components/Muralla'
 import APie from '../components/APie'
@@ -253,6 +254,11 @@ export default function GamePage() {
   const selectedAction = selected && config
     ? cellAction(selectedParcel, { origin, x: selected.x, y: selected.y })
     : null
+  // La moneda de «Máquinas»: con ella abierta y a la vista, lo que está al alcance queda visto.
+  const viendoMaquinas = panel === 'machines' && !conquista && !raid && !loot
+  useEffect(() => {
+    if (viendoMaquinas) apuntaMejorasVistas(player)
+  }, [viendoMaquinas, player])
   /** Escape, sin nada abierto encima: suelta la celda y cierra lo que haya sobre la barra. */
   useEscape(() => {
     setSelected(null)
@@ -395,6 +401,7 @@ export default function GamePage() {
       // El tutorial no vuelve: es de la cuenta, no de la partida. Está en la Ayuda.
       setReview(null)
       setPanel(null)
+      olvidaMejorasVistas(player)
       await loadMap()
       setFocus({ ...origin, at: Date.now() })
     } catch (e) {
@@ -723,6 +730,7 @@ export default function GamePage() {
         <BarraAcciones
           player={player}
           machinesOpen={panel === 'machines'}
+          mejoraNueva={panel !== 'machines' && hayMejoraNueva(player)}
           helpOpen={panel === 'help'}
           onMachines={() => toggle('machines')}
           onLoot={handleLoot}
