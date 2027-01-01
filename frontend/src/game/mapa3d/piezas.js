@@ -16,6 +16,7 @@ import { B, C, lados, T, une, varios } from '../muralla/piezas'
 import { ALTURAS, ESCALA_TRAMOS } from '../../render/medidas'
 import { bastion, baseDeBastion, MODULOS } from './bastiones'
 import { MONTON, pozo } from './pozos'
+import { ciudadela } from './ciudadela'
 import { ruido } from './ruido'
 import { CS } from './vista'
 
@@ -39,27 +40,6 @@ function aplana(grupo) {
   })
   return [...por].map(([m, { gs, sombra }]) => ({ g: gs.length > 1 ? mergeGeometries(gs) : gs[0], m, sombra }))
 }
-
-/** El módulo de aterrizaje, en el centro de la colonia. */
-const nucleo = () => une(
-  T('#4a4d56', [0, 0, 0], [0, 0.18, 0], 1.75, 1.7, 20), T('#e8c08a', [0, 0.16, 0], [0, 0.2, 0], 1.45, 1.45, 20),
-  T('#6b6f79', [0, 0.17, 0], [0, 0.22, 0], 1.3, 1.3, 20),
-  varios(4, (i) => {
-    const a = (i * PI) / 2 + PI / 4
-    return [T('#8b8f99', [cos(a) * 1.25, 0.2, sin(a) * 1.25], [cos(a) * 0.6, 1.2, sin(a) * 0.6], 0.09, 0.07, 6),
-      T('#4a4d56', [cos(a) * 1.25, 0.2, sin(a) * 1.25], [cos(a) * 1.25, 0.3, sin(a) * 1.25], 0.24, 0.2, 10)]
-  }),
-  T('#3a3d45', [0, 0.55, 0], [0, 0.95, 0], 0.62, 0.42, 14), T('#e8e4da', [0, 0.95, 0], [0, 2.25, 0], 0.85, 0.8, 16),
-  T('#c65f35', [0, 1.45, 0], [0, 1.7, 0], 0.87, 0.86, 16), T('#c65f35', [0, 2.25, 0], [0, 3.15, 0], 0.8, 0.22, 16),
-  T('#4a4d56', [0, 3.1, 0], [0, 3.75, 0], 0.05, 0.03, 5), C('#4a4d56', 0.5, 0.7, 0.1, 0, 1.35, 0.8),
-)
-const nucleoLuz = () => mergeGeometries([
-  ...varios(6, (i) => {
-    const a = (i * PI) / 3 + PI / 6
-    return new THREE.SphereGeometry(0.1, 8, 6).translate(cos(a) * 0.83, 1.98, sin(a) * 0.83)
-  }),
-  new THREE.SphereGeometry(0.1, 8, 6).translate(0, 3.8, 0),
-])
 
 const costillas = (n, r, alto, color) => varios(n, (k) => {
   const a = (k / n) * PI * 2 + 0.3
@@ -111,7 +91,11 @@ export function crearPiezas() {
       const d = torreGeo()
       return [{ g: d.cuerpo, m: mat.METAL, sombra: true }, { g: d.luz, m: azul, sombra: false }]
     },
-    nucleo: () => [{ g: nucleo(), m: mat.METAL, sombra: true }, { g: nucleoLuz(), m: calido, sombra: false }],
+    /** El Núcleo: la ciudadela (`ciudadela.js`). */
+    nucleo: () => {
+      const c = ciudadela()
+      return [{ g: c.cuerpo, m: mat.METAL, sombra: true }, { g: c.azul, m: azul, sombra: false }, { g: c.calida, m: calido, sombra: false }]
+    },
     /** El filo de la familia: un marco bajo en el suelo, más alto con cada tramo de nivel. */
     peana: () => una(mergeGeometries([[0, -1, 0], [0, 1, 0], [-1, 0, 1], [1, 0, 1]].map(([x, z, g]) => (
       new THREE.BoxGeometry(g ? 0.13 : 3.5, 1, g ? 3.5 : 0.13).translate(x * 1.7, 0.5, z * 1.7)))), blanco),
