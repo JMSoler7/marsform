@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Hordas sin tirones",
+    "texto": "En las batallas a pie los bichos ya no llegan en paquetes con silencios en medio: salen en un goteo continuo que sube y baja. Son los mismos bichos, mejor repartidos. Los que duermen tampoco se levantan todos a la vez: primero los que tienen el ruido más cerca."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los bichos dormidos, dormidos",
     "texto": "Los bichos que duermen en el cañón y en las madrigueras ya no parecen congelados: están echados en el suelo, con las patas recogidas y sin luz, y se levantan al despertar."
   },

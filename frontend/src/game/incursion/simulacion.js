@@ -144,6 +144,24 @@ export function crearIncursion(datos) {
   }
   if (!primera) nace(2, ...C.guardian, true)
 
+  /**
+   * De las grietas del nido salen de uno en uno, no en paquetes (#952): los mismos `n` cada
+   * `periodo` segundos, todos los de una tanda por la misma grieta. `espera` guarda lo que falta
+   * para el siguiente.
+   */
+  const grieta = { quedan: 0, en: null }
+  function gotea(periodo, n, gordos, espera) {
+    if (grieta.quedan <= 0) {
+      grieta.quedan = n
+      grieta.en = C.grietas[floor(R() * C.grietas.length)]
+      emite('sale', { x: grieta.en[0], z: grieta.en[1] })
+    }
+    grieta.quedan--
+    const [x, z] = grieta.en
+    nace(R() < gordos ? 1 : 0, x + rr(-2, 2), z + rr(-2, 2))
+    espera(periodo / n)
+  }
+
   function salen(dt) {
     const vivos = P.bichos.reduce((n, b) => n + (!b.dead && !b.dormido), 0)
     const huye = S.fase === 'huida'
@@ -160,10 +178,7 @@ export function crearIncursion(datos) {
     if (S.fase === 'carga' || (huye && hypot(yo.x - nx, yo.z - nz) < 35)) {
       S.oleada -= dt
       if (S.oleada <= 0 && vivos < TOPE - 8) {
-        S.oleada = (huye ? 1.2 : 1.7) * flojo
-        const [x, z] = C.grietas[floor(R() * C.grietas.length)]
-        for (let i = 0; i < cuantos(huye ? 6 : 7); i++) nace(R() < 0.2 ? 1 : 0, x + rr(-2, 2), z + rr(-2, 2))
-        emite('sale', { x, z })
+        gotea((huye ? 1.2 : 1.7) * flojo, cuantos(huye ? 6 : 7), 0.2, (s) => { S.oleada = s })
       }
     }
     // En la huida, en cada paso hay unos cuantos que salen del suelo por delante.
@@ -171,7 +186,12 @@ export function crearIncursion(datos) {
     C.emboscadas.forEach(([x, z], i) => {
       if (S.emboscadas.has(i) || hypot(x - yo.x, z - yo.z) > 17) return
       S.emboscadas.add(i)
-      for (let k = 0; k < cuantos(C.enEmboscada); k++) nace(k % 4 === 3 ? 1 : 0, x + rr(-3, 3), z + rr(-3, 3))
+      // No todos a la vez: van brotando en un segundo largo.
+      for (let k = 0; k < cuantos(C.enEmboscada); k++) {
+        const b = nace(k % 4 === 3 ? 1 : 0, x + rr(-3, 3), z + rr(-3, 3))
+        b.stun = k * 0.09
+        b.sale = 0.5 + b.stun
+      }
       emite('brota', { x, z })
     })
   }
@@ -207,10 +227,7 @@ export function crearIncursion(datos) {
       S.defensa -= dt
       const vivos = P.bichos.reduce((n, b) => n + (!b.dead && !b.dormido), 0)
       if (S.defensa <= 0 && vivos < TOPE - 20) {
-        S.defensa = NIDO.defensa * (primera ? 1.8 : 1)
-        const [x, z] = C.grietas[floor(R() * C.grietas.length)]
-        for (let i = 0; i < cuantos(4); i++) nace(R() < 0.25 ? 1 : 0, x + rr(-2, 2), z + rr(-2, 2))
-        emite('sale', { x, z })
+        gotea(NIDO.defensa * (primera ? 1.8 : 1), cuantos(4), 0.25, (s) => { S.defensa = s })
       }
     }
     if (S.fase === 'ida' && coraza.sellado && q < CARGA.cerca) {

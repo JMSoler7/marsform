@@ -147,10 +147,8 @@ export function crearConquista(datos) {
       h.vida -= dt
       h.sale -= dt
       if (h.sale > 0 || vivos() >= G.tope) continue
-      h.sale = 1.6 / sqrt(N.ritmo)
-      for (let k = 0; k < 3; k++) {
-        P.nace(0, h.x + rr(-1, 1), h.z + rr(-1, 1), false, CASTAS[0].hp * N.vida, { va: h.va.down ? null : h.va })
-      }
+      h.sale = 1.6 / 3 / sqrt(N.ritmo)
+      P.nace(0, h.x + rr(-1, 1), h.z + rr(-1, 1), false, CASTAS[0].hp * N.vida, { va: h.va.down ? null : h.va })
     }
   }
 
@@ -349,7 +347,18 @@ export function crearConquista(datos) {
         va: objetivo(), ...(extra.blindado ? { coraza: 0.45 } : {}), ...extra,
       })
     }
-    emite('sale', { x: nido.x, z: nido.z })
+    if (caben > 1 || (nido.paridos = (nido.paridos ?? 0) + 1) % 5 === 0) emite('sale', { x: nido.x, z: nido.z })
+  }
+
+  /**
+   * Cuánto respira el nido, de `flojo` a `fuerte`: la misma media que con oleada y calma por
+   * turnos, pero subiendo y bajando sin escalón (#952).
+   */
+  function aliento() {
+    const ciclo = RESPIRA.sube + RESPIRA.baja
+    const media = (RESPIRA.sube * RESPIRA.fuerte + RESPIRA.baja * RESPIRA.flojo) / ciclo
+    const onda = min(media - RESPIRA.flojo, RESPIRA.fuerte - media)
+    return media - cos((nido.aire / ciclo) * PI * 2) * onda
   }
 
   function nidoVive(dt) {
@@ -380,10 +389,11 @@ export function crearConquista(datos) {
     const furia = n === pilones.length ? 1.25 : 1
     // Cuanto más encerrado, más salen. Y sin encender nada tampoco se está quieto.
     nido.sale += dt * (G.ritmo + G.sube * n + min(1.2, S.t / 90) + max(0, S.t - tope) / 25)
-      * furia * N.ritmo * (oleada ? RESPIRA.fuerte : RESPIRA.flojo)
-    if (nido.sale >= 5) {
-      nido.sale -= 5
-      pare(5)
+      * furia * N.ritmo * aliento()
+    // De uno en uno: un goteo, no paquetes de cinco.
+    while (nido.sale >= 1) {
+      nido.sale -= 1
+      pare(1)
     }
   }
 

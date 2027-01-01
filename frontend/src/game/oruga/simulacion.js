@@ -205,10 +205,14 @@ export function crearConquista(datos) {
     }
     return { x: 25, z: rr(-15, 15) }
   }
-  /** Una horda que se anuncia con una flecha y sale de `o` al cabo de `falta` segundos. */
-  function oleada(o, n, { va = oruga, falta = 2.5, gordos = 0.1, tope = Infinity } = {}) {
+  /**
+   * Una horda que se anuncia con una flecha y empieza a salir de `o` al cabo de `falta` segundos.
+   * No sale de golpe: gotea durante `dura` segundos, lo que tarda en llegar la siguiente, para que
+   * el campo no se quede vacío entre una y otra (#952).
+   */
+  function oleada(o, n, { va = oruga, falta = 2.5, gordos = 0.1, tope = Infinity, dura = 5 } = {}) {
     const cuantos = min(tope, max(1, round(n * N.ritmo)))
-    S.vienen.push({ x: o.x, z: o.z, n: cuantos, va, falta, gordos })
+    S.vienen.push({ x: o.x, z: o.z, n: cuantos, va, falta, gordos, cada: dura / cuantos, gota: 0, fuera: false })
     emite('oleada')
     return cuantos
   }
@@ -216,13 +220,19 @@ export function crearConquista(datos) {
     for (const v of S.vienen) {
       v.falta -= dt
       if (v.falta > 0) continue
-      const n = max(0, min(v.n, 120 - vivos()))
-      // En el asedio, los que no caben esperan su turno: la horda tiene un número.
-      v.n = S.fase === 'asedio' ? v.n - n : 0
-      if (v.n > 0) v.falta = 0.5
-      if (!n) continue
-      for (let k = 0; k < n; k++) nace(R() < v.gordos ? 1 : 0, v.x + rr(-3.5, 3.5), v.z + rr(-3.5, 3.5), { va: v.va })
-      emite('sale', { x: v.x, z: v.z })
+      if (!v.fuera) {
+        v.fuera = true
+        emite('sale', { x: v.x, z: v.z })
+      }
+      // Los que no caben esperan su turno: la horda tiene un número.
+      v.gota += dt
+      while (v.n > 0 && v.gota >= v.cada && vivos() < 120) {
+        v.gota -= v.cada
+        v.n--
+        nace(R() < v.gordos ? 1 : 0, v.x + rr(-3.5, 3.5), v.z + rr(-3.5, 3.5), { va: v.va })
+      }
+      // Con el campo lleno no se acumulan para salir luego todos a la vez.
+      v.gota = min(v.gota, v.cada * 3)
     }
     S.vienen = S.vienen.filter((v) => v.n > 0)
   }
@@ -233,7 +243,7 @@ export function crearConquista(datos) {
     S.parte = oruga.s / total
     if (relevo <= 0) {
       relevo = 7 - S.parte * 2
-      for (let k = 0; k < 2; k++) oleada(fuera(k * PI, (k + 1) * PI, 24), 12 + S.parte * 10)
+      for (let k = 0; k < 2; k++) oleada(fuera(k * PI, (k + 1) * PI, 24), 12 + S.parte * 10, { dura: relevo - 1 })
     }
     if (oruga.s >= total) planta()
   }
@@ -258,8 +268,8 @@ export function crearConquista(datos) {
       relevo = 4.6 - salida * 1.4
       lado = (lado + 1) % 3
       const [a0, a1] = [[-1.4, -0.5], [0.5, 1.4], [-0.45, 0.45]][lado]
-      reserva -= oleada(fuera(a0, a1), 21 + salida * 12, { gordos: 0.1 + salida * 0.12, tope: reserva })
-      if (salida > 0.7 && reserva > 0) reserva -= oleada(fuera(-1.4, 1.4), 13, { va: null, tope: reserva })
+      reserva -= oleada(fuera(a0, a1), 21 + salida * 12, { gordos: 0.1 + salida * 0.12, tope: reserva, dura: relevo })
+      if (salida > 0.7 && reserva > 0) reserva -= oleada(fuera(-1.4, 1.4), 13, { va: null, tope: reserva, dura: relevo })
     }
     if (N.gigante && !gigante && salida > 0.45) {
       gigante = true
