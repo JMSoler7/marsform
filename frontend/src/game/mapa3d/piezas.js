@@ -134,6 +134,7 @@ export function crearPiezas() {
   const nidoViejo = brillo('#ff5a1c', 1.8)
   const blanco = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.6 })
   const una = (g, m, sombra = true) => [{ g, m, sombra }]
+  const apagada = M('#55443a')
 
   const recetas = {
     muro: () => {
@@ -187,9 +188,26 @@ export function crearPiezas() {
     'extractor:minerales': () => una(mergeGeometries([torreta(), une(vetas.minerales()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8)]), mat.METAL),
     ...Object.fromEntries(Object.entries(EMBLEMAS).map(
       ([key, [color, emblema]]) => [`modulo:${key}`, () => una(armeria(color, emblema()), mat.METAL)])),
+    /** El paso que une un módulo con su taller (§24): un tubo bajo con su línea de luz, de largo 1. */
+    pasarela: () => [{ g: une(C('#4a4d56', 1.15, 0.12, 1, 0, 0.06, 0), C('#8b8f99', 0.7, 0.34, 1, 0, 0.29, 0),
+      lados((s) => C('#d9a13a', 0.09, 0.16, 1, s * 0.53, 0.18, 0))), m: mat.METAL, sombra: true },
+    { g: new THREE.BoxGeometry(0.16, 0.05, 1).translate(0, 0.48, 0), m: azul, sombra: false }],
+    /** La base de un módulo, de alto 1: se estira con su nivel. */
+    zocalo: () => una(une(C('#4a4d56', 2.7, 1, 2.6, 0, 0.5, 0)), mat.METAL),
     trazo: () => una(new THREE.BoxGeometry(1, 0.07, 0.07), brillo('#ffd890', 3), false),
     gota: () => una(ico(0.12, 0), M('#8fbf3a'), false),
     ...Object.fromEntries(varios(4, (f) => [`roca${f}`, () => una(roca(f), mat.VC)])),
+  }
+
+  /** El nivel sin cifras: una barra de diez luces en el borde de la base, con `n` encendidas. */
+  function barra(n) {
+    const luces = (desde, hasta) => mergeGeometries(varios(hasta - desde, (i) =>
+      new THREE.BoxGeometry(0.19, 0.14, 0.34).translate((desde + i - 4.5) * 0.25, 0.07, 0)))
+    return [
+      { g: une(C('#2b2d33', 2.62, 0.06, 0.46, 0, 0.03, 0)), m: mat.METAL, sombra: false },
+      { g: luces(0, n), m: calido, sombra: false },
+      ...(n < 10 ? [{ g: luces(n, 10), m: apagada, sombra: false }] : []),
+    ]
   }
 
   const hechas = new Map()
@@ -204,6 +222,7 @@ export function crearPiezas() {
   function haz(clave) {
     if (recetas[clave]) return recetas[clave]()
     const [tipo, que, n] = clave.split(':')
+    if (tipo === 'nivel') return barra(Number(que))
     if (tipo === 'edificio') {
       try { return aplana(modeloEdificio(que, mat)) } catch { return null }
     }

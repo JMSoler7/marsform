@@ -210,6 +210,26 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     })
   }
 
+  /**
+   * Un módulo (§24): sobre una base que crece con su nivel, con sus luces en el borde de delante, y
+   * unido por una pasarela a su taller.
+   */
+  function modulo(s, x, y, { key, soldier, nivel }) {
+    const cx = medio(x)
+    const cz = medio(y)
+    // Por encima de la pasarela, para que esta nunca tape las luces.
+    const alto = 0.55 + (nivel - 1) * 0.1
+    const taller = (s.player?.soldiers ?? []).find((one) => one.id === soldier)
+    if (taller) {
+      const dx = medio(taller.x) - cx
+      const dz = medio(taller.y) - cz
+      quieto.pon('pasarela', cx + dx / 2, 0, cz + dz / 2, { giro: atan2(dx, dz), s: [1, 1, hypot(dx, dz)] })
+    }
+    quieto.pon('zocalo', cx, 0, cz, { s: [1, alto, 1] })
+    quieto.pon(`modulo:${key}`, cx, alto, cz, { s: 0.85 + (nivel - 1) * 0.025 })
+    quieto.pon(`nivel:${min(10, nivel)}`, cx, alto, cz + 1.1, { s: 1 })
+  }
+
   /** Lo que quedó en pie de una conquista perdida: los siete tramos, abiertos hacia la colonia. */
   function medioMuro(s, { x, y, muralla: alturas }) {
     const lado = max(0, [[-1, 0], [0, -1], [1, 0], [0, 1]].findIndex(([a, b]) => s.mine?.inside(x + a, y + b)))
@@ -350,7 +370,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
         // El patio de un edificio grande no lleva nada: se dibuja entero desde su casilla.
         if (parcel?.blueprint && !parcel.covered && (parcel.building || parcel.level >= 1)) edificio(s, parcel)
         else if (parcel?.extractor) quieto.pon(`extractor:${parcel.extractor}`, medio(x), 0, medio(y), { s: 1 })
-        else if (parcel?.modulo) quieto.pon(`modulo:${parcel.modulo.key}`, medio(x), 0, medio(y), { s: 1 })
+        else if (parcel?.modulo) modulo(s, x, y, parcel.modulo)
       }
     }
     ;(s.player?.niebla?.nidos ?? []).forEach(({ x, y }) => {

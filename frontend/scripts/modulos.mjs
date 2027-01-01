@@ -4,8 +4,8 @@
  *   npm --prefix frontend run modulos:navegador
  *
  * Una cuenta nueva con el tutorial: gana la única batalla que enseña (juega la IA de
- * `muralla-ia.mjs`, a tiempo real), ve el módulo montado, abre «Máquinas», compra la primera mejora
- * del tirador y sigue ganando celdas hasta tomar el taller más cercano, que trae otra máquina.
+ * `muralla-ia.mjs`, a tiempo real), construye el módulo del plano junto al taller, lo sube, abre
+ * «Máquinas», compra la primera mejora del tirador, termina el tutorial y sigue ganando celdas hasta tomar el taller más cercano, que trae otra máquina.
  * Guarda capturas en `frontend/capturas/modulos-*.png`. Solo escritorio.
  *
  * Necesita el entorno de Python del backend (`PYTHONPATH`, base de datos) y el Chromium de Playwright.
@@ -179,47 +179,46 @@ async function juega(base) {
       await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
     }
     await page.locator('[data-conquistar]').waitFor()
-    assert.equal(await page.locator('[data-premio="modulo"]').count(), 1, 'la ficha no dice que da un módulo')
+    assert.equal(await page.locator('[data-premio="plano"]').count(), 1, 'la ficha no dice que da un plano')
     if (intento === 0) await foto('2-ficha')
     ganada = await batalla()
     await alMapa(ganada)
   }
   assert.ok(ganada, 'la IA no gana la primera celda')
 
-  // El módulo, montado solo en la única máquina, en la ficha de la celda y sin ventana delante.
+  const tarjeta = page.locator('.coach-card')
   const premioFicha = page.locator('[data-testid="premio-ficha"]')
   await premioFicha.waitFor()
-  assert.equal(await page.locator('.notice-scrim').count(), 0, 'sale una ventana en el centro')
-  assert.equal(await premioFicha.locator('.is-nuevo').count() > 0, true, 'la ficha no enseña lo ganado')
-  await foto('3-modulo')
-  jugador = await pide('player/')
-  assert.ok(jugador.soldiers[0].modulos.some((one) => one.nivel > 0), 'el módulo no está montado')
-  assert.equal(jugador.modulos_guardados.length, 0)
+  await tarjeta.getByText('Tu primer plano').waitFor()
+  await foto('3-plano')
 
-  // El tour lleva a «Máquinas» y a la primera mejora del tirador.
-  await page.locator('.coach-card').getByText('Has ganado un módulo').waitFor()
+  // Construir en el hueco junto al taller y subirlo un nivel.
+  await page.locator('[data-plano]').click()
+  await tarjeta.getByText('Sube de nivel').waitFor()
+  await foto('4-subir')
+  await page.locator('[data-subir]').click()
+
+  // «Máquinas» y la primera mejora del tirador.
+  await tarjeta.getByText('Tu máquina mejora').waitFor()
+  jugador = await pide('player/')
+  assert.ok(jugador.soldiers[0].modulos.some((one) => one.nivel === 2), 'el módulo no ha subido')
+  await foto('5-base')
   await page.locator('[data-coach="tab-machines"]').click()
-  await page.locator('[data-coach="gunner"]').waitFor()
-  await page.locator('.coach-card').getByText('Tu ametralladora').waitFor()
-  await foto('4-maquinas')
+  await tarjeta.getByText('Tu ametralladora').waitFor()
+  await foto('6-maquinas')
   const barra = page.locator('[data-barra]:not([disabled])').first()
-  if (await barra.count()) {
-    const antes = Number(jugador.money)
-    await barra.click()
-    await page.waitForFunction(() => !document.querySelector('.coach-card')
-      || !/Tu ametralladora/.test(document.querySelector('.coach-card').innerText))
-    jugador = await pide('player/')
-    assert.ok(jugador.tirador.barras.some((one) => one.nivel === 1), 'la mejora no se ha comprado')
-    assert.ok(Number(jugador.money) < antes, 'la mejora no ha costado monedas')
-    console.log(`  mejora del tirador comprada: ${antes} → ${jugador.money} monedas`)
-  } else {
-    console.log('  sin monedas para la primera mejora: el tour lo explica y sigue')
+  assert.ok(await barra.count(), 'no llega para la primera mejora del tirador')
+  await barra.click()
+
+  // El cierre: extractores, niebla, saqueo y el mapa.
+  for (const titulo of ['Extractores', 'Niebla', 'Saqueo', 'Ahora, el mapa']) {
+    await tarjeta.getByText(titulo, { exact: true }).waitFor()
     await page.locator('.coach-card .btn-go').click()
   }
-  await foto('5-tirador')
-  // El resto del tour (niebla, saqueo, salir) se cierra con su aspa.
-  await page.locator('.coach-close').click()
+  await page.locator('.coach').waitFor({ state: 'detached' })
+  assert.equal((await pide('player/')).tutorial, 'no', 'el tutorial no ha terminado')
   await page.keyboard.press('Escape')
+  await foto('7-terminado')
 
   // ── hasta el taller más cercano ───────────────────────────────────────────
   const config = await pide('config/')
@@ -257,7 +256,7 @@ async function juega(base) {
     const esTaller = mejor.x === meta.x && mejor.y === meta.y
     if (esTaller) {
       assert.equal(await page.locator('[data-premio="taller"]').count(), 1, 'la ficha no enseña el taller')
-      await foto('6-ficha-taller')
+      await foto('8-ficha-taller')
     }
     const bien = await batalla()
     await alMapa(bien)
@@ -276,19 +275,19 @@ async function juega(base) {
   assert.ok(tomado, 'no se ha llegado al taller')
   // La máquina nueva se anuncia y queda en el parque, con su número.
   await page.locator('.notice-card').getByText(/recuperad/i).first().waitFor()
-  await foto('7-maquina-nueva')
+  await foto('9-maquina-nueva')
   await page.locator('.notice-card').getByRole('button', { name: 'Al mapa' }).click()
   jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 2, 'el taller no ha dado una máquina')
   await page.locator('[data-coach="tab-machines"]').click()
   assert.equal(await page.locator('[data-testid="maquina"]').count(), 2)
-  await foto('8-dos-maquinas')
+  await foto('10-dos-maquinas')
   // Los talleres que faltan se ven a través de la niebla: de lejos en el mapa.
   await page.keyboard.press('Escape')
   await page.mouse.move(640, 300)
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 600)
   await page.waitForTimeout(1500)
-  await foto('9-niebla')
+  await foto('11-niebla')
   assert.deepEqual(errores, [], `errores en la página:\n${errores.join('\n')}`)
   await contexto.close()
 }

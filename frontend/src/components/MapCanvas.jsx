@@ -42,6 +42,7 @@ import { drawHalfWall, drawWalls } from '../render/wall'
 import { deFrente, enPantalla, rotulaSector, tumbado } from '../game/mapa3d/marcas'
 import { useMapa3d } from '../game/mapa3d/preferencia'
 import { casillasVistas, vista } from '../game/mapa3d/vista'
+import { baseDe } from '../game/talleres'
 import Glyph from './Glyph'
 
 /** El marco ámbar del tutorial. En la celda ya elegida no: ahí está el anillo de selección. */
@@ -1420,6 +1421,10 @@ export default function MapCanvas({
     if (s.selected && (s.isVisible(s.selected.x, s.selected.y)
       || inFog(s.known, s.selected.x, s.selected.y))) {
       const cells = s.footprintOf(s.selected.x, s.selected.y)
+      // Con el taller o uno de sus módulos elegido, la base entera: su 3×3 (§24).
+      const base = baseDe(s.player, s.parcels.get(cellKey(s.selected.x, s.selected.y)), s.selected)
+        ?.filter(({ x, y }) => !s.isOrigin(x, y) && inWorld(x, y, s.config, s.origin))
+      if (base) on(base, () => cellGlow(ctx, base, tile, GLOW.pick, { fill: 0.08 }))
       on(cells, () => selectionRing(ctx, cells, tile, clock))
     }
     if (s.hover && !s.relocating && !s.sector && (hintAt(s.player, s.hover.x, s.hover.y)

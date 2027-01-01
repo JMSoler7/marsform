@@ -1,12 +1,13 @@
 /**
  * El tour del arranque: **una sola batalla** y lo que se gana con ella (§23).
  *
- *     conquista → construir el módulo del plano → «Máquinas» → la primera mejora del tirador
+ *     conquista → construir el módulo del plano → subirlo de nivel → «Máquinas» → la primera mejora
+ *                                                                          del tirador
  *                                                                        ↓
  *                              el mapa ← saqueo ← niebla ← el extractor
  *
- * El primer plano llega con lo que cuesta construirlo. El extractor solo se cuenta: la única celda
- * ganada ya la ocupa el módulo.
+ * El primer plano llega con lo que cuesta construirlo y subirlo un nivel. El extractor solo se
+ * cuenta: la única celda ganada ya la ocupa el módulo.
  *
  * Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**. El paso se **deduce de la
  * partida** —cuántas celdas tienes, si has mejorado al tirador— así que cerrar el juego y volver
@@ -55,7 +56,7 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
-  ['Módulos', 'Con su plano, constrúyelo en una celda tuya. Cuantos más iguales, más nivel.'],
+  ['Módulos', 'Con su plano, constrúyelo pegado a su taller. Súbelo de nivel con monedas.'],
   ['Extractores', 'Dan material cada vez que ganas una batalla.'],
   ['Tu ametralladora', 'Las monedas la mejoran, en «Máquinas». Cada nivel cuesta más.'],
   ['Niebla', NIEBLA_DE_NIDOS],
@@ -70,10 +71,10 @@ export function reviewStep(index) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: la celda, el módulo, verlo, la mejora, extractor, niebla,
- * saqueo y salir. */
+/** Cuántos objetivos tiene el tour: la celda, el módulo, subirlo, verlo, la mejora, extractor,
+ * niebla, saqueo y salir. */
 export function total() {
-  return 8
+  return 9
 }
 
 /** Hasta qué aviso ha llegado este navegador. */
@@ -121,22 +122,24 @@ export function tutorialStep(state) {
       (one) => (one.modulos ?? []).some((m) => m.nivel > 0))
     const build = !montado && buildStep(state, mine)
     if (build) return { ...build, goal: 1 }
+    const upgrade = upgradeStep(state, mine)
+    if (upgrade) return { ...upgrade, goal: 2 }
     // Quien ocupó la celda con otra cosa no ha mejorado nada todavía: no se le dice que sí.
     if (!state.machinesOpen) {
-      return { ...MACHINES, ...(montado ? {} : { title: 'Máquinas', text: 'Aquí ves lo que lleva cada una.' }), goal: 2 }
+      return { ...MACHINES, ...(montado ? {} : { title: 'Máquinas', text: 'Aquí ves lo que lleva cada una.' }), goal: 3 }
     }
     const money = Number(player?.money ?? 0)
     const alcanza = barras.some((one) => !one.tope && Number(one.precio) <= money)
-    return alcanza ? { ...GUNNER, goal: 3 } : { ...GUNNER_LATER, goal: 3 }
+    return alcanza ? { ...GUNNER, goal: 4 } : { ...GUNNER_LATER, goal: 4 }
   }
-  if (read < READ_EXTRACTOR) return { ...EXTRACTOR, goal: 4 }
+  if (read < READ_EXTRACTOR) return { ...EXTRACTOR, goal: 5 }
 
   // ── el cierre: niebla, saqueo y salir ─────────────────────────────────────
   if (read < READ_FOG) {
-    return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 5 }
+    return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 6 }
   }
-  if (read < READ_LOOT) return { ...LOOT, goal: 6 }
-  return { ...LAST, goal: 7 }
+  if (read < READ_LOOT) return { ...LOOT, goal: 7 }
+  return { ...LAST, goal: 8 }
 }
 
 /**
@@ -162,8 +165,28 @@ function buildStep({ player, config, selected }, mine) {
     ...(abierta
       ? { target: '.parcel-pop:has([data-testid="modulos"])' }
       : { target: 'map', at: { x: celda.x, y: celda.y } }),
-    title: 'Tienes un plano',
-    text: abierta ? 'Constrúyelo.' : 'Pulsa la celda ganada.',
+    title: 'Tu primer plano',
+    text: abierta ? 'Constrúyelo: queda unido a tu máquina.' : 'Pulsa el hueco junto a tu taller.',
+  }
+}
+
+/**
+ * La primera subida de nivel: primero pulsar el módulo y luego «Subir». `null` si no hay ninguno a
+ * nivel 1 que se pueda pagar, o si ya se ha subido alguno.
+ */
+function upgradeStep({ player, selected }, mine) {
+  const subido = (player?.soldiers ?? []).some((one) => (one.modulos ?? []).some((m) => m.nivel > 1))
+  const celda = !subido && mine.find((cell) => cell.modulo?.nivel === 1
+    && Number(player?.money ?? 0) >= cell.modulo.subir)
+  if (!celda) return null
+  const abierta = selected?.x === celda.x && selected?.y === celda.y
+  return {
+    key: abierta ? 'upgrade' : 'upgrade:pick',
+    ...(abierta
+      ? { target: '.parcel-pop:has([data-testid="modulo"])' }
+      : { target: 'map', at: { x: celda.x, y: celda.y } }),
+    title: 'Sube de nivel',
+    text: abierta ? 'Pulsa «Subir». Solo cuesta monedas.' : 'Pulsa tu módulo.',
   }
 }
 
