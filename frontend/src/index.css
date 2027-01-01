@@ -3152,4 +3152,64 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .maquina-elige { font: inherit; color: inherit; text-align: left; cursor: pointer; border: 1px solid transparent; }
 .maquina-elige:hover:not(:disabled), .maquina-elige:focus-visible { border-color: #9fe870; }
 .maquina-elige .maquina-cabeza { cursor: inherit; }
+/* ── Construir (§24): el menú, el aviso de colocar, el 3×3 del taller ── */
+.maquina-barras.is-subible li { grid-template-columns: 92px minmax(0, 1fr) 14px 56px; min-height: 20px; }
+.construir-caja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+}
+.construir-aqui { display: flex; justify-content: space-between; align-items: center; }
+.construir-modulos { display: flex; flex-direction: column; gap: 8px; }
+.construir-grupo { display: flex; align-items: flex-start; gap: 8px; }
+.construir-automata { display: flex; flex-direction: column; align-items: center; flex: none; width: 76px; font-size: 11px; }
+.construir-sin { opacity: 0.6; font-size: 10px; }
+.construir-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.construir-grupo .construir-fila { flex: 1; min-width: 0; }
+.btn.construir-ficha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 166px;
+  padding: 6px 8px;
+  text-align: left;
+  text-transform: none;
+  font-size: 11px;
+}
+.construir-nombre { display: flex; align-items: center; gap: 5px; }
+.construir-efecto { opacity: 0.8; font-weight: 400; }
+.construir-nivel { color: var(--amber); }
+.btn.construir-ficha.is-sin-plano { opacity: 0.35; filter: grayscale(0.7); }
+.colocando { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.huecos { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 56px; justify-content: center; gap: 4px; margin: 8px 0; }
+.hueco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(176, 130, 86, 0.5);
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+button.hueco { cursor: pointer; }
+button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
+.hueco.is-taller { border-color: var(--amber); }
+.hueco.is-modulo b { color: var(--amber); }
+.hueco.is-libre { border-style: dashed; font-size: 22px; }
+.hueco.is-ajena { background: rgba(0, 0, 0, 0.55); border-color: transparent; opacity: 0.45; }
+.faltan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; }
+.faltan > span { opacity: 0.35; }
+.faltan > span.is-con-plano { opacity: 1; }
+.modulo-efecto { margin: 6px 0; font-size: 12px; }
+.modulo-efecto b { color: #9fe870; }
 .celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }

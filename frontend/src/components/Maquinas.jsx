@@ -14,11 +14,11 @@ export function nombreDeMaquina(soldier) {
  * **Las máquinas y el tirador** (#831): lo que antes era «Construir». Aquí se ve qué lleva montado
  * cada máquina, se montan los módulos guardados y se gastan las monedas en la ametralladora.
  *
- * Los módulos se construyen en las celdas (§23), desde la ficha de cada una; aquí solo se ve lo que
- * lleva cada máquina. Un taller es una máquina y se encuentra en el mapa.
+ * Los módulos se construyen pegados a su taller (§24), desde «Construir»; aquí se ve lo que lleva
+ * cada máquina y se suben. Un taller es una máquina y se encuentra en el mapa.
  */
 export default function Maquinas({
-  player, busy, error, onMount, onUpgrade, onShow,
+  player, busy, error, onMount, onUpgrade, onUpgradeModule, onShow,
 }) {
   // Las averías corren solas entre sincronizaciones.
   useTicker(1000)
@@ -33,7 +33,10 @@ export default function Maquinas({
         <div className="maquinas-fila">
           <Tirador tirador={player?.tirador} money={money} busy={busy} onUpgrade={onUpgrade} />
           {soldiers.map((soldier) => (
-            <Maquina key={soldier.id} soldier={soldier} onShow={onShow} />
+            <Maquina
+              key={soldier.id} soldier={soldier} onShow={onShow} busy={busy}
+              money={money} onUpgrade={onUpgradeModule}
+            />
           ))}
         </div>
 
@@ -131,9 +134,9 @@ function Tirador({ tirador, money, busy, onUpgrade }) {
  * Una máquina: su retrato, su número, si está averiada y sus módulos, **cada uno con su barra**.
  * `gana` (`{ key, niveles, puesto }`) enseña sobre la barra lo que da un módulo recién encontrado:
  * lo que ganaría, o lo que acaba de ganar si ya está `puesto`. Con `onPick`, toda la tarjeta es un
- * botón.
+ * botón. Con `onUpgrade`, cada módulo construido lleva su botón de subir.
  */
-export function Maquina({ soldier, onShow, gana, onPick, busy }) {
+export function Maquina({ soldier, onShow, gana, onPick, busy, money, onUpgrade }) {
   const left = repairLeft(soldier)
   const lista = soldier.modulos ?? []
   const puestos = lista.filter((one) => one.nivel > 0)
@@ -160,7 +163,7 @@ export function Maquina({ soldier, onShow, gana, onPick, busy }) {
             {cabeza}
           </button>
         )}
-      <ul className="tirador-barras maquina-barras" aria-label="Módulos">
+      <ul className={`tirador-barras maquina-barras${onUpgrade ? ' is-subible' : ''}`} aria-label="Módulos">
         {lista.map((one) => {
           const suyo = gana && gana.key === one.key
           // Lo que ya tenía y lo nuevo: si ya está puesto, lo nuevo son sus últimos niveles.
@@ -179,6 +182,20 @@ export function Maquina({ soldier, onShow, gana, onPick, busy }) {
                 ))}
               </span>
               <b className="tirador-nivel">{suyo ? `${antes}→${despues}` : one.nivel || '·'}</b>
+              {onUpgrade && one.subir != null && (
+                <button
+                  type="button"
+                  className={`btn btn-sm tirador-sube${money >= one.subir ? ' btn-go' : ''}`}
+                  disabled={busy || money < one.subir}
+                  title={`Subir ${one.nombre}: ${one.siguiente}`}
+                  aria-label={`Subir ${one.nombre}: ${one.siguiente}. ${formatAmount(one.subir)} monedas`}
+                  onClick={() => onUpgrade({ x: one.x, y: one.y })}
+                  data-subir={one.key}
+                >
+                  <ResourceIcon resource="money" />
+                  {formatAmount(one.subir)}
+                </button>
+              )}
             </li>
           )
         })}

@@ -16,6 +16,7 @@
     "pilones:navegador": "node scripts/pilones.mjs",
     "oruga:navegador": "node scripts/oruga.mjs",
     "modulos:navegador": "node scripts/modulos.mjs",
+    "construir:navegador": "node scripts/construir.mjs",
     "muralla": "node scripts/muralla.mjs",
     "mide": "node scripts/mide.mjs"
   },

@@ -132,7 +132,6 @@ async function juega(base) {
 
   let jugador = await pide('player/')
   assert.equal(jugador.soldiers.length, 1, 'se empieza con una sola máquina')
-  assert.equal(await page.getByRole('button', { name: /Construir/ }).count(), 0, 'sigue «Construir»')
 
   /** Deja jugar a la IA, a tiempo real, hasta que la batalla acaba. Devuelve si se ha ganado. */
   const batalla = async () => {

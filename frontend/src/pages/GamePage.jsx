@@ -8,6 +8,10 @@ import ResourceBar from '../components/ResourceBar'
 import BarraAcciones from '../components/BarraAcciones'
 import MenuAyuda from '../components/MenuAyuda'
 import Maquinas from '../components/Maquinas'
+import Construir from '../components/Construir'
+import ModuloIcono from '../components/ModuloIcono'
+import ResourceIcon from '../components/ResourceIcon'
+import { estaVacia, sitiosDe } from '../game/construir'
 import MapCanvas from '../components/MapCanvas'
 import ParcelPopup from '../components/ParcelPopup'
 import { useEscape } from '../hooks/useEscape'
@@ -50,8 +54,11 @@ export default function GamePage() {
   const [config, setConfig] = useState(null)
   const [soldierTypes, setSoldierTypes] = useState([])
   const [selected, setSelected] = useState(null)
-  // Lo que hay abierto sobre la barra: `'machines'` (las máquinas y el tirador), `'help'` (☰) o nada.
+  // Lo que hay abierto sobre la barra: `'machines'` (las máquinas y el tirador), `'build'` (construir),
+  // `'help'` (☰) o nada.
   const [panel, setPanel] = useState(null)
+  // Lo elegido en «Construir» y esperando sitio en el mapa. Ver `game/construir.js`.
+  const [colocando, setColocando] = useState(null)
   const [focus, setFocus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -296,10 +303,19 @@ export default function GamePage() {
     hint: spot,
     seen: taught,
     machinesOpen: panel === 'machines',
+    buildOpen: panel === 'build',
+    colocando,
   }
   const step = player?.tutorial === 'si' ? tutorialStep(tour) : null
+  // Dónde cabe lo que se está colocando.
+  const sitios = colocando && {
+    tipo: colocando.tipo, ...sitiosDe(colocando, { player, config, parcels, origin }),
+  }
+  useEscape(() => setColocando(null), !!colocando)
+  // Con «Construir» abierto y una celda tuya vacía elegida, el menú es el de esa celda.
+  const celdaLibre = selected && estaVacia(selectedParcel, { player, origin }) ? selected : null
   // Un nido tiene su ficha aunque la celda sea un solar.
-  const popup = !!selected
+  const popup = !!selected && panel !== 'build'
     && (opensDetail(selectedAction) || !!nestAt(player, selected.x, selected.y))
   // Con la ficha de lo que guardaba una celda a la vista, las tarjetas del cierre del tutorial
   // esperan: la niebla soltaría la celda recién ganada. Con «Máquinas» abierta, no.
@@ -360,6 +376,7 @@ export default function GamePage() {
     if (!nestCard) return undefined
     setSelected(null)
     setPanel(null)
+    setColocando(null)
     // Dos fotogramas: el mapa tiene que haber medido ya esta celda y no la del paso anterior.
     let raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
@@ -402,6 +419,7 @@ export default function GamePage() {
       // El tutorial no vuelve: es de la cuenta, no de la partida. Está en la Ayuda.
       setReview(null)
       setPanel(null)
+      setColocando(null)
       olvidaMejorasVistas(player)
       await loadMap()
       setFocus({ ...origin, at: Date.now() })
@@ -417,13 +435,31 @@ export default function GamePage() {
     () => api.post('/marsform/maquinas/montar/', { indice, soldier }),
   )
 
-  /** Construir un extractor o un módulo en una celda tuya, o demoler lo que haya. */
-  const handleBuild = (cell, material) => workAction(
-    () => api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material }),
-  )
-  const handleBuildModule = (cell, modulo) => workAction(
-    () => api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo }),
-  )
+  /** Construir lo elegido en una celda tuya; hecho, se enseña su ficha. */
+  const construye = async (opcion, cell) => {
+    const hecho = await workAction(() => (opcion.tipo === 'extractor'
+      ? api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material: opcion.material })
+      : api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo: opcion.key })))
+    if (!hecho) return
+    setColocando(null)
+    setPanel(null)
+    setSelected({ x: cell.x, y: cell.y })
+  }
+
+  /** Elegido en «Construir»: con la celda ya puesta, se construye; si no, se encienden en el mapa. */
+  const handlePick = (opcion) => {
+    if (celdaLibre) {
+      construye(opcion, celdaLibre)
+      return
+    }
+    setError(null)
+    setPanel(null)
+    setSelected(null)
+    setColocando(opcion)
+    const { talleres } = sitiosDe(opcion, { player, config, parcels, origin })
+    if (talleres.length > 0) setFocus({ ...talleres[0], at: Date.now() })
+  }
+
   const handleUpgradeModule = (cell) => workAction(
     () => api.post('/marsform/obras/subir/', { x: cell.x, y: cell.y }),
   )
@@ -549,6 +585,7 @@ export default function GamePage() {
   }
 
   const handleSelect = (x, y) => {
+    setColocando(null)
     setSelected({ x, y })
     setError(null)
     setBriefing(null)
@@ -567,6 +604,11 @@ export default function GamePage() {
     return () => { delete window.__juego }
   }, [])
 
+  /** Un clic en el mapa colocando: solo construye en una celda encendida. */
+  const handlePlace = (x, y) => {
+    if (!busy && sitios?.celdas.some((one) => one.x === x && one.y === y)) construye(colocando, { x, y })
+  }
+
   /** Llevar el mapa y la ficha a una celda: la del taller de una máquina. */
   const handleShowSoldier = (x, y) => {
     setPanel(null)
@@ -576,7 +618,11 @@ export default function GamePage() {
   }
 
   /** «Máquinas» de la barra y ☰: abren lo suyo y, estando ya abierto, lo cierran. */
-  const toggle = (which) => setPanel((open) => (open === which ? null : which))
+  const toggle = (which) => {
+    setColocando(null)
+    setError(null)
+    setPanel((open) => (open === which ? null : which))
+  }
 
   /** La entrada del saqueo: desde la barra y desde un precio que no se puede pagar. */
   const handleLoot = () => {
@@ -584,6 +630,7 @@ export default function GamePage() {
     if (review == null && step?.key === 'loot') teach(step.ack)
     setSelected(null)
     setPanel(null)
+    setColocando(null)
     setLoot('entrada')
   }
 
@@ -605,6 +652,8 @@ export default function GamePage() {
         config={config}
         selected={selected}
         onSelect={handleSelect}
+        colocando={sitios}
+        onPlace={handlePlace}
         origin={origin}
         focus={focus}
         mandos={false}
@@ -747,6 +796,7 @@ export default function GamePage() {
             onClose={() => setSelected(null)}
             selected={selected}
             parcel={selectedParcel}
+            parcels={parcels}
             player={player}
             config={config}
             busy={busy}
@@ -758,8 +808,8 @@ export default function GamePage() {
             onMachines={() => setPanel('machines')}
             onMount={handleMount}
             onShow={handleShowSoldier}
-            onBuild={handleBuild}
-            onBuildModule={handleBuildModule}
+            onPick={handleSelect}
+            onOpenBuild={() => setPanel('build')}
             onUpgradeModule={handleUpgradeModule}
             onDemolish={handleDemolish}
             error={error}
@@ -768,6 +818,8 @@ export default function GamePage() {
         <BarraAcciones
           player={player}
           machinesOpen={panel === 'machines'}
+          buildOpen={panel === 'build'}
+          onBuild={() => toggle('build')}
           mejoraNueva={panel !== 'machines' && hayMejoraNueva(player)}
           helpOpen={panel === 'help'}
           onMachines={() => toggle('machines')}
@@ -788,13 +840,36 @@ export default function GamePage() {
               onOnFoot={saveOnFoot}
             />
           )}
-          bandeja={panel === 'machines' && (
+          bandeja={colocando ? (
+            <div className="bandeja">
+              {error && <p className="console-error">{error}</p>}
+              <div className="plate colocando" role="status" data-testid="colocando">
+                {colocando.tipo === 'extractor'
+                  ? <ResourceIcon resource={colocando.material} size={18} />
+                  : <ModuloIcono modulo={colocando.key} obras={config?.obras} />}
+                <b>{sitios.celdas.length > 0 ? 'Elige celda' : 'Conquista un hueco'}</b>
+                <button type="button" className="btn btn-sm" onClick={() => setColocando(null)}>Esc</button>
+              </div>
+            </div>
+          ) : panel === 'build' ? (
+            <Construir
+              player={player}
+              config={config}
+              soldierTypes={soldierTypes}
+              celda={celdaLibre}
+              busy={busy}
+              error={error}
+              onElige={handlePick}
+              onTodo={() => setSelected(null)}
+            />
+          ) : panel === 'machines' && (
             <Maquinas
               player={player}
               busy={busy}
               error={error}
               onMount={handleMount}
               onUpgrade={handleUpgradeGunner}
+              onUpgradeModule={handleUpgradeModule}
               onShow={handleShowSoldier}
             />
           )}
