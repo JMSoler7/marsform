@@ -140,6 +140,11 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     valores = {
         clave: _crece(curvas[clave], anillo)
         for clave in ('ritmo', 'tope', 'horda', 'vida_bichos', 'velocidad_bichos')}
+    # Más allá de las primeras celdas los bichos aguantan más (#888). Va sobre el resultado de la
+    # curva, con su `max` ya aplicado.
+    duros = curvas['duros']
+    if anillo >= duros['desde_anillo']:
+        valores['vida_bichos'] *= duros['vida_bichos']
     escalon = curvas['gigantes']
     gigantes = 0
     if anillo >= escalon['desde_anillo']:

@@ -16,7 +16,8 @@
     "gigantes": {"desde_anillo": 3, "cada_anillos": 5, "max": 2},
     "nido": {"ritmo": 1.2, "tope": 6, "horda": 1.2, "vida_bichos": 1.15, "gigantes": 1},
     "guardia": {"ritmo": 1.1, "tope": 4, "horda": 1.1, "vida_bichos": 1.1, "gigantes": 1},
-    "primeras": {"hasta_anillo": 2, "ritmo": 0.7, "tope": 1, "horda": 1, "vida_bichos": 0.55}
+    "primeras": {"hasta_anillo": 2, "ritmo": 0.7, "tope": 1, "horda": 1, "vida_bichos": 0.55},
+    "duros": {"desde_anillo": 3, "vida_bichos": 2}
   },
   "plagas": {
     "sin": 3,

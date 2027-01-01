@@ -81,6 +81,20 @@ class MotorTests(SimpleTestCase):
             self.assertGreater(con['horda'], base['horda'])
             self.assertEqual(con['gigantes'], 1)
 
+    def test_desde_cierto_anillo_los_bichos_aguantan_mas(self):
+        def vida(anillo, factor, nido):
+            curvas = {**MURALLA['dificultad'], 'duros': {'desde_anillo': 3, 'vida_bichos': factor}}
+            return muralla.dificultad(
+                anillo, nido=nido, guardia=False, alturas=[0] * 7, cuadrilla=None,
+                reglas={**MURALLA, 'dificultad': curvas})['vida_bichos']
+
+        for nido in (False, True):
+            for anillo, veces in ((1, 1), (2, 1), (3, 2), (6, 2), (20, 2)):
+                with self.subTest(anillo=anillo, nido=nido):
+                    # La cifra llega redondeada a dos decimales.
+                    self.assertAlmostEqual(
+                        vida(anillo, 2, nido), veces * vida(anillo, 1, nido), delta=0.011)
+
     def test_con_menos_muro_por_hacer_se_puede_ganar_antes(self):
         casi = self.dificultad(1, alturas=[1, 1, 1, 1, 1, 1, 0.5])
         self.assertLess(casi['duracion_minima'], self.dificultad(1)['duracion_minima'])
