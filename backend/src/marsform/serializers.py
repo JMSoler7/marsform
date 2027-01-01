@@ -3,43 +3,16 @@ import math
 from decimal import ROUND_DOWN, Decimal
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 
 from . import catalogo
 from . import nidos
-from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource,
-    Soldier)
+    BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player)
 from .motor import modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, toma
 from .premios import (
     anillo_de_reto, factor_de_paga, infestada, material_de_celda, mejora_de_celda, plano_de_celda)
-
-
-def serialize_amounts(amounts):
-    """Amounts keyed by resource travel as strings so no precision is lost in JSON."""
-    return {resource: str(amount) for resource, amount in amounts.items()}
-
-
-# Segundos que tiene una hora. Las tasas se guardan por segundo y se enseñan por hora: por segundo
-# son décimas que no dicen nada, y «14 de agua a la hora» sí.
-PER_HOUR = Decimal('3600')
-
-
-def serialize_rates(rates):
-    """Tasas por hora, con una décima, sin el dinero.
-
-    El dinero se queda fuera a propósito: es lo único que se acumula, así que su cifra interesante
-    es cuánto hay, no a qué ritmo entra. Enseñar las dos cosas juntas invitaría a leer el caudal de
-    monedas como se leen los otros — «tengo de sobra» — cuando lo que dice es lo contrario.
-    """
-    return {
-        resource: str((Decimal(rate) * PER_HOUR).quantize(Decimal('0.1')))
-        for resource, rate in rates.items()
-        if resource != Resource.MONEY and Decimal(rate) != 0
-    }
 
 
 def serialize_parcel(parcel, requesting_player, now=None, colony=None):
@@ -106,107 +79,6 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
         if blueprint.kind == BuildingKind.SOLDIER:
             data['soldier'] = serialize_soldier(soldier) if soldier else None
 
-    return data
-
-
-def blueprint_levels(blueprint):
-    """**La escalera entera de un edificio**: qué cuesta cada nivel y qué da a cambio.
-
-    > «Cuando selecciono un edificio (que se muestra la vista parcela y para subir de nivel y eso),
-    > quiero que abajo se pinte una tabla con nivel, coste y producción.»
-
-    Se calcula **aquí** y no en la pantalla aunque la pantalla ya tiene las curvas a mano
-    (`output_growth`, `level_growth`): la tabla y el botón de subir tienen que decir el mismo
-    precio, y la única forma de garantizarlo es que salgan de la misma función. Una tabla que
-    promete 12.400 y un botón que cobra 13.100 es peor que no tener tabla.
-
-    El coste de la fila es **lo que cuesta llegar a ese nivel**, así que la primera fila es el
-    precio de levantarlo (`cost_at(0)`). Es la lectura que sirve para decidir: un jugador de nivel
-    4 mira la fila 8 y ve lo que le van a pedir por esa fila, no lo que le pedirán después.
-
-    ### Y por qué tiene su propia puerta
-
-    No va en la celda: `serialize_parcel` se llama cientos de veces por petición y esto son hasta
-    veinte filas por edificio. Y no va en el catálogo de construir, que era donde parecía que iba,
-    porque **el catálogo esconde justo los edificios con la escalera más larga**: los talleres no se
-    compran, se encuentran (ver `list_blueprints`), y son los que llegan al nivel 20. Un panel que
-    leyera la escalera de ahí se quedaría sin tabla en los seis talleres, la grúa y la vigía
-    — o sea, en la mitad del juego.
-
-    Así que es **dato de referencia**: no depende del jugador ni de la partida, se pide una vez y
-    sirve para cualquier parcela. Ver `views.list_ladders`.
-    """
-    rows = []
-    for level in range(1, blueprint.max_level + 1):
-        row = {
-            'level': level,
-            'cost': serialize_amounts(blueprint.cost_at(level - 1)),
-            # Redondeadas al paso de las tasas: `rate_at` en el nivel 10 devuelve un decimal de
-            # veintisiete cifras —es una potencia— y ni la pantalla ni el JSON necesitan ninguna.
-            'rate': str(blueprint.rate_at(level).quantize(RATE, ROUND_DOWN)),
-            'upkeep': serialize_amounts(blueprint.upkeep_at(level)),
-        }
-        # En un taller lo que el nivel compra es **el autómata**, no un caudal: la columna de la
-        # derecha tiene que ser su daño o la tabla de un taller sale con tres ceros.
-        if blueprint.soldier_type_id:
-            chassis = blueprint.soldier_type
-            row['power'] = str(
-                (chassis.power * blueprint.growth_at(level)).quantize(CENTS, ROUND_DOWN))
-            # Lo que la ficha y la tabla enseñan: la vida y el daño del autómata en la muralla.
-            stats = muralla.estadisticas(
-                chassis.key, level, chassis.power_growth, reglas=catalogo.MURALLA)
-            if stats is not None:
-                row['vida'] = stats['vida']
-                row['dano'] = stats['dano']
-        rows.append(row)
-    return rows
-
-
-def serialize_blueprint(blueprint, player=None):
-    """Una entrada del menú de construcción.
-
-    Con `player`, además dice si esta colonia **puede** levantarla: los talleres nacen bloqueados
-    y se desbloquean tomando el depósito donde está su chasis, y de los que ya tiene solo cabe
-    uno. Sin `player` — el catálogo público — se describe la pieza y nada más.
-
-    """
-    data = {
-        'key': blueprint.key,
-        'name': blueprint.name,
-        'icon': blueprint.icon,
-        'description': (
-            niebla.VIGIA_CON_NIEBLA
-            if player is not None and player.con_niebla and blueprint.key == support.WATCHTOWER
-            else blueprint.description),
-        'kind': blueprint.kind,
-        'familia': blueprint.familia,
-        'produces': blueprint.produces,
-        'build_cost': serialize_amounts(blueprint.cost_at(0)),
-        'upkeep_lvl1': serialize_amounts(blueprint.upkeep_at(1)),
-        'rate_lvl1': str(blueprint.rate_at(1)),
-        'max_level': blueprint.max_level,
-        # **Cuántas casillas de lado ocupa.** La ficha del catálogo lo necesita para dos cosas: para
-        # decirlo antes de comprar, y para que el mapa marque **el cuadrado entero** en verde o en
-        # rojo mientras se arrastra — con una sola casilla marcada, un edificio de 2×2 se suelta a
-        # ciegas y el servidor contesta que no cabe.
-        'footprint': blueprint.footprint,
-        'unique': blueprint.unique,
-        # Lo que tarda la obra: cero, al momento. Solo el Puerto tarda.
-        'build_seconds': blueprint.build_seconds,
-    }
-    if player is not None:
-        data['locked'] = not player.knows(blueprint)
-        # Una obra a medias cuenta como tenido: si no, el menú ofrecería un segundo arsenal
-        # mientras el primero se construye, y el servidor lo rechazaría al pulsar.
-        data['built'] = bool(
-            blueprint.unique
-            and player.terreno().filter(blueprint=blueprint)
-            .filter(Q(level__gte=1) | Q(ready_at__isnull=False)).exists()
-        )
-    # What a soldier post is worth is the soldier it puts on the map, so the build card
-    # advertises his numbers instead of a rate and a silo it does not have.
-    if blueprint.soldier_type_id:
-        data['soldier'] = serialize_soldier_type(blueprint.soldier_type)
     return data
 
 

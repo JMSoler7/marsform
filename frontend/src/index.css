@@ -1060,7 +1060,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 /* La ficha de un nido y con quién se entra. */
 .nido-despeja { margin: 6px 0 0; font-size: 19px; font-weight: 700; }
-.nido-detalle { margin: 6px 0 0; font-size: 13px; }
 .nido-escolta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .nido-automata {
   display: flex;

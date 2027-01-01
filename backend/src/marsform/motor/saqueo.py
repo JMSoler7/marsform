@@ -101,21 +101,6 @@ def valores(destino, *, nivel=1, mejora_monedas, mejora_material, reglas):
     }
 
 
-def tope_de_perforadoras(*, mejora_monedas, mejora_material, niveles, reglas):
-    """Lo más que sacan las perforadoras desde la última partida jugada (issue #726), entre todas.
-
-    Son unos saqueos tranquilos de tu nivel, vaciados sin la propina. Más `niveles` de perforadoras
-    suben algo el tope, sin llegar nunca a `saqueos + extra`.
-    """
-    # Cualquier recurso que no sean monedas vale lo mismo.
-    uno = valores(
-        {'recurso': 'material', 'tipo': 'tranquilo', 'arriba': False},
-        mejora_monedas=mejora_monedas, mejora_material=mejora_material, reglas=reglas)
-    ajuste = reglas['tope_perforadoras']
-    cuantos = ajuste['saqueos'] + ajuste['extra'] * niveles / (niveles + ajuste['niveles'])
-    return round(sum(uno['material']) * cuantos)
-
-
 def _numero(valor):
     return type(valor) in (int, float) and math.isfinite(valor)
 

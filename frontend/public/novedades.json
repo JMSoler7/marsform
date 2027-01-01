@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Limpieza de reglas antiguas",
+    "texto": "Fuera el código de la energía, las fábricas, los colonos y las cocheras, que ya no existían en el juego.",
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Limpieza de dibujos y estilos viejos",
     "texto": "Fuera los dibujos de edificios que ya no se construyen y los estilos que no usaba nadie.",
     "interno": true

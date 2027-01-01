@@ -1,18 +1,14 @@
 from contextlib import contextmanager
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
 from django.dispatch import receiver
 from django.utils import timezone
 
-from . import levels, support, terrain
+from . import levels, terrain
 from .motor import (
-    construccion, economia, niebla, planeta, planos, poblacion, reservas, saqueo, talleres,
-    toma, zonas)
-from .motor.planos import RATE, scaled_amounts
-from .motor.tramos import segundos_en_marcha
+    niebla, planeta, reservas, talleres, toma, zonas)
 
 ZERO = Decimal('0')
 CENTS = Decimal('0.01')
@@ -20,23 +16,10 @@ WHOLE = Decimal('1')
 
 
 class Resource(models.TextChoices):
-    """Todo lo que la economía sabe contar.
+    """Las monedas, y los recursos de la economía retirada.
 
-    **Dos clases de recurso, y solo una se guarda.** El dinero es existencias: sale de
-    ganar celdas y del saqueo, y se gasta. Los demás son **caudal** — se producen y se consumen a
-    la vez, no hay nada que almacenar, y lo único que importa de ellos es si la producción cubre
-    el consumo. Ver `Player.throughput`.
-
-    De los de caudal, la electricidad la consume todo y los seis siguientes son **la escalera de
-    los componentes**: uno por chasis, y el taller de un chasis consume el suyo y los de todos
-    los anteriores. La tabla que los ata a su chasis y a su fábrica es `GAME_COMPONENT_LADDER`, y
-    es la que decide qué se puede construir: la fábrica de un tramo se desbloquea desenterrando
-    su máquina.
-
-    Aquí estaban `WATER` y `FOOD`, que sostenían un pozo y un huerto. Se han ido con
-    ellos: eran una cadena de tres eslabones cuyo único final era dinero, con el orden forzado y
-    sin una decisión dentro. Añadir un recurso es añadirlo aquí y darle una fábrica; no hace
-    falta ninguna columna, porque el caudal no se guarda.
+    De estos solo se usan las monedas. Los demás siguen porque son valores admitidos de
+    `BuildingBlueprint.produces`. Los materiales son otra cosa: ver `motor.reservas`.
     """
     ENERGY = 'energy', 'Electricidad'
     PARTS = 'parts', 'Piezas'
@@ -46,14 +29,6 @@ class Resource(models.TextChoices):
     FLUID = 'fluid', 'Hidráulica'
     RIVETS = 'rivets', 'Remaches'
     MONEY = 'money', 'Monedas'
-
-
-def component_of(chassis):
-    """El recurso que consume el taller de este chasis, o `None`."""
-    for key, resource, _factory in settings.GAME_COMPONENT_LADDER:
-        if key == chassis:
-            return resource
-    return None
 
 
 class Cuenta(models.Model):
@@ -138,7 +113,7 @@ class Player(models.Model):
     # El aviso de que las cocheras cambiaron (#704), pendiente de cerrar: `quitadas` y `devuelto`.
     # Lo pone la migración 0036; vacío, no hay aviso.
     aviso_cocheras = models.JSONField(default=dict, blank=True)
-    # Ver `motor.poblacion`. La tripulación del módulo de aterrizaje no se cuenta aquí.
+    # De la economía retirada; solo lo mira la historia (`serializers.hitos_alcanzados`). La tripulación del módulo de aterrizaje no se cuenta aquí.
     colonos = models.PositiveIntegerField(
         default=0, help_text='Los que han llegado, sin la tripulación del aterrizaje')
     colonos_con_casa = models.PositiveIntegerField(
@@ -192,20 +167,6 @@ class Player(models.Model):
         return self.parcels.filter(planeta__cuerpo=self.cuerpo_actual)
 
     @property
-    def wallet(self):
-        """El monedero, que ahora solo tiene una cosa dentro.
-
-        Energía, agua y comida han dejado de ser existencias: son capacidad, y lo único que se
-        pregunta de ellas es si la producción cubre el consumo. Ver `throughput`. Se sigue
-        devolviendo un diccionario por recurso — con cero en los demás — porque quien mira un
-        precio no tiene por qué saber cuáles se pueden pagar.
-        """
-        return {
-            resource.value: (self.money if resource == Resource.MONEY else ZERO)
-            for resource in Resource
-        }
-
-    @property
     def level(self):
         return levels.level_for(self.xp)
 
@@ -226,33 +187,6 @@ class Player(models.Model):
         self.xp += gained
         return gained, before, self.level
 
-    def balance(self, resource):
-        """Lo que hay en el monedero de este recurso. Cero en todo lo que no sea dinero."""
-        return self.money if resource == Resource.MONEY else ZERO
-
-    def tope_de_perforadoras(self):
-        """Hasta dónde llenan solas las perforadoras, contando las de todos los planetas. Ver
-        `motor.saqueo.tope_de_perforadoras`."""
-        from .catalogo import SAQUEO
-
-        tripode = 1
-        niveles = 0
-        for key, extrae, nivel in self.parcels.filter(level__gte=1).values_list(
-                'blueprint__key', 'blueprint__extrae_por_hora', 'level'):
-            if key == saqueo.LIDER:
-                tripode = max(tripode, nivel)
-            elif extrae:
-                niveles += nivel
-        monedas, material = BuildingBlueprint.objects.get(key=saqueo.LIDER).siguiente_mejora(tripode)
-        return Decimal(saqueo.tope_de_perforadoras(
-            mejora_monedas=monedas, mejora_material=material, niveles=niveles, reglas=SAQUEO))
-
-    def partida_jugada(self):
-        """Se ha jugado una partida (celda, incursión o saqueo): las perforadoras vuelven a llenar
-        desde cero. Guarda."""
-        self.de_perforadoras = ZERO
-        self.save(update_fields=['de_perforadoras'])
-
     def reserves(self):
         """Lo que hay de cada reserva, por clase. Ver `motor.reservas`."""
         world = Planeta.de(self)
@@ -261,14 +195,12 @@ class Player(models.Model):
     def can_afford(self, cost):
         """Si se puede pagar este precio: **monedas y reservas**.
 
-        Energía y componentes no entran: no se guardan, así que lo que un edificio pide de ellos es
-        un caudal, y eso se comprueba en `can_support`.
         """
         if self.money < Decimal(cost.get(Resource.MONEY, 0)):
             return False
         if not any(clase in cost for clase in reservas.CLASES):
             return True
-        return not construccion.reservas_que_faltan(cost, self.reserves())
+        return not reservas.reservas_que_faltan(cost, self.reserves())
 
     def spend(self, cost):
         """Cobrar un precio. Las monedas quedan en memoria; las reservas se guardan ya."""
@@ -379,10 +311,6 @@ class Player(models.Model):
         """Las zonas de la niebla del planeta que se mira. Ver `motor.zonas`."""
         return zonas.reparto(self.map_seed, terrain.world_radius(self.cuerpo_actual))
 
-    def knows(self, blueprint):
-        """Si esta colonia puede construir este blueprint. Ver `motor.talleres.sabe`."""
-        return talleres.sabe(blueprint, self.unlocked, ajustes=settings)
-
     def learn(self, key):
         """Apunta un chasis como desbloqueado. Devuelve si era nuevo."""
         current = list(self.unlocked or [])
@@ -391,20 +319,6 @@ class Player(models.Model):
         current.append(key)
         self.unlocked = current
         return True
-
-    def touches_orthogonally(self, x, y):
-        """Si (x, y) toca terreno de la colonia **por un lado**, sin diagonales.
-
-        La hermana de `touches_colony` para el barrido, y la diferencia no es un detalle: un barrido
-        no se extiende en diagonal a propósito, porque un área con vecinas tocándose por la esquina
-        tiene un perímetro que no se puede dibujar como un cerco — y el cerco es lo que hace que doce
-        celdas se lean como **una obra** y no como doce.
-        """
-        if not self.terreno().exists():
-            return True
-        return self.terreno().filter(
-            Q(x=x, y__in=(y - 1, y + 1)) | Q(x__in=(x - 1, x + 1), y=y)
-        ).exists()
 
     def touches_colony(self, x, y):
         """Whether (x, y) is next to ground this colony already holds, diagonals included.
@@ -423,102 +337,6 @@ class Player(models.Model):
             self.terreno().filter(level__gte=1, blueprint__isnull=False)
             .select_related('blueprint__soldier_type')
         )
-
-    def works(self):
-        """Las obras en marcha. Una parcela con `ready_at` es una obra, sea de la clase que sea."""
-        return list(
-            self.terreno().filter(ready_at__isnull=False, blueprint__isnull=False)
-            .select_related('blueprint')
-        )
-
-    def modulos_de_vivienda(self):
-        """Los módulos del planeta que se mira, en pie o en obra: los que encarecen el siguiente."""
-        return self.terreno().filter(
-            models.Q(level__gte=1) | models.Q(ready_at__isnull=False),
-            blueprint__key=poblacion.VIVIENDA).count()
-
-    def finish_works(self, now):
-        """Cerrar las obras que ya han vencido. Devuelve las parcelas que han cambiado.
-
-        Se resuelve al leer, como el resto del juego: `_tick` pasa por aquí en cada petición, así
-        que no hace falta ningún proceso de fondo para que una obra termine mientras nadie mira.
-        """
-        done = []
-        for parcel in self.terreno().filter(
-                ready_at__isnull=False, ready_at__lte=now).select_related('blueprint'):
-            parcel.finish_work()
-            parcel.save(update_fields=['level', 'pending_level', 'ready_at'])
-            done.append(parcel)
-        return done
-
-    def _flow_inputs(self, parcels=None):
-        """Lo que el motor necesita para hacer las cuentas del caudal de esta colonia."""
-        if parcels is None:
-            parcels = self.active_parcels()
-        return parcels, {
-            # Lo que las obras van a consumir cuando terminen. Ver `Parcel.pending_upkeep`.
-            'pending': [parcel.pending_upkeep() for parcel in self.works()],
-            'origin_power': settings.GAME_ORIGIN_POWER,
-            'origin_parts': settings.GAME_ORIGIN_PARTS,
-        }
-
-    def _rinde_ahora(self):
-        """Lo que rinde en este turno cada plano del planeta que se mira. Ver `planeta.Ciclo`."""
-        ciclo = Planeta.de(self).ciclo()
-        return None if ciclo is None else ciclo.rinde(timezone.now())
-
-    def throughput(self, parcels=None):
-        """Lo que la colonia produce y lo que consume en este turno. Ver `economia.throughput`."""
-        parcels, inputs = self._flow_inputs(parcels)
-        return economia.throughput(parcels, rinde=self._rinde_ahora(), **inputs)
-
-    def headroom(self, parcels=None, extra=None, de_dia=False):
-        """Margen por recurso en este turno. Ver `economia.headroom`.
-
-        Con `de_dia`, el de día sea la hora que sea: es con el que se decide si se puede construir,
-        para que la noche no cierre el catálogo ni deje levantar lo que de día no se sostiene.
-        """
-        parcels, inputs = self._flow_inputs(parcels)
-        return economia.headroom(
-            parcels, extra=extra, rinde=None if de_dia else self._rinde_ahora(), **inputs)
-
-    def can_support(self, upkeep, parcels=None, credit=None):
-        """Si la colonia puede sostener este consumo. Ver `economia.can_support`."""
-        return economia.can_support(
-            self.headroom(parcels, de_dia=True), upkeep, credit=credit)
-
-    def advance(self, now, parcels=None):
-        """Poner la colonia al día, con **todos sus planetas**. Ver `economia.advance`.
-
-        Devuelve las parcelas cuyo `stored` ha cambiado: guardarlas es cosa de quien llama.
-        `parcels` son las terminadas del planeta que se mira, ya cargadas.
-        """
-        cuerpos = self.cuerpos()
-        mirado = self.cuerpo_actual
-        # Lo primero: cerrar las obras vencidas.
-        for cuerpo in cuerpos:
-            with self.en(cuerpo):
-                self.finish_works(now)
-
-        if not economia.elapsed_seconds(self, now):
-            return []
-        desde = self.last_tick_at
-        cambiadas = []
-        # Planeta a planeta: la adyacencia es de cada mapa.
-        for cuerpo in cuerpos:
-            with self.en(cuerpo):
-                suyas = parcels if parcels is not None and cuerpo == mirado else self.active_parcels()
-                # De noche, lo que se queda sin energía no trabaja.
-                trabajado = None
-                ciclo = Planeta.de(self).ciclo()
-                if ciclo is not None:
-                    trabajado = segundos_en_marcha(
-                        suyas, desde, now, origin_power=settings.GAME_ORIGIN_POWER,
-                        origin_parts=settings.GAME_ORIGIN_PARTS, ciclo=ciclo)
-            # El mismo intervalo para todos.
-            self.last_tick_at = desde
-            cambiadas.extend(economia.advance(self, suyas, now, trabajado=trabajado))
-        return cambiadas
 
 
 def _reserva():
@@ -572,16 +390,9 @@ class Planeta(models.Model):
         mundo.partida = partida
         return mundo
 
-    @staticmethod
-    def parcelas_de(partida):
-        """Las parcelas que miran las reservas y la población: terminadas y en obra."""
-        return list(partida.terreno().filter(
-            models.Q(level__gte=1) | models.Q(ready_at__isnull=False), blueprint__isnull=False,
-        ).select_related('blueprint'))
-
 
 class Visita(models.Model):
-    """La foto de la colonia de una partida en la última visita. Ver `motor.parte`."""
+    """La foto de la colonia de una partida en la última visita. Retirada: nadie la lee."""
 
     partida = models.OneToOneField(Player, related_name='visita', on_delete=models.CASCADE)
     tomada_en = models.DateTimeField()
@@ -599,9 +410,7 @@ class BuildingKind(models.TextChoices):
     """
     PRODUCER = 'producer', 'Productor'
     SOLDIER = 'soldier', 'Soldado'
-    # Los que no producen: los de logística y los de conquista. Lo que hace cada
-    # uno está en `support.py`; el `kind` solo existe para que el menú de construir y los paneles
-    # no tengan que preguntar por clave.
+    # Retirado, como `PRODUCER`: hoy el catálogo solo tiene talleres.
     SUPPORT = 'support', 'Apoyo'
 
 
@@ -731,40 +540,6 @@ class BuildingBlueprint(models.Model):
 
     def __str__(self):
         return self.name
-
-    def growth_at(self, level):
-        """Lo que el nivel de este edificio multiplica: producción, silo y consumo.
-
-        Y en un taller, el daño del autómata — de ahí que la use el serializador para decir lo que
-        valdría el ascenso. En los talleres coincide con la curva del precio, así que un raso de
-        nivel 5 cuesta más o menos lo que valen sus cifras; en los productores no coincide a
-        propósito, y el porqué está en `output_growth`.
-        """
-        return planos.growth_at(self, level)
-
-    def capacity_at(self, level):
-        return planos.capacity_at(self, level)
-
-    def rate_at(self, level):
-        return planos.rate_at(self, level)
-
-    def upkeep_at(self, level):
-        """Lo que consume en este nivel. Ver `planos.upkeep_at` y `upkeep_growth`."""
-        return planos.upkeep_at(self, level)
-
-    def siguiente_mejora(self, level):
-        """Lo que cuesta subir desde `level`, `(monedas, reservas)`, sin recargos: con el taller del
-        Trípode, la vara con la que se mide lo que paga un saqueo. En el último nivel, la
-        anterior."""
-        growth = float(self.level_growth) ** min(level, self.max_level - 1)
-        cost = self.base_upgrade_cost
-        return (
-            float(cost.get(Resource.MONEY, 0)) * growth,
-            sum(float(cost[clase]) for clase in reservas.CLASES if clase in cost) * growth)
-
-    def cost_at(self, current_level):
-        """Cost to go from current_level to current_level + 1 (0 means the initial build)."""
-        return planos.cost_at(self, current_level)
 
 
 class Parcel(models.Model):
@@ -912,28 +687,6 @@ class Parcel(models.Model):
         celda parezca vacía en la base de datos: es el patio de un edificio grande.
         """
         return self.attached_to_id is not None and self.blueprint_id is None
-
-    @property
-    def working(self):
-        """Si aquí hay una obra en marcha."""
-        return self.ready_at is not None
-
-    def build_left(self, now=None):
-        """Segundos que le quedan a la obra. Cero si no hay obra o si ya venció."""
-        return construccion.segundos_restantes(self, now or timezone.now())
-
-    def start_work(self, level, now, seconds=None):
-        """Poner una obra en marcha hacia `level`."""
-        span = self.blueprint.build_seconds if seconds is None else seconds
-        construccion.empezar(self, level, now, span)
-
-    def finish_work(self):
-        """Dar la obra por terminada. Ver `construccion.terminar`."""
-        construccion.terminar(self)
-
-    def pending_upkeep(self):
-        """El consumo que la obra va a añadir. Ver `construccion.consumo_pendiente`."""
-        return construccion.consumo_pendiente(self)
 
     def max_defence(self):
         return terrain.cell_defence(self.x, self.y)
@@ -1108,13 +861,6 @@ class SoldierType(models.Model):
         """Qué sabe hacer este chasis en este nivel. Ver `motor.talleres.abilities_at`."""
         return talleres.abilities_at(self, level)
 
-    def ladder(self):
-        """La escalera ordenada, para que la interfaz pueda enseñar lo que viene."""
-        return [
-            {'level': at, 'gains': gains}
-            for at, gains in sorted((int(k), v) for k, v in (self.milestones or {}).items())
-        ]
-
 
 class Soldier(models.Model):
     """Un soldado, viviendo en el puesto que lo levantó.
@@ -1203,11 +949,6 @@ class Soldier(models.Model):
         necesita saber es si queda alguno por sacar.
         """
         return self.busy_count >= self.slots
-
-    @property
-    def at_front(self):
-        """Si tiene **alguna** copia fuera. No es lo mismo que `deployed`."""
-        return self.busy_count > 0
 
     def power(self):
         """Daño que hace por tick. Subir el nivel del taller es lo que lo sube.
@@ -1426,7 +1167,8 @@ class SaqueoAutomata(models.Model):
 
 
 class Expedicion(models.Model):
-    """La expedición de una partida a otro cuerpo. Ver `motor.expedicion`.
+    """La expedición de una partida a otro cuerpo. Parada con Ceniza (#838): nadie
+    la crea todavía.
 
     Mientras `llego_en` es nulo está en camino. Al llegar se crea el `Planeta` del destino.
     """

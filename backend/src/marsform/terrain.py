@@ -274,17 +274,6 @@ def is_guarded(x, y, seed):
     return cache_key(x, y, seed) is not None
 
 
-def buried_keys():
-    """Las claves de plano que **no se construyen**: se encuentran por el mapa.
-
-    Sale de `GAME_CACHE_BANDS` y no de una columna en la base de datos, y eso es el diseño: añadir
-    una banda es lo único que hace falta para que un edificio deje de estar en el menú y empiece a
-    estar enterrado. Con una columna aparte habría dos sitios que dicen lo mismo, y el día que
-    discreparan el juego ofrecería en la tienda algo que además regala.
-    """
-    return frozenset(band[2] for band in settings.GAME_CACHE_BANDS)
-
-
 def has_chest(x, y, seed):
     """Si esta celda esconde un **cofre**: monedas de más, y sin hallazgo dentro.
 
@@ -323,14 +312,6 @@ def cache_key(x, y, seed):
     *cuál* de las celdas de esa banda lo tiene. Ver `cache_map`.
     """
     return cache_map(seed).get((x, y))
-
-
-def yacimientos_de(cuerpo):
-    """El reparto de este cuerpo, con cada `por_mil` ya en número: lo que recibe el cliente."""
-    return {
-        **YACIMIENTOS,
-        'clases': [{**clase, 'por_mil': clase['por_mil'][cuerpo]} for clase in YACIMIENTOS['clases']],
-    }
 
 
 def yacimiento(x, y, seed, cuerpo=planeta.MARTE):

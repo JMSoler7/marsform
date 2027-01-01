@@ -5,10 +5,7 @@ from . import views
 urlpatterns = [
     path('player/', views.get_player, name='player'),
     path('map/', views.get_map, name='map'),
-    # El parte de la colonia al volver, y darlo por leído. Ver `motor.parte`.
     path('config/', views.get_config, name='config'),
-    # La escalera de niveles de cada edificación, para la tabla del panel de la parcela. Va
-    # aparte del catálogo porque el catálogo esconde los talleres. Ver `views.list_ladders`.
     path('soldiers/', views.list_soldier_types, name='soldier-types'),
     path('parcels/briefing/', views.get_briefing, name='briefing'),
     # ── la conquista jugada ───────────────────────────────────────────────────
@@ -43,6 +40,4 @@ urlpatterns = [
     # Borra la partida y vuelve a aterrizar. POST, nunca GET: nada que borre una partida puede
     # viajar en un enlace.
     path('player/reset/', views.reset_game, name='reset-game'),
-    # Depuración: adelantar el reloj. Solo con `GAME_DEBUG_TOOLS`.
-    # Depuración: deja la colonia como la deja el tutorial. Solo con `GAME_DEBUG_TOOLS`.
 ]

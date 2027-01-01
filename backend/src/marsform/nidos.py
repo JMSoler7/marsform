@@ -4,12 +4,10 @@ Junta las zonas (`motor.zonas`), la regla de la niebla (`motor.niebla`) y lo gua
 Lo usan las vistas de la incursión, el jugador que viaja al cliente y la franja de «Ahora».
 """
 
-from collections import Counter
-
-from . import support, terrain
+from . import terrain
 from .catalogo import INCURSION, PILONES
 from .models import Planeta
-from .motor import incursion, niebla, pilones, zonas
+from .motor import incursion, pilones, zonas
 from .premios import premio_de_nido
 
 
@@ -30,15 +28,8 @@ def a_tiro(player, conocidas=None):
     return mapa, saved, zonas.a_tiro(mapa, despejadas=cleared, conocidas=conocidas)
 
 
-def vigias(player):
-    """Dónde hay torres de vigía en pie en el planeta que se mira."""
-    return list(player.terreno().filter(
-        blueprint__key=support.WATCHTOWER, level__gte=1).values_list('x', 'y'))
-
-
-def ficha(player, mapa, saved, index, *, conocidas, torres):
-    """Lo que se sabe de un nido: dónde está, su nivel y su dificultad, la pista, los túneles y qué despeja. Con una
-    torre de vigía cerca, además, qué hay dentro."""
+def ficha(player, mapa, saved, index, *, conocidas):
+    """Lo que se sabe de un nido: dónde está, su nivel y su dificultad, la pista, los túneles y qué despeja."""
     zone = mapa.zonas[index]
     x, y = zone.nido
     ring = zonas.anillo(x, y)
@@ -61,14 +52,7 @@ def ficha(player, mapa, saved, index, *, conocidas, torres):
         'sellados': row.sellados if row else [],
         'celdas': sorted(zone.celdas),
         'despeja': len(zone.celdas - conocidas),
-        'detalle': None,
     }
-    if niebla.informa_la_vigia(torres, zone.celdas):
-        card['detalle'] = {
-            'depositos': dict(Counter(one for one in deposits if one)),
-            'gigantes': len(guarded),
-            'nidos': sum(1 for c in zone.celdas if terrain.is_boss(*c)),
-        }
     return card
 
 
@@ -85,9 +69,8 @@ def sectores(player, conocidas=None):
     if conocidas is None:
         conocidas = player.conocidas()
     mapa, saved, indices = a_tiro(player, conocidas)
-    torres = vigias(player)
     cards = [
-        ficha(player, mapa, saved, index, conocidas=conocidas, torres=torres) for index in indices]
+        ficha(player, mapa, saved, index, conocidas=conocidas) for index in indices]
     far = [
         sorted(zone.celdas) for index, zone in enumerate(mapa.zonas)
         if index not in indices and not zone.celdas <= conocidas]

@@ -100,7 +100,7 @@ def _crece(curva, anillo):
 def segundos_de_averia(anillo, *, reglas, factor=1):
     """Cuánto dura la avería de un autómata caído en una celda de este anillo.
 
-    `factor` es lo que la acortan las reparaciones (ver `support.factor_averias`).
+    `factor` es lo que la acortan las reparaciones.
     """
     return max(1, round(_crece(reglas['averia'], anillo) * factor))
 

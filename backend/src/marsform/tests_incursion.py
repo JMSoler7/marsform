@@ -213,7 +213,7 @@ class ApiTests(ApiBase):
         for index, zona in enumerate(mapa.zonas):
             if zona.nido is None:
                 continue
-            nido = ficha_de_nido(self.player, mapa, {}, index, conocidas=set(), torres=[])
+            nido = ficha_de_nido(self.player, mapa, {}, index, conocidas=set())
             anillo = zonas.anillo(*zona.nido)
             esperada = 'facil' if anillo <= 2 else 'normal' if anillo <= 5 else 'dificil'
             self.assertEqual(nido['dificultad'], esperada, f'anillo {anillo}')

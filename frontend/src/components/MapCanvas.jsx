@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   atacables, cellKey, cercaDeLaMuralla, nucleoEncerrado, ownedCells, seenCells, touchesColony,
-  watchtowerVision,
 } from '../game/city'
 import { talleresPerdidos } from '../game/convoy'
 import { colorDeMarco } from '../game/dificultad'
@@ -294,25 +293,21 @@ export default function MapCanvas({
   const scene = useRef({})
 
   const owned = useMemo(() => ownedCells(parcels, username), [parcels, username])
-  // Lo que ven las torres de vigía. Se estampa dentro de las dos capas de niebla y no en una
-  // memo aparte: una torre no insinúa, ve, así que su radio entra igual en la capa cercana y en
-  // la lejana y no hay nada que compartir entre las dos.
-  const watchSight = Number(config?.support?.watchtower_sight ?? 0)
   // Con la niebla del servidor se ve lo reconocido y nada más: ni vigías ni bruma que insinúe.
   const known = useMemo(() => knownCells(player), [player?.niebla])
   const seen = useMemo(() => (
     known ?? (owned.size > 0
-      ? watchtowerVision(parcels, username, watchSight, seenCells(owned, SIGHT))
+      ? seenCells(owned, SIGHT)
       : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT))
-  ), [known, owned, origin.x, origin.y, parcels, username, watchSight])
+  ), [known, owned, origin.x, origin.y])
   // Un solo anillo más, no dos: con un margen ancho la bruma cercana cubría toda la
   // pantalla a media opacidad y lavaba el mapa entero en vez de leerse como tormenta. La
   // caída tiene que ser corta - visible, insinuado, opaco - en tres celdas.
   const seenWide = useMemo(() => (
     known ?? (owned.size > 0
-      ? watchtowerVision(parcels, username, watchSight + 1, seenCells(owned, SIGHT + 1))
+      ? seenCells(owned, SIGHT + 1)
       : seenCells(new Set([cellKey(origin.x, origin.y)]), LANDING_SIGHT + 1))
-  ), [known, owned, origin.x, origin.y, parcels, username, watchSight])
+  ), [known, owned, origin.x, origin.y])
 
   const isOrigin = useCallback(
     (x, y) => x === origin.x && y === origin.y, [origin.x, origin.y],

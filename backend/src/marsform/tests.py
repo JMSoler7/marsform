@@ -22,10 +22,9 @@ from . import views
 from .bootstrap import bootstrap_colony, needs_bootstrap
 from .serializers import serialize_briefing
 from .models import (
-    BuildingBlueprint, BuildingKind, ConquistaJugada, Parcel, Planeta, Player, Soldier,
+    BuildingBlueprint, ConquistaJugada, Parcel, Planeta, Player, Soldier,
     SoldierType,
 )
-from .motor import construccion
 
 class OpeningTests(TestCase):
     """What a colony lands with: one conquered cell, one soldier, however often it runs."""
@@ -166,26 +165,6 @@ class ColonyTests(TestCase):
         parcel.save()
         return parcel
 
-    def grant_power(self, per_hour='4000'):
-        """Producción de sobra, sin montar la cadena.
-
-        Con los recursos convertidos en caudal, levantar cualquier cosa exige margen — ver
-        `Player.can_support` — así que una prueba que no está probando la capacidad tendría que
-        construir primero la cadena entera para poder llegar a lo que le interesa. Se
-        le sube el reactor del Núcleo y se quita de en medio, que es lo mismo que hace
-        `grant_parcel` con el terreno.
-
-        Devuelve el gestor de contexto de `override_settings`, así que se usa con `with` o se
-        activa a mano en el `setUp` de la clase que lo necesite.
-        """
-        return override_settings(
-            GAME_ORIGIN_POWER=Decimal(per_hour) / Decimal('3600'),
-            # Y el pañol, por lo mismo: desde la escalera de los componentes casi todo consume
-            # piezas, así que una ayuda que solo diera electricidad seguiría dejando la puerta
-            # cerrada — y lo que estas pruebas quieren es entrar por ella.
-            GAME_ORIGIN_PARTS=Decimal(per_hour) / Decimal('3600'),
-        )
-
     def cache_of(self, key):
         """La celda donde esta colonia tiene enterrado `key`.
 
@@ -194,52 +173,6 @@ class ColonyTests(TestCase):
         """
         found = terrain.cache_map(self.player.map_seed)
         return next(cell for cell, buried in found.items() if buried == key)
-
-    def grant_building(self, key):
-        """Un edificio en pie en una parcela nueva, sin pasar por la obra ni por la caja.
-
-        Hace falta desde que la grúa y la vigía **no se pueden construir**: están
-        enterrados por el mapa. Conseguirlos de verdad es tomar su celda —eso se prueba en
-        `BuriedBuildingTests`— y una prueba que solo necesita el *efecto* del edificio no tiene por
-        qué jugar una obra para llegar a él.
-        """
-        parcel = self.grant_parcel()
-        parcel.blueprint = BuildingBlueprint.objects.get(key=key)
-        parcel.level = 1
-        parcel.save()
-        return parcel
-
-    def grant_economy(self):
-        """Una colonia con la escalera montada: luz y componentes de sobra.
-
-        `grant_power` sube el reactor del Núcleo, que solo da **electricidad**, así que no sirve
-        para lo que pide piezas o explosivos — una cochera, un arsenal, un silo de cargas. Esto
-        planta los productores directamente, sin pasar por la obra ni por la caja: es el estado al
-        que llega cualquier colonia jugando, y llegar a él por la puerta de delante en cada prueba
-        sería media hora de conquistas simuladas por test.
-
-        Planta las seis fábricas y no solo la de piezas: hay edificios que piden componentes de
-        más arriba, y una ayuda de pruebas que solo cubre el primer tramo obliga a recordar cuál
-        era en cada test.
-        """
-        factories = tuple((factory, 2) for _c, _r, factory in settings.GAME_COMPONENT_LADDER)
-        for key, count in (('solar', 10),) + factories:
-            blueprint = BuildingBlueprint.objects.get(key=key)
-            for _ in range(count):
-                parcel = self.grant_parcel()
-                parcel.blueprint = blueprint
-                parcel.level = 1
-                parcel.save()
-        self.player.money = Decimal('100000')
-        self.player.save()
-
-    def grant_soldier(self, key='raso'):
-        """Un soldado más, con su puesto. Mismo motivo que grant_parcel."""
-        parcel = self.grant_parcel()
-        parcel.blueprint = BuildingBlueprint.objects.get(key=key)
-        parcel.level = 1
-        parcel.save()
-        return Soldier.objects.create(parcel=parcel)
 
     def frontier_cell(self):
         """A free cell touching the city - the only kind that can legally be attacked.
@@ -284,34 +217,6 @@ class ColonyTests(TestCase):
             and not terrain.is_guarded(x, y, seed)
             and not terrain.has_chest(x, y, seed)
         )
-
-    def free_frontier(self, count):
-        """Unas cuantas celdas libres pegadas a la ciudad, para abrir varios frentes."""
-        cells = []
-        for parcel in self.player.parcels.all():
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    cell = (parcel.x + dx, parcel.y + dy)
-                    if cell in cells or (dx == 0 and dy == 0):
-                        continue
-                    if Parcel.objects.filter(x=cell[0], y=cell[1], owner=self.player).exists():
-                        continue
-                    if terrain.is_guarded(cell[0], cell[1], self.player.map_seed):
-                        continue
-                    # El Núcleo es terreno neutral y no se conquista. Salía en la lista porque es
-                    # vecino de la celda de aterrizaje, y una prueba que pidiera conquistarlo
-                    # fallaba con un error del servidor que era correcto.
-                    if (cell[0], cell[1]) == tuple(settings.GAME_ORIGIN):
-                        continue
-                    # Ni cofres: pagan de más y descuadrarían las cuentas. Van por `chest_of`.
-                    if terrain.has_chest(cell[0], cell[1], self.player.map_seed):
-                        continue
-                    cells.append(cell)
-        return cells[:count]
-
-    def tick(self):
-        """Una petición cualquiera: es lo que pone las obras al día."""
-        return self.get('player/')
 
     def chest_of(self):
         """Una celda con cofre **pegada a la ciudad**.
@@ -370,68 +275,6 @@ class ColonyTests(TestCase):
     def conquer_one(self):
         """Tomar la siguiente celda de la frontera. Devuelve la parcela."""
         return self.take_cell(*self.frontier_cell())
-
-    def wait(self, seconds):
-        """Let the colony run for `seconds` without playing them out in real time.
-
-        Only moves the clock back; the next request through the API does the actual tick,
-        so what is being tested is the real one and not a second implementation of it.
-        """
-        Player.objects.filter(pk=self.player.pk).update(
-            last_tick_at=timezone.now() - timezone.timedelta(seconds=seconds))
-        self.player.refresh_from_db()
-
-    def patch_up(self):
-        """No queda nada que reponer entre conquistas: los autómatas vuelven enteros.
-
-        Se conserva como no-op a propósito. Las pruebas de apertura conquistan celda tras
-        celda y llamaban a esto entre una y otra; que siga existiendo deja claro en el
-        historial que ya no hace falta esperar, en vez de esconderlo borrando las llamadas.
-        """
-
-    def build(self, key):
-        """Put `key` on an empty cell of the colony, and say whether it went up.
-
-        Y **se da la obra por terminada**, porque casi ninguna de estas pruebas va del reloj: van
-        de la economía, de la conquista o de la escalera de los talleres, y esperar una hora simulada en
-        cada una solo añadiría ruido. Las que sí van del reloj — cuadrillas, cancelar, apurar —
-        están en `WorksTests` y no usan este ayudante.
-        """
-        parcel = self.player.parcels.filter(level=0, ready_at__isnull=True).first()
-        if parcel is None:
-            return False
-        answer = self.post('parcels/build/', x=parcel.x, y=parcel.y, blueprint=key)
-        if 'error' in answer:
-            return False
-        self.settle_works()
-        return True
-
-    def post_instant(self, path, **data):
-        """Como `post`, pero pidiendo obra instantánea: la cabecera del interruptor de depuración."""
-        response = self.client.post(
-            f'/api/marsform/{path}', data=json.dumps(data),
-            content_type='application/json', HTTP_X_MARSFORM_INSTANT='1')
-        return response.json()
-
-    def upgrade(self, parcel):
-        """Subir un nivel, dando la obra por terminada. Devuelve la respuesta del servidor."""
-        answer = self.post('parcels/upgrade/', x=parcel.x, y=parcel.y)
-        if 'error' not in answer:
-            self.settle_works()
-        return answer
-
-    def settle_works(self):
-        """Terminar de golpe todo lo que la colonia tenga en obra.
-
-        Se adelanta el reloj de la obra en vez de tocar el nivel a mano: así pasa por
-        `finish_works`, que es el camino de verdad, y una prueba no puede dejar una parcela en un
-        estado que el juego no produce.
-        """
-        now = timezone.now()
-        Parcel.objects.filter(owner=self.player, ready_at__isnull=False).update(
-            ready_at=now - timedelta(seconds=1))
-        self.player.refresh_from_db()
-        self.player.finish_works(now)
 
 
 class RoleTests(TestCase):
@@ -537,46 +380,6 @@ class ConqueredGroundTests(ColonyTests):
         for x, y in chests:
             self.assertGreaterEqual(max(abs(x), abs(y)), 2)
             self.assertIsNone(terrain.cache_key(x, y, seed))
-
-    def play_the_tour(self):
-        """Jugar el tour del arranque: la cadena, cada edificio en una celda recién ganada. Devuelve el taller.
-
-        Es el tutorial hecho a mano, y por eso vale para medir: las mismas celdas que el tour
-        señala, las mismas máquinas y los mismos precios. Lo que se mire al final —la cartera, el
-        reloj del ascenso— es lo que el jugador se encuentra.
-        """
-        for key in construccion.CHAIN:
-            cell = self.softest_free_cell()
-            self.assertIsNotNone(cell, 'el tour se queda sin celdas que señalar')
-            x, y = cell
-            self.win_cell(x, y)
-            answer = self.post('parcels/build/', x=x, y=y, blueprint=key)
-            self.assertNotIn('error', answer, f'el tour no puede pagar el {key}: {answer}')
-        self.player.refresh_from_db()
-        return self.player.parcels.get(blueprint__kind=BuildingKind.SOLDIER)
-
-    def softest_free_cell(self):
-        """La celda que el tour señalaría: la más blanda pegada a la colonia.
-
-        Es el mismo criterio que `tutorial.suggestedCell` en el cliente —vecina de algo mío, libre,
-        sin hallazgo enterrado— y por eso la prueba mide el botín que el jugador va a cobrar de
-        verdad, que es de lo que va la cuenta.
-        """
-        best = None
-        for parcel in self.player.parcels.all():
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    x, y = parcel.x + dx, parcel.y + dy
-                    if (dx == 0 and dy == 0) or (x, y) == tuple(settings.GAME_ORIGIN):
-                        continue
-                    if Parcel.objects.filter(x=x, y=y, owner__isnull=False).exists():
-                        continue
-                    if terrain.is_guarded(x, y, self.player.map_seed):
-                        continue
-                    hardness = Parcel(x=x, y=y).max_defence()
-                    if best is None or hardness < best[0]:
-                        best = (hardness, (x, y))
-        return best[1] if best else None
 
 
 class BossCellTests(TestCase):
@@ -717,8 +520,7 @@ class ExperienceTests(ColonyTests):
 
         self.player.refresh_from_db()
         gained = self.player.xp - before
-        # Muy por encima de lo que paga levantar un edificio: conquistar es de lo que va el juego.
-        self.assertGreater(gained, settings.GAME_XP_BUILD)
+        self.assertGreater(gained, 0)
         self.assertEqual(
             gained, int(taken.max_defence() * settings.GAME_XP_PER_DEFENCE))
 

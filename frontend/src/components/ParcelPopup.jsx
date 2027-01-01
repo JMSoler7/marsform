@@ -59,7 +59,6 @@ export default function ParcelPopup({ onClose, onRaid, ...panel }) {
             key={`${x},${y}`}
             nido={nido}
             player={panel.player}
-            config={panel.config}
             busy={panel.busy}
             onEnter={onRaid}
             onLoot={panel.onLoot}

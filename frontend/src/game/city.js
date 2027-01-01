@@ -36,32 +36,6 @@ export function seenCells(owned, radius = SIGHT) {
   return seen
 }
 
-/**
- * Las celdas que una torre de vigía tiene a la vista, con su radio propio.
- *
- * La vigía es el único edificio del juego cuyo efecto es **saber**. No pelea y no ablanda nada:
- * levanta la niebla de siete celdas a la redonda, y con ella las máquinas enterradas que haya
- * dentro — que es el problema que resuelve. Hay una máquina por chasis en todo el sector y
- * encontrarla es mirar debajo de cada piedra: la gracia la primera vez y un peaje la segunda. Esto
- * no quita la búsqueda, la convierte en una inversión.
- *
- * Se calcula en el cliente y no viaja del servidor porque la niebla **es** del cliente: el servidor
- * no oculta nada del mapa, solo lo dibuja tapado. Ver `render/fog.js`.
- */
-export function watchtowerVision(parcels, username, radius, into = new Set()) {
-  if (!(radius > 0)) return into
-  parcels.forEach((parcel) => {
-    if (parcel.owner !== username) return
-    if (parcel.blueprint !== 'vigia' || (parcel.level ?? 0) < 1) return
-    for (let dx = -radius; dx <= radius; dx++) {
-      for (let dy = -radius; dy <= radius; dy++) {
-        into.add(cellKey(parcel.x + dx, parcel.y + dy))
-      }
-    }
-  })
-  return into
-}
-
 /*
  * Aquí vivían `originHolder` y `wallOwners`.
  *
