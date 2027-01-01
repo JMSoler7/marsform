@@ -201,9 +201,27 @@ async function juega(base) {
   await page.locator('[data-testid="huecos"]').waitFor()
   await foto('7-taller')
 
+  // ── arrastrar el módulo a otro hueco ──────────────────────────────────────
+  const celdas = async () => (await pide('map/?cx=0&cy=0&radius=30'))
+  const suelto = (await celdas()).find((one) => one.modulo)
+  const hueco = (await celdas()).find((one) => one.owner && !one.blueprint && !one.modulo
+    && Math.max(Math.abs(one.x - taller.x), Math.abs(one.y - taller.y)) === 1)
+  const punto = (c) => page.evaluate(([x, y]) => window.__celdaEn(x, y), [c.x, c.y])
+  const [de, a] = [await punto(suelto), await punto(hueco)]
+  await page.mouse.move(de.x, de.y)
+  await page.mouse.down()
+  await page.mouse.move((de.x + a.x) / 2, (de.y + a.y) / 2, { steps: 5 })
+  await page.mouse.move(a.x, a.y, { steps: 5 })
+  await foto('7b-arrastrando')
+  await page.mouse.up()
+  await page.waitForTimeout(1500)
+  assert.equal((await celdas()).find((one) => one.modulo && one.x === hueco.x && one.y === hueco.y)?.modulo.key,
+    plano.key, 'el módulo no se ha movido')
+  await foto('7c-movido')
+  await page.evaluate(([x, y]) => window.__juego.elige(x, y), [taller.x, taller.y])
+
   // ── y al revés: desde una celda vacía ─────────────────────────────────────
   await page.locator('[data-testid="huecos"] .hueco.is-libre').first().click()
-  await page.locator('[data-construir]').click()
   await page.locator('[data-testid="construir"]').getByText('Aquí').waitFor()
   await foto('8-aqui')
   assert.equal(await page.locator(`[data-modulo="${plano.key}"]`).count(), 0, 'ofrece el que ya lleva')

@@ -308,11 +308,12 @@ export default function GamePage() {
   // Con «Construir» abierto y una celda tuya vacía elegida, el menú es el de esa celda.
   const celdaLibre = selected && estaVacia(selectedParcel, { player, origin }) ? selected : null
   // Un nido tiene su ficha aunque la celda sea un solar.
-  const popup = !!selected && panel !== 'build'
+  // Una tuya y vacía, no: se construye desde el taller o desde la barra.
+  const popup = !!selected && panel !== 'build' && !celdaLibre
     && (opensDetail(selectedAction) || !!nestAt(player, selected.x, selected.y))
   // Con la ficha de lo que guardaba una celda a la vista, las tarjetas del cierre del tutorial
   // esperan: la niebla soltaría la celda recién ganada. Con «Máquinas» abierta, no.
-  const leyendoPremio = !!ganado || (!!selectedParcel?.owner && panel !== 'machines')
+  const leyendoPremio = !!ganado || (!!selectedParcel?.owner && !celdaLibre && panel !== 'machines')
   // Dónde señalar: lo que diga el paso, y si no dice nada, la celda más blanda de la frontera.
   const hint = step ? (step.at ?? (step.target === 'map' ? spot : null)) : null
   const saveTutorial = async (activo) => {
@@ -459,6 +460,22 @@ export default function GamePage() {
   const handleDemolish = (cell) => workAction(
     () => api.post('/marsform/obras/demoler/', { x: cell.x, y: cell.y }),
   )
+
+  /** Soltar un edificio en otra celda; la ficha abierta, si la hay, lo sigue. */
+  const handleMove = async (from, to) => {
+    const data = await workAction(() => api.post('/marsform/obras/mover/', {
+      x: from.x, y: from.y, a_x: to.x, a_y: to.y,
+    }))
+    if (!data) return
+    data.parcels.forEach(applyParcel)
+    setSelected((was) => (was?.x === from.x && was?.y === from.y ? { x: to.x, y: to.y } : was))
+  }
+
+  /** Un hueco del 3×3 del taller: vacío, abre lo que cabe en él; si no, su ficha. */
+  const handleHueco = (x, y) => {
+    handleSelect(x, y)
+    if (estaVacia(parcels.get(`${x},${y}`), { player, origin })) setPanel('build')
+  }
 
   /** Comprar un nivel de una barra del tirador. */
   const handleUpgradeGunner = (barra) => workAction(
@@ -651,6 +668,7 @@ export default function GamePage() {
         onSelect={handleSelect}
         colocando={sitios}
         onPlace={handlePlace}
+        onRelocate={colocando || busy ? undefined : handleMove}
         origin={origin}
         focus={focus}
         mandos={false}
@@ -806,8 +824,7 @@ export default function GamePage() {
             onMachines={() => setPanel('machines')}
             onMount={handleMount}
             onShow={handleShowSoldier}
-            onPick={handleSelect}
-            onOpenBuild={() => setPanel('build')}
+            onPick={handleHueco}
             onUpgradeModule={handleUpgradeModule}
             onDemolish={handleDemolish}
             error={error}

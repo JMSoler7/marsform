@@ -4,7 +4,7 @@
  *
  * Una `opcion` es `{ tipo: 'modulo', chasis, key }` o `{ tipo: 'extractor', material }`.
  */
-import { inWorld } from './terrain'
+import { cacheMap, inWorld } from './terrain'
 
 /** Las ocho celdas que rodean a `cell`. */
 export function alrededor(cell) {
@@ -87,4 +87,61 @@ export function sitiosDe(opcion, { player, config, parcels, origin }) {
     && !(origin && cell.x === origin.x && cell.y === origin.y)
     && en(cell)?.owner !== player?.username)
   return { celdas, talleres, huecos }
+}
+
+/**
+ * Lo que se levanta al arrastrar lo construido en `cell`: `{ tipo, x, y, taller, piezas }`, o `null`
+ * si no hay nada. Un taller va con sus módulos; `piezas` son las celdas que ocupa todo, contadas
+ * desde `cell`.
+ */
+export function mudanzaDe(parcels, player, cell) {
+  const parcel = parcels.get(`${cell.x},${cell.y}`)
+  if (!parcel || parcel.owner !== player?.username) return null
+  const { x, y } = cell
+  if (parcel.extractor) {
+    return { tipo: 'extractor', x, y, piezas: [{ dx: 0, dy: 0, kind: `extractor:${parcel.extractor}` }] }
+  }
+  const soldiers = player.soldiers ?? []
+  if (parcel.modulo) {
+    const suyo = soldiers.find((one) => one.id === parcel.modulo.soldier)
+    return suyo ? {
+      tipo: 'modulo', x, y, taller: { x: suyo.x, y: suyo.y },
+      piezas: [{ dx: 0, dy: 0, kind: `modulo:${parcel.modulo.key}` }],
+    } : null
+  }
+  const maquina = soldiers.find((one) => one.x === x && one.y === y)
+  if (!maquina || !parcel.blueprint) return null
+  const suyos = [...parcels.values()].filter((one) => one.modulo?.soldier === maquina.id)
+  return {
+    tipo: 'taller', x, y,
+    piezas: [
+      { dx: 0, dy: 0, kind: parcel.blueprint, level: parcel.level },
+      ...suyos.map((one) => ({ dx: one.x - x, dy: one.y - y, kind: `modulo:${one.modulo.key}` })),
+    ],
+  }
+}
+
+/** Por qué no cabe la mudanza en `cell`, en palabras, o `null` si cabe. Como `views.move_building`. */
+export function pegaDeMudanza(mudanza, cell, { player, config, parcels, origin }) {
+  const deja = new Set(mudanza.piezas.map(({ dx, dy }) => `${mudanza.x + dx},${mudanza.y + dy}`))
+  const cabe = mudanza.piezas.every(({ dx, dy }) => {
+    const key = `${cell.x + dx},${cell.y + dy}`
+    const parcel = parcels.get(key)
+    return estaVacia(parcel, { player, origin })
+      || (deja.has(key) && parcel?.owner === player?.username)
+  })
+  if (!cabe) return mudanza.piezas.length > 1 ? 'No cabe con sus módulos' : 'Ahí no cabe'
+  const lejos = (one) => Math.max(Math.abs(one.x - cell.x), Math.abs(one.y - cell.y))
+  if (mudanza.tipo === 'modulo') return lejos(mudanza.taller) === 1 ? null : 'Tiene que tocar su taller'
+  if (mudanza.tipo !== 'taller') return null
+  const talleres = (player?.soldiers ?? []).filter((one) => one.x !== mudanza.x || one.y !== mudanza.y)
+  if (config?.caches && player?.map_seed != null) {
+    cacheMap(config.caches, Number(player.map_seed)).forEach((_, key) => {
+      if (parcels.get(key)?.owner) return
+      const [x, y] = key.split(',').map(Number)
+      talleres.push({ x, y })
+    })
+  }
+  const aparte = config?.caches?.separation ?? 3
+  return talleres.every((one) => lejos(one) >= aparte) ? null : 'Demasiado cerca de otro taller'
 }

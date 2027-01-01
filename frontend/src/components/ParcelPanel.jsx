@@ -16,12 +16,12 @@ import { useTicker } from '../hooks/useTicker'
 
 /**
  * La ficha de la celda elegida: el Núcleo, la niebla, una celda libre (lo que hay que vencer y el
- * botón) o una celda tuya, que es el taller de una máquina, lo construido en ella o sitio donde
- * construir (§24).
+ * botón) o una celda tuya con algo dentro: el taller de una máquina, un módulo o un extractor. Las
+ * vacías no tienen ficha: se construye desde el taller o desde la barra.
  */
 export default function ParcelPanel({
   selected, parcel, parcels, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines, onShow, onPick, onOpenBuild, onUpgradeModule, onDemolish, error,
+  onConquer, onSquad, onLoot, onMachines, onShow, onPick, onUpgradeModule, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -64,16 +64,11 @@ export default function ParcelPanel({
             onShow={onShow} onUpgrade={() => onUpgradeModule(selected)}
             onDemolish={() => onDemolish(selected)}
           />
-        ) : extractor ? (
+        ) : extractor && (
           <Extractor
             material={extractor} reglas={config?.obras?.extractor} busy={busy}
             onDemolish={() => onDemolish(selected)}
           />
-        ) : (
-          <button type="button" className="btn btn-block btn-go" onClick={onOpenBuild} data-construir>
-            <Glyph name="build" size={13} />
-            Construir
-          </button>
         )}
       </>
     )

@@ -20,6 +20,12 @@ def taller_de(celda, parcelas):
     return next(iter(talleres_al_lado(celda, parcelas)), None)
 
 
+def lejos_de_talleres(celda, talleres, *, separacion):
+    """Si un taller en `celda` no comparte su 3×3 con ninguno de `talleres`. Todas son `(x, y)`."""
+    x, y = celda
+    return all(max(abs(x - a), abs(y - b)) >= separacion for a, b in talleres)
+
+
 def precio_de_subir(nivel, *, reglas):
     """Las monedas que cuesta pasar un módulo de `nivel` a `nivel + 1`."""
     regla = reglas['modulo']['subir']
