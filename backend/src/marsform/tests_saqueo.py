@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -39,15 +40,23 @@ class ReglasTests(SimpleTestCase):
         self.assertEqual(self.destinos(3), self.destinos(3))
         self.assertNotEqual(self.destinos(3), self.destinos(4))
 
-    def test_el_nivel_sale_de_la_fuerza_y_sube_mas_despacio(self):
-        self.assertEqual(saqueo.nivel([1, 1, 1], arriba=False, reglas=SAQUEO), 1)
-        niveles = [
-            saqueo.nivel([1.1 ** (n - 1)] * 3, arriba=False, reglas=SAQUEO) for n in range(1, 8)]
+    def test_el_nivel_sale_de_lo_lejos_que_has_llegado(self):
+        niveles = [saqueo.nivel(anillo, arriba=False, reglas=SAQUEO) for anillo in range(60)]
+        self.assertEqual(niveles[:7], [1, 1, 1, 2, 2, 3, 3])
         self.assertEqual(niveles, sorted(niveles))
-        self.assertTrue(all(nivel <= n for n, nivel in enumerate(niveles, start=1)), niveles)
+        self.assertEqual(niveles[-1], SAQUEO['nivel']['max'])
         self.assertGreater(
-            saqueo.nivel([1], arriba=True, reglas=SAQUEO),
-            saqueo.nivel([1], arriba=False, reglas=SAQUEO))
+            saqueo.nivel(1, arriba=True, reglas=SAQUEO),
+            saqueo.nivel(1, arriba=False, reglas=SAQUEO))
+
+    def test_un_campo_mas_duro_paga_mas(self):
+        base = {'recurso': 'monedas', 'tipo': 'tranquilo', 'arriba': False}
+        uno, cinco = (
+            sum(saqueo.valores(
+                base, nivel=nivel, mejora_monedas=1000, mejora_material=5,
+                reglas=SAQUEO)['monedas'])
+            for nivel in (1, 5))
+        self.assertAlmostEqual(cinco / uno, 1.4, places=2)
 
     def test_el_de_arriba_paga_mas(self):
         base = {'recurso': 'monedas', 'tipo': 'tranquilo', 'arriba': False}
@@ -223,14 +232,23 @@ class ApiTests(TestCase):
         self.assertEqual(Averia.objects.filter(soldier__in=[tripode, nevera]).count(), 2)
         self.assertEqual(tripode.playing_count, 0)
 
-    def test_el_nivel_sigue_a_los_modulos_y_la_paga_al_tirador(self):
+    def test_el_nivel_sigue_a_lo_conquistado_y_no_a_los_modulos(self):
         antes = self.destinos()['destinos']
         Soldier.objects.filter(parcel__owner=self.player).update(modulos={'municion': 6})
+        self.assertEqual(
+            [one['nivel'] for one in self.destinos()['destinos']], [one['nivel'] for one in antes])
+        ox, oy = settings.GAME_ORIGIN
+        Parcel.objects.update_or_create(
+            planeta=Planeta.de(self.player), x=ox + 9, y=oy, defaults={'owner': self.player})
+        for uno, otro in zip(antes, self.destinos()['destinos']):
+            self.assertGreater(otro['nivel'], uno['nivel'])
+            self.assertGreater(otro['monedas'], uno['monedas'])
+
+    def test_la_paga_sigue_al_tirador(self):
+        antes = self.destinos()['destinos']
         barras = [one['key'] for one in MURALLA['tirador_mejoras']['barras']]
         Player.objects.filter(pk=self.player.pk).update(tirador={key: 3 for key in barras})
-        despues = self.destinos()['destinos']
-        for uno, otro in zip(antes, despues):
-            self.assertGreater(otro['nivel'], uno['nivel'])
+        for uno, otro in zip(antes, self.destinos()['destinos']):
             self.assertGreater(otro['monedas'], uno['monedas'])
 
     def test_una_escolta_que_no_esta_libre_no_entra(self):

@@ -75,7 +75,7 @@ export function crearConquista(datos) {
   const P = crearPeloton({
     automatas, C, R, rr, S, mando, emite,
     reglas: {
-      personaje: true, escolta: 3, salida: M.salida, olvido: 0.15, rodea: true,
+      personaje: true, arma: datos.tirador, escolta: 3, salida: M.salida, olvido: 0.15, rodea: true,
       acaba: (f) => acaba(f, 'Has caído'),
       dano: (n) => n * N.dano,
       cura: { yo: 3.5, otro: 3 },

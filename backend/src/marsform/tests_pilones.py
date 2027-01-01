@@ -13,10 +13,10 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import terrain
-from .catalogo import ORUGA, PILONES
+from .catalogo import MURALLA, ORUGA, PILONES
 from .equilibrio import equilibrio
 from .models import Averia, ConquistaJugada, Cuenta, Parcel, Planeta, Player
-from .motor import oruga, pilones
+from .motor import modulos, oruga, pilones
 from .serializers import azar_de_celda
 
 API = '/api/marsform/'
@@ -67,16 +67,16 @@ class MotorTests(SimpleTestCase):
 
     @equilibrio
     def test_en_dificil_los_pilones_traen_mas_bichos_y_que_muerden_mas(self):
-        datos = self.dificultad(6)
+        datos = self.dificultad(8)
         self.assertEqual((datos['ritmo'], datos['dano']), (1.92, 0.825))
 
     @equilibrio
     def test_en_dificil_la_oruga_trae_bichos_mas_duros_mas_y_que_muerden_mas(self):
-        datos = oruga.dificultad(6, cuadrilla=[], reglas=ORUGA)
+        datos = oruga.dificultad(8, cuadrilla=[], reglas=ORUGA)
         self.assertEqual(
             (datos['vida'], datos['ritmo'], datos['dano']), (2.4, 2.21, 0.99))
 
-    def test_desde_el_anillo_7_cada_anillo_trae_mas_bichos_y_que_muerden_mas(self):
+    def test_desde_el_anillo_9_cada_anillo_trae_mas_bichos_y_que_muerden_mas(self):
         modos = (
             ('pilones', PILONES, self.dificultad),
             ('oruga', ORUGA,
@@ -86,15 +86,27 @@ class MotorTests(SimpleTestCase):
             with self.subTest(modo=modo):
                 self.assertEqual(
                     [round(pilones.factor_de_lejos(anillo, reglas=reglas), 2)
-                     for anillo in (1, 6, 7, 11, 16, 20)],
+                     for anillo in (1, 8, 9, 13, 18, 22)],
                     [1, 1, 1.05, 1.25, 1.5, 1.5])
-                seis = dificultad(6)
-                for anillo, factor in ((7, 1.05), (16, 1.5), (20, 1.5)):
+                ocho = dificultad(8)
+                for anillo, factor in ((9, 1.05), (18, 1.5), (22, 1.5)):
                     lejos = dificultad(anillo)
                     # Las cifras salen redondeadas: `ritmo` a centésimas y `dano` a milésimas.
-                    self.assertAlmostEqual(lejos['ritmo'], seis['ritmo'] * factor, delta=0.01)
-                    self.assertAlmostEqual(lejos['dano'], seis['dano'] * factor, delta=0.001)
-                self.assertEqual(seis['vida'], dificultad(20)['vida'])
+                    self.assertAlmostEqual(lejos['ritmo'], ocho['ritmo'] * factor, delta=0.01)
+                    self.assertAlmostEqual(lejos['dano'], ocho['dano'] * factor, delta=0.001)
+                self.assertEqual(ocho['vida'], dificultad(22)['vida'])
+
+    def test_ningun_anillo_es_un_escalon(self):
+        # Antes, al llegar al 6 se doblaban de golpe el ritmo y el daño (#944).
+        for dificultad in (
+                self.dificultad,
+                lambda anillo: oruga.dificultad(anillo, cuadrilla=[], reglas=ORUGA)):
+            for anillo in range(1, 25):
+                antes, ahora = dificultad(anillo), dificultad(anillo + 1)
+                for campo in ('ritmo', 'vida', 'dano'):
+                    with self.subTest(tipo=ahora['tipo'], anillo=anillo + 1, campo=campo):
+                        self.assertGreaterEqual(ahora[campo], antes[campo])
+                        self.assertLess(ahora[campo] / antes[campo], 1.5)
 
     def test_que_se_cree_del_final_de_la_oruga(self):
         dificultad = oruga.dificultad(1, cuadrilla=[], reglas=ORUGA)
@@ -182,6 +194,42 @@ class RecorridosDeLaOrugaTests(SimpleTestCase):
                 self.assertGreater(visto['t'], caso['dificultad']['duracion_minima'])
         self.assertEqual(lados, {recorrido: {-1, 1} for recorrido in range(4)})
         self.assertEqual(len(caminos), 4)
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class TiradorAPieTests(SimpleTestCase):
+    """Las mejoras del tirador cuentan también a pie (#939, `tirador-a-pie.mjs`)."""
+
+    def test_sin_mejoras_el_arma_es_la_de_siempre(self):
+        self.assertEqual(
+            set(modulos.tirador_a_pie({}, reglas=MURALLA).values()), {1})
+
+    def test_mejorado_dispara_mas_se_calienta_menos_y_pega_mas(self):
+        arma = modulos.tirador_a_pie(
+            {'dano': 5, 'cadencia': 5, 'calor': 5, 'gigante': 20}, reglas=MURALLA)
+        self.assertEqual(
+            (arma['dano'], arma['cadencia'], arma['calor'], arma['gigante']), (1.6, 1.3, 0.65, 3))
+        casos = {
+            'incursion': {'semilla': 7, 'nivel': 1, 'tuneles': 2, 'sellados': [], 'primera': True},
+            'oruga': {
+                'semilla': 7, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+                'dificultad': oruga.dificultad(1, cuadrilla=[], reglas=ORUGA)},
+            'nido': {
+                'semilla': 7, 'reglas': {k: PILONES[k] for k in ('reglas', 'pilon', 'respira')},
+                'dificultad': pilones.dificultad(1, azar=0, cuadrilla=[], reglas=PILONES)}}
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'tirador-a-pie.mjs')],
+            input=json.dumps({modo: {**datos, 'tirador': arma} for modo, datos in casos.items()}),
+            capture_output=True, text=True, check=True, timeout=60)
+        visto = json.loads(salida.stdout)
+        for modo in casos:
+            with self.subTest(modo=modo):
+                serie, mejor = visto[modo]
+                self.assertGreater(mejor['tiros'], serie['tiros'] * 1.2)
+                self.assertLess(mejor['calor'], serie['calor'])
+        self.assertGreater(visto['bicho'][1], visto['bicho'][0] * 1.6)
+        # Contra el gigante cuenta además el antigigante.
+        self.assertGreater(visto['gigante'][1], visto['gigante'][0] * 1.6 * 2)
 
 
 @skipUnless(shutil.which('node'), 'hace falta Node')

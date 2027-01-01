@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 
 from ... import jugador_tipo, serializers, terrain
 from ...catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO
-from ...motor import incursion, muralla, oruga, pilones, saqueo
+from ...motor import incursion, modulos, muralla, oruga, pilones, saqueo
 
 MODOS = ('muralla', 'nido', 'oruga', 'incursion', 'saqueo')
 
@@ -35,6 +35,7 @@ def _caso(modo, azar, fotos):
         return meta, {
             'semilla': semilla, 'nivel': nivel, 'sellados': [], 'primera': False,
             'tuneles': incursion.tuneles(nivel, reglas=INCURSION),
+            'tirador': modulos.tirador_a_pie(foto['tirador'], reglas=MURALLA),
             'automatas': jugador_tipo.cuadrilla_a_pie(foto)}
 
     if modo == 'saqueo':
@@ -43,19 +44,21 @@ def _caso(modo, azar, fotos):
         destino = {
             'tipo': azar.choice(sorted(SAQUEO['tipos'])), 'arriba': arriba,
             'recurso': azar.choice([saqueo.MONEDAS, 'material'])}
-        nivel = saqueo.nivel(
-            [one['serie'] for one in cuadrilla], arriba=arriba, reglas=SAQUEO)
+        nivel = saqueo.nivel(anillo, arriba=arriba, reglas=SAQUEO)
         meta['nivel'] = f'n{nivel}'
         precio = foto['siguiente'] or 0
         return meta, {
             'semilla': semilla, 'tipo': destino['tipo'], 'recurso': destino['recurso'],
             'nivel': nivel, 'pica': SAQUEO['pica'], 'salva': SAQUEO['salva'],
             'pleno': SAQUEO['pleno'], 'primeros': False, 'automatas': cuadrilla,
-            **saqueo.valores(destino, mejora_monedas=precio, mejora_material=precio, reglas=SAQUEO)}
+            **saqueo.valores(
+                destino, nivel=nivel, mejora_monedas=precio, mejora_material=precio, reglas=SAQUEO)}
 
     escuadra = jugador_tipo.escuadra(foto)
     de_la_celda = serializers.azar_de_celda(x, y, semilla)
     datos = {'semilla': semilla, 'automatas': escuadra}
+    if modo in ('nido', 'oruga'):
+        datos['tirador'] = modulos.tirador_a_pie(foto['tirador'], reglas=MURALLA)
     if modo == 'nido':
         datos['dificultad'] = pilones.dificultad(
             anillo, azar=de_la_celda, cuadrilla=escuadra, reglas=PILONES)

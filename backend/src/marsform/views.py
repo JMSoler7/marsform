@@ -757,6 +757,8 @@ def start_game(request):
         how = {'reglas': {clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')}}
     elif kind == pilones.ORUGA:
         how = {'reglas': {clave: ORUGA[clave] for clave in ('reglas', 'descarga')}}
+    if kind in pilones.A_PIE:
+        how['tirador'] = modulos.tirador_a_pie(player.tirador, reglas=MURALLA)
     else:
         how = {'alturas': heights, 'tirador': muralla.tirador(player.tirador, reglas=MURALLA)}
         dormida = _maquina_dormida(parcel, player)
@@ -1395,6 +1397,7 @@ def start_raid(request):
         'incursion': raid.pk, 'x': card['x'], 'y': card['y'], 'semilla': raid.semilla,
         'nivel': raid.nivel, 'tuneles': raid.tuneles, 'sellados': zone.sellados,
         'primera': first, 'pista': card['pista'], 'automatas': automata,
+        'tirador': modulos.tirador_a_pie(player.tirador, reglas=MURALLA),
         'player': serialize_player(player, active),
     }, status=201)
 
@@ -1500,19 +1503,20 @@ def _paga_de_saqueo(player):
     return min(precios)
 
 
-def _loot_runs(player, soldiers, crew):
-    """Los tres destinos de ahora, con el nivel y lo que vale cada veta para esta cuadrilla."""
+def _loot_runs(player):
+    """Los tres destinos de ahora, con su nivel, que sale de lo lejos que llega la colonia, y lo que
+    vale cada veta."""
     hechos = player.saqueos.filter(
         planeta=Planeta.de(player)).exclude(resultado=Saqueo.ABIERTO).count()
     money = _paga_de_saqueo(player)
+    lejos = max((terrain.cell_ring(x, y) for x, y in player.cells_held()), default=1)
     out = saqueo.destinos(
         semilla=player.map_seed, cuerpo=player.cuerpo_actual, hechos=hechos,
         clases=reservas.CLASES, reglas=SAQUEO)
     for one in out:
-        one['nivel'] = saqueo.nivel(
-            [stats['serie'] for _, stats in crew], arriba=one['arriba'], reglas=SAQUEO)
+        one['nivel'] = saqueo.nivel(lejos, arriba=one['arriba'], reglas=SAQUEO)
         one['valores'] = saqueo.valores(
-            one, mejora_monedas=money, mejora_material=0, reglas=SAQUEO)
+            one, nivel=one['nivel'], mejora_monedas=money, mejora_material=0, reglas=SAQUEO)
     return out
 
 
@@ -1546,7 +1550,7 @@ def list_loot_runs(request):
                 'monedas': sum(one['valores']['monedas']),
                 'material': sum(one['valores']['material']),
             }
-            for one in _loot_runs(player, soldiers, crew)
+            for one in _loot_runs(player)
         ],
     })
 
@@ -1571,7 +1575,7 @@ def start_loot_run(request):
     if error:
         return Response({'error': error}, status=400)
 
-    target = _loot_runs(player, soldiers, crew)[index]
+    target = _loot_runs(player)[index]
     run = Saqueo.objects.create(
         player=player, planeta=Planeta.de(player), iniciada_en=now, semilla=target['semilla'],
         tipo=target['tipo'], recurso=target['recurso'], nivel=target['nivel'],

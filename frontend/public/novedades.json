@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Tus mejoras, también a pie",
+    "texto": "Tus mejoras de tirador cuentan también a pie, la dificultad sube poco a poco y el saqueo se endurece, y paga más, según lo lejos que llegues."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El material cuenta, y los nidos pagan",
     "texto": "Subir un módulo pide también material, los nidos pagan al despejarlos y hay celdas infestadas, más duras y con mejor premio."
   },

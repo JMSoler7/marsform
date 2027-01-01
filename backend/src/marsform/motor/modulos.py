@@ -153,5 +153,15 @@ def tirador(niveles, *, reglas):
     return arma
 
 
+def tirador_a_pie(niveles, *, reglas):
+    """Por cuánto multiplican esas barras tu arma en las batallas a pie (#939), donde sus cifras son
+    otras (`YO`, en `incursion/peloton.js`). `radio` es el de tu carga. `gigante` tiene su propio tope:
+    en la muralla solo quita el castigo de las balas contra el gigante, y a pie no lo hay.
+    """
+    da = {one['key']: sube(one, (niveles or {}).get(one['key'], 0)) for one in barras(reglas=reglas)}
+    da['gigante'] = min(da['gigante'], reglas['tirador_mejoras']['gigante_a_pie'])
+    return {clave: round(1 - da[clave] if clave == 'calor' else 1 + da[clave], 3) for clave in da}
+
+
 def efecto_de_barra(one, nivel):
     return one['efecto'].format(round(sube(one, nivel) * 100))

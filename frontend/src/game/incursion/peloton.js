@@ -41,8 +41,10 @@ export const YO = {
  * - solo en la oruga (`../oruga/simulacion.js`): `rodea` (nadie se queda contra un muro).
  * - `personaje`: quien manda eres tú, el soldado, y **todas** las máquinas van de escolta (una más)
  *   y se pueden averiar. Sin él, mandas el Trípode.
+ * - `arma`: por cuánto multiplican las mejoras del tirador lo tuyo (`motor.modulos.tirador_a_pie`).
  */
 export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
+  const arma = { dano: 1, cadencia: 1, calor: 1, enfriado: 1, radio: 1, gigante: 1, ...reglas.arma }
   const hace = (o) => ({
     y: 0, a: 0, hp: o.max, down: false, rev: 0, calma: 9, mv: 0, fire: 0, cd: 0, hab: 3, ...o,
   })
@@ -202,7 +204,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     }
     const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
-    if (quien?.d) hiere(quien, dano * (quien.coraza ?? 1), dx, dz)
+    if (quien?.d) hiere(quien, dano * (quien.coraza ?? 1) * (m.yo && quien.k === 2 ? arma.gigante : 1), dx, dz)
     if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
     reglas.trasTiro?.(m, quien, cruza)
   }
@@ -256,12 +258,12 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     } else if (mando.fuego) {
       while (yo.cd <= 0) {
         // Con la mejora de cadencia dispara más seguido sin calentarse antes.
-        yo.cd += YO.cadencia / yo.prisa
+        yo.cd += YO.cadencia / yo.prisa / arma.cadencia
         yo.fire = 0.06
         const g = yo.a + rr(-0.035, 0.035)
-        tiro(yo, cos(g), sin(g), YO.dano * yo.serie)
+        tiro(yo, cos(g), sin(g), YO.dano * yo.serie * arma.dano)
         reglas.alDisparar?.()
-        yo.calor += YO.calor / yo.prisa
+        yo.calor += (YO.calor / yo.prisa) * arma.calor
         if (yo.calor >= 1) {
           yo.bloqueo = YO.bloqueo
           emite('recalentada')
@@ -269,7 +271,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
         }
       }
       despierta(yo.x, yo.z, 13)
-    } else yo.calor = max(0, yo.calor - YO.enfria * dt)
+    } else yo.calor = max(0, yo.calor - YO.enfria * arma.enfriado * dt)
     if (yo.cd < 0) yo.cd = 0
     if (mando.canon && yo.canon <= 0) {
       yo.canon = yo.recarga
@@ -286,7 +288,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     const lejos = hypot(x - m.x, z - m.z)
     proyectiles.push({
       x0: m.x, z0: m.z, x1: x, z1: z, t: 0, dura: 0.25 + lejos * 0.022,
-      golpe: YO.golpe * m.serie, radio: YO.radio * m.area, mio: !!m.yo,
+      golpe: YO.golpe * m.serie, radio: YO.radio * m.area * (m.yo ? arma.radio : 1), mio: !!m.yo,
     })
     emite('canonazo', { x: m.x, z: m.z, a: atan2(z - m.z, x - m.x) })
   }
