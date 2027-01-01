@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Módulos: anexionados al taller y con nivel que sube con monedas",
+    "texto": "Los módulos se construyen pegados al taller de su máquina y suben de nivel con monedas; como el mapa cambia, las partidas empiezan de cero.",
+    "pr": 915,
+    "issue": 907
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Diseño §24: los módulos se construyen pegados a su taller (3×3)",
     "texto": "El diseño recoge que los módulos se construirán pegados al taller de su máquina y subirán de nivel con monedas, y se ha arreglado una comprobación automática que fallaba a veces.",
     "pr": 911,
