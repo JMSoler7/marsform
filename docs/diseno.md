@@ -1,6 +1,7 @@
 # El diseño de MarsForm 2: conquistar sin final
 
-> **Estado: decidido, por construir (23/12/2026).** Este documento **manda sobre todos los
+> **Estado: construido y en juego (puesto al día el 1/1/2027).** Lo que falta se dice en su sitio y en la
+> sección 12. Este documento **manda sobre todos los
 > demás**. Los otros documentos de `docs/` son la historia de cómo se llegó hasta aquí: valen
 > por los porqués y por las medidas, pero si alguno contradice lo que está escrito aquí, gana
 > este. La sección 1 dice, documento por documento, qué sigue vigente.
@@ -31,7 +32,7 @@
 - [6. La población](#6-la-población)
 - [7. Los bichos cambian con el planeta](#7-los-bichos-cambian-con-el-planeta)
 - [8. Sin final: otros planetas](#8-sin-final-otros-planetas)
-- [9. El ritmo: un juego de volver](#9-el-ritmo-un-juego-de-volver)
+- [9. El ritmo: un juego para jugar, no solo para volver](#9-el-ritmo-un-juego-para-jugar-no-solo-para-volver)
 - [10. Cómo crece el juego: el turno de noche](#10-cómo-crece-el-juego-el-turno-de-noche)
 - [11. El plan de obra](#11-el-plan-de-obra)
 - [12. Lo que queda abierto](#12-lo-que-queda-abierto)
@@ -132,7 +133,8 @@ Tomadas el 30/12/2026 (#831), todas en la sección 22:
 14. **Una sola moneda, para el tirador.** Las monedas solo mejoran su ametralladora, con coste
     exponencial.
 15. **Fuera el 3D de Godot** (`planeta/`), aparcado desde la #196. El mapa y las batallas son el 3D.
-16. **Ceniza y el Puerto, para una ampliación** (DLC). Su código se conserva, sin acceso.
+16. **Ceniza y el Puerto, para una ampliación** (DLC). Del código queda el planeta; el del Puerto y la
+    expedición se quitó en la limpieza (#950) y está en el historial.
 
 Donde una sección anterior contradiga estas seis, gana la 22.
 
@@ -143,9 +145,10 @@ Tomadas el 1/1/2027, en la sección 23:
 
 Donde la 22 contradiga la 23, gana la 23.
 
-Tomada el 1/1/2027, después de jugarlo, **por construir**, en la sección 24:
+Tomada el 1/1/2027, después de jugarlo, en la sección 24:
 
-18. **Los módulos se construyen pegados a su taller**, en un 3×3, y suben de nivel con monedas.
+18. **Los módulos se construyen pegados a su taller**, en un 3×3, y suben de nivel con monedas y
+    material.
 
 Donde la 22 o la 23 contradigan la 24, gana la 24.
 
@@ -213,7 +216,7 @@ rasgo hace a nada invulnerable. Es la regla que más va a usar el turno de noche
 ### La idea
 
 > **Para una ampliación (DLC), 30/12/2026** (#831): Ceniza y el Puerto no son accesibles en el juego.
-> Su código se conserva. Lo que sigue es la idea, para cuando se retome.
+> Lo que sigue es la idea, para cuando se retome.
 
 Marte es el primero, no el único. **Al llegar a un hito** (abierto, sección 12), la colonia puede preparar el salto a otro cuerpo: una luna,
 otro planeta, y más adelante mundos generados. **No hace falta terminar el anterior**: si no,
@@ -275,21 +278,14 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 - **Lo principal es jugar.** MarsForm es un juego de gestión para sentarse 30–60 minutos
   seguidos, con decisiones todo el rato: cómo repartir la brigada, qué conquistar, qué construir
   y qué subir.
-- **El reloj mueve el mundo; tu fuerza sale de jugar** (el dueño, 29/12/2026, #727). Construir y
-  mejorar es inmediato en cuanto se paga. La única obra con reloj es levantar el Puerto (6 horas).
-  Con reloj siguen también la noche y las tormentas, la nave a Ceniza y los averiados. La
-  grúa y los colonos no dan obras en paralelo: reparan, y acortan las averías.
-- **(Quitado el 1/1/2027, §23: con el juego cerrado no se produce nada.)** Lo que sigue es lo de antes.
-- **El progreso offline es un regalo, no el motor.** Con el juego cerrado, las
-  perforadoras siguen un rato y se paran al llegar a un tope pequeño: es **un extra con tope**, y al
-  volver eres un poco más rico (el dueño, 29/12/2026, #726). El tope cuenta desde la última partida
-  jugada (celda, incursión o saqueo), entre todas, y vale unos dos o tres saqueos
-  de tu nivel. Las monedas no entran solas (#830). Lo que ya tienes no se quita.
-  Pero **nada del juego te obliga a esperar ni a volver**: ni
-  temporizadores pensados para traerte de vuelta, ni recompensas por conectarte cada X horas,
-  ni límites diarios, ni esperas que solo se saltan pagando.
+- **Tu fuerza sale de jugar** (el dueño, 29/12/2026, #727). Construir, subir, mover y demoler es
+  inmediato. Lo único que espera al reloj son las averías.
+- **Con el juego cerrado no se produce nada** (el dueño, 1/1/2027, §23). Lo que tienes no se quita, y
+  **nada del juego te obliga a esperar ni a volver**: ni temporizadores pensados para traerte de
+  vuelta, ni recompensas por conectarte cada X horas, ni límites diarios, ni esperas que solo se
+  saltan pagando.
 - **Lo que suene a idle se revisa.** Curvas que se disparan con el anillo, recursos que solo
-  llegan a ritmo de horas (colonos, naves), avisos de «mientras no estabas» que interrumpen
+  llegan a ritmo de horas, avisos de «mientras no estabas» que interrumpen
   mientras juegas: cada uno se mide con las reglas de abajo y se acorta o se cambia por algo
   que decidir.
 - **Encaja con cómo se hace el juego:** cada mañana hay contenido nuevo del torno, y eso se
@@ -301,8 +297,6 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
   que decidir.
 - **Construir y subir de nivel no se esperan.** Lo que se espera es corto: que se repare un
   autómata averiado.
-- **Lo largo es poco y es grande**: una celda lejana, una nave de colonos.
-  Eso sí puede tardar horas, y es lo que hace que volver al día siguiente tenga premio.
 - **No hay toques de relleno** (decisión #320): la faena (un toque cada 30 minutos) se quitó. No
   se entendía y muchas veces no cambiaba nada a la vista.
 
@@ -323,10 +317,8 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
 
 ### El modelo de tiempo se queda
 
-El servidor no tiene reloj propio: pone la colonia al día cuando se le pregunta
-(`Player.advance`, `_tick` en `views.py`), con el tiempo real. Es como funciona cualquier
-juego de este tipo y vale tal cual. Lo que cambia es que hay que poner al día **todos los
-planetas** de la partida, no una colonia.
+El servidor no tiene reloj propio: al preguntarle, cierra las partidas que se quedaron abiertas y borra
+las averías pasadas (`_tick` en `views.py`). Nada más avanza con el tiempo.
 
 ---
 
@@ -417,8 +409,8 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
    (sección 23).
 2. **Si la terraformación vuelve más adelante** (se quitó en la #830) y, si vuelve, con qué forma. Hasta
    que se decida, no se construye nada de ella.
-3. **Cómo se abre Ceniza**, el segundo planeta: irá en una ampliación (DLC, #831). Su código y el de
-   las expediciones se conservan. Hay que rediseñarlo desde cero (#838).
+3. **Cómo se abre Ceniza**, el segundo planeta: irá en una ampliación (DLC, #831). Hay que rediseñarlo
+   desde cero (#838).
 4. **El tamaño de un planeta**: con un juego sin final, ¿sigue siendo un sector de radio 20, o
    cada planeta es más grande?
 5. ~~**El dinero**~~: resuelta el 29/12/2026: la fuente fuerte de monedas y material es el saqueo
@@ -433,11 +425,9 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 11. ~~**Los talleres y los módulos por máquina**~~: resuelta el 1/1/2027: los talleres siguen en el mapa
     y cada módulo es de una máquina, la del taller al que está pegado (sección 24).
 12. ~~**Los tipos de módulo**~~: resuelta el 1/1/2027: los ocho de la §22.
-13. **Los huecos del 3×3 que fallan** (sección 24): dos talleres a dos celdas comparten huecos, y no está
-    dicho de qué máquina es un módulo puesto ahí; y un taller junto al borde del sector o al Núcleo
-    tiene menos de ocho.
-14. **Qué planos salen y dónde** (sección 24): al ser de cada tipo de autómata son muchos más. Falta
-    decidir cada cuánto sale uno y si en los primeros anillos son solo de Trípode.
+13. ~~**Los huecos del 3×3 que fallan**~~: resuelta el 1/1/2027: dos talleres no comparten huecos, ni al
+    repartirlos ni al moverlos, y el taller que no tiene sitio se mueve (sección 24).
+14. ~~**Qué planos salen y dónde**~~: resuelta el 1/1/2027 (sección 24, «Los planos»).
 
 ---
 
@@ -455,7 +445,7 @@ debajo).
 | --- | --- | --- |
 | **En la niebla** | que existe; si está pegada a lo conocido, una pista | nada |
 | **Conocida** | el terreno, los bichos, si hay depósito | jugar su conquista (§18) si toca la colonia |
-| **Conquistada** | todo | construir, como ahora |
+| **Conquistada** | todo | construir (§23 y §24) |
 
 - **La niebla se reparte en zonas** de varias celdas, cada una con su nido. El reparto sale de la
   semilla. La zona de la colonia se ve desde el principio y no tiene nido.
@@ -465,8 +455,6 @@ debajo).
   descubierto, sea o no de la colonia. Mientras quede niebla, hay alguno.
 - **Toda la niebla se puede señalar** (el dueño, 30/12/2026): se ilumina la zona entera, en azul si
   se puede entrar y en gris si aún no colinda. Se pulsa en cualquier punto de ella.
-- **La torre de vigía no despeja:** de las zonas a tres pasos dice qué hay antes de entrar
-  (terrenos, depósitos y bichos).
 - **En la niebla se intuyen cosas:** en las celdas pegadas a lo conocido se ve un brillo si hay
   nido o gigante y una veta si hay depósito. Sin cifras ni tipo. Más allá, niebla sin más.
   «Gigante» es el que guarda lo enterrado: desde el tercer anillo toda celda trae el suyo, y ése
@@ -604,8 +592,8 @@ cualquier propuesta de interfaz, también las del agente UX.
 3. **Nada que suene a IA.** Ni frases largas, ni tono de manual, ni «esto te permite…». Escribe
    como un juego: corto, concreto y con la voz de la colonia.
 4. **Las cosas se reconocen por su forma y su color, no por un texto.** Cada familia de
-   instalaciones (energía, máquinas, extracción, población, obra) tiene su color y su
-   icono, iguales en el mapa, en la consola y en los indicadores. Si hace falta un texto para
+   instalaciones (cada máquina, cada módulo, cada material) tiene su color y su
+   icono, iguales en el mapa, en los menús y en los indicadores. Si hace falta un texto para
    saber de qué familia es algo, el diseño ha fallado.
 5. **Los indicadores, mínimos:** un icono y una cifra o una barra. Lo demás, al tocar.
 6. **El tutorial es opcional** y se ofrece al empezar una partida, una sola vez por cuenta.
@@ -613,6 +601,12 @@ cualquier propuesta de interfaz, también las del agente UX.
    grande. **El móvil queda aparcado**: lo que ya hay no se borra, pero no se desarrolla más, y
    ninguna propuesta se recorta para que quepa en él. Donde otra sección hable de jugar desde el
    móvil, manda esta.
+8. **Los menús llevan el estilo del visor**, el de la batalla (el dueño, 1/1/2027): azul noche, líneas
+   finas, ámbar para lo que se puede hacer y botones planos con la esquina cortada.
+9. **Lo elegido se ilumina en el suelo,** no se cerca con una línea (el dueño, 1/1/2027): un taller o un
+   módulo encienden las nueve celdas de su 3×3. Al arrastrar, azul el origen y verde o rojo el destino.
+10. **Lo ganado se anuncia en una ventana** al volver al mapa: monedas, material, plano o máquina. La
+    ficha de una celda ya conquistada no lo repite.
 
 ---
 
@@ -663,8 +657,8 @@ unos 93 s de juego).
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
   se fija al empezar y crece con el anillo y con la brigada que entra (hasta la de referencia). Son muchos y débiles de uno
-  en uno, y el Trípode dispara en ráfaga. Vienen en oleadas muy seguidas (cada 2 segundos, más o
-  menos), aunque no se cierre ningún tramo.
+  en uno, y el Trípode dispara en ráfaga. **Llegan en goteo continuo, no en oleadas** (el dueño,
+  1/1/2027, #952), aunque no se cierre ningún tramo.
 - **La horda que espera es una masa que rodea la celda** (el dueño, 28/12/2026, #607), por los tres
   lados de fuera; por el de la colonia no hay nadie. Se arremolina y se va cerrando, siempre más
   allá de lo que ve la cámara (en pantallas anchas, más lejos), y no se dibuja en 3D. El minimapa
@@ -674,8 +668,8 @@ unos 93 s de juego).
 - **La horda y el muro acaban a la vez** (el dueño, 28/12/2026, #604): el último bicho cierra el
   último hueco. Para que el final no se arrastre, los últimos vienen directos y más deprisa, y los
   gigantes salen según sale la horda, suba o no el muro. Se pierde si caen todos los autómatas.
-- **Cada tramo que se cierra suelta una oleada**, cada vez mayor, contra los huecos que quedan: el
-  último hueco es el momento más intenso.
+- **Cada tramo que se cierra trae más bichos**, cada vez más, contra los huecos que quedan, repartidos en
+  el tiempo y no de golpe (#952): el último hueco es el momento más intenso.
 
 ### Las plagas: tres castas nuevas
 
@@ -777,15 +771,18 @@ revienta, y vuelves a entrar por la puerta antes de que se cierre.
   con sus cifras. La habilidad de cada una va en su versión más simple y la usan solas. Con menos
   escolta hay menos bichos.
 - **Se sale por la puerta de nuestra muralla**, que cierra el cañón por detrás. El cañón es ancho;
-  los dormidos **os oyen venir** de lejos y se levantan en tropel, y cada bicho que tienes encima
+  los dormidos **os oyen venir** de lejos y se levantan, primero los más cercanos al ruido, y cada bicho que tienes encima
   **te frena**: solo el impulso te saca de en medio.
 - **El nido se defiende:** al acercaros os oye, se levanta entero y hay que **romperle la coraza**
   a tiros y cañonazos (lleva barra de vida) antes de poder poner la carga. Mientras aguanta, salen
   defensores de sus grietas.
 - **La primera es corta y fácil** y explica los mandos sobre la marcha, sin ventanas.
+- **Los dormidos se ven dormidos** (#953): echados y apagados. Al despertar se levantan.
 - **Ganada:** se acaba al entrar por la puerta, que se cierra detrás con los bichos fuera (el
   dueño, 31/12/2026: siguen ahí, son las celdas por conquistar). Se vuelve directo al mapa, sin
   resumen, y la zona se abre. Si la puerta se cierra contigo fuera, pierdes.
+- **Despejar un nido paga** (#940): monedas y material según su nivel, y un plano seguro; cuando no falta
+  ninguno, un nivel para un módulo. La ficha lo dice antes de entrar.
 - **Perdida o retirada** (caes tú, o no sales a tiempo): los caídos quedan averiados unos
   minutos y se puede volver a intentar.
 
@@ -815,7 +812,7 @@ en `frontend/src/game/incursion/simulacion.js` y los túneles y la duración en
 Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave.
 
 - **Se entra desde el mapa**, siempre a mano, gratis. Tres destinos: uno da monedas y los otros dos,
-  reservas (hielo, metales o minerales). Cambian a la vuelta de cada saqueo.
+  material (hielo, metales o minerales). Cambian a la vuelta de cada saqueo.
 - **Las vetas** son finitas y están numeradas en el minimapa desde el principio: cuanto más alta, más
   vale, más tarda en picarse y más bichos duermen junto a ella.
 - **El ruido trae hordas.** Picar, disparar y los cañonazos llenan una barra, que además sube sola
@@ -824,16 +821,13 @@ Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave
   seis, viene sola y paga un 25 % de propina. Si caes, se salva un quinto. Recargar a medias cuenta
   igual que caer: se salva un quinto.
 - **Tus autómatas:** llevas tú el Trípode y te siguen hasta dos, como en la incursión, con sus cifras
-  y las mejoras de la cochera. Los caídos quedan averiados. **Sin ningún Trípode en pie se puede ir
-  igual**, con uno de repuesto de nivel 1.
-- **La dificultad sigue a tus talleres:** el nivel del campo sale de la fuerza de los que entran y
-  sube más despacio que ellos. Uno de los tres destinos va tres niveles por encima y paga la mitad
-  más.
-- **Cuánto paga:** se mide contra la siguiente mejora del taller del Trípode. Irse con tres o cuatro
-  vetas da una parte clara de ella; vaciar el campo, casi toda. Lo que no cabe en el almacén se
-  pierde, y se dice.
-- **Es la fuente fuerte; las perforadoras, un extra con tope** (§9). Las monedas salen de aquí y de ganar
-  celdas.
+  y sus módulos. Los caídos quedan averiados. **Sin ningún Trípode en pie se puede ir
+  igual**, con uno de repuesto.
+- **La dificultad sigue a lo que has conquistado** (#941): el nivel del campo sale de tu anillo más
+  lejano, uno cada dos anillos y hasta 12. Uno de los tres destinos va tres niveles por encima y paga la
+  mitad más.
+- **Cuánto paga:** cada nivel, un 10 % más. Irse con tres o cuatro vetas da una parte clara; vaciar el
+  campo, todo. No hay almacén: cabe todo.
 - **Sin peso, sin viajes con la carga y sin túneles:** se probaron o se pensaron, y el dueño los
   descartó.
 
@@ -854,6 +848,9 @@ sin equilibrar, en `catalogo/saqueo.json` y `frontend/src/game/saqueo/simulacion
 > segundo tipo.
 
 En las dos **vas tú a pie, el soldado de la torre**, y todas tus máquinas (hasta cuatro, el Trípode incluido) van de escolta y se pueden averiar (el dueño, 30/12/2026: «lo importante es no morir nosotros ni la oruga»). El soldado dispara, lanza la carga y esquiva como antes el Trípode que mandabas.
+**Las mejoras del tirador cuentan también aquí** y en la incursión (#939); la del daño al gigante, hasta el
+triple. En las dos los bichos llegan repartidos en el tiempo, no en paquetes (#952); los momentos con nombre
+(blindados, estampida, gigante, reina) sí llegan juntos.
 
 ### Los pilones
 
@@ -942,7 +939,8 @@ encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 | **Clic derecho** / **E** | va ahí el elegido (o todos) / vuelve |
 | **P** o **Esc**, **M** | pausa y silencio |
 
-En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después) y con
+En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después),
+**poco a poco y sin saltos** (#944): cada nivel llega entero en los anillos 2, 4 y 8. Con
 menos brigada vienen menos bichos. Las cifras de los pilones están en `catalogo/pilones.json`, puestas a ojo y **a
 propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
 (dos guaridas y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.
@@ -1008,9 +1006,12 @@ Las cifras, en `catalogo/muralla.json` (`modulos`); las reglas, en `motor/modulo
 
 - La barra de abajo: **Máquinas**, **Saqueo**, el sector y la ayuda. «Máquinas» enseña al tirador con
   sus barras y cada máquina con sus módulos. Construir tiene su menú (§24).
+- «Máquinas» va por **pestañas**: «Tú», abierta al entrar, y una por tipo de autómata, con candado en los que
+  faltan.
 - Arriba, las monedas y los materiales.
-- Al ganar una celda se vuelve al mapa con ella elegida: lo que guardaba sale en su ficha, a la
-  derecha. La ficha lo recuerda. Un taller se anuncia con su máquina.
+- Al ganar una celda se vuelve al mapa y una ventana dice lo que guardaba (§17).
+- **Conquista rápida**, en ☰: gana la celda o despeja el nido sin jugar, para probar. Solo la ven los
+  administradores y las cuentas de `GAME_TESTERS`; el servidor lo comprueba (#948).
 
 ### El tutorial: una sola batalla
 
@@ -1028,7 +1029,7 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 
 > **Decidido el 1/1/2027** por el dueño, que no sabía qué hacer con el terreno entre muros y quería
 > una economía para reforzar las unidades. Construida (#896 a #899). **El mismo día, jugándola, cambió
-> dónde van los módulos y cómo suben:** la sección 24, por construir.
+> dónde van los módulos y cómo suben:** la sección 24.
 
 ### El bucle
 
@@ -1047,7 +1048,7 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 - **Con el juego cerrado no se produce nada.** Los autómatas averiados sí se siguen reparando.
 - **No hay techo de almacén** ni almacenes.
 - **El saqueo vuelve a dar material,** además de monedas.
-- **Un módulo tiene su propio nivel, hasta 10,** y se sube con monedas (§24).
+- **Un módulo tiene su propio nivel, hasta 10,** y se sube con monedas y material (§24).
 - **En batalla, cuatro máquinas como mucho.**
 - **Los 24 talleres siguen en el mapa:** conquistar uno da su máquina (§22).
 - **Cada módulo construido es de una máquina,** la de su taller (§24), y solo la mejora a ella. Todos
@@ -1070,6 +1071,33 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 
 Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el mapa y los ocho módulos.
 
+### Lo que cambia de una celda a otra
+
+Dentro de un anillo no todas valen lo mismo (#942):
+
+- **El material** cambia de clase y de cantidad; la ficha lo dice antes de entrar.
+- **Una de cada cinco está infestada**, desde el anillo 3: se pelea como si estuviera dos anillos más
+  lejos y paga un 75 % más.
+- **Las que no tocan un taller** sirven para extractores. Como subir pide material, hacen falta (#938).
+
+### Mover y demoler
+
+- **Lo construido se arrastra,** gratis y al momento (el dueño, 1/1/2027). Un taller se lleva sus módulos;
+  un módulo solo cambia de hueco en su taller; un extractor va a cualquier celda tuya vacía.
+- **Demoler** un extractor o un módulo devuelve la mitad de lo gastado. **Un taller no se demuele:** se
+  perdería su máquina.
+
+### Cómo se ve
+
+- **Una familia:** plataformas hexagonales con parapeto, acero claro y luz azul, como la muralla.
+- **Talleres, «reductos»:** su máquina en grande sobre el pedestal. **Módulos, «bastiones»:** la pieza de
+  cada módulo, del color de su material, y las luces de su nivel. **Extractores, «pozos»:** la torre de
+  perforar, del color de lo que saca.
+- **El Núcleo es la nave del aterrizaje, fortificada,** y lo primero que se ve: más grande, blanca y con un
+  haz de luz.
+- **El Núcleo está siempre dentro del muro** (el dueño, 1/1/2027): se empieza con dos celdas, la del
+  primer taller y la que lo une con él.
+
 ### Cuidado al construirlo
 
 - **El mapa sigue siendo minimalista** (§22): lo construido se reconoce por forma y color, sin texto.
@@ -1080,8 +1108,7 @@ Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el map
 
 ## 24. Los módulos, pegados a su taller
 
-> **Decidido el 1/1/2027** por el dueño, jugando, **por construir**: el juego todavía funciona como
-> cuenta la §23. Los módulos se construían en cualquier celda, la máquina se elegía en una lista, para
+> **Decidido el 1/1/2027** por el dueño, jugando, y construido. Antes los módulos se construían en cualquier celda, la máquina se elegía en una lista, para
 > subir un nivel había que gastar otra celda y en el mapa no se veía qué era de quién.
 
 ### Los planos
@@ -1089,6 +1116,10 @@ Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el map
 - **Están escondidos en el mapa:** salen al conquistar celdas, como hasta ahora.
 - **Cada plano es de un tipo de autómata** (decidido por el dueño): «Blindaje · Trípode» sirve para
   todos tus Trípodes y para ningún otro.
+- **Salen solo de los autómatas que tienes o que puedes encontrar cerca,** y **más espaciados cuanto más
+  lejos** (#943), para que no se acaben a mitad de mapa.
+- **Cuando no falta ninguno,** las celdas que los guardarían suben un nivel a un módulo construido.
+- **La ficha de la celda dice que hay un plano, no cuál.** Una celda con taller se anuncia bien visible.
 
 ### Dónde se construye
 
@@ -1098,16 +1129,18 @@ Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el map
 - **Taller y módulos forman un 3×3.** Una máquina lleva como mucho uno de cada tipo. Hay ocho tipos y
   ocho huecos; la cadencia es solo del Trípode, así que a los demás les sobra un hueco, que puede ser
   un extractor.
-- **Se construye desde un menú,** no desde la ficha de una celda suelta.
+- **Se construye desde el taller o desde el menú «Construir»,** no desde la ficha de una celda suelta.
+- **Taller y módulos abren la misma ficha** (el dueño, 1/1/2027): el 3×3 y la lista de los ocho, cada uno con
+  su nombre, su barra y lo que se puede hacer: construir, subir, demoler, o por qué no.
 
 ### Construir y subir
 
 | | pide | queda |
 | --- | --- | --- |
 | **Construir** | plano, monedas y material | a nivel 1 |
-| **Subir un nivel** | solo monedas | sin gastar más celdas; tope, 10 |
+| **Subir un nivel** | monedas y el material del módulo (#937) | sin gastar más celdas; tope, 10 |
 
-- **Cada nivel cuesta más que el anterior.**
+- **Cada nivel cuesta más que el anterior:** un 35 % más de monedas y 10 t más de material.
 - **El nivel ya no es cuántos hay construidos** (§23).
 
 ### Lo que no cambia
