@@ -7,7 +7,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from .catalogo import OBRAS
-from .models import Parcel, Planeta, Player, Saqueo
+from .models import Parcel, Planeta, Player, Saqueo, Soldier
 
 API = '/api/marsform/'
 
@@ -73,3 +73,38 @@ class ExtractorTests(TestCase):
         self.assertEqual(
             Decimal(response.json()['player']['money']),
             1000 - OBRAS['extractor']['monedas'] // 2)
+
+    def test_un_modulo_pide_plano_y_material_y_sube_la_maquina(self):
+        tripode = Soldier.objects.get(parcel__owner=self.player)
+        planeta = Planeta.de(self.player)
+
+        def construir(x=5):
+            return self.client.post(
+                API + 'obras/modulo/',
+                {'x': x, 'y': 5, 'modulo': 'blindaje', 'soldier': tripode.pk},
+                content_type='application/json')
+
+        self.assertEqual(construir().status_code, 400)  # sin plano
+        Player.objects.filter(pk=self.player.pk).update(planos=['blindaje'])
+        self.assertEqual(construir().status_code, 400)  # sin material
+        planeta.metales = 100
+        planeta.save(update_fields=['metales'])
+        Parcel.objects.create(planeta=planeta, x=6, y=5, owner=self.player)
+
+        self.assertEqual(construir().status_code, 200)
+        self.assertEqual(construir(6).status_code, 200)
+        self.assertEqual(construir(6).status_code, 400)  # la celda ya está ocupada
+        tripode.refresh_from_db()
+        self.assertEqual(tripode.modulos, {'blindaje': 2})
+
+        response = self.client.post(
+            API + 'obras/demoler/', {'x': 6, 'y': 5}, content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        tripode.refresh_from_db()
+        planeta.refresh_from_db()
+        self.assertEqual(tripode.modulos, {'blindaje': 1})
+        coste = OBRAS['modulo']
+        self.assertEqual(planeta.metales, 100 - 2 * coste['material'] + coste['material'] // 2)
+        # Al máximo no se construye más.
+        Soldier.objects.filter(pk=tripode.pk).update(modulos={'blindaje': coste['tope']})
+        self.assertEqual(construir(6).status_code, 400)

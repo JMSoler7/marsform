@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Los módulos ahora se construyen",
+    "texto": "Ganar una celda da material y, a veces, el plano de un módulo. Con el plano lo construyes en una celda tuya para la máquina que quieras; cada copia es un nivel más.",
+    "issue": 898
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Construye extractores en tus celdas",
     "texto": "En una celda tuya vacía puedes levantar un extractor de hielo, metales o minerales. Da material cada vez que ganas una batalla.",
     "issue": 897

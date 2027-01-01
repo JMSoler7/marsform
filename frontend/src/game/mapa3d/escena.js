@@ -154,7 +154,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     }
     const puntos = celdas.map(([a, b]) => {
       const dentro = s.parcels.get(cellKey(a, b))
-      const lleno = s.isOrigin(a, b) || dentro?.blueprint || dentro?.extractor
+      const lleno = s.isOrigin(a, b) || dentro?.blueprint || dentro?.extractor || dentro?.modulo
       const [i, j] = lleno ? PARADA : [0.4 + h01(a, b, 79) * 0.2, 0.4 + h01(a, b, 80) * 0.2]
       return [(a + i) * CS, (b + j) * CS]
     })
@@ -350,6 +350,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
         // El patio de un edificio grande no lleva nada: se dibuja entero desde su casilla.
         if (parcel?.blueprint && !parcel.covered && (parcel.building || parcel.level >= 1)) edificio(s, parcel)
         else if (parcel?.extractor) quieto.pon(`extractor:${parcel.extractor}`, medio(x), 0, medio(y), { s: 1 })
+        else if (parcel?.modulo) quieto.pon(`modulo:${parcel.modulo.key}`, medio(x), 0, medio(y), { s: 1 })
       }
     }
     ;(s.player?.niebla?.nidos ?? []).forEach(({ x, y }) => {

@@ -1,3 +1,14 @@
 {
-  "extractor": {"monedas": 150, "da": 10}
+  "extractor": {"monedas": 150, "da": 10},
+  "modulo": {
+    "monedas": 200,
+    "material": 30,
+    "tope": 10,
+    "de": {
+      "blindaje": "metales", "motor": "metales", "reparacion": "metales",
+      "municion": "minerales", "cadencia": "minerales", "propia": "minerales",
+      "refrigeracion": "hielo", "optica": "hielo"
+    }
+  },
+  "conquista": {"material": 20}
 }

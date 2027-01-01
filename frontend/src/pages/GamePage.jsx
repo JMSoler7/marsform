@@ -416,9 +416,12 @@ export default function GamePage() {
     () => api.post('/marsform/maquinas/montar/', { indice, soldier }),
   )
 
-  /** Construir un extractor en una celda tuya, o demoler lo que haya. */
+  /** Construir un extractor o un módulo en una celda tuya, o demoler lo que haya. */
   const handleBuild = (cell, material) => workAction(
     () => api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material }),
+  )
+  const handleBuildModule = (cell, modulo, soldier) => workAction(
+    () => api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo, soldier }),
   )
   const handleDemolish = (cell) => workAction(
     () => api.post('/marsform/obras/demoler/', { x: cell.x, y: cell.y }),
@@ -733,6 +736,7 @@ export default function GamePage() {
             onMount={handleMount}
             onShow={handleShowSoldier}
             onBuild={handleBuild}
+            onBuildModule={handleBuildModule}
             onDemolish={handleDemolish}
             error={error}
           />

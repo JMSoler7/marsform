@@ -91,6 +91,8 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     if is_owner and not (parcel.blueprint_id or parcel.covered or parcel.is_origin):
         data['premio'] = serialize_premio(parcel, requesting_player)
         data['extractor'] = parcel.extractor or None
+        data['modulo'] = (
+            {'key': parcel.modulo, 'soldier': parcel.modulo_soldier_id} if parcel.modulo else None)
 
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
@@ -389,6 +391,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'soldiers': _numerados([serialize_soldier(soldier) for soldier in soldiers]),
         # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
         'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
+        'planos': [{'key': key, 'nombre': nombre_de_plano(key)} for key in player.planos or []],
         'tirador': serialize_tirador(player),
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
@@ -479,6 +482,16 @@ def _numerados(maquinas):
     return maquinas
 
 
+def _premio_que_se_ve(parcel, player):
+    """Lo que la ficha dice antes de ganar la celda: `taller`, `plano` o `material`."""
+    if terrain.cache_key(parcel.x, parcel.y, player.map_seed):
+        return 'taller'
+    plano = modulos.plano(
+        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed), player.planos,
+        reglas=catalogo.MURALLA)
+    return 'plano' if plano else 'material'
+
+
 def serialize_modulo(premio):
     """Un módulo ganado: de qué chasis es, cómo se llama y por cuántos niveles vale."""
     return {
@@ -492,19 +505,23 @@ def azar_de_premio(x, y, seed):
     return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
 
 
-def serialize_premio(parcel, player):
-    """El módulo que dio la celda y la máquina donde quedó (`soldier`, nulo si sigue guardado o no
-    se sabe). `celda` es con lo que se encuentra entre los `modulos_guardados` del jugador.
+def nombre_de_plano(key):
+    return next(one['nombre'] for one in modulos.lista(reglas=catalogo.MURALLA) if one['key'] == key)
 
-    De las ganadas antes de apuntarlo, el módulo sale otra vez de la semilla.
+
+def serialize_premio(parcel, player):
+    """Lo que dio la celda al ganarla: material y, a veces, un plano. `None` si no dio nada apuntado.
+
+    Las ganadas antes de la §23 dieron un módulo: la máquina donde quedó (`soldier`, nulo si sigue
+    guardado) y `celda`, que es con lo que se encuentra entre los `modulos_guardados`.
     """
-    premio = parcel.premio or {
-        **modulos.premio(
-            parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed),
-            especial=parcel.is_boss, reglas=catalogo.MURALLA),
-        'soldier': None,
-    }
-    return {**serialize_modulo(premio), 'celda': parcel.pk}
+    premio = parcel.premio
+    if not premio:
+        return None
+    if 'modulo' in premio:
+        return {**serialize_modulo(premio), 'celda': parcel.pk}
+    plano = premio['plano']
+    return {**premio, 'nombre': nombre_de_plano(plano) if plano else None}
 
 
 def serialize_tirador(player):
@@ -683,7 +700,7 @@ def serialize_briefing(parcel, player, pedida=None):
         'enterrado': _enterrado(parcel, player),
         # Lo que se gana además de las monedas: un taller, que se ve, o un módulo, que no se dice
         # cuál es hasta ganarla (#831).
-        'premio': 'taller' if terrain.cache_key(parcel.x, parcel.y, player.map_seed) else 'modulo',
+        'premio': _premio_que_se_ve(parcel, player),
         # Las monedas del cofre enterrado, que se cobran al ganarla. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),

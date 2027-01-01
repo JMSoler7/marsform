@@ -1,7 +1,7 @@
-"""Los módulos de las máquinas y las mejoras del tirador (#831).
+"""Los módulos de las máquinas y las mejoras del tirador (#831, §23).
 
-Un **módulo** es el premio de conquistar una celda corriente: una pieza para un chasis, que se
-monta en una máquina de ese chasis y sube de nivel al repetirse. La fuerza de una máquina son sus
+Un **módulo** se construye en una celda teniendo su plano, para una máquina concreta, y sube de
+nivel al repetirse. La fuerza de una máquina son sus
 módulos: ya no hay nivel de taller. El **tirador** no lleva módulos: sus barras se compran con
 monedas, cada nivel más caro que el anterior.
 
@@ -64,33 +64,23 @@ def efecto(chasis, modulo, nivel, *, reglas):
     return one['efecto'].format(round(one['por_nivel'] * _rinde(nivel, reglas=reglas) * 100))
 
 
-def _tramo(tramos, anillo):
-    return next(one for one in tramos if anillo <= one['hasta_anillo'])
+def plano(anillo, azar, tengo, *, reglas):
+    """El plano que guarda una celda, o `None`. Siempre es uno que falta; sin ninguno, sale seguro.
 
-
-def premio(anillo, azar, *, especial, reglas):
-    """El módulo que guarda una celda de este anillo: `{chasis, modulo, niveles}`.
-
-    `azar` es el número propio de la celda en esta partida, así que es siempre el mismo. Cerca salen
-    sobre todo los chasis que se encuentran antes; lejos, todos, y valen por más niveles. La pieza
-    propia solo sale desde cierto anillo. `especial`: una celda guardada o de nido, que da más.
+    `azar` es el número propio de la celda en esta partida. El de la pieza propia solo sale desde
+    cierto anillo.
     """
-    regla = reglas['modulos']['premio']
-    pesos = _tramo(regla['chasis'], anillo)['pesos']
-    tira = azar % sum(pesos.values())
-    for chasis, peso in pesos.items():
-        if tira < peso:
-            break
-        tira -= peso
-    azar //= 97
-    propias = regla['propia']
-    if anillo >= propias['desde_anillo'] and azar % propias['una_de'] == 0:
-        modulo = PROPIA
-    else:
-        corrientes = [one['key'] for one in sirven(chasis, reglas=reglas) if one['key'] != PROPIA]
-        modulo = corrientes[(azar // propias['una_de']) % len(corrientes)]
-    niveles = _tramo(regla['niveles'], anillo)['niveles'] + (regla['especial'] if especial else 0)
-    return {'chasis': chasis, 'modulo': modulo, 'niveles': 1 if modulo == PROPIA else niveles}
+    regla = reglas['modulos']['plano']
+    faltan = [one['key'] for one in lista(reglas=reglas)
+              if one['key'] not in tengo
+              and (one['key'] != PROPIA or anillo >= regla['propia_desde_anillo'])]
+    if not faltan:
+        return None
+    if not tengo:
+        return faltan[0]
+    if azar % regla['una_de']:
+        return None
+    return faltan[(azar // regla['una_de']) % len(faltan)]
 
 
 def montar(modulos, premio_):

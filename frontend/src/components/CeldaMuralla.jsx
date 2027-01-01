@@ -110,16 +110,17 @@ export default function CeldaMuralla({
             +{formatAmount(cofre)}
           </span>
         )}
-        {/* Un taller se ve desde lejos; lo demás guarda un módulo, y cuál no se sabe hasta ganarla. */}
+        {/* Un taller se ve desde lejos; lo demás da material, y algunas además un plano. */}
         {enterrado?.role ? (
           <span className="celda-enterrado" role="img" aria-label={`Taller: ${enterrado.name}`}
             title={`Taller: ${enterrado.name}`} data-premio="taller">
             <AutomatonArt size={30} level={1} role={enterrado.role} />
           </span>
         ) : (
-          <span className="celda-modulo" title="Guarda un módulo: cuál, al ganarla" data-premio="modulo">
+          <span className="celda-modulo" data-premio={briefing.premio}
+            title={briefing.premio === 'plano' ? 'Guarda un plano: cuál, al ganarla' : 'Material'}>
             <Glyph name="upgrade" size={14} />
-            Un módulo
+            {briefing.premio === 'plano' ? 'Un plano' : 'Material'}
           </span>
         )}
       </div>

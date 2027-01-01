@@ -84,6 +84,35 @@ const torreta = () => une(
   C('#8b8f99', 0.7, 0.45, 0.7, 0, 2.1, 0), T('#3a3d45', [0, 0, 0], [0, 1.95, 0], 0.14, 0.14, 8),
 )
 
+/** El taller de un módulo (§23): la misma nave, con el tejado del color de su material. */
+const armeria = (color, emblema) => une(
+  T('#4a4d56', [0, 0, 0], [0, 0.12, 0], 1.4, 1.35, 8), C('#8b8f99', 1.7, 0.8, 1.5, 0, 0.5, 0),
+  C(color, 1.9, 0.18, 1.7, 0, 0.98, 0), C('#2b2d33', 0.5, 0.55, 0.06, 0, 0.38, 0.76), emblema,
+)
+
+const METAL = '#c65f35'
+const MINERAL = '#b0569a'
+const HIELO = '#7fc4d8'
+
+/** Lo que cada módulo lleva sobre el tejado, para reconocerlo sin texto. */
+const EMBLEMAS = {
+  blindaje: [METAL, () => une(C('#d8d4ca', 1, 0.8, 0.22, 0, 1.5, 0), C('#d9a13a', 0.22, 0.6, 0.28, 0, 1.5, 0))],
+  motor: [METAL, () => une(T('#d8d4ca', [-0.4, 1.4, 0], [0.4, 1.4, 0], 0.38, 0.38, 8),
+    T('#3a3d45', [-0.6, 1.4, 0], [0.6, 1.4, 0], 0.14, 0.14, 8))],
+  reparacion: [METAL, () => une(C('#d9a13a', 0.16, 1, 0.16, -0.35, 1.55, 0), C('#d9a13a', 0.9, 0.16, 0.16, 0.05, 2, 0),
+    C('#3a3d45', 0.14, 0.4, 0.14, 0.4, 1.75, 0))],
+  municion: [MINERAL, () => une(varios(3, (i) => [T('#d9a13a', [(i - 1) * 0.42, 1.05, 0], [(i - 1) * 0.42, 1.65, 0], 0.17, 0.17, 8),
+    T('#d8d4ca', [(i - 1) * 0.42, 1.65, 0], [(i - 1) * 0.42, 1.95, 0], 0.17, 0.02, 8)]))],
+  cadencia: [MINERAL, () => une(C('#3a3d45', 0.6, 0.4, 0.5, 0, 1.3, -0.2),
+    varios(3, (i) => T('#d8d4ca', [(i - 1) * 0.2, 1.35, 0], [(i - 1) * 0.2, 1.35, 1], 0.08, 0.08, 6)))],
+  propia: [MINERAL, () => une(T('#d8d4ca', [0, 1.05, 0], [0, 1.9, 0], 0.06, 0.06, 6),
+    C('#d9a13a', 0.5, 0.5, 0.18, 0, 2.05, 0), C('#d9a13a', 0.18, 0.75, 0.16, 0, 2.05, 0), C('#d9a13a', 0.75, 0.18, 0.16, 0, 2.05, 0))],
+  refrigeracion: [HIELO, () => une(varios(2, (i) => T('#d8d4ca', [i * 0.7 - 0.35, 1.05, 0], [i * 0.7 - 0.35, 1.8, 0], 0.28, 0.28, 10)),
+    C('#3a3d45', 0.8, 0.12, 0.12, 0, 1.85, 0))],
+  optica: [HIELO, () => une(T('#3a3d45', [0, 1.05, 0], [0, 1.4, 0], 0.12, 0.12, 8),
+    T('#d8d4ca', [0, 1.5, -0.2], [0, 1.75, 0.25], 0.22, 0.55, 12))],
+}
+
 const roca = (f) => {
   const q = ico(1, 1)
   const v = q.attributes.position
@@ -156,6 +185,8 @@ export function crearPiezas() {
       { g: mergeGeometries(vetas.hielo()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8), m: hielo, sombra: false }],
     'extractor:metales': () => una(mergeGeometries([torreta(), une(vetas.metales()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8)]), mat.METAL),
     'extractor:minerales': () => una(mergeGeometries([torreta(), une(vetas.minerales()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8)]), mat.METAL),
+    ...Object.fromEntries(Object.entries(EMBLEMAS).map(
+      ([key, [color, emblema]]) => [`modulo:${key}`, () => una(armeria(color, emblema()), mat.METAL)])),
     trazo: () => una(new THREE.BoxGeometry(1, 0.07, 0.07), brillo('#ffd890', 3), false),
     gota: () => una(ico(0.12, 0), M('#8fbf3a'), false),
     ...Object.fromEntries(varios(4, (f) => [`roca${f}`, () => una(roca(f), mat.VC)])),

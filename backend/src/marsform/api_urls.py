@@ -16,6 +16,7 @@ urlpatterns = [
     path('conquista/terminar/', views.finish_game, name='game-finish'),
     # ── las incursiones a los nidos de la niebla ──────────────────────────────
     path('obras/extractor/', views.build_extractor, name='build-extractor'),
+    path('obras/modulo/', views.build_module, name='build-module'),
     path('obras/demoler/', views.demolish, name='demolish'),
     path('maquinas/montar/', views.mount_module, name='mount-module'),
     path('tirador/mejorar/', views.upgrade_gunner, name='upgrade-gunner'),
