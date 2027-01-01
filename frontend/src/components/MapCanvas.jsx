@@ -21,7 +21,7 @@ import { enZona, hintAt, inFog, knownCells, nestAt, sectorAt } from '../game/nie
 import { drawNests, drawSector } from '../render/nidos'
 import { colonyMask, drawHolding, mascaraFuera, wallSide } from '../render/holdings'
 import {
-  GLOW, cellGlow, dropIndicator, selectionRing, spotlightRing, targetCorners, targetFrame,
+  GLOW, cellGlow, cellLight, dropIndicator, selectionRing, spotlightRing, targetCorners, targetFrame,
 } from '../render/overlay'
 import { P } from '../render/palette'
 import { count, drawPerfOverlay, frame, span, togglePerf } from '../render/perf'
@@ -1451,8 +1451,12 @@ export default function MapCanvas({
       // Con el taller o uno de sus módulos elegido, la base entera: su 3×3 (§24).
       const base = baseDe(s.player, s.parcels.get(cellKey(s.selected.x, s.selected.y)), s.selected)
         ?.filter(({ x, y }) => !s.isOrigin(x, y) && inWorld(x, y, s.config, s.origin))
-      if (base) on(base, () => cellGlow(ctx, base, tile, GLOW.pick, { fill: 0.08 }))
-      on(cells, () => selectionRing(ctx, cells, tile, clock))
+      // Encendidas una a una y sin cerco; la elegida, más fuerte.
+      if (base) {
+        base.forEach((cell) => on([cell], () => cellLight(ctx, cell, tile, GLOW.pick, {
+          ...(cell.x === s.selected.x && cell.y === s.selected.y ? { fill: 0.5, phase: clock } : { fill: 0.24 }),
+        })))
+      } else on(cells, () => selectionRing(ctx, cells, tile, clock))
     }
     if (s.hover && !s.relocating && !s.sector && (hintAt(s.player, s.hover.x, s.hover.y)
       || nestAt(s.player, s.hover.x, s.hover.y))) {
@@ -1491,14 +1495,15 @@ export default function MapCanvas({
       // El bloque de origen entero, no solo la casilla del edificio: lo que se levanta es el taller
       // **con sus módulos**, y verlo marcado es lo que explica por qué el destino pide tanto sitio.
       s.blockAt(s.relocating.x, s.relocating.y).forEach((cell) => {
-        on([cell], () => targetFrame(ctx, cell.x, cell.y, tile, '#7FD8F7'))
+        on([cell], () => cellLight(ctx, cell, tile, GLOW.pick, { fill: 0.22 }))
       })
       if (s.hover) {
         const valid = s.canDrop(s.hover.x, s.hover.y)
         const landing = s.blockAt(s.hover.x, s.hover.y)
         // El destino, iluminado entero y en el color de la respuesta: verde si el bloque cabe, rojo
         // si no. Es el mismo dibujo que el de arrastrar una ficha, porque es la misma pregunta.
-        on(landing, () => cellGlow(ctx, landing, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.2 }))
+        landing.forEach((cell) => on([cell], () => cellLight(
+          ctx, cell, tile, valid ? GLOW.ok : GLOW.no, { fill: 0.4 })))
         // En el 3D, el fantasma lo pinta la escena.
         if (valid && !in3dRef.current) {
           ctx.globalAlpha = 0.62
