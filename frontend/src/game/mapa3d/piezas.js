@@ -8,7 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cuerpoAutomata } from '../muralla/automatas'
 import { crateresGeo, ROCA } from '../muralla/canones'
 import { modeloEdificio } from '../muralla/edificios'
-import { tramos, WH } from '../muralla/geometria'
+import { azar, tramos, WH } from '../muralla/geometria'
+import { nidoEntero } from '../incursion/nido'
 import { brillo, ico, M, materiales, pon, tinta } from '../muralla/modelos'
 import { AZUL, coronaGeo, muroEntero, posteGeo, torreGeo, tramoGeo } from '../muralla/muralla'
 import { B, C, lados, T, une, varios } from '../muralla/piezas'
@@ -63,11 +64,6 @@ const costillas = (n, r, alto, color) => varios(n, (k) => {
   const h = alto * (0.75 + ((k * 7) % 5) * 0.11)
   return [T(color, [cos(a) * r, -0.1, sin(a) * r], [cos(a) * r * 0.92, h * 0.6, sin(a) * r * 0.92], 0.17, 0.11, 5),
     T(color, [cos(a) * r * 0.92, h * 0.6, sin(a) * r * 0.92], [cos(a) * r * 0.55, h, sin(a) * r * 0.55], 0.11, 0.02, 5)]
-})
-/** Un corro de colmillos que apuntan hacia dentro, uno largo y uno corto. */
-const dientes = (n, r, alto, color) => varios(n, (k) => {
-  const a = (k / n) * PI * 2
-  return T(color, [cos(a) * r, 0, sin(a) * r], [cos(a) * r * 0.72, alto * (k % 2 ? 1 : 0.65), sin(a) * r * 0.72], 0.2, 0.01, 5)
 })
 const boca = (r) => crateresGeo([{ x: 0, z: 0, r: 2.6, tunel: true, dibujo: 99 }], () => 0).scale(r, r * 1.2, r)
 
@@ -160,9 +156,8 @@ export function crearPiezas() {
     rampa: () => una(une(C('#4a4d56', 1.1, 0.08, 1, 0, 0.05, 0), lados((s) => C('#d9a13a', 0.1, 0.12, 1, s * 0.55, 0.07, 0))), mat.METAL),
     nido: () => [
       // Las fauces de la incursión (§19), en pequeño: el pozo, dos filas de dientes y las costillas.
-      { g: une(boca(0.62), costillas(7, 1.7, 2.2, '#1c0d0e'), dientes(11, 1.55, 1.05, '#efe6d2'),
-        dientes(7, 1.0, 0.6, '#cfc3a8')), m: mat.VC, sombra: true },
-      { g: ico(0.7, 2).scale(1, 0.25, 1).translate(0, -0.05, 0), m: nidoVivo, sombra: false },
+      { g: nidoEntero(azar(7)).scale(0.23, 0.23, 0.23), m: mat.VC, sombra: true },
+      { g: ico(0.55, 1).scale(1, 0.7, 1).translate(0, 0.3, 0), m: nidoVivo, sombra: false },
     ],
     guarida: () => [
       { g: une(boca(0.5), costillas(7, 1.25, 1.7, '#33292a')), m: mat.VC, sombra: true },

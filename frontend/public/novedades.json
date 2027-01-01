@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El nido, con el detalle de los bichos",
+    "texto": "El nido está hecho ahora de lo mismo que ellos: colmillos en su encía, patas de guadaña rayadas, una coraza de placas con púas y ojos, garras que sujetan el núcleo y raíces con pústulas de luz. En el mapa y en la batalla."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El nido, las mismas fauces en el mapa y en la batalla",
     "texto": "En el mapa el nido ya no es un pozo verde: son las fauces rojas con dientes que encuentras al entrar. Y dentro, el rojo tiñe menos y se ve mejor el terreno."
   },

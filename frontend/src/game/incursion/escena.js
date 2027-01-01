@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { brillo, ico, malla, pon, tinta } from '../muralla/modelos'
 import { B, C, luces, T, une, varios } from '../muralla/piezas'
 import { crearAnillo } from './anillo'
+import { coraza as corazaGeo, fauces, garra, guadana, huevo, NIDO, raiz } from './nido'
 import { crearEscenario } from './escenario'
 import { CARGA } from './simulacion'
 import { PUERTA } from './mapa'
@@ -169,7 +170,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
     // Las de delante, bajas, para no tapar a nadie.
     const alto = (sin(a) < 0.15 ? rr(8, 12.5) : rr(2.4, 3.6)) * (J.primera ? 0.7 : 1)
     const hacia = (k, y) => [bx - cos(a) * alto * k, y, bz - sin(a) * alto * k]
-    return [
+    return estilo === 'fauces' ? guadana(bx, bz, a, alto) : [
       T(QUITINA[i % 3], [bx, 0, bz], hacia(0.08, alto * 0.45), 0.85, 0.55, 6),
       T(QUITINA[(i + 1) % 3], hacia(0.08, alto * 0.45), hacia(0.27, alto * 0.8), 0.55, 0.3, 6),
       T(EST.punta, hacia(0.27, alto * 0.8), hacia(0.5, alto), 0.3, 0.03, 6),
@@ -180,7 +181,10 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
   const costillas = varios(9, (i) => {
     const a = (i / 9) * PI * 2
     const en = (r, y) => [nx + cos(a) * r, y, nz + sin(a) * r]
-    return i === 4 || i === 5 ? [] : [
+    if (i === 4 || i === 5) return []
+    // Las garras que sujetan el núcleo.
+    if (estilo === 'fauces') return garra(a).map((g) => g.translate(nx, 0, nz))
+    return [
       T('#3a1c30', en(4.2, 0), en(3.7, 1.6), 0.42, 0.3, 6),
       T('#4a2440', en(3.7, 1.6), en(2.4, 2.4), 0.3, 0.05, 6),
     ]
@@ -188,8 +192,9 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
   const huevos = varios(J.primera ? 30 : 70, () => {
     const a = rr(0, 6.3)
     const q = rr(6.5, nr - 1.5)
-    return B((EST.huevos ?? ['#c98a5a', '#a86a48', '#d9a06a'])[floor(R() * 3)], rr(0.4, 0.85), nx + cos(a) * q, 0.4,
-      nz + sin(a) * q, 0.85, 1.25, 0.85, 1)
+    const color = (EST.huevos ?? ['#c98a5a', '#a86a48', '#d9a06a'])[floor(R() * 3)]
+    return estilo === 'fauces' ? huevo(nx + cos(a) * q, nz + sin(a) * q, rr(0.35, 0.7), color)
+      : B(color, rr(0.4, 0.85), nx + cos(a) * q, 0.4, nz + sin(a) * q, 0.85, 1.25, 0.85, 1)
   })
   // Los despojos: lo que queda de los que entraron antes.
   const despojos = varios(7, (i) => {
@@ -233,8 +238,8 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
     }
     if (tiras.length) malla(scene, luces(tiras), venas, false)
   }
-  const nucleo = malla(scene, ico(1.9, 2), new THREE.MeshStandardMaterial({
-    color: '#4a1a2c', emissive: EST.brillo, emissiveIntensity: 0.3, roughness: 0.25, flatShading: true,
+  const nucleo = malla(scene, ico(1.9, 1), new THREE.MeshStandardMaterial({
+    color: '#4a1a2c', emissive: EST.brillo, emissiveIntensity: 0.3, roughness: 0.65, flatShading: true,
   }))
   nucleo.position.set(nx, 0.7, nz)
   // La coraza: placas de quitina sobre el núcleo, que se agrietan y saltan.
@@ -244,7 +249,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
   const placas = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.45, metalness: 0.2, flatShading: true, emissive: EST.ira, emissiveIntensity: 0,
   })
-  malla(coraza, une(varios(11, (i) => {
+  malla(coraza, estilo === 'fauces' ? corazaGeo() : une(varios(11, (i) => {
     const a = (i / 11) * PI * 2 + rr(-0.15, 0.15)
     const alto = i % 2 ? 2.1 : 1.1
     return [
@@ -268,20 +273,22 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
     brasa.material.opacity = 0.22
     scene.add(pozo, brasa)
     malla(scene, une(
-      varios(26, (i) => {
-        const a = (i / 26) * PI * 2
-        const alto = i % 2 ? 1.9 : 1.2
-        return T('#d8cdb8', [nx + cos(a) * 7.8, 0, nz + sin(a) * 7.8], [nx + cos(a) * 6.5, alto, nz + sin(a) * 6.5], 0.42, 0.02, 5)
-      }),
-      varios(16, (i) => {
-        const a = (i / 16) * PI * 2 + 0.2
-        return detras(a) || i % 2 ? T('#b8ab92', [nx + cos(a) * 10.4, 0, nz + sin(a) * 10.4], [nx + cos(a) * 8.6, detras(a) ? 3.6 : 1.6, nz + sin(a) * 8.6], 0.6, 0.03, 5) : []
+      fauces(7.6).translate(nx, 0.08, nz),
+      // Las raíces salen de la boca por el suelo, sin cruzar la pared.
+      varios(11, (i) => {
+        const a = (i / 11) * PI * 2 + 0.2
+        return canon.pared(nx + cos(a) * 15, nz + sin(a) * 15).d < -1 ? une(raiz(a, 8.3, 7, R)).translate(nx, 0, nz) : []
       }),
       // Las costillas: arcos de la pared de atrás hacia el centro.
       varios(7, (i) => {
         const a = -PI / 2 + (i - 3) * 0.33
         const pt = (k) => [nx + cos(a) * (nr - 1) * (1 - k * 0.72), sin(k * PI * 0.62) * 11, nz + sin(a) * (nr - 1) * (1 - k * 0.72)]
-        return varios(7, (k) => T(QUITINA[k % 3], pt(k / 7), pt((k + 1) / 7), 0.7 - k * 0.08, 0.62 - k * 0.08, 5))
+        // Con una vértebra en cada nudo y la raya por dentro.
+        return varios(7, (k) => [
+          T(QUITINA[k % 3], pt(k / 7), pt((k + 1) / 7), 0.7 - k * 0.08, 0.62 - k * 0.08, 5),
+          B(QUITINA[1], 0.82 - k * 0.08, ...pt(k / 7), 1, 1, 1, 1),
+          k % 2 ? T(NIDO.raya, pt(k / 7).map((v, j) => v - (j === 1 ? 0.45 : 0)), pt((k + 1) / 7).map((v, j) => v - (j === 1 ? 0.4 : 0)), 0.16, 0.12, 3) : [],
+        ])
       })), mat.VC)
   }
   if (estilo !== 'colmena') {
@@ -493,7 +500,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       const late = calma ? 1 : 1 + sin(S.t * prisa) * (S.alerta ? 0.08 : 0.04)
       const abierto = J.coraza.sellado
       nucleo.scale.set(late, late * (abierto ? 0.9 : 0.7), late)
-      nucleo.material.emissiveIntensity = (abierto ? 0.5 : 0.16) + (late - 1) * 2.4
+      nucleo.material.emissiveIntensity = (abierto ? 0.34 : 0.16) + (late - 1) * 2.4
       luzNido.intensity = (abierto ? 20 : 12) * late
       // Las placas se agrietan en rojo según pierden aguante, y tiemblan con cada golpe.
       const rota = 1 - max(0, J.coraza.hp) / J.coraza.max
