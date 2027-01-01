@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/client'
-import { cuadrillaDeSaqueo, ESCOLTA } from '../game/incursion/escolta'
+import { cuadrillaDeSaqueo, ESCOLTA_DE_SAQUEO } from '../game/incursion/escolta'
 import { useEscape } from '../hooks/useEscape'
 import { formatAmount, resourceMeta } from '../game/resources'
 import AutomatonArt from './AutomatonArt'
@@ -17,7 +17,7 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
   const { lider, libres } = cuadrillaDeSaqueo(player)
   // Los elegidos, por su sitio entre los libres. Sin tocar nada, los primeros.
   const [elegidos, setElegidos] = useState(null)
-  const escolta = (elegidos ?? [...Array(ESCOLTA).keys()]).filter((i) => i < libres.length)
+  const escolta = (elegidos ?? [...Array(ESCOLTA_DE_SAQUEO).keys()]).filter((i) => i < libres.length)
   const ids = escolta.map((i) => libres[i].id)
   const [oferta, setOferta] = useState(null)
   const [error, setError] = useState(null)
@@ -34,7 +34,7 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
 
   const alterna = (i) => setElegidos(escolta.includes(i)
     ? escolta.filter((one) => one !== i)
-    : [...escolta, i].slice(-ESCOLTA))
+    : [...escolta, i].slice(-ESCOLTA_DE_SAQUEO))
 
   return (
     <div className="saqueo-entrada" role="dialog" aria-label="Saqueo">

@@ -24,8 +24,9 @@ from . import jugador_tipo, serializers, terrain, views  # noqa: E402
 from .catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO  # noqa: E402
 from .motor import incursion, muralla, oruga, pilones, planeta, reservas, saqueo  # noqa: E402
 
-# Cuántas máquinas van de escolta a un saqueo o a un nido.
-ESCOLTAS = {'nido': incursion.ESCOLTA, 'saqueo': saqueo.ESCOLTA}
+# Cuántas máquinas siguen al primer Trípode del jugador tipo en un saqueo o en un nido (en el nido
+# van hasta `incursion.ESCOLTA`, contándolo).
+ESCOLTAS = {'nido': incursion.ESCOLTA - 1, 'saqueo': saqueo.ESCOLTA}
 
 
 # Lo más que admite el servidor por partida, en segundos: la que llega ahí cuenta como perdida.

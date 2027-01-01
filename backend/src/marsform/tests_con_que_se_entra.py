@@ -72,7 +72,8 @@ class ConQueSeEntraTests(ApiBase):
         def empezar():
             nido = self.nidos()[0]
             response = self.post(
-                'incursion/empezar/', x=nido['x'], y=nido['y'], escolta=[self.nevera.pk])
+                'incursion/empezar/', x=nido['x'], y=nido['y'],
+                escolta=[self.tripode.pk, self.nevera.pk])
             self.assertEqual(response.status_code, 201, response.content)
 
         self.comprueba(Incursion, IncursionAutomata, empezar)

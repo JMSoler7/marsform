@@ -77,7 +77,7 @@ class DetalleDePartidaTests(ApiBase):
 
     def test_incursion(self):
         nido = self.nidos()[0]
-        response = self.post('incursion/empezar/', x=nido['x'], y=nido['y'], escolta=[])
+        response = self.post('incursion/empezar/', x=nido['x'], y=nido['y'])
         self.assertEqual(response.status_code, 201, response.content)
         response = self.post(
             'incursion/terminar/', incursion=response.json()['incursion'], ganada=False,

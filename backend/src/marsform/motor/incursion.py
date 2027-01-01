@@ -7,9 +7,8 @@ Las cifras llegan en `reglas`, el contenido de `catalogo/incursion.json`.
 import math
 from typing import NamedTuple
 
-# Quién manda (tú) y cuántos te siguen como mucho.
-LIDER = 'raso'
-ESCOLTA = 2
+# Cuántas máquinas te siguen como mucho: tú vas a pie.
+ESCOLTA = 3
 
 # ── las pistas de lo que hay en una zona ─────────────────────────────────────
 

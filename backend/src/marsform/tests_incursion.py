@@ -8,10 +8,13 @@ from unittest import skipUnless
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import INCURSION
-from .models import Averia, Incursion, Parcel, Planeta, Player, ZonaDeNiebla
+from .models import (
+    Averia, BuildingBlueprint, Incursion, Parcel, Planeta, Player, Soldier, ZonaDeNiebla,
+)
 from .motor import incursion, zonas
 from .nidos import ficha as ficha_de_nido
 
@@ -388,12 +391,57 @@ class NieblaPorNidosTests(ApiBase):
         self.assertEqual([a['chasis'] for a in partida['automatas']], ['raso'])
         self.assertTrue(partida['primera'])
 
-    def test_la_escolta_se_elige_y_tiene_tope(self):
+    def maquinas(self, cuantas):
+        """El Trípode de salida y, hasta `cuantas` en total, Neveras."""
+        tripode = Soldier.objects.get(parcel__owner=self.player)
+        neveras = [
+            Soldier.objects.create(parcel=Parcel.objects.create(
+                planeta=Planeta.de(self.player), owner=self.player, x=4 + i, y=4,
+                blueprint=BuildingBlueprint.objects.get(key='cryo'), level=1))
+            for i in range(cuantas - 1)]
+        return [tripode, *neveras]
+
+    def entrar(self, **datos):
         nido = self.nidos()[0]
-        response = self.client.post(
-            API + 'incursion/empezar/', {'x': nido['x'], 'y': nido['y'], 'escolta': [999999]},
+        return self.client.post(
+            API + 'incursion/empezar/', {'x': nido['x'], 'y': nido['y'], **datos},
             content_type='application/json')
 
+    def entran(self, response):
+        self.assertEqual(response.status_code, 201, response.content)
+        return [a['soldier'] for a in response.json()['automatas']]
+
+    def test_con_el_tripode_averiado_se_entra_con_otra(self):
+        tripode, nevera = self.maquinas(2)
+        Averia.objects.create(soldier=tripode, hasta=timezone.now() + timedelta(hours=1))
+
+        self.assertEqual(self.entran(self.entrar()), [nevera.pk])
+
+    def test_el_tripode_libre_se_puede_dejar_fuera(self):
+        _, nevera = self.maquinas(2)
+
+        self.assertEqual(self.entran(self.entrar(escolta=[nevera.pk])), [nevera.pk])
+
+    def test_entran_tres_como_mucho(self):
+        cuatro = [one.pk for one in self.maquinas(4)]
+
+        response = self.entrar(escolta=cuatro)
         self.assertEqual(response.status_code, 400)
         self.assertIn('escolta', response.json()['error'])
+        self.assertEqual(len(self.entran(self.entrar())), 3)
 
+    def test_la_escolta_elegida_tiene_que_estar_libre_y_no_puede_ir_vacia(self):
+        for escolta in ([999999], []):
+            response = self.entrar(escolta=escolta)
+            self.assertEqual(response.status_code, 400, escolta)
+            self.assertIn('escolta', response.json()['error'])
+        self.assertFalse(Incursion.objects.exists())
+
+    def test_sin_maquinas_libres_no_se_entra(self):
+        tripode, = self.maquinas(1)
+        Averia.objects.create(soldier=tripode, hasta=timezone.now() + timedelta(hours=1))
+
+        response = self.entrar()
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('libre', response.json()['error'])
