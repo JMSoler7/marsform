@@ -4,7 +4,7 @@
  *   npm --prefix frontend run oruga:navegador
  *
  * Una partida nueva: gana la primera celda (la muralla), llega a una celda de oruga, mira su ficha,
- * se retira, pierde la oruga, cae y gana, comprobando el premio y las averías. Las
+ * entra en los cuatro recorridos, se retira, pierde la oruga, cae y gana, comprobando el premio y las averías. Las
  * capturas quedan en `frontend/capturas/oruga-*.png`. Como `pilones.mjs`, necesita el Python del
  * backend y el Chromium de Playwright.
  */
@@ -237,6 +237,38 @@ async function juega(base) {
   }
   const averiados = async () => (await jugador()).soldiers.reduce((n, s) => n + s.averiados, 0)
   const propias = async () => (await jugador()).parcels_owned
+
+  // ── los cuatro recorridos ─────────────────────────────────────────────
+  // La celda tiene el suyo: para mirarlos todos, se cambia lo que manda el servidor.
+  for (let recorrido = 0; recorrido < 4; recorrido++) {
+    await page.route('**/conquista/empezar/', async (ruta) => {
+      const res = await ruta.fetch()
+      const json = await res.json()
+      json.dificultad.recorrido = recorrido
+      await ruta.fulfill({ response: res, json })
+    })
+    await entra()
+    await page.waitForTimeout(3000)
+    await page.evaluate(() => window.__oruga.parar())
+    await foto(`1-recorrido-${recorrido}-salida`)
+    // A medio camino y con la cámara más lejos, para ver cómo encaja la escena.
+    await page.evaluate(() => {
+      const N = window.__oruga
+      N.J.oruga.s = N.J.total * 0.4
+      N.J.zoom = 1.6
+      Object.assign(N.J.yo, N.J.en(N.J.oruga.s - 6))
+      for (let i = 0; i < 60 && !N.J.S.fin; i++) N.avanza(1 / 30, true)
+    })
+    await foto(`1-recorrido-${recorrido}-medio`)
+    await page.getByRole('button', { name: 'Retirarse' }).click()
+    await page.getByRole('button', { name: '¿Seguro?' }).click()
+    await page.evaluate(() => window.__oruga.seguir())
+    await page.getByRole('button', { name: 'Mapa' }).click()
+    await page.locator('.muralla').waitFor({ state: 'detached' })
+    await page.unroute('**/conquista/empezar/')
+    await recarga()
+    await abre(celda)
+  }
 
   // ── retirarse ─────────────────────────────────────────────────────────
   const tenia = await propias()

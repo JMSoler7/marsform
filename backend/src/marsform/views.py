@@ -725,7 +725,8 @@ def start_game(request):
             parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=PILONES)
     elif kind == pilones.ORUGA:
         heights = None
-        difficulty = oruga.dificultad(parcel.ring, cuadrilla=crew_stats, reglas=ORUGA)
+        difficulty = oruga.dificultad(
+            parcel.ring, azar=azar_de_celda(x, y, seed), cuadrilla=crew_stats, reglas=ORUGA)
     else:
         heights = alturas_de_celda(parcel, seed)
         difficulty = dificultad_de_muralla(

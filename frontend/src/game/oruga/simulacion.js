@@ -28,7 +28,7 @@ const PRISA = 1.5
 export function crearConquista(datos) {
   const N = datos.dificultad
   const { reglas: G, descarga: DESCARGA } = datos.reglas
-  const M = creaMapa(datos.semilla, N.tramos)
+  const M = creaMapa(datos.semilla, N.tramos, N.recorrido)
   const C = creaTerreno(M)
   const R = azar(datos.semilla ^ 0x3c1)
   const rr = (a, b) => a + R() * (b - a)

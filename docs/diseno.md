@@ -887,6 +887,11 @@ muralla: tiene que sobrevivir al asedio.**
 
 - **La travesía:** la oruga cruza un campo abierto hacia nuestra muralla. Llegan hordas por los
   lados, su ruido despierta las madrigueras del camino y hay recambios que la reparan.
+- **Cuatro recorridos** (el dueño, #900): el de siempre, un paso estrecho entre dos madrigueras, un rodeo
+  largo que se puede atajar a pie y uno con los recambios muy apartados. Cuál toca es fijo por celda y lo
+  decide el servidor (`motor/oruga.py`); cada uno puede salir en espejo. Se dibujan en
+  `frontend/src/game/oruga/mapa.js`. La muralla, el arco y el asedio son los mismos en los cuatro, y
+  ninguna travesía dura menos que `duracion.travesia`.
 - **Los recambios encienden las torres** (el dueño, #900): las tres torres de nuestra muralla empiezan
   apagadas y no disparan. Cada recambio que recoges enciende una, primero la del centro, además de
   reparar. El marcador dice cuántas van, y la flecha al recambio sale aunque la oruga esté sana. Sin
