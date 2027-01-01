@@ -3,7 +3,7 @@
  * cruza el campo hasta nuestra muralla, y el **asedio**, en el que se planta delante y levanta otra
  * más afuera. **Matar levanta el muro**: la horda del asedio tiene un número, cada bicho muerto,
  * lo mate quien lo mate, sube un trozo, y el último cierra el último hueco. Si la destruyen o caes
- * tú, se pierde. Quien manda es el soldado; las máquinas van de escolta. El
+ * tú, se pierde. Las torres de la muralla vieja empiezan apagadas, y cada recambio enciende una. Quien manda es el soldado; las máquinas van de escolta. El
  * combate es el de la incursión (`../incursion/peloton.js`). Se avanza con `paso(dt)`; lo que hay
  * que enseñar se deja en `sucesos`.
  *
@@ -19,6 +19,8 @@ const { hypot, cos, sin, min, max, PI, atan2, round, floor } = Math
 
 // Lo que vale la muerte del gigante, en bichos.
 const PESO_GIGANTE = 20
+// El orden en que las encienden los recambios: primero la del centro.
+const ENCIENDE = [1, 0, 2]
 // Cuando quedan tan pocos, vienen directos a por la oruga y más deprisa.
 const ULTIMOS = 10
 const PRISA = 1.5
@@ -106,7 +108,7 @@ export function crearConquista(datos) {
     for (let k = 0; k < o.n; k++) nace(k % 7 === 3 ? 1 : 0, o.x + rr(-3, 3), o.z + rr(-3, 3), { dormido: true, casa: o })
   }
   const recambios = M.recambios.map(([x, z], k) => ({ i: k, x, z, hay: true }))
-  const torres = [-15, 0, 15].map((z) => ({ x: M.muralla, z, tiro: 0 }))
+  const torres = [-15, 0, 15].map((z) => ({ x: M.muralla, z, tiro: 0, encendida: false }))
   const vieja = [M.muralla, -44, M.muralla, 44, 1.1]
   C.maciza([vieja])
   /**
@@ -238,6 +240,7 @@ export function crearConquista(datos) {
   function asedio(dt) {
     S.sube = max(0, S.sube - dt)
     for (const o of torres) {
+      if (!o.encendida) continue
       o.tiro -= dt
       if (o.tiro > 0) continue
       let b = null
@@ -279,7 +282,11 @@ export function crearConquista(datos) {
       o.hay = false
       oruga.hp = min(oruga.max, oruga.hp + oruga.max * G.recambio)
       emite('recambio', { x: o.x, z: o.z })
-      di('Recambio: oruga reparada')
+      const torre = ENCIENDE.map((i) => torres[i]).find((t) => !t.encendida)
+      if (!torre) continue
+      torre.encendida = true
+      emite('torre', { x: torre.x, z: torre.z })
+      di('Recambio: torre encendida')
     }
     for (const o of madrigueras) {
       if (o.viva && lejos(o, oruga) < 17) {

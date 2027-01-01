@@ -4,7 +4,7 @@
  *   npm --prefix frontend run oruga:navegador
  *
  * Una partida nueva: gana la primera celda (la muralla), llega a una celda de oruga, mira su ficha,
- * se retira, pierde la oruga, pierde el Trípode y gana, comprobando el premio y las averías. Las
+ * se retira, pierde la oruga, cae y gana, comprobando el premio y las averías. Las
  * capturas quedan en `frontend/capturas/oruga-*.png`. Como `pilones.mjs`, necesita el Python del
  * backend y el Chromium de Playwright.
  */
@@ -41,7 +41,8 @@ const vacia = join(temporal, 'vacia.json')
 await writeFile(vacia, '[]')
 const django = spawn('python',
   ['backend/manage.py', 'testserver', vacia, '--noinput', '--addrport', `127.0.0.1:${puerto}`],
-  { cwd: REPO, stdio: ['ignore', 'ignore', 'pipe'] })
+  // Sin niebla: la celda de oruga más cercana tiene que poder pulsarse.
+  { cwd: REPO, env: { ...process.env, GAME_NIEBLA: '0' }, stdio: ['ignore', 'ignore', 'pipe'] })
 let registro = ''
 django.stderr.on('data', (d) => { registro = (registro + d).slice(-4000) })
 
@@ -90,6 +91,24 @@ try {
   await rm(temporal, { recursive: true, force: true })
 }
 
+/**
+ * Adelanta el reloj de las partidas y las averías tocando la base de pruebas: el servidor ya no
+ * tiene ninguna puerta para hacerlo.
+ */
+function adelanta(segundos) {
+  const orden = [
+    'from datetime import timedelta as t',
+    'from django.db import connection as c',
+    'from django.db.models import F',
+    'from marsform.models import Averia, ConquistaJugada',
+    "c.settings_dict['NAME'] = c.creation._get_test_db_name()",
+    `ConquistaJugada.objects.update(iniciada_en=F('iniciada_en') - t(seconds=${segundos}))`,
+    `Averia.objects.update(hasta=F('hasta') - t(seconds=${segundos}))`,
+  ].join('\n')
+  const hecho = spawnSync('python', ['backend/manage.py', 'shell', '-c', orden], { cwd: REPO, encoding: 'utf8' })
+  assert.equal(hecho.status, 0, hecho.stderr)
+}
+
 async function juega(base) {
   const contexto = await navegador.newContext({ viewport: { width: 1280, height: 800 } })
   const page = await contexto.newPage()
@@ -125,7 +144,7 @@ async function juega(base) {
   const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale|Entendido/ })
   // Los autómatas de vuelta, y el mapa recién cargado: la cámara arranca sobre la colonia.
   const recarga = async () => {
-    await pide('player/skip-clock/', { seconds: 600 })
+    adelanta(600)
     await page.reload()
     await page.locator('.game-shell').waitFor()
     await page.waitForTimeout(2500)
@@ -136,12 +155,22 @@ async function juega(base) {
   await recarga()
 
   // ── la primera conquista es la muralla ────────────────────────────────
-  await page.getByRole('button', { name: /^Conquistar/ }).first().click()
+  const { origin } = await pide('config/')
+  const elige = ({ x, y }) => page.evaluate(([a, b]) => window.__juego.elige(a, b), [x, y])
+  let primera
+  for (const [dx, dy] of [[1, 1], [-1, 1], [0, 1], [1, 0], [-1, 0], [1, 2], [0, 2], [0, -1]]) {
+    const [x, y] = [origin.x + dx, origin.y + dy]
+    const res = await page.request.get(`${api}/api/marsform/parcels/briefing/?x=${x}&y=${y}`, { headers: cabeceras })
+    if (res.ok() && (await res.json()).adjacent) { primera = { x, y }; break }
+  }
+  assert.ok(primera, 'ninguna celda pegada a la colonia')
+  await elige(primera)
+  await foto('0-primera')
   await page.locator('.celda-tipo[data-tipo="muralla"]').waitFor()
   await page.locator('[data-conquistar]').click()
   await page.waitForFunction(() => window.__muralla)
   await page.evaluate(() => window.__muralla.parar())
-  await pide('player/skip-clock/', { seconds: 240 })
+  adelanta(240)
   for (let ganada = false; !ganada;) {
     ganada = await page.evaluate((ia) => {
       // eslint-disable-next-line no-new-func
@@ -159,7 +188,6 @@ async function juega(base) {
   await recarga()
 
   // ── una celda de oruga a mano ─────────────────────────────────────────
-  const { origin } = await pide('config/')
   /** Una celda de oruga que toca la colonia; si no la hay, se gana otra por la API y se vuelve a mirar. */
   const busca = async () => {
     for (let vez = 0; vez < 8; vez++) {
@@ -180,7 +208,7 @@ async function juega(base) {
         }
       }
       const partida = await pide('conquista/empezar/', { x: otra.x, y: otra.y })
-      await pide('player/skip-clock/', { seconds: 600 })
+      adelanta(600)
       await pide('conquista/terminar/', {
         partida: partida.partida, ganada: true, duracion: 300, caidos: [],
         alturas: Array(7).fill(1), pilones: partida.dificultad.pilones,
@@ -188,11 +216,8 @@ async function juega(base) {
     }
     throw new Error('no hay ninguna oruga a mano')
   }
-  const abre = async ({ x, y }) => {
-    const lienzo = await page.locator('canvas').first().boundingBox()
-    await page.mouse.click(
-      lienzo.x + lienzo.width / 2 + (x - origin.x) * 96,
-      lienzo.y + lienzo.height / 2 + (y - origin.y) * 96)
+  const abre = async (celda) => {
+    await elige(celda)
     await page.locator('.celda-tipo').waitFor()
   }
   const celda = await busca()
@@ -229,7 +254,7 @@ async function juega(base) {
   // ── perder por la oruga ───────────────────────────────────────────────
   await otraVez()
   await page.evaluate(() => window.__oruga.parar())
-  await pide('player/skip-clock/', { seconds: 240 })
+  adelanta(240)
   await page.evaluate(() => {
     const N = window.__oruga
     N.J.oruga.hp = 0.1
@@ -240,15 +265,17 @@ async function juega(base) {
   await foto('2-oruga-perdida')
   assert.equal(await propias(), tenia)
 
-  // ── perder por el Trípode ─────────────────────────────────────────────
+  // ── perder porque caes tú ─────────────────────────────────────────────
   await recarga()
   await abre(celda)
   await entra()
   await page.evaluate(() => window.__oruga.parar())
-  await pide('player/skip-clock/', { seconds: 240 })
+  adelanta(240)
   await page.evaluate(() => {
     const N = window.__oruga
     N.J.yo.hp = 0.1
+    // Y la escolta contigo, para ver las averías.
+    for (const m of N.J.escolta) m.down = true
     for (let i = 0; i < 6000 && !N.J.S.fin; i++) {
       // Se planta delante de una madriguera.
       const h = N.J.madrigueras[0]
@@ -257,8 +284,9 @@ async function juega(base) {
     }
     N.avanza(1 / 30, true)
   })
-  await page.getByText('Tu Trípode ha caído').waitFor()
-  await page.locator('.muralla-averias').waitFor()
+  await page.getByText('Has caído').waitFor()
+  // Con la única máquina averiada, en vez de las averías se ofrece el saqueo (§20).
+  await page.locator('.muralla-panel').getByRole('button', { name: 'Saqueo' }).waitFor()
   assert.ok(await averiados() > 0, 'los caídos quedan averiados')
   assert.equal(await propias(), tenia)
   await foto('3-tripode-perdido')
@@ -270,9 +298,11 @@ async function juega(base) {
   const dinero = Number((await jugador()).money)
   await abre(celda)
   await entra()
-  const respuesta = page.waitForResponse((r) => r.url().endsWith('/conquista/terminar/'))
+  const respuesta = page.waitForResponse((r) => r.url().endsWith('/conquista/terminar/'), { timeout: 600000 })
+  // Si algo falla antes de esperarla, que se vea ese fallo y no este.
+  respuesta.catch(() => {})
   await page.evaluate(() => window.__oruga.parar())
-  await pide('player/skip-clock/', { seconds: 300 })
+  adelanta(300)
   const hasta = (condicion, pintados = 12) => page.evaluate(([ia, semillas, donde, n]) => {
     // eslint-disable-next-line no-new-func
     window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__oruga.J)
@@ -304,11 +334,28 @@ async function juega(base) {
     for (let i = 0; i < 5 && !N.J.S.fin; i++) N.avanza(1 / 30, true)
     return { fin: N.J.S.fin, muerden: N.J.oruga.muerden, mordida: N.J.S.mordida }
   }, [condicion, despues])
-  console.log('mordida', await quieto('J.S.mordida'))
+  // El jugador simulado puede haber usado ya la descarga: se olvida, para ver cómo se enseña.
+  console.log('mordida', await quieto('J.S.mordida', "J.S.descargas = 0; localStorage.removeItem('marsform.descarga_usada')"))
   await page.locator('.incursion-ayuda', { hasText: 'Descarga' }).waitFor()
   await foto('5-consejo')
   console.log('asedio', await hasta('J.S.obra >= 4.4'))
   await foto('6-asedio')
+  // Las torres, apagadas y encendidas, con la cámara más lejos para que quepan las tres. Luego,
+  // como estaban: las que han encendido los recambios del jugador simulado.
+  const recogidas = await page.evaluate(() => window.__oruga.J.torres.map((t) => t.encendida))
+  console.log('torres encendidas por el jugador simulado', recogidas.filter(Boolean).length)
+  assert.ok(recogidas.some(Boolean), 'el jugador simulado no ha ido a por ningún recambio')
+  const torres = (estado, zoom) => page.evaluate(([si, z]) => {
+    const N = window.__oruga
+    N.J.zoom = z
+    N.J.torres.forEach((t, i) => { t.encendida = Array.isArray(si) ? si[i] : si })
+    for (let i = 0; i < 45 && !N.J.S.fin; i++) N.avanza(1 / 30, true)
+  }, [estado, zoom])
+  await torres(false, 1.45)
+  await foto('6a-torres-apagadas')
+  await torres(true, 1.45)
+  await foto('6b-torres-encendidas')
+  await torres(recogidas, 1)
   console.log('descarga', await quieto('J.S.descarga <= 0 && J.oruga.muerden >= 4', 'J.descarga()'))
   await foto('7-descarga')
   // El cierre dura tres segundos, y sin tarjeta gráfica no da tiempo a fotografiarlo: se alarga.

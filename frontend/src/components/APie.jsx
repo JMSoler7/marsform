@@ -224,6 +224,14 @@ export default function APie({
                 <span><s style={{ width: `${barra.lleno * 100}%` }} /></span>
               </span>
             ))}
+            {hud.mision.torres && (
+              <span className="apie-barra apie-torres">
+                <em>Torres</em>
+                <span role="img" aria-label={`${hud.mision.torres.filter(Boolean).length} de ${hud.mision.torres.length} encendidas`}>
+                  {hud.mision.torres.map((si, i) => <i key={i} className={si ? 'viva' : ''} />)}
+                </span>
+              </span>
+            )}
           </div>
           {!pausa && hud.flechas.map((f, i) => (
             <div key={i} className={`saqueo-flecha ${f.clase}`} style={{ transform: `translate(${f.x}px, ${f.y}px)` }}>
