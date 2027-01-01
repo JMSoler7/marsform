@@ -17,6 +17,17 @@ export function alrededor(cell) {
   return celdas
 }
 
+/**
+ * El 3×3 de la máquina de `cell`, si es su taller o uno de sus módulos; si no, `null`. `parcel` es
+ * la de `cell`.
+ */
+export function baseDe(player, parcel, cell) {
+  const dueno = parcel?.modulo?.soldier
+  const taller = (player?.soldiers ?? []).find((one) => (dueno != null
+    ? one.id === dueno : one.x === cell.x && one.y === cell.y))
+  return taller ? [{ x: taller.x, y: taller.y }, ...alrededor(taller)] : null
+}
+
 /** Si en esta celda cabe algo: tuya, vacía, y ni el Núcleo ni un taller. */
 export function estaVacia(parcel, { player, origin }) {
   return !!parcel && parcel.owner === player?.username

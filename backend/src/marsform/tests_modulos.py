@@ -267,9 +267,10 @@ class ApiTests(TestCase):
             [('raso', 'blindaje')])
         reservas = {one['key']: int(one['cantidad']) for one in final['player']['reservas']}
         self.assertEqual(reservas[premio['material']], premio['cantidad'])
-        # Con el primer plano llega lo que cuesta construirlo.
+        # Con el primer plano llega lo que cuesta construirlo y subirlo un nivel.
         self.assertEqual(
             self.post('obras/modulo/', x=x, y=y, modulo='blindaje').status_code, 200)
+        self.assertEqual(self.post('obras/subir/', x=x, y=y).status_code, 200)
         Parcel.objects.filter(x=x, y=y, owner=self.player).update(modulo='', modulo_soldier=None)
         Soldier.objects.filter(parcel__owner=self.player).update(modulos={})
         # No monta nada, y la celda lo recuerda al volver a pedir el mapa.

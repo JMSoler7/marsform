@@ -575,9 +575,11 @@ def _premiar(parcel, player, taller):
     plano = plano_de_celda(parcel, player)
     material, cantidad = obras.material_de(azar, especial=parcel.is_boss, reglas=OBRAS)
     if plano and not player.planos:
-        # El primer plano llega con lo que cuesta levantarlo: el tutorial lo construye al momento.
+        # El primer plano llega con lo que cuesta levantarlo y subirlo un nivel: el tutorial hace
+        # las dos cosas al momento.
         coste = obras.coste_de_modulo(plano['modulo'], reglas=OBRAS)
-        player.earn(Resource.MONEY.value, Decimal(coste.pop(Resource.MONEY.value)))
+        player.earn(Resource.MONEY.value, Decimal(
+            coste.pop(Resource.MONEY.value) + obras.precio_de_subir(1, reglas=OBRAS)))
         (material, cantidad), = coste.items()
     player.earn(material, Decimal(cantidad))
     if plano:
