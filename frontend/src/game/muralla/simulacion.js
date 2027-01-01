@@ -69,6 +69,11 @@ const HOLGURA = 1.2
 // como mucho por segundo.
 const RESERVA = 0.65
 const SALEN = 30
+// No salen de golpe (#952): la cola se reparte en estos segundos, con un mínimo por segundo, y el
+// ritmo cambia poco a poco (en cuántos segundos se acerca al nuevo).
+const REPARTE = 4
+const GOTEO = 3
+const SUAVE = 0.6
 // Las que van por tiempo, muy seguidas: en cuántas se reparte la horda entera (y cuántas más por
 // anillo) y los segundos entre una y otra.
 const OLEADAS = [12, 2]
@@ -182,6 +187,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   // Los que ya han recibido la orden de salir: sus sitios en la masa, en el orden en que saldrán.
   let saliendo = []
   let goteo = 0
+  // Cuántos salen ahora por segundo, y a cuántos va.
+  let ritmo = 0
+  let meta = 0
   // Lo que apunta el jugador, el autómata elegido y si lo está llevando. `tiro` es adonde apunta
   // el arma; `fuego`, el gatillo apretado; `pulso`, un clic tan corto que no llega a un paso.
   const mando = {
@@ -458,6 +466,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       for (const trozo of trozos) if (trozo[i]) orden.push(trozo[i])
     }
     saliendo = delante ? orden.concat(saliendo) : saliendo.concat(orden)
+    meta = min(SALEN, max(GOTEO, saliendo.length / REPARTE))
   }
 
   /** Un tramo recién cerrado suelta una oleada contra los huecos que quedan, cada vez mayor. */
@@ -774,8 +783,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       ordena(n, [abiertos.length ? abiertos[floor(R() * abiertos.length)] : segs[floor(R() * segs.length)]])
       S.next = rr(...CADA)
     }
-    // Salen a chorro, sin pasar del tope de vivos.
-    goteo = min(1, goteo + dt * SALEN)
+    // Salen en goteo, sin pasar del tope de vivos.
+    ritmo += (meta - ritmo) * min(1, dt / SUAVE)
+    goteo = min(1, goteo + dt * ritmo)
     if (goteo >= 1 && saliendo.length
       && bugs.reduce((a, b) => a + (b.dead || b.k === 2 ? 0 : 1), 0) < dificultad.tope
       && sale(dt)) goteo--
