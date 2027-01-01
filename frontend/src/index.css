@@ -142,14 +142,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Toda cifra que cambie lleva cifras tabulares. Sin esto los números bailan al pasar de
-   dígito, y bailaban todos. */
-.tabular,
-.mono {
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-}
-
 :focus-visible {
   outline: 2px solid var(--green-new);
   outline-offset: 2px;
@@ -380,14 +372,6 @@ button:disabled {
     inset 0 0 8px -2px var(--res);
 }
 
-.hud-tip {
-  margin: 0;
-  padding: 5px 10px;
-  font-family: var(--letra);
-  font-size: 11px;
-  color: var(--ink);
-}
-
 .res-fig {
   font-family: var(--cifras);
   font-variant-numeric: tabular-nums;
@@ -395,58 +379,6 @@ button:disabled {
   font-weight: 700;
   color: var(--paper);
   letter-spacing: 0.02em;
-}
-
-/* La unidad de los caudales. Sin color propio: en negativo se apaga el mismo rojo de la cifra. */
-.res-unit {
-  font-size: 10px;
-  font-weight: 600;
-  opacity: 0.6;
-}
-
-.res-trend {
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-  font-size: 9.5px;
-  font-weight: 700;
-}
-
-.res-trend.up { color: #7fd07f; }
-.res-trend.down { color: #e88a6a; }
-
-.res.is-missing {
-  border-color: var(--crit);
-  box-shadow: inset 0 0 0 1px rgba(217, 72, 63, 0.5);
-}
-
-.res.is-missing .res-fig { color: #ff9f7f; }
-
-.hud-reserve-row { display: flex; }
-
-/* Las reservas en una fila: icono y cantidad. Llena, en ámbar. */
-.hud-reserve {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 4px;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.hud-reserve.is-full .res-fig { color: var(--amber); }
-
-.hud-reserve-detail {
-  width: 0;
-  min-width: 100%;
-  margin: 0;
-  padding: 0 10px 6px;
-  font-family: var(--cifras);
-  font-size: 11px;
-  color: var(--paper-dim);
 }
 
 /* ── la columna de situación: gente y reservas ───── */
@@ -459,14 +391,9 @@ button:disabled {
   min-height: 0;
 }
 
-/* En ancho lleva además «Ahora», arriba del todo. */
-.situation.is-wide { width: 280px; }
-.situation.is-wide .situation-body { padding-top: 10px; }
-
 .ahora { display: flex; flex-direction: column; gap: 4px; }
 .ahora .franja-item { align-items: center; flex-wrap: nowrap; gap: 10px; min-height: 48px; }
 .ahora .franja-item.is-running { min-height: 56px; font-size: 20px; font-weight: 700; }
-.ahora .franja-empty { padding: 6px 4px; }
 
 /* En estrecho, la hoja baja: pegada abajo, a todo el ancho. Subida no pasa del 60 % de la pantalla y
    hace scroll lo que añade, no el asa ni «Ahora». */
@@ -482,8 +409,6 @@ button:disabled {
   border-width: 2px 0 0;
   border-radius: 10px 10px 0 0;
 }
-
-.situation.is-sheet .situation-body { padding: 0; }
 
 .hoja-asa {
   display: grid;
@@ -503,15 +428,6 @@ button:disabled {
   height: 5px;
   border-radius: 0;
   background: rgba(11, 20, 32, 0.55);
-}
-
-/* Almacén lleno: el asa en ámbar, con borde oscuro para que se vea sobre la chapa. */
-.hoja-asa.is-full::before {
-  width: 64px;
-  height: 8px;
-  border-radius: 0;
-  background: var(--amber);
-  box-shadow: 0 0 0 2px var(--ink);
 }
 
 .hoja-ahora { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; }
@@ -540,34 +456,6 @@ button:disabled {
   color: var(--amber);
 }
 
-/* «Ahora» plegada en el móvil: una línea con lo primero y el botón que la despliega. */
-.situation.is-fold { flex-direction: row; gap: 0; touch-action: none; }
-.situation.is-sheet.is-fold { padding-top: 6px; }
-.situation.is-float { padding: 4px; }
-.hoja-ahora.is-fold { flex: 1; flex-direction: row; min-width: 0; }
-.hoja-ahora.is-fold > .franja-item,
-.hoja-ahora.is-fold > .franja-empty {
-  flex: 1;
-  flex-wrap: nowrap;
-  align-items: center;
-  min-width: 0;
-  min-height: 44px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.hoja-ahora.is-fold > .franja-empty { display: flex; padding: 0 10px; }
-.hoja-ahora.is-fold > .franja-mas {
-  flex: 0 0 auto;
-  justify-content: center;
-  min-width: 56px;
-  gap: 4px;
-  touch-action: none;
-}
-/* La flecha apunta hacia donde se abre el cajón: arriba en vertical, a la izquierda en horizontal. */
-.franja-mas svg { transform: rotate(-90deg); }
-.situation.is-float .franja-mas svg { transform: rotate(180deg); }
-.franja-mas.is-full { border-color: var(--amber); color: var(--amber); }
-
 /* El asa del carril en horizontal: se toca o se desliza a la derecha. */
 .carril-asa {
   display: flex;
@@ -582,91 +470,6 @@ button:disabled {
   cursor: pointer;
   touch-action: none;
 }
-
-/* Las reservas en una fila, sin caja propia: los envoltorios no pintan. El detalle que se toca baja a
-   su propia línea. */
-.situation-stock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: 8px;
-  padding: 0 4px;
-  font-family: var(--cifras);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--paper);
-}
-
-.situation-stock:empty { display: none; }
-.situation-stock > .hud-reserves { display: contents; }
-.situation-stock .hud-reserve-row { gap: 6px; }
-.situation-stock .hud-reserve { flex: none; gap: 3px; padding: 0; }
-.situation-stock .res-fig { font-size: 11px; }
-.situation-stock .hud-reserve-detail { order: 1; }
-
-/* En pantallas bajas hace scroll por dentro en vez de salirse. */
-.situation-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 6px 8px;
-}
-
-.situation-body > * { flex-shrink: 0; }
-
-.hud-people {
-  padding: 0 10px;
-  font-family: var(--letra);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--paper);
-}
-
-.hud-people-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 28px;
-  padding: 0;
-  background: none;
-  border: 0;
-  font: inherit;
-  color: var(--paper);
-  cursor: pointer;
-}
-
-.hud-people-line > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-/* El detalle parte la línea en vez de ensanchar la columna. */
-.hud-people-detail { width: 0; min-width: 100%; }
-
-.hud-people-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  white-space: nowrap;
-}
-
-.hud-people-row button {
-  min-height: 32px;
-  margin-left: auto;
-  padding: 3px 8px;
-  border: 1px solid rgba(230, 201, 164, 0.4);
-  border-radius: 0;
-  background: rgba(230, 201, 164, 0.1);
-  font: inherit;
-  color: var(--paper);
-  cursor: pointer;
-}
-
-.hud-people-row button:hover { background: rgba(230, 201, 164, 0.22); }
-
-.hud-people-story summary { min-height: 32px; line-height: 32px; cursor: pointer; }
-.hud-people-story p { margin: 0 0 6px; color: var(--paper-dim); }
 
 /* ── botones del HUD ─────────────────────────────────────── */
 
@@ -706,9 +509,6 @@ button:disabled {
   width: 100%;
 }
 
-/* Un tiempo dentro de un botón: «37 s», no «37 S». */
-.btn-tiempo { text-transform: none; }
-
 /* Un botón que no quiere que lo pulses: el que cancela una confirmación. Sin chapa ni relieve,
    porque el relieve es lo que invita, y aquí lo que invita ya es el otro. */
 .btn-ghost {
@@ -747,42 +547,6 @@ button:disabled {
   min-height: 0;
   padding: 8px;
   gap: 8px;
-}
-
-.console-rail {
-  display: flex;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.console-tab {
-  position: relative;
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 7px 4px 6px;
-  background: #122231;
-  color: #9cc3d0;
-  border: 1px solid var(--hud-edge);
-  border-radius: 0 4px 2px 2px;
-  box-shadow: inset 0 1px 0 transparent;
-  cursor: pointer;
-  transition: transform var(--fast) var(--ease-out), color var(--fast) var(--ease-out);
-}
-
-.console-tab:hover { color: var(--paper); transform: translateY(-1px); }
-
-.console-tab.is-active {
-  background: #16303f;
-  color: var(--visor-cian);
-  box-shadow: inset 0 2px 0 rgba(255, 245, 225, 0.6);
-}
-
-.console-tab-glyph {
-  width: 22px;
-  height: 22px;
-  display: block;
 }
 
 .console-error {
@@ -841,50 +605,12 @@ button:disabled {
   margin-bottom: 8px;
 }
 
-.card-frame {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 0;
-  border: 1px solid var(--hud-edge);
-  background: rgba(0, 0, 0, 0.3);
-}
-
 .card-title {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
   color: var(--paper);
   line-height: 1.2;
-}
-
-.card-sub {
-  margin: 3px 0 0;
-  font-family: var(--letra);
-  font-size: 10.5px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--paper-faint);
-}
-
-.card-level {
-  margin-left: auto;
-  font-family: var(--cifras);
-  font-size: 17px;
-  font-weight: 700;
-  color: #ffb894;
-}
-
-.section-title {
-  margin: 0 0 8px;
-  font-family: var(--letra);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #e6c9a4;
 }
 
 .stat {
@@ -918,47 +644,6 @@ button:disabled {
   color: var(--paper);
 }
 
-/* Producción a la izquierda y consumo a la derecha; si no caben, el consumo baja entero. */
-.flows {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  column-gap: 10px;
-}
-.flows .stat-value { white-space: nowrap; }
-.flows .tag { align-items: baseline; font-family: inherit; font-size: inherit; }
-.flows .tag .res-icon { align-self: center; }
-.flows > [aria-label="Consume"] { margin-left: auto; }
-.flows > [aria-label="Consume"] .stat-value { flex-wrap: wrap; }
-
-/* Lo que gana la serie siguiente, junto y centrado. */
-.stat-gain,
-.stat-lack {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 3px 0;
-}
-
-.stat-gain {
-  color: #FFB894;
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.stat-gain { align-items: center; }
-.automata-gain { display: inline-flex; align-items: center; gap: 4px; }
-
-.stat-gain > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* Lo que falta y se puede ir a buscar: la etiqueta, con contorno de botón. */
 button.tag {
   padding: 3px 8px;
@@ -968,39 +653,8 @@ button.tag {
   cursor: pointer;
 }
 
-/* Atenuado, no reetiquetado: el ojo lee el par como «ahora → después». */
-.stat-next {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--paper-faint);
-  font-weight: 400;
-}
-
-.track {
-  height: 8px;
-  margin: 5px 0 9px;
-  border-radius: 0;
-  background: #122231;
-  overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.track-fill {
-  height: 100%;
-  transition: width var(--normal) var(--ease-out);
-}
-
 /* Lo que juntan las perforadoras: la barra fina, con aire para acertar con el ratón. */
 .pasivo { padding: 5px 0; }
-.pasivo .track { height: 6px; margin: 0; }
-
-/* Lleno: ámbar de aviso, no el rojo de avería. */
-.btn.btn-lleno {
-  margin: 4px 0;
-  background: var(--amber);
-  color: var(--ink);
-}
 
 .note {
   margin: 8px 0 0;
@@ -1010,17 +664,6 @@ button.tag {
 }
 
 .note:first-child { margin-top: 0; }
-
-/* La ficha de una cochera: de qué taller es, y el botón de pasarla a otro. Un bloque propio porque
-   la primera línea es una `.note` y las `.note` se pegan al borde de arriba cuando abren caja. */
-.garage-note {
-  margin-top: 8px;
-}
-
-.garage-note .btn {
-  margin: 0 4px 0 0;
-  vertical-align: middle;
-}
 
 .note strong { color: var(--paper); }
 
@@ -1051,13 +694,6 @@ button.alarm {
 
 button.alarm:hover { filter: brightness(1.2); }
 
-.tags {
-  display: inline-flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
 .tag {
   display: inline-flex;
   align-items: center;
@@ -1068,17 +704,6 @@ button.alarm:hover { filter: brightness(1.2); }
   font-weight: 700;
   white-space: nowrap;
   color: var(--res, var(--paper));
-}
-
-.tag.is-short { color: #ff9f7f; }
-.tag.is-muted { color: var(--paper-faint); font-weight: 400; }
-/* Con signo, el icono va detrás de la cifra. */
-.tag.is-signed { flex-direction: row-reverse; }
-
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
 }
 
 .chain {
@@ -1093,21 +718,6 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 10px 8px;
   background: rgba(0, 0, 0, 0.3);
   border-radius: 0;
-}
-
-.chain-arrow {
-  color: var(--paper-faint);
-  font-family: var(--cifras);
-}
-
-.clickable {
-  cursor: pointer;
-  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
-}
-
-.clickable:hover {
-  border-color: #4c8aa0;
-  transform: translateY(-1px);
 }
 
 /* Tarjeta de construcción: es también el asa de arrastre. */
@@ -1130,155 +740,20 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .build-card:active { cursor: grabbing; }
 
-/* El dibujo va sobre suelo claro, el de la duna del mapa (`P.dune` en `render/palette.js`): sobre
-   fondo oscuro la silueta no se distinguía. Sin marco, que el de la ficha ya dice el estado. */
-.build-card-art {
-  height: 76px;
-  display: grid;
-  place-content: center;
-  border-radius: 0;
-  background: #122231;
-  margin-bottom: 7px;
-  position: relative;
-}
-
-.family-mark {
-  display: inline-block;
-  margin-right: 5px;
-  vertical-align: -2px;
-}
-
-/* Al tocar, la ficha se abre a todo lo ancho con su detalle. */
-.build-card.is-open { grid-column: 1 / -1; }
-
-.build-card-detail { margin-top: 7px; }
-
-.build-card-desc,
-.build-card-reason {
-  margin: 0 0 6px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--paper-dim);
-}
-
-.build-card-reason { color: #ff9f7f; }
-
-/* El botón que sustituye a la frase deja el mismo aire bajo ella. */
-.build-card-detail > .btn { margin-bottom: 7px; }
-/* El color del recurso no se lee sobre el dorado del botón: va sobre fondo oscuro. */
-.build-card-detail > .btn .res-icon { padding: 2px; border-radius: 0; background: rgba(18, 34, 49, 0.85); }
-
-/* El «?», en la esquina del dibujo. */
-.build-card-info,
-.detail-toggle {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--hud-edge);
-  border-radius: 50%;
-  background: rgba(18, 34, 49, 0.85);
-  color: var(--paper-dim);
-  cursor: pointer;
-}
-
-.build-card-info { position: absolute; right: 2px; bottom: 2px; }
-.detail-toggle { flex: 0 0 auto; align-self: flex-start; margin-right: 18px; }
-
-/* Las pestañas de familia: solo el icono, en su color (`game/families.js`). */
-.family-tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 9px;
-}
-
-.family-tab {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  height: 34px;
-  padding: 0;
-  background: rgba(18, 34, 49, 0.82);
-  border: 1px solid var(--hud-edge);
-  border-radius: 0;
-  cursor: pointer;
-}
-
-.family-tab.is-active {
-  border-color: currentColor;
-  box-shadow: inset 0 -3px 0 currentColor;
-}
-
-/* Sin nada que levantar ahora: apagada, pero se reconoce por su color. La que está a la vista, no. */
-.family-tab.is-idle:not(.is-active) > svg { opacity: 0.6; }
-
 /* En estrecho la hoja mide media pantalla: más columnas y fichas más prietas, sin scroll. */
 @media (max-width: 700px) and (orientation: portrait),
   (max-width: 700px) and (min-height: 541px), (max-width: 700px) and (pointer: fine) {
-  .family-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .family-grid.is-long { grid-template-columns: repeat(4, 1fr); }
-  .family-grid .build-card { padding: 4px; min-width: 0; }
-  .family-grid .build-card-art { height: 76px; margin-bottom: 2px; }
-  .family-grid .build-card-name { font-size: 10.5px; overflow-wrap: anywhere; hyphens: auto; }
   .family-grid :is(.build-card-cost, .build-card-cause) { padding-top: 4px; }
-  .family-grid .build-card-info { width: 20px; height: 20px; right: 0; bottom: 0; }
 }
-
-.build-card-name {
-  margin: 0 0 5px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--paper);
-}
-
-.build-card-rates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 10px;
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.build-card-cost,
-.build-card-cause {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid rgba(76, 138, 160, 0.3);
-}
-
-.build-card-cost { justify-content: space-between; }
-
-/* Por qué no se puede, donde iría el precio. El icono de un recurso trae su color; los demás, ámbar.
-   Sin atenuar: es lo que se tiene que ver. */
-.build-card-cause { color: var(--amber); }
-
-.build-card-price { margin-bottom: 6px; }
 
 .build-card .btn {
   margin-top: 7px;
 }
 
-/* Una ficha que no se puede construir todavía. Se queda en el menú, porque saber qué hay ahí fuera
-   es la mitad de la razón para empujar en una dirección. Se atenúan el dibujo y el precio, no la
-   ficha entera: lo que hace el edificio y lo que le falta hay que poder leerlos. */
-.build-card.is-locked,
-.build-card.is-built { cursor: default; }
-
 .build-card:is(.is-locked, .is-built) :is(.build-card-art > canvas, .build-card-cost) {
   opacity: 0.5;
   filter: saturate(0.35);
 }
-
-.build-card.is-locked:hover,
-.build-card.is-built:hover { transform: none; }
 
 .list {
   margin: 8px 0 0;
@@ -1355,9 +830,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .dock.is-sheet { top: auto; max-height: 50dvh; }
 
-.dock.is-full { top: 8px; }
-.dock.is-full .console { flex: 1 1 auto; }
-
 .dock.is-sheet .console-body { flex: 0 1 auto; }
 
 /* La bandeja de depuración taparía las fichas. */
@@ -1393,14 +865,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .game-shell { animation: map-settle 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* La ficha de construcción cuando hay una parcela donde cabe: se puede pulsar. */
-.build-card.is-ready {
-  border-color: var(--green-new);
-  box-shadow: inset 0 0 0 1px rgba(127, 201, 107, 0.3);
-}
-
-.build-card.is-ready:hover { transform: translateY(-2px); }
 
 /* ── el anuncio de un chasis recuperado ────────────────────────────────────
  *
@@ -1492,24 +956,6 @@ button.alarm:hover { filter: brightness(1.2); }
   color: var(--paper-dim);
 }
 
-.notice-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 7px 9px;
-  background: var(--hud-well);
-  border-radius: 0;
-  font-family: var(--cifras);
-  font-size: 11px;
-  color: var(--paper-dim);
-}
-
-.notice-stats span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 /* Las novedades. El mismo cartel que el del hallazgo, fijo a la ventana porque también sale sobre la
    selección de partida, y con la lista en un pozo que hace scroll para que el botón no se pierda. */
 .news-scrim { position: fixed; }
@@ -1551,19 +997,6 @@ button.alarm:hover { filter: brightness(1.2); }
 .news-day .news-name { display: inline; }
 .news-day .news-plain { padding: 5px 0 5px 16px; }
 .news-day .note { margin: 0 0 6px 16px; }
-
-/* Los botones del parte, en fila. */
-.parte-celdas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-/* Con las dos clases: `.franja-item` viene más abajo. */
-.franja-item.parte-ir {
-  justify-content: center;
-  align-items: center;
-  align-content: center;
-  min-width: 48px;
-  min-height: 40px;
-}
-/* El dibujo deja aire alrededor: se come el relleno de la ficha para que no crezca. */
-.parte-ir canvas { flex: none; margin: -6px -4px -4px -8px; }
 
 /* Lo que ha cambiado por dentro: cuenta en el historial, pero apagado. */
 .news-internal .news-name,
@@ -1669,80 +1102,13 @@ button.alarm:hover { filter: brightness(1.2); }
 .mejora { flex-direction: column; gap: 2px; }
 .mejora span { font-family: var(--cifras); opacity: 0.8; text-transform: none; }
 .mejora.is-on { border-color: #ffc53d; box-shadow: inset 0 0 0 2px #ffc53d; color: #ffc53d; }
-.mejoras-taller { list-style: none; margin: 8px 0; padding: 0; font-size: 12px; }
-.mejoras-taller li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
-.mejoras-taller span { font-family: var(--cifras); color: #FFB894; }
 /* Invisible y por encima de todo, al volver de ganar una celda. Ver `Escudo`. */
 .escudo {
   position: fixed;
   inset: 0;
   z-index: 1000;
 }
-.aviso-hallazgo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-/* Sobre la placa, el icono va en un hueco oscuro: el marrón de «Obra» no se vería. */
-.aviso-hallazgo .family-mark {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 3px;
-  background: var(--hud-well);
-  border-radius: 0;
-}
-.aviso-explorador {
-  padding: 10px 18px;
-  background: var(--hud-plate);
-  border: 1px solid var(--hud-edge);
-  border-radius: 0;
-  box-shadow: inset 0 2px 0 var(--hud-lip), 0 10px 24px rgba(0, 0, 0, 0.55);
-  font-size: 12px;
-  color: var(--paper);
-}
 
-/* El reloj de la obra en la ficha de construir. En los productores va junto al precio y en los de
-   apoyo donde iría la producción que no tienen. Con glifo dibujado y no con un emoji: un emoji lo
-   pinta la fuente del sistema operativo y se ve distinto en cada máquina. */
-.build-card-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--cifras);
-  font-size: 10px;
-  color: #D9A94A;
-  white-space: nowrap;
-}
-
-/* Las cuadrillas. En ámbar cuando están todas ocupadas: es el único indicador de la fila que
-   señala un tope alcanzado, y el color es el mismo que lleva la obra en el mapa y en el panel. */
-/* Los colonos que hay de los que piden la siguiente cuadrilla: por detrás de las libres. */
-/* Sin cuadrilla libre el paréntesis dice «(0)», que es la respuesta, y se enciende en ámbar: no es
-   un error de la colonia como faltar caudal, es una espera. */
-
-/* Sin animaciones. Lo usa el arnés de capturas con `?still`: el navegador headless congela el
-   reloj de CSS y las animaciones se quedan en su primer fotograma, que en las que empiezan
-   transparentes u opacas significa una captura en blanco. */
-.no-anim,
-.no-anim *,
-.no-anim *::before,
-.no-anim *::after {
-  animation: none !important;
-  transition: none !important;
-}
-
-/* ── el interruptor de obra instantánea ────────────────────────────────────
- *
- * En la esquina de abajo a la izquierda. Es la única esquina
- * libre: arriba está la fila de recursos, a la derecha la consola y sus mandos de mapa.
- *
- * En violeta, como los mandos de depuración del juego: son la
- * misma clase de cosa y tienen que verse como la misma clase de cosa. Y en minúsculas, que es lo
- * que los separa de los mandos de verdad.
- */
 /* La bandeja: **por encima del apagón del tutorial**, y por eso vive fuera de `.hud-layer`.
    El foco del tour bloquea todo lo que no ilumina —es lo que le da fuerza— y eso incluía los mandos
    de depuración, así que el botón de saltarse el tutorial no se podía pulsar justo cuando servía
@@ -1785,27 +1151,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .hud-debug.is-reset:disabled { opacity: 0.5; cursor: default; }
-
-/* Y el atajo del tutorial, el tercero de la columna. Verde de «esto adelanta la partida», que es lo
-   que hace: ni reinicia ni miente con el reloj, deja hecho lo que el tour habría hecho. */
-.hud-debug.is-skip {
-  color: #a8e6b0;
-  border-color: #2f6b3d;
-  background: rgba(14, 34, 20, 0.82);
-}
-
-.hud-debug.is-skip:disabled { opacity: 0.5; cursor: default; }
-
-/* Y el salto de reloj, el cuarto. En azul de instrumento: no cambia la partida como el reinicio
-   ni la adelanta como el atajo del tutorial — mueve el reloj, que es lo que este juego usa para
-   todo. */
-.hud-debug.is-clock {
-  color: #9fd0ff;
-  border-color: #2f5a8a;
-  background: rgba(14, 24, 40, 0.82);
-}
-
-.hud-debug.is-clock:disabled { opacity: 0.5; cursor: default; }
 
 /* Encendido: ámbar de obra, que es el color con el que el juego habla del reloj — y con relleno,
    porque mientras esté encendido todo lo que se lea de cuadrillas y de tiempos es mentira. */
@@ -1885,13 +1230,6 @@ button.alarm:hover { filter: brightness(1.2); }
 }
 
 .celda-fuera { display: flex; }
-
-.celda-bichos {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--paper);
-}
 
 .celda-gigante {
   padding: 2px 7px;
@@ -2025,15 +1363,12 @@ button.alarm:hover { filter: brightness(1.2); }
   background: rgba(12, 9, 7, 0.78);
 }
 
-.world-plate,
-.stock-plate {
+.world-plate {
   max-width: min(96vw, 720px);
   max-height: 92vh;
   overflow: auto;
   padding: 14px 16px 16px;
 }
-
-.stock-plate { width: min(96vw, 520px); }
 
 .world-head {
   display: flex;
@@ -2041,13 +1376,6 @@ button.alarm:hover { filter: brightness(1.2); }
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
-}
-
-.world-title {
-  margin: 0;
-  font-size: 16px;
-  letter-spacing: 0.05em;
-  color: var(--paper);
 }
 
 /* El mapa del sector no lleva título: la cruz va en el margen derecho, sin franja propia. */
@@ -2098,61 +1426,6 @@ button.alarm:hover { filter: brightness(1.2); }
   background: radial-gradient(circle, #ffc478 0%, rgba(255, 150, 70, 0) 70%);
 }
 
-/* El inventario: una fila por edificio, y la cifra a la derecha en tabular para poder compararlas
-   de un barrido vertical. */
-.stock-list { display: flex; flex-direction: column; }
-
-.stock-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 10px;
-  align-items: baseline;
-  padding: 5px 2px;
-  border-top: 1px solid rgba(230, 201, 164, 0.07);
-  font-size: 12.5px;
-  color: var(--paper-dim);
-}
-
-.stock-row:first-child { border-top: 0; }
-
-.stock-row.is-mine { color: var(--paper); }
-
-.stock-name { display: flex; align-items: baseline; gap: 6px; }
-
-.stock-tag {
-  padding: 1px 5px;
-  border-radius: 0;
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background: rgba(230, 201, 164, 0.08);
-  border: 1px solid rgba(230, 201, 164, 0.16);
-}
-
-.stock-tag.is-buried {
-  color: #E0A33A;
-  border-color: rgba(224, 163, 58, 0.4);
-}
-
-.stock-count {
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-}
-
-.stock-count strong { color: #7FD8F7; }
-
-.stock-works { margin-left: 6px; color: #D9A94A; font-size: 10.5px; }
-
-.stock-left { font-size: 10.5px; color: #B8862F; }
-
-/* El botón del inventario, el quinto de la bandeja de depuración. En hueso: no cambia nada de la
-   partida, solo cuenta lo que hay. */
-.hud-debug.is-stock {
-  color: #d8cbb4;
-  border-color: #23414f;
-}
-
-
 /* ── los botones de «ahora» ───────────────────────────────────
    En la columna de situación, en la hoja que la sustituye en estrecho y en el parte. */
 .franja-item {
@@ -2173,10 +1446,8 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .franja-item:hover:not(:disabled) { border-color: var(--amber); }
 .franja-item:disabled { opacity: 0.5; cursor: default; }
-.franja-item.is-full b { color: var(--amber); }
 /* Lo que está en marcha: el icono de lo que es y el tiempo, con el borde en ámbar. */
 .franja-item.is-running { align-items: center; border-color: var(--amber); }
-.franja-empty { font-size: 12px; font-weight: 700; color: var(--ink); }
 
 /* ── la entrada y el registro ─────────────────────────────────
    «Visor»: la noche a ras de suelo (la imagen la saca `scripts/entrada.mjs`) y el panel a un lado.
@@ -2384,33 +1655,6 @@ button.alarm:hover { filter: brightness(1.2); }
 
 .well.is-tap:hover { border-color: var(--res, var(--hud-edge)); }
 
-.well.is-tap.is-lit {
-  border-color: var(--res, var(--hud-edge));
-  box-shadow: 0 0 0 1px var(--res, transparent) inset, 0 0 10px -2px var(--res, transparent);
-}
-
-/* Una máquina en la lista de la brigada: arte, nombre, cuántas hay aquí y los dos botones. */
-.brigade-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-}
-
-.brigade-row + .brigade-row { border-top: 1px solid rgba(230, 201, 164, 0.08); }
-
-.brigade-body { flex: 1 1 auto; min-width: 0; }
-
-.brigade-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--paper);
-}
-
-/* Apurar y cancelar, en una fila: la ficha de una obra tiene que ser baja en el móvil. */
-
 /* ═══════════════════════════ el tutorial ═══════════════════════════
  *
  * **Un foco, no una tarjeta discreta.** La primera versión era una placa marrón abajo a la
@@ -2525,92 +1769,6 @@ button.alarm:hover { filter: brightness(1.2); }
   color: #e8c15a;
 }
 
-/* ── los niveles del edificio: nivel, coste y producción ────────────────────
- *
- * Una tabla de verdad —tres columnas de cifras comparables hacia abajo— con la hoja del cuaderno
- * de campo: filas separadas por una raya finísima, cifras en monoespaciada para que los millares
- * se alineen, y la fila de ahora con un galón a la izquierda. Ver `LevelTable`.
- */
-.ladder-block { margin-top: 12px; }
-
-/* El «Nivel 1 ›» bajo el nombre, que despliega la tabla. El margen negativo agranda el blanco del
-   ratón sin mover la línea. */
-.ladder-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: -4px -6px;
-  padding: 4px 6px;
-  border: 0;
-  background: none;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.ladder-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
-
-.ladder {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--cifras);
-  font-size: 11.5px;
-  color: var(--paper-dim);
-}
-
-.ladder th {
-  padding: 0 0 4px;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--paper-faint);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ladder th .res-icon { vertical-align: -2px; }
-.ladder th.ladder-lvl { text-align: left; }
-
-.ladder td {
-  padding: 3px 0;
-  border-top: 1px solid rgba(230, 201, 164, 0.07);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.ladder td.ladder-lvl {
-  text-align: left;
-  /* Sitio para el galón de la fila de ahora, que va en el borde y no dentro de la celda: si
-     empujara la cifra, la columna del nivel se movería al subir de nivel. */
-  padding-left: 7px;
-  border-left: 2px solid transparent;
-}
-
-/* El «+1» de la fila que da otro autómata, al lado del número. */
-.ladder .automata-gain { margin-left: 6px; vertical-align: middle; }
-
-.ladder tr.is-now td { color: var(--paper); }
-.ladder tr.is-now td.ladder-lvl {
-  border-left-color: #ffb894;
-  font-weight: 700;
-}
-
-.ladder tr.is-next td { color: var(--paper-dim); }
-.ladder tr.is-next td.ladder-cost { font-weight: 700; }
-.ladder tr.is-next td.ladder-cost.is-short { color: #ff9f7f; }
-
-.ladder-mark {
-  margin-left: 6px;
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #ffb894;
-  opacity: 0.8;
-}
-
 /* ── el popup de la parcela ─────────────────────────────────────────────────
  *
  * La celda elegida, en su propia ventana a la derecha, y **apartándose de la consola**: cuando la
@@ -2708,32 +1866,9 @@ button.alarm:hover { filter: brightness(1.2); }
   box-shadow: 0 0 0 1px rgba(159, 230, 255, 0.5), 0 0 14px rgba(159, 230, 255, 0.22);
 }
 
-/* La ficha a la que lleva el botón del edificio en Marte, un par de segundos. En ámbar, que no es el verde de «cabe
-   aquí» ni el cian de «en la mano», y fijo: no hay nada que apagar con `prefers-reduced-motion`. */
-.build-card.is-pointed {
-  border-color: var(--amber);
-  box-shadow: none;
-}
-
 /* ═══════════════════════════ la brigada ═══════════════════════════ */
 
-/* Las máquinas en puntos: lleno, trabajando; rojo y tachado, averiada; hueco, en casa. */
-.dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--cifras); font-size: 11px; color: var(--paper); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--amber); box-sizing: border-box; }
-.dot.is-out { background: var(--amber); }
-.dot.is-broken { border-color: #E5604D; background: linear-gradient(45deg, transparent 38%, #E5604D 38% 62%, transparent 62%); }
-.fleet-state { font-family: var(--letra); font-size: 11px; color: var(--paper); }
-
-.fleet { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; margin-top: 6px; }
-.fleet-row { display: flex; flex-wrap: wrap; gap: 4px; }
-.fleet-chip {
-  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 8px;
-  background: var(--hud-plate); border: 1px solid var(--hud-edge); border-radius: 0;
-  color: inherit; cursor: pointer;
-}
-.fleet-chip[aria-expanded='true'] { border-color: var(--amber); }
-
-.fleet-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--paper); }
 
 /* ── toque largo: lo que con ratón dice el `title` (ver `Pista`) ─────────── */
 
@@ -2759,33 +1894,21 @@ button.alarm:hover { filter: brightness(1.2); }
   /* Sin zoom ni rebote de página: los gestos son del mapa y el scroll, de cada panel. */
   html, body { overscroll-behavior: none; }
   .game-shell { touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-  .console-body, .pop-body, .situation-body { overscroll-behavior: contain; }
+  .console-body, .pop-body { overscroll-behavior: contain; }
 
   .btn, .world-chassis { min-width: 44px; }
   /* La chapa del sector sigue pequeña; lo que crece es donde acierta el dedo. */
   .world-chassis { min-width: 0; }
   .world-chassis::after { content: ''; position: absolute; inset: -10px; }
 
-  .btn, .btn-sm, .franja-item, .fleet-chip, .console-tab,
-  .family-tab, .ladder-toggle, .res.is-tap, .hud-reserve, .news-fold summary,
-  .hud-people-story summary, .hud-people-row button, button.tag, .hud-people-line, .help-tools .btn, button.alarm { min-height: 44px; }
+  .btn, .btn-sm, .franja-item, .res.is-tap, .news-fold summary, button.tag, .help-tools .btn, button.alarm { min-height: 44px; }
 
-  .res.is-tap, .hud-reserve, .family-tab, .fleet-chip, button.tag, .map-btn { min-width: 44px; }
+  .res.is-tap, button.tag, .map-btn { min-width: 44px; }
   .map-btn { width: 44px; height: 44px; }
-  .situation-stock .hud-reserve { min-height: 44px; }
-  .hud-people-story summary { line-height: 44px; }
 
   /* La cruz, a la medida del dedo. */
   .pop-close, .sheet-close, .coach-close { width: 44px; height: 44px; }
   .pop-close { top: 2px; right: 2px; }
-
-  /* Pequeños a la vista y grandes para el dedo: el `::after` agranda la zona que se toca. */
-  .build-card-info::after, .detail-toggle::after {
-    content: '';
-    position: absolute;
-    inset: -11px;
-  }
-  .detail-toggle { position: relative; margin: 10px 52px 10px 0; }
 }
 
 /* ── el móvil en horizontal ──────────────────────────────────────────────────
@@ -2811,7 +1934,7 @@ button.alarm:hover { filter: brightness(1.2); }
   .hud-bar { gap: 4px; }
 
   /* El carril: las tres cosas en el mismo sitio y con la misma forma. */
-  .situation.is-wide, .parcel-pop, .dock {
+  .parcel-pop, .dock {
     position: absolute;
     top: 0;
     right: 0;
@@ -2820,43 +1943,24 @@ button.alarm:hover { filter: brightness(1.2); }
     width: var(--lado);
     max-height: none;
   }
-  .situation.is-wide, .parcel-pop, .console {
+  .parcel-pop, .console {
     padding: var(--sa-t) var(--sa-r) var(--sa-b) 0;
     border-width: 0 0 0 2px;
     border-radius: 0;
   }
   .situation.riveted::before, .situation.riveted::after,
   .console.riveted::before, .console.riveted::after { display: none; }
-
-  .situation.is-wide .situation-body { padding: 6px; }
   .ahora .franja-item, .ahora .franja-item.is-running { min-height: 44px; }
 
   .parcel-pop { animation: none; }
   .parcel-pop .pop-body { flex: 1; padding: 6px; }
   .pop-body .card { padding: 8px; margin-bottom: 6px; }
-  .pop-body .brigade-row { gap: 4px; }
 
   /* La consola tapa la ficha, con su cruz incluida. */
   .dock { gap: 0; z-index: 5; }
   .console { height: 100%; gap: 4px; }
-  .console-rail { padding: 4px 4px 0; }
   .console-body { padding: 6px; }
-  /* Siete familias no caben de 44 px en una fila: van en dos. */
-  .family-tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 6px; }
-  /* Dos columnas: en fichas más estrechas, la zona del «?» tapa el centro y no se puede construir. */
-  .family-grid, .family-grid.is-long { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .family-grid .build-card { padding: 4px; min-width: 0; }
-  .family-grid .build-card-art { height: 52px; margin-bottom: 2px; }
-  .family-grid .build-card-name { font-size: 10.5px; overflow-wrap: anywhere; hyphens: auto; }
   .family-grid :is(.build-card-cost, .build-card-cause) { padding-top: 4px; }
-
-  /* La franja de «Ahora», en la esquina de abajo a la izquierda. */
-  .situation.is-float {
-    position: absolute;
-    left: max(8px, var(--sa-l));
-    bottom: max(8px, var(--sa-b));
-    width: min(320px, calc(100% - 140px));
-  }
   .game-shell:has(.situation.is-float) .hud-debug-tray { bottom: calc(max(8px, var(--sa-b)) + 62px); }
 
   /* Los mandos, en la esquina del mapa, a la izquierda del carril si lo hay. */
@@ -2882,7 +1986,7 @@ button.alarm:hover { filter: brightness(1.2); }
   .notice-scrim { padding: max(8px, var(--sa-t)) max(8px, var(--sa-r)) max(8px, var(--sa-b)) max(8px, var(--sa-l)); }
   .notice-card { gap: 6px; padding: 10px; }
   .world-shell { padding: 8px; }
-  .world-plate, .stock-plate { max-height: 100%; }
+  .world-plate { max-height: 100%; }
 }
 
 /* ── zonas seguras en vertical ───────────────────────────────────────────── */
@@ -2890,9 +1994,6 @@ button.alarm:hover { filter: brightness(1.2); }
 @media (orientation: portrait) and (pointer: coarse) {
   .hud-left { padding-top: max(14px, var(--sa-t)); }
   .parcel-pop, .dock:is(.is-sheet, .is-full) { bottom: max(8px, var(--sa-b)); }
-  .dock.is-full { top: max(8px, var(--sa-t)); }
-  /* Con las pestañas a 44 px, el dibujo cede para que el catálogo siga sin scroll. */
-  .family-grid .build-card-art { height: 66px; }
 }
 
 /* ── la escala del móvil ────────────────────────────────────────────────────
@@ -2908,12 +2009,8 @@ button.alarm:hover { filter: brightness(1.2); }
     --icono: clamp(20px, 5.2vmin, 22px);
   }
 
-  .stencil, .res-trend, .stat-label, .card-sub,
-  .build-card-rates, .family-grid .build-card-name, .situation-stock, .situation-stock .res-fig,
-  .hud-people { font-size: var(--t-s); }
-  .res-fig, .franja-item, .franja-empty { font-size: var(--t-m); }
-  /* El «/h» es solo de escritorio. */
-  .res-unit { display: none; }
+  .stencil, .stat-label { font-size: var(--t-s); }
+  .res-fig, .franja-item { font-size: var(--t-m); }
   .card-title, .hoja-marcha .franja-item, .ahora .franja-item.is-running { font-size: var(--t-l); }
 
   /* La barra de recursos, en una fila: pozos bajos a la vista, con el dedo agrandado por fuera. */
@@ -2959,10 +2056,6 @@ button.alarm:hover { filter: brightness(1.2); }
   min-height: 44px;
   white-space: nowrap;
 }
-/* Las dos caras de un botón, una encima de otra: mide siempre como la más ancha. */
-.barra-botones .franja-item.barra-accion { display: grid; }
-.barra-cara { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.barra-cara.is-hidden { visibility: hidden; }
 .barra-botones .franja-item.barra-icono { min-width: 48px; font-size: 18px; font-weight: 700; }
 .barra-botones .franja-item.is-on { border-color: var(--amber); }
 .barra-relojes { display: flex; gap: 6px; }
@@ -2995,122 +2088,12 @@ button.alarm:hover { filter: brightness(1.2); }
   max-width: calc(100vw - 32px);
   pointer-events: auto;
 }
-.bandeja-caja { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; padding: 6px; }
-.bandeja-fila { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 6px; }
-.bandeja-fila.is-bloqueadas { padding-bottom: 6px; border-bottom: 1px solid rgba(76, 138, 160, 0.3); }
-/* La chapa de la causa, delante de su grupo, algo separada del anterior. */
-.bandeja-grupo { display: flex; gap: 6px; }
-.bandeja-grupo:not(:first-child) { margin-left: 8px; }
-.bandeja-causa {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 36px;
-  padding: 0;
-  color: var(--amber);
-  font-size: 18px;
-}
-button.bandeja-causa {
-  background: rgba(18, 34, 49, 0.82);
-  border: 1px solid var(--hud-edge);
-  border-radius: 0;
-  cursor: pointer;
-}
-button.bandeja-causa:hover { border-color: var(--amber); }
-.bandeja-candado {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 56px;
-  min-height: 96px;
-  background: rgba(18, 34, 49, 0.82);
-  color: var(--amber);
-  border: 1px solid var(--hud-edge);
-  border-radius: 0;
-  cursor: pointer;
-}
-.bandeja-candado.is-on { border-color: var(--amber); }
-
-/* La ficha mínima: dibujo y precio, con el borde de su familia. */
-.build-card.is-mini { position: relative; justify-content: center; width: 104px; min-height: 96px; padding: 4px; border-color: var(--familia); }
-.build-card.is-mini:hover { border-color: var(--familia); filter: brightness(1.15); }
-.build-card.is-mini.is-locked:hover { filter: none; }
-/* `filter` y `transform` en la ficha la harían capa propia, y el detalle quedaría bajo las vecinas. */
-.build-card.is-mini:hover, .build-card.is-mini.is-ready:hover { transform: none; }
 .build-card.is-mini:has(.build-card-detail) { z-index: 2; filter: none; }
-/* Con una parcela donde cabe, se puede pulsar: el aro verde, por dentro, que el borde es de la familia. */
-.build-card.is-mini.is-ready { box-shadow: inset 0 0 0 2px var(--green-new); }
-.build-card.is-mini.is-armed { border-color: #9FE6FF; box-shadow: 0 0 0 2px #9FE6FF, 0 0 14px rgba(159, 230, 255, 0.4); }
-.build-card.is-mini.is-pointed { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
-.build-card.is-mini .build-card-art { height: 62px; margin-bottom: 0; }
-.build-card.is-mini .build-card-cost { justify-content: center; padding-top: 3px; border-top: 0; }
-.build-card.is-mini .build-card-cost .tags { justify-content: center; flex-wrap: wrap; }
-.build-card-family {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 0;
-  background: var(--hud-well);
-  color: var(--familia);
-}
-.build-card.is-mini .build-card-detail {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 220px;
-  margin: 0;
-  padding: 8px 10px;
-  background: #122231;
-  cursor: default;
-  text-align: left;
-}
-/* El hueco hasta la ficha también es suyo: si no, al ir a pulsar en el detalle se cerraría. */
-.build-card.is-mini .build-card-detail::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 12px;
-}
 .barra-relojes .franja-item {
   min-height: 30px;
   padding: 3px 8px;
   font-weight: 700;
   pointer-events: auto;
-}
-
-/* Las reservas junto a los pozos; su detalle flota debajo, sin estirar la fila. */
-.hud-bar .hud-reserves { position: relative; display: flex; }
-.hud-bar .hud-reserve-row { gap: 4px; }
-.hud-bar .hud-reserve { flex: none; padding: 0 6px; }
-/* La gente, al final de la fila; su detalle, igual. */
-.hud-bar .hud-people { position: relative; }
-.hud-bar .hud-people-detail {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 1;
-  width: 240px;
-  min-width: 0;
-  padding: 8px 10px;
-}
-.hud-reserve-tip {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 1;
-  width: max-content;
-  max-width: 320px;
 }
 
 /* ── Máquinas y tirador (#831): lo que antes era la bandeja de construir ── */
@@ -3160,21 +2143,8 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 }
 .maquina-cabeza > span { display: flex; flex-direction: column; min-width: 0; }
 .maquina-estado { font-size: 11px; opacity: 0.75; }
-.maquina-modulos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 11px;
-}
-.maquina-modulos li { display: flex; justify-content: space-between; gap: 6px; opacity: 0.45; }
-.maquina-modulos li.is-puesto { opacity: 1; }
-.maquina-modulos li.is-puesto b { color: var(--amber); }
 .maquina-efectos { margin: 0; font-size: 11px; opacity: 0.8; }
 .maquinas-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
-.premio-ficha { display: flex; flex-direction: column; gap: 8px; }
 .maquina-barras li { grid-template-columns: 92px minmax(0, 1fr) 30px; opacity: 0.5; }
 .maquina-barras li.is-puesto, .maquina-barras li.is-gana { opacity: 1; }
 .maquina-barras li.is-gana .tirador-nombre { color: #9fe870; }
@@ -3265,9 +2235,6 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .taller-lista li.is-sin-plano .taller-modulo > b { color: var(--paper-dim); }
 .taller-lista .btn { text-transform: none; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; }
 .taller-candado { display: inline-flex; align-items: center; gap: 5px; color: var(--paper-dim); font-size: 12px; }
-.modulo-efecto { margin: 6px 0; font-size: 12px; }
-.modulo-efecto b { color: #9fe870; }
-.celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }
 
 /* ── lo ganado y las pestañas de Máquinas ───────────────────────────────── */
 .ganado { text-align: center; }

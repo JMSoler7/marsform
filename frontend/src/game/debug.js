@@ -60,12 +60,6 @@ export function setInstant(on) {
   return instant
 }
 
-/** Escuchar los cambios. Devuelve la función para dejar de escuchar. */
-export function onInstantChange(listener) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
 const shownListeners = new Set()
 
 const onDebugShownChange = (listener) => {

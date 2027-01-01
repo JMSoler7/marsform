@@ -9,7 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { ALCANCE, angulo, CAMARA, cerca, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
+import { ALCANCE, angulo, CAMARA, clamp, dentro, lerp, P, PUESTO, WH } from './geometria'
 import {
   barreraGeo, brillo, caja, cil, ico, malla, materiales, pon, tapaLuz, textura, tinta,
 } from './modelos'

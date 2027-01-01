@@ -8,10 +8,6 @@ const CHASIS = {
   mender: ['Remachadora', 'Remachadoras'],
 }
 
-export function tradeChassis(role) {
-  return CHASIS[role]?.[0] ?? role
-}
-
 /** «Trípode» o «Trípodes», según cuántos. */
 export function chassisCount(role, count) {
   return CHASIS[role]?.[count === 1 ? 0 : 1] ?? role

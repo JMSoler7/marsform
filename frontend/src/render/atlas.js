@@ -184,10 +184,3 @@ function blit(ctx, detailKey, px, py, size, options) {
 export function drawBug(ctx, px, py, size, options = {}) {
   blit(ctx, 'full', px, py, size, options)
 }
-
-/** Cuántos píxeles de atlas hay vivos. Lo lee la superposición de rendimiento. */
-export function atlasFootprint() {
-  let pixels = 0
-  sheets.forEach((sheet) => { pixels += sheet.canvas.width * sheet.canvas.height })
-  return { sheets: sheets.size, pixels }
-}
