@@ -15,9 +15,11 @@ from functools import lru_cache
 from django.conf import settings
 
 from . import catalogo
-from .motor import planeta
+from .motor import niebla, planeta
 
 ZERO = Decimal('0')
+# Entre dos talleres, contando la diagonal como 1: así sus 3×3 no comparten huecos (§24).
+SEPARACION_DE_TALLERES = 3
 # Defence is reported to one decimal: enough to watch a chipped cell recovering, few
 # enough digits to read on a map tile.
 STEP = Decimal('0.1')
@@ -178,55 +180,66 @@ def ring_cell(ring, step):
     return -ring + (step - side * 3), -ring
 
 
-@lru_cache(maxsize=64)
 def cache_map(seed):
     """Todo lo que hay enterrado en el mapa de esta colonia: `{(x, y): clave}`.
 
     ### Por qué el mapa entero de golpe y no celda por celda
 
-    Antes esto era una pregunta por celda —«¿qué guarda la (7, 3)?»— y con **un** hallazgo por
-    banda funcionaba. Dejó de funcionar en cuanto hubo varios y bandas que se solapan: dos
-    hallazgos pueden caer en la misma celda, y entonces uno de los dos deja de existir para esa
-    partida. Un chasis que no se puede conseguir porque el hash sacó dos veces el mismo número es
-    el peor bug posible de un mapa determinista: silencioso, y distinto en cada partida.
+    Los talleres dependen unos de otros: cada uno tiene que dejar sitio a su 3×3 (§24), así que no
+    se puede saber dónde cae uno sin saber dónde han caído los anteriores. Se recorren las bandas en
+    orden, y una celda que no vale empuja el sorteo un paso por el perímetro hasta encontrar sitio;
+    si su anillo está lleno, se prueba en los demás de la banda. Determinista, así que el cliente
+    calcula exactamente lo mismo (`cacheMap` en frontend/src/game/terrain.js) y puede dibujar el
+    destello donde el servidor lo va a dar.
 
-    Repartiendo todo de una vez el problema desaparece por construcción. Se recorren las bandas en
-    orden, y una celda ya ocupada empuja el sorteo un paso por el perímetro hasta encontrar sitio.
-    Determinista, así que el cliente calcula exactamente lo mismo — que es la única razón por la
-    que puede dibujar el destello donde el servidor lo va a dar.
+    Una celda vale si (`_cabe`) su 3×3 entero está dentro del sector, no pisa el Núcleo ni el 3×3
+    de otro taller, contando el del aterrizaje.
 
-    ### Y las bandas ya pueden solaparse
-
-    Eso es lo que permite poner una grúa *al lado* del segundo chasis en vez de en el primer
-    hueco libre de anillos que quedara. Las bandas describen la progresión que se quiere; que dos
-    quieran los mismos anillos ya no es un conflicto.
-
-    Memoizado por semilla: se pregunta por cada celda de la pantalla y por fotograma, y la
-    respuesta solo cambia cuando cambia la partida.
+    Memoizado: se pregunta por cada celda de la pantalla y por fotograma, y la respuesta solo cambia
+    cuando cambia la partida.
     """
+    return _repartir(seed, settings.GAME_WORLD_RADIUS, settings.GAME_CACHE_BANDS)
+
+
+@lru_cache(maxsize=64)
+def _repartir(seed, radio, bandas):
     found = {}
-    for orden, band in enumerate(settings.GAME_CACHE_BANDS):
+    ocupadas = [niebla.celda_de_aterrizaje(ajustes=settings)]
+    for orden, band in enumerate(bandas):
         lo, hi, key = band[0], band[1], band[2]
         count = band[3] if len(band) > 3 else 1
+        # Ni en el borde del sector: le faltarían huecos.
+        tope = min(hi, radio - 1)
         for index in range(count):
-            x, y = cache_cell(seed, band, index, orden)
-            # Ocupada: se avanza por el perímetro de su anillo hasta la primera libre. Con una
-            # docena de hallazgos en anillos de veinticuatro celdas o más, esto casi nunca corre —
-            # pero cuando corre es la diferencia entre que un edificio exista y que no.
-            ring = max(abs(x), abs(y))
-            perimeter = max(1, 8 * ring)
-            step = 0
-            start = _step_of(ring, x, y)
-            while _junto_a_otro(found, x, y) and step < perimeter:
-                step += 1
-                x, y = ring_cell(ring, start + step)
-            found[(x, y)] = key
+            x, y = cache_cell(seed, (lo, max(lo, tope)), index, orden)
+            cell = _sitio(x, y, lo, tope, radio, ocupadas)
+            if cell is not None:
+                found[cell] = key
+                ocupadas.append(cell)
     return found
 
 
-def _junto_a_otro(found, x, y):
-    """Si en (x, y) o en una de sus ocho vecinas ya hay un hallazgo: nunca dos talleres pegados."""
-    return any((x + dx, y + dy) in found for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+def _sitio(x, y, lo, hi, radio, ocupadas):
+    """La primera celda que vale dando la vuelta desde (x, y): primero su anillo, después los demás
+    de la banda y, si no, hacia fuera. `None` solo en un sector en el que no cabe."""
+    ring = cell_ring(x, y)
+    de_la_banda = [lo + (ring - lo + k) % (hi - lo + 1) for k in range(max(0, hi - lo + 1))]
+    for r in [*de_la_banda, *range(max(lo, hi + 1), radio)]:
+        start = _step_of(ring, x, y) * r // ring
+        for step in range(8 * r):
+            cell = ring_cell(r, start + step)
+            if _cabe(cell, radio, ocupadas):
+                return cell
+    return None
+
+
+def _cabe(cell, radio, ocupadas):
+    """Si un taller en `cell` tiene sus ocho huecos y no los comparte con ningún otro."""
+    x, y = cell
+    ox, oy = settings.GAME_ORIGIN
+    return (cell_ring(x, y) < radio
+            and max(abs(x - ox), abs(y - oy)) > 1
+            and all(max(abs(x - a), abs(y - b)) >= SEPARACION_DE_TALLERES for a, b in ocupadas))
 
 
 def _step_of(ring, x, y):

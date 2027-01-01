@@ -121,43 +121,61 @@ function cacheCellOf(seed, band, index, orden) {
 }
 
 /**
- * Todo lo que hay enterrado en el mapa de esta colonia: `Map` de «x,y» a clave.
+ * Todo lo que hay enterrado en el mapa de esta colonia: `Map` de «x,y» a clave. `caches` es el de
+ * `/config/`.
  *
- * Espejo de `terrain.cache_map`, y **hay que calcularlo entero**: con varios hallazgos y bandas que
- * se solapan, dos pueden caer en la misma celda, y entonces uno de los dos deja de existir en esa
- * partida. Repartiendo todo de una vez en el mismo orden que el servidor y empujando al de al lado
- * cuando la celda está ocupada, las dos mitades no pueden discrepar.
+ * Espejo de `terrain.cache_map`, y **hay que calcularlo entero**: cada taller tiene que dejar sitio
+ * a su 3×3, así que dónde cae uno depende de los anteriores. Repartiendo todo de una vez en el mismo
+ * orden que el servidor, las dos mitades no pueden discrepar.
  *
  * Memoizado por semilla: el bucle de dibujo pregunta por cada celda de la pantalla y por fotograma,
  * y la respuesta solo cambia cuando cambia la partida.
  */
 const cacheMemo = new Map()
 
-export function cacheMap(bands, seed) {
-  const memoKey = `${seed}|${bands.length}`
+export function cacheMap(caches, seed) {
+  const { bands, radius, landing, separation } = caches
+  const memoKey = `${seed}|${bands.length}|${radius}`
   const hit = cacheMemo.get(memoKey)
   if (hit) return hit
 
   const found = new Map()
+  const ocupadas = [landing]
+  // Sus ocho huecos dentro del sector, sin el Núcleo y sin compartirlos. Como `terrain._cabe`.
+  const cabe = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) < radius
+    && Math.max(Math.abs(x), Math.abs(y)) > 1
+    && ocupadas.every(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b)) >= separation)
   bands.forEach((band, orden) => {
     const count = Number(band.count ?? 1)
+    const lo = Number(band.from)
+    const hi = Math.min(Number(band.to), radius - 1)
     for (let index = 0; index < count; index++) {
-      let [x, y] = cacheCellOf(seed, band, index, orden)
-      const ring = Math.max(Math.abs(x), Math.abs(y))
-      const perimeter = Math.max(1, 8 * ring)
-      let step = 0
-      // Nunca dos pegados: ni en la misma celda ni en una vecina. Igual que `terrain.cache_map`.
-      const start = stepOf(ring, x, y)
-      const junto = (cx, cy) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => found.has(`${cx + dx},${cy + dy}`)))
-      while (junto(x, y) && step < perimeter) {
-        step += 1
-        ;[x, y] = ringCell(ring, start + step)
+      const [x, y] = cacheCellOf(seed, { from: lo, to: Math.max(lo, hi) }, index, orden)
+      const cell = sitio(x, y, lo, hi, radius, cabe)
+      if (cell) {
+        found.set(`${cell[0]},${cell[1]}`, band.key)
+        ocupadas.push(cell)
       }
-      found.set(`${x},${y}`, band.key)
     }
   })
   cacheMemo.set(memoKey, found)
   return found
+}
+
+/** La primera celda que vale dando la vuelta desde (x, y). Como `terrain._sitio`. */
+function sitio(x, y, lo, hi, radius, cabe) {
+  const ring = Math.max(Math.abs(x), Math.abs(y))
+  const anillos = []
+  for (let k = 0; k <= hi - lo; k++) anillos.push(lo + ((ring - lo + k) % (hi - lo + 1)))
+  for (let r = Math.max(lo, hi + 1); r < radius; r++) anillos.push(r)
+  for (const r of anillos) {
+    const start = Math.floor((stepOf(ring, x, y) * r) / ring)
+    for (let step = 0; step < 8 * r; step++) {
+      const cell = ringCell(r, start + step)
+      if (cabe(cell)) return cell
+    }
+  }
+  return null
 }
 
 /**
@@ -173,7 +191,7 @@ export function cacheKey(x, y, config, seed) {
   // servidor. Restarlo aquí sería más correcto en abstracto y peor en la práctica: las dos mitades
   // tienen que caer en la misma celda, y la única forma de garantizarlo es que hagan la misma
   // aritmética. El día que el origen se mueva de (0,0) habrá que cambiar los dos lados a la vez.
-  return cacheMap(bands, Number(seed)).get(`${x},${y}`) ?? null
+  return cacheMap(config.caches, Number(seed)).get(`${x},${y}`) ?? null
 }
 
 /**

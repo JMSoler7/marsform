@@ -23,13 +23,13 @@ from .models import (
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (
-    expedicion, incursion, modulos, muralla, obras, oruga, pilones, planeta, reservas, saqueo, toma,
+    expedicion, incursion, modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, saqueo, toma,
     zonas,
 )
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
-    azar_de_premio, serialize_premio,
+    azar_de_premio, plano_de_celda, serialize_premio,
     tipo_de_celda,
 )
 
@@ -451,6 +451,10 @@ def get_config(request):
             'odds': settings.GAME_CHEST_ODDS,
         },
         'caches': {
+            # Para repartir como `terrain.cache_map`: el borde del sector y dónde se aterriza.
+            'radius': settings.GAME_WORLD_RADIUS,
+            'landing': list(niebla.celda_de_aterrizaje(ajustes=settings)),
+            'separation': terrain.SEPARACION_DE_TALLERES,
             'bands': [
                 {'from': band[0], 'to': band[1], 'key': band[2],
                  'count': band[3] if len(band) > 3 else 1}
@@ -567,17 +571,19 @@ def _premiar(parcel, player, taller):
     if parcel.is_origin:
         return None
     azar = azar_de_premio(parcel.x, parcel.y, player.map_seed)
-    plano = modulos.plano(parcel.ring, azar, player.planos, reglas=MURALLA)
+    plano = plano_de_celda(parcel, player)
     material, cantidad = obras.material_de(azar, especial=parcel.is_boss, reglas=OBRAS)
     if plano and not player.planos:
         # El primer plano llega con lo que cuesta levantarlo: el tutorial lo construye al momento.
-        coste = obras.coste_de_modulo(plano, reglas=OBRAS)
+        coste = obras.coste_de_modulo(plano['modulo'], reglas=OBRAS)
         player.earn(Resource.MONEY.value, Decimal(coste.pop(Resource.MONEY.value)))
         (material, cantidad), = coste.items()
     player.earn(material, Decimal(cantidad))
     if plano:
         player.planos = [*player.planos, plano]
-    parcel.premio = {'plano': plano, 'material': material, 'cantidad': cantidad}
+    parcel.premio = {
+        'plano': plano and plano['modulo'], 'chasis': plano and plano['chasis'],
+        'material': material, 'cantidad': cantidad}
     return serialize_premio(parcel, player)
 
 
@@ -952,7 +958,11 @@ NOT_EMPTY = 'Aquí no cabe nada más'
 NO_MONEY = 'No te llegan las monedas'
 NOTHING_BUILT = 'Aquí no hay nada que demoler'
 NO_PLAN = 'No tienes su plano'
-MAXED = 'Ese módulo ya está al máximo en esa máquina'
+NO_WORKSHOP = 'Tiene que tocar un taller tuyo'
+WRONG_MODULE = 'Ese módulo no le sirve a esa máquina'
+ALREADY = 'Esa máquina ya lo lleva'
+NO_MODULE = 'Aquí no hay ningún módulo'
+MAXED = 'Ese módulo ya está al máximo'
 NO_FUNDS = 'No te llega para pagarlo'
 
 
@@ -1006,37 +1016,38 @@ def build_extractor(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def build_module(request):
-    """Construir un módulo en una celda tuya y vacía, para una máquina (§23). Pide `x`, `y`,
-    `modulo` y `soldier`. Sube un nivel ese módulo en esa máquina."""
+    """Construir un módulo a nivel 1 en una celda tuya y vacía pegada a un taller (§24). Pide `x`,
+    `y` y `modulo`; la máquina es la del taller."""
     x, y, error = _target_coords(request, request.data)
     if error:
         return Response({'error': error}, status=400)
-    key, target = request.data.get('modulo'), request.data.get('soldier')
+    key = request.data.get('modulo')
     player = _player_for_update(request.user)
     _tick(player)
-    if key not in player.planos:
-        return Response({'error': NO_PLAN}, status=400)
-    soldier = Soldier.objects.filter(
-        pk=target if type(target) is int else None, parcel__owner=player,
-        parcel__planeta=Planeta.de(player), parcel__level__gte=1).first()
-    if soldier is None or key not in [
-            one['key'] for one in modulos.sirven(soldier.soldier_type.key, reglas=MURALLA)]:
-        return Response({'error': BAD_MACHINE}, status=400)
-    nivel = (soldier.modulos or {}).get(key, 0)
-    if nivel >= OBRAS['modulo']['tope']:
-        return Response({'error': MAXED}, status=400)
     parcel = player.celdas().filter(x=x, y=y).first()
     if parcel is None or not obras.se_puede_construir(
             tuya=parcel.owner_id == player.pk, origen=parcel.is_origin,
             con_edificio=bool(parcel.blueprint_id or parcel.covered),
             ocupada=parcel.extractor or parcel.modulo):
         return Response({'error': NOT_EMPTY}, status=400)
+    taller = obras.taller_de(
+        parcel, player.terreno().filter(blueprint__isnull=False).select_related('blueprint'))
+    soldier = taller and Soldier.objects.filter(parcel=taller).first()
+    if soldier is None:
+        return Response({'error': NO_WORKSHOP}, status=400)
+    chasis = soldier.soldier_type.key
+    if key not in [one['key'] for one in modulos.sirven(chasis, reglas=MURALLA)]:
+        return Response({'error': WRONG_MODULE}, status=400)
+    if {'chasis': chasis, 'modulo': key} not in player.planos:
+        return Response({'error': NO_PLAN}, status=400)
+    if (soldier.modulos or {}).get(key):
+        return Response({'error': ALREADY}, status=400)
     coste = {r: Decimal(v) for r, v in obras.coste_de_modulo(key, reglas=OBRAS).items()}
     if not player.can_afford(coste):
         return Response({'error': NO_FUNDS}, status=400)
     player.spend(coste)
     player.save(update_fields=['money'])
-    soldier.modulos = {**(soldier.modulos or {}), key: nivel + 1}
+    soldier.modulos = {**(soldier.modulos or {}), key: 1}
     soldier.save(update_fields=['modulos'])
     parcel.modulo, parcel.modulo_soldier = key, soldier
     parcel.save(update_fields=['modulo', 'modulo_soldier'])
@@ -1046,8 +1057,36 @@ def build_module(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
+def upgrade_module(request):
+    """Subir un nivel el módulo de una celda, con monedas (§24). Pide `x` e `y`."""
+    x, y, error = _target_coords(request, request.data)
+    if error:
+        return Response({'error': error}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    parcel = player.celdas().filter(x=x, y=y, owner=player).first()
+    soldier = parcel.modulo_soldier if parcel is not None and parcel.modulo else None
+    nivel = (soldier.modulos or {}).get(parcel.modulo, 0) if soldier else 0
+    if not nivel:
+        return Response({'error': NO_MODULE}, status=400)
+    if nivel >= OBRAS['modulo']['tope']:
+        return Response({'error': MAXED}, status=400)
+    coste = {Resource.MONEY.value: Decimal(obras.precio_de_subir(nivel, reglas=OBRAS))}
+    if not player.can_afford(coste):
+        return Response({'error': NO_MONEY}, status=400)
+    player.spend(coste)
+    player.save(update_fields=['money'])
+    soldier.modulos = {**soldier.modulos, parcel.modulo: nivel + 1}
+    soldier.save(update_fields=['modulos'])
+    return _respuesta_de_obra(player, parcel)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
 def demolish(request):
-    """Demoler lo construido en una celda tuya; vuelve la mitad de lo que costó. Pide `x` e `y`."""
+    """Demoler lo construido en una celda tuya; vuelve la mitad de lo gastado y el módulo se le
+    quita a su máquina. Pide `x` e `y`."""
     x, y, error = _target_coords(request, request.data)
     if error:
         return Response({'error': error}, status=400)
@@ -1059,12 +1098,11 @@ def demolish(request):
     if parcel.extractor:
         coste = {Resource.MONEY.value: OBRAS['extractor']['monedas']}
     else:
-        coste = obras.coste_de_modulo(parcel.modulo, reglas=OBRAS)
         soldier = parcel.modulo_soldier
+        puestos = dict(soldier.modulos or {}) if soldier else {}
+        coste = obras.invertido(parcel.modulo, puestos.pop(parcel.modulo, 1), reglas=OBRAS)
         if soldier is not None:
-            puestos = dict(soldier.modulos or {})
-            puestos[parcel.modulo] = puestos.get(parcel.modulo, 0) - 1
-            soldier.modulos = {key: nivel for key, nivel in puestos.items() if nivel > 0}
+            soldier.modulos = puestos
             soldier.save(update_fields=['modulos'])
     parcel.extractor, parcel.modulo, parcel.modulo_soldier = '', '', None
     parcel.save(update_fields=['extractor', 'modulo', 'modulo_soldier'])

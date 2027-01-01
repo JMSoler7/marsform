@@ -19,7 +19,7 @@ from .motor import incursion, zonas
 from .nidos import ficha as ficha_de_nido
 
 API = '/api/marsform/'
-ATERRIZAJE = (0, 1)
+ATERRIZAJE = (0, 2)
 FRONTEND = Path(__file__).resolve().parents[3] / 'frontend'
 
 
@@ -371,7 +371,7 @@ class NieblaPorNidosTests(ApiBase):
 
     def test_ganar_una_celda_no_despeja_las_vecinas(self):
         antes = self.conocidas()
-        self.propia(0, -1)
+        self.propia(0, 1)
 
         self.assertEqual(self.conocidas(), antes)
 

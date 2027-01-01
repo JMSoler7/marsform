@@ -23,7 +23,7 @@ class MotorTests(SimpleTestCase):
         return niebla.conocidas(propias=propias, vistas=vistas, casa=casa, ajustes=settings)
 
     def test_al_empezar_se_ven_la_muralla_y_la_casa(self):
-        self.assertEqual(self.conocidas(casa=[(1, 1)]), {(0, 0), (0, 1), (1, 1)})
+        self.assertEqual(self.conocidas(casa=[(1, 1)]), {(0, 0), (0, 2), (1, 1)})
 
     def test_una_celda_propia_se_ve_sin_despejar_sus_vecinas(self):
         self.assertEqual(self.conocidas(propias=[(5, 5)]) - self.conocidas(), {(5, 5)})
@@ -75,7 +75,7 @@ class ApiTests(TestCase):
     def test_ganar_una_celda_no_despeja_sus_vecinas(self):
         casa = self.player.reparto().zonas[zonas.CASA].celdas
         x, y = min(
-            c for c in casa - {(0, 0), (0, 1)} if abs(c[0]) <= 1 and abs(c[1] - 1) <= 1)
+            c for c in casa - {(0, 0), (0, 2)} if abs(c[0]) <= 1 and abs(c[1] - 2) <= 1)
         antes = self.conocidas()
         self.assertEqual(self.abrir(x, y).status_code, 201)
         partida = ConquistaJugada.objects.get()
@@ -110,7 +110,7 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         celdas = {(c['x'], c['y']): c for c in response.json()}
         self.assertEqual(celdas[(5, 5)], {'x': 5, 'y': 5, 'estado': 'niebla'})
-        self.assertEqual(celdas[(0, 1)]['owner'], 'niebla')
+        self.assertEqual(celdas[(0, 2)]['owner'], 'niebla')
 
     def test_el_informe_no_cuenta_nada(self):
         response = self.client.get(API + 'parcels/briefing/', {'x': 5, 'y': 5})
@@ -118,9 +118,10 @@ class ApiTests(TestCase):
         self.assertEqual(set(response.json()), {'error'})
 
     def test_las_pistas_no_dan_cifras_ni_tipo(self):
-        # Semilla fija: con algunas, al azar, no hay ninguna pista alrededor y no habría qué mirar.
-        # La 3 da brillo.
-        Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=3)
+        # Ningún taller queda pegado a la zona de casa (§24): se pone una celda propia junto a uno
+        # para que haya un brillo que mirar.
+        tx, ty = next(c for c, k in terrain.cache_map(self.player.map_seed).items() if k == 'raso')
+        self.propia(tx + 1, ty)
         niebla_ = self.jugador()['niebla']
         conocidas = {tuple(c) for c in niebla_['conocidas']}
         seed = self.player.map_seed

@@ -20,7 +20,7 @@ STARTING_POST = 'raso'
 
 
 def find_landing_cell():
-    """Dónde aterriza una colonia: la celda justo debajo del centro. Siempre la misma.
+    """Dónde aterriza una colonia: dos celdas debajo del centro. Siempre la misma.
 
     ### Lo que había aquí, y el bug que causó
 
@@ -37,7 +37,7 @@ def find_landing_cell():
     colonia que la tiene es la tuya y `landing_parcel` la usa; ver ahí.
 
     Y con las tres ranuras de partida sigue siendo una sola casilla, porque cada partida tiene **sus
-    planetas**: las tres aterrizan en su propio (0, 1) y ninguna ve el de las otras. Ver
+    planetas**: las tres aterrizan en su propio (0, 2) y ninguna ve el de las otras. Ver
     `models.Parcel`.
     """
     return niebla.celda_de_aterrizaje(ajustes=settings)

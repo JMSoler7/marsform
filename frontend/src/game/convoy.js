@@ -38,7 +38,7 @@ export function talleresPerdidos(config, player) {
   if (bands.length === 0 || seed == null) return []
   const mios = new Set((player?.soldiers ?? []).map((one) => `${one.x},${one.y}`))
   const out = []
-  cacheMap(bands, Number(seed)).forEach((key, cell) => {
+  cacheMap(config.caches, Number(seed)).forEach((key, cell) => {
     if (!WORKSHOP_ROLE[key] || mios.has(cell)) return
     const [x, y] = cell.split(',').map(Number)
     out.push({ key, role: WORKSHOP_ROLE[key], x, y })
@@ -94,7 +94,7 @@ export function convoy({ config, player, parcels, origin }) {
   })
 
   const out = []
-  cacheMap(bands, Number(seed)).forEach((key, cell) => {
+  cacheMap(config.caches, Number(seed)).forEach((key, cell) => {
     const [x, y] = cell.split(',').map(Number)
     if (parcels?.get(cell)?.owner) return
     // Distancia de rey desde la celda propia más cercana: son los pasos de conquista que faltan,

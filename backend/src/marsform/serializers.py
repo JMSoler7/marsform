@@ -11,8 +11,9 @@ from . import nidos
 from . import support
 from . import terrain
 from .models import (
-    CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
-from .motor import modulos, muralla, niebla, oruga, pilones, planeta, reservas
+    CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource,
+    Soldier)
+from .motor import modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas
 
 
 def serialize_amounts(amounts):
@@ -91,8 +92,7 @@ def serialize_parcel(parcel, requesting_player, now=None, colony=None):
     if is_owner and not (parcel.blueprint_id or parcel.covered or parcel.is_origin):
         data['premio'] = serialize_premio(parcel, requesting_player)
         data['extractor'] = parcel.extractor or None
-        data['modulo'] = (
-            {'key': parcel.modulo, 'soldier': parcel.modulo_soldier_id} if parcel.modulo else None)
+        data['modulo'] = _modulo_construido(parcel)
 
     if is_owner and parcel.blueprint_id and parcel.level >= 1:
         blueprint = parcel.blueprint
@@ -391,7 +391,10 @@ def serialize_player(player, parcels=None, soldiers=None):
         'soldiers': _numerados([serialize_soldier(soldier) for soldier in soldiers]),
         # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
         'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
-        'planos': [{'key': key, 'nombre': nombre_de_plano(key)} for key in player.planos or []],
+        'planos': [
+            {'chasis': one['chasis'], 'key': one['modulo'],
+             'nombre': nombre_de_plano(one['chasis'], one['modulo'])}
+            for one in player.planos or []],
         'tirador': serialize_tirador(player),
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
@@ -486,10 +489,35 @@ def _premio_que_se_ve(parcel, player):
     """Lo que la ficha dice antes de ganar la celda: `taller`, `plano` o `material`."""
     if terrain.cache_key(parcel.x, parcel.y, player.map_seed):
         return 'taller'
-    plano = modulos.plano(
-        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed), player.planos,
-        reglas=catalogo.MURALLA)
-    return 'plano' if plano else 'material'
+    return 'plano' if plano_de_celda(parcel, player) else 'material'
+
+
+def plano_de_celda(parcel, player):
+    """El plano que daría ganar ahora esta celda, `{'chasis', 'modulo'}`, o `None`."""
+    propios = Soldier.objects.filter(
+        parcel__owner=player, parcel__level__gte=1).values_list('parcel__blueprint__key', flat=True)
+    chasis = modulos.al_alcance(
+        parcel.ring, set(propios), bandas=settings.GAME_CACHE_BANDS,
+        inicial=settings.GAME_STARTING_CHASSIS, reglas=catalogo.MURALLA)
+    return modulos.plano(
+        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed), player.planos or [],
+        chasis=chasis, reglas=catalogo.MURALLA)
+
+
+def _modulo_construido(parcel):
+    """El módulo de una celda: de quién es, su nivel, lo que cuesta subirlo (`None` en el tope) y
+    lo que devuelve demolerlo."""
+    if not parcel.modulo:
+        return None
+    soldier = parcel.modulo_soldier
+    nivel = (soldier.modulos or {}).get(parcel.modulo, 1) if soldier else 1
+    vuelve = obras.invertido(parcel.modulo, nivel, reglas=catalogo.OBRAS)
+    return {
+        'key': parcel.modulo, 'soldier': parcel.modulo_soldier_id, 'nivel': nivel,
+        'subir': (obras.precio_de_subir(nivel, reglas=catalogo.OBRAS)
+                  if nivel < catalogo.OBRAS['modulo']['tope'] else None),
+        'devuelve': {key: obras.devuelve(valor) for key, valor in vuelve.items()},
+    }
 
 
 def serialize_modulo(premio):
@@ -505,8 +533,9 @@ def azar_de_premio(x, y, seed):
     return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
 
 
-def nombre_de_plano(key):
-    return next(one['nombre'] for one in modulos.lista(reglas=catalogo.MURALLA) if one['key'] == key)
+def nombre_de_plano(chasis, key):
+    """«Blindaje · Trípode»."""
+    return f'{modulos.nombre(chasis, key, reglas=catalogo.MURALLA)} · {catalogo.NOMBRES_DE_CHASIS[chasis]}'
 
 
 def serialize_premio(parcel, player):
@@ -521,7 +550,7 @@ def serialize_premio(parcel, player):
     if 'modulo' in premio:
         return {**serialize_modulo(premio), 'celda': parcel.pk}
     plano = premio['plano']
-    return {**premio, 'nombre': nombre_de_plano(plano) if plano else None}
+    return {**premio, 'nombre': nombre_de_plano(premio['chasis'], plano) if plano else None}
 
 
 def serialize_tirador(player):

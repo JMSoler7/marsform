@@ -166,17 +166,17 @@ class ApiTests(TestCase):
 
     def nido(self, tipo='nido'):
         """Una celda pegada a la colonia que sea de ese tipo."""
-        for x, y in ((1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (0, 2)):
+        for x, y in ((1, 1), (-1, 1), (0, 1), (1, 2), (-1, 2), (0, 3)):
             if self.ficha(x, y).get('tipo') == tipo and self.ficha(x, y)['adjacent']:
                 return x, y
         # Según la semilla, ninguna de las de al lado: la colonia se alarga hasta ella.
         for x in range(2, 7):
-            if self.ficha(x, 0).get('tipo') == tipo:
+            if self.ficha(x, 2).get('tipo') == tipo:
                 for paso in range(1, x):
                     Parcel.objects.update_or_create(
-                        planeta=Planeta.de(self.player), x=paso, y=0,
+                        planeta=Planeta.de(self.player), x=paso, y=2,
                         defaults={'owner': self.player})
-                return x, 0
+                return x, 2
         return self.fail(f'no hay ninguna celda de {tipo} cerca de la colonia')
 
     def empezar(self, x, y):
@@ -196,9 +196,9 @@ class ApiTests(TestCase):
             game.save(update_fields=['iniciada_en'])
 
     def test_la_primera_conquista_es_la_muralla(self):
-        self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 0), (-1, 0), (0, -1))},
+        self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 1), (-1, 1), (0, 1))},
                          {'muralla'})
-        self.assertEqual(self.empezar(1, 0)['tipo'], 'muralla')
+        self.assertEqual(self.empezar(1, 1)['tipo'], 'muralla')
 
     def tipos_libres(self):
         return {self.ficha(one['x'], one['y'])['tipo'] for one in self.jugador()['celdas_libres']}
@@ -211,7 +211,7 @@ class ApiTests(TestCase):
         for x in (8, 9):
             self.aprendida(x)
             self.assertEqual(self.tipos_libres(), {'muralla'})
-        self.assertEqual(self.empezar(1, 0)['tipo'], 'muralla')
+        self.assertEqual(self.empezar(1, 1)['tipo'], 'muralla')
 
         Cuenta.poner_tutorial(self.player.user_id, Cuenta.TUTORIAL_NO)
         self.assertTrue(self.tipos_libres() & set(pilones.A_PIE))
@@ -276,7 +276,7 @@ class ApiTests(TestCase):
         self.aprendida()
         # Con esta semilla, las dos celdas del anillo 1 son a pie.
         Planeta.objects.filter(pk=Planeta.de(self.player).pk).update(semilla=1)
-        self.assertEqual((libres()[1, 0], libres()[-1, 0]), ('facil', 'facil'))
+        self.assertEqual((libres()[1, 1], libres()[-1, 1]), ('facil', 'facil'))
         self.assertTrue(comprueba() & set(pilones.A_PIE))
 
         self.post('player/a-pie/', {'activas': False})

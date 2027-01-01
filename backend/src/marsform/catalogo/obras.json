@@ -4,6 +4,7 @@
     "monedas": 200,
     "material": 30,
     "tope": 10,
+    "subir": {"monedas": 150, "crece": 1.35},
     "de": {
       "blindaje": "metales", "motor": "metales", "reparacion": "metales",
       "municion": "minerales", "cadencia": "minerales", "propia": "minerales",

@@ -17,6 +17,7 @@
 import { formatLeft } from './clock'
 import { primerRegreso } from './muralla/libres'
 import { nearestNest } from './niebla'
+import { planosPara, tallerAlLado } from './talleres'
 import { cacheKey, cellDefence } from './terrain'
 
 /** Dónde se recuerda lo poco que hay que recordar. */
@@ -145,11 +146,15 @@ export function tutorialStep(state) {
 function buildStep({ player, config, selected }, mine) {
   const reglas = config?.obras?.modulo
   const tiene = (key) => Number(player?.reservas?.find((one) => one.key === key)?.cantidad ?? 0)
+  // Solo cabe pegado a un taller cuya máquina tenga un plano sin montar.
+  const cabe = (cell) => {
+    const taller = tallerAlLado(player, cell)
+    return !!taller && planosPara(player, taller).some((one) => tiene(reglas.de[one.key]) >= reglas.material)
+  }
   const alcanza = reglas && Number(player?.money ?? 0) >= reglas.monedas
-    && (player?.planos ?? []).some((one) => tiene(reglas.de[one.key]) >= reglas.material)
   const ocupada = (cell) => cell.blueprint || cell.modulo || cell.extractor
     || (cell.x === config?.origin?.x && cell.y === config?.origin?.y)
-  const celda = alcanza && mine.find((cell) => !ocupada(cell))
+  const celda = alcanza && mine.find((cell) => !ocupada(cell) && cabe(cell))
   if (!celda) return null
   const abierta = selected?.x === celda.x && selected?.y === celda.y
   return {
