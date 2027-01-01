@@ -3182,6 +3182,8 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .hueco.is-taller { border-color: var(--amber); }
 .hueco.is-modulo b { color: var(--amber); }
 .hueco.is-libre { border-style: dashed; font-size: 22px; }
+.hueco.is-elegida, .taller-lista li.is-elegida { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.taller-botones { display: inline-flex; align-items: center; gap: 4px; }
 .hueco.is-ajena { background: rgba(0, 0, 0, 0.55); border-color: transparent; opacity: 0.45; }
 .parcel-pop:has([data-testid="celda-taller"]) { width: 450px; }
 .parcel-pop [data-testid="celda-taller"] .huecos { grid-template-columns: repeat(3, 48px); grid-auto-rows: 48px; margin: 4px 0 8px; }

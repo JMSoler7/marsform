@@ -115,6 +115,14 @@ class ExtractorTests(TestCase):
         self.planeta.refresh_from_db()
         self.assertEqual(self.planeta.metales, 100 - OBRAS['modulo']['material'])
 
+    def test_el_taller_no_se_demuele(self):
+        """Demolerlo sería perder su máquina para siempre."""
+        tripode = self.preparar_modulos()
+        response = self.client.post(
+            API + 'obras/demoler/', {'x': self.x, 'y': self.y}, content_type='application/json')
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(Soldier.objects.filter(pk=tripode.pk, parcel__blueprint__isnull=False).exists())
+
     def test_subir_cobra_monedas_y_mejora_en_batalla_y_demoler_lo_deshace(self):
         tripode = self.preparar_modulos()
         x, y = self.x + 1, self.y

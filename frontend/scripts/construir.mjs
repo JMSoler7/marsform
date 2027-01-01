@@ -171,15 +171,17 @@ async function juega(base) {
   await page.waitForTimeout(1500)
   const aro = await page.locator('.coach-ring').first().boundingBox()
   await page.mouse.click(aro.x + aro.width / 2, aro.y + aro.height / 2)
-  await page.locator('[data-testid="modulo"]').waitFor()
+  // El módulo abre la ficha de su taller, con su fila marcada.
+  const fila = page.locator(`[data-testid="celda-taller"] [data-fila="${plano.key}"].is-elegida`)
+  await fila.waitFor()
   await foto('4-construido')
 
   // ── subir: desde su ficha y desde «Máquinas» ──────────────────────────────
   const nivel = async () => (await pide('player/')).soldiers[0].modulos.find((one) => one.key === plano.key).nivel
   assert.equal(await nivel(), 1)
   await page.locator('.coach-close').click()
-  await page.locator('[data-testid="modulo"] [data-subir]').click()
-  await page.locator('[data-testid="modulo"]').getByText('Nivel 2').waitFor()
+  await fila.locator('[data-subir]').click()
+  await fila.locator('.taller-barra b').getByText('2').waitFor()
   await foto('5-subido')
   await page.locator('[data-coach="tab-machines"]').click()
   await page.locator('[data-pestana="shooter"]').click()

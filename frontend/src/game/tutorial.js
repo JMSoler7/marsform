@@ -174,7 +174,7 @@ function upgradeStep({ player, selected }, mine) {
   return {
     key: abierta ? 'upgrade' : 'upgrade:pick',
     ...(abierta
-      ? { target: '.parcel-pop:has([data-testid="modulo"])' }
+      ? { target: '.parcel-pop:has([data-testid="celda-taller"])' }
       : { target: 'map', at: { x: celda.x, y: celda.y } }),
     title: 'Sube de nivel',
     text: abierta ? 'Pulsa «Subir». Solo cuesta monedas.' : 'Pulsa tu módulo.',
@@ -227,7 +227,7 @@ function takeStep(state) {
 const MACHINES = {
   key: 'machines',
   // El botón y, al lado, la ficha de la celda, que la máscara no tiene que tapar.
-  targets: ['[data-coach="tab-machines"]', '.parcel-pop:has([data-testid="modulo"])'],
+  targets: ['[data-coach="tab-machines"]', '.parcel-pop:has([data-testid="celda-taller"])'],
   title: 'Tu máquina mejora',
   text: 'Míralo en «Máquinas».',
 }
