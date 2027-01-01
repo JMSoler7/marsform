@@ -199,6 +199,8 @@ async function juega(base) {
   // ── el 3×3 del taller ─────────────────────────────────────────────────────
   await page.evaluate(([x, y]) => window.__juego.elige(x, y), [taller.x, taller.y])
   await page.locator('[data-testid="huecos"]').waitFor()
+  await page.locator(`[data-fila="${plano.key}"] [data-subir]`).waitFor()
+  assert.ok(await page.locator('[data-testid="taller-lista"]').getByText('Sin plano').count() > 0)
   await foto('7-taller')
 
   // ── arrastrar el módulo a otro hueco ──────────────────────────────────────
@@ -258,6 +260,24 @@ async function juega(base) {
   await elige()
   await page.locator('[data-testid="colocando"]').getByText('Conquista un hueco').waitFor()
   await foto('11-sin-hueco')
+
+  // ── construir desde la lista del taller, en el hueco que queda libre ──────
+  await pide('obras/demoler/', { x: libres[0].x, y: libres[0].y })
+  await page.reload()
+  await page.locator('.game-shell').waitFor()
+  await page.waitForTimeout(2500)
+  await page.evaluate(([x, y]) => window.__juego.elige(x, y), [taller.x, taller.y])
+  const levanta = page.locator(`[data-levantar="${plano.key}"]`)
+  await levanta.waitFor()
+  await foto('12-lista')
+  if (await levanta.isEnabled()) {
+    await levanta.click()
+    await page.locator(`[data-fila="${plano.key}"] [data-subir]`).waitFor()
+    assert.equal(await nivel(), 1, 'no construye desde la lista')
+    await foto('13-lista-construido')
+  } else {
+    console.log('  sin fondos para construir desde la lista')
+  }
 
   // Sin dinero o sin sitio no se puede pulsar nada que el servidor rechace.
   assert.deepEqual(rechazos, [], `el servidor ha rechazado:\n${rechazos.join('\n')}`)

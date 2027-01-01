@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El taller, en una lista clara",
+    "texto": "Al pulsar un taller ves todos sus módulos por su nombre, con lo que hacen y su barra de nivel. Desde ahí los construyes y los subes, y ves cuáles no tienen plano todavía."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los edificios se arrastran",
     "texto": "Arrastra un taller, un módulo o un extractor a otra celda tuya: es gratis, y el taller se lleva sus módulos. Las celdas vacías ya no abren ficha: construye desde el taller o con «Construir»."
   },

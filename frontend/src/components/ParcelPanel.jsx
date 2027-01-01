@@ -4,11 +4,11 @@ import NieblaPanel from './NieblaPanel'
 import CeldaMuralla from './CeldaMuralla'
 import ModuloIcono from './ModuloIcono'
 import Precio from './Precio'
-import { Maquina, nombreDeMaquina } from './Maquinas'
+import { Tramos, nombreDeMaquina } from './Maquinas'
 import { inFog, knownCells } from '../game/niebla'
 import { formatLeft, repairLeft } from '../game/clock'
 import { cellKey } from '../game/city'
-import { alrededor, tienePlano } from '../game/construir'
+import { alrededor, estaVacia, loQueFalta, precioDe, tienePlano } from '../game/construir'
 import { formatAmount } from '../game/resources'
 import { inWorld } from '../game/terrain'
 import ResourceIcon from './ResourceIcon'
@@ -21,7 +21,7 @@ import { useTicker } from '../hooks/useTicker'
  */
 export default function ParcelPanel({
   selected, parcel, parcels, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines, onShow, onPick, onUpgradeModule, onDemolish, error,
+  onConquer, onSquad, onLoot, onShow, onPick, onBuildModule, onUpgradeModule, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -75,7 +75,9 @@ export default function ParcelPanel({
   }
 
   const left = repairLeft(machine)
-  const faltan = (machine.modulos ?? []).filter((one) => !one.nivel)
+  // Donde irá lo que se construya desde la lista; luego se puede arrastrar a otro hueco.
+  const libre = alrededor(machine)
+    .find((cell) => estaVacia(parcels?.get(cellKey(cell.x, cell.y)), { player, origin }))
   return (
     <div className="card" data-testid="celda-taller">
       <div className="card-head">
@@ -90,24 +92,68 @@ export default function ParcelPanel({
       <Huecos
         machine={machine} parcels={parcels} player={player} config={config} onPick={onPick}
       />
-      {faltan.length > 0 && (
-        <p className="faltan" data-testid="faltan">
-          Faltan
-          {faltan.map((one) => (
-            <span key={one.key} className={tienePlano(player, machine.type.key, one.key) ? 'is-con-plano' : ''}>
-              <ModuloIcono
-                modulo={one.key} obras={config?.obras} size={16}
-                title={`${one.nombre}${tienePlano(player, machine.type.key, one.key) ? '' : ' · Sin plano'}`}
-              />
-            </span>
-          ))}
-        </p>
-      )}
-      <button type="button" className="btn btn-block" onClick={onMachines}>
-        <Glyph name="maquinas" size={13} />
-        Máquinas
-      </button>
+      <ul className="taller-lista" aria-label="Módulos" data-testid="taller-lista">
+        {(machine.modulos ?? []).map((one) => (
+          <FilaDeModulo
+            key={one.key} one={one} machine={machine} libre={libre} player={player}
+            obras={config?.obras} busy={busy} onUpgrade={onUpgradeModule} onBuild={onBuildModule}
+          />
+        ))}
+      </ul>
     </div>
+  )
+}
+
+/** Un módulo en la lista del taller: qué hace, su barra y lo que se puede hacer con él. */
+function FilaDeModulo({ one, machine, libre, player, obras, busy, onUpgrade, onBuild }) {
+  const plano = tienePlano(player, machine.type.key, one.key)
+  const puesto = one.nivel > 0
+  return (
+    <li className={puesto || plano ? '' : 'is-sin-plano'} data-fila={one.key}>
+      <ModuloIcono modulo={one.key} obras={obras} size={20} />
+      <span className="taller-modulo">
+        <b>{one.nombre}</b>
+        {/* La pieza propia no tiene cifra: su efecto es su nombre. */}
+        <span className="taller-efecto">{one.siguiente !== one.nombre && (puesto ? one.efecto : one.siguiente)}</span>
+        <span className="taller-barra"><Tramos nivel={one.nivel} />{puesto && <b>{one.nivel}</b>}</span>
+      </span>
+      {puesto ? <Subir one={one} player={player} busy={busy} onUpgrade={onUpgrade} />
+        : plano ? (
+          <Levantar
+            one={one} libre={libre} player={player} obras={obras} busy={busy} onBuild={onBuild}
+          />
+        ) : <span className="taller-candado"><Glyph name="lock" size={14} /> Sin plano</span>}
+    </li>
+  )
+}
+
+function Subir({ one, player, busy, onUpgrade }) {
+  if (one.subir == null) return <span className="taller-candado">Al máximo</span>
+  return (
+    <button
+      type="button" className="btn btn-sm btn-go" title={one.siguiente} data-subir={one.key}
+      disabled={busy || Number(player?.money ?? 0) < one.subir}
+      onClick={() => onUpgrade({ x: one.x, y: one.y })}
+    >
+      Subir <Precio monedas={one.subir} />
+    </button>
+  )
+}
+
+/** Construir el módulo en el hueco `libre`. Apagado, dice qué falta. */
+function Levantar({ one, libre, player, obras, busy, onBuild }) {
+  if (!libre) return <span className="taller-candado">Sin huecos</span>
+  const precio = precioDe({ tipo: 'modulo', key: one.key }, obras)
+  const falta = loQueFalta(player, precio)
+  return (
+    <button
+      type="button" className="btn btn-sm" disabled={busy || !!falta} data-levantar={one.key}
+      onClick={() => onBuild(one.key, libre)}
+    >
+      {falta
+        ? <>Faltan {formatAmount(falta.cantidad)} <ResourceIcon resource={falta.recurso} size={14} /></>
+        : <>Construir <Precio {...precio} /></>}
+    </button>
   )
 }
 

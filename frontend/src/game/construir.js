@@ -55,6 +55,15 @@ export function alcanza(player, { monedas, material, cantidad }) {
   return Number(player?.money ?? 0) >= monedas && (!material || hay >= cantidad)
 }
 
+/** Lo primero que no llega para pagar este precio, `{ recurso, cantidad }`, o `null` si llega todo. */
+export function loQueFalta(player, { monedas, material, cantidad }) {
+  const dinero = Math.ceil(monedas - Number(player?.money ?? 0))
+  if (dinero > 0) return { recurso: 'money', cantidad: dinero }
+  const hay = Number(player?.reservas?.find((one) => one.key === material)?.cantidad ?? 0)
+  const resto = material ? Math.ceil(cantidad - hay) : 0
+  return resto > 0 ? { recurso: material, cantidad: resto } : null
+}
+
 /** Las máquinas de su chasis que aún no llevan el módulo. */
 export function maquinasSin(player, { chasis, key }) {
   return (player?.soldiers ?? []).filter((one) => one.type?.key === chasis && !nivelDe(one, key))
