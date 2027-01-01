@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
+import { adelanta } from './navegador.mjs'
 import { azar } from '../src/game/muralla/geometria.js'
 import { crearIA } from '../src/game/saqueo/ia.js'
 
@@ -72,6 +73,7 @@ try {
   })
   await esperaServidor()
   navegador = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   })
   await juega(`http://127.0.0.1:${servidor.httpServer.address().port}/`)
@@ -157,7 +159,7 @@ async function juega(base) {
     }, [crearIA.toString(), azar.toString(), condicion, vetas, invencible])
   /** Acabar la partida: da al servidor el tiempo jugado y devuelve lo que contesta. */
   const acaba = async (vetas, invencible) => {
-    await pide('player/skip-clock/', { seconds: 600 })
+    adelanta(600)
     const antes = await jugador()
     const respuesta = page.waitForResponse((res) => res.url().includes('/saqueo/terminar/'))
     await hasta('false', vetas, invencible)
@@ -183,12 +185,12 @@ async function juega(base) {
   // Con ☰ abierto: al salir al saqueo se cierra, y al volver al mapa sigue cerrado.
   await page.locator('.barra-botones').getByRole('button', { name: /Ayuda|Menú|☰/ }).click()
   await page.locator('.menu-ayuda').waitFor()
-  await page.keyboard.press('4')
+  await page.keyboard.press('3')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   assert.equal(await page.locator('.menu-ayuda').count(), 0, '☰ sigue abierto')
   await page.getByRole('button', { name: 'Volver al mapa' }).click()
   assert.equal(await page.locator('.menu-ayuda').count(), 0, '☰ ha vuelto')
-  await page.keyboard.press('4')
+  await page.keyboard.press('3')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   await page.waitForTimeout(500)
   await foto('1-entrada')
@@ -247,7 +249,7 @@ async function juega(base) {
 
   // ── sin Trípode en pie, se sale igual ─────────────────────────────────
   await page.getByRole('button', { name: 'Mapa', exact: true }).click()
-  await page.keyboard.press('4')
+  await page.keyboard.press('3')
   await entrada.locator('.saqueo-destinos li').first().waitFor()
   await page.waitForTimeout(500)
   await foto('8-entrada-despues')

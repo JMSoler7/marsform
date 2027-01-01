@@ -19,7 +19,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/incursion/ia.js'
 import { azar } from '../src/game/muralla/geometria.js'
-import { juegaPaso } from './muralla-ia.mjs'
+import { adelanta, ganaLaPrimera } from './navegador.mjs'
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -72,6 +72,7 @@ try {
   })
   await esperaServidor()
   navegador = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   })
   await juega(`http://127.0.0.1:${servidor.httpServer.address().port}/`)
@@ -127,29 +128,10 @@ async function juega(base) {
   await cierraAvisos()
 
   // ── conquistar ────────────────────────────────────────────────────────
-  await page.getByRole('button', { name: /^Conquistar/ }).first().click()
-  await page.locator('[data-conquistar]').click()
-  await page.waitForFunction(() => window.__muralla)
-  await page.evaluate(() => window.__muralla.parar())
-  // La partida se juega a saltos: al servidor hay que darle el tiempo que dice haber durado.
-  await pide('player/skip-clock/', { seconds: 240 })
-  for (let ganada = false; !ganada;) {
-    ganada = await page.evaluate((ia) => {
-      // eslint-disable-next-line no-new-func
-      const paso = new Function(`return (${ia})`)()
-      const M = window.__muralla
-      for (let i = 0; i < 90 && !M.J.S.end; i++) {
-        paso(M.J)
-        M.avanza(1 / 30, false)
-      }
-      if (M.J.S.end && !M.J.S.ganada) throw new Error('la conquista se ha perdido')
-      return !!M.J.S.end
-    }, juegaPaso.toString())
-  }
-  await page.locator('.muralla').waitFor({ state: 'detached' })
+  await ganaLaPrimera(page, pide)
   assert.equal((await jugador()).parcels_owned > 1, true, 'no se ha ganado la celda')
   // Que vuelvan los autómatas que hayan caído.
-  await pide('player/skip-clock/', { seconds: 600 })
+  adelanta(600)
   await page.reload()
   await page.locator('.game-shell').waitFor()
   await cierraAvisos()
@@ -173,7 +155,7 @@ async function juega(base) {
   await entra()
   await page.waitForTimeout(2500)
   await foto('2-ida')
-  await pide('player/skip-clock/', { seconds: 240 })
+  adelanta(240)
   await page.evaluate(() => {
     const I = window.__incursion
     I.parar()
@@ -193,7 +175,7 @@ async function juega(base) {
   await page.getByRole('button', { name: 'Otra vez' }).click()
   await page.waitForFunction(() => window.__incursion && !window.__incursion.J.S.fin)
   await page.evaluate(() => window.__incursion.parar())
-  await pide('player/skip-clock/', { seconds: 400 })
+  adelanta(400)
   const hasta = (condicion) => page.evaluate(([ia, semillas, donde]) => {
     // eslint-disable-next-line no-new-func
     window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__incursion.J)
@@ -230,7 +212,7 @@ async function juega(base) {
   console.log('La incursión, de punta a punta: bien.')
 }
 
-/** Pulsa en el mapa el nido más a la vista: la cámara arranca sobre la colonia, a 96 px la celda. */
+/** Elige en el mapa el nido más cercano. */
 async function abreNido(page, jugador) {
   const { origin } = await page.evaluate(() => (
     fetch('/api/marsform/config/', {
@@ -238,8 +220,5 @@ async function abreNido(page, jugador) {
     }).then((res) => res.json())))
   const lejos = (n) => Math.hypot(n.x - origin.x, n.y - origin.y)
   const { x, y } = [...jugador.niebla.nidos].sort((a, b) => lejos(a) - lejos(b))[0]
-  const lienzo = await page.locator('canvas').first().boundingBox()
-  await page.mouse.click(
-    lienzo.x + lienzo.width / 2 + (x - origin.x) * 96,
-    lienzo.y + lienzo.height / 2 + (y - origin.y) * 96)
+  await page.evaluate(([a, b]) => window.__juego.elige(a, b), [x, y])
 }

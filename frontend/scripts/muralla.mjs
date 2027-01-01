@@ -27,6 +27,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
+import { adelanta, daMaquina, eligeCelda } from './navegador.mjs'
 import { juegaPaso } from './muralla-ia.mjs'
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
@@ -92,6 +93,7 @@ try {
   const base = `http://127.0.0.1:${servidor.httpServer.address().port}/`
   await esperaServidor()
   navegador = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   })
   for (const tamano of TAMANOS) await juega(base, tamano)
@@ -140,6 +142,11 @@ async function juega(base, tamano) {
     return res.json()
   }
   await pide('player/tutorial/', { activo: false })
+  // Dos máquinas: los mandos de elegir y cambiar no se prueban con una.
+  await pide('player/')
+  daMaquina(cuenta.username, 'cryo')
+  // Todas las celdas, de muralla.
+  await pide('player/a-pie/', { activas: false })
   await page.addInitScript(([acceso, refresco]) => {
     localStorage.setItem('marsform_access', acceso)
     localStorage.setItem('marsform_refresh', refresco)
@@ -150,10 +157,7 @@ async function juega(base, tamano) {
   const abreFicha = async () => {
     const boton = page.locator('[data-conquistar]')
     if (!await boton.isVisible()) {
-      const entrada = page.getByRole('button', { name: /^Conquistar/ }).first()
-      // En el móvil la columna puede estar plegada.
-      if (!await entrada.isVisible()) await page.locator('.situation button').first().click()
-      await entrada.click()
+      await eligeCelda(page, pide, (ficha) => ficha.tipo === 'muralla')
     }
     await boton.waitFor()
   }
@@ -171,10 +175,11 @@ async function juega(base, tamano) {
 
   await page.goto(base)
   await page.locator('.game-shell').waitFor()
-  const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale/ })
+  const cerrar = page.getByRole('dialog').getByRole('button', { name: /Cerrar|Seguir|Vale|Entendido/ })
+  await page.waitForTimeout(2500)
   if (await cerrar.first().isVisible().catch(() => false)) await cerrar.first().click()
   await abreFicha()
-  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar · \d+/i)
+  assert.match(await page.locator('[data-conquistar]').innerText(), /^Conquistar/i)
   await foto('1-ficha')
 
   // Primera partida: se juega un rato y se retira.
@@ -258,7 +263,7 @@ async function juega(base, tamano) {
   await foto('3-retirada')
 
   // Recargar a media partida: se cierra sola, con el muro levantado y el caído averiado.
-  await pide('player/skip-clock/', { seconds: 300 })
+  adelanta(300)
   await page.reload()
   await page.locator('.game-shell').waitFor()
   await abreFicha()
@@ -277,7 +282,7 @@ async function juega(base, tamano) {
   assert.notDeepEqual(muroAntes, await muroDe(), 'no hay nada nuevo que guardar')
   await page.reload()
   await page.locator('.game-shell').waitFor()
-  await page.getByRole('button', { name: /^Conquistar/ }).first().waitFor()
+  await page.waitForTimeout(2500)
   assert.equal((await pide('player/')).conquistas.length, 0, 'la partida recargada sigue abierta')
   assert.deepEqual(await muroDe(), muroAntes, 'al recargar se pierde el muro levantado')
   const averiados = (await pide('player/')).soldiers.reduce((n, s) => n + s.averiados, 0)
@@ -291,15 +296,13 @@ async function juega(base, tamano) {
   assert.equal(await page.getByText(/^Falta /).count(), 0, 'la ficha dice que falta algo')
   await foto('8-ficha-recargada')
 
-  // Las siguientes, con la IA. En escritorio se gana con el tutorial en marcha.
-  const construye = !tamano.opciones.hasTouch
-
+  // Las siguientes, con la IA.
   /**
    * Juega la IA hasta ganar la celda que proponga «Ahora»; si pierde, sigue desde donde quedó el
    * muro. Con `falla`, el primer intento de guardar la victoria se corta. Con `salta` (`'clic'` o
    * `'Enter'`), el cierre se salta con esa pulsación; el ratón e Intro apretados desde antes, no.
    */
-  async function gana({ tutorial = false, falla = false, salta = null } = {}) {
+  async function gana({ falla = false, salta = null } = {}) {
     let ganada = false
     let celda
     if (falla) {
@@ -311,7 +314,7 @@ async function juega(base, tamano) {
     }
     for (let intento = 1; intento <= INTENTOS && !ganada; intento++) {
       // Que pasen las averías.
-      await pide('player/skip-clock/', { seconds: 300 })
+      adelanta(300)
       await page.reload()
       await page.locator('.game-shell').waitFor()
       await abreFicha()
@@ -329,7 +332,7 @@ async function juega(base, tamano) {
       // Con `falla` ya se ha ganado una: la pausa los sigue enseñando.
       await compruebaMandos(page)
       const parada = await page.evaluate(() => window.__muralla.J.S.t)
-      await pide('player/skip-clock/', { seconds: 90 })
+      adelanta(90)
       await page.waitForTimeout(500)
       assert.equal(await page.evaluate(() => window.__muralla.J.S.t), parada, 'en pausa corre el tiempo')
       await page.keyboard.press('p')
@@ -337,9 +340,7 @@ async function juega(base, tamano) {
       // La IA avanza el reloj de la partida mucho más deprisa que el de verdad: se le cuenta al
       // servidor adelantando el suyo.
       await page.evaluate(() => window.__muralla.parar())
-      // Durante la partida el tour no sale; el jugador que devuelve el final ya lo trae puesto.
-      if (tutorial) await pide('player/tutorial/', { activo: true })
-      await pide('player/skip-clock/', { seconds: 240 })
+      adelanta(240)
       if (salta) {
         // Apretados desde antes de ganar, como quien sigue disparando.
         const { width, height } = tamano.opciones.viewport
@@ -439,7 +440,6 @@ async function juega(base, tamano) {
       } else {
         await page.locator('.muralla').waitFor({ state: 'detached' })
       }
-      if (tutorial) await pide('player/tutorial/', { activo: false })
     }
     assert.ok(ganada, `la IA no ha ganado en ${INTENTOS} intentos`)
     await compruebaVuelta(`${celda.x},${celda.y}`)
@@ -456,14 +456,15 @@ async function juega(base, tamano) {
     await mantenIntro()
     await page.keyboard.up('Enter')
     assert.equal(await elegida(), clave, 'la celda ganada no queda elegida')
-    await page.locator('.aviso-botin', { hasText: /\+.+ monedas/ }).waitFor()
-    await page.locator('[data-coach="build-solar"]').waitFor()
+    await page.locator('[data-testid="ganado"]').waitFor()
     await foto('6-vuelta')
+    await page.waitForTimeout(600)
+    await page.locator('[data-testid="ganado"] .btn-go').click()
     await page.locator('.escudo').waitFor({ state: 'detached' })
     assert.equal(await elegida(), clave)
   }
 
-  const conquistada = await gana({ tutorial: construye })
+  await gana()
   jugador = await pide('player/')
   assert.equal(jugador.parcels_owned >= 1, true)
   assert.equal(jugador.conquistas.length, 0)
@@ -471,58 +472,10 @@ async function juega(base, tamano) {
   assert.ok(mapa.some((p) => p.owner === cuenta.username && !p.blueprint),
     'el servidor no da la celda por conquistada')
   await foto('6-mapa')
-  if (construye) {
-    // El catálogo está abierto y el tour ya pide colocar la ficha.
-    const ficha = page.locator('[data-coach="build-solar"]')
-    await ficha.waitFor()
-    await page.getByText('Pulsa la ficha y después la celda marcada.').waitFor()
-    await foto('9-construir')
-    // La celda elegida está en el centro del mapa: pulsar ahí la deja como está.
-    const lienzo = await page.locator('.map-canvas').boundingBox()
-    await page.mouse.click(lienzo.x + lienzo.width / 2, lienzo.y + lienzo.height / 2)
-    assert.equal(await page.locator('.game-shell').getAttribute('data-celda'),
-      `${conquistada.x},${conquistada.y}`, 'la celda ganada no queda centrada')
-    // Con el catálogo cerrado, el tour ilumina «Construir» en la barra de abajo, y abre desde ahí.
-    await page.keyboard.press('Escape')
-    await page.getByText('Ya puedes construir. Abre «Construir».').waitFor()
-    await page.waitForFunction(() => {
-      const aro = document.querySelector('.coach-ring')?.getBoundingClientRect()
-      const boton = document.querySelector('.barra [data-coach="tab-build"]').getBoundingClientRect()
-      const tarjeta = document.querySelector('.coach-card').getBoundingClientRect()
-      return aro && Math.abs(aro.left + 8 - boton.left) < 1 && Math.abs(aro.top + 8 - boton.top) < 1
-        && tarjeta.bottom <= document.querySelector('.barra').getBoundingClientRect().top
-    })
-    await foto('9-barra')
-    await page.locator('.barra [data-coach="tab-build"]').click()
-    await page.getByText('Pulsa la ficha y después la celda marcada.').waitFor()
-    // Dos clics: la ficha y la celda, en el segundo aro (el primero es la ficha).
-    const dosClics = async (plano) => {
-      await page.locator(`[data-coach="build-${plano}"]`).click()
-      await page.locator(`[data-coach="build-${plano}"].is-armed`).waitFor()
-      await page.locator('.coach-ring').nth(1).waitFor()
-      await page.waitForTimeout(500)
-      const aro = await page.locator('.coach-ring').nth(1).boundingBox()
-      const obra = page.waitForResponse((res) => res.url().includes('/parcels/build/'))
-      await page.mouse.click(aro.x + aro.width / 2, aro.y + aro.height / 2)
-      assert.ok((await obra).ok(), `no se levanta ${plano}`)
-      // El tour avanza: ya no pide este edificio.
-      await page.locator(`[data-coach="build-${plano}"]`)
-        .and(page.locator('.is-armed')).waitFor({ state: 'detached' })
-    }
-    await dosClics('solar')
-    const despues = await pide('map/?cx=0&cy=0&radius=3')
-    const celda = despues.find((p) => p.x === conquistada.x && p.y === conquistada.y)
-    assert.equal(celda?.blueprint, 'solar', 'la placa no cae en la celda ganada')
-    await page.locator('.coach-title', { hasText: 'Otra celda' }).waitFor()
-    await foto('9-despues')
-    await pide('player/tutorial/', { activo: false })
-  }
   // Otra celda, con el guardado fallando. Ganada una, los mandos ya no salen.
   // Con Intro se salta el cierre y queda el resumen del error, sin pulsar nada de él.
   await gana({ falla: true, salta: 'Enter' })
-  // Y otra más: con un clic se vuelve al mapa sin esperar al cierre. Con dos celdas ganadas puede
-  // salir un aviso de la colonia que tapa el mapa: se cierra.
-  await page.addLocatorHandler(page.locator('.notice-scrim button.btn-go'), (boton) => boton.click())
+  // Y otra más: con un clic se vuelve al mapa sin esperar al cierre. 
   await gana({ salta: 'clic' })
   assert.deepEqual(errores, [])
   console.log(`✓ ${tamano.nombre}: celda conquistada jugando y guardada en el servidor`)

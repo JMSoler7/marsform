@@ -70,6 +70,7 @@ const vite = await createServer({
 })
 await vite.listen()
 const navegador = await chromium.launch({
+  executablePath: process.env.CHROMIUM,
   args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
 })
 try {
