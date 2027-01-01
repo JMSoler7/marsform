@@ -16,12 +16,14 @@ import { useTicker } from '../hooks/useTicker'
 
 /**
  * La ficha de la celda elegida: el Núcleo, la niebla, una celda libre (lo que hay que vencer y el
- * botón) o una celda tuya con algo dentro: el taller de una máquina, un módulo o un extractor. Las
- * vacías no tienen ficha: se construye desde el taller o desde la barra.
+ * botón) o una celda tuya con algo dentro: un extractor, o el taller de una máquina. Un módulo abre
+ * la ficha de su taller, con su fila marcada: es la misma, se entre por donde se entre. Las vacías
+ * no tienen ficha: se construye desde el taller o desde la barra. El taller no se demuele: es su
+ * máquina.
  */
 export default function ParcelPanel({
   selected, parcel, parcels, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onShow, onPick, onBuildModule, onUpgradeModule, onDemolish, error,
+  onConquer, onSquad, onLoot, onPick, onBuildModule, onUpgradeModule, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -51,22 +53,17 @@ export default function ParcelPanel({
     )
   }
 
-  const machine = (player?.soldiers ?? [])
-    .find((one) => one.x === selected.x && one.y === selected.y)
+  const elegido = parcel.modulo
+  const machine = (player?.soldiers ?? []).find((one) => (elegido
+    ? one.id === elegido.soldier
+    : one.x === selected.x && one.y === selected.y))
   if (!machine) {
-    const { modulo, extractor } = parcel
     return (
       <>
         {error && <p className="console-error">{error}</p>}
-        {modulo ? (
-          <Modulo
-            modulo={modulo} obras={config?.obras} player={player} busy={busy}
-            onShow={onShow} onUpgrade={() => onUpgradeModule(selected)}
-            onDemolish={() => onDemolish(selected)}
-          />
-        ) : extractor && (
+        {parcel.extractor && (
           <Extractor
-            material={extractor} reglas={config?.obras?.extractor} busy={busy}
+            material={parcel.extractor} reglas={config?.obras?.extractor} busy={busy}
             onDemolish={() => onDemolish(selected)}
           />
         )}
@@ -80,6 +77,7 @@ export default function ParcelPanel({
     .find((cell) => estaVacia(parcels?.get(cellKey(cell.x, cell.y)), { player, origin }))
   return (
     <div className="card" data-testid="celda-taller">
+      {error && <p className="console-error">{error}</p>}
       <div className="card-head">
         <AutomatonArt size={48} level={1} role={machine.role} />
         <p className="card-title" style={{ flex: 1 }}>
@@ -91,12 +89,16 @@ export default function ParcelPanel({
       </div>
       <Huecos
         machine={machine} parcels={parcels} player={player} config={config} onPick={onPick}
+        elegida={selected}
       />
       <ul className="taller-lista" aria-label="Módulos" data-testid="taller-lista">
         {(machine.modulos ?? []).map((one) => (
           <FilaDeModulo
             key={one.key} one={one} machine={machine} libre={libre} player={player}
             obras={config?.obras} busy={busy} onUpgrade={onUpgradeModule} onBuild={onBuildModule}
+            elegido={elegido?.key === one.key}
+            puesto={one.nivel > 0 && parcels?.get(cellKey(one.x, one.y))?.modulo}
+            onDemolish={onDemolish}
           />
         ))}
       </ul>
@@ -105,11 +107,14 @@ export default function ParcelPanel({
 }
 
 /** Un módulo en la lista del taller: qué hace, su barra y lo que se puede hacer con él. */
-function FilaDeModulo({ one, machine, libre, player, obras, busy, onUpgrade, onBuild }) {
+function FilaDeModulo({
+  one, machine, libre, player, obras, busy, elegido, puesto: enCelda, onUpgrade, onBuild, onDemolish,
+}) {
   const plano = tienePlano(player, machine.type.key, one.key)
   const puesto = one.nivel > 0
+  const estado = `${puesto || plano ? '' : 'is-sin-plano'} ${elegido ? 'is-elegida' : ''}`
   return (
-    <li className={puesto || plano ? '' : 'is-sin-plano'} data-fila={one.key}>
+    <li className={estado} data-fila={one.key}>
       <ModuloIcono modulo={one.key} obras={obras} size={20} />
       <span className="taller-modulo">
         <b>{one.nombre}</b>
@@ -117,8 +122,14 @@ function FilaDeModulo({ one, machine, libre, player, obras, busy, onUpgrade, onB
         <span className="taller-efecto">{one.siguiente !== one.nombre && (puesto ? one.efecto : one.siguiente)}</span>
         <span className="taller-barra"><Tramos nivel={one.nivel} />{puesto && <b>{one.nivel}</b>}</span>
       </span>
-      {puesto ? <Subir one={one} player={player} busy={busy} onUpgrade={onUpgrade} />
-        : plano ? (
+      {puesto ? (
+        <span className="taller-botones">
+          <Subir one={one} player={player} busy={busy} onUpgrade={onUpgrade} />
+          {enCelda && (
+            <Demoler one={one} devuelve={enCelda.devuelve} obras={obras} busy={busy} onDemolish={onDemolish} />
+          )}
+        </span>
+      ) : plano ? (
           <Levantar
             one={one} libre={libre} player={player} obras={obras} busy={busy} onBuild={onBuild}
           />
@@ -136,6 +147,21 @@ function Subir({ one, player, busy, onUpgrade }) {
       onClick={() => onUpgrade({ x: one.x, y: one.y })}
     >
       Subir <Precio monedas={one.subir} />
+    </button>
+  )
+}
+
+/** Quitar el módulo de su celda: vuelve la mitad de lo gastado, y lo dice al pasar por encima. */
+function Demoler({ one, devuelve, obras, busy, onDemolish }) {
+  const material = obras?.modulo.de[one.key]
+  const vuelve = `Demoler: vuelven ${formatAmount(devuelve.money)} monedas`
+    + (devuelve[material] ? ` y ${formatAmount(devuelve[material])} t` : '')
+  return (
+    <button
+      type="button" className="btn btn-sm btn-ghost taller-demoler" title={vuelve} aria-label={vuelve}
+      disabled={busy} data-demoler={one.key} onClick={() => onDemolish({ x: one.x, y: one.y })}
+    >
+      Demoler
     </button>
   )
 }
@@ -158,7 +184,7 @@ function Levantar({ one, libre, player, obras, busy, onBuild }) {
 }
 
 /** El 3×3 del taller (§24): qué hay en cada hueco y cuáles faltan por conquistar. */
-function Huecos({ machine, parcels, player, config, onPick }) {
+function Huecos({ machine, parcels, player, config, elegida, onPick }) {
   const huecos = alrededor(machine)
   // El taller, en el centro.
   huecos.splice(4, 0, { x: machine.x, y: machine.y, taller: true })
@@ -189,52 +215,14 @@ function Huecos({ machine, parcels, player, config, onPick }) {
               : ['is-libre', 'Libre', '+']
         return (
           <button
-            key={key} type="button" className={`hueco ${estado}`} title={titulo} aria-label={titulo}
+            key={key} type="button" title={titulo} aria-label={titulo}
+            className={`hueco ${estado} ${elegida.x === x && elegida.y === y ? 'is-elegida' : ''}`}
             onClick={() => onPick(x, y)} data-hueco={key}
           >
             {dibujo}
           </button>
         )
       })}
-    </div>
-  )
-}
-
-/** El módulo de esta celda: su máquina, su nivel, lo que gana con el siguiente y subirlo. */
-function Modulo({ modulo, obras, player, busy, onShow, onUpgrade, onDemolish }) {
-  const soldier = (player?.soldiers ?? []).find((one) => one.id === modulo.soldier)
-  const suyo = soldier?.modulos?.find((one) => one.key === modulo.key)
-  const material = obras?.modulo.de[modulo.key]
-  return (
-    <div className="card" data-testid="modulo">
-      <p className="card-title">
-        <ModuloIcono modulo={modulo.key} obras={obras} /> {suyo?.nombre ?? 'Módulo'} · Nivel {modulo.nivel}
-      </p>
-      {soldier && (
-        <button type="button" className="maquina-cabeza" title="Ver su taller" onClick={() => onShow?.(soldier.x, soldier.y)}>
-          <AutomatonArt size={40} level={1} role={soldier.role} />
-          <span><b>{nombreDeMaquina(soldier)}</b></span>
-        </button>
-      )}
-      {suyo && (
-        <p className="modulo-efecto" data-testid="efecto">
-          {suyo.efecto}
-          {modulo.subir != null && suyo.siguiente !== suyo.efecto && <> → <b>{suyo.siguiente}</b></>}
-        </p>
-      )}
-      {modulo.subir != null ? (
-        <button
-          type="button" className="btn btn-block btn-go" data-subir
-          disabled={busy || Number(player?.money ?? 0) < modulo.subir} onClick={onUpgrade}
-        >
-          <Glyph name="upgrade" size={13} /> Subir · <Precio monedas={modulo.subir} />
-        </button>
-      ) : <p className="note">Al máximo</p>}
-      <button type="button" className="btn btn-block" disabled={busy} onClick={onDemolish}>
-        Demoler · +<Precio
-          monedas={modulo.devuelve.money} material={material} cantidad={modulo.devuelve[material]}
-        />
-      </button>
     </div>
   )
 }
