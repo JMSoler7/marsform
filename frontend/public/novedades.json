@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2027-01-01",
+    "titulo": "Oruga en difícil: un 15 % más de bichos",
+    "texto": "En las celdas difíciles, la oruga se enfrenta ahora a un 15 % más de bichos.",
+    "pr": 891,
+    "issue": 887
+  },
+  {
     "fecha": "2026-12-31",
     "titulo": "Los nidos dicen fácil, normal o difícil, en la ficha y en el rótulo del mapa",
     "texto": "Los nidos de la niebla dicen ahora si son fáciles, normales o difíciles, igual que las celdas.",
