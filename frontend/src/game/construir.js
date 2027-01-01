@@ -50,6 +50,14 @@ export function precioDe(opcion, obras) {
   return { monedas: obras.modulo.monedas, material: obras.modulo.de[opcion.key], cantidad: obras.modulo.material }
 }
 
+/**
+ * Lo que cuesta subir un nivel un módulo construido. Lo que se pasa lleva `subir` y `subir_material`:
+ * el de la celda (`parcel.modulo`) o el de la máquina (`soldier.modulos`).
+ */
+export function precioDeSubir({ subir, subir_material: de }) {
+  return { monedas: subir, material: de?.clase, cantidad: de?.cantidad }
+}
+
 export function alcanza(player, { monedas, material, cantidad }) {
   const hay = Number(player?.reservas?.find((one) => one.key === material)?.cantidad ?? 0)
   return Number(player?.money ?? 0) >= monedas && (!material || hay >= cantidad)

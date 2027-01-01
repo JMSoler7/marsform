@@ -32,10 +32,23 @@ def precio_de_subir(nivel, *, reglas):
     return round(regla['monedas'] * regla['crece'] ** (nivel - 1))
 
 
+def material_de_subir(nivel, *, reglas):
+    """El material que cuesta pasar un módulo de `nivel` a `nivel + 1` (#937): sube por igual."""
+    return reglas['modulo']['subir']['material'] * nivel
+
+
+def coste_de_subir(modulo, nivel, *, reglas):
+    """`{'money': monedas, material: toneladas}` de pasar este módulo de `nivel` a `nivel + 1`."""
+    return {'money': precio_de_subir(nivel, reglas=reglas),
+            reglas['modulo']['de'][modulo]: material_de_subir(nivel, reglas=reglas)}
+
+
 def invertido(modulo, nivel, *, reglas):
     """Lo que se lleva gastado en un módulo de este nivel: construirlo y las subidas."""
     coste = coste_de_modulo(modulo, reglas=reglas)
-    coste['money'] += sum(precio_de_subir(n, reglas=reglas) for n in range(1, nivel))
+    for n in range(1, nivel):
+        for recurso, cantidad in coste_de_subir(modulo, n, reglas=reglas).items():
+            coste[recurso] += cantidad
     return coste
 
 
@@ -51,9 +64,25 @@ def extraido(extractores, *, reglas):
     return {material: cuantos * da for material, cuantos in Counter(extractores).items()}
 
 
-def material_de(azar, *, especial, reglas):
-    """Lo que da de material una celda al ganarla: `(material, cantidad)`. La guardada, el doble."""
-    return CLASES[(azar // 7) % len(CLASES)], reglas['conquista']['material'] * (2 if especial else 1)
+def esta_infestada(anillo, azar, *, reglas):
+    """Si la celda es más dura y paga más que las de su anillo (#942). Cerca del Núcleo no hay."""
+    regla = reglas['conquista']['infestada']
+    return anillo >= regla['desde_anillo'] and azar % regla['una_de'] == 0
+
+
+def anillo_de_reto(anillo, infestada, *, reglas):
+    """El anillo con cuya dureza se pelea: una infestada, como si estuviera más lejos."""
+    return anillo + (reglas['conquista']['infestada']['anillos'] if infestada else 0)
+
+
+def material_de(azar, *, especial, infestada=False, reglas):
+    """Lo que da de material una celda al ganarla: `(material, cantidad)`. Cambia de una celda a
+    otra; la guardada, el doble, y la infestada, más."""
+    regla = reglas['conquista']
+    cantidad = regla['material'] * regla['varia'][(azar // 31) % len(regla['varia'])]
+    if infestada:
+        cantidad *= regla['infestada']['paga']
+    return CLASES[(azar // 7) % len(CLASES)], round(cantidad * (2 if especial else 1))
 
 
 def coste_de_modulo(modulo, *, reglas):

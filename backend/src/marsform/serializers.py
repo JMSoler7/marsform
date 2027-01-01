@@ -14,6 +14,8 @@ from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource,
     Soldier)
 from .motor import modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, toma
+from .premios import (
+    anillo_de_reto, factor_de_paga, infestada, material_de_celda, mejora_de_celda, plano_de_celda)
 
 
 def serialize_amounts(amounts):
@@ -490,9 +492,15 @@ def _numerados(maquinas):
     return maquinas
 
 
+def _material_de_subir(modulo, nivel):
+    """El material que pide subir este módulo desde `nivel`: `{clase, cantidad}`."""
+    return {'clase': catalogo.OBRAS['modulo']['de'][modulo],
+            'cantidad': obras.material_de_subir(nivel, reglas=catalogo.OBRAS)}
+
+
 def _con_subidas(maquinas, player):
     """A cada módulo construido, la celda donde está (`x`, `y`) y lo que cuesta subirlo (`subir`,
-    `None` en el tope): con eso se sube también desde «Máquinas»."""
+    `None` en el tope) y `subir_material`: con eso se sube también desde «Máquinas»."""
     celdas = {
         (celda.modulo_soldier_id, celda.modulo): celda
         for celda in player.celdas().filter(owner=player).exclude(modulo='')}
@@ -504,6 +512,7 @@ def _con_subidas(maquinas, player):
             one['x'], one['y'] = celda.x, celda.y
             one['subir'] = (obras.precio_de_subir(one['nivel'], reglas=catalogo.OBRAS)
                             if one['nivel'] < catalogo.OBRAS['modulo']['tope'] else None)
+            one['subir_material'] = _material_de_subir(one['key'], one['nivel'])
     return maquinas
 
 
@@ -519,22 +528,12 @@ def catalogo_de_modulos():
 
 
 def _premio_que_se_ve(parcel, player):
-    """Lo que la ficha dice antes de ganar la celda: `taller`, `plano` o `material`."""
+    """Lo que la ficha dice antes de ganar la celda: `taller`, `plano`, `mejora` o `material`."""
     if terrain.cache_key(parcel.x, parcel.y, player.map_seed):
         return 'taller'
-    return 'plano' if plano_de_celda(parcel, player) else 'material'
-
-
-def plano_de_celda(parcel, player):
-    """El plano que daría ganar ahora esta celda, `{'chasis', 'modulo'}`, o `None`."""
-    propios = Soldier.objects.filter(
-        parcel__owner=player, parcel__level__gte=1).values_list('parcel__blueprint__key', flat=True)
-    chasis = modulos.al_alcance(
-        parcel.ring, set(propios), bandas=settings.GAME_CACHE_BANDS,
-        inicial=settings.GAME_STARTING_CHASSIS, reglas=catalogo.MURALLA)
-    return modulos.plano(
-        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed), player.planos or [],
-        chasis=chasis, reglas=catalogo.MURALLA)
+    if plano_de_celda(parcel, player):
+        return 'plano'
+    return 'mejora' if mejora_de_celda(parcel, player) else 'material'
 
 
 def _modulo_construido(parcel):
@@ -549,6 +548,7 @@ def _modulo_construido(parcel):
         'key': parcel.modulo, 'soldier': parcel.modulo_soldier_id, 'nivel': nivel,
         'subir': (obras.precio_de_subir(nivel, reglas=catalogo.OBRAS)
                   if nivel < catalogo.OBRAS['modulo']['tope'] else None),
+        'subir_material': _material_de_subir(parcel.modulo, nivel),
         'devuelve': {key: obras.devuelve(valor) for key, valor in vuelve.items()},
     }
 
@@ -561,30 +561,12 @@ def serialize_modulo(premio):
     }
 
 
-def material_de_celda(parcel, player, plano):
-    """El material que da la celda al ganarla: `(material, cantidad)`. Con el primer plano, el que
-    cuesta levantarlo (el tutorial lo construye al momento)."""
-    if plano and not player.planos:
-        coste = obras.coste_de_modulo(plano['modulo'], reglas=catalogo.OBRAS)
-        coste.pop('money')
-        (material, cantidad), = coste.items()
-        return material, cantidad
-    return obras.material_de(
-        azar_de_premio(parcel.x, parcel.y, player.map_seed), especial=parcel.is_boss,
-        reglas=catalogo.OBRAS)
-
-
 def _material_que_se_ve(parcel, player):
     """Lo que la ficha dice del material: `{clase, cantidad}`, o `None` si es un taller."""
     if terrain.cache_key(parcel.x, parcel.y, player.map_seed):
         return None
     material, cantidad = material_de_celda(parcel, player, plano_de_celda(parcel, player))
     return {'clase': material, 'cantidad': cantidad}
-
-
-def azar_de_premio(x, y, seed):
-    """El número del que sale el módulo de una celda: el mismo siempre en la misma partida."""
-    return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
 
 
 def nombre_de_plano(chasis, key):
@@ -684,7 +666,7 @@ def serialize_free_cells(player):
         # La muralla va por los niveles del nido (ver `dificultad_de_muralla`).
         reglas = (catalogo.ORUGA if tipo_de_celda(cell, player, a_pie) == pilones.ORUGA
                   else catalogo.PILONES)
-        nivel = pilones.nivel_de(cell.ring, reglas=reglas)['key']
+        nivel = pilones.nivel_de(anillo_de_reto(cell, player.map_seed), reglas=reglas)['key']
         celdas.append({'x': x, 'y': y, 'nivel': nivel})
     return celdas
 
@@ -745,6 +727,8 @@ def serialize_briefing(parcel, player, pedida=None):
     son las de la escuadra `pedida` (chasis), o las de la propuesta si no vale o no se pide.
     """
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
+    reto = anillo_de_reto(parcel, player.map_seed)
+    factor = factor_de_paga(parcel, player.map_seed)
     alturas = alturas_de_celda(parcel, player.map_seed)
     soldiers = player.soldiers()
     # Sin nadie libre, las cifras son las de la colonia entera: la celda no cambia por las averías.
@@ -757,11 +741,11 @@ def serialize_briefing(parcel, player, pedida=None):
     tipo = tipo_de_celda(parcel, player)
     nido = {}
     if tipo == pilones.ORUGA:
-        datos = oruga.dificultad(parcel.ring, cuadrilla=cuadrilla, reglas=catalogo.ORUGA)
+        datos = oruga.dificultad(reto, cuadrilla=cuadrilla, reglas=catalogo.ORUGA)
         nido = {'oruga': {clave: datos[clave] for clave in ('tramos', 'gigante', 'nivel')}}
     elif tipo == pilones.NIDO:
         datos = pilones.dificultad(
-            parcel.ring, azar=azar_de_celda(parcel.x, parcel.y, player.map_seed),
+            reto, azar=azar_de_celda(parcel.x, parcel.y, player.map_seed),
             cuadrilla=cuadrilla, reglas=catalogo.PILONES)
         nido = {'nido': {'pilones': datos['pilones'], 'nivel': datos['nivel']}}
 
@@ -774,7 +758,9 @@ def serialize_briefing(parcel, player, pedida=None):
         # What the cell pays out if it falls. Shown before committing, because that is what
         # makes "which cell next" a decision rather than a formality: harder ground is
         # worth more.
-        'loot': str(parcel.loot()),
+        'loot': str(parcel.loot(factor)),
+        # Más dura que las de su anillo, y paga más (#942).
+        'infestada': infestada(parcel, player.map_seed),
         # Si es un nido de jefe, y qué suelta de más. El premio está sin decidir y el gancho
         # devuelve None: ver terrain.boss_reward. Viaja ya para que el panel no tenga que
         # cambiar de forma el día que exista.
@@ -787,7 +773,7 @@ def serialize_briefing(parcel, player, pedida=None):
         'premio': _premio_que_se_ve(parcel, player),
         'material': _material_que_se_ve(parcel, player),
         # Las monedas del cofre enterrado, que se cobran al ganarla. Cero si no lo hay.
-        'chest': str(parcel.chest_value(player.map_seed)),
+        'chest': str(parcel.chest_value(player.map_seed, factor)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
         # Whether this cell touches the city's wall. Only the frontier can be taken, so
         # the panel has to be able to say why the button is not there.
@@ -795,7 +781,7 @@ def serialize_briefing(parcel, player, pedida=None):
         # Lo que habría dentro si se juega ahora: las mismas cifras que dará `conquista/empezar`.
         'partida': {
             **dificultad_de_muralla(
-                parcel.ring, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
+                reto, nido=parcel.is_boss, guardia=guarded, alturas=alturas,
                 cuadrilla=cuadrilla,
                 azar=azar_de_celda(parcel.x, parcel.y, player.map_seed)),
             'alturas': alturas,

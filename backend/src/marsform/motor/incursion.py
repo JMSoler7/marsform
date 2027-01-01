@@ -7,6 +7,8 @@ Las cifras llegan en `reglas`, el contenido de `catalogo/incursion.json`.
 import math
 from typing import NamedTuple
 
+from .reservas import CLASES
+
 # Cuántas máquinas te siguen como mucho: tú vas a pie.
 ESCOLTA = 3
 
@@ -44,6 +46,14 @@ def tuneles(nivel_del_nido, *, reglas):
     """Cuántos túneles tiene un nido de este nivel."""
     curva = reglas['tuneles']
     return min(curva['max'], curva['base'] + (nivel_del_nido - 1) // curva['cada_niveles'])
+
+
+def premio(nivel_del_nido, azar, *, reglas):
+    """Lo que paga despejar un nido de este nivel (#940): `(monedas, material, cantidad)`."""
+    regla = reglas['premio']
+    sube = nivel_del_nido - 1
+    return (regla['monedas'] + regla['monedas_por_nivel'] * sube, CLASES[azar % len(CLASES)],
+            regla['material'] + regla['material_por_nivel'] * sube)
 
 
 def pista(*, yacimientos, gigante):

@@ -75,7 +75,9 @@ export default function Incursion({
       terminada.current = true
       olvidaAMedias(partida.id)
       onPlayer(res.data.player)
-      setEnvio({ vuelven: Date.now() + res.data.averia_segundos * 1000, player: res.data.player })
+      setEnvio({
+        vuelven: Date.now() + res.data.averia_segundos * 1000, player: res.data.player, ganado: res.data.ganado,
+      })
     } catch (e) {
       setEnvio({
         error: e.response?.data?.error || 'No se ha podido guardar la incursión',
@@ -116,7 +118,7 @@ export default function Incursion({
   // Ganada no hay resumen: visto el cierre y guardada, se vuelve solo al mapa.
   const ganada = J?.S.fin === 'ganas'
   useEffect(() => {
-    if (fin && ganada && envio && !envio.error) onWon()
+    if (fin && ganada && envio && !envio.error) onWon(envio)
   }, [fin, ganada, envio])
   const resumen = fin && (!ganada || !!envio?.error)
   useEscape(() => { if (error || fin) onClose() })

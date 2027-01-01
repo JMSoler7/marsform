@@ -6,6 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -455,7 +456,9 @@ class ApiTests(TestCase):
             self.assertEqual(ficha['tipo'], tipo)
             self.assertEqual(ficha[tipo]['nivel'], 'facil')
 
-    def test_la_muralla_dice_su_nivel_por_anillo_en_la_ficha(self):
+    # Sin infestadas, que van por otro anillo (#942).
+    @patch('marsform.premios.infestada', return_value=False)
+    def test_la_muralla_dice_su_nivel_por_anillo_en_la_ficha(self, _):
         for anillo, nivel in ((1, 'facil'), (2, 'facil'), (3, 'normal'), (5, 'normal'),
                               (6, 'dificil')):
             with self.subTest(anillo=anillo):

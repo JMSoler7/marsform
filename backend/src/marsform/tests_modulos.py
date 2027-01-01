@@ -126,6 +126,10 @@ class PlanoTests(SimpleTestCase):
             {'chasis': chasis, 'modulo': one['key']}
             for chasis in ('raso', 'cryo') for one in modulos.sirven(chasis, reglas=MURALLA)]
         self.assertIsNone(self.plano(9, 0, todos))
+        # Cuanto más lejos, más espaciados (#943).
+        veces = [sum(one is not None for one in salen(anillo)) for anillo in (3, 6, 9)]
+        self.assertEqual(veces, sorted(veces, reverse=True))
+        self.assertGreater(veces[0], 2 * veces[2])
 
     def test_solo_de_los_chasis_que_tienes_o_puedes_encontrar_pronto(self):
         def al_alcance(anillo, propios=()):

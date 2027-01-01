@@ -31,7 +31,7 @@ export function Nivel({ nivel }) {
 }
 
 /** Una tarjeta de lo que se gana: el icono, la cifra y debajo qué es. */
-function Premio({ icono, cifra, nombre, ...resto }) {
+export function Premio({ icono, cifra, nombre, ...resto }) {
   return (
     <span className="premio" role="img" aria-label={`${nombre}${cifra ? `: ${cifra}` : ''}`} title={nombre} {...resto}>
       <span className="premio-icono">{icono}</span>
@@ -39,6 +39,11 @@ function Premio({ icono, cifra, nombre, ...resto }) {
       <small>{nombre}</small>
     </span>
   )
+}
+
+/** Un módulo tuyo que sube un nivel: lo que dan, sin planos que falten, las celdas que los guardaban. */
+export function PremioMejora() {
+  return <Premio icono={<Glyph name="maquinas" size={24} />} cifra="+1" nombre="Nivel a un módulo" data-premio="mejora" />
 }
 
 /**
@@ -108,6 +113,9 @@ export default function CeldaMuralla({
           {TIPOS[tipo]}
         </span>
         <Nivel nivel={nivel} />
+        {briefing.infestada && (
+          <span className="celda-infestada" title="Más bichos que las de su alrededor, y más premio">Infestada</span>
+        )}
         {oruga?.gigante && <span className="celda-gigante">con gigante</span>}
         {tipo === 'muralla' && (
           <>
@@ -153,6 +161,7 @@ export default function CeldaMuralla({
           {briefing.premio === 'plano' && (
             <Premio icono={<Glyph name="plano" size={24} />} cifra="?" nombre="Plano" data-premio="plano" />
           )}
+          {briefing.premio === 'mejora' && <PremioMejora />}
         </div>
       )}
       {seElige && (abierta

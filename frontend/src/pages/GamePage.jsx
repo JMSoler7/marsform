@@ -529,7 +529,8 @@ export default function GamePage() {
     loadMap().catch(() => {})
   }
   const clearNow = async (nido) => {
-    await workAction(() => api.post('/marsform/incursion/rapida/', { x: nido.x, y: nido.y }))
+    const data = await workAction(() => api.post('/marsform/incursion/rapida/', { x: nido.x, y: nido.y }))
+    if (data) setGanado(data.ganado)
     setSelected(null)
     loadMap().catch(() => {})
   }
@@ -597,10 +598,11 @@ export default function GamePage() {
   }
 
   /** Ganada: sin resumen, al mapa, y la zona se abre desde el nido. */
-  const winRaid = () => {
+  const winRaid = ({ ganado: lo }) => {
     setOpenFrom(raid.nido)
     closeRaid()
     setShield(true)
+    setGanado(lo ?? null)
   }
 
   const handleSelect = (x, y) => {

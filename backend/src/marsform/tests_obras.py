@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from . import terrain
+from . import premios, terrain
 from .bootstrap import find_landing_cell
 from .catalogo import OBRAS
 from .models import ConquistaJugada, Parcel, Planeta, Player, Saqueo, Soldier
@@ -159,8 +159,46 @@ class ExtractorTests(TestCase):
         gastado = OBRAS['modulo']['monedas'] + primero + segundo
         self.assertEqual(
             Decimal(response.json()['player']['money']), 1000 - gastado + gastado // 2)
-        material = OBRAS['modulo']['material']
+        # Construirlo y dos subidas, cada una con más material que la anterior (#937).
+        material = OBRAS['modulo']['material'] + 3 * OBRAS['modulo']['subir']['material']
         self.assertEqual(self.planeta.metales, 100 - material + material // 2)
+
+    def test_sin_material_no_se_sube_y_la_ficha_dice_cuanto_pide(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x + 1, self.y
+        pide = self.modulo(x, y).json()['parcel']['modulo']['subir_material']
+        self.assertEqual(pide, {'clase': 'metales', 'cantidad': OBRAS['modulo']['subir']['material']})
+        Planeta.objects.filter(pk=self.planeta.pk).update(metales=pide['cantidad'] - 1)
+        self.assertEqual(self.subir(x, y).status_code, 400)
+        Planeta.objects.filter(pk=self.planeta.pk).update(metales=pide['cantidad'])
+        self.assertEqual(self.subir(x, y).status_code, 200)
+        self.planeta.refresh_from_db()
+        self.assertEqual(self.planeta.metales, 0)
+        tripode.refresh_from_db()
+        self.assertEqual(tripode.modulos, {'blindaje': 2})
+
+    def test_sin_planos_que_falten_la_celda_sube_un_modulo(self):
+        tripode = self.preparar_modulos()
+        self.modulo(self.x + 1, self.y)
+        self.player.refresh_from_db()
+        celda = Parcel(planeta=self.planeta, x=self.x, y=self.y + 1)
+        with patch('marsform.motor.modulos.que_faltan', return_value=[]), \
+                patch('marsform.motor.modulos.toca_plano', return_value=True):
+            self.assertEqual(premios.mejora_de_celda(celda, self.player)['nivel'], 2)
+            tripode.modulos = {'blindaje': OBRAS['modulo']['tope']}
+            tripode.save(update_fields=['modulos'])
+            self.assertIsNone(premios.mejora_de_celda(celda, self.player))
+
+    def test_una_infestada_paga_mas_que_sus_vecinas_y_es_mas_dura(self):
+        seed = self.player.map_seed
+        duras = [Parcel(x=x, y=y) for x in range(-12, 13) for y in range(-12, 13)
+                 if premios.infestada(Parcel(x=x, y=y), seed)]
+        self.assertTrue(60 < len(duras) < 190, len(duras))
+        regla = OBRAS['conquista']['infestada']
+        self.assertTrue(all(one.ring >= regla['desde_anillo'] for one in duras))
+        for celda in duras:
+            self.assertGreater(celda.loot(premios.factor_de_paga(celda, seed)), celda.loot())
+            self.assertEqual(premios.anillo_de_reto(celda, seed), celda.ring + regla['anillos'])
 
     def test_la_maquina_dice_donde_esta_cada_modulo_y_lo_que_cuesta_subirlo(self):
         self.preparar_modulos()
@@ -270,3 +308,11 @@ class ExtractorTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         quedan = self.client.get(API + 'incursion/nidos/').json()
         self.assertNotIn((nido['x'], nido['y']), [(one['x'], one['y']) for one in quedan])
+        # Paga lo que decía la ficha (#940).
+        ganado, promete = response.json()['ganado'], nido['premio']
+        self.assertEqual(Decimal(ganado['monedas']), promete['monedas'])
+        self.assertEqual(
+            ganado['materiales'], {promete['material']['clase']: promete['material']['cantidad']})
+        self.assertEqual(bool(ganado['plano']), promete['plano'])
+        self.assertTrue(promete['plano'])
+        self.assertEqual(len(response.json()['player']['planos']), 1)

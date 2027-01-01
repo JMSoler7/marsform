@@ -938,7 +938,7 @@ class Parcel(models.Model):
     def max_defence(self):
         return terrain.cell_defence(self.x, self.y)
 
-    def loot(self):
+    def loot(self, factor=1):
         """Coins a colony takes off this cell for winning it.
 
         Measured against the cell's *full* defence rather than whatever a previous assault
@@ -946,12 +946,12 @@ class Parcel(models.Model):
         attempts it took. Grinding a cell down over three sieges pays exactly what taking
         it in one does.
         """
-        return toma.botin(self.max_defence(), jefe=self.is_boss, ajustes=settings)
+        return toma.botin(self.max_defence(), jefe=self.is_boss, ajustes=settings, factor=factor)
 
-    def chest_value(self, seed):
+    def chest_value(self, seed, factor=1):
         """Las monedas del cofre enterrado aquí, además del botín. Ver `motor.toma.cofre`."""
         return toma.cofre(
-            self.loot(), anillo=self.ring, hay_cofre=terrain.has_chest(self.x, self.y, seed),
+            self.loot(factor), anillo=self.ring, hay_cofre=terrain.has_chest(self.x, self.y, seed),
             ajustes=settings)
 
     @property

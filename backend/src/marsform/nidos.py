@@ -10,6 +10,7 @@ from . import support, terrain
 from .catalogo import INCURSION, PILONES
 from .models import Planeta
 from .motor import incursion, niebla, pilones, zonas
+from .premios import premio_de_nido
 
 
 def a_tiro(player, conocidas=None):
@@ -46,7 +47,12 @@ def ficha(player, mapa, saved, index, *, conocidas, torres):
     row = saved.get(zone.nido)
     deposits = [terrain.yacimiento(cx, cy, seed, cuerpo) for cx, cy in zone.celdas]
     guarded = [c for c in zone.celdas if terrain.is_guarded(*c, seed)]
+    da = premio_de_nido(player, x, y)
     card = {
+        # Lo que paga (#940). Del plano, como en las celdas, solo que lo hay.
+        'premio': {
+            'monedas': da['monedas'], 'material': {'clase': da['material'], 'cantidad': da['cantidad']},
+            'plano': bool(da['plano']), 'mejora': bool(da['mejora'])},
         'x': x, 'y': y, 'nivel': level,
         # La misma regla por anillo que la muralla (§21); el `nivel` es el de dentro.
         'dificultad': pilones.nivel_de(ring, reglas=PILONES)['key'],

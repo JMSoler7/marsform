@@ -2,9 +2,11 @@ import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import { Soldado } from './Combate'
+import Precio from './Precio'
 import ResourceIcon from './ResourceIcon'
 import { formatLeft, repairLeft } from '../game/clock'
-import { formatAmount } from '../game/resources'
+import { loQueFalta, precioDeSubir } from '../game/construir'
+import { formatAmount, resourceMeta } from '../game/resources'
 import { CHASSIS } from '../game/muralla/chasis'
 import { useTicker } from '../hooks/useTicker'
 
@@ -59,7 +61,7 @@ export default function Maquinas({
             : soldiers.filter((soldier) => soldier.role === pestana).map((soldier) => (
               <Maquina
                 key={soldier.id} soldier={soldier} onShow={onShow} busy={busy}
-                money={money} onUpgrade={onUpgradeModule}
+                player={player} onUpgrade={onUpgradeModule}
               />
             ))}
         </div>
@@ -183,7 +185,7 @@ function Tirador({ tirador, money, busy, onUpgrade }) {
  * lo que ganaría, o lo que acaba de ganar si ya está `puesto`. Con `onPick`, toda la tarjeta es un
  * botón. Con `onUpgrade`, cada módulo construido lleva su botón de subir.
  */
-export function Maquina({ soldier, onShow, gana, onPick, busy, money, onUpgrade }) {
+export function Maquina({ soldier, onShow, gana, onPick, busy, player, onUpgrade }) {
   const left = repairLeft(soldier)
   const lista = soldier.modulos ?? []
   const puestos = lista.filter((one) => one.nivel > 0)
@@ -216,6 +218,8 @@ export function Maquina({ soldier, onShow, gana, onPick, busy, money, onUpgrade 
           // Lo que ya tenía y lo nuevo: si ya está puesto, lo nuevo son sus últimos niveles.
           const antes = suyo && gana.puesto ? Math.max(0, one.nivel - gana.niveles) : one.nivel
           const despues = suyo ? antes + gana.niveles : one.nivel
+          const precio = onUpgrade && one.subir != null ? precioDeSubir(one) : null
+          const falta = precio && loQueFalta(player, precio)
           return (
             <li
               key={one.key}
@@ -229,18 +233,17 @@ export function Maquina({ soldier, onShow, gana, onPick, busy, money, onUpgrade 
                 ))}
               </span>
               <b className="tirador-nivel">{suyo ? `${antes}→${despues}` : one.nivel || '·'}</b>
-              {onUpgrade && one.subir != null && (
+              {precio && (
                 <button
                   type="button"
-                  className={`btn btn-sm tirador-sube${money >= one.subir ? ' btn-go' : ''}`}
-                  disabled={busy || money < one.subir}
+                  className={`btn btn-sm tirador-sube${falta ? '' : ' btn-go'}`}
+                  disabled={busy || !!falta}
                   title={`Subir ${one.nombre}: ${one.siguiente}`}
-                  aria-label={`Subir ${one.nombre}: ${one.siguiente}. ${formatAmount(one.subir)} monedas`}
+                  aria-label={`Subir ${one.nombre}: ${one.siguiente}. ${formatAmount(one.subir)} monedas y ${precio.cantidad} t de ${resourceMeta(precio.material).label.toLowerCase()}`}
                   onClick={() => onUpgrade({ x: one.x, y: one.y })}
                   data-subir={one.key}
                 >
-                  <ResourceIcon resource="money" />
-                  {formatAmount(one.subir)}
+                  <Precio {...precio} />
                 </button>
               )}
             </li>
