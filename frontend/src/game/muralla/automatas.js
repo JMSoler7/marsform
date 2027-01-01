@@ -90,6 +90,20 @@ const CHASIS = {
   },
 }
 
+/**
+ * La máquina entera y quieta, en una sola pieza, para el pedestal de su taller (`reductos.js`):
+ * `{ m, l, colorLuz }`, con lo que se mueve ya en su sitio.
+ */
+export function estatua(chasis, n = 2) {
+  const d = CHASIS[chasis](COLORES[chasis], n)
+  const en = (p, x = 0, y = 0) => (p ? [p.m].flat(Infinity).map((g) => g.translate(x, y, 0)) : [])
+  return {
+    m: une(d.m, en(d.torreta, 0, d.torreta?.y), en(d.rodillo, d.rodillo?.x, d.rodillo?.y), en(d.brazo, d.brazo?.x, d.brazo?.y)),
+    l: luces(d.l),
+    colorLuz: d.colorLuz,
+  }
+}
+
 /** Los galones del nivel, iguales para todos. */
 const galones = (n, vuela) => varios(n, (i) => lados((s) => C('#ffd27a', 0.07, 0.2, 0.03, -0.42 + i * 0.13, vuela ? 1.6 : 1.02, s * (vuela ? 0.5 : 0.62), 0, 0, 0.35)))
 
