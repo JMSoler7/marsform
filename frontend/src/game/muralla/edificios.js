@@ -1,13 +1,14 @@
 /**
- * Los 25 edificios del catálogo, «Blindados»: naves de acero con el borde del tejado del color de su
- * familia (los talleres, del de su autómata) y, encima, la pieza de su oficio. Miran a +z y caben en
+ * Los edificios del catálogo, «Blindados»: naves de acero con el borde del tejado del color de su
+ * familia y, encima, la pieza de su oficio. Los talleres van aparte: son reductos (`reductos.js`). Miran a +z y caben en
  * una casilla de 3,4. El mapa y el catálogo no los montan: pintan las imágenes que saca de aquí el
  * horno (`npm run hornea`).
  */
 import * as THREE from 'three'
-import { COLORES } from './colores'
 import { brillo, ico, malla, pon, tinta } from './modelos'
+import { AZUL } from './muralla'
 import { B, C, lados, luces, T, une, varios } from './piezas'
+import { reducto, REDUCTOS } from './reductos'
 
 const { PI, cos, sin } = Math
 
@@ -46,22 +47,20 @@ const E = {
   vivienda: ['poblacion', [2.5, 1.8, 1.8], (t) => [C('#c65f35', 0.5, 0.9, 0.1, 0.55, 0.5, 0.97), lados((s) => C('#5a9c46', 0.55, 0.16, 0.2, s * 0.6 - 0.1, 1.08, 1)), T(M, [-0.7, t, -0.2], [-0.7, t + 0.5, -0.2], 0.16, 0.16, 8)], () => ventanas(2.1, 1.32, 1, 3)],
   puerto: ['obra', null, () => [T('#6b6f79', [0, 0, 0], [0, 0.22, 0], 1.65, 1.6, 20), T(O, [0, 0.2, 0], [0, 0.24, 0], 1.25, 1.25, 20), T('#6b6f79', [0, 0.22, 0], [0, 0.26, 0], 1.1, 1.1, 20), T(W, [0, 0.75, 0], [0, 2.3, 0], 0.5, 0.42, 14), T('#c65f35', [0, 2.3, 0], [0, 3.15, 0], 0.42, 0.02, 14), T('#c65f35', [0, 1.05, 0], [0, 1.25, 0], 0.5, 0.49, 14), varios(3, (i) => { const a = i * 2.094 + 0.5; return T(D, [cos(a) * 0.4, 1.1, sin(a) * 0.4], [cos(a) * 0.95, 0.25, sin(a) * 0.95], 0.08, 0.08, 5) }), T(D, [0, 0.55, 0], [0, 0.8, 0], 0.36, 0.26, 12)], () => [T('#fff', [0, 1.75, 0.38], [0, 1.75, 0.46], 0.17, 0.17, 12)]],
 }
-// Los talleres: la misma nave con el color de su autómata y su pieza en el tejado.
-const PIEZA = {
-  raso: (c, t) => [B(c, 0.4, 0, t + 0.25, 0, 1.1, 0.7, 1, 1), T(D, [0, t + 0.3, 0.2], [0.2, t + 0.5, 1.35], 0.12, 0.1)],
-  cryo: (c, t) => lados((s) => [T(c, [s * 0.32, t + 0.3, -0.6], [s * 0.32, t + 0.3, 0.6], 0.27, 0.27, 12), T(D, [s * 0.32, t + 0.3, 0.55], [s * 0.32, t + 0.3, 0.7], 0.3, 0.3, 12)]),
-  mortero: (c, t) => [T(D, [0, t, -0.3], [0, t + 1.1, 0.5], 0.4, 0.34, 12), T(c, [0, t + 0.95, 0.39], [0, t + 1.15, 0.54], 0.42, 0.42, 12)],
-  zumbador: (c, t) => [B(W, 0.3, 0, t + 0.6, 0, 1.2, 0.6, 1, 1), lados((s) => lados((r) => [T(D, [0, t + 0.62, 0], [s * 0.65, t + 0.7, r * 0.5], 0.05), T(c, [s * 0.65, t + 0.7, r * 0.5], [s * 0.65, t + 0.75, r * 0.5], 0.36, 0.36, 14)]))],
-  rodillo: (c, t) => [T('#8b909b', [-0.8, t + 0.5, 0], [0.8, t + 0.5, 0], 0.42, 0.42, 12), varios(5, (j) => varios(7, (i) => { const a = i * 0.9 + j * 0.4; const x = -0.64 + j * 0.32; return T(c, [x, t + 0.5 + sin(a) * 0.38, cos(a) * 0.38], [x, t + 0.5 + sin(a) * 0.68, cos(a) * 0.68], 0.09, 0.01, 4) }))],
-  remachadora: (c, t) => [T(D, [-0.4, t, 0], [-0.4, t + 0.3, 0], 0.3, 0.25), T(W, [-0.4, t + 0.25, 0], [0.1, t + 1.05, 0], 0.13, 0.11), B(c, 0.2, 0.1, t + 1.05, 0, 1, 1, 1, 1), T(D, [0.1, t + 1.05, 0], [0.85, t + 0.6, 0], 0.11, 0.09), C(c, 0.32, 0.3, 0.3, 0.88, t + 0.55, 0)],
-}
-for (const r of Object.keys(PIEZA)) E[r] = ['maquinas', [2.5, 1.25, 1.9], (t) => [PIEZA[r](COLORES[r], t), C(D, 1.1, 0.8, 0.1, 0, 0.45, 0.98), C(COLORES[r], 1.3, 0.13, 0.14, 0, 0.93, 1.02)], null, null, COLORES[r]]
-
-
 /** Las claves del catálogo que tienen modelo. */
-export const EDIFICIOS = Object.keys(E)
+export const EDIFICIOS = [...Object.keys(E), ...REDUCTOS]
 
 export function modeloEdificio(clave, mat) {
+  // Los talleres son reductos (`reductos.js`), no naves.
+  if (REDUCTOS.includes(clave)) {
+    const r = reducto(clave)
+    const o = new THREE.Group()
+    malla(o, r.cuerpo, mat.METAL)
+    malla(o, r.azul, brillo(AZUL, 1.3), false)
+    malla(o, r.calida, brillo('#ffc468', 1.4), false)
+    if (r.propia) malla(o, r.propia, brillo(r.tono, 1.2), false)
+    return o
+  }
   const [fam, talla, rasgo, luz, tono, propio] = E[clave]
   const g = new THREE.Group()
   const t = talla ? talla[1] + 0.1 : 0
