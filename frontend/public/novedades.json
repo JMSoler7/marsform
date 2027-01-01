@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Oruga: cada recambio enciende una torre del muro",
+    "texto": "En la oruga, las torres del muro empiezan apagadas: cada recambio que recojas por el camino enciende una para que dispare en el asedio.",
+    "pr": 918,
+    "issue": 913
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Oruga: matar levanta el muro y el asedio acaba sin bichos",
     "texto": "En el asedio de la oruga, el muro ahora se levanta matando bichos: cada uno sube un trozo y, cuando cae el último, la celda es tuya.",
     "pr": 917,
