@@ -887,6 +887,10 @@ muralla: tiene que sobrevivir al asedio.**
 
 - **La travesía:** la oruga cruza un campo abierto hacia nuestra muralla. Llegan hordas por los
   lados, su ruido despierta las madrigueras del camino y hay recambios que la reparan.
+- **Los recambios encienden las torres** (el dueño, #900): las tres torres de nuestra muralla empiezan
+  apagadas y no disparan. Cada recambio que recoges enciende una, primero la del centro, además de
+  reparar. El marcador dice cuántas van, y la flecha al recambio sale aunque la oruga esté sana. Sin
+  ninguna, el asedio es bastante más duro.
 - **El asedio:** llega hasta nuestra muralla y se planta **pegada a ella**: se aguanta con el muro
   a la espalda. Levanta otra más afuera, tramo a tramo, **de la muralla vieja hacia fuera**, así el
   campo de delante queda abierto hasta el final. Llega con la vida que le hayas salvado; si la

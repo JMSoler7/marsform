@@ -169,6 +169,20 @@ class MuroDeLaOrugaTests(SimpleTestCase):
                     visto['asedio'], ORUGA['duracion']['asedio'], 'el servidor no lo creería')
 
 
+@skipUnless(shutil.which('node'), 'hace falta Node')
+class TorresDeLaOrugaTests(SimpleTestCase):
+    """Las torres con la simulación de verdad (`oruga-torres.mjs`): cada recambio enciende una."""
+
+    def test_disparan_tantas_torres_como_recambios_se_recogen(self):
+        caso = {'semilla': 7, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+                'dificultad': oruga.dificultad(3, cuadrilla=[], reglas=ORUGA)}
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-torres.mjs')], input=json.dumps(caso),
+            capture_output=True, text=True, check=True, timeout=120)
+        # La primera, la del centro.
+        self.assertEqual(json.loads(salida.stdout), [[], [0], [-15, 0], [-15, 0, 15]])
+
+
 @override_settings(GAME_NIEBLA=False)
 class ApiTests(TestCase):
 

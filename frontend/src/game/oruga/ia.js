@@ -9,8 +9,9 @@ export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
     const { yo, S, oruga: o } = J
     const m = J.escolta.filter((a) => a.down && lejos(a, yo) < 30).sort((a, b) => lejos(a, yo) - lejos(b, yo))[0]
     if (m && J.bichos.filter((b) => !b.dormido && lejos(b, m) < 5).length < 9 - torpe * 4) return m
-    if (S.fase === 'viaje' && o.hp < o.max * 0.7) {
-      const r = J.recambios.filter((x) => x.hay && lejos(x, o) < 26).sort((a, b) => lejos(a, yo) - lejos(b, yo))[0]
+    // Los recambios encienden las torres: va a por ellos aunque la oruga esté sana.
+    if (S.fase === 'viaje') {
+      const r = J.recambios.filter((x) => x.hay && lejos(x, o) < 40).sort((a, b) => lejos(a, yo) - lejos(b, yo))[0]
       if (r) return r
     }
     return { x: o.x + (S.fase === 'viaje' ? -6 : 5), z: o.z + (S.fase === 'viaje' ? 0 : Math.sin(S.t * 0.5) * 4), oruga: true }

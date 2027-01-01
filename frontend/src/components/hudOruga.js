@@ -5,7 +5,7 @@ import { flecha, primerosMandos } from './hudAPie'
 // Quien ya ha lanzado la descarga alguna vez, no necesita que se la enseñen.
 const CLAVE_DESCARGA = 'marsform.descarga_usada'
 
-/** Las flechas: por dónde viene la horda, la oruga si queda lejos y el recambio que le hace falta. */
+/** Las flechas: por dónde viene la horda, la oruga si queda lejos y, en la travesía, el recambio más cercano. */
 function flechas(J) {
   const { S, yo, oruga } = J
   if (S.fin) return []
@@ -18,21 +18,21 @@ function flechas(J) {
   }
   const mal = oruga.calma < 1.2
   if (lejos(oruga) > 14) out.push(flecha(yo, oruga, mal ? '¡Oruga!' : 'Oruga', mal ? '' : 'azul'))
-  if (S.fase === 'viaje' && oruga.hp < oruga.max * 0.8) {
+  if (S.fase === 'viaje') {
     const [r] = J.recambios.filter((o) => o.hay).sort((a, b) => lejos(a) - lejos(b))
     if (r && lejos(r) > 13) out.push(flecha(yo, r, 'Recambio', 'verde'))
   }
   return out
 }
 
-/** El marcador: qué toca ahora, lo hecho de la fase y la vida de la oruga. */
+/** El marcador: qué toca ahora, lo hecho de la fase, la vida de la oruga y las torres encendidas. */
 function mision(J) {
   const { S, oruga } = J
   const vida = { nombre: 'Oruga', lleno: oruga.hp / oruga.max, clase: oruga.hp < oruga.max * 0.35 ? 'vida poca' : 'vida' }
-  if (S.fase === 'viaje') {
-    return { barras: [{ nombre: 'Camino', lleno: S.parte }, vida] }
-  }
-  return { barras: [{ nombre: 'Muro', lleno: S.parte }, vida] }
+  const fase = { nombre: S.fase === 'viaje' ? 'Camino' : 'Muro', lleno: S.parte }
+  // Primero las encendidas: es una cuenta, no un plano de la muralla.
+  const torres = J.torres.map((t) => t.encendida).sort((a, b) => b - a)
+  return { barras: [fase, vida], torres }
 }
 
 /** La descarga se enseña la primera vez que la muerden; el resto, solo en las primeras. */
