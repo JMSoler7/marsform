@@ -377,6 +377,11 @@ GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 # este módulo se importa sin sobreescribirlo, se queda en `False`.
 GAME_DEBUG_TOOLS = os.environ.get('GAME_DEBUG_TOOLS', '') == '1'
 
+# Quién puede usar la conquista rápida (ganar sin jugar) donde no están las herramientas de pruebas,
+# además de los administradores: nombres de usuario separados por comas.
+GAME_TESTERS = [
+    one.strip() for one in os.environ.get('GAME_TESTERS', 'admin,admin2').split(',') if one.strip()]
+
 # Lo que cuesta mudar un edificio, en proporción a lo que costó su obra. Sin esto la ciudad se
 # reordena gratis, y entonces la geometría — que es de lo que van la depuradora, la batería y la
 # vigía — deja de ser una decisión.

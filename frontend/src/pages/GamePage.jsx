@@ -518,6 +518,9 @@ export default function GamePage() {
     }
   }
 
+  // Encendida en este ordenador y permitida a esta cuenta: lo concede el servidor.
+  const rapida = () => esRapida() && !!config?.debug?.rapida
+
   /** Conquista rápida (para probar): ganada sin jugar, y la celda queda elegida. */
   const conquerNow = async (cell) => {
     const data = await workAction(() => api.post('/marsform/conquista/rapida/', { x: cell.x, y: cell.y }))
@@ -537,7 +540,7 @@ export default function GamePage() {
 
   /** Entrar a jugar la celda. El sonido se abre aquí, con el gesto del jugador. */
   const handleConquer = (cell) => {
-    if (esRapida()) {
+    if (rapida()) {
       conquerNow(cell)
       return
     }
@@ -577,7 +580,7 @@ export default function GamePage() {
   const handleRaid = (nido, escolta) => {
     // Entrar con la tarjeta de la niebla delante la da por leída.
     if (review == null && step?.key === 'fog') teach(step.ack)
-    if (esRapida()) {
+    if (rapida()) {
       clearNow(nido)
       return
     }

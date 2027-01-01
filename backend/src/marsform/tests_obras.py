@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from . import premios, terrain
 from .bootstrap import find_landing_cell
@@ -299,6 +299,29 @@ class ExtractorTests(TestCase):
         self.assertGreater(Decimal(ganado['monedas']), 0)
         self.assertTrue(ganado['materiales'])
         self.assertGreater(Decimal(response.json()['player']['money']), 1000)
+
+    @override_settings(GAME_DEBUG_TOOLS=False, GAME_TESTERS=['probador'])
+    def test_la_conquista_rapida_es_solo_para_quien_prueba(self):
+        nido = self.client.get(API + 'incursion/nidos/').json()[0]
+
+        def intentos():
+            # Con una celda que no toca la colonia: a quien puede, le contesta otra cosa.
+            return [
+                self.client.post(API + ruta, datos, content_type='application/json').status_code
+                for ruta, datos in (
+                    ('conquista/rapida/', {'x': 900, 'y': 900}),
+                    ('incursion/rapida/', {'x': nido['x'], 'y': nido['y']}))]
+
+        def se_ofrece():
+            return self.client.get(API + 'config/').json()['debug']['rapida']
+
+        self.assertFalse(se_ofrece())
+        self.assertEqual(intentos(), [403, 403])
+        usuario = self.player.user
+        usuario.username = 'probador'
+        usuario.save(update_fields=['username'])
+        self.assertTrue(se_ofrece())
+        self.assertEqual(intentos(), [400, 200])
 
     def test_la_conquista_rapida_despeja_un_nido(self):
         nido = self.client.get(API + 'incursion/nidos/').json()[0]
