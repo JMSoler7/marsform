@@ -138,5 +138,4 @@ const DISENOS = {
   }),
 }
 
-export const ORUGAS = Object.keys(DISENOS)
 export const cuerpoOruga = (diseno = 'clasica') => (DISENOS[diseno] ?? DISENOS.clasica)()

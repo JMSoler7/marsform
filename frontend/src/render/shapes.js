@@ -88,28 +88,6 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath()
 }
 
-/** Un depósito con nivel: lo que sustituye a la barra de progreso del borde de la celda. */
-export function tank(ctx, x, y, w, h, ratio, colour) {
-  roundRect(ctx, x, y, w, h, 3)
-  ctx.fillStyle = 'rgba(20,14,11,.72)'
-  ctx.fill()
-  const fill = Math.max(0, Math.min(1, ratio)) * (h - 4)
-  if (fill > 0.5) {
-    roundRect(ctx, x + 2, y + h - 2 - fill, w - 4, fill, 2)
-    ctx.fillStyle = colour
-    ctx.fill()
-  }
-  roundRect(ctx, x, y, w, h, 3)
-  ink(ctx, 2)
-  // Marca de capacidad, para que «lleno» sea una posición y no un color.
-  ctx.strokeStyle = 'rgba(242,226,200,.5)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(x + 1, y + 3)
-  ctx.lineTo(x + w - 1, y + 3)
-  ctx.stroke()
-}
-
 /**
  * **La barra de una obra**: cuánto lleva y cuánto le queda, encima de la celda.
  *
@@ -322,22 +300,4 @@ export function bolt(ctx, x, y, r) {
   ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.5, 0, Math.PI * 2)
   ctx.fillStyle = 'rgba(255,235,205,.5)'
   ctx.fill()
-}
-
-/**
- * El brillo del borde iluminado sobre un trazado ya definido.
- *
- * Se dibuja recortando: el trazo cae por dentro de la silueta, así que engorda la pieza cero
- * y solo insinúa de dónde viene la luz.
- */
-export function rimLight(ctx, drawPath, width, colour = 'rgba(255,236,208,.55)') {
-  ctx.save()
-  drawPath()
-  ctx.clip()
-  drawPath()
-  ctx.strokeStyle = colour
-  ctx.lineWidth = width * 2
-  ctx.setLineDash([])
-  ctx.stroke()
-  ctx.restore()
 }

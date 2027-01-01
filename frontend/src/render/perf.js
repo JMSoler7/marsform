@@ -23,15 +23,6 @@
 
 /** A cuántos milisegundos por fotograma se quiere la capa de bichos. */
 const BUG_TARGET_MS = 4.5
-/**
- * Por encima de cuántos milisegundos de fotograma se considera que la máquina no llega.
- *
- * Dieciocho son unos cincuenta y cinco fotogramas por segundo: el punto en el que el paneo deja
- * de sentirse continuo. Quien lo consulta es la marea, que es una capa de puro adorno y la
- * primera que tiene que caer — recortar bichos por un problema de relleno de pantalla no arregla
- * nada y encima empobrece el mapa.
- */
-const FRAME_LIMIT_MS = 18
 /** Cuánto se puede recortar el presupuesto de bichos como máximo. */
 const MIN_SCALE = 0.25
 
@@ -92,11 +83,6 @@ export function frame(totalMs, dtSeconds) {
 /** El factor por el que multiplicar un presupuesto de sprites. */
 export function budgetScale() {
   return scale
-}
-
-/** Si el fotograma va largo. Lo miran las capas que se pueden dejar de dibujar sin más. */
-export function frameOverBudget() {
-  return frameMs > FRAME_LIMIT_MS
 }
 
 /** Lo que quiera contar quien dibuja: sprites pintados, celdas, parches. */

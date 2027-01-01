@@ -22,7 +22,6 @@
 
 import { BICHOS } from '../game/muralla/colores'
 import { bugNose } from './fighters'
-import { P } from './palette'
 import { blobPath, contactShadow, ink, poly } from './shapes'
 import { h01 } from './terrain'
 

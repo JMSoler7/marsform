@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Limpieza de dibujos y estilos viejos",
+    "texto": "Fuera los dibujos de edificios que ya no se construyen y los estilos que no usaba nadie.",
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El tutorial no se atasca al construir",
     "texto": "El tutorial ya no se queda sin módulos que elegir cuando la primera celda que ganas no toca tu taller."
   },

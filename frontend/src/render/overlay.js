@@ -10,8 +10,6 @@
  * no parte del mundo.
  */
 
-import { P } from './palette'
-import { ink, poly } from './shapes'
 
 /**
  * La marca de un solar: **cal en el suelo**, un óvalo de trazos.
@@ -186,30 +184,6 @@ export function targetCorners(ctx, x, y, tile) {
  */
 export function selectionRing(ctx, cells, tile, phase) {
   cellGlow(ctx, cells, tile, GLOW.pick, { fill: 0.2, phase })
-}
-
-/**
- * Se puede tomar ya: la frontera dentro de lo que el ejército aguanta.
- *
- * Es la invitación a jugar, así que tiene que verse desde lejos - y va como galón, no solo
- * como color, porque la lectura no puede depender del tono.
- */
-export function takeableMark(ctx, x, y, tile, phase) {
-  const cx = x * tile + tile / 2
-  const py = y * tile + tile * 0.1
-  const bob = Math.sin(phase * 2) * tile * 0.02
-
-  ctx.save()
-  ctx.globalAlpha = 0.9
-  poly(ctx, [
-    [cx - tile * 0.1, py + bob],
-    [cx + tile * 0.1, py + bob],
-    [cx, py + tile * 0.13 + bob],
-  ])
-  ctx.fillStyle = '#8EE88E'
-  ctx.fill()
-  ink(ctx, Math.max(1.5, tile * 0.022))
-  ctx.restore()
 }
 
 /**

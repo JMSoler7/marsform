@@ -1,8 +1,7 @@
 /**
  * Los edificios de la colonia.
  *
- * Los 33 del catálogo son «Blindados»: naves de acero con el borde del tejado del color de su
- * familia. Se modelan en 3D (`game/muralla/edificios.js`), el horno saca de ellos imágenes con
+ * Los del catálogo son los seis talleres. Se modelan en 3D (`game/muralla/edificios.js`), el horno saca de ellos imágenes con
  * contorno de tinta (`piezas3d.js`), como las de la muralla, y aquí solo se colocan. Lo que se dibuja
  * a mano en 2D es el Núcleo y lo que dice el estado de cada celda: aro de familia, zócalo y galones
  * del nivel, chatarra, obra y parado.
@@ -14,7 +13,6 @@ import { pintaPieza, piezaEncajada } from './piezas3d'
 import {
   contactShadow, ink, plate, poly, tierMarks, tierPad, workBar,
 } from './shapes'
-import { h01 } from './terrain'
 
 /**
  * Cuánto de su celda ocupa un edificio.
@@ -264,12 +262,7 @@ const UNIDAD = 30
 const APOYO = 0.5
 
 /** Las claves del catálogo, todas con imagen. */
-const EDIFICIOS = [
-  'solar', 'piezas', 'refrigerante', 'explosivos', 'opticas', 'hidraulica', 'remaches',
-  ...Object.keys(WORKSHOP_ROLE),
-  'grua', 'depuradora', 'cochera', 'bunker', 'arsenal', 'vigia', 'cargas', 'bateria',
-  'perforadora', 'acopio', 'vivienda', 'puerto',
-]
+const EDIFICIOS = Object.keys(WORKSHOP_ROLE)
 
 /** El pincel de un edificio del catálogo: su sombra y su imagen. */
 const blindado = (kind) => (ctx, cx, base, u, g) => {
@@ -290,17 +283,11 @@ export function drawRetrato(ctx, kind, lado) {
 }
 
 /**
- * Una **obra**: el solar barrido, el edificio a medio levantar, la grúa y el anillo de progreso.
+ * Una **obra**: el solar barrido, el edificio a medio levantar y el anillo de progreso.
  *
  * El edificio se dibuja *construyéndose*: se recorta el sprite por una línea horizontal que sube
  * con el avance, así que a la mitad de la obra se ve la mitad de abajo. Ésa es la parte buena y se
  * queda.
- *
- * Lo que había delante era un **andamio** dibujado a mano —cuatro pies de madera y tres tablones— y
- * era feo y redundante: este juego ya tiene una grúa dibujada, con celosía, contrapeso y un palé
- * colgando, y una grúa **es** el dibujo universal de «esto se está construyendo». Así que la obra
- * usa la grúa que ya existe, a media escala, detrás y a un lado — el lado lo decide el hash de la
- * celda, porque dos obras seguidas con la grúa en el mismo sitio se leen como un patrón.
  *
  * Y el progreso se ve **en el mapa**, no solo en el panel: el mismo anillo ámbar que lleva una obra
  * de conquista. No es una barra flotante —eso sería un widget dentro del mundo— es una marca de
@@ -313,7 +300,7 @@ export function drawWorks(ctx, options) {
   const { kind, x, y, tile, level = 1, done = 0, clock = 0, span = 1, familia } = options
   const painter = PAINTERS[kind]
 
-  // La obra de un edificio grande ocupa su cuadrado desde el primer segundo: el solar, la grúa y el
+  // La obra de un edificio grande ocupa su cuadrado desde el primer segundo: el solar y el
   // edificio a medias van centrados en el bloque. Ver `buildingSpot`.
   const spot = buildingSpot(x, y, tile, span)
   const u = (tile / 96) * FILL * spot.scale
@@ -336,24 +323,6 @@ export function drawWorks(ctx, options) {
   ctx.ellipse(cx, base + tile * 0.03, tile * 0.3, tile * 0.13, 0, 0, Math.PI * 2)
   ctx.fill()
   familyRim(ctx, cx, base, tile * span, familia)
-
-  // ── la grúa ──
-  //
-  // La obra usa la grúa del catálogo, a media escala y a un lado: es el dibujo universal de «esto
-  // se está construyendo».
-  //
-  // El lado sale del hash de la celda: dos obras seguidas con la grúa en el mismo sitio se leen como
-  // un patrón, y este mapa se pelea con los patrones en todas partes.
-  const crane = PAINTERS.grua
-  if (crane) {
-    const side = h01(x, y, 733) > 0.5 ? 1 : -1
-    ctx.save()
-    // **Detrás** del edificio, y a un lado: así el mástil queda medio tapado por lo que ya está
-    // levantado y el brazo asoma por arriba. Eso ata las dos siluetas en una escena, en vez de
-    // dejarlas como dos objetos que comparten celda — que es lo que pasaba dibujándola delante.
-    crane(ctx, cx + side * tile * 0.26, base - tile * 0.02, u * 0.62, 1)
-    ctx.restore()
-  }
 
   // ── el edificio, recortado por abajo ──
   // Solo se ve lo que ya está hecho, y crece de verdad: es la mejor parte de esta pieza y se queda.
@@ -474,7 +443,7 @@ export function drawBuilding(ctx, options) {
   // cada chasis en toda la colonia, un icono permanente que recuerda cuál es cada uno no informa
   // de nada — no hay dos que confundir — y en cambio metía en el mundo un elemento de interfaz
   // que flotaba sobre el suelo. La chapa sigue viva donde sí decide algo: en las fichas
-  // y en la leyenda de la ayuda. Ver `components/RoleBadge.jsx`.
+  // y en la leyenda de la ayuda.
 
   // La barra de obra **no se pinta aquí**: va en una pasada aparte, después de todos los
   // edificios. Ver `drawTags`.

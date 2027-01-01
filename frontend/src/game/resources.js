@@ -28,15 +28,6 @@ export const RESOURCES = {
 /** Los tres materiales (§23). */
 export const MATERIALES = ['hielo', 'metales', 'minerales']
 
-/** Con lo que se pagan los precios: las monedas y lo que hay de cada reserva. */
-export function walletOf(player) {
-  return {
-    money: Number(player?.money ?? 0),
-    ...Object.fromEntries(
-      (player?.reservas ?? []).map((reserve) => [reserve.key, Number(reserve.cantidad)])),
-  }
-}
-
 /** Qué falta para pagar un precio, en una frase («12 t de metales»). Vacía si alcanza. */
 export function missingText(cost, wallet) {
   return costEntries(cost, wallet)
@@ -47,20 +38,6 @@ export function missingText(cost, wallet) {
       return `${missing.toLocaleString('es-ES')} ${unit}de ${entry.label.toLowerCase()}`
     })
     .join(' y ')
-}
-
-/**
- * A dónde llevar cuando no se puede pagar un precio: `{ key, label }`, o `null` si alcanza.
- *
- * `reservas` son las del jugador. La nave de acopio, si el precio no cabe en el techo, porque
- * saquear no lo arregla; si faltan monedas o una reserva, el saqueo. Sale uno solo.
- */
-export function reserveFix(cost, wallet, reservas) {
-  if (!cost || canAfford(wallet, cost)) return null
-  if ((reservas ?? []).some((reserve) => Number(cost[reserve.key] ?? 0) > Number(reserve.techo))) {
-    return { key: 'acopio', label: 'Nave de acopio' }
-  }
-  return { key: 'saqueo', label: 'Saqueo' }
 }
 
 /**
@@ -75,8 +52,6 @@ export function reserveFix(cost, wallet, reservas) {
  * hacer. Ver `ResourceBar`.
  */
 export const FLOW_ORDER = ['energy', 'parts', 'coolant', 'blast', 'optics', 'fluid', 'rivets']
-
-export const RESOURCE_ORDER = [...FLOW_ORDER, 'money']
 
 export function resourceMeta(key) {
   return RESOURCES[key] ?? { key, label: key, glyph: 'help', color: '#b2bec3' }

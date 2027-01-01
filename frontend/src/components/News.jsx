@@ -206,16 +206,6 @@ function byDay(entries) {
   return days
 }
 
-/** La entrada en la ventana de vuelta: la fecha y la frase para el jugador, sin el título. */
-export function BriefEntry({ entry }) {
-  return (
-    <li>
-      <span className="stencil">{formatDate(entry.fecha)}</span>
-      <span className="news-name">{entry.texto || entry.titulo}</span>
-    </li>
-  )
-}
-
 /** La ventana de releerlas: las últimas que se notan jugando y, tras «Anteriores», todas. */
 export function NewsNotice({ entries, onClose }) {
   const button = useRef(null)
