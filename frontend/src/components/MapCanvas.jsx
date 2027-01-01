@@ -118,6 +118,36 @@ function levelOfDetail(tile) {
   return 'ciudad'
 }
 
+/**
+ * **Dónde cabe lo elegido en «Construir»**: sus celdas, encendidas. Sin ninguna, el taller en ámbar
+ * y a trazos los huecos que faltan por conquistar (para un extractor, la frontera).
+ */
+function drawPlaces(ctx, { colocando, hover, targets }, tile, clock, on) {
+  const { celdas, talleres } = colocando
+  celdas.forEach((cell) => {
+    const here = hover?.x === cell.x && hover?.y === cell.y
+    on([cell], () => {
+      cellGlow(ctx, [cell], tile, GLOW.ok, { fill: here ? 0.5 : 0.3, phase: clock })
+      targetFrame(ctx, cell.x, cell.y, tile, GLOW.ok)
+    })
+  })
+  if (celdas.length > 0) return
+  talleres.forEach((cell) => {
+    on([cell], () => cellGlow(ctx, [cell], tile, P.amber, { fill: 0.25, phase: clock }))
+  })
+  const huecos = colocando.tipo === 'extractor' ? [...targets.values()] : colocando.huecos
+  huecos.forEach((cell) => {
+    on([cell], () => {
+      ctx.save()
+      ctx.strokeStyle = P.amber
+      ctx.lineWidth = Math.max(2, tile * 0.04)
+      ctx.setLineDash([tile * 0.14, tile * 0.1])
+      ctx.strokeRect((cell.x + 0.08) * tile, (cell.y + 0.08) * tile, tile * 0.84, tile * 0.84)
+      ctx.restore()
+    })
+  })
+}
+
 /** El recuadro de la pantalla que ocupa la casilla en el mapa en 3D. */
 function cellBox(lente, camera, { x, y }) {
   const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => enPantalla(lente, camera, x + i, y + j))
@@ -204,6 +234,9 @@ export default function MapCanvas({
   paused = false,
   // El nido que se acaba de destruir, `{x, y}`: su zona se abre desde él.
   openFrom = null,
+  // Algo elegido en «Construir», `{ tipo, celdas, talleres, huecos }`: el clic lo coloca (`onPlace`).
+  colocando = null,
+  onPlace,
 }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
@@ -576,7 +609,7 @@ export default function MapCanvas({
     // mano: es el mismo verde y el mismo rojo que un `dragover`, con el ratón como único aviso.
     canBuildOn,
     dropCells,
-    ramparts, guards, hint, targets,
+    ramparts, guards, hint, targets, colocando,
   }
 
   /** Las cuentas de la cámara del 3D para un zoom, o `null` en el mapa plano. */
@@ -602,7 +635,7 @@ export default function MapCanvas({
     const at = offsetAt(sx, sy, zoom)
     const cell = { x: Math.floor(x + at.x), y: Math.floor(y + at.y) }
     const lens = lensAt(zoom)
-    if (!lens || armed || relocating || press.current.cell) return cell
+    if (!lens || armed || relocating || colocando || press.current.cell) return cell
     // En el 3D lo alto de un edificio cae sobre la casilla de detrás: pulsarlo es pulsar el edificio.
     for (const [tall, reach, only] of TALL) {
       const top = lens.aSuelo(sx, sy, tall)
@@ -1497,9 +1530,11 @@ export default function MapCanvas({
       }
     }
 
+    if (s.colocando) drawPlaces(ctx, s, tile, clock, on)
+
     // El marco de la celda apuntada: suelo libre pegado a la colonia, el que se puede conquistar.
     // El color dice lo difícil que es su partida.
-    if (s.hover && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
+    if (s.hover && !s.colocando && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
       && !s.isOrigin(s.hover.x, s.hover.y)
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
       && touchesColony(s.owned, s.hover.x, s.hover.y)) {
@@ -1870,6 +1905,10 @@ export default function MapCanvas({
       return
     }
     if (drag.current.moved) return
+    if (colocando) {
+      onPlace?.(cell.x, cell.y)
+      return
+    }
     // En la niebla se pulsa el sector entero, que abre la ficha de su nido. A los que aún no
     // colindan con nada descubierto no se puede entrar.
     const fogged = sectorAt(player, cell.x, cell.y)

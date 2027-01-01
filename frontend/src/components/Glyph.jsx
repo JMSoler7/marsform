@@ -79,6 +79,11 @@ const PATHS = {
   sonido: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a8 8 0 0 1 0 11',
   silencio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9.5l5 5 M21.5 9.5l-5 5',
 
+  // Los módulos que no tenían ya icono (ver `ModuloIcono`): bala, llave y estrella.
+  bala: 'M9 21v-11c0-3 1.5-6 3-7 1.5 1 3 4 3 7v11H9Z M9 17h6',
+  llave: 'M15 3a5 5 0 0 0-4.6 7L3.5 17a2.1 2.1 0 0 0 3 3l7-6.9A5 5 0 0 0 20.6 7l-3.3 3-3-.7-.7-3L17 3.3A5 5 0 0 0 15 3Z',
+  estrella: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8L12 3Z',
+
   // Estado
   warn: 'M12 3 2.5 20h19L12 3Z M12 9v5 M12 17.5v.01',
   // El visto de «esto ya está». Solo trazo, como todo lo de aquí: a 9 píxeles, un visto relleno se

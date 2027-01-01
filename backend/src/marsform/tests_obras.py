@@ -153,6 +153,27 @@ class ExtractorTests(TestCase):
         material = OBRAS['modulo']['material']
         self.assertEqual(self.planeta.metales, 100 - material + material // 2)
 
+    def test_la_maquina_dice_donde_esta_cada_modulo_y_lo_que_cuesta_subirlo(self):
+        self.preparar_modulos()
+        x, y = self.x + 1, self.y
+        jugador = self.modulo(x, y).json()['player']
+
+        def blindaje(jugador):
+            return next(
+                one for one in jugador['soldiers'][0]['modulos'] if one['key'] == 'blindaje')
+
+        puesto = blindaje(jugador)
+        self.assertEqual((puesto['x'], puesto['y']), (x, y))
+        self.assertEqual(puesto['subir'], OBRAS['modulo']['subir']['monedas'])
+        self.assertNotEqual(puesto['siguiente'], puesto['efecto'])
+        self.assertNotIn('subir', next(
+            one for one in jugador['soldiers'][0]['modulos'] if one['key'] == 'motor'))
+
+    def test_el_menu_conoce_los_modulos_de_cada_chasis_tengan_o_no_plano(self):
+        catalogo = self.client.get(API + 'config/').json()['modulos']
+        self.assertIn('cadencia', [one['key'] for one in catalogo['raso']])
+        self.assertNotIn('cadencia', [one['key'] for one in catalogo['cryo']])
+
     def test_ni_al_maximo_ni_sin_monedas_se_sube(self):
         tripode = self.preparar_modulos()
         x, y = self.x + 1, self.y
