@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Vuelve el menú de construir: qué y dónde",
+    "texto": "Vuelve el botón «Construir»: eliges el módulo o extractor, el mapa enciende dónde cabe y con un clic queda levantado; cada taller enseña además sus ocho huecos.",
+    "pr": 920,
+    "issue": 908
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Oruga: cuatro recorridos distintos según la celda",
     "texto": "La oruga ya no hace siempre el mismo camino: según la celda te toca un paso estrecho, un rodeo largo, los recambios muy apartados o el de siempre.",
     "pr": 919,
