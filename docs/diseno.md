@@ -46,6 +46,7 @@
 - [21. Las conquistas a pie: los pilones y la oruga](#21-las-conquistas-a-pie-los-pilones-y-la-oruga)
 - [22. Conquistar es descubrir: talleres, módulos y el tirador](#22-conquistar-es-descubrir-talleres-módulos-y-el-tirador)
 - [23. Construir dentro del muro: extractores y módulos](#23-construir-dentro-del-muro-extractores-y-módulos)
+- [24. Los módulos, pegados a su taller](#24-los-módulos-pegados-a-su-taller)
 
 ---
 
@@ -135,12 +136,18 @@ Tomadas el 30/12/2026 (#831), todas en la sección 22:
 
 Donde una sección anterior contradiga estas seis, gana la 22.
 
-Tomadas el 1/1/2027, **por construir**, en la sección 23:
+Tomadas el 1/1/2027, en la sección 23:
 
-17. **Dentro del muro se vuelve a construir:** extractores y módulos, donde el jugador quiera. Cambia
-    las decisiones 11 y 13, y en parte la 14.
+17. **Dentro del muro se vuelve a construir:** extractores, donde el jugador quiera, y módulos (dónde,
+    la 18). Cambia las decisiones 11 y 13, y en parte la 14.
 
 Donde la 22 contradiga la 23, gana la 23.
+
+Tomada el 1/1/2027, después de jugarlo, **por construir**, en la sección 24:
+
+18. **Los módulos se construyen pegados a su taller**, en un 3×3, y suben de nivel con monedas.
+
+Donde la 22 o la 23 contradigan la 24, gana la 24.
 
 ---
 
@@ -151,10 +158,10 @@ Donde la 22 contradiga la 23, gana la 23.
 
 El objetivo es **conquistar el sector y mejorar los autómatas**, y lo uno empuja a lo otro:
 
-- **Cada celda se gana jugando** (secciones 18 y 21). Da monedas y **un módulo**, o un taller con su
-  máquina (sección 22).
-- **Los módulos hacen más fuertes a las máquinas; las monedas, al tirador.**
-- **Con más fuerza se llega más lejos**: celdas más duras con mejores módulos, talleres nuevos,
+- **Cada celda se gana jugando** (secciones 18 y 21). Da monedas, material y, a veces, un **plano** de
+  módulo o un taller con su máquina (secciones 22 a 24).
+- **Los módulos hacen más fuertes a las máquinas; las monedas pagan al tirador y a los módulos.**
+- **Con más fuerza se llega más lejos**: celdas más duras, planos nuevos, talleres nuevos,
   nidos que abren la niebla (sección 19) y saqueos que pagan más (sección 20).
 
 **El mapa es la barra de progreso:** cuánto sector es tuyo se ve de un vistazo. Lo conquistado es
@@ -164,19 +171,22 @@ El objetivo es **conquistar el sector y mejorar los autómatas**, y lo uno empuj
 
 ## 4. Para qué sirve el terreno
 
-> **Cambiado el 30/12/2026** (#831). Antes una celda valía por su depósito y por lo que se
-> construía encima.
+> **Cambiado el 30/12/2026** (#831) y el **1/1/2027** (secciones 23 y 24). Antes una celda valía por su
+> depósito y por lo que se construía encima.
 
-Una celda vale por **lo que guarda**, y eso se gana con ella (sección 22): un módulo, o un taller con
-su máquina. En una celda tuya no se construye nada: queda asegurada, desierto dentro del muro.
+Una celda vale por **lo que guarda**, que se gana con ella (monedas, material y, a veces, un plano o un
+taller con su máquina), y por **el sitio**: en una celda tuya y vacía se levanta un extractor o, si está
+pegada a un taller, un módulo de su máquina (sección 24).
 
 ---
 
 ## 5. La riqueza son reservas
 
 > **Retirada el 30/12/2026** (#831). No hay reservas, ni energía, ni componentes, ni almacenes. La
-> única moneda son las monedas, y solo mejoran al tirador (sección 22). Si vuelven las menas, y para
-> qué, está abierto (sección 12).
+> única moneda son las monedas, y solo mejoran al tirador (sección 22).
+>
+> **El 1/1/2027 vuelven los materiales** (hielo, metales y minerales), sin menas, energía ni almacenes, y
+> las monedas pagan también los módulos (secciones 23 y 24).
 
 ---
 
@@ -421,8 +431,13 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 10. ~~**Qué hay dentro del muro**~~ en el mapa: resuelta el 1/1/2027: lo que el jugador construye
     (sección 23). Detrás de la muralla, en la batalla, sigue abierto.
 11. ~~**Los talleres y los módulos por máquina**~~: resuelta el 1/1/2027: los talleres siguen en el mapa
-    y cada módulo se monta en una máquina (sección 23).
+    y cada módulo es de una máquina, la del taller al que está pegado (sección 24).
 12. ~~**Los tipos de módulo**~~: resuelta el 1/1/2027: los ocho de la §22.
+13. **Los huecos del 3×3 que fallan** (sección 24): dos talleres a dos celdas comparten huecos, y no está
+    dicho de qué máquina es un módulo puesto ahí; y un taller junto al borde del sector o al Núcleo
+    tiene menos de ocho.
+14. **Qué planos salen y dónde** (sección 24): al ser de cada tipo de autómata son muchos más. Falta
+    decidir cada cuánto sale uno y si en los primeros anillos son solo de Trípode.
 
 ---
 
@@ -927,11 +942,14 @@ propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion
 > las cien celdas grandes («muy pobre») y el mapa lleno de cosas («parte de la cagada de los últimos
 > diseños es haber matado al minimalismo»). Dos principios mandan: **cada celda vale**, y el tono es
 > **apocalíptico y militar**: bichos, autómatas y un puesto avanzado, sin vecinos ni ciudad.
+>
+> **Cambiada el 1/1/2027** por las secciones 23 y 24, en lo que toca a construir, módulos y monedas. Lo
+> que sigue está ya corregido.
 
-### No se construye nada
+### Qué se construye
 
-No hay menú de construir ni edificios que colocar. Tampoco energía, piezas, reservas de material ni
-colonos. El juego es: **elegir celda, ganarla, ver qué guardaba**.
+Solo **extractores y módulos** (secciones 23 y 24). No hay fábricas, energía, piezas ni colonos. El
+juego es: **elegir celda, ganarla, ver qué guardaba y reforzar las máquinas**.
 
 ### Un taller es una máquina
 
@@ -948,47 +966,43 @@ colonos. El juego es: **elegir celda, ganarla, ver qué guardaba**.
   entrando cuatro como mucho.
 - **No hay nivel de taller.** La fuerza de una máquina son sus módulos.
 
-### Cada celda guarda un módulo
+### Los módulos y sus planos
 
-- **Ninguna celda sale vacía.** La que no tiene taller da un módulo, además de sus monedas. La ficha
-  dice «un módulo»; **cuál, no se sabe hasta ganarla**. Con la misma partida, la misma celda da
-  siempre lo mismo.
+- **Conquistar da monedas, material y, a veces, un plano** (§23). Los planos están escondidos en el
+  mapa: cuál guarda una celda no se sabe hasta ganarla. Con la misma partida, la misma celda da siempre
+  lo mismo.
 - **Ocho módulos**: blindaje (vida), cadencia, munición (daño), refrigeración (la habilidad vuelve
   antes), óptica (la habilidad abarca más), motor (velocidad), reparación (averías más cortas) y la
   **pieza propia** de cada chasis (el segundo cañón del Trípode, por ejemplo). Cada chasis usa los
   que le sirven.
-- **El módulo es de un chasis.** Con una sola máquina de ese chasis se monta solo; con varias,
-  **eliges en cuál**, y eso las hace distintas; sin ninguna, se guarda hasta encontrar su taller.
-- **Repetir un módulo sube su nivel**, cada vez con algo menos de efecto.
-- **Lejos, mejor**: los módulos valen por más niveles, salen todos los chasis y la pieza propia solo
-  aparece del anillo 6 en adelante. Las celdas guardadas y las de nido dan uno más. En los dos
-  primeros anillos son siempre de Trípode, para que el primero sirva.
-- **El módulo no se dibuja en el mapa**: vive en la ficha de su máquina. Una celda ganada queda como
-  desierto dentro del muro, y los únicos edificios del mapa son los talleres.
+- **Cada plano es de un tipo de autómata**, y cómo se construye y se sube su módulo, en la §24.
+- **La pieza propia**, solo del anillo 6 en adelante.
+- **El módulo se ve en el mapa**, en su celda, pegado a su taller (§24), y en la ficha de su máquina.
 
 Las cifras, en `catalogo/muralla.json` (`modulos`); las reglas, en `motor/modulos.py`.
 
-### Una sola moneda, para el tirador
+### Las monedas
 
-- Las **monedas** son el único recurso. Salen de ganar celdas y del saqueo (sección 20), que ya no da
-  material.
-- **Solo mejoran la ametralladora del tirador**, en barras que se compran al momento: daño,
+- Las **monedas** salen de ganar celdas y del saqueo (sección 20). Aparte están los tres materiales
+  (§23).
+- **Mejoran la ametralladora del tirador**, en barras que se compran al momento: daño,
   cadencia, calor por disparo, enfriamiento, radio del impacto y daño al gigante.
 - **El coste es exponencial**: cada nivel cuesta un 35 % más que el anterior.
-- **El tirador no recibe módulos.** Los módulos son de las máquinas; las monedas, suyas.
+- **El tirador no recibe módulos.** Los módulos son de las máquinas, y las monedas también los
+  construyen y los suben (§24).
 
 ### La pantalla
 
 - La barra de abajo: **Máquinas**, **Saqueo**, el sector y la ayuda. «Máquinas» enseña al tirador con
-  sus barras, cada máquina con sus módulos y los módulos guardados por montar.
-- Arriba, solo las monedas.
+  sus barras y cada máquina con sus módulos. Construir tiene su menú (§24).
+- Arriba, las monedas y los materiales.
 - Al ganar una celda se vuelve al mapa con ella elegida: lo que guardaba sale en su ficha, a la
-  derecha, con la máquina donde ha quedado (con varias, se elige ahí). La ficha lo recuerda. Un
-  taller se anuncia con su máquina.
+  derecha. La ficha lo recuerda. Un taller se anuncia con su máquina.
 
 ### El tutorial: una sola batalla
 
-Ganar la celda marcada, ver el módulo montado en «Máquinas» y comprar la primera mejora del tirador.
+Ganar la celda marcada, construir el módulo de su plano, conocer los extractores y comprar la primera
+mejora del tirador.
 Después, tres tarjetas: la niebla y sus talleres, el saqueo y el cierre. Sigue siendo opcional.
 
 ### Las partidas anteriores
@@ -999,9 +1013,9 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 
 ## 23. Construir dentro del muro: extractores y módulos
 
-> **Decidido el 1/1/2027** por el dueño, **por construir**: el juego todavía funciona como cuenta la
-> §22. No sabía qué hacer con el terreno entre muros y quiere una economía para reforzar las
-> unidades.
+> **Decidido el 1/1/2027** por el dueño, que no sabía qué hacer con el terreno entre muros y quería
+> una economía para reforzar las unidades. Construida (#896 a #899). **El mismo día, jugándola, cambió
+> dónde van los módulos y cómo suben:** la sección 24, por construir.
 
 ### El bucle
 
@@ -1010,7 +1024,8 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 
 ### Las reglas
 
-- **El jugador decide qué construir y dónde.** Cada celda suya es un extractor o un módulo.
+- **El jugador decide qué construir y dónde.** En cada celda suya cabe un extractor o un módulo; el
+  módulo, solo pegado a su taller (§24).
 - **Conquistar** da monedas, material y, a veces, un **plano** de módulo.
 - **Construir un módulo** pide su plano, monedas y materiales.
 - **Un extractor se construye en cualquier celda,** sin menas, y se elige qué saca: hielo, metales o
@@ -1019,12 +1034,12 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 - **Con el juego cerrado no se produce nada.** Los autómatas averiados sí se siguen reparando.
 - **No hay techo de almacén** ni almacenes.
 - **El saqueo vuelve a dar material,** además de monedas.
-- **El nivel de un módulo es cuántos hay construidos:** cuatro iguales, nivel 4. **Tope, 10.**
+- **Un módulo tiene su propio nivel, hasta 10,** y se sube con monedas (§24).
 - **En batalla, cuatro máquinas como mucho.**
 - **Los 24 talleres siguen en el mapa:** conquistar uno da su máquina (§22).
-- **Cada módulo construido se monta en una máquina,** y solo la mejora a ella. Su nivel en esa
-  máquina es cuántos iguales tiene montados. Todos los montados hacen efecto a la vez.
-- **Los módulos son los ocho de la §22.** El plano es del tipo y sirve para cualquier chasis.
+- **Cada módulo construido es de una máquina,** la de su taller (§24), y solo la mejora a ella. Todos
+  los suyos hacen efecto a la vez.
+- **Los módulos son los ocho de la §22.** Cada plano es de un tipo de autómata (§24).
 - **Producen las tres batallas al ganarlas:** saqueo, conquista e incursión.
 - **No vuelven las fábricas, la energía ni los colonos.**
 - **Al conquistar un planeta entero** se pasa a otros, y las máquinas se pueden llevar (§8).
@@ -1047,3 +1062,41 @@ Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el map
 - **El mapa sigue siendo minimalista** (§22): lo construido se reconoce por forma y color, sin texto.
 - **Un extractor tiene que tardar bastantes batallas en pagarse.** Si se amortiza enseguida, lo
   óptimo es llenar primero de extractores y no hay elección.
+
+---
+
+## 24. Los módulos, pegados a su taller
+
+> **Decidido el 1/1/2027** por el dueño, jugando, **por construir**: el juego todavía funciona como
+> cuenta la §23. Los módulos se construían en cualquier celda, la máquina se elegía en una lista, para
+> subir un nivel había que gastar otra celda y en el mapa no se veía qué era de quién.
+
+### Los planos
+
+- **Están escondidos en el mapa:** salen al conquistar celdas, como hasta ahora.
+- **Cada plano es de un tipo de autómata** (decidido por el dueño): «Blindaje · Trípode» sirve para
+  todos tus Trípodes y para ningún otro.
+
+### Dónde se construye
+
+- **En una de las ocho celdas que rodean el taller de su máquina,** diagonales incluidas, y el módulo
+  queda anexionado a ella. La celda tiene que ser tuya y estar vacía.
+- **La máquina sale del sitio:** no se elige en una lista.
+- **Taller y módulos forman un 3×3.** Una máquina lleva como mucho uno de cada tipo. Hay ocho tipos y
+  ocho huecos; la cadencia es solo del Trípode, así que a los demás les sobra un hueco, que puede ser
+  un extractor.
+- **Se construye desde un menú,** no desde la ficha de una celda suelta.
+
+### Construir y subir
+
+| | pide | queda |
+| --- | --- | --- |
+| **Construir** | plano, monedas y material | a nivel 1 |
+| **Subir un nivel** | solo monedas | sin gastar más celdas; tope, 10 |
+
+- **Cada nivel cuesta más que el anterior.**
+- **El nivel ya no es cuántos hay construidos** (§23).
+
+### Lo que no cambia
+
+**Los extractores** van en cualquier celda tuya vacía.
