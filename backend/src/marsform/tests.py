@@ -34,11 +34,13 @@ class OpeningTests(TestCase):
         user = User.objects.create_user(username='colonist', password='colonist123')
         self.player = Player.objects.create(user=user)
 
-    def test_landing_gives_one_cell_and_one_soldier(self):
+    def test_landing_gives_the_post_the_cell_to_the_core_and_one_soldier(self):
         bootstrap_colony(self.player)
 
-        parcels = list(self.player.parcels.all())
-        self.assertEqual(len(parcels), 1)
+        # El taller, dos celdas debajo del Núcleo, y la que los une, vacía.
+        self.assertEqual(
+            set(self.player.parcels.values_list('x', 'y', 'level')), {(0, 2, 1), (0, 1, 0)})
+        parcels = list(self.player.parcels.filter(level=1))
         self.assertEqual(parcels[0].blueprint.key, 'raso')
         self.assertEqual(parcels[0].level, 1)
         self.assertIsNotNone(parcels[0].conquered_at)
@@ -55,7 +57,7 @@ class OpeningTests(TestCase):
         bootstrap_colony(self.player)
         bootstrap_colony(self.player)
 
-        self.assertEqual(self.player.parcels.count(), 1)
+        self.assertEqual(self.player.parcels.count(), 2)
         self.assertEqual(len(self.player.soldiers()), 1)
 
     def test_deleting_a_colony_takes_its_world_with_it(self):
@@ -92,7 +94,7 @@ class OpeningTests(TestCase):
     def test_taking_a_post_takes_the_soldier_with_it(self):
         """A post razed is a soldier gone, or the next owner inherits a free man."""
         bootstrap_colony(self.player)
-        parcel = self.player.parcels.get()
+        parcel = self.player.parcels.get(level=1)
 
         parcel.raze()
         parcel.save()
@@ -864,7 +866,7 @@ class OneGameTests(ColonyTests):
             '/api/auth/register/', {'username': 'recien', 'password': 'contrasena-larga'}).json()
         self.assertFalse(answer['player']['por_elegir'])
         fresh = Player.objects.get(user__username='recien')
-        self.assertEqual(fresh.parcels.count(), 1)
+        self.assertEqual(fresh.parcels.count(), 2)
         self.assertFalse(fresh.archivada)
 
     def test_an_archived_game_cannot_be_selected_or_deleted(self):
@@ -893,7 +895,7 @@ class OneGameTests(ColonyTests):
 
         self.assertNotIn('error', self.post('player/reset/'))
 
-        self.assertEqual(Parcel.objects.filter(owner=second).count(), 1)
+        self.assertEqual(Parcel.objects.filter(owner=second).count(), 2)
         self.assertEqual(self.rows(self.player), archived)
         self.assertEqual(self.archived(), [1])
 
@@ -964,7 +966,7 @@ class SinglePlayerTests(ColonyTests):
         misma coordenada, mundos distintos— y eso es lo que mira la prueba de abajo.
         """
         neighbour = self.other()
-        self.assertEqual(neighbour.parcels.count(), 1, 'la segunda colonia también aterriza')
+        self.assertEqual(neighbour.parcels.count(), 2, 'la segunda colonia también aterriza')
         landing = bootstrap.find_landing_cell()
         mine = self.player.parcels.get(x=landing[0], y=landing[1])
         theirs = neighbour.parcels.get(x=landing[0], y=landing[1])
@@ -1006,15 +1008,15 @@ class ResetTests(ColonyTests):
         return self.post('player/reset/')
 
     def test_the_colony_comes_back_to_the_opening(self):
-        """Una celda, un taller, un autómata: exactamente lo que sale de registrarse."""
+        """Dos celdas, un taller, un autómata: exactamente lo que sale de registrarse."""
         self.conquer_one()
         self.assertGreater(self.player.parcels.count(), 1)
 
         self.reset()
 
         self.player.refresh_from_db()
-        self.assertEqual(self.player.parcels.count(), 1)
-        landing = self.player.parcels.get()
+        self.assertEqual(self.player.parcels.count(), 2)
+        landing = self.player.parcels.get(level=1)
         self.assertEqual((landing.x, landing.y), bootstrap.find_landing_cell())
         self.assertEqual(landing.blueprint.key, bootstrap.STARTING_POST)
         self.assertEqual(landing.level, 1)
@@ -1050,7 +1052,7 @@ class ResetTests(ColonyTests):
         """Nada que borre una partida puede viajar en un enlace."""
         response = self.client.get('/api/marsform/player/reset/')
         self.assertEqual(response.status_code, 405)
-        self.assertEqual(self.player.parcels.count(), 1)
+        self.assertEqual(self.player.parcels.count(), 2)
 
     def test_a_reset_can_be_played_on(self):
         """La prueba de verdad: después de reiniciar, la colonia vuelve a tener primer movimiento."""

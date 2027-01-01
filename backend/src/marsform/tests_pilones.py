@@ -284,7 +284,7 @@ class ApiTests(TestCase):
             game.save(update_fields=['iniciada_en'])
 
     def test_la_primera_conquista_es_la_muralla(self):
-        self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 1), (-1, 1), (0, 1))},
+        self.assertEqual({self.ficha(x, y)['tipo'] for x, y in ((1, 1), (-1, 1), (1, 2))},
                          {'muralla'})
         self.assertEqual(self.empezar(1, 1)['tipo'], 'muralla')
 

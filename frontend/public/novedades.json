@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El Núcleo, dentro de la muralla",
+    "texto": "Las partidas nuevas empiezan con el Núcleo dentro del muro, unido a tu primer taller por una celda libre que ya es tuya."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los menús, como el visor de la batalla",
     "texto": "Los menús del mapa dejan la madera y pasan al azul noche, las líneas finas y el ámbar de la batalla: contadores, barra, fichas, «Construir» y «Máquinas»."
   },

@@ -397,4 +397,4 @@ class MigracionTests(TransactionTestCase):
             f'Bearer {RefreshToken.for_user(user).access_token}')
         partida = self.client.get(API + 'player/').json()
         self.assertEqual([one['type']['key'] for one in partida['soldiers']], ['raso'])
-        self.assertEqual(partida['parcels_owned'], 1)
+        self.assertEqual(partida['parcels_owned'], 2)

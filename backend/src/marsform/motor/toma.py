@@ -88,6 +88,14 @@ def tomar(defensa, *, anillo, jefe, hay_cofre, enterrado, conocidos, ajustes):
 # ── el recinto ───────────────────────────────────────────────────────────────
 
 
+def con_nucleo(colonia, nucleo):
+    """Las celdas de la colonia más el Núcleo, si tiene una suya a un lado: entonces está dentro de la
+    muralla y lo que lo toca también se puede conquistar. Como `nucleoEncerrado` en el cliente."""
+    x, y = nucleo
+    lados = {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}
+    return set(colonia) | ({(x, y)} if lados & set(colonia) else set())
+
+
 def toca_colonia(x, y, colonia):
     """Si (x, y) es vecina de alguna celda de la colonia, diagonales incluidas.
 

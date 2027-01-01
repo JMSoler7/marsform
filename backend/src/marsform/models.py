@@ -411,7 +411,8 @@ class Player(models.Model):
 
         La regla está en `motor.toma.toca_colonia`.
         """
-        return toma.toca_colonia(x, y, self.cells_held())
+        return toma.toca_colonia(
+            x, y, toma.con_nucleo(self.cells_held(), settings.GAME_ORIGIN))
 
     def cells_held(self):
         """Las celdas que la colonia tiene, como conjunto de `(x, y)`."""

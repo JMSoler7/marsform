@@ -72,20 +72,13 @@ export function watchtowerVision(parcels, username, radius, into = new Set()) {
  */
 
 /**
- * Si el Núcleo, en `origin`, entra en el recinto: solo cuando ninguna de sus ocho vecinas tiene
- * candado, es decir, cada una es tuya o toca tu colonia. Mientras tanto queda fuera y el muro pasa
- * entre él y tus celdas, para que no parezca una frontera desde la que ya se puede crecer (#852).
+ * Si el Núcleo, en `origin`, entra en el recinto: cuando tienes una celda a uno de sus lados, que es
+ * como empieza toda partida. Dentro cuenta como colonia: lo que lo toca se puede conquistar, para que
+ * no haya candados pegados al muro (#852). Igual que `motor.toma.con_nucleo` en el servidor.
  */
 export function nucleoEncerrado(owned, origin) {
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      if (!dx && !dy) continue
-      const x = origin.x + dx
-      const y = origin.y + dy
-      if (!owned.has(cellKey(x, y)) && !touchesColony(owned, x, y)) return false
-    }
-  }
-  return true
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .some(([dx, dy]) => owned.has(cellKey(origin.x + dx, origin.y + dy)))
 }
 
 /**
@@ -113,13 +106,14 @@ export function touchesColony(owned, x, y) {
  */
 export function atacables(owned, origin, known) {
   const core = cellKey(origin.x, origin.y)
+  const dentro = nucleoEncerrado(owned, origin) ? new Set([...owned, core]) : owned
   return [...known]
     .filter((key) => key !== core && !owned.has(key))
     .map((key) => {
       const [x, y] = key.split(',').map(Number)
       return { x, y }
     })
-    .filter(({ x, y }) => touchesColony(owned, x, y))
+    .filter(({ x, y }) => touchesColony(dentro, x, y))
 }
 
 /**

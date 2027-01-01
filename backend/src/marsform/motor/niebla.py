@@ -26,6 +26,13 @@ def celda_de_aterrizaje(*, ajustes):
     return x, y + 2
 
 
+def celda_del_nucleo(*, ajustes):
+    """La celda entre el Núcleo y el aterrizaje. La colonia empieza con ella, vacía, y así el Núcleo
+    está dentro de la muralla desde el principio."""
+    x, y = ajustes.GAME_ORIGIN
+    return x, y + 1
+
+
 def _alrededor(celdas, pasos):
     return {
         (x + dx, y + dy)

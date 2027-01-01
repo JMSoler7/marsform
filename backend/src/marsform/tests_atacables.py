@@ -34,8 +34,9 @@ class AtacablesTests(SimpleTestCase):
 
     def test_atacables_sin_niebla_nucleo_ni_propias(self):
         lista = {(c['x'], c['y']) for c in self.cliente('lista')}
-        # Lo que toca las dos propias, menos el Núcleo, ellas mismas y la columna en la niebla.
-        self.assertEqual(lista, {(-1, 0), (1, 0), (-1, 1), (-1, 2), (0, 2), (1, 2)})
+        # Lo que toca las dos propias o el Núcleo, que está dentro, menos él, ellas mismas y la columna en la niebla.
+        self.assertEqual(lista, {
+            (-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (-1, 2), (0, 2), (1, 2)})
 
     def test_cerca_de_la_muralla(self):
         casos = {

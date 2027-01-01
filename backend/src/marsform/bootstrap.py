@@ -70,7 +70,7 @@ def bootstrap_colony(player):
 
     Idempotent on purpose. It runs on registration and again on any load that finds a
     colony with no soldier at all, so it has to converge on the same opening every time -
-    exactly one conquered cell, exactly one soldier - rather than adding another one each
+    the landing cell, the empty one that joins it to the core, and one soldier - rather than adding another one each
     pass.
 
     Returns the parcel, or None if there is nowhere left to land.
@@ -88,9 +88,15 @@ def _land(player):
     if post is None or post.soldier_type_id is None:
         return None
 
+    # Con un taller en pie no hay nada que hacer: la celda vacía del principio se llevaría otro.
+    if not needs_bootstrap(player):
+        return player.parcels.filter(
+            blueprint__kind=BuildingKind.SOLDIER, level__gte=1).order_by('pk').first()
+
+    recien = not player.parcels.exists()
     # La niebla se decide en el primer aterrizaje de la partida (o el de después de reiniciarla),
     # no al devolver un taller a una colonia que ya tiene terreno.
-    if not player.parcels.exists():
+    if recien:
         player.con_niebla = settings.GAME_NIEBLA
 
     parcel = landing_parcel(player)
@@ -102,6 +108,13 @@ def _land(player):
     parcel.blueprint = post
     parcel.level = 1
     parcel.save()
+
+    # La celda que une el taller con el Núcleo, solo al empezar.
+    if recien:
+        x, y = niebla.celda_del_nucleo(ajustes=settings)
+        union, _ = Parcel.objects.get_or_create(planeta=Planeta.de(player), x=x, y=y)
+        union.capture(player, now)
+        union.save()
 
     # get_or_create, never a plain create: a colony landed twice has to end up with the
     # same single soldier as one landed once. A second army handed out by a reload is not

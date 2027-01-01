@@ -331,7 +331,7 @@ export default function MapCanvas({
    */
   const mine = useMemo(() => {
     const keys = new Set(owned)
-    // El Núcleo va dentro solo cuando ninguna celda de su alrededor tiene candado. Ver
+    // El Núcleo va dentro en cuanto tienes una celda a su lado. Ver
     // `nucleoEncerrado`.
     if (nucleoEncerrado(owned, origin)) keys.add(cellKey(origin.x, origin.y))
     if (keys.size === 0) return null
@@ -1536,7 +1536,7 @@ export default function MapCanvas({
     if (s.hover && !s.colocando && !s.dropTile && !s.relocating && s.isVisible(s.hover.x, s.hover.y)
       && !s.isOrigin(s.hover.x, s.hover.y)
       && !s.parcels.get(cellKey(s.hover.x, s.hover.y))?.owner
-      && touchesColony(s.owned, s.hover.x, s.hover.y)) {
+      && touchesColony(s.enclosed, s.hover.x, s.hover.y)) {
       const { x, y } = s.hover
       const color = colorDeMarco(
         s.player?.celdas_libres?.find((one) => one.x === x && one.y === y)?.nivel)

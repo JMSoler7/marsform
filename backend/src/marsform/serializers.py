@@ -13,7 +13,7 @@ from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource,
     Soldier)
-from .motor import modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas
+from .motor import modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, toma
 
 
 def serialize_amounts(amounts):
@@ -651,7 +651,8 @@ def serialize_free_cells(player):
     a_pie = hay_conquistas_a_pie(player)
     propias = player.cells_held()
     libres = {(p.x, p.y): p for p in player.celdas().filter(owner__isnull=True)}
-    frontera = {(x + dx, y + dy) for x, y in propias for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    dentro = toma.con_nucleo(propias, settings.GAME_ORIGIN)
+    frontera = {(x + dx, y + dy) for x, y in dentro for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     frontera -= propias | {tuple(settings.GAME_ORIGIN)}
     hidden = player.niebla()
     celdas = []
