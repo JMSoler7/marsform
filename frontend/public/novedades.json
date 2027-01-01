@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Una moneda en «Máquinas» cuando hay una mejora nueva a tu alcance",
+    "texto": "El botón «Máquinas» enseña una moneda cuando ya puedes pagar una mejora nueva de tu ametralladora.",
+    "pr": 894,
+    "issue": 890
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Al nido vas tú de soldado y eliges hasta tres máquinas, con o sin Trípode",
     "texto": "Al nido vas tú de soldado y eliges hasta tres máquinas libres; ya no hace falta llevar el Trípode, y si está averiado puedes entrar con otras.",
     "pr": 893,
