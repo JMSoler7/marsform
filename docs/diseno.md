@@ -45,6 +45,7 @@
 - [20. El saqueo](#20-el-saqueo)
 - [21. Las conquistas a pie: los pilones y la oruga](#21-las-conquistas-a-pie-los-pilones-y-la-oruga)
 - [22. Conquistar es descubrir: talleres, módulos y el tirador](#22-conquistar-es-descubrir-talleres-módulos-y-el-tirador)
+- [23. Construir dentro del muro: extractores y módulos](#23-construir-dentro-del-muro-extractores-y-módulos)
 
 ---
 
@@ -133,6 +134,13 @@ Tomadas el 30/12/2026 (#831), todas en la sección 22:
 16. **Ceniza y el Puerto, para una ampliación** (DLC). Su código se conserva, sin acceso.
 
 Donde una sección anterior contradiga estas seis, gana la 22.
+
+Tomadas el 1/1/2027, **por construir**, en la sección 23:
+
+17. **Dentro del muro se vuelve a construir:** extractores y módulos, donde el jugador quiera. Cambia
+    las decisiones 11 y 13, y en parte la 14.
+
+Donde la 22 contradiga la 23, gana la 23.
 
 ---
 
@@ -261,6 +269,7 @@ ser tres partidas separadas y pasan a ser los planetas de una sola.
   mejorar es inmediato en cuanto se paga. La única obra con reloj es levantar el Puerto (6 horas).
   Con reloj siguen también la noche y las tormentas, la nave a Ceniza y los averiados. La
   grúa y los colonos no dan obras en paralelo: reparan, y acortan las averías.
+- **(Quitado el 1/1/2027, §23: con el juego cerrado no se produce nada.)** Lo que sigue es lo de antes.
 - **El progreso offline es un regalo, no el motor.** Con el juego cerrado, las
   perforadoras siguen un rato y se paran al llegar a un tope pequeño: es **un extra con tope**, y al
   volver eres un poco más rico (el dueño, 29/12/2026, #726). El tope cuenta desde la última partida
@@ -394,8 +403,8 @@ noche.
 
 Estas preguntas **no las decide un agente**: se proponen en una issue y se hablan.
 
-1. **Si vuelven las menas** (o cualquier otro recurso además de las monedas) y para qué. Se
-   descartaron «temporalmente» el 30/12/2026 (#831).
+1. ~~**Si vuelven las menas**~~: resuelta el 1/1/2027: no vuelven; los materiales, sí, por extractores
+   (sección 23).
 2. **Si la terraformación vuelve más adelante** (se quitó en la #830) y, si vuelve, con qué forma. Hasta
    que se decida, no se construye nada de ella.
 3. **Cómo se abre Ceniza**, el segundo planeta: irá en una ampliación (DLC, #831). Su código y el de
@@ -409,9 +418,11 @@ Estas preguntas **no las decide un agente**: se proponen en una issue y se habla
 8. **Más barras para el tirador**: la perforación (una bala atraviesa a más de un bicho) y el
    bombardeo (una carga que se lanza donde se apunta) se propusieron y no se han hecho (#831).
 9. **El equilibrio** de módulos, premios y precios: las cifras van a ojo.
-10. **Qué hay dentro del muro** en el mapa y detrás de la muralla en la batalla. De momento, nada: los
-    edificios sueltos se quitaron (30/12/2026). La idea que le gusta al dueño, sin decidir: las máquinas
-    conquistadas, y en la batalla, las que no te llevas.
+10. ~~**Qué hay dentro del muro**~~ en el mapa: resuelta el 1/1/2027: lo que el jugador construye
+    (sección 23). Detrás de la muralla, en la batalla, sigue abierto.
+11. ~~**Los talleres y los módulos por máquina**~~: resuelta el 1/1/2027: los talleres siguen en el mapa
+    y cada módulo se monta en una máquina (sección 23).
+12. ~~**Los tipos de módulo**~~: resuelta el 1/1/2027: los ocho de la §22.
 
 ---
 
@@ -984,3 +995,55 @@ Después, tres tarjetas: la niebla y sus talleres, el saqueo y el cierre. Sigue 
 
 Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (confirmado por el dueño).
 
+---
+
+## 23. Construir dentro del muro: extractores y módulos
+
+> **Decidido el 1/1/2027** por el dueño, **por construir**: el juego todavía funciona como cuenta la
+> §22. No sabía qué hacer con el terreno entre muros y quiere una economía para reforzar las
+> unidades.
+
+### El bucle
+
+**Conquistar** (monedas, material y, a veces, un plano) → **construir** extractores o módulos →
+**ganar batallas** produce material → llegar a celdas más duras.
+
+### Las reglas
+
+- **El jugador decide qué construir y dónde.** Cada celda suya es un extractor o un módulo.
+- **Conquistar** da monedas, material y, a veces, un **plano** de módulo.
+- **Construir un módulo** pide su plano, monedas y materiales.
+- **Un extractor se construye en cualquier celda,** sin menas, y se elige qué saca: hielo, metales o
+  minerales.
+- **Los extractores producen cada vez que se gana una batalla,** no con el tiempo.
+- **Con el juego cerrado no se produce nada.** Los autómatas averiados sí se siguen reparando.
+- **No hay techo de almacén** ni almacenes.
+- **El saqueo vuelve a dar material,** además de monedas.
+- **El nivel de un módulo es cuántos hay construidos:** cuatro iguales, nivel 4. **Tope, 10.**
+- **En batalla, cuatro máquinas como mucho.**
+- **Los 24 talleres siguen en el mapa:** conquistar uno da su máquina (§22).
+- **Cada módulo construido se monta en una máquina,** y solo la mejora a ella. Su nivel en esa
+  máquina es cuántos iguales tiene montados. Todos los montados hacen efecto a la vez.
+- **Los módulos son los ocho de la §22.** El plano es del tipo y sirve para cualquier chasis.
+- **Producen las tres batallas al ganarlas:** saqueo, conquista e incursión.
+- **No vuelven las fábricas, la energía ni los colonos.**
+- **Al conquistar un planeta entero** se pasa a otros, y las máquinas se pueden llevar (§8).
+
+### Qué cambia de lo decidido antes
+
+| Antes | Ahora |
+| --- | --- |
+| No se construye nada (§22) | Extractores y módulos |
+| Cada celda guarda un módulo (§22) | Los módulos se construyen; la celda da, a veces, su plano |
+| Una sola moneda (§22) | Monedas y tres materiales |
+| Las monedas solo mejoran al tirador (§22) | También pagan los módulos |
+| El saqueo no da material (§20, §22) | Vuelve a darlo |
+| El progreso con el juego cerrado es un regalo con tope (§9) | No hay |
+
+Lo demás de la §22 sigue igual: las barras del tirador, los talleres en el mapa y los ocho módulos.
+
+### Cuidado al construirlo
+
+- **El mapa sigue siendo minimalista** (§22): lo construido se reconoce por forma y color, sin texto.
+- **Un extractor tiene que tardar bastantes batallas en pagarse.** Si se amortiza enseguida, lo
+  óptimo es llenar primero de extractores y no hay elección.
