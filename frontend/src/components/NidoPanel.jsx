@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import AutomatonArt from './AutomatonArt'
+import { Nivel } from './CeldaMuralla'
 import { Soldado } from './Combate'
 import Glyph from './Glyph'
 import { formatLeft } from '../game/clock'
-import { NIVELES } from '../game/dificultad'
 import { cuadrilla, ESCOLTA } from '../game/incursion/escolta'
 import { primerRegreso } from '../game/muralla/libres'
 import { biomeOfCell } from '../render/terrain'
@@ -63,7 +63,7 @@ export default function NidoPanel({
     <div className="card nido-ficha" data-coach="nido">
       <div className="celda-reto">
         <p className="card-title">Nido</p>
-        <span className="celda-bichos">{NIVELES[nido.dificultad]}</span>
+        <Nivel nivel={nido.dificultad} />
       </div>
       <p className="nido-despeja">
         Despeja {nido.despeja} {nido.despeja === 1 ? 'celda' : 'celdas'}

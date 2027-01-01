@@ -8,11 +8,38 @@ import {
   automatasLibres, libresPorChasis, ofreceSaqueo, primerRegreso,
 } from '../game/muralla/libres'
 import { muroLevantado } from '../game/muralla/muro'
-import { formatAmount } from '../game/resources'
+import { formatAmount, resourceMeta } from '../game/resources'
 import { NIVELES } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
 const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
+
+/**
+ * La dificultad, sin depender solo del color: una, dos o tres barras, la palabra y el tono del marco
+ * que la celda lleva en el mapa (verde, ámbar o rojo).
+ */
+export function Nivel({ nivel }) {
+  const cuantas = { facil: 1, normal: 2, dificil: 3 }[nivel] ?? 2
+  return (
+    <span className="celda-nivel" data-nivel={nivel} role="img" aria-label={`Dificultad: ${NIVELES[nivel]}`}>
+      <span className="celda-nivel-barras" aria-hidden="true">
+        {[1, 2, 3].map((n) => <i key={n} className={n <= cuantas ? 'on' : ''} />)}
+      </span>
+      {NIVELES[nivel]}
+    </span>
+  )
+}
+
+/** Una tarjeta de lo que se gana: el icono, la cifra y debajo qué es. */
+function Premio({ icono, cifra, nombre, ...resto }) {
+  return (
+    <span className="premio" role="img" aria-label={`${nombre}${cifra ? `: ${cifra}` : ''}`} title={nombre} {...resto}>
+      <span className="premio-icono">{icono}</span>
+      <b>{cifra}</b>
+      <small>{nombre}</small>
+    </span>
+  )
+}
 
 /**
  * La ficha de una celda libre: contesta «¿podré con esa?» (`docs/diseno.md` §18) con de qué tipo
@@ -51,6 +78,9 @@ export default function CeldaMuralla({
   const oruga = tipo === 'oruga' ? briefing.oruga : null
   // A pie no se guarda nada: cada vez empieza de cero.
   const levantado = tipo === 'muralla' ? muroLevantado(parcel) : 0
+  const nivel = nido?.nivel ?? oruga?.nivel ?? partida.nivel
+  const taller = enterrado?.role ? enterrado : null
+  const material = briefing.material
   let boton = levantado > 0 ? `Seguir · ${levantado} %` : 'Conquistar'
   // Todos averiados: en vez de «Conquistar», el saqueo, que se juega igual (§20).
   const reparando = ofreceSaqueo(briefing, player)
@@ -66,7 +96,7 @@ export default function CeldaMuralla({
   else if (!sinLibres && levantado > 0) etiqueta = `Seguir: muro al ${levantado} %`
 
   return (
-    <div className="card" data-coach="conquer-ficha">
+    <div className={`card celda-ficha${taller ? ' es-especial' : ''}`} data-coach="conquer-ficha">
       <div className="celda-reto">
         <span className="celda-tipo" data-tipo={tipo}>
           {fuera ? (
@@ -77,12 +107,10 @@ export default function CeldaMuralla({
           ) : <Glyph name={tipo} size={18} />}
           {TIPOS[tipo]}
         </span>
-        {nido && <span className="celda-bichos">{NIVELES[nido.nivel]}</span>}
-        {oruga && <span className="celda-bichos">{NIVELES[oruga.nivel]}</span>}
+        <Nivel nivel={nivel} />
         {oruga?.gigante && <span className="celda-gigante">con gigante</span>}
         {tipo === 'muralla' && (
           <>
-            <span className="celda-bichos">{NIVELES[partida.nivel]}</span>
             {partida.plaga && (
               <span className="celda-plaga" data-plaga={partida.plaga.key}>{partida.plaga.nombre}</span>
             )}
@@ -94,36 +122,39 @@ export default function CeldaMuralla({
           </>
         )}
       </div>
-      <div className="celda-premio">
-        {/* Fuera de la muralla todavía no se puede cobrar: sin botín. */}
-        {!fuera && (
-          <span className="celda-monedas" role="img"
-            aria-label={`Botín: ${formatAmount(briefing.loot ?? 0)}`} title="Botín">
-            <ResourceIcon resource="money" size={14} />
-            +{formatAmount(briefing.loot ?? 0)}
+      {/* La celda que guarda una máquina se anuncia en grande: es la especial. */}
+      {taller && (
+        <div className="celda-taller" data-premio="taller" role="img" aria-label={`Taller: ${taller.name}`}>
+          <AutomatonArt size={64} level={1} role={taller.role} />
+          <span>
+            <small>Celda especial</small>
+            <b>Guarda un autómata</b>
+            {taller.name}
           </span>
-        )}
-        {cofre > 0 && (
-          <span className="celda-monedas" role="img"
-            aria-label={`Cofre: ${formatAmount(cofre)}`} title="Cofre">
-            <Glyph name="chest" size={14} />
-            +{formatAmount(cofre)}
-          </span>
-        )}
-        {/* Un taller se ve desde lejos; lo demás da material, y algunas además un plano. */}
-        {enterrado?.role ? (
-          <span className="celda-enterrado" role="img" aria-label={`Taller: ${enterrado.name}`}
-            title={`Taller: ${enterrado.name}`} data-premio="taller">
-            <AutomatonArt size={30} level={1} role={enterrado.role} />
-          </span>
-        ) : (
-          <span className="celda-modulo" data-premio={briefing.premio}
-            title={briefing.premio === 'plano' ? 'Guarda un plano: cuál, al ganarla' : 'Material'}>
-            <Glyph name="upgrade" size={14} />
-            {briefing.premio === 'plano' ? 'Un plano' : 'Material'}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
+      {/* Fuera de la muralla todavía no se puede cobrar: sin botín. */}
+      {!fuera && (
+        <div className="celda-premio" aria-label="Lo que da">
+          <Premio
+            icono={<ResourceIcon resource="money" size={24} />}
+            cifra={`+${formatAmount(briefing.loot ?? 0)}`} nombre="Monedas"
+          />
+          {cofre > 0 && (
+            <Premio icono={<Glyph name="chest" size={24} />} cifra={`+${formatAmount(cofre)}`} nombre="Cofre" />
+          )}
+          {material && (
+            <Premio
+              icono={<ResourceIcon resource={material.clase} size={24} />}
+              cifra={`+${formatAmount(material.cantidad)}`} nombre={resourceMeta(material.clase).label}
+            />
+          )}
+          {/* El plano no dice de qué es ni de quién: se sabe al ganarla. */}
+          {briefing.premio === 'plano' && (
+            <Premio icono={<Glyph name="plano" size={24} />} cifra="?" nombre="Plano" data-premio="plano" />
+          )}
+        </div>
+      )}
       {seElige && (abierta
         ? (
           <Escuadra

@@ -561,6 +561,27 @@ def serialize_modulo(premio):
     }
 
 
+def material_de_celda(parcel, player, plano):
+    """El material que da la celda al ganarla: `(material, cantidad)`. Con el primer plano, el que
+    cuesta levantarlo (el tutorial lo construye al momento)."""
+    if plano and not player.planos:
+        coste = obras.coste_de_modulo(plano['modulo'], reglas=catalogo.OBRAS)
+        coste.pop('money')
+        (material, cantidad), = coste.items()
+        return material, cantidad
+    return obras.material_de(
+        azar_de_premio(parcel.x, parcel.y, player.map_seed), especial=parcel.is_boss,
+        reglas=catalogo.OBRAS)
+
+
+def _material_que_se_ve(parcel, player):
+    """Lo que la ficha dice del material: `{clase, cantidad}`, o `None` si es un taller."""
+    if terrain.cache_key(parcel.x, parcel.y, player.map_seed):
+        return None
+    material, cantidad = material_de_celda(parcel, player, plano_de_celda(parcel, player))
+    return {'clase': material, 'cantidad': cantidad}
+
+
 def azar_de_premio(x, y, seed):
     """El número del que sale el módulo de una celda: el mismo siempre en la misma partida."""
     return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
@@ -764,6 +785,7 @@ def serialize_briefing(parcel, player, pedida=None):
         # Lo que se gana además de las monedas: un taller, que se ve, o un módulo, que no se dice
         # cuál es hasta ganarla (#831).
         'premio': _premio_que_se_ve(parcel, player),
+        'material': _material_que_se_ve(parcel, player),
         # Las monedas del cofre enterrado, que se cobran al ganarla. Cero si no lo hay.
         'chest': str(parcel.chest_value(player.map_seed)),
         'boss_reward': terrain.boss_reward(parcel.x, parcel.y),
