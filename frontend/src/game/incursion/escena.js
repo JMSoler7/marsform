@@ -26,7 +26,7 @@ const TERRENOS = [
 // los otros dos quedan para comparar (`incursioncheck.html?estilo=`). `oscuro`, cuánto se apaga el cañón al acercarse; `niebla`, el color al que tira.
 const ESTILOS = {
   colmena: { quitina: ['#2a121e', '#3a1c30', '#1e0d18'], punta: '#4a2440', brillo: '#c8f04a', venas: '#9fc22e', ira: '#ff3a10', oscuro: 0, niebla: '#1a0a14' },
-  fauces: { quitina: ['#140a0c', '#22100f', '#0c0607'], punta: '#5a1410', brillo: '#ff2a10', venas: '#b3200c', ira: '#ff2a10', huevos: ['#5a1c14', '#3a120e', '#7a2a1a'], oscuro: 0.86, niebla: '#070304' },
+  fauces: { quitina: ['#140a0c', '#22100f', '#0c0607'], punta: '#5a1410', brillo: '#ff2a10', venas: '#b3200c', ira: '#ff2a10', huevos: ['#5a1c14', '#3a120e', '#7a2a1a'], oscuro: 0.6, niebla: '#070304' },
   osario: { quitina: ['#a89e8a', '#968c7a', '#bdb4a0'], punta: '#d8d0be', brillo: '#7fc8e8', venas: '#8fb8c8', ira: '#4a9fd0', huevos: ['#d9d2c0', '#c4baa4', '#ece6d6'], oscuro: 0.7, niebla: '#141a20' },
 }
 
@@ -252,7 +252,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       T(QUITINA[2], [cos(a) * 2.9, 0, sin(a) * 2.9], [cos(a) * 2.5, 2.6 + (i % 3) * 0.5, sin(a) * 2.5], 0.3, 0.02, 5),
     ]
   }), pon(tinta(ico(1.9, 1), QUITINA[0]), 0, 2.7, 0, 1, 0.5, 1)), placas)
-  const luzNido = new THREE.PointLight(EST.brillo, 22, 26, 1.5)
+  const luzNido = new THREE.PointLight(EST.brillo, 12, 22, 1.5)
   luzNido.position.set(nx, 3.4, nz)
   const luzIra = new THREE.PointLight(EST.ira, 0, 34, 1.4)
   luzIra.position.set(nx, 5, nz)
@@ -265,7 +265,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
     const brasa = new THREE.Mesh(new THREE.RingGeometry(3.2, 7.4, 40).rotateX(-PI / 2), brillo('#ff2a10', 0.55))
     brasa.position.set(nx, 0.08, nz)
     brasa.material.transparent = true
-    brasa.material.opacity = 0.35
+    brasa.material.opacity = 0.22
     scene.add(pozo, brasa)
     malla(scene, une(
       varios(26, (i) => {
@@ -494,7 +494,7 @@ export function crearEscena(lienzo, J, { estilo = 'fauces' } = {}) {
       const abierto = J.coraza.sellado
       nucleo.scale.set(late, late * (abierto ? 0.9 : 0.7), late)
       nucleo.material.emissiveIntensity = (abierto ? 0.5 : 0.16) + (late - 1) * 2.4
-      luzNido.intensity = (abierto ? 34 : 22) * late
+      luzNido.intensity = (abierto ? 20 : 12) * late
       // Las placas se agrietan en rojo según pierden aguante, y tiemblan con cada golpe.
       const rota = 1 - max(0, J.coraza.hp) / J.coraza.max
       placas.emissiveIntensity = rota * 0.9 + (S.alerta ? 0.08 + (late - 1) * 1.5 : 0)

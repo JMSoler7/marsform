@@ -64,6 +64,11 @@ const costillas = (n, r, alto, color) => varios(n, (k) => {
   return [T(color, [cos(a) * r, -0.1, sin(a) * r], [cos(a) * r * 0.92, h * 0.6, sin(a) * r * 0.92], 0.17, 0.11, 5),
     T(color, [cos(a) * r * 0.92, h * 0.6, sin(a) * r * 0.92], [cos(a) * r * 0.55, h, sin(a) * r * 0.55], 0.11, 0.02, 5)]
 })
+/** Un corro de colmillos que apuntan hacia dentro, uno largo y uno corto. */
+const dientes = (n, r, alto, color) => varios(n, (k) => {
+  const a = (k / n) * PI * 2
+  return T(color, [cos(a) * r, 0, sin(a) * r], [cos(a) * r * 0.72, alto * (k % 2 ? 1 : 0.65), sin(a) * r * 0.72], 0.2, 0.01, 5)
+})
 const boca = (r) => crateresGeo([{ x: 0, z: 0, r: 2.6, tunel: true, dibujo: 99 }], () => 0).scale(r, r * 1.2, r)
 
 /** Los yacimientos: hielo, cristales de agua; metales, vetas de cobre; minerales, prismas morados. */
@@ -130,7 +135,7 @@ export function crearPiezas() {
   const hielo = new THREE.MeshStandardMaterial({
     color: '#bfeaff', emissive: '#2d8fc4', emissiveIntensity: 0.35, roughness: 0.15, flatShading: true,
   })
-  const nidoVivo = brillo('#c8f03a', 1.6)
+  const nidoVivo = brillo('#ff2a10', 1.6)
   const nidoViejo = brillo('#ff5a1c', 1.8)
   const blanco = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.6 })
   const una = (g, m, sombra = true) => [{ g, m, sombra }]
@@ -154,8 +159,10 @@ export function crearPiezas() {
     solar: () => una(T('#8a6242', [0, 0, 0], [0, 0.06, 0], 1.7, 1.75, 12), mat.VC),
     rampa: () => una(une(C('#4a4d56', 1.1, 0.08, 1, 0, 0.05, 0), lados((s) => C('#d9a13a', 0.1, 0.12, 1, s * 0.55, 0.07, 0))), mat.METAL),
     nido: () => [
-      { g: une(boca(0.62), costillas(9, 1.55, 2.3, '#3a1c33')), m: mat.VC, sombra: true },
-      { g: ico(0.62, 2).translate(0, 0.3, 0), m: nidoVivo, sombra: false },
+      // Las fauces de la incursión (§19), en pequeño: el pozo, dos filas de dientes y las costillas.
+      { g: une(boca(0.62), costillas(7, 1.7, 2.2, '#1c0d0e'), dientes(11, 1.55, 1.05, '#efe6d2'),
+        dientes(7, 1.0, 0.6, '#cfc3a8')), m: mat.VC, sombra: true },
+      { g: ico(0.7, 2).scale(1, 0.25, 1).translate(0, -0.05, 0), m: nidoVivo, sombra: false },
     ],
     guarida: () => [
       { g: une(boca(0.5), costillas(7, 1.25, 1.7, '#33292a')), m: mat.VC, sombra: true },
@@ -242,7 +249,7 @@ export function crearPiezas() {
     pieza,
     /** El nido y las luces laten. */
     late(reloj) {
-      nidoVivo.emissiveIntensity = 1.5 + sin(reloj * 2.4) * 0.7
+      nidoVivo.emissiveIntensity = 0.9 + sin(reloj * 2.4) * 0.4
       nidoViejo.emissiveIntensity = 1.6 + sin(reloj * 1.7) * 0.6
     },
     cierra() {
