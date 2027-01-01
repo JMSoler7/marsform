@@ -3,9 +3,12 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 
+from . import terrain
+from .bootstrap import find_landing_cell
 from .catalogo import OBRAS
 from .models import Parcel, Planeta, Player, Saqueo, Soldier
 
@@ -108,3 +111,24 @@ class ExtractorTests(TestCase):
         # Al máximo no se construye más.
         Soldier.objects.filter(pk=tripode.pk).update(modulos={'blindaje': coste['tope']})
         self.assertEqual(construir(6).status_code, 400)
+
+    def test_la_conquista_rapida_toma_la_celda_y_cobra(self):
+        cx, cy = find_landing_cell()
+        ocupadas = {*terrain.cache_map(self.player.map_seed), tuple(settings.GAME_ORIGIN)}
+        celda = next(
+            c for c in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)) if c not in ocupadas)
+        response = self.client.post(
+            API + 'conquista/rapida/', {'x': celda[0], 'y': celda[1]},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['parcel']['owner'], 'obras')
+        self.assertGreater(Decimal(response.json()['player']['money']), 1000)
+
+    def test_la_conquista_rapida_despeja_un_nido(self):
+        nido = self.client.get(API + 'incursion/nidos/').json()[0]
+        response = self.client.post(
+            API + 'incursion/rapida/', {'x': nido['x'], 'y': nido['y']},
+            content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        quedan = self.client.get(API + 'incursion/nidos/').json()
+        self.assertNotIn((nido['x'], nido['y']), [(one['x'], one['y']) for one in quedan])

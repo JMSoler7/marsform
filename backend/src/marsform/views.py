@@ -884,6 +884,67 @@ def finish_game(request):
     })
 
 
+# ── la conquista rápida (para probar) ────────────────────────────────────────
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def quick_conquest(request):
+    """Dar por ganada la conquista de una celda sin jugarla. Pide `x` e `y`. Paga lo mismo que
+    jugarla."""
+    x, y, error = _target_coords(request)
+    if error:
+        return Response({'error': error}, status=400)
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+    if player.niebla()(x, y):
+        return Response({'error': IN_FOG}, status=400)
+    if not player.touches_colony(x, y):
+        return Response({'error': NOT_ADJACENT}, status=400)
+    parcel = _cell(player, x, y)
+    if parcel.owner_id is not None:
+        return Response({'error': ALREADY_TAKEN}, status=400)
+    running = _game_at(player, x, y)
+    if running is not None:
+        running.resultado, running.terminada_en = ConquistaJugada.PERDIDA, now
+        running.save(update_fields=['resultado', 'terminada_en'])
+    loot, _ = _take_cell(parcel, player, now)
+    parcel.save()
+    _extraer(player)
+    return Response({
+        'botin': str(loot),
+        'parcel': serialize_parcel(parcel, player),
+        'player': serialize_player(player),
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def quick_raid(request):
+    """Dar por despejada la zona del nido de la celda `x`, `y` sin jugar la incursión."""
+    x, y = _coords(request)
+    if x is None:
+        return Response({'error': 'Faltan coordenadas'}, status=400)
+    player = _player_for_update(request.user)
+    now, _, _ = _tick(player)
+    seen = player.conocidas()
+    mapa, saved, in_range = nidos.a_tiro(player, seen)
+    index = mapa.de.get((x, y))
+    if index not in in_range:
+        return Response({'error': NOT_IN_RANGE}, status=400)
+    card = nidos.ficha(player, mapa, saved, index, conocidas=seen, torres=[])
+    zone = ZonaDeNiebla.objects.get_or_create(
+        planeta=Planeta.de(player), x=card['x'], y=card['y'])[0]
+    zone.incursiones.filter(resultado=Incursion.ABIERTA).update(
+        resultado=Incursion.PERDIDA, terminada_en=now)
+    zone.despejada_en = now
+    zone.save(update_fields=['despejada_en'])
+    player.recordar(mapa.zonas[index].celdas)
+    _extraer(player)
+    return Response({'player': serialize_player(player)})
+
+
 # ── lo que se construye ──────────────────────────────────────────────────────
 
 BAD_MATERIAL = 'Ese material no existe'

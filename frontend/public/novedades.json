@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Conquista rápida, para probar",
+    "texto": "Un interruptor del menú: con él encendido, conquistar una celda o despejar un nido se resuelve al momento, sin jugar."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El tutorial enseña a construir",
     "texto": "Con la primera celda llega un plano y lo que cuesta: lo construyes, lo ves en tu máquina y conoces los extractores.",
     "issue": 899

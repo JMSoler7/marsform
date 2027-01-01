@@ -29,6 +29,7 @@ import { cierraVieja as cierraIncursion } from '../game/incursion/cierraVieja'
 import { cierraVieja as cierraSaqueo } from '../game/saqueo/cierraVieja'
 import WorldMap from '../components/WorldMap'
 import { useDebugShown } from '../game/debug'
+import { esRapida } from '../game/rapida'
 import { repairLeft } from '../game/clock'
 import { inFog, knownCells, nestAt } from '../game/niebla'
 import {
@@ -463,8 +464,23 @@ export default function GamePage() {
     }
   }
 
+  /** Conquista rápida (para probar): ganada sin jugar, y la celda queda elegida. */
+  const conquerNow = async (cell) => {
+    await workAction(() => api.post('/marsform/conquista/rapida/', { x: cell.x, y: cell.y }))
+    loadMap().catch(() => {})
+  }
+  const clearNow = async (nido) => {
+    await workAction(() => api.post('/marsform/incursion/rapida/', { x: nido.x, y: nido.y }))
+    setSelected(null)
+    loadMap().catch(() => {})
+  }
+
   /** Entrar a jugar la celda. El sonido se abre aquí, con el gesto del jugador. */
   const handleConquer = (cell) => {
+    if (esRapida()) {
+      conquerNow(cell)
+      return
+    }
     enciendeSonido()
     setError(null)
     const shown = briefing?.x === cell.x && briefing.y === cell.y ? briefing : null
@@ -502,6 +518,10 @@ export default function GamePage() {
   const handleRaid = (nido, escolta) => {
     // Entrar con la tarjeta de la niebla delante la da por leída.
     if (review == null && step?.key === 'fog') teach(step.ack)
+    if (esRapida()) {
+      clearNow(nido)
+      return
+    }
     enciendeSonido()
     setError(null)
     setRaid({ nido: { x: nido.x, y: nido.y }, escolta })

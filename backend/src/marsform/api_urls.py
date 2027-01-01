@@ -22,6 +22,8 @@ urlpatterns = [
     path('tirador/mejorar/', views.upgrade_gunner, name='upgrade-gunner'),
     path('incursion/nidos/', views.list_nests, name='nests'),
     path('incursion/empezar/', views.start_raid, name='raid-start'),
+    path('conquista/rapida/', views.quick_conquest, name='quick-conquest'),
+    path('incursion/rapida/', views.quick_raid, name='quick-raid'),
     path('incursion/terminar/', views.finish_raid, name='raid-finish'),
     path('player/a-pie/', views.set_on_foot, name='set-on-foot'),
     # ── el saqueo ─────────────────────────────────────────────────────────────
