@@ -16,7 +16,7 @@ import { B, C, lados, T, une, varios } from '../muralla/piezas'
 import { ALTURAS, ESCALA_TRAMOS } from '../../render/medidas'
 import { bastion, baseDeBastion, MODULOS } from './bastiones'
 import { MONTON, pozo } from './pozos'
-import { ciudadela } from './ciudadela'
+import { ciudadela, haz as baliza } from './ciudadela'
 import { ruido } from './ruido'
 import { CS } from './vista'
 
@@ -77,6 +77,7 @@ export function crearPiezas() {
   const nidoVivo = brillo('#ff2a10', 1.6)
   const nidoViejo = brillo('#ff5a1c', 1.8)
   const blanco = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.6 })
+  const rayo = new THREE.MeshBasicMaterial({ color: '#ffc468', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
   const una = (g, m, sombra = true) => [{ g, m, sombra }]
   const apagada = M('#55443a')
 
@@ -94,7 +95,8 @@ export function crearPiezas() {
     /** El Núcleo: la ciudadela (`ciudadela.js`). */
     nucleo: () => {
       const c = ciudadela()
-      return [{ g: c.cuerpo, m: mat.METAL, sombra: true }, { g: c.azul, m: azul, sombra: false }, { g: c.calida, m: calido, sombra: false }]
+      return [{ g: c.cuerpo, m: mat.METAL, sombra: true }, { g: c.azul, m: azul, sombra: false }, { g: c.calida, m: calido, sombra: false },
+        { g: baliza(), m: rayo, sombra: false }]
     },
     /** El filo de la familia: un marco bajo en el suelo, más alto con cada tramo de nivel. */
     peana: () => una(mergeGeometries([[0, -1, 0], [0, 1, 0], [-1, 0, 1], [1, 0, 1]].map(([x, z, g]) => (

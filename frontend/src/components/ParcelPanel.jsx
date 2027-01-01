@@ -1,7 +1,7 @@
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import NieblaPanel from './NieblaPanel'
-import CeldaMuralla from './CeldaMuralla'
+import CeldaMuralla, { Premio } from './CeldaMuralla'
 import ModuloIcono from './ModuloIcono'
 import Precio from './Precio'
 import { Tramos, nombreDeMaquina } from './Maquinas'
@@ -64,6 +64,7 @@ export default function ParcelPanel({
         {parcel.extractor && (
           <Extractor
             material={parcel.extractor} reglas={config?.obras?.extractor} busy={busy}
+            cuantos={[...(parcels?.values() ?? [])].filter((one) => one.owner && one.extractor === parcel.extractor).length}
             onDemolish={() => onDemolish(selected)}
           />
         )}
@@ -231,17 +232,26 @@ function Huecos({ machine, parcels, player, config, elegida, onPick }) {
   )
 }
 
-/** El extractor de una celda tuya (§23). */
-function Extractor({ material, reglas, busy, onDemolish }) {
+/** El extractor de una celda tuya (§23): qué saca, cuánto y lo que suman todos los de su material. */
+function Extractor({ material, reglas, cuantos, busy, onDemolish }) {
   if (!reglas) return null
   return (
     <div className="card" data-testid="extractor">
       <p className="card-title">
-        <ResourceIcon resource={material} size={18} /> Extractor
-        <span className="note" style={{ display: 'block' }}>+{reglas.da} t por victoria</span>
+        Extractor de {material}
+        <span className="note" style={{ display: 'block' }}>Da cada vez que ganas una batalla</span>
       </p>
-      <button type="button" className="btn btn-block" disabled={busy} onClick={onDemolish}>
-        Demoler · +{formatAmount(Math.floor(reglas.monedas / 2))}
+      <div className="celda-premio">
+        <Premio icono={<ResourceIcon resource={material} size={26} />} cifra={`+${reglas.da} t`} nombre={cuantos > 1 ? 'Este' : 'Por victoria'} />
+        {cuantos > 1 && (
+          <Premio
+            icono={<ResourceIcon resource={material} size={26} />} cifra={`+${formatAmount(reglas.da * cuantos)} t`}
+            nombre={`Entre los ${cuantos}`}
+          />
+        )}
+      </div>
+      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onDemolish}>
+        Demoler: vuelven {formatAmount(Math.floor(reglas.monedas / 2))} monedas
       </button>
     </div>
   )

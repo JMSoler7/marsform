@@ -6,12 +6,12 @@
  *
  * Devuelven `{ cuerpo, azul, calida, tono }`: la geometría con color y lo que brilla.
  */
+import { A, D, K, SUELO, Z } from './acero'
 import { estatua } from './automatas'
 import { COLORES } from './colores'
 import { B, C, luces, lados, T, une, varios } from './piezas'
 
 const { PI, cos, sin, min, max } = Math
-const D = '#2f3138'; const Z = '#5c616c'; const A = '#98a0ab'; const K = '#b9bec7'
 const O = '#d9a13a'; const W = '#efe8da'; const V = '#4f5a3a'; const S = '#b59a6a'
 const R = 1.95
 const lado = (i) => (i * PI) / 3 + PI / 6
@@ -63,7 +63,7 @@ function canon(N, x, y, z, s = 1, alza = 0.32) {
 
 /** El recinto, igual para todos: la base, el parapeto, los torreones en `N` y la entrada al sur. */
 const recinto = (N) => [
-  T(Z, [0, 0, 0], [0, 0.3, 0], 2.25, 2.1, 6), T('#3a3d45', [0, 0.28, 0], [0, 0.34, 0], 2, 2, 6),
+  T(Z, [0, 0, 0], [0, 0.3, 0], 2.25, 2.1, 6), T(SUELO, [0, 0.28, 0], [0, 0.34, 0], 2, 2, 6),
   varios(6, (i) => {
     const a = lado(i); const c = cos(a) * R * 0.87; const s = sin(a) * R * 0.87
     if (i === 1) return []

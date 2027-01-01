@@ -6,26 +6,37 @@
  *
  * Devuelve `{ cuerpo, azul, calida }`: la geometría con color y lo que brilla.
  */
+import { A, CANTO, D, K, SUELO, Z } from '../muralla/acero'
 import { B, C, lados, luces, T, une, varios } from '../muralla/piezas'
 
 const { PI, cos, sin } = Math
-const D = '#2f3138'; const Z = '#5c616c'; const A = '#98a0ab'; const K = '#b9bec7'
 const O = '#d9a13a'; const W = '#e8e4da'; const N = '#c65f35'; const V = '#4f5a3a'; const S = '#b59a6a'
 const R = 2
 const lado = (i) => (i * PI) / 3 + PI / 6
+
+/** La nave, más grande que como está modelada y posada en la pista: que mande sobre todo lo demás. */
+const nave = (g) => g.translate(0, -0.4, 0).scale(1.2, 1.35, 1.2).translate(0, 0.4, 0)
+/** El haz de la baliza, de la punta al cielo: se ve desde cualquier rincón del mapa. */
+export const haz = () => {
+  const g = T('#fff', [0, 5.6, 0], [0, 13, 0], 0.1, 0.3, 12)
+  const { position: p, color: c } = g.attributes
+  // Se apaga hacia arriba.
+  for (let i = 0; i < p.count; i++) { const f = p.getY(i) > 9 ? 0 : 1; c.setXYZ(i, f, f, f) }
+  return g
+}
 
 export function ciudadela() {
   const ojos = varios(8, (i) => (i * PI) / 4 + PI / 8)
   return {
     cuerpo: une(
       // La base, en dos alturas, con un lado al sur.
-      T(Z, [0, 0, 0], [0, 0.2, 0], R + 0.14, R + 0.04, 6).rotateY(PI / 6), T('#3a3d45', [0, 0.18, 0], [0, 0.24, 0], R - 0.1, R - 0.1, 6).rotateY(PI / 6),
+      T(Z, [0, 0, 0], [0, 0.2, 0], R + 0.14, R + 0.04, 6).rotateY(PI / 6), T(SUELO, [0, 0.18, 0], [0, 0.24, 0], R - 0.1, R - 0.1, 6).rotateY(PI / 6),
       // El parapeto (menos al sur), con almenas, y los seis torreones.
       varios(6, (i) => {
         const a = lado(i); const x = cos(a) * R * 0.87; const z = sin(a) * R * 0.87
         if (i === 1) return []
-        return [C(A, R * 0.9, 0.42, 0.24, x, 0.44, z, 0, -a + PI / 2, 0, 0.04), C(Z, R * 0.96, 0.08, 0.32, x, 0.68, z, 0, -a + PI / 2, 0, 0.02),
-          varios(3, (k) => C(K, 0.26, 0.13, 0.34, x + sin(a) * (k - 1) * 0.6, 0.78, z - cos(a) * (k - 1) * 0.6, 0, -a + PI / 2, 0, 0.02)),
+        return [C(W, R * 0.9, 0.42, 0.24, x, 0.44, z, 0, -a + PI / 2, 0, 0.04), C(Z, R * 0.96, 0.08, 0.32, x, 0.68, z, 0, -a + PI / 2, 0, 0.02),
+          varios(3, (k) => C(N, 0.26, 0.13, 0.34, x + sin(a) * (k - 1) * 0.6, 0.78, z - cos(a) * (k - 1) * 0.6, 0, -a + PI / 2, 0, 0.02)),
           C(D, 0.44, 0.1, 0.28, x, 0.42, z, 0, -a + PI / 2, 0, 0.02)]
       }),
       varios(6, (i) => { const a = (i * PI) / 3; const x = cos(a) * R; const z = sin(a) * R
@@ -35,8 +46,9 @@ export function ciudadela() {
       C(Z, 1.5, 0.1, 0.7, 0, 0.13, 2.02, 0.22), lados((s) => C(O, 0.08, 0.12, 0.7, s * 0.75, 0.16, 2.02, 0.22, 0, 0, 0.01)),
       lados((s) => varios(3, (k) => B(k % 2 ? '#c4aa78' : S, 0.17, s * (1.15 + k * 0.16), 0.1 + (k === 1 ? 0.15 : 0), 1.98 - k * 0.1, 1.15, 0.55, 0.8, 1))),
       // La pista: el aro, las marcas y los cuatro anclajes.
-      T(Z, [0, 0.22, 0], [0, 0.34, 0], 1.42, 1.36, 20), T(O, [0, 0.34, 0], [0, 0.37, 0], 1.28, 1.28, 20), T('#4a4d56', [0, 0.36, 0], [0, 0.4, 0], 1.16, 1.16, 20),
+      T(Z, [0, 0.22, 0], [0, 0.34, 0], 1.42, 1.36, 20), T(O, [0, 0.34, 0], [0, 0.37, 0], 1.28, 1.28, 20), T(CANTO, [0, 0.36, 0], [0, 0.4, 0], 1.16, 1.16, 20),
       varios(8, (i) => { const a = (i * PI) / 4; return C(W, 0.3, 0.02, 0.09, cos(a) * 0.98, 0.41, sin(a) * 0.98, 0, -a, 0, 0.005) }),
+      nave(une(
       // Las cuatro patas, con su pistón y su zapata.
       varios(4, (i) => {
         const a = (i * PI) / 2 + PI / 4; const x = cos(a); const z = sin(a)
@@ -58,6 +70,7 @@ export function ciudadela() {
       T(N, [0, 2.45, 0], [0, 3.3, 0], 0.82, 0.24, 16), T(K, [0, 2.86, 0], [0, 2.92, 0], 0.62, 0.57, 16), T(Z, [0, 3.3, 0], [0, 3.42, 0], 0.24, 0.2, 10),
       T(K, [0, 3.42, 0], [0, 4.2, 0], 0.05, 0.03, 5), C(K, 0.4, 0.03, 0.03, 0, 3.85, 0, 0, 0, 0, 0.01), C(K, 0.26, 0.03, 0.03, 0, 4, 0, 0, 0, 0, 0.01),
       T(Z, [0.45, 2.9, -0.35], [0.62, 3.2, -0.48], 0.04, 0.04, 5), T(W, [0.62, 3.2, -0.48], [0.8, 3.3, -0.62], 0.08, 0.36, 12), T(D, [0.72, 3.26, -0.56], [0.95, 3.4, -0.74], 0.015, 0.015, 4),
+      )),
       // Alrededor: los depósitos con su manguera, los cajones y el generador.
       lados((r) => [T(W, [-1.32, 0.24, r * 0.32 - 0.55], [-1.32, 0.95, r * 0.32 - 0.55], 0.24, 0.24, 10), B(W, 0.24, -1.32, 0.95, r * 0.32 - 0.55, 1, 0.55, 1, 1),
         T(N, [-1.32, 0.55, r * 0.32 - 0.55], [-1.32, 0.66, r * 0.32 - 0.55], 0.25, 0.25, 10)]),
@@ -73,8 +86,8 @@ export function ciudadela() {
       const a = lado(i)
       return i === 1 ? [] : C('#fff', R * 0.78, 0.05, 0.05, cos(a) * (R * 0.87 + 0.14), 0.56, sin(a) * (R * 0.87 + 0.14), 0, -a + PI / 2, 0, 0.01)
     })),
-    calida: luces(ojos.map((a) => B('#fff', 0.09, cos(a) * 0.87, 2.14, sin(a) * 0.87, 1, 1, 1, 1)), B('#fff', 0.1, 0, 4.25, 0, 1, 1, 1, 1),
-      T('#fff', [0, 0.56, 0], [0, 0.6, 0], 0.5, 0.5, 14), C('#fff', 0.3, 0.1, 0.03, 0, 1.78, 0.95, 0, 0, 0, 0.01),
+    calida: luces(nave(une(ojos.map((a) => B('#fff', 0.13, cos(a) * 0.87, 2.14, sin(a) * 0.87, 1, 1, 1, 1)), B('#fff', 0.2, 0, 4.25, 0, 1, 1, 1, 1),
+      T('#fff', [0, 0.56, 0], [0, 0.6, 0], 0.5, 0.5, 14), C('#fff', 0.3, 0.1, 0.03, 0, 1.78, 0.95, 0, 0, 0, 0.01))),
       C('#fff', 0.22, 0.12, 0.03, -1.1, 1.53, 1.38, 0.35, 0.5, 0, 0.01), C('#fff', 0.22, 0.12, 0.03, 1.2, 1.83, -1.48, 0.35, 2.6, 0, 0.01)),
   }
 }
