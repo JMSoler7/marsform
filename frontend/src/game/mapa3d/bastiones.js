@@ -6,10 +6,10 @@
  *
  * Devuelven `{ cuerpo, azul, calida }`: la geometría con color y lo que brilla.
  */
+import { A, CANTO, D, K, SUELO, Z } from '../muralla/acero'
 import { B, C, lados, luces, T, une, varios } from '../muralla/piezas'
 
 const { PI, cos, sin } = Math
-const D = '#2f3138'; const Z = '#5c616c'; const A = '#98a0ab'; const K = '#b9bec7'
 const O = '#d9a13a'; const W = '#efe8da'; const V = '#4f5a3a'
 const METAL = '#c65f35'; const MINERAL = '#b0569a'; const HIELO = '#7fc4d8'
 const R = 1.38
@@ -18,7 +18,7 @@ const lado = (i) => (i * PI) / 3 + PI / 6
 /** La plataforma: el suelo, el parapeto (menos al sur), los postes en `c` y el plato. */
 const plataforma = (c) => [
   // Girados para que un lado, y no un vértice, mire al sur: ahí van las luces del nivel.
-  T(Z, [0, 0, 0], [0, 0.1, 0], R + 0.16, R + 0.1, 6).rotateY(PI / 6), T('#3a3d45', [0, 0.09, 0], [0, 0.13, 0], R - 0.06, R - 0.06, 6).rotateY(PI / 6),
+  T(Z, [0, 0, 0], [0, 0.1, 0], R + 0.16, R + 0.1, 6).rotateY(PI / 6), T(SUELO, [0, 0.09, 0], [0, 0.13, 0], R - 0.06, R - 0.06, 6).rotateY(PI / 6),
   varios(6, (i) => {
     const a = lado(i); const x = cos(a) * R * 0.87; const z = sin(a) * R * 0.87
     if (i === 1) return []
@@ -29,7 +29,7 @@ const plataforma = (c) => [
   }),
   varios(6, (i) => { const a = (i * PI) / 3; const x = cos(a) * R; const z = sin(a) * R
     return [T(Z, [x, 0.1, z], [x, 0.82, z], 0.16, 0.13, 6), T(c, [x, 0.82, z], [x, 0.9, z], 0.18, 0.18, 6), T(K, [x, 0.9, z], [x, 0.97, z], 0.13, 0.07, 6)] }),
-  T(Z, [0, 0.12, 0], [0, 0.22, 0], 0.78, 0.72, 12), T(O, [0, 0.22, 0], [0, 0.25, 0], 0.68, 0.68, 12), T(Z, [0, 0.24, 0], [0, 0.28, 0], 0.58, 0.58, 12),
+  T(Z, [0, 0.12, 0], [0, 0.22, 0], 1.15, 1.1, 12), T(c, [0, 0.22, 0], [0, 0.25, 0], 1.05, 1.05, 12), T(Z, [0, 0.24, 0], [0, 0.28, 0], 0.86, 0.86, 12),
 ]
 const luzAzul = () => varios(6, (i) => {
   const a = lado(i)
@@ -119,7 +119,7 @@ const PIEZAS = {
 
 export const MODULOS = Object.keys(PIEZAS)
 /** La pieza, más grande que como está modelada, sin despegarla del plato. */
-const CRECE = 1.28
+const CRECE = 1.6
 const grande = (g) => g.scale(CRECE, CRECE, CRECE).translate(0, 0.28 * (1 - CRECE), 0)
 
 export function bastion(key) {
@@ -133,4 +133,4 @@ export function bastion(key) {
 }
 
 /** La base de un módulo, de alto 1 (se estira con su nivel): hexagonal, como su bastión. */
-export const baseDeBastion = () => une(T('#4a4d56', [0, 0, 0], [0, 1, 0], 1.85, 1.85, 6), T('#3a3d45', [0, 0.82, 0], [0, 0.9, 0], 1.89, 1.89, 6)).rotateY(PI / 6)
+export const baseDeBastion = () => une(T(CANTO, [0, 0, 0], [0, 1, 0], 1.85, 1.85, 6), T(SUELO, [0, 0.82, 0], [0, 0.9, 0], 1.89, 1.89, 6)).rotateY(PI / 6)

@@ -6,16 +6,16 @@
  *
  * Devuelve `{ cuerpo, azul, calida }`: la geometría con color y lo que brilla.
  */
+import { A, D, K, SUELO, Z } from '../muralla/acero'
 import { B, C, lados, luces, T, une, varios } from '../muralla/piezas'
 
 const { PI, cos, sin } = Math
-const D = '#2f3138'; const Z = '#5c616c'; const A = '#98a0ab'; const K = '#b9bec7'
 const O = '#d9a13a'; const W = '#efe8da'
 export const COLOR = { hielo: '#7fc4d8', metales: '#c65f35', minerales: '#b0569a' }
 const R = 1.85
 const lado = (i) => (i * PI) / 3 + PI / 6
 /** Dónde va el montón de lo extraído, y a qué escala. */
-export const MONTON = { x: 0.95, z: 0.8, s: 1.05 }
+export const MONTON = { x: 0.85, z: 0.72, s: 1.4 }
 
 export function pozo(material) {
   const c = COLOR[material]
@@ -23,7 +23,7 @@ export function pozo(material) {
   const pata = (s, r, y) => { const k = 0.8 - ((y - 0.15) / 2.45) * 0.6; return [s * k - 0.35, y, r * k - 0.3] }
   return {
     cuerpo: une(
-      T(Z, [0, 0, 0], [0, 0.14, 0], R + 0.1, R, 6).rotateY(PI / 6), T('#3a3d45', [0, 0.13, 0], [0, 0.17, 0], R - 0.14, R - 0.14, 6).rotateY(PI / 6),
+      T(Z, [0, 0, 0], [0, 0.14, 0], R + 0.1, R, 6).rotateY(PI / 6), T(SUELO, [0, 0.13, 0], [0, 0.17, 0], R - 0.14, R - 0.14, 6).rotateY(PI / 6),
       // El bordillo, con su franja al sur, y los postes.
       varios(6, (i) => {
         const a = lado(i); const x = cos(a) * R * 0.87; const z = sin(a) * R * 0.87
@@ -33,11 +33,11 @@ export function pozo(material) {
       varios(6, (i) => { const a = (i * PI) / 3; const x = cos(a) * R; const z = sin(a) * R
         return [T(Z, [x, 0.14, z], [x, 0.7, z], 0.17, 0.14, 6), T(c, [x, 0.7, z], [x, 0.79, z], 0.19, 0.19, 6), T(K, [x, 0.79, z], [x, 0.86, z], 0.14, 0.08, 6)] }),
       // La torre: cuatro patas, tres cercos, las cruces y la pasarela.
-      lados((s) => lados((r) => T(O, pata(s, r, 0.15), pata(s, r, 2.6), 0.07, 0.055, 5))),
+      lados((s) => lados((r) => T(c, pata(s, r, 0.15), pata(s, r, 2.6), 0.11, 0.085, 5))),
       varios(3, (n) => { const y = 0.85 + n * 0.62
-        return lados((s) => [T('#b98a34', pata(s, -1, y), pata(s, 1, y), 0.035, 0.035, 4), T('#b98a34', pata(-1, s, y), pata(1, s, y), 0.035, 0.035, 4)]) }),
+        return lados((s) => [T(W, pata(s, -1, y), pata(s, 1, y), 0.035, 0.035, 4), T(W, pata(-1, s, y), pata(1, s, y), 0.035, 0.035, 4)]) }),
       varios(3, (n) => { const y = 0.24 + n * 0.62
-        return lados((s) => [T('#b98a34', pata(s, -1, y), pata(s, 1, y + 0.6), 0.025, 0.025, 4), T('#b98a34', pata(-1, s, y), pata(1, s, y + 0.6), 0.025, 0.025, 4)]) }),
+        return lados((s) => [T(W, pata(s, -1, y), pata(s, 1, y + 0.6), 0.025, 0.025, 4), T(W, pata(-1, s, y), pata(1, s, y + 0.6), 0.025, 0.025, 4)]) }),
       lados((s) => lados((r) => T(Z, [s * 0.82 - 0.35, 0.14, r * 0.82 - 0.3], [s * 0.82 - 0.35, 0.24, r * 0.82 - 0.3], 0.16, 0.13, 6))),
       // El motor en lo alto, con su volante, y el balancín.
       C(A, 0.78, 0.46, 0.7, -0.35, 2.8, -0.3, 0, 0, 0, 0.06), C(c, 0.86, 0.08, 0.78, -0.35, 3.06, -0.3, 0, 0, 0, 0.02),

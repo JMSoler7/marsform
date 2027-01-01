@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Edificios que se distinguen",
+    "texto": "Los edificios se distinguen mejor en el mapa, el Núcleo destaca sobre todos y la ficha del extractor dice cuánto da."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "La conquista rápida, solo para probar",
     "texto": "La conquista rápida, que es para probar, solo la tienen las cuentas de pruebas.",
     "interno": true
