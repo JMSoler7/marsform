@@ -112,7 +112,8 @@ export function tutorialStep(state) {
   if (mine.length === 0) return null
 
   // ── la única batalla ──────────────────────────────────────────────────────
-  if (mine.length < 2) return { ...takeStep(state), goal: 0 }
+  // Se empieza con dos celdas: la del taller y la que lo une con el Núcleo.
+  if (mine.length < 3) return { ...takeStep(state), goal: 0 }
 
   // ── el módulo, la mejora del tirador y el extractor ───────────────────────
   const barras = player?.tirador?.barras ?? []

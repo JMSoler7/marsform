@@ -85,7 +85,7 @@ class SinAutomataTests(ColonyTests):
 
     def test_conquistar_sin_automata_libre(self):
         # La primera partida se lleva todas las plazas; la segunda ya no encuentra ninguna.
-        ox, oy = self.player.parcels.values_list('x', 'y').get()
+        ox, oy = self.player.parcels.filter(level=1).values_list('x', 'y').get()
         self.assertNotIn('error', self.post('conquista/empezar/', x=ox + 1, y=oy))
         respuesta = self.post('conquista/empezar/', x=ox - 1, y=oy)
         self.assertEqual(respuesta.get('error'), views.NO_FREE_AUTOMATA)

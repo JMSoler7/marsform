@@ -124,7 +124,7 @@ class ExtractorTests(TestCase):
         def vida():
             ConquistaJugada.objects.all().delete()
             response = self.client.post(
-                API + 'conquista/empezar/', {'x': self.x, 'y': self.y - 1},
+                API + 'conquista/empezar/', {'x': self.x, 'y': self.y + 1},
                 content_type='application/json')
             self.assertEqual(response.status_code, 201, response.content)
             return response.json()['automatas'][0]['vida']

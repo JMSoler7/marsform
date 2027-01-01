@@ -28,18 +28,15 @@ class NucleoEncerradoTests(SimpleTestCase):
         self.assertEqual(hecho.returncode, 0, hecho.stderr)
         return json.loads(hecho.stdout)
 
-    def test_recien_aterrizado_queda_fuera(self):
-        self.assertFalse(self.encerrado([(0, 1)]))
+    def test_recien_aterrizado_queda_dentro(self):
+        self.assertTrue(self.encerrado([(0, 2), (0, 1)]))
 
-    def test_con_un_solo_lado_ganado_sigue_fuera(self):
-        # La diagonal de arriba a la derecha aún tiene candado.
-        self.assertFalse(self.encerrado([(0, 1), (-1, 0)]))
+    def test_sin_celda_a_un_lado_queda_fuera(self):
+        # Ni a dos celdas ni en diagonal.
+        self.assertFalse(self.encerrado([(0, 2), (1, 1)]))
 
     def test_con_las_ocho_vecinas_propias_queda_dentro(self):
         self.assertTrue(self.encerrado(VECINAS))
-
-    def test_con_las_vecinas_tocando_la_colonia_queda_dentro(self):
-        self.assertTrue(self.encerrado([(0, 1), (-1, 0), (1, 0)]))
 
     def test_cuenta_desde_el_origen_que_se_le_da(self):
         self.assertTrue(self.encerrado([(5, 4), (4, 3), (6, 3)], origen=(5, 3)))
