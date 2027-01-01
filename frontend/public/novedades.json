@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Oruga: matar levanta el muro y el asedio acaba sin bichos",
+    "texto": "En el asedio de la oruga, el muro ahora se levanta matando bichos: cada uno sube un trozo y, cuando cae el último, la celda es tuya.",
+    "pr": 917,
+    "issue": 910
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Módulos: anexionados al taller y con nivel que sube con monedas",
     "texto": "Los módulos se construyen pegados al taller de su máquina y suben de nivel con monedas; como el mapa cambia, las partidas empiezan de cero.",
     "pr": 915,
