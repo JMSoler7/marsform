@@ -131,6 +131,8 @@ class Player(models.Model):
     # Los módulos ganados que aún no están montados: `[{chasis, modulo, niveles}]`. Esperan a que
     # haya una máquina de su chasis o a que el jugador elija en cuál van. Ver `motor.modulos`.
     modulos_guardados = models.JSONField(default=list, blank=True)
+    # Los planos que tiene: las claves de los módulos que puede construir (§23).
+    planos = models.JSONField(default=list, blank=True)
     # Las barras del tirador compradas con monedas, `{key: nivel}`.
     tirador = models.JSONField(default=dict, blank=True)
     # El aviso de que las cocheras cambiaron (#704), pendiente de cerrar: `quitadas` y `devuelto`.
@@ -836,6 +838,10 @@ class Parcel(models.Model):
     extractor = models.CharField(
         max_length=12, blank=True, default='',
         help_text='El material que saca el extractor de esta celda. Vacío: no hay extractor')
+    # El módulo construido en esta celda y la máquina que mejora (§23). Su nivel va en la máquina.
+    modulo = models.CharField(max_length=16, blank=True, default='')
+    modulo_soldier = models.ForeignKey(
+        'Soldier', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es

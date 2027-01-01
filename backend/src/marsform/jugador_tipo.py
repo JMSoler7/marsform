@@ -2,16 +2,16 @@
 (`marsform.medida`, `npm --prefix frontend run mide`); el juego no lo usa. Sin base de datos.
 
 Recorre la conquista celda a celda con las reglas de verdad: el reparto de talleres
-(`terrain.cache_map`), lo que paga una celda (`motor.toma`), el módulo que guarda (`motor.modulos`)
-y los precios del tirador. **Las suposiciones**, que no son reglas del juego:
+(`terrain.cache_map`), lo que paga una celda (`motor.toma`), su material y su plano (`motor.obras`,
+`motor.modulos`) y los precios de los módulos y del tirador. **Las suposiciones**, que no son reglas del juego:
 
 - Toma **todas** las celdas, anillo a anillo, las de un anillo en un orden que sale de la semilla.
   «Llegar al anillo N» es haber tomado todas las de los anteriores y ninguna del N. La niebla no le
   para: se da por hecho que hace las incursiones que necesita.
 - Gana a la primera cada celda y no pierde ni el tiempo ni la máquina por el camino.
-- Cada módulo va a la máquina de su chasis que menos niveles de módulo tenga (a igualdad, la más
-  antigua). Sin máquina de ese chasis, se guarda y se le monta todo a la primera que consiga.
-- Las monedas se gastan en cuanto llegan, siempre en la barra más barata que se pueda subir.
+- Construye módulos en cuanto puede, en las celdas sin taller: siempre para la máquina con menos
+  niveles de módulo (a igualdad, la más antigua). No construye extractores.
+- Las monedas que sobran van a la barra del tirador más barata que se pueda subir.
 - **Solo cobra de las celdas** (botín y cofre). No saquea: el saqueo se mide aparte.
 - Sale con las máquinas de más `fuerza`; a igualdad, las de más módulos, y a igualdad, las más
   antiguas. A un saqueo o a un nido va con el primer Trípode y los dos primeros de los demás.
@@ -22,8 +22,8 @@ import json
 from django.conf import settings
 
 from . import terrain
-from .catalogo import CHASIS, DIRECTORIO, MURALLA
-from .motor import modulos, muralla, niebla, saqueo, toma
+from .catalogo import CHASIS, DIRECTORIO, MURALLA, OBRAS
+from .motor import modulos, muralla, niebla, obras, reservas, saqueo, toma
 
 NOMBRES = {
     one['key']: one['name']
@@ -60,27 +60,42 @@ class _Jugador:
     def __init__(self, semilla):
         self.semilla = semilla
         self.maquinas = []
-        self.guardados = []
+        self.planos = []
+        self.material = dict.fromkeys(reservas.CLASES, 0)
+        self.libres = 0
         self.tirador = {}
         self.monedas = 0
         self.colonia = {niebla.celda_de_aterrizaje(ajustes=settings)}
         self.nueva(settings.GAME_STARTING_CHASSIS)
 
     def nueva(self, chasis):
-        maquina = {'chasis': chasis, 'modulos': {}}
-        if not any(one['chasis'] == chasis for one in self.maquinas):
-            for premio in [one for one in self.guardados if one['chasis'] == chasis]:
-                maquina['modulos'] = modulos.montar(maquina['modulos'], premio)
-                self.guardados.remove(premio)
-        self.maquinas.append(maquina)
+        self.maquinas.append({'chasis': chasis, 'modulos': {}})
 
-    def premio(self, premio):
-        suyas = [one for one in self.maquinas if one['chasis'] == premio['chasis']]
-        if not suyas:
-            self.guardados.append(premio)
-            return
-        maquina = min(suyas, key=niveles)
-        maquina['modulos'] = modulos.montar(maquina['modulos'], premio)
+    def construir(self):
+        """Levanta módulos mientras le queden celdas y le llegue para alguno."""
+        tope = OBRAS['modulo']['tope']
+        while self.libres:
+            posibles = []
+            for i, maquina in enumerate(self.maquinas):
+                for uno in modulos.sirven(maquina['chasis'], reglas=MURALLA):
+                    key = uno['key']
+                    if key not in self.planos or maquina['modulos'].get(key, 0) >= tope:
+                        continue
+                    coste = obras.coste_de_modulo(key, reglas=OBRAS)
+                    monedas = coste.pop('money')
+                    if monedas <= self.monedas and all(
+                            self.material[m] >= n for m, n in coste.items()):
+                        posibles.append(
+                            (niveles(maquina), i, maquina['modulos'].get(key, 0), key))
+            if not posibles:
+                return
+            _, i, nivel, key = min(posibles)
+            coste = obras.coste_de_modulo(key, reglas=OBRAS)
+            self.monedas -= coste.pop('money')
+            for material, cantidad in coste.items():
+                self.material[material] -= cantidad
+            self.maquinas[i]['modulos'][key] = nivel + 1
+            self.libres -= 1
 
     def tomar(self, x, y):
         """Toma la celda `(x, y)` y devuelve las monedas que paga."""
@@ -95,11 +110,17 @@ class _Jugador:
         self.colonia.add((x, y))
         if chasis is None:
             azar = terrain.cell_hash(x * 7 + self.semilla, y * 13 + self.semilla * 3)
-            self.premio(modulos.premio(anillo, azar, especial=jefe, reglas=MURALLA))
+            plano = modulos.plano(anillo, azar, self.planos, reglas=MURALLA)
+            if plano:
+                self.planos.append(plano)
+            material, cantidad = obras.material_de(azar, especial=jefe, reglas=OBRAS)
+            self.material[material] += cantidad
+            self.libres += 1
         else:
             self.nueva(chasis)
         monedas = int(paga.botin + paga.cofre)
         self.monedas += monedas
+        self.construir()
         self.gastar()
         return monedas
 

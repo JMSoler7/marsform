@@ -1,8 +1,6 @@
 """Talleres y módulos repartidos por el mapa, y el tirador con sus barras (#831)."""
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
-
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
@@ -56,40 +54,27 @@ class RepartoDeTalleresTests(SimpleTestCase):
         self.assertNotEqual(self.talleres(42), self.talleres(43))
 
 
-class PremioTests(SimpleTestCase):
+class PlanoTests(SimpleTestCase):
 
-    def premio(self, anillo, azar, especial=False):
-        return modulos.premio(anillo, azar, especial=especial, reglas=MURALLA)
+    def plano(self, anillo, azar, tengo):
+        return modulos.plano(anillo, azar, tengo, reglas=MURALLA)
 
-    def test_ninguna_celda_sale_vacia_y_siempre_da_lo_mismo(self):
-        for anillo in (1, 5, 6, 12, 13, 20):
-            for azar in range(0, 60000, 37):
-                uno = self.premio(anillo, azar)
-                self.assertIn(uno['chasis'], CHASIS)
-                self.assertIn(
-                    uno['modulo'], [m['key'] for m in modulos.sirven(uno['chasis'], reglas=MURALLA)])
-                self.assertGreaterEqual(uno['niveles'], 1)
-                self.assertEqual(uno, self.premio(anillo, azar))
+    def test_sin_ninguno_sale_seguro_y_nunca_uno_que_ya_tengas(self):
+        for azar in range(0, 3000, 7):
+            self.assertEqual(self.plano(1, azar, []), 'blindaje')
+            uno = self.plano(1, azar, ['blindaje'])
+            self.assertNotEqual(uno, 'blindaje')
+            self.assertEqual(uno, self.plano(1, azar, ['blindaje']))
 
-    def test_lejos_vale_mas_y_la_pieza_propia_no_sale_cerca(self):
+    def test_solo_a_veces_y_la_pieza_propia_no_sale_cerca(self):
         def salen(anillo):
-            return [self.premio(anillo, azar) for azar in range(0, 60000, 37)]
+            return {self.plano(anillo, azar, ['blindaje']) for azar in range(0, 3000)}
 
-        cerca, lejos = salen(4), salen(15)
-        self.assertNotIn(modulos.PROPIA, {uno['modulo'] for uno in cerca})
-        self.assertIn(modulos.PROPIA, {uno['modulo'] for uno in lejos})
-        self.assertGreater(
-            max(uno['niveles'] for uno in lejos), max(uno['niveles'] for uno in cerca))
-        # Cerca solo salen los chasis que se encuentran antes.
-        self.assertEqual({uno['chasis'] for uno in cerca}, {'raso', 'cryo', 'mortero'})
-        self.assertEqual({uno['chasis'] for uno in lejos}, set(CHASIS))
-        # Y pegado al aterrizaje, solo de Trípode: el primer módulo tiene que servir.
-        self.assertEqual({uno['chasis'] for uno in salen(2)}, {'raso'})
-
-    def test_las_celdas_guardadas_y_los_nidos_dan_mas(self):
-        azar = next(a for a in range(1000) if self.premio(3, a)['modulo'] != modulos.PROPIA)
-        self.assertGreater(
-            self.premio(3, azar, especial=True)['niveles'], self.premio(3, azar)['niveles'])
+        self.assertIn(None, salen(3))
+        self.assertNotIn(modulos.PROPIA, salen(3))
+        self.assertIn(modulos.PROPIA, salen(9))
+        todos = [one['key'] for one in modulos.lista(reglas=MURALLA)]
+        self.assertIsNone(self.plano(9, 0, todos))
 
 
 class ModulosDeLaMaquinaTests(SimpleTestCase):
@@ -183,24 +168,13 @@ class ApiTests(TestCase):
         mapa = self.client.get(API + 'map/', {'cx': x, 'cy': y, 'radius': 1}).json()
         return next(one for one in mapa if (one['x'], one['y']) == (x, y))
 
-    def premio_de(self, x, y):
-        seed = self.player.map_seed
-        parcel = Parcel(x=x, y=y)
-        return modulos.premio(
-            parcel.ring, terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3),
-            especial=parcel.is_boss, reglas=MURALLA)
-
-    def celda_con(self, chasis, propio=True):
-        """Una celda pegada al aterrizaje cuyo módulo es (o no es) de este chasis."""
+    def celda_libre(self):
+        """Una celda sin taller pegada al aterrizaje."""
         cx, cy = find_landing_cell()
         talleres = terrain.cache_map(self.player.map_seed)
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (1, 1), (-1, 1), (0, -1), (1, -1), (-1, -1)):
-            x, y = cx + dx, cy + dy
-            if (x, y) in talleres or (x, y) == tuple(settings.GAME_ORIGIN):
-                continue
-            if (self.premio_de(x, y)['chasis'] == chasis) == propio:
-                return x, y
-        self.fail('esta semilla no tiene una celda así junto al aterrizaje')
+        return next(
+            (cx + dx, cy + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if (cx + dx, cy + dy) not in talleres and (cx + dx, cy + dy) != tuple(settings.GAME_ORIGIN))
 
     def test_se_empieza_con_un_tripode_sin_modulos_y_el_tirador_a_cero(self):
         partida = self.jugador()
@@ -215,37 +189,21 @@ class ApiTests(TestCase):
                          'perforadoras', 'expedicion', 'ahora'):
             self.assertNotIn(retirado, partida)
 
-    def test_ganar_una_celda_monta_su_modulo_en_la_unica_maquina(self):
-        x, y = self.celda_con('raso')
-        esperado = self.premio_de(x, y)
+    def test_ganar_la_primera_celda_da_material_y_un_plano(self):
+        x, y = self.celda_libre()
         ficha = self.client.get(API + 'parcels/briefing/', {'x': x, 'y': y}).json()
-        self.assertEqual(ficha['premio'], 'modulo')
-        self.assertNotIn(esperado['modulo'], str(ficha.get('enterrado')))
+        self.assertEqual(ficha['premio'], 'plano')
 
         final = self.ganar(x, y)
 
         premio = final['premio']
-        self.assertEqual(premio['modulo']['modulo'], esperado['modulo'])
-        self.assertFalse(premio['elegir'])
-        tripode = Soldier.objects.get(parcel__owner=self.player)
-        self.assertEqual(premio['soldier'], tripode.pk)
-        self.assertEqual(tripode.modulos, {esperado['modulo']: esperado['niveles']})
-        self.assertEqual(final['player']['modulos_guardados'], [])
-        # La celda lo recuerda, también al volver a pedir el mapa.
-        for celda in (final['parcel'], self.celda_del_mapa(x, y)):
-            self.assertEqual(celda['premio']['modulo'], esperado['modulo'])
-            self.assertEqual(celda['premio']['niveles'], esperado['niveles'])
-            self.assertEqual(celda['premio']['soldier'], tripode.pk)
-
-    def test_una_celda_ganada_antes_dice_el_modulo_pero_no_la_maquina(self):
-        x, y = self.celda_con('raso')
-        self.ganar(x, y)
-        Parcel.objects.filter(x=x, y=y, owner=self.player).update(premio=None)
-
-        premio = self.celda_del_mapa(x, y)['premio']
-
-        self.assertEqual(premio['modulo'], self.premio_de(x, y)['modulo'])
-        self.assertIsNone(premio['soldier'])
+        self.assertEqual((premio['plano'], premio['nombre']), ('blindaje', 'Blindaje'))
+        self.assertEqual([one['key'] for one in final['player']['planos']], ['blindaje'])
+        reservas = {one['key']: int(one['cantidad']) for one in final['player']['reservas']}
+        self.assertEqual(reservas[premio['material']], premio['cantidad'])
+        # No monta nada, y la celda lo recuerda al volver a pedir el mapa.
+        self.assertEqual(Soldier.objects.get(parcel__owner=self.player).modulos, {})
+        self.assertEqual(self.celda_del_mapa(x, y)['premio']['plano'], 'blindaje')
 
     def test_el_modulo_cambia_las_cifras_con_las_que_se_pelea(self):
         antes = self.post('conquista/empezar/', x=1, y=1).json()['automatas'][0]
@@ -255,24 +213,12 @@ class ApiTests(TestCase):
         self.assertGreater(despues['vida'], antes['vida'])
         self.assertEqual(despues['dano'], antes['dano'])
 
-    def test_sin_maquina_de_ese_chasis_se_guarda_y_su_taller_lo_monta(self):
-        # Junto al aterrizaje todos los módulos son de Trípode, así que el de Nevera se pone a mano.
-        x, y = self.celda_con('raso')
+    def guardar(self, *premios):
+        Player.objects.filter(pk=self.player.pk).update(modulos_guardados=list(premios))
+
+    def test_lo_guardado_de_antes_lo_monta_su_taller(self):
         esperado = {'chasis': 'cryo', 'modulo': 'blindaje', 'niveles': 1}
-
-        with patch.object(modulos, 'premio', return_value=dict(esperado)):
-            final = self.ganar(x, y)
-
-        self.assertIsNone(final['premio']['soldier'])
-        self.assertFalse(final['premio']['elegir'])
-        guardados = final['player']['modulos_guardados']
-        self.assertEqual([(g['chasis'], g['modulo']) for g in guardados],
-                         [(esperado['chasis'], esperado['modulo'])])
-
-        self.assertIsNone(final['parcel']['premio']['soldier'])
-        self.assertEqual(guardados[0]['celda'], final['parcel']['premio']['celda'])
-
-        # Al encontrar el taller de ese chasis, la máquina sale con lo guardado puesto.
+        self.guardar(esperado)
         seed = self.player.map_seed
         tx, ty = next(c for c, k in terrain.cache_map(seed).items() if k == esperado['chasis'])
         for paso_x, paso_y in ((tx - 1, ty), (tx + 1, ty), (tx, ty - 1), (tx, ty + 1)):
@@ -283,29 +229,18 @@ class ApiTests(TestCase):
                 break
         # Con cualquier tipo de celda vale; el ayudante `ganar` juega murallas.
         self.assertEqual(self.post('player/a-pie/', activas=False).status_code, 200)
-        ficha = self.client.get(API + 'parcels/briefing/', {'x': tx, 'y': ty}).json()
-        self.assertEqual(ficha['premio'], 'taller')
+
         final = self.ganar(tx, ty)
 
         self.assertEqual(final['premio']['taller'], esperado['chasis'])
         nueva = Soldier.objects.get(pk=final['premio']['soldier'])
         self.assertEqual(nueva.modulos, {esperado['modulo']: esperado['niveles']})
         self.assertEqual(final['player']['modulos_guardados'], [])
-        premio = self.celda_del_mapa(x, y)['premio']
-        self.assertEqual((premio['modulo'], premio['soldier']), (esperado['modulo'], nueva.pk))
 
-    def test_con_dos_maquinas_se_elige_y_repetir_sube_de_nivel(self):
+    def test_lo_guardado_de_antes_se_monta_a_mano_y_sube_de_nivel(self):
         segundo = self.taller('raso', 5)
-        primero = Soldier.objects.exclude(pk=segundo.pk).get(parcel__owner=self.player)
-        x, y = self.celda_con('raso')
-        esperado = self.premio_de(x, y)
-
-        final = self.ganar(x, y)
-
-        self.assertTrue(final['premio']['elegir'])
-        self.assertEqual(final['premio']['indice'], 0)
-        self.assertEqual(
-            [one['numero'] for one in final['player']['soldiers']], [1, 2])
+        premio = {'chasis': 'raso', 'modulo': 'blindaje', 'niveles': 2}
+        self.guardar(premio)
         self.assertEqual(self.post('maquinas/montar/', indice=0, soldier=999999).status_code, 400)
         self.assertEqual(self.post('maquinas/montar/', indice=5, soldier=segundo.pk).status_code, 400)
 
@@ -313,18 +248,10 @@ class ApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['player']['modulos_guardados'], [])
-        self.assertEqual(response.json()['parcel']['premio']['soldier'], segundo.pk)
-        self.assertEqual(self.celda_del_mapa(x, y)['premio']['soldier'], segundo.pk)
-        segundo.refresh_from_db()
-        primero.refresh_from_db()
-        self.assertEqual(segundo.modulos, {esperado['modulo']: esperado['niveles']})
-        self.assertEqual(primero.modulos, {})
-
-        # Otro igual en la misma máquina: sube de nivel.
-        Player.objects.filter(pk=self.player.pk).update(modulos_guardados=[esperado])
+        self.guardar(premio)
         self.post('maquinas/montar/', indice=0, soldier=segundo.pk)
         segundo.refresh_from_db()
-        self.assertEqual(segundo.modulos, {esperado['modulo']: esperado['niveles'] * 2})
+        self.assertEqual(segundo.modulos, {'blindaje': 4})
 
     def test_un_modulo_no_se_monta_en_una_maquina_de_otro_chasis(self):
         nevera = self.taller('cryo', 5)

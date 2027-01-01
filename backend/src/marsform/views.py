@@ -29,7 +29,7 @@ from .motor import (
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
-    azar_de_premio,
+    azar_de_premio, serialize_premio,
     tipo_de_celda,
 )
 
@@ -547,9 +547,8 @@ def _premiar(parcel, player, taller):
     """Lo que se descubre al ganar una celda (#831), ya guardado en `player` (sin `save`).
 
     Un **taller** es una máquina nueva; si es la primera de su chasis, se le montan los módulos que
-    estuvieran guardados para él. Cualquier otra celda da un **módulo**: se monta solo si hay una
-    única máquina de su chasis; si no hay ninguna o hay varias, se guarda (`elegir` dice cuál de las
-    dos cosas pasa).
+    estuvieran guardados para él. Cualquier otra celda da **material** y, a veces, un **plano**
+    (§23).
     """
     if taller is not None:
         chasis = taller.parcel.blueprint.key
@@ -567,21 +566,14 @@ def _premiar(parcel, player, taller):
                 'soldier': taller.pk}
     if parcel.is_origin:
         return None
-    premio = modulos.premio(
-        parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed),
-        especial=parcel.is_boss, reglas=MURALLA)
-    suyas = _maquinas_de(player, premio['chasis'])
-    parcel.premio = {**premio, 'soldier': None}
-    if len(suyas) == 1:
-        _montar(suyas[0], premio)
-        parcel.premio['soldier'] = suyas[0].pk
-        return {'modulo': serialize_modulo(premio), 'soldier': suyas[0].pk, 'elegir': False}
-    # El guardado apunta a su celda, para que ésta se entere cuando se monte.
-    if parcel.pk is None:
-        parcel.save()
-    player.modulos_guardados = [*(player.modulos_guardados or []), {**premio, 'celda': parcel.pk}]
-    return {'modulo': serialize_modulo(premio), 'soldier': None, 'elegir': len(suyas) > 1,
-            'indice': len(player.modulos_guardados) - 1}
+    azar = azar_de_premio(parcel.x, parcel.y, player.map_seed)
+    plano = modulos.plano(parcel.ring, azar, player.planos, reglas=MURALLA)
+    material, cantidad = obras.material_de(azar, especial=parcel.is_boss, reglas=OBRAS)
+    player.earn(material, Decimal(cantidad))
+    if plano:
+        player.planos = [*player.planos, plano]
+    parcel.premio = {'plano': plano, 'material': material, 'cantidad': cantidad}
+    return serialize_premio(parcel, player)
 
 
 def _averiar(unit, repair, now):
@@ -893,6 +885,9 @@ BAD_MATERIAL = 'Ese material no existe'
 NOT_EMPTY = 'Aquí no cabe nada más'
 NO_MONEY = 'No te llegan las monedas'
 NOTHING_BUILT = 'Aquí no hay nada que demoler'
+NO_PLAN = 'No tienes su plano'
+MAXED = 'Ese módulo ya está al máximo en esa máquina'
+NO_FUNDS = 'No te llega para pagarlo'
 
 
 def _extraer(player):
@@ -928,7 +923,8 @@ def build_extractor(request):
     parcel = player.celdas().filter(x=x, y=y).first()
     if parcel is None or not obras.se_puede_construir(
             tuya=parcel.owner_id == player.pk, origen=parcel.is_origin,
-            con_edificio=bool(parcel.blueprint_id or parcel.covered), extractor=parcel.extractor):
+            con_edificio=bool(parcel.blueprint_id or parcel.covered),
+            ocupada=parcel.extractor or parcel.modulo):
         return Response({'error': NOT_EMPTY}, status=400)
     coste = {Resource.MONEY.value: Decimal(OBRAS['extractor']['monedas'])}
     if not player.can_afford(coste):
@@ -943,19 +939,71 @@ def build_extractor(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
+def build_module(request):
+    """Construir un módulo en una celda tuya y vacía, para una máquina (§23). Pide `x`, `y`,
+    `modulo` y `soldier`. Sube un nivel ese módulo en esa máquina."""
+    x, y, error = _target_coords(request, request.data)
+    if error:
+        return Response({'error': error}, status=400)
+    key, target = request.data.get('modulo'), request.data.get('soldier')
+    player = _player_for_update(request.user)
+    _tick(player)
+    if key not in player.planos:
+        return Response({'error': NO_PLAN}, status=400)
+    soldier = Soldier.objects.filter(
+        pk=target if type(target) is int else None, parcel__owner=player,
+        parcel__planeta=Planeta.de(player), parcel__level__gte=1).first()
+    if soldier is None or key not in [
+            one['key'] for one in modulos.sirven(soldier.soldier_type.key, reglas=MURALLA)]:
+        return Response({'error': BAD_MACHINE}, status=400)
+    nivel = (soldier.modulos or {}).get(key, 0)
+    if nivel >= OBRAS['modulo']['tope']:
+        return Response({'error': MAXED}, status=400)
+    parcel = player.celdas().filter(x=x, y=y).first()
+    if parcel is None or not obras.se_puede_construir(
+            tuya=parcel.owner_id == player.pk, origen=parcel.is_origin,
+            con_edificio=bool(parcel.blueprint_id or parcel.covered),
+            ocupada=parcel.extractor or parcel.modulo):
+        return Response({'error': NOT_EMPTY}, status=400)
+    coste = {r: Decimal(v) for r, v in obras.coste_de_modulo(key, reglas=OBRAS).items()}
+    if not player.can_afford(coste):
+        return Response({'error': NO_FUNDS}, status=400)
+    player.spend(coste)
+    player.save(update_fields=['money'])
+    soldier.modulos = {**(soldier.modulos or {}), key: nivel + 1}
+    soldier.save(update_fields=['modulos'])
+    parcel.modulo, parcel.modulo_soldier = key, soldier
+    parcel.save(update_fields=['modulo', 'modulo_soldier'])
+    return _respuesta_de_obra(player, parcel)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
 def demolish(request):
-    """Demoler lo construido en una celda tuya; vuelve la mitad de las monedas. Pide `x` e `y`."""
+    """Demoler lo construido en una celda tuya; vuelve la mitad de lo que costó. Pide `x` e `y`."""
     x, y, error = _target_coords(request, request.data)
     if error:
         return Response({'error': error}, status=400)
     player = _player_for_update(request.user)
     _tick(player)
     parcel = player.celdas().filter(x=x, y=y, owner=player).first()
-    if parcel is None or not parcel.extractor:
+    if parcel is None or not (parcel.extractor or parcel.modulo):
         return Response({'error': NOTHING_BUILT}, status=400)
-    parcel.extractor = ''
-    parcel.save(update_fields=['extractor'])
-    player.earn(Resource.MONEY.value, Decimal(obras.devuelve(OBRAS['extractor']['monedas'])))
+    if parcel.extractor:
+        coste = {Resource.MONEY.value: OBRAS['extractor']['monedas']}
+    else:
+        coste = obras.coste_de_modulo(parcel.modulo, reglas=OBRAS)
+        soldier = parcel.modulo_soldier
+        if soldier is not None:
+            puestos = dict(soldier.modulos or {})
+            puestos[parcel.modulo] = puestos.get(parcel.modulo, 0) - 1
+            soldier.modulos = {key: nivel for key, nivel in puestos.items() if nivel > 0}
+            soldier.save(update_fields=['modulos'])
+    parcel.extractor, parcel.modulo, parcel.modulo_soldier = '', '', None
+    parcel.save(update_fields=['extractor', 'modulo', 'modulo_soldier'])
+    for recurso, cantidad in coste.items():
+        player.earn(recurso, Decimal(obras.devuelve(cantidad)))
     player.save(update_fields=['money'])
     return _respuesta_de_obra(player, parcel)
 
@@ -1469,6 +1517,7 @@ def reset_game(request):
     player.de_perforadoras = Decimal('0')
     player.unlocked = []
     player.modulos_guardados = []
+    player.planos = []
     player.tirador = {}
     player.escuadra = {}
     player.xp = 0

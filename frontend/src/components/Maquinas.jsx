@@ -14,8 +14,8 @@ export function nombreDeMaquina(soldier) {
  * **Las máquinas y el tirador** (#831): lo que antes era «Construir». Aquí se ve qué lleva montado
  * cada máquina, se montan los módulos guardados y se gastan las monedas en la ametralladora.
  *
- * No hay nada más que comprar: un taller es una máquina y se encuentra en el mapa; cada celda ganada
- * da un módulo; las monedas solo mejoran al tirador.
+ * Los módulos se construyen en las celdas (§23), desde la ficha de cada una; aquí solo se ve lo que
+ * lleva cada máquina. Un taller es una máquina y se encuentra en el mapa.
  */
 export default function Maquinas({
   player, busy, error, onMount, onUpgrade, onShow,

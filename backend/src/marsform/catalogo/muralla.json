@@ -63,17 +63,7 @@
       "rodillo": {"nombre": "Doble rodillo", "dano": 0.6, "velocidad": 0.15},
       "remachadora": {"nombre": "Imán largo", "area": 0.5, "recarga": 0.15}
     },
-    "premio": {
-      "chasis": [
-        {"hasta_anillo": 2, "pesos": {"raso": 1}},
-        {"hasta_anillo": 5, "pesos": {"raso": 4, "cryo": 2, "mortero": 2}},
-        {"hasta_anillo": 12, "pesos": {"raso": 3, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}},
-        {"hasta_anillo": 99, "pesos": {"raso": 2, "cryo": 2, "mortero": 2, "zumbador": 2, "rodillo": 2, "remachadora": 2}}
-      ],
-      "niveles": [{"hasta_anillo": 5, "niveles": 1}, {"hasta_anillo": 12, "niveles": 2}, {"hasta_anillo": 99, "niveles": 3}],
-      "especial": 1,
-      "propia": {"desde_anillo": 6, "una_de": 12}
-    }
+    "plano": {"una_de": 3, "propia_desde_anillo": 6}
   },
   "tirador_mejoras": {
     "crece": 1.35,

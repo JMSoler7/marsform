@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 import NieblaPanel from './NieblaPanel'
@@ -17,7 +18,7 @@ import { useTicker } from '../hooks/useTicker'
  */
 export default function ParcelPanel({
   selected, parcel, player, config, busy, briefing,
-  onConquer, onSquad, onLoot, onMachines, onMount, onShow, onBuild, onDemolish, error,
+  onConquer, onSquad, onLoot, onMachines, onMount, onShow, onBuild, onBuildModule, onDemolish, error,
 }) {
   useTicker(500)
   const origin = config?.origin
@@ -50,17 +51,38 @@ export default function ParcelPanel({
   const machine = (player?.soldiers ?? [])
     .find((one) => one.x === selected.x && one.y === selected.y)
   if (!machine) {
+    const { premio, modulo, extractor } = parcel
     return (
       <>
-        <PremioDeCelda
-          premio={parcel.premio} player={player} busy={busy} error={error}
-          onMount={onMount} onShow={onShow}
-        />
-        <Extractor
-          material={parcel.extractor} reglas={config?.obras?.extractor} player={player} busy={busy}
-          onBuild={(material) => onBuild(selected, material)}
-          onDemolish={() => onDemolish(selected)}
-        />
+        {/* Las celdas ganadas antes de la §23 dieron un módulo; las de ahora, material y plano. */}
+        {premio?.modulo ? (
+          <PremioDeCelda
+            premio={premio} player={player} busy={busy} error={error}
+            onMount={onMount} onShow={onShow}
+          />
+        ) : premio && <Botin premio={premio} />}
+        {error && !premio?.modulo && <p className="console-error">{error}</p>}
+        {modulo ? (
+          <Modulo
+            modulo={modulo} reglas={config?.obras?.modulo} player={player} busy={busy}
+            onShow={onShow} onDemolish={() => onDemolish(selected)}
+          />
+        ) : (
+          <>
+            {!extractor && (
+              <Modulos
+                key={cellKey(selected.x, selected.y)}
+                reglas={config?.obras?.modulo} player={player} busy={busy}
+                onBuild={(key, soldier) => onBuildModule(selected, key, soldier)}
+              />
+            )}
+            <Extractor
+              material={extractor} reglas={config?.obras?.extractor} player={player} busy={busy}
+              onBuild={(material) => onBuild(selected, material)}
+              onDemolish={() => onDemolish(selected)}
+            />
+          </>
+        )}
       </>
     )
   }
@@ -79,7 +101,7 @@ export default function ParcelPanel({
         </p>
       </div>
       {puestos.length === 0
-        ? <p className="note">Sin módulos todavía: cada celda que ganes da uno.</p>
+        ? <p className="note">Sin módulos todavía.</p>
         : (
           <ul className="maquina-modulos">
             {puestos.map((one) => (
@@ -94,6 +116,90 @@ export default function ParcelPanel({
         <Glyph name="maquinas" size={13} />
         Máquinas
       </button>
+    </div>
+  )
+}
+
+/** Lo que dio la celda al ganarla (§23): material y, a veces, un plano. */
+function Botin({ premio }) {
+  return (
+    <div className="card premio-ficha" data-testid="premio-ficha">
+      <p className="card-title">
+        {premio.nombre ? `Plano: ${premio.nombre}` : 'Celda asegurada'}
+        <span className="note" style={{ display: 'block' }}>
+          <ResourceIcon resource={premio.material} size={12} /> +{premio.cantidad} t
+        </span>
+      </p>
+    </div>
+  )
+}
+
+/** Lo que cuesta un módulo: monedas y toneladas de su material. */
+function Precio({ modulo, reglas }) {
+  return (
+    <>
+      <ResourceIcon resource="money" size={14} /> {formatAmount(reglas.monedas)}{' '}
+      <ResourceIcon resource={reglas.de[modulo]} size={14} /> {reglas.material}
+    </>
+  )
+}
+
+/**
+ * Levantar un módulo en una celda vacía (§23): primero el plano y luego la máquina, con la misma
+ * tarjeta de «Máquinas», que enseña sobre la barra lo que va a ganar.
+ */
+function Modulos({ reglas, player, busy, onBuild }) {
+  const [elegido, setElegido] = useState(null)
+  const planos = player?.planos ?? []
+  if (!reglas || planos.length === 0) return null
+  const tiene = (key) => Number(player.reservas?.find((one) => one.key === key)?.cantidad ?? 0)
+  const alcanza = (key) => Number(player.money) >= reglas.monedas && tiene(reglas.de[key]) >= reglas.material
+  const suyas = elegido
+    ? (player.soldiers ?? []).filter((one) => (one.modulos ?? []).some(
+      (m) => m.key === elegido && m.nivel < reglas.tope))
+    : []
+  return (
+    <div className="card" data-testid="modulos">
+      <p className="card-title">Módulo</p>
+      {planos.map(({ key, nombre }) => (
+        <button
+          key={key} type="button" className={`btn btn-block${elegido === key ? ' btn-go' : ''}`}
+          disabled={busy || !alcanza(key)} onClick={() => setElegido(elegido === key ? null : key)}
+          data-plano={key}
+        >
+          {nombre} · <Precio modulo={key} reglas={reglas} />
+        </button>
+      ))}
+      {elegido && alcanza(elegido) && (
+        <>
+          <p className="note">{suyas.length ? '¿Para cuál?' : 'Ninguna máquina puede llevarlo.'}</p>
+          {suyas.map((soldier) => (
+            <Maquina
+              key={soldier.id} soldier={soldier} gana={{ key: elegido, niveles: 1 }} busy={busy}
+              onPick={() => { setElegido(null); onBuild(elegido, soldier.id) }}
+            />
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** El módulo construido en esta celda: la máquina que lo lleva y la opción de demolerlo. */
+function Modulo({ modulo, reglas, player, busy, onShow, onDemolish }) {
+  const soldier = (player?.soldiers ?? []).find((one) => one.id === modulo.soldier)
+  const nombre = soldier?.modulos?.find((one) => one.key === modulo.key)?.nombre ?? 'Módulo'
+  return (
+    <div className="card" data-testid="modulo">
+      <p className="card-title">{nombre}</p>
+      {soldier && <Maquina soldier={soldier} onShow={onShow} />}
+      {reglas && (
+        <button type="button" className="btn btn-block" disabled={busy} onClick={onDemolish}>
+          Demoler · <Precio modulo={modulo.key} reglas={{
+            ...reglas, monedas: Math.floor(reglas.monedas / 2), material: Math.floor(reglas.material / 2),
+          }} />
+        </button>
+      )}
     </div>
   )
 }
