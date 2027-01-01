@@ -19,6 +19,7 @@ urlpatterns = [
     path('obras/modulo/', views.build_module, name='build-module'),
     path('obras/subir/', views.upgrade_module, name='upgrade-module'),
     path('obras/demoler/', views.demolish, name='demolish'),
+    path('obras/mover/', views.move_building, name='move-building'),
     path('maquinas/montar/', views.mount_module, name='mount-module'),
     path('tirador/mejorar/', views.upgrade_gunner, name='upgrade-gunner'),
     path('incursion/nidos/', views.list_nests, name='nests'),

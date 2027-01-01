@@ -78,8 +78,10 @@ export default function WorldMap({
 
     // Los talleres por encontrar (#831): se ven todos, también a través de la niebla. La misma
     // regla que el mapa grande.
+    // En una celda tuya ya no queda nada por encontrar, aunque su taller se haya mudado.
+    const mias = new Set((data.cells ?? []).map(([x, y]) => `${x},${y}`))
     const missing = talleresPerdidos(config, player)
-      .filter((one) => inWorld(one.x, one.y, sector, config?.origin))
+      .filter((one) => !mias.has(`${one.x},${one.y}`) && inWorld(one.x, one.y, sector, config?.origin))
     // El encuadre no se va hasta el último: lo conocido, y de la niebla solo el más cercano.
     const lejos = (one) => Math.max(Math.abs(one.x - origin[0]), Math.abs(one.y - origin[1]))
     const tapados = missing.filter((one) => inFog(known, one.x, one.y)).sort((a, b) => lejos(a) - lejos(b))

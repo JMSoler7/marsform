@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -184,6 +185,56 @@ class ExtractorTests(TestCase):
         Soldier.objects.filter(pk=tripode.pk).update(
             modulos={'blindaje': OBRAS['modulo']['tope']})
         self.assertEqual(self.subir(x, y).status_code, 400)
+
+    def mover(self, x, y, a_x, a_y):
+        return self.client.post(
+            API + 'obras/mover/', {'x': x, 'y': y, 'a_x': a_x, 'a_y': a_y},
+            content_type='application/json')
+
+    def test_un_extractor_se_muda_gratis_a_otra_celda_tuya_y_vacia(self):
+        self.construir()
+        dinero = self.client.get(API + 'player/').json()['money']
+        self.assertEqual(self.mover(5, 5, 6, 5).status_code, 400)  # no es tuya
+        Parcel.objects.create(planeta=Planeta.de(self.player), x=6, y=5, owner=self.player)
+        response = self.mover(5, 5, 6, 5)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['player']['money'], dinero)
+        sacan = {one['x']: one['extractor'] for one in response.json()['parcels']}
+        self.assertEqual(sacan, {5: None, 6: 'hielo'})
+        self.assertEqual(self.mover(5, 5, 6, 5).status_code, 400)  # ya no hay nada que mover
+        self.construir('metales')
+        self.assertEqual(self.mover(5, 5, 6, 5).status_code, 400)  # ocupada
+
+    def test_un_modulo_solo_cambia_de_hueco_en_su_taller(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x, self.y
+        self.modulo(x + 1, y)
+        self.assertEqual(self.mover(x + 1, y, 5, 5).status_code, 400)
+        self.assertEqual(self.mover(x + 1, y, x - 1, y).status_code, 200)
+        celda = Parcel.objects.get(planeta=self.planeta, x=x - 1, y=y)
+        self.assertEqual((celda.modulo, celda.modulo_soldier), ('blindaje', tripode))
+        tripode.refresh_from_db()
+        self.assertEqual(tripode.modulos, {'blindaje': 1})
+
+    def test_el_taller_se_muda_con_sus_modulos_y_lejos_de_los_demas(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x, self.y
+        self.modulo(x + 1, y)
+        # Una casilla a la derecha: el taller cae donde estaba su módulo.
+        self.assertEqual(self.mover(x, y, x + 1, y).status_code, 400)  # el módulo no cabe
+        Parcel.objects.create(planeta=self.planeta, x=x + 2, y=y, owner=self.player)
+        with patch.object(terrain, 'cache_map', return_value={(x + 3, y): 'cryo'}):
+            self.assertEqual(self.mover(x, y, x + 1, y).status_code, 400)  # otro taller, cerca
+        with patch.object(terrain, 'cache_map', return_value={}):
+            response = self.mover(x, y, x + 1, y)
+        self.assertEqual(response.status_code, 200, response.content)
+        tripode.refresh_from_db()
+        self.assertEqual((tripode.parcel.x, tripode.parcel.y), (x + 1, y))
+        self.assertEqual(tripode.parcel.soldier_type.key, 'raso')
+        modulo = Parcel.objects.get(planeta=self.planeta, x=x + 2, y=y)
+        self.assertEqual((modulo.modulo, modulo.modulo_soldier), ('blindaje', tripode))
+        antigua = Parcel.objects.get(planeta=self.planeta, x=x, y=y)
+        self.assertEqual((antigua.owner, antigua.blueprint, antigua.level), (self.player, None, 0))
 
     def test_la_conquista_rapida_toma_la_celda_y_cobra(self):
         cx, cy = find_landing_cell()

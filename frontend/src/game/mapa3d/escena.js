@@ -443,7 +443,7 @@ export function crearMapa3d(lienzo, { alPerder } = {}) {
     sitio = clave
     fantasmas.clear()
     cells.forEach(({ kind, x, y }) => {
-      const cuerpo = piezas.pieza(`edificio:${kind}`)?.find((p) => p.g.attributes.color)
+      const cuerpo = piezas.pieza(kind.includes(':') ? kind : `edificio:${kind}`)?.find((p) => p.g.attributes.color)
       if (!cuerpo) return
       const o = new THREE.Mesh(cuerpo.g, fantasma)
       o.position.set(medio(x), 0.1, medio(y))

@@ -987,6 +987,10 @@ ALREADY = 'Esa máquina ya lo lleva'
 NO_MODULE = 'Aquí no hay ningún módulo'
 MAXED = 'Ese módulo ya está al máximo'
 NO_FUNDS = 'No te llega para pagarlo'
+NOTHING_TO_MOVE = 'Aquí no hay nada que mover'
+NO_ROOM = 'Ahí no cabe'
+TOO_CLOSE = 'Demasiado cerca de otro taller'
+NOT_ITS_WORKSHOP = 'Un módulo no se separa de su taller'
 
 
 def _extraer(player):
@@ -1133,6 +1137,75 @@ def demolish(request):
         player.earn(recurso, Decimal(obras.devuelve(cantidad)))
     player.save(update_fields=['money'])
     return _respuesta_de_obra(player, parcel)
+
+
+# Lo que se lleva un edificio al cambiar de celda. La celda se queda con lo suyo: dueño y premio.
+LO_QUE_SE_MUDA = ('blueprint_id', 'level', 'stored', 'mejora',
+                  'extractor', 'modulo', 'modulo_soldier_id')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def move_building(request):
+    """Mudar gratis lo construido en `x`, `y` a la celda `a_x`, `a_y`, tuya y vacía.
+
+    Un **taller** se muda con sus módulos, cada uno en el mismo sitio a su alrededor, y su 3×3 no
+    puede pisar el de otro, tampoco el de los que siguen por encontrar. Un **módulo** solo cambia de
+    hueco en su taller. Un **extractor** va a cualquier celda.
+    """
+    x, y, error = _target_coords(request, request.data)
+    if error:
+        return Response({'error': error}, status=400)
+    a_x, a_y, error = _target_coords(
+        request, {'x': request.data.get('a_x'), 'y': request.data.get('a_y')})
+    if error:
+        return Response({'error': error}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    mias = {(one.x, one.y): one for one in player.terreno().select_related('blueprint')}
+    desde = mias.get((x, y))
+    soldier = Soldier.objects.filter(parcel=desde).first() if desde and desde.blueprint_id else None
+    if desde is None or not (soldier or desde.extractor or desde.modulo):
+        return Response({'error': NOTHING_TO_MOVE}, status=400)
+    grupo = [desde]
+    if soldier:
+        grupo += [one for one in mias.values()
+                  if one.modulo and one.modulo_soldier_id == soldier.pk]
+    destinos = [mias.get((one.x + a_x - x, one.y + a_y - y)) for one in grupo]
+    if not all(one is not None and obras.se_puede_construir(
+            tuya=True, origen=one.is_origin,
+            con_edificio=one not in grupo and bool(one.blueprint_id or one.covered),
+            ocupada=one not in grupo and bool(one.extractor or one.modulo)) for one in destinos):
+        return Response({'error': NO_ROOM}, status=400)
+    if soldier:
+        otros = [cell for cell, one in mias.items() if one.blueprint_id and one is not desde]
+        otros += [cell for cell in terrain.cache_map(player.map_seed) if cell not in mias]
+        if not obras.lejos_de_talleres(
+                (a_x, a_y), otros, separacion=terrain.SEPARACION_DE_TALLERES):
+            return Response({'error': TOO_CLOSE}, status=400)
+    elif desde.modulo:
+        taller = obras.taller_de(destinos[0], mias.values())
+        if taller is None or taller.pk != desde.modulo_soldier.parcel_id:
+            return Response({'error': NOT_ITS_WORKSHOP}, status=400)
+
+    llevan = [{campo: getattr(one, campo) for campo in LO_QUE_SE_MUDA} for one in grupo]
+    for one in grupo:
+        one.blueprint_id, one.level, one.stored, one.mejora = None, 0, Decimal('0'), ''
+        one.extractor, one.modulo, one.modulo_soldier_id = '', '', None
+    for one, lleva in zip(destinos, llevan):
+        for campo, valor in lleva.items():
+            setattr(one, campo, valor)
+    tocadas = {one.pk: one for one in [*grupo, *destinos]}
+    for one in tocadas.values():
+        one.save(update_fields=LO_QUE_SE_MUDA)
+    if soldier:
+        soldier.parcel = destinos[0]
+        soldier.save(update_fields=['parcel'])
+    return Response({
+        'parcels': [serialize_parcel(one, player) for one in Parcel.objects.filter(pk__in=tocadas)],
+        'player': serialize_player(player),
+    })
 
 
 # ── los módulos y el tirador ─────────────────────────────────────────────────

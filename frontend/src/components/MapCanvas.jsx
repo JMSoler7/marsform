@@ -42,7 +42,7 @@ import { drawHalfWall, drawWalls } from '../render/wall'
 import { deFrente, enPantalla, rotulaSector, tumbado } from '../game/mapa3d/marcas'
 import { useMapa3d } from '../game/mapa3d/preferencia'
 import { casillasVistas, vista } from '../game/mapa3d/vista'
-import { baseDe } from '../game/construir'
+import { baseDe, mudanzaDe, pegaDeMudanza } from '../game/construir'
 import Glyph from './Glyph'
 
 /** El marco ámbar del tutorial. En la celda ya elegida no: ahí está el anillo de selección. */
@@ -283,6 +283,8 @@ export default function MapCanvas({
   // El pulsado en curso. En un ref porque el bucle de dibujo lo lee cada fotograma para
   // pintar el arco de progreso, y meterlo en estado repintaría React sesenta veces.
   const press = useRef({ timer: 0, cell: null, startedAt: 0 })
+  // El edificio bajo el ratón apretado, por si se arrastra: `{ cell, desvio }`.
+  const grabbed = useRef(null)
 
   // Lo último que se ha pintado sin niebla y, si se acaba de despejar algo, qué se está abriendo.
   const revealed = useRef({ known: null, seed: null, opening: null })
@@ -482,43 +484,16 @@ export default function MapCanvas({
     cam.current.y = origin.y + 0.5
   }, [origin.x, origin.y])
 
-  /**
-   * Las casillas que ocuparía el bloque si aterrizara aquí. La primera es el edificio.
-   *
-   * Un taller rodeado de cocheras es una pieza de 3×3, así que «dónde cabe» dejó de ser una
-   * pregunta sobre una casilla. Se calcula con los desplazamientos que se guardaron al levantarlo.
-   */
-  const blockAt = useCallback((x, y) => {
-    const offsets = relocating?.offsets ?? []
-    return [{ x, y, kind: relocating?.kind, level: relocating?.level ?? 1 },
-      ...offsets.map((o) => ({ x: x + o.dx, y: y + o.dy, kind: GARAGE, level: 1 }))]
-  }, [relocating])
+  /** Las casillas que ocuparía lo levantado si aterrizara aquí: un taller va con sus módulos. */
+  const blockAt = useCallback((x, y) => (relocating?.piezas ?? []).map((one) => ({
+    x: x + one.dx, y: y + one.dy, kind: one.kind, level: one.level ?? 1,
+  })), [relocating])
 
-  /**
-   * Dónde puede aterrizar un edificio levantado. **Con todo su bloque**, o no aterriza.
-   *
-   * Las casillas que el propio bloque deja atrás cuentan como libres: sin eso, correr un taller con
-   * cocheras una casilla a la derecha era imposible, porque su propia cochera ocupaba el destino.
-   */
-  const canDrop = useCallback((x, y) => {
-    // Una cochera no se separa de su taller: el bloque es un edificio y media mudanza lo partiría.
-    const host = relocating?.host
-    if (host && Math.max(Math.abs(host.x - x), Math.abs(host.y - y)) !== 1) return false
-    if (relocating?.kind === DRILL && !yacimiento(x, y, config, player?.map_seed)) return false
-    const leaving = new Set(
-      relocating
-        ? blockAt(relocating.x, relocating.y).map((cell) => cellKey(cell.x, cell.y))
-        : [],
-    )
-    return blockAt(x, y).every((cell) => {
-      if (isOrigin(cell.x, cell.y)) return false
-      const key = cellKey(cell.x, cell.y)
-      if (!owned.has(key)) return false
-      const parcel = parcels.get(key)
-      if (parcel?.building) return false
-      return (parcel?.level ?? 0) < 1 || leaving.has(key)
-    })
-  }, [owned, parcels, isOrigin, relocating, blockAt, config, player?.map_seed])
+  /** Por qué no cabe aquí lo levantado, o `null` si cabe. */
+  const whyNot = useCallback((x, y) => (relocating
+    ? pegaDeMudanza(relocating, { x, y }, { player, config, parcels, origin }) : null),
+  [relocating, player, config, parcels, origin])
+  const canDrop = useCallback((x, y) => !whyNot(x, y), [whyNot])
 
   /**
    * **Las casillas que ocupa lo que hay en esta celda**: una, o el cuadrado de un edificio grande.
@@ -628,15 +603,34 @@ export default function MapCanvas({
     return { x: (sx - w / 2) / tile, y: (sy - h / 2) / tile }
   }
 
-  const tileAt = (event) => {
+  // Para las pruebas del navegador (`scripts/construir.mjs`): dónde cae una celda en la pantalla.
+  useEffect(() => {
+    if (!localStorage.getItem('marsform_prueba')) return undefined
+    window.__celdaEn = (x, y) => {
+      const c = cam.current
+      const { w, h } = scene.current.size
+      const tile = BASE_TILE * c.zoom
+      const lens = lensAt(c.zoom)
+      const [dx, dy] = [x + 0.5 - c.x, y + 0.5 - c.y]
+      const p = lens ? lens.aPantalla(dx, dy) : { x: w / 2 + dx * tile, y: h / 2 + dy * tile }
+      const box = canvasRef.current.getBoundingClientRect()
+      return { x: box.left + p.x, y: box.top + p.y }
+    }
+    return () => { delete window.__celdaEn }
+  }, [])
+
+  /** La casilla bajo el ratón. Con `suelo`, la del suelo, aunque lo alto de un edificio la tape. */
+  const tileAt = (event, suelo = false) => {
     const rect = canvasRef.current.getBoundingClientRect()
     const { x, y, zoom } = cam.current
     const sx = event.clientX - rect.left
     const sy = event.clientY - rect.top
     const at = offsetAt(sx, sy, zoom)
     const cell = { x: Math.floor(x + at.x), y: Math.floor(y + at.y) }
+    // Agarrado por lo alto, el ratón va sobre la casilla de detrás: se guarda la diferencia.
+    if (relocating) return { x: cell.x + relocating.desvio.x, y: cell.y + relocating.desvio.y }
     const lens = lensAt(zoom)
-    if (!lens || armed || relocating || colocando || press.current.cell) return cell
+    if (suelo || !lens || armed || colocando || press.current.cell) return cell
     // En el 3D lo alto de un edificio cae sobre la casilla de detrás: pulsarlo es pulsar el edificio.
     for (const [tall, reach, only] of TALL) {
       const top = lens.aSuelo(sx, sy, tall)
@@ -1315,7 +1309,7 @@ export default function MapCanvas({
         .map((c) => cellKey(c.x, c.y)))
       // El yacimiento bajo un edificio u obra: todos con la Perforadora en la mano o en mudanza, que
       // es cuando hay que saber dónde están; si no, solo el de lo apuntado o elegido.
-      const drilling = s.armed === DRILL || s.relocating?.kind === DRILL
+      const drilling = s.armed === DRILL
       covered.forEach((d) => {
         if (drilling || pointed.has(cellKey(d.x, d.y))) drawYacimiento(ctx, d.x, d.y, tile, d.kind)
       })
@@ -1495,7 +1489,7 @@ export default function MapCanvas({
     // El edificio levantado: se marca de dónde sale y se enseña un fantasma en el destino.
     if (s.relocating) {
       // El bloque de origen entero, no solo la casilla del edificio: lo que se levanta es el taller
-      // **con sus cocheras**, y verlo marcado es lo que explica por qué el destino pide tanto sitio.
+      // **con sus módulos**, y verlo marcado es lo que explica por qué el destino pide tanto sitio.
       s.blockAt(s.relocating.x, s.relocating.y).forEach((cell) => {
         on([cell], () => targetFrame(ctx, cell.x, cell.y, tile, '#7FD8F7'))
       })
@@ -1508,7 +1502,7 @@ export default function MapCanvas({
         // En el 3D, el fantasma lo pinta la escena.
         if (valid && !in3dRef.current) {
           ctx.globalAlpha = 0.62
-          landing.forEach((cell) => {
+          landing.filter((cell) => !cell.kind.includes(':')).forEach((cell) => {
             drawBuilding(ctx, {
               kind: cell.kind, x: cell.x, y: cell.y, tile, level: cell.level, ratio: null,
             })
@@ -1581,7 +1575,7 @@ export default function MapCanvas({
     const inView = (x, y) => x >= startX && x <= endX && y >= startY && y <= endY
     const pointed = new Set([s.hover, s.selected].filter(Boolean)
       .flatMap((one) => s.footprintOf(one.x, one.y)).map((one) => cellKey(one.x, one.y)))
-    const drilling = s.armed === DRILL || s.relocating?.kind === DRILL
+    const drilling = s.armed === DRILL
 
     // Lo que produce el recurso encendido en la barra; con las monedas, también el Núcleo.
     if (s.spotlight != null) {
@@ -1653,27 +1647,17 @@ export default function MapCanvas({
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [zoomBy])
 
-  /** Un edificio propio, terminado, cuyo autómata no esté en el frente. */
-  const canLift = useCallback((x, y) => {
-    if (isOrigin(x, y)) return false
-    const parcel = parcels.get(cellKey(x, y))
-    if (!parcel || parcel.owner !== username || parcel.level < 1) return false
-    return true
-  }, [parcels, username, isOrigin])
-
-  /*
-   * Aquí había un `return !parcel.soldier?.deployed`, y era el fallo de «no puedo mover el taller
-   * del Zumbador».
-   *
-   * `deployed` no significa «está peleando»: significa **«no le quedan plazas libres»**. Así que un
-   * taller de una sola plaza con su máquina en una obra daba `deployed` y la pulsación larga no
-   * levantaba nada — sin aro, sin mensaje, sin nada. Un gesto que no hace nada y no dice nada es lo
-   * que se lee como un juego roto.
-   *
-   * Y encima la regla que intentaba copiar tampoco valía aquí: mudar un taller con su máquina en
-   * una obra **está permitido** desde el servidor (`views.relocate_building`), porque una obra no
-   * depende de dónde esté el taller.
-   */
+  /** Levanta lo construido en `cell`. `arrastre` dice que se suelta al soltar el ratón. */
+  const lift = (cell, { arrastre = false, desvio = { x: 0, y: 0 } } = {}) => {
+    const mudanza = mudanzaDe(parcels, player, cell)
+    if (!mudanza) return
+    setRelocating({ ...mudanza, arrastre, desvio })
+    setHover(cell)
+    // Levantar se come el arrastre: si no, también movería el mapa.
+    drag.current.active = false
+    drag.current.moved = true
+    cancelPress()
+  }
 
   const cancelPress = () => {
     if (press.current.timer) clearTimeout(press.current.timer)
@@ -1732,37 +1716,19 @@ export default function MapCanvas({
     }
     startDrag(e.clientX, e.clientY, touch)
 
+    grabbed.current = null
     if (!onRelocate || relocating) return
     const cell = tileAt(e)
-    if (!canLift(cell.x, cell.y)) return
-    const parcel = parcels.get(cellKey(cell.x, cell.y))
+    if (!mudanzaDe(parcels, player, cell)) return
+    if (!touch) {
+      // Con el ratón se arrastra sin esperar: se levanta en cuanto se mueve (`handlePointerMove`).
+      if (e.button !== 0) return
+      const suelo = tileAt(e, true)
+      grabbed.current = { cell, desvio: { x: cell.x - suelo.x, y: cell.y - suelo.y } }
+      return
+    }
     press.current = {
-      cell,
-      startedAt: performance.now(),
-      timer: setTimeout(() => {
-        /*
-         * Se levanta **el bloque**, no la casilla: un taller con cocheras es un edificio de hasta
-         * 3×3 y se muda con su forma (ver `views.relocate_building`). Los anexos viajan como
-         * desplazamientos relativos, que es lo único que sobrevive a mover el conjunto.
-         *
-         * Y `host` es lo contrario: si lo que se levanta es una cochera, el taller del que es parte
-         * se queda donde está, así que solo puede aterrizar pegada a él.
-         */
-        setRelocating({
-          x: cell.x,
-          y: cell.y,
-          kind: parcel.blueprint,
-          level: parcel.level,
-          offsets: (parcel.annexes ?? []).map((annexe) => ({
-            dx: annexe.x - cell.x, dy: annexe.y - cell.y,
-          })),
-          host: parcel.blueprint === GARAGE ? (parcel.attached_to ?? null) : null,
-        })
-        // El pulsado largo se come el arrastre: si no, levantar un edificio movería el mapa.
-        drag.current.active = false
-        drag.current.moved = true
-        cancelPress()
-      }, PRESS_MS),
+      cell, startedAt: performance.now(), timer: setTimeout(() => lift(cell), PRESS_MS),
     }
   }
 
@@ -1812,6 +1778,14 @@ export default function MapCanvas({
       panned.current = true
       // Mover es panear, no levantar: el pulsado se cancela en cuanto la mano se va.
       cancelPress()
+      if (grabbed.current) {
+        const { cell, desvio } = grabbed.current
+        grabbed.current = null
+        // Para enterarse de que se suelta aunque sea encima de un panel.
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        lift(cell, { arrastre: true, desvio })
+        return
+      }
     }
     // El temblor de un toque no mueve el mapa ni lo deja rodando.
     if (touch && !d.moved) return
@@ -1834,6 +1808,7 @@ export default function MapCanvas({
 
   const endDrag = () => {
     drag.current.active = false
+    grabbed.current = null
     cancelPress()
   }
 
@@ -1861,14 +1836,17 @@ export default function MapCanvas({
   /**
    * Cierra una mudanza.
    *
-   * Soltar sobre la casilla de origen no cancela: deja el edificio levantado, así que el
+   * Con el dedo, soltar sobre la casilla de origen no cancela: deja el edificio levantado, así que el
    * gesto vale de las dos formas - mantener y arrastrar de un tirón, o mantener, soltar y
    * después pulsar el destino. Obligar a una sola de las dos es lo que hace que un gesto
    * oculto se sienta roto.
    */
   const resolveRelocation = (cell) => {
     if (!relocating) return false
-    if (cell.x === relocating.x && cell.y === relocating.y) return true
+    if (cell.x === relocating.x && cell.y === relocating.y) {
+      if (relocating.arrastre) setRelocating(null)
+      return true
+    }
     const from = { x: relocating.x, y: relocating.y }
     setRelocating(null)
     if (canDrop(cell.x, cell.y)) onRelocate?.(from, cell)
@@ -1884,6 +1862,11 @@ export default function MapCanvas({
     if (!wasRelocating) return
     // Con el dedo, mover el mapa para buscar destino no es soltar el edificio.
     if (touch && drag.current.panned) return
+    // Soltado encima de un panel, se queda donde estaba.
+    if (relocating.arrastre && document.elementFromPoint(e.clientX, e.clientY) !== canvasRef.current) {
+      setRelocating(null)
+      return
+    }
     if (resolveRelocation(tileAt(e))) drag.current.moved = true
   }
 
@@ -1999,6 +1982,9 @@ export default function MapCanvas({
     if (blueprint && canBuildOn(t)) onDropBuild(t.x, t.y, blueprint, e.ctrlKey || e.metaKey)
   }
 
+  // Lo que se puede arrastrar lo dice el cursor.
+  const movable = !!onRelocate && !!hover && !!mudanzaDe(parcels, player, hover)
+
   const recentre = () => {
     const c = cam.current
     c.goX = origin.x + 0.5
@@ -2014,15 +2000,13 @@ export default function MapCanvas({
     <div ref={containerRef} className="map-shell">
       {relocating && (
         <p className="map-hint">
-          {window.matchMedia('(pointer: coarse)').matches
-            ? 'Mudando el edificio. Toca una parcela tuya vacía; en otro sitio, se queda donde está'
-            : 'Mudando el edificio. Suelta o pulsa en una parcela tuya vacía · Esc para dejarlo'}
+          {(hover && whyNot(hover.x, hover.y)) || 'Suéltalo aquí'} · Esc
         </p>
       )}
       {in3d && <canvas ref={canvas3dRef} className="map-3d" aria-hidden="true" />}
       <canvas
         ref={canvasRef}
-        className={`map-canvas${relocating ? ' is-lifting' : ''}`}
+        className={`map-canvas${relocating || movable ? ' is-lifting' : ''}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

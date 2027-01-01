@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Los edificios se arrastran",
+    "texto": "Arrastra un taller, un módulo o un extractor a otra celda tuya: es gratis, y el taller se lleva sus módulos. Las celdas vacías ya no abren ficha: construye desde el taller o con «Construir»."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Se ve lo que ganas, y «Máquinas» por pestañas",
     "texto": "Al ganar una celda sale un aviso con lo que te llevas, y la celda ya no lo repite. «Máquinas» va por pestañas: tú y cada autómata, con candado los que faltan."
   },
