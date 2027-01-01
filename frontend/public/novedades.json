@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Construye extractores en tus celdas",
+    "texto": "En una celda tuya vacía puedes levantar un extractor de hielo, metales o minerales. Da material cada vez que ganas una batalla.",
+    "issue": 897
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "El saqueo vuelve a traer hielo, metales y minerales",
     "texto": "Dos de los tres destinos del saqueo pagan en material, que se guarda sin límite y se ve arriba junto a las monedas.",
     "issue": 896

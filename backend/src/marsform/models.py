@@ -832,6 +832,10 @@ class Parcel(models.Model):
     # Lo que guardaba la celda al ganarla (#878): `chasis`, `modulo`, `niveles` y `soldier`, la
     # máquina donde quedó montado (nulo mientras sigue guardado). Las ganadas antes no lo tienen.
     premio = models.JSONField(null=True, blank=True)
+    # El material que saca el extractor de esta celda (§23). Vacío: no hay extractor.
+    extractor = models.CharField(
+        max_length=12, blank=True, default='',
+        help_text='El material que saca el extractor de esta celda. Vacío: no hay extractor')
     # ── el anexo ─────────────────────────────────────────────────────────────
     #
     # **De qué edificio forma parte esta parcela.** Hoy solo lo usan las cocheras: una cochera no es

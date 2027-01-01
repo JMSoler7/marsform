@@ -16,14 +16,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import nidos
 from . import terrain
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO
+from .catalogo import INCURSION, MURALLA, OBRAS, ORUGA, PILONES, SAQUEO
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (
-    expedicion, incursion, modulos, muralla, oruga, pilones, planeta, reservas, saqueo, toma,
+    expedicion, incursion, modulos, muralla, obras, oruga, pilones, planeta, reservas, saqueo, toma,
     zonas,
 )
 from .serializers import (
@@ -439,6 +439,8 @@ def get_config(request):
             'defence': str(settings.GAME_BOSS_DEFENCE),
             'loot': str(settings.GAME_BOSS_LOOT),
         },
+        # Lo que se construye en una celda tuya, con sus precios (§23).
+        'obras': OBRAS,
         'world': {
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),
@@ -861,6 +863,7 @@ def finish_game(request):
         if won:
             loot, found = _take_cell(parcel, player, now)
             parcel.save()
+            _extraer(player)
         else:
             # Una celda a pie perdida empieza de cero: no hay nada que guardar en la celda.
             if not a_pie:
@@ -882,6 +885,79 @@ def finish_game(request):
         'parcel': celda,
         'player': serialize_player(player, active),
     })
+
+
+# ── lo que se construye ──────────────────────────────────────────────────────
+
+BAD_MATERIAL = 'Ese material no existe'
+NOT_EMPTY = 'Aquí no cabe nada más'
+NO_MONEY = 'No te llegan las monedas'
+NOTHING_BUILT = 'Aquí no hay nada que demoler'
+
+
+def _extraer(player):
+    """Lo que dan los extractores del planeta que se mira al ganar una batalla (§23), ya guardado
+    en las reservas. Las monedas no cambian."""
+    suyos = player.parcels.filter(planeta=Planeta.de(player)).exclude(extractor='')
+    dado = obras.extraido(suyos.values_list('extractor', flat=True), reglas=OBRAS)
+    for material, cantidad in dado.items():
+        player.earn(material, Decimal(cantidad))
+    return dado
+
+
+def _respuesta_de_obra(player, parcel):
+    return Response({
+        'parcel': serialize_parcel(parcel, player),
+        'player': serialize_player(player),
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def build_extractor(request):
+    """Construir un extractor en una celda tuya y vacía. Pide `x`, `y` y `material`."""
+    x, y, error = _target_coords(request, request.data)
+    if error:
+        return Response({'error': error}, status=400)
+    material = request.data.get('material')
+    if material not in reservas.CLASES:
+        return Response({'error': BAD_MATERIAL}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    parcel = player.celdas().filter(x=x, y=y).first()
+    if parcel is None or not obras.se_puede_construir(
+            tuya=parcel.owner_id == player.pk, origen=parcel.is_origin,
+            con_edificio=bool(parcel.blueprint_id or parcel.covered), extractor=parcel.extractor):
+        return Response({'error': NOT_EMPTY}, status=400)
+    coste = {Resource.MONEY.value: Decimal(OBRAS['extractor']['monedas'])}
+    if not player.can_afford(coste):
+        return Response({'error': NO_MONEY}, status=400)
+    player.spend(coste)
+    player.save(update_fields=['money'])
+    parcel.extractor = material
+    parcel.save(update_fields=['extractor'])
+    return _respuesta_de_obra(player, parcel)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def demolish(request):
+    """Demoler lo construido en una celda tuya; vuelve la mitad de las monedas. Pide `x` e `y`."""
+    x, y, error = _target_coords(request, request.data)
+    if error:
+        return Response({'error': error}, status=400)
+    player = _player_for_update(request.user)
+    _tick(player)
+    parcel = player.celdas().filter(x=x, y=y, owner=player).first()
+    if parcel is None or not parcel.extractor:
+        return Response({'error': NOTHING_BUILT}, status=400)
+    parcel.extractor = ''
+    parcel.save(update_fields=['extractor'])
+    player.earn(Resource.MONEY.value, Decimal(obras.devuelve(OBRAS['extractor']['monedas'])))
+    player.save(update_fields=['money'])
+    return _respuesta_de_obra(player, parcel)
 
 
 # ── los módulos y el tirador ─────────────────────────────────────────────────
@@ -1084,6 +1160,7 @@ def finish_raid(request):
         with player.en(raid.zona.planeta.cuerpo):
             mapa = player.reparto()
             player.recordar(mapa.zonas[mapa.de[raid.zona.x, raid.zona.y]].celdas)
+            _extraer(player)
     else:
         for pk in result.caidos:
             _averiar(units[pk], repair, now)
@@ -1272,6 +1349,9 @@ def finish_loot_run(request):
     if stored:
         player.earn(run.recurso, Decimal(stored))
     player.save(update_fields=['money'])
+    if request.data.get('fin') == saqueo.GANAS:
+        with player.en(run.planeta.cuerpo):
+            _extraer(player)
 
     run.resultado = Saqueo.GANADO if request.data.get('fin') == saqueo.GANAS else Saqueo.PERDIDO
     run.terminada_en = now

@@ -74,6 +74,16 @@ const vetas = {
     [cos(k * 1.3) * 0.5, 0.55 + ((k * 3) % 4) * 0.16, sin(k * 1.3) * 0.42], 0.13, 0.02, 5)),
 }
 
+/** La torre de perforación de un extractor: cuatro patas, el motor y la broca. */
+const torreta = () => une(
+  T('#4a4d56', [0, 0, 0], [0, 0.12, 0], 1.25, 1.2, 12),
+  varios(4, (i) => {
+    const a = (i * PI) / 2 + PI / 4
+    return T('#d9a13a', [cos(a) * 0.9, 0.1, sin(a) * 0.9], [cos(a) * 0.22, 2, sin(a) * 0.22], 0.09, 0.07, 5)
+  }),
+  C('#8b8f99', 0.7, 0.45, 0.7, 0, 2.1, 0), T('#3a3d45', [0, 0, 0], [0, 1.95, 0], 0.14, 0.14, 8),
+)
+
 const roca = (f) => {
   const q = ico(1, 1)
   const v = q.attributes.position
@@ -141,6 +151,11 @@ export function crearPiezas() {
     hielo: () => una(mergeGeometries(vetas.hielo()), hielo),
     metales: () => una(une(vetas.metales()), mat.METAL),
     minerales: () => una(une(vetas.minerales()), mat.METAL),
+    /** Los extractores (§23): la misma torre, con lo que saca amontonado y de su color. */
+    'extractor:hielo': () => [{ g: torreta(), m: mat.METAL, sombra: true },
+      { g: mergeGeometries(vetas.hielo()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8), m: hielo, sombra: false }],
+    'extractor:metales': () => una(mergeGeometries([torreta(), une(vetas.metales()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8)]), mat.METAL),
+    'extractor:minerales': () => una(mergeGeometries([torreta(), une(vetas.minerales()).scale(1.6, 1.6, 1.6).translate(1, 0, 0.8)]), mat.METAL),
     trazo: () => una(new THREE.BoxGeometry(1, 0.07, 0.07), brillo('#ffd890', 3), false),
     gota: () => una(ico(0.12, 0), M('#8fbf3a'), false),
     ...Object.fromEntries(varios(4, (f) => [`roca${f}`, () => una(roca(f), mat.VC)])),
