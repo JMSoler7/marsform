@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Se ve lo que ganas y lo que puedes construir",
+    "texto": "Al ganar una celda sale un aviso con lo que te llevas. Al pulsar una celda tuya vacía se abre «Construir», con cada módulo y extractor, lo que hace, lo que cuesta y lo que te falta. «Máquinas» va por pestañas: tú y cada autómata, con candado los que faltan."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Conquista rápida, para probar",
     "texto": "Un interruptor del menú: con él encendido, conquistar una celda o despejar un nido se resuelve al momento, sin jugar."
   },

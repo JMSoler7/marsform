@@ -83,6 +83,13 @@ def plano(anillo, azar, tengo, *, reglas):
     return faltan[(azar // regla['una_de']) % len(faltan)]
 
 
+def efecto_de_plano(modulo, *, reglas):
+    """Lo que da cada copia construida, en palabras."""
+    if modulo == PROPIA:
+        return 'Una pieza distinta en cada máquina'
+    return efecto('', modulo, 1, reglas=reglas)
+
+
 def montar(modulos, premio_):
     """Los módulos de una máquina con este premio puesto."""
     puestos = dict(modulos or {})

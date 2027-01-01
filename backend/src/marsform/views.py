@@ -29,7 +29,7 @@ from .motor import (
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
     serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
-    azar_de_premio, serialize_premio,
+    azar_de_premio, serialize_premio, serialize_plano,
     tipo_de_celda,
 )
 
@@ -441,6 +441,8 @@ def get_config(request):
         },
         # Lo que se construye en una celda tuya, con sus precios (§23).
         'obras': OBRAS,
+        'modulos': [
+            serialize_plano(one['key']) for one in modulos.lista(reglas=MURALLA)],
         'world': {
             'radius': terrain.world_radius(cuerpo),
             'cells': terrain.world_cells(cuerpo),
@@ -854,13 +856,11 @@ def finish_game(request):
     game.save(update_fields=['resultado', 'terminada_en', 'duracion', 'detalle'])
 
     parcel = game.parcel
-    loot, found = Decimal('0'), None
+    loot, found, ganado = Decimal('0'), None, None
     repair = _repair_seconds(player, game.dificultad['anillo'])
     with player.en(parcel.planeta.cuerpo):
         if won:
-            loot, found = _take_cell(parcel, player, now)
-            parcel.save()
-            _extraer(player)
+            loot, found, ganado = _ganar(parcel, player, now)
         else:
             # Una celda a pie perdida empieza de cero: no hay nada que guardar en la celda.
             if not a_pie:
@@ -878,10 +878,31 @@ def finish_game(request):
         'botin': str(loot),
         # Lo descubierto: un taller (una máquina nueva) o un módulo, montado o por montar.
         'premio': found,
+        'ganado': ganado,
         'averia_segundos': repair,
         'parcel': celda,
         'player': serialize_player(player, active),
     })
+
+
+def _ganar(parcel, player, now):
+    """Ganar la celda y lo que dan los extractores. Devuelve `(botin, premio, ganado)`; `ganado` es
+    todo lo que te llevas, para anunciarlo."""
+    antes = player.money
+    loot, found = _take_cell(parcel, player, now)
+    parcel.save()
+    materiales = _extraer(player)
+    premio = found or {}
+    if premio.get('material'):
+        materiales[premio['material']] = materiales.get(premio['material'], 0) + premio['cantidad']
+    ganado = {
+        'monedas': str(player.money - antes),
+        'materiales': materiales,
+        'plano': serialize_plano(premio['plano']) if premio.get('plano') else None,
+        'maquina': ({'soldier': premio['soldier'], 'nombre': premio['nombre']}
+                    if premio.get('taller') else None),
+    }
+    return loot, found, ganado
 
 
 # ── la conquista rápida (para probar) ────────────────────────────────────────
@@ -908,11 +929,10 @@ def quick_conquest(request):
     if running is not None:
         running.resultado, running.terminada_en = ConquistaJugada.PERDIDA, now
         running.save(update_fields=['resultado', 'terminada_en'])
-    loot, _ = _take_cell(parcel, player, now)
-    parcel.save()
-    _extraer(player)
+    loot, _, ganado = _ganar(parcel, player, now)
     return Response({
         'botin': str(loot),
+        'ganado': ganado,
         'parcel': serialize_parcel(parcel, player),
         'player': serialize_player(player),
     })

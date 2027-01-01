@@ -3111,6 +3111,14 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; text-align: right; }
 .tirador-sube { padding: 2px 6px; min-height: 0; gap: 4px; flex-wrap: nowrap; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .maquina-tu { grid-column: span 2; }
+.maquinas-pestanas { display: flex; gap: 4px; }
+.maquinas-pestana {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+  min-height: 56px; padding: 5px 2px; font: inherit; font-size: 11px; cursor: pointer;
+  color: var(--paper-dim); background: var(--hud-well); border: 1px solid transparent; border-radius: 5px;
+}
+.maquinas-pestana.is-activa { border-color: var(--amber); color: var(--paper); }
+.maquinas-pestana:disabled { opacity: 0.45; cursor: default; }
 .maquina-tu .maquina-cabeza { cursor: default; }
 .maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .maquina { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -3153,3 +3161,28 @@ button.bandeja-causa:hover { border-color: var(--amber); }
 .maquina-elige:hover:not(:disabled), .maquina-elige:focus-visible { border-color: #9fe870; }
 .maquina-elige .maquina-cabeza { cursor: inherit; }
 .celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }
+
+/* ── lo ganado y construir (§23) ─────────────────────────────────────────── */
+.ganado { text-align: center; }
+.ganado-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ganado-lista li { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--paper); font-size: 16px; }
+.ganado-premio { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; color: var(--paper); }
+.ganado-premio .notice-eyebrow { color: var(--amber); opacity: 1; }
+.notice-card.construir { width: min(760px, 100%); position: relative; }
+.construir-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-right: 28px; }
+.construir-cabeza .notice-name { flex: 1; }
+.construir-tengo { display: flex; gap: 12px; color: var(--paper); font-family: var(--cifras); }
+.construir-tengo span, .construir-coste span { display: inline-flex; align-items: center; gap: 4px; }
+.construir-cabeza .pop-close { position: absolute; top: 8px; right: 8px; }
+.construir-rotulo { margin: 4px 0 0; font-size: 14px; color: var(--paper); }
+.construir-rotulo span { font-size: 12px; font-weight: 400; color: var(--paper-dim); margin-left: 8px; }
+.construir-rejilla { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.construir-opcion { display: flex; flex-direction: column; gap: 5px; padding: 9px; color: var(--paper); font-size: 13px; }
+.construir-opcion b { display: flex; align-items: center; gap: 5px; }
+.construir-efecto { color: var(--paper-dim); font-size: 12px; }
+.construir-coste { display: flex; gap: 10px; font-family: var(--cifras); }
+.construir-coste .is-falta { color: var(--amber); font-weight: 700; }
+.construir-opcion .btn, .construir-motivo { margin-top: auto; }
+.construir-motivo { font-size: 12px; color: var(--amber); }
+.construir-opcion.is-no b, .construir-opcion.is-no .construir-efecto { opacity: 0.55; }
+.construir-maquinas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }

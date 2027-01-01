@@ -155,7 +155,7 @@ function buildStep({ player, config, selected }, mine) {
   return {
     key: abierta ? 'build' : 'build:pick',
     ...(abierta
-      ? { target: '.parcel-pop:has([data-testid="modulos"])' }
+      ? { target: '[data-testid="construir"]' }
       : { target: 'map', at: { x: celda.x, y: celda.y } }),
     title: 'Tienes un plano',
     text: abierta ? 'Constrúyelo.' : 'Pulsa la celda ganada.',

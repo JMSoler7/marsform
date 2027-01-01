@@ -391,7 +391,7 @@ def serialize_player(player, parcels=None, soldiers=None):
         'soldiers': _numerados([serialize_soldier(soldier) for soldier in soldiers]),
         # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
         'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
-        'planos': [{'key': key, 'nombre': nombre_de_plano(key)} for key in player.planos or []],
+        'planos': [serialize_plano(key) for key in player.planos or []],
         'tirador': serialize_tirador(player),
         # Las conquistas jugadas sin terminar, para poder cerrar la que se quedó a medias.
         'conquistas': [
@@ -505,8 +505,10 @@ def azar_de_premio(x, y, seed):
     return terrain.cell_hash(x * 7 + seed, y * 13 + seed * 3)
 
 
-def nombre_de_plano(key):
-    return next(one['nombre'] for one in modulos.lista(reglas=catalogo.MURALLA) if one['key'] == key)
+def serialize_plano(key):
+    uno = next(one for one in modulos.lista(reglas=catalogo.MURALLA) if one['key'] == key)
+    return {'key': key, 'nombre': uno['nombre'],
+            'efecto': modulos.efecto_de_plano(key, reglas=catalogo.MURALLA)}
 
 
 def serialize_premio(parcel, player):
@@ -521,7 +523,7 @@ def serialize_premio(parcel, player):
     if 'modulo' in premio:
         return {**serialize_modulo(premio), 'celda': parcel.pk}
     plano = premio['plano']
-    return {**premio, 'nombre': nombre_de_plano(plano) if plano else None}
+    return {**premio, 'nombre': serialize_plano(plano)['nombre'] if plano else None}
 
 
 def serialize_tirador(player):

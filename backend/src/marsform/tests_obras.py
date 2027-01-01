@@ -122,6 +122,10 @@ class ExtractorTests(TestCase):
             content_type='application/json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['parcel']['owner'], 'obras')
+        ganado = response.json()['ganado']
+        self.assertEqual(ganado['plano']['nombre'], 'Blindaje')
+        self.assertEqual(ganado['materiales'], {'metales': OBRAS['modulo']['material']})
+        self.assertGreater(Decimal(ganado['monedas']), 0)
         self.assertGreater(Decimal(response.json()['player']['money']), 1000)
 
     def test_la_conquista_rapida_despeja_un_nido(self):

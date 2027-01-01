@@ -80,6 +80,7 @@ export default function APie({
       setEnvio({
         botin: res.data.botin,
         premio: res.data.premio,
+        ganado: res.data.ganado,
         // La hora a la que vuelven los caídos.
         vuelven: Date.now() + res.data.averia_segundos * 1000,
         parcel: res.data.parcel,
