@@ -1,7 +1,7 @@
 """Los módulos de las máquinas y las mejoras del tirador (#831, §23).
 
-Un **módulo** se construye en una celda teniendo su plano, para una máquina concreta, y sube de
-nivel al repetirse. La fuerza de una máquina son sus
+Un **módulo** se construye pegado al taller de su máquina teniendo su plano, que es de su chasis, y
+sube de nivel con monedas (§24). La fuerza de una máquina son sus
 módulos: ya no hay nivel de taller. El **tirador** no lleva módulos: sus barras se compran con
 monedas, cada nivel más caro que el anterior.
 
@@ -64,16 +64,27 @@ def efecto(chasis, modulo, nivel, *, reglas):
     return one['efecto'].format(round(one['por_nivel'] * _rinde(nivel, reglas=reglas) * 100))
 
 
-def plano(anillo, azar, tengo, *, reglas):
-    """El plano que guarda una celda, o `None`. Siempre es uno que falta; sin ninguno, sale seguro.
+def al_alcance(anillo, propios, *, bandas, inicial, reglas):
+    """Los chasis de los que pueden salir planos en este anillo: el inicial, los que ya se tienen
+    (`propios`) y los que tienen algún taller en una banda que empieza pronto."""
+    pronto = anillo + reglas['modulos']['plano']['pronto']
+    cerca = [band[2] for band in bandas if band[0] <= pronto]
+    return list(dict.fromkeys([inicial, *sorted(propios), *cerca]))
+
+
+def plano(anillo, azar, tengo, *, chasis, reglas):
+    """El plano que guarda una celda, `{'chasis', 'modulo'}`, o `None`. Siempre es uno que falta de
+    los `chasis` al alcance; sin ninguno, sale seguro y es del primero de ellos.
 
     `azar` es el número propio de la celda en esta partida. El de la pieza propia solo sale desde
     cierto anillo.
     """
     regla = reglas['modulos']['plano']
-    faltan = [one['key'] for one in lista(reglas=reglas)
-              if one['key'] not in tengo
-              and (one['key'] != PROPIA or anillo >= regla['propia_desde_anillo'])]
+    faltan = [
+        {'chasis': uno, 'modulo': one['key']}
+        for uno in chasis for one in sirven(uno, reglas=reglas)
+        if {'chasis': uno, 'modulo': one['key']} not in tengo
+        and (one['key'] != PROPIA or anillo >= regla['propia_desde_anillo'])]
     if not faltan:
         return None
     if not tengo:

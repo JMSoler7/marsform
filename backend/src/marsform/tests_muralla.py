@@ -321,12 +321,14 @@ class ApiTests(TestCase):
         response = self.empezar(5, 5)
         self.assertEqual(response.status_code, 400)
         self.assertIn('no toca', response.json()['error'])
-        response = self.empezar(0, 1)
+        response = self.empezar(0, 2)
         self.assertEqual(response.status_code, 400)
 
         self.player.con_niebla = True
         self.player.save(update_fields=['con_niebla'])
-        response = self.empezar(1, 2)
+        # Pegada a una celda tuya lejos de casa.
+        Parcel.objects.create(planeta=Planeta.de(self.player), owner=self.player, x=8, y=8)
+        response = self.empezar(9, 8)
         self.assertEqual(response.status_code, 400)
         self.assertIn('niebla', response.json()['error'])
         self.assertFalse(ConquistaJugada.objects.exists())

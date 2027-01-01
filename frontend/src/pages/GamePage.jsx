@@ -421,8 +421,11 @@ export default function GamePage() {
   const handleBuild = (cell, material) => workAction(
     () => api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material }),
   )
-  const handleBuildModule = (cell, modulo, soldier) => workAction(
-    () => api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo, soldier }),
+  const handleBuildModule = (cell, modulo) => workAction(
+    () => api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo }),
+  )
+  const handleUpgradeModule = (cell) => workAction(
+    () => api.post('/marsform/obras/subir/', { x: cell.x, y: cell.y }),
   )
   const handleDemolish = (cell) => workAction(
     () => api.post('/marsform/obras/demoler/', { x: cell.x, y: cell.y }),
@@ -757,6 +760,7 @@ export default function GamePage() {
             onShow={handleShowSoldier}
             onBuild={handleBuild}
             onBuildModule={handleBuildModule}
+            onUpgradeModule={handleUpgradeModule}
             onDemolish={handleDemolish}
             error={error}
           />

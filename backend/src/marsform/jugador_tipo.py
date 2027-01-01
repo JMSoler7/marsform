@@ -9,9 +9,9 @@ Recorre la conquista celda a celda con las reglas de verdad: el reparto de talle
   «Llegar al anillo N» es haber tomado todas las de los anteriores y ninguna del N. La niebla no le
   para: se da por hecho que hace las incursiones que necesita.
 - Gana a la primera cada celda y no pierde ni el tiempo ni la máquina por el camino.
-- Construye módulos en cuanto puede, en las celdas sin taller: siempre para la máquina con menos
-  niveles de módulo (a igualdad, la más antigua). No construye extractores.
-- Las monedas que sobran van a la barra del tirador más barata que se pueda subir.
+- Construye módulos en cuanto puede, en las celdas libres pegadas a un taller: siempre para la
+  máquina con menos niveles de módulo (a igualdad, la más antigua). No construye extractores.
+- Las monedas que sobran van a lo más barato entre subir una barra del tirador o un módulo.
 - **Solo cobra de las celdas** (botín y cofre). No saquea: el saqueo se mide aparte.
 - Sale con las máquinas de más `fuerza`; a igualdad, las de más módulos, y a igualdad, las más
   antiguas. A un saqueo o a un nido va con el primer Trípode y los dos primeros de los demás.
@@ -60,42 +60,53 @@ class _Jugador:
     def __init__(self, semilla):
         self.semilla = semilla
         self.maquinas = []
+        # Dónde está el taller de cada una, en el mismo orden.
+        self.talleres = []
         self.planos = []
         self.material = dict.fromkeys(reservas.CLASES, 0)
-        self.libres = 0
+        # Las celdas tomadas sin taller ni módulo.
+        self.libres = set()
         self.tirador = {}
         self.monedas = 0
         self.colonia = {niebla.celda_de_aterrizaje(ajustes=settings)}
-        self.nueva(settings.GAME_STARTING_CHASSIS)
+        self.nueva(settings.GAME_STARTING_CHASSIS, niebla.celda_de_aterrizaje(ajustes=settings))
 
-    def nueva(self, chasis):
+    def nueva(self, chasis, celda):
         self.maquinas.append({'chasis': chasis, 'modulos': {}})
+        self.talleres.append(celda)
+
+    def hueco(self, i):
+        """Una celda libre pegada al taller de la máquina `i`, o `None`."""
+        x, y = self.talleres[i]
+        return min(
+            (c for c in self.libres if max(abs(c[0] - x), abs(c[1] - y)) == 1), default=None)
 
     def construir(self):
-        """Levanta módulos mientras le queden celdas y le llegue para alguno."""
-        tope = OBRAS['modulo']['tope']
-        while self.libres:
+        """Levanta módulos mientras le quepan y le llegue para alguno."""
+        while True:
             posibles = []
             for i, maquina in enumerate(self.maquinas):
+                if self.hueco(i) is None:
+                    continue
                 for uno in modulos.sirven(maquina['chasis'], reglas=MURALLA):
                     key = uno['key']
-                    if key not in self.planos or maquina['modulos'].get(key, 0) >= tope:
+                    plano = {'chasis': maquina['chasis'], 'modulo': key}
+                    if plano not in self.planos or maquina['modulos'].get(key):
                         continue
                     coste = obras.coste_de_modulo(key, reglas=OBRAS)
                     monedas = coste.pop('money')
                     if monedas <= self.monedas and all(
                             self.material[m] >= n for m, n in coste.items()):
-                        posibles.append(
-                            (niveles(maquina), i, maquina['modulos'].get(key, 0), key))
+                        posibles.append((niveles(maquina), i, key))
             if not posibles:
                 return
-            _, i, nivel, key = min(posibles)
+            _, i, key = min(posibles)
             coste = obras.coste_de_modulo(key, reglas=OBRAS)
             self.monedas -= coste.pop('money')
             for material, cantidad in coste.items():
                 self.material[material] -= cantidad
-            self.maquinas[i]['modulos'][key] = nivel + 1
-            self.libres -= 1
+            self.maquinas[i]['modulos'][key] = 1
+            self.libres.remove(self.hueco(i))
 
     def tomar(self, x, y):
         """Toma la celda `(x, y)` y devuelve las monedas que paga."""
@@ -110,18 +121,21 @@ class _Jugador:
         self.colonia.add((x, y))
         if chasis is None:
             azar = terrain.cell_hash(x * 7 + self.semilla, y * 13 + self.semilla * 3)
-            plano = modulos.plano(anillo, azar, self.planos, reglas=MURALLA)
+            alcance = modulos.al_alcance(
+                anillo, {one['chasis'] for one in self.maquinas}, bandas=settings.GAME_CACHE_BANDS,
+                inicial=settings.GAME_STARTING_CHASSIS, reglas=MURALLA)
+            plano = modulos.plano(anillo, azar, self.planos, chasis=alcance, reglas=MURALLA)
             material, cantidad = obras.material_de(azar, especial=jefe, reglas=OBRAS)
             if plano and not self.planos:
-                coste = obras.coste_de_modulo(plano, reglas=OBRAS)
+                coste = obras.coste_de_modulo(plano['modulo'], reglas=OBRAS)
                 self.monedas += coste.pop('money')
                 (material, cantidad), = coste.items()
             if plano:
                 self.planos.append(plano)
             self.material[material] += cantidad
-            self.libres += 1
+            self.libres.add((x, y))
         else:
-            self.nueva(chasis)
+            self.nueva(chasis, (x, y))
         monedas = int(paga.botin + paga.cofre)
         self.monedas += monedas
         self.construir()
@@ -129,10 +143,23 @@ class _Jugador:
         return monedas
 
     def gastar(self):
-        while (mejor := barra_mas_barata(self.tirador)) and mejor[0] <= self.monedas:
-            precio, clave = mejor
+        tope = OBRAS['modulo']['tope']
+        while True:
+            barra = barra_mas_barata(self.tirador)
+            subidas = [
+                (obras.precio_de_subir(nivel, reglas=OBRAS), i, key)
+                for i, maquina in enumerate(self.maquinas)
+                for key, nivel in maquina['modulos'].items() if nivel < tope]
+            subida = min(subidas, default=None)
+            if subida and subida[0] <= self.monedas and (not barra or subida[0] < barra[0]):
+                precio, i, key = subida
+                self.maquinas[i]['modulos'][key] += 1
+            elif barra and barra[0] <= self.monedas:
+                precio, clave = barra
+                self.tirador[clave] = self.tirador.get(clave, 0) + 1
+            else:
+                return
             self.monedas -= precio
-            self.tirador[clave] = self.tirador.get(clave, 0) + 1
 
     def foto(self):
         siguiente = barra_mas_barata(self.tirador)

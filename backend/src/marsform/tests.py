@@ -459,7 +459,7 @@ class ConqueredGroundTests(ColonyTests):
         super().setUp()
         # Con un plano ya en la mano: la primera celda con plano paga además lo que cuesta
         # levantarlo (§23), y aquí se mide lo que paga una celda corriente.
-        self.player.planos = ['blindaje']
+        self.player.planos = [{'chasis': 'raso', 'modulo': 'blindaje'}]
         self.player.save(update_fields=['planos'])
 
     def test_finishing_takes_the_cell_and_pays_for_it(self):
@@ -950,7 +950,7 @@ class SinglePlayerTests(ColonyTests):
     def test_landing_is_always_below_the_core(self):
         """Fija, y sin buscar. Es la línea que causó el bug cuando buscaba."""
         origin_x, origin_y = settings.GAME_ORIGIN
-        self.assertEqual(bootstrap.find_landing_cell(), (origin_x, origin_y + 1))
+        self.assertEqual(bootstrap.find_landing_cell(), (origin_x, origin_y + 2))
 
     def test_a_second_colony_lands_on_its_own_planet(self):
         """Aterriza **debajo de su propio Núcleo**, no en un rincón del mapa de al lado.

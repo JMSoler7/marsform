@@ -1,6 +1,12 @@
 """Talleres y módulos repartidos por el mapa, y el tirador con sus barras (#831)."""
+import json
+import shutil
+import subprocess
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
+from unittest import skipUnless
+
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
@@ -49,6 +55,45 @@ class RepartoDeTalleresTests(SimpleTestCase):
                 vecinas = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - {(x, y)}
                 self.assertFalse(vecinas & celdas, f'semilla {semilla}: dos talleres pegados')
 
+    def test_cada_3x3_tiene_sus_ocho_huecos(self):
+        """Con el del aterrizaje: ni se pisan entre ellos, ni el Núcleo, ni el borde."""
+        for semilla in range(500):
+            celdas = [find_landing_cell(), *self.talleres(semilla)]
+            self.assertEqual(len(celdas), 24, f'semilla {semilla}')
+            ocupadas = set()
+            for x, y in celdas:
+                bloque = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+                self.assertFalse(bloque & ocupadas, f'semilla {semilla}: dos 3×3 se pisan')
+                self.assertNotIn(tuple(settings.GAME_ORIGIN), bloque, f'semilla {semilla}')
+                self.assertTrue(
+                    all(terrain.in_world(*c) for c in bloque), f'semilla {semilla}: fuera')
+                ocupadas |= bloque
+
+    @skipUnless(shutil.which('node'), 'hace falta node para ejecutar el cliente')
+    def test_el_cliente_los_pone_en_el_mismo_sitio(self):
+        cliente = Path(__file__).resolve().parents[3] / 'frontend' / 'src' / 'game' / 'terrain.js'
+        caches = {
+            'radius': settings.GAME_WORLD_RADIUS, 'landing': find_landing_cell(),
+            'separation': terrain.SEPARACION_DE_TALLERES,
+            'bands': [
+                {'from': one[0], 'to': one[1], 'key': one[2], 'count': one[3]}
+                for one in settings.GAME_CACHE_BANDS]}
+        semillas = [*range(100), 99991, 2**31 - 1]
+        guion = f"""
+            import {{ cacheMap }} from {json.dumps(cliente.as_uri())}
+            const caches = {json.dumps(caches)}
+            process.stdout.write(JSON.stringify(
+              {json.dumps(semillas)}.map((seed) => [...cacheMap(caches, seed)])))
+        """
+        hecho = subprocess.run(
+            ['node', '--input-type=module'], input=guion, capture_output=True, text=True,
+            timeout=60)
+        self.assertEqual(hecho.returncode, 0, hecho.stderr)
+        for semilla, suyo in zip(semillas, json.loads(hecho.stdout)):
+            self.assertEqual(
+                dict(suyo),
+                {f'{x},{y}': key for (x, y), key in self.talleres(semilla).items()}, semilla)
+
     def test_con_la_misma_semilla_estan_en_el_mismo_sitio(self):
         self.assertEqual(self.talleres(42), self.talleres(42))
         self.assertNotEqual(self.talleres(42), self.talleres(43))
@@ -56,25 +101,42 @@ class RepartoDeTalleresTests(SimpleTestCase):
 
 class PlanoTests(SimpleTestCase):
 
-    def plano(self, anillo, azar, tengo):
-        return modulos.plano(anillo, azar, tengo, reglas=MURALLA)
+    def plano(self, anillo, azar, tengo, chasis=('raso', 'cryo')):
+        return modulos.plano(anillo, azar, tengo, chasis=chasis, reglas=MURALLA)
 
-    def test_sin_ninguno_sale_seguro_y_nunca_uno_que_ya_tengas(self):
+    def test_sin_ninguno_sale_seguro_del_tripode_y_nunca_uno_que_ya_tengas(self):
+        primero = {'chasis': 'raso', 'modulo': 'blindaje'}
         for azar in range(0, 3000, 7):
-            self.assertEqual(self.plano(1, azar, []), 'blindaje')
-            uno = self.plano(1, azar, ['blindaje'])
-            self.assertNotEqual(uno, 'blindaje')
-            self.assertEqual(uno, self.plano(1, azar, ['blindaje']))
+            self.assertEqual(self.plano(1, azar, []), primero)
+            uno = self.plano(1, azar, [primero])
+            self.assertNotEqual(uno, primero)
+            self.assertEqual(uno, self.plano(1, azar, [primero]))
 
     def test_solo_a_veces_y_la_pieza_propia_no_sale_cerca(self):
+        tengo = [{'chasis': 'raso', 'modulo': 'blindaje'}]
+
         def salen(anillo):
-            return {self.plano(anillo, azar, ['blindaje']) for azar in range(0, 3000)}
+            return [self.plano(anillo, azar, tengo) for azar in range(0, 3000)]
 
         self.assertIn(None, salen(3))
-        self.assertNotIn(modulos.PROPIA, salen(3))
-        self.assertIn(modulos.PROPIA, salen(9))
-        todos = [one['key'] for one in modulos.lista(reglas=MURALLA)]
+        self.assertNotIn(modulos.PROPIA, [one and one['modulo'] for one in salen(3)])
+        self.assertIn(modulos.PROPIA, [one and one['modulo'] for one in salen(9)])
+        self.assertEqual({one['chasis'] for one in salen(3) if one}, {'raso', 'cryo'})
+        todos = [
+            {'chasis': chasis, 'modulo': one['key']}
+            for chasis in ('raso', 'cryo') for one in modulos.sirven(chasis, reglas=MURALLA)]
         self.assertIsNone(self.plano(9, 0, todos))
+
+    def test_solo_de_los_chasis_que_tienes_o_puedes_encontrar_pronto(self):
+        def al_alcance(anillo, propios=()):
+            return modulos.al_alcance(
+                anillo, set(propios), bandas=settings.GAME_CACHE_BANDS, inicial=STARTING_POST,
+                reglas=MURALLA)
+
+        self.assertEqual(al_alcance(1), ['raso', 'cryo'])
+        self.assertNotIn('remachadora', al_alcance(3))
+        self.assertIn('remachadora', al_alcance(3, ['remachadora']))
+        self.assertIn('remachadora', al_alcance(6))
 
 
 class ModulosDeLaMaquinaTests(SimpleTestCase):
@@ -197,14 +259,17 @@ class ApiTests(TestCase):
         final = self.ganar(x, y)
 
         premio = final['premio']
-        self.assertEqual((premio['plano'], premio['nombre']), ('blindaje', 'Blindaje'))
-        self.assertEqual([one['key'] for one in final['player']['planos']], ['blindaje'])
+        self.assertEqual(
+            (premio['plano'], premio['chasis'], premio['nombre']),
+            ('blindaje', 'raso', 'Blindaje · Trípode'))
+        self.assertEqual(
+            [(one['chasis'], one['key']) for one in final['player']['planos']],
+            [('raso', 'blindaje')])
         reservas = {one['key']: int(one['cantidad']) for one in final['player']['reservas']}
         self.assertEqual(reservas[premio['material']], premio['cantidad'])
         # Con el primer plano llega lo que cuesta construirlo.
         self.assertEqual(
-            self.post('obras/modulo/', x=x, y=y, modulo='blindaje',
-                      soldier=final['player']['soldiers'][0]['id']).status_code, 200)
+            self.post('obras/modulo/', x=x, y=y, modulo='blindaje').status_code, 200)
         Parcel.objects.filter(x=x, y=y, owner=self.player).update(modulo='', modulo_soldier=None)
         Soldier.objects.filter(parcel__owner=self.player).update(modulos={})
         # No monta nada, y la celda lo recuerda al volver a pedir el mapa.

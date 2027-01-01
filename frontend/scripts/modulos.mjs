@@ -224,7 +224,7 @@ async function juega(base) {
   // ── hasta el taller más cercano ───────────────────────────────────────────
   const config = await pide('config/')
   const talleres = []
-  cacheMap(config.caches.bands, Number(jugador.map_seed)).forEach((key, celda) => {
+  cacheMap(config.caches, Number(jugador.map_seed)).forEach((key, celda) => {
     const [x, y] = celda.split(',').map(Number)
     talleres.push({ key, x, y })
   })

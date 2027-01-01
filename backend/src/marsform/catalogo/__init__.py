@@ -318,5 +318,6 @@ MURALLA = leer_muralla()
 INCURSION = leer_incursion()
 SAQUEO = leer_saqueo()
 OBRAS = leer_json(DIRECTORIO / 'obras.json')
+NOMBRES_DE_CHASIS = {one['key']: one['name'] for one in leer_json(DIRECTORIO / CHASIS)}
 PILONES = leer_pilones()
 ORUGA = leer_oruga()

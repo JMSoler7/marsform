@@ -51,11 +51,12 @@ def tamano_de_zona(distancia):
 
 
 def _casa(semilla):
-    """El 3×3 del Núcleo menos una esquina: el Núcleo, la celda del aterrizaje y seis por
-    conquistar. Al aterrizaje (0, 1) le queda así otra zona pegada desde el primer momento."""
-    esquinas = ((-1, -1), (1, -1), (-1, 1), (1, 1))
-    fuera = esquinas[_azar(semilla, 'casa') % len(esquinas)]
-    return {(x, y) for x, y in _alrededor(0, 0)} - {fuera}
+    """El 3×3 del aterrizaje (0, 2) menos las dos esquinas de un lado, y el Núcleo: la colonia, la
+    muralla y seis por conquistar. Al aterrizaje le queda así otra zona pegada desde el primer
+    momento."""
+    lados = (((-1, -1), (1, -1)), ((-1, 1), (1, 1)), ((-1, -1), (-1, 1)), ((1, -1), (1, 1)))
+    fuera = {(dx, 2 + dy) for dx, dy in lados[_azar(semilla, 'casa') % len(lados)]}
+    return {(x, y + 2) for x, y in _alrededor(0, 0)} - fuera | {(0, 0)}
 
 
 def _crecer(inicio, cuantas, libres, semilla):

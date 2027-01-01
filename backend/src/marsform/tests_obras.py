@@ -1,4 +1,4 @@
-"""Lo que se construye en una celda tuya (`docs/diseno.md` §23)."""
+"""Lo que se construye en una celda tuya (`docs/diseno.md` §23 y §24)."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -10,7 +10,7 @@ from django.test import TestCase
 from . import terrain
 from .bootstrap import find_landing_cell
 from .catalogo import OBRAS
-from .models import Parcel, Planeta, Player, Saqueo, Soldier
+from .models import ConquistaJugada, Parcel, Planeta, Player, Saqueo, Soldier
 
 API = '/api/marsform/'
 
@@ -77,40 +77,92 @@ class ExtractorTests(TestCase):
             Decimal(response.json()['player']['money']),
             1000 - OBRAS['extractor']['monedas'] // 2)
 
-    def test_un_modulo_pide_plano_y_material_y_sube_la_maquina(self):
-        tripode = Soldier.objects.get(parcel__owner=self.player)
-        planeta = Planeta.de(self.player)
+    def modulo(self, x, y, modulo='blindaje'):
+        return self.client.post(
+            API + 'obras/modulo/', {'x': x, 'y': y, 'modulo': modulo},
+            content_type='application/json')
 
-        def construir(x=5):
-            return self.client.post(
-                API + 'obras/modulo/',
-                {'x': x, 'y': 5, 'modulo': 'blindaje', 'soldier': tripode.pk},
-                content_type='application/json')
+    def subir(self, x, y):
+        return self.client.post(
+            API + 'obras/subir/', {'x': x, 'y': y}, content_type='application/json')
 
-        self.assertEqual(construir().status_code, 400)  # sin plano
-        Player.objects.filter(pk=self.player.pk).update(planos=['blindaje'])
-        self.assertEqual(construir().status_code, 400)  # sin material
-        planeta.metales = 100
-        planeta.save(update_fields=['metales'])
-        Parcel.objects.create(planeta=planeta, x=6, y=5, owner=self.player)
+    def preparar_modulos(self):
+        """Plano y material de sobra, y celdas tuyas: dos pegadas al Trípode y una lejos."""
+        self.planeta = Planeta.de(self.player)
+        self.planeta.metales = self.planeta.minerales = self.planeta.hielo = 100
+        self.planeta.save(update_fields=['metales', 'minerales', 'hielo'])
+        self.x, self.y = find_landing_cell()
+        for dx in (1, -1):
+            Parcel.objects.create(
+                planeta=self.planeta, x=self.x + dx, y=self.y, owner=self.player)
+        Player.objects.filter(pk=self.player.pk).update(
+            planos=[{'chasis': 'raso', 'modulo': 'blindaje'}, {'chasis': 'cryo', 'modulo': 'motor'}])
+        return Soldier.objects.get(parcel__owner=self.player)
 
-        self.assertEqual(construir().status_code, 200)
-        self.assertEqual(construir(6).status_code, 200)
-        self.assertEqual(construir(6).status_code, 400)  # la celda ya está ocupada
+    def test_un_modulo_solo_cabe_pegado_a_su_taller_con_plano_y_una_vez(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x, self.y
+
+        self.assertEqual(self.modulo(5, 5).status_code, 400)  # lejos del taller
+        self.assertEqual(self.modulo(x + 1, y, 'motor').status_code, 400)  # plano de otro chasis
+        self.assertEqual(self.modulo(x + 1, y, 'optica').status_code, 400)  # sin plano
+        self.assertEqual(self.modulo(x + 1, y).status_code, 200)
+        self.assertEqual(self.modulo(x + 1, y).status_code, 400)  # la celda ya está ocupada
+        self.assertEqual(self.modulo(x - 1, y).status_code, 400)  # la máquina ya lo lleva
         tripode.refresh_from_db()
-        self.assertEqual(tripode.modulos, {'blindaje': 2})
+        self.assertEqual(tripode.modulos, {'blindaje': 1})
+        self.planeta.refresh_from_db()
+        self.assertEqual(self.planeta.metales, 100 - OBRAS['modulo']['material'])
+
+    def test_subir_cobra_monedas_y_mejora_en_batalla_y_demoler_lo_deshace(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x + 1, self.y
+        self.assertEqual(self.subir(x, y).status_code, 400)  # no hay módulo
+        self.assertEqual(self.modulo(x, y).status_code, 200)
+
+        def vida():
+            ConquistaJugada.objects.all().delete()
+            response = self.client.post(
+                API + 'conquista/empezar/', {'x': self.x, 'y': self.y - 1},
+                content_type='application/json')
+            self.assertEqual(response.status_code, 201, response.content)
+            return response.json()['automatas'][0]['vida']
+
+        antes = vida()
+        dinero = 1000 - OBRAS['modulo']['monedas']
+        primero, segundo = OBRAS['modulo']['subir']['monedas'], None
+        for _ in range(2):
+            response = self.subir(x, y)
+            self.assertEqual(response.status_code, 200, response.content)
+            segundo = segundo or response.json()['parcel']['modulo']['subir']
+        self.assertGreater(segundo, primero)
+        self.assertEqual(Decimal(response.json()['player']['money']), dinero - primero - segundo)
+        tripode.refresh_from_db()
+        self.assertEqual(tripode.modulos, {'blindaje': 3})
+        self.assertGreater(vida(), antes)
 
         response = self.client.post(
-            API + 'obras/demoler/', {'x': 6, 'y': 5}, content_type='application/json')
+            API + 'obras/demoler/', {'x': x, 'y': y}, content_type='application/json')
         self.assertEqual(response.status_code, 200, response.content)
         tripode.refresh_from_db()
-        planeta.refresh_from_db()
-        self.assertEqual(tripode.modulos, {'blindaje': 1})
-        coste = OBRAS['modulo']
-        self.assertEqual(planeta.metales, 100 - 2 * coste['material'] + coste['material'] // 2)
-        # Al máximo no se construye más.
-        Soldier.objects.filter(pk=tripode.pk).update(modulos={'blindaje': coste['tope']})
-        self.assertEqual(construir(6).status_code, 400)
+        self.planeta.refresh_from_db()
+        self.assertEqual(tripode.modulos, {})
+        gastado = OBRAS['modulo']['monedas'] + primero + segundo
+        self.assertEqual(
+            Decimal(response.json()['player']['money']), 1000 - gastado + gastado // 2)
+        material = OBRAS['modulo']['material']
+        self.assertEqual(self.planeta.metales, 100 - material + material // 2)
+
+    def test_ni_al_maximo_ni_sin_monedas_se_sube(self):
+        tripode = self.preparar_modulos()
+        x, y = self.x + 1, self.y
+        self.assertEqual(self.modulo(x, y).status_code, 200)
+        Player.objects.filter(pk=self.player.pk).update(money=Decimal('1'))
+        self.assertEqual(self.subir(x, y).status_code, 400)
+        Player.objects.filter(pk=self.player.pk).update(money=Decimal('100000'))
+        Soldier.objects.filter(pk=tripode.pk).update(
+            modulos={'blindaje': OBRAS['modulo']['tope']})
+        self.assertEqual(self.subir(x, y).status_code, 400)
 
     def test_la_conquista_rapida_toma_la_celda_y_cobra(self):
         cx, cy = find_landing_cell()

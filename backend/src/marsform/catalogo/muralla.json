@@ -63,7 +63,7 @@
       "rodillo": {"nombre": "Doble rodillo", "dano": 0.6, "velocidad": 0.15},
       "remachadora": {"nombre": "Imán largo", "area": 0.5, "recarga": 0.15}
     },
-    "plano": {"una_de": 3, "propia_desde_anillo": 6}
+    "plano": {"una_de": 3, "propia_desde_anillo": 6, "pronto": 2}
   },
   "tirador_mejoras": {
     "crece": 1.35,

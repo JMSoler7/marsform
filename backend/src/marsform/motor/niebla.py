@@ -20,9 +20,10 @@ VIGIA_CON_NIEBLA = 'Ve qué esconden los nidos cercanos'
 
 
 def celda_de_aterrizaje(*, ajustes):
-    """Dónde aterriza toda colonia: justo debajo del Núcleo."""
+    """Dónde aterriza toda colonia: dos celdas debajo del Núcleo, para que los ocho huecos del
+    primer taller se puedan conquistar (§24)."""
     x, y = ajustes.GAME_ORIGIN
-    return x, y + 1
+    return x, y + 2
 
 
 def _alrededor(celdas, pasos):
