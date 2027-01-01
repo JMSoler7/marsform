@@ -23,12 +23,12 @@ from .models import (
     Visita, ZonaDeNiebla, Saqueo, SaqueoAutomata,
 )
 from .motor import (
-    expedicion, incursion, modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, saqueo, toma,
+    incursion, modulos, muralla, niebla, obras, oruga, pilones, planeta, reservas, saqueo, toma,
     zonas,
 )
 from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
-    catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_modulo, serialize_soldier_type,
+    catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_soldier_type,
     nombre_de_plano, serialize_premio,
     tipo_de_celda,
 )
@@ -39,41 +39,6 @@ from .premios import (
 INSUFFICIENT_RESOURCES = 'Recursos insuficientes'
 ALREADY_TAKEN = 'Esta parcela ya está conquistada'
 OUT_OF_WORLD = 'Ahí no hay nada: esa celda está fuera del sector'
-ALREADY_WORKING = 'Aquí ya hay una obra en marcha'
-ONLY_ONE = 'La colonia solo puede tener uno de estos'
-NO_DEPOSIT = 'Aquí no hay yacimiento: la perforadora solo se pone encima de uno'
-BURIED = 'Esto no se construye: está enterrado por el mapa, y se consigue tomando su celda'
-# Lo que se contesta a quien pide una fábrica cuyo chasis todavía no ha desenterrado. Nombra la
-# causa y el remedio, porque las dos están en el mapa.
-NOT_LEARNED = ('Todavía no sabes construir esto: hace falta la máquina que lo consume, y está '
-               'enterrada ahí fuera.')
-# Lo que contesta una ruta de depuración cuando el servidor no las concede. Ver `_instant`.
-NO_DEBUG = 'Las herramientas de depuración están apagadas en este servidor'
-# Lo que se contesta a quien pide un edificio retirado. Ver `support.RETIRED`.
-RETIRED_BUILDING = 'Este edificio está retirado.'
-# ── las cocheras ─────────────────────────────────────────────────────────────
-#
-# Una cochera no es un edificio suelto: es **un trozo del taller al que se pega**. Así que se
-# construye tocando uno, se muda con él y solo da plaza a ése. Los tres mensajes dicen la misma
-# regla desde los tres sitios donde se puede romper. Ver `models.Parcel.attached_to`.
-GARAGE_NEEDS_HOST = ('Una cochera es parte de un taller: tiene que tocar uno. Ponla en una casilla '
-                     'pegada al taller cuyas máquinas quieras mejorar.')
-GARAGE_HOST_FULL = 'Ese taller ya tiene todas sus mejoras'
-BAD_UPGRADE = 'Esa mejora no le sirve a este taller'
-UPGRADE_TAKEN = 'Ese taller ya tiene esa mejora'
-
-GARAGE_NOT_TOUCHING = 'Esa casilla no toca ese taller'
-NOT_A_GARAGE = 'Eso no es una cochera'
-NOT_A_WORKSHOP = 'Eso no es un taller'
-GARAGE_LEAVES_HOST = ('Una cochera no se separa de su taller. Muévela a otra casilla pegada a él, o '
-                      'muda el taller y se irá con él.')
-# Lo que se contesta cuando el bloque no cabe. Nombra **qué** falta, porque las dos causas se
-# arreglan de formas distintas: conquistar, o hacer sitio.
-NO_ROOM_FOR_BLOCK = ('Ahí no cabe el taller con sus {count}: hacen falta las casillas de alrededor, '
-                     'libres y tuyas.')
-COVERED_GROUND = 'Esa casilla es el patio de un edificio grande'
-NO_ROOM_FOR_FOOTPRINT = ('Este edificio ocupa {side}×{side} casillas y no caben: hacen falta las de '
-                         'la derecha y las de abajo, libres y tuyas.')
 ARCHIVED_GAME = 'Esa partida está archivada: ya no se puede jugar'
 ONLY_GAME = 'Es tu única partida: para volver a empezar, usa «Empezar de nuevo»'
 NO_SUCH_GAME = 'En esa ranura no hay ninguna partida'
@@ -112,14 +77,6 @@ RAID_REFUSED = {
     incursion.TUNELES: 'Los túneles sellados no cuadran con la incursión',
     incursion.DURACION: 'La duración no cuadra con la incursión',
     incursion.CAIDOS: 'Los autómatas caídos no son de esta incursión',
-}
-
-
-EXPEDITION_REFUSED = {
-    expedicion.YA_ALCANZADO: 'Esa expedición ya ha llegado',
-    expedicion.YA_EN_CAMINO: 'Ya hay una expedición en camino',
-    expedicion.SIN_PUERTO: 'Hace falta un puerto terminado en Marte',
-    expedicion.SIN_DINERO: INSUFFICIENT_RESOURCES,
 }
 
 
@@ -473,11 +430,6 @@ def get_config(request):
         },
         'origin': {'x': origin_x, 'y': origin_y, 'name': settings.GAME_ORIGIN_NAME},
     })
-
-
-def _get_owned_parcel(player, x, y):
-    return player.celdas().select_related('blueprint', 'owner__user').get(
-        x=x, y=y, owner=player)
 
 
 def _cell(player, x, y):
@@ -1015,7 +967,7 @@ def quick_raid(request):
     index = mapa.de.get((x, y))
     if index not in in_range:
         return Response({'error': NOT_IN_RANGE}, status=400)
-    card = nidos.ficha(player, mapa, saved, index, conocidas=seen, torres=[])
+    card = nidos.ficha(player, mapa, saved, index, conocidas=seen)
     zone = ZonaDeNiebla.objects.get_or_create(
         planeta=Planeta.de(player), x=card['x'], y=card['y'])[0]
     zone.incursiones.filter(resultado=Incursion.ABIERTA).update(
@@ -1380,7 +1332,7 @@ def start_raid(request):
     index = mapa.de.get((x, y))
     if index not in in_range:
         return Response({'error': NOT_IN_RANGE}, status=400)
-    card = nidos.ficha(player, mapa, saved, index, conocidas=seen, torres=[])
+    card = nidos.ficha(player, mapa, saved, index, conocidas=seen)
     zone = ZonaDeNiebla.objects.get_or_create(
         planeta=Planeta.de(player), x=card['x'], y=card['y'])[0]
     running = zone.incursiones.filter(resultado=Incursion.ABIERTA).first()

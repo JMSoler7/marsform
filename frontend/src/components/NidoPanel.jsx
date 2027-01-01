@@ -8,7 +8,6 @@ import { formatLeft } from '../game/clock'
 import { cuadrilla, ESCOLTA } from '../game/incursion/escolta'
 import { primerRegreso } from '../game/muralla/libres'
 import { formatAmount, resourceMeta } from '../game/resources'
-import { biomeOfCell } from '../render/terrain'
 import { useIntro } from '../hooks/useIntro'
 
 const PISTAS = {
@@ -16,21 +15,14 @@ const PISTAS = {
   hielo: 'Huele a hielo',
   deposito: 'Asoma una veta',
 }
-const TERRENOS = { dune: 'Dunas', basalt: 'Basalto', ice: 'Escarcha', oxide: 'Óxido' }
-
-/** `{clave: n}` en «Basalto 4 · Dunas 2». */
-const cuantos = (cuenta, nombre) => Object.entries(cuenta)
-  .sort((a, b) => b[1] - a[1])
-  .map(([clave, n]) => `${nombre(clave)} ${n}`)
-  .join(' · ')
 
 /**
  * La ficha de un nido (`docs/diseno.md` §19): qué despeja, su dificultad, la pista, con quién se entra y
- * «Entrar». Con una vigía cerca, además, qué hay dentro. Sin ninguna máquina libre, el saqueo (§20),
+ * «Entrar». Sin ninguna máquina libre, el saqueo (§20),
  * salvo que la ficha de la celda ya lo ofrezca (`conSaqueo`).
  */
 export default function NidoPanel({
-  nido, player, config, busy, onEnter, onLoot, conConquista, conSaqueo,
+  nido, player, busy, onEnter, onLoot, conConquista, conSaqueo,
 }) {
   const entrar = useRef(null)
   // Con la celda a la vista, Intro es de «Conquistar».
@@ -50,16 +42,7 @@ export default function NidoPanel({
   const soldados = player?.soldiers ?? []
   const regreso = sinNadie ? primerRegreso(player) : null
   const averiados = soldados.reduce((total, one) => total + Number(one.averiados ?? 0), 0)
-  const { detalle, premio } = nido
-  const terrenos = {}
-  if (detalle && config?.origin) {
-    for (const [x, y] of nido.celdas) {
-      const uno = biomeOfCell(x, y, config.origin)
-      if (uno) terrenos[uno] = (terrenos[uno] ?? 0) + 1
-    }
-  }
-  const deposito = (clave) => (
-    config?.yacimientos?.clases?.find((one) => one.key === clave)?.name ?? clave)
+  const { premio } = nido
 
   return (
     <div className="card nido-ficha" data-coach="nido">
@@ -87,14 +70,6 @@ export default function NidoPanel({
         </div>
       )}
       {PISTAS[nido.pista] && <p className="note">{PISTAS[nido.pista]}</p>}
-      {detalle && (
-        <ul className="list nido-detalle" aria-label="Lo que ve la vigía">
-          {Object.keys(terrenos).length > 0 && <li>{cuantos(terrenos, (k) => TERRENOS[k])}</li>}
-          {Object.keys(detalle.depositos).length > 0 && <li>{cuantos(detalle.depositos, deposito)}</li>}
-          {detalle.gigantes > 0 && <li>Gigantes {detalle.gigantes}</li>}
-          {detalle.nidos > 0 && <li>Madrigueras {detalle.nidos}</li>}
-        </ul>
-      )}
       {nido.sellados.length > 0 && (
         <p className="note">Túneles sellados {nido.sellados.length} de {nido.tuneles}</p>
       )}

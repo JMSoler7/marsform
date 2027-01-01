@@ -12,12 +12,6 @@ De las celdas de niebla pegadas a lo conocido se intuye algo: un brillo y una ve
 tipo.
 """
 
-#: A cuántos pasos llega una torre de vigía.
-ALCANCE_DE_VIGIA = 3
-
-#: Lo que dice la torre de vigía en el catálogo de una partida con niebla.
-VIGIA_CON_NIEBLA = 'Ve qué esconden los nidos cercanos'
-
 
 def celda_de_aterrizaje(*, ajustes):
     """Dónde aterriza toda colonia: dos celdas debajo del Núcleo, para que los ocho huecos del
@@ -40,12 +34,6 @@ def _alrededor(celdas, pasos):
         for dx in range(-pasos, pasos + 1)
         for dy in range(-pasos, pasos + 1)
     }
-
-
-def informa_la_vigia(vigias, celdas):
-    """Si alguna torre de las plantadas en `vigias` dice con detalle qué hay en una zona con estas
-    `celdas`."""
-    return not _alrededor(vigias, ALCANCE_DE_VIGIA).isdisjoint(celdas)
 
 
 def conocidas(*, propias, vistas, casa, ajustes):

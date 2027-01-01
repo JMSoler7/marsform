@@ -195,9 +195,6 @@ GAME_CONQUEST_LOOT_CAP = Decimal(os.environ.get('GAME_CONQUEST_LOOT_CAP', '400')
 GAME_XP_STEP = int(os.environ.get('GAME_XP_STEP', '120'))
 GAME_XP_MAX_LEVEL = int(os.environ.get('GAME_XP_MAX_LEVEL', '50'))
 GAME_XP_PER_DEFENCE = Decimal(os.environ.get('GAME_XP_PER_DEFENCE', '4'))
-GAME_XP_BUILD = int(os.environ.get('GAME_XP_BUILD', '15'))
-# Por nivel *nuevo*: subir un puesto a 5 da más que subirlo a 2, que es lo que cuesta.
-GAME_XP_UPGRADE = int(os.environ.get('GAME_XP_UPGRADE', '8'))
 
 
 # Las celdas de jefe: los nidos de verdad.
@@ -227,65 +224,24 @@ GAME_BOSS_LOOT = Decimal(os.environ.get('GAME_BOSS_LOOT', '1'))
 # always has a landmark to navigate back to.
 # ── las máquinas perdidas ─────────────────────────────────────────────────────
 #
-# Un autómata no se compra: se encuentra. Hay **una** máquina perdida por chasis, y está en un
-# sitio distinto para cada colonia — son piezas de tu propio convoy, las que se desviaron en la
-# entrada. Ver `terrain.cache_cell`.
+# Un autómata no se compra: se encuentra. Están en un sitio distinto para cada colonia. Ver
+# `terrain.cache_cell`.
 #
-# La banda de anillos en la que cae cada chasis es la curva de progresión del juego escrita en una
-# lista: el Trípode se tiene desde el principio, y para llegar a la Remachadora hay que haber
-# empujado catorce anillos, que solo se puede con una economía detrás. Cambiar estos números es
-# cambiar el ritmo de la partida entera.
-# Bandas **estrechas**, de tres anillos. Con una sola máquina por chasis, el ancho de la banda es
-# literalmente cuánto terreno hay que barrer para encontrarla: tres anillos son entre cien y
-# quinientas celdas, que se recorren con la cámara buscando el destello. La primera versión daba a
-# la Remachadora los anillos 19 a 60 y su máquina podía caer en el anillo 50 — defensa cuatrocientas
-# mil, inalcanzable — así que el chasis existía y no se podía conseguir.
+# La banda de anillos en la que cae cada uno es la curva de progresión del juego escrita en una
+# lista. Bandas **estrechas**: su ancho es cuánto terreno hay que barrer para encontrarlo.
 #
-# ── Lo que hay enterrado, y no son solo autómatas ────────────────────────────
+# ── Los talleres enterrados ────────────────────────────
 #
 # Cada entrada es `(anillo desde, anillo hasta, clave, cuántos)`. Las bandas **pueden solaparse**:
 # `terrain.cache_map` reparte todo de una vez y empuja un hallazgo a la celda de al lado si la suya
 # está ocupada, así que la lista describe la progresión que se quiere y no un rompecabezas de
 # anillos libres.
 #
-# Los seis chasis van de uno, porque encontrar *la* máquina es el juego. Los edificios van de
-# varios, y ahí el número es la palanca.
-#
 # El ancho de la banda es **cuántas celdas hay que barrer por hallazgo**, y de eso hay presupuesto:
 # unas quinientas, que es lo que se recorre con la cámara buscando el destello. Por eso las bandas
 # de lejos son estrechas aunque den lo mismo de ancho que las de cerca — el anillo 20 tiene ocho
 # veces más celdas que el 3. La prueba `test_no_band_is_out_of_reach` lo comprueba en celdas y no en
 # anillos, que es lo que de verdad se busca.
-#
-# * **Grúa, cuatro.** Cada una acorta las averías (ver `support.factor_averias`). Por eso no están
-#   juntas: tres cerca (una en los anillos 4-6 y dos en los 2-6) y una lejos (13-17). No se pueden
-#   construir: se encuentran. La de 4-6 está donde estaba el Recolector (#470), y **en el mismo
-#   sitio de la lista**: el orden decide quién se aparta cuando dos caen en la misma celda.
-# * **Vigía, tres.** Despejan niebla; no pelea, así que no mueve la frontera: lo que da es mapa. Y
-#   el mapa solo vale mientras haya mapa por ver, de ahí que la última esté en el 16-19 y no más
-#   lejos. Que sean tres y colocadas por el sorteo hace además que **mudarlas** signifique algo.
-#
-# ── La escalera se ha acortado, y por qué ────────────────────────────────────
-#
-# Los cuatro chasis de combate estaban en el 6-8, el 10-12, el 14-16 y el 19-21, y esa es la lista
-# que hacía que el juego se acabara pronto sin acabarse nunca: medido con `manage.py balance`, un
-# taller de Trípodes de nivel 5 ya llega al anillo 12 y uno de nivel 10 al 19, así que el Rodillo y
-# la Remachadora aparecían mucho después de que su terreno estuviera conquistado — y como no había
-# ni una celda que pidiera algo que no fuera un Trípode, tampoco hacían falta. Seis chasis, uno en
-# uso.
-#
-# Ahora las dos mitades de esa pinza se han movido a la vez:
-#
-# * **Las cerraduras.** Tres guarniciones piden herramienta y no nivel: El Velo en el anillo 10, La
-#   Coraza en el 12, La Prole en el 14 (guarniciones que se retiraron con la conquista por espera).
-# * **Las llaves, antes.** El Mortero al 5-7, el Zumbador al 7-9, el Rodillo al 10-12 y la
-#   Remachadora al 14-16. Cada llave queda enterrada **antes** de que aparezca la cerradura que
-#   abre, que es la diferencia entre una decisión y un peaje; lo comprueba
-#   `TraitTests.test_every_locked_roster_arrives_after_its_key`.
-#
-# Y de paso las bandas de lejos se estrechan solas: el anillo 20 tiene ocho veces más celdas que el
-# 3, así que traer un hallazgo del 19-21 al 14-16 no es solo tenerlo antes, es tener que barrer la
-# mitad de campo para encontrarlo.
 GAME_CACHE_BANDS = (
     # Los talleres por encontrar (#831): un taller es una máquina, cuatro por chasis. El primer
     # Trípode es el del aterrizaje, así que aquí hay 23. Cerca, los chasis nuevos; lejos, las copias.
@@ -309,63 +265,12 @@ GAME_CACHE_BANDS = (
     (13, 20, 'remachadora', 3),
 )
 # ── la escalera de los componentes ──────────────────────────────────────────
-#
-# **Cada chasis se sostiene con un componente, y su fábrica se desbloquea con él.**
-#
-# Ésta es la economía del juego, y sustituye a la cadena de agua y comida — que existía para que un
-# pozo regara un huerto que daba de comer: tres eslabones cuyo único final era dinero, sin una
-# sola decisión dentro (el orden estaba forzado y siempre se construían los tres).
-#
-# La regla nueva: **un taller consume el componente de su chasis y los de todos los anteriores**, y
-# el consumo sube con la serie (1,35 por nivel, como el resto del consumo). Así que subir un Trípode
-# obliga a ampliar la fábrica de piezas, y montar una Remachadora pide la cadena entera en pie.
-# Elegir qué edificio toca ahora —otra placa, o la fábrica que deja subir el taller— es el juego.
-#
-# Y la fábrica del tramo N **solo se puede construir si su chasis ya está desenterrado**: el
-# desbloqueo sigue siendo del mapa, ver `Player.knows`. El orden de la tupla es el orden de la
-# escalera, y coincide con el de los hallazgos en `GAME_CACHE_BANDS`.
-#
-#     (chasis, recurso, fábrica)
-GAME_COMPONENT_LADDER = (
-    ('raso', 'parts', 'piezas'),
-    ('cryo', 'coolant', 'refrigerante'),
-    ('mortero', 'blast', 'explosivos'),
-    ('zumbador', 'optics', 'opticas'),
-    ('rodillo', 'fluid', 'hidraulica'),
-    ('remachadora', 'rivets', 'remaches'),
-)
 
-# Las piezas que trae el módulo de aterrizaje, por segundo. **Cero, y es una decisión.**
-#
-# Esto empezó en veinte a la hora, copiando lo que `GAME_ORIGIN_POWER` hace con la electricidad: se
-# aterriza con un Trípode montado y el Trípode consume piezas, así que sin pañol la colonia nace en
-# rojo. Con el pañol, el Trípode subía dos o tres series **gratis** antes de que la fábrica de
-# piezas
-# hiciera falta para nada — y eso es justo lo contrario de lo que la escalera de los componentes
-# viene a hacer: el primer taller de piezas era un edificio que se construía cuando ya no importaba.
-#
-# Así que la colonia **nace en rojo de piezas**, a propósito. Lo que eso significa está contado y no
-# es un castigo: el Trípode del aterrizaje funciona porque *ya venía montado* —no lo has fabricado
-# tú—, y en el momento en que quieras algo más que ese Trípode de serie 1 hace falta una fábrica. El
-# tour del arranque acaba justo ahí: placa, **fábrica de piezas**, y ahora sí, sube el
-# taller.
-#
-# La regla del margen lo permite sin trucos: `can_support` compara **antes contra después**, así que
-# desde el rojo se puede construir todo lo que no lo empeore —la placa, la propia fábrica—
-# y lo único que queda cerrado es subir el taller, que es lo que la fábrica viene a abrir. Se queda
-# como ajuste en vez de borrarse porque las pruebas lo suben para no tener que montar una fábrica.
-GAME_ORIGIN_PARTS = Decimal(os.environ.get('GAME_ORIGIN_PARTS', '0'))
 
 # El chasis con el que se aterriza, ya montado y dentro de la muralla. Es lo único con lo que se
 # puede empezar a tomar terreno, así que no puede estar detrás de un desbloqueo.
 GAME_STARTING_CHASSIS = os.environ.get('GAME_STARTING_CHASSIS', 'raso')
 
-# La energía que produce el módulo de aterrizaje, por segundo. Cuarenta y cinco a la hora.
-#
-# Es el suelo de la economía: con los recursos convertidos en caudal, una colonia sin producción no
-# puede sostener ni el taller con el que aterriza, así que no podría construir nada. Esto le da un
-# presupuesto de arranque que gastar en los primeros edificios.
-GAME_ORIGIN_POWER = Decimal(os.environ.get('GAME_ORIGIN_POWER', '0.0125'))
 
 # ── Las herramientas de depuración ───────────────────────────────────────────
 #
@@ -382,10 +287,6 @@ GAME_DEBUG_TOOLS = os.environ.get('GAME_DEBUG_TOOLS', '') == '1'
 GAME_TESTERS = [
     one.strip() for one in os.environ.get('GAME_TESTERS', 'admin,admin2').split(',') if one.strip()]
 
-# Lo que cuesta mudar un edificio, en proporción a lo que costó su obra. Sin esto la ciudad se
-# reordena gratis, y entonces la geometría — que es de lo que van la depuradora, la batería y la
-# vigía — deja de ser una decisión.
-GAME_RELOCATE_SHARE = Decimal(os.environ.get('GAME_RELOCATE_SHARE', '0.25'))
 
 # ── El sector ────────────────────────────────────────────────────────────────
 #
@@ -428,8 +329,6 @@ GAME_ORIGIN_NAME = 'Núcleo de la Colonia'
 # encendida (ver `Player.con_niebla`). `GAME_NIEBLA=0` la apaga.
 GAME_NIEBLA = os.environ.get('GAME_NIEBLA', '1') == '1'
 
-# **El parte de la colonia** solo sale si ha pasado al menos esto desde la última visita.
-GAME_PARTE_SEGUNDOS = int(os.environ.get('GAME_PARTE_SEGUNDOS', str(10 * 60)))
 
 # ── los cofres ───────────────────────────────────────────────────────────────
 #

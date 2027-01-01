@@ -125,13 +125,6 @@ class Ciclo(NamedTuple):
             return amanecer + self.dia
         return amanecer + self.dia + self.noche
 
-    def cambios(self, desde, hasta):
-        """Los amaneceres y anocheceres que caen dentro del intervalo, sin sus extremos."""
-        borde = self.cambio(desde)
-        while borde < hasta:
-            yield borde
-            borde = self.cambio(borde)
-
     def rinde(self, instante):
         """Lo que rinde en `instante` cada plano que no rinde entero, `{key: fracción}`."""
         return self.rinde_de_noche if self.es_de_noche(instante) else {}

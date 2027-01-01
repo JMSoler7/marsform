@@ -14,8 +14,7 @@ from django.test import TestCase
 from . import catalogo
 from .apps import cargar_tras_migrar
 from .models import BuildingBlueprint, Familia, Parcel, Player, SoldierType
-from .motor import planos
-from .serializers import serialize_blueprint, serialize_parcel
+from .serializers import serialize_parcel
 
 
 def foto():
@@ -104,23 +103,6 @@ class CatalogoTests(TestCase):
         cargar.assert_not_called()
 
 
-class PlanosDelMotorTests(TestCase):
-
-    def test_el_motor_y_el_modelo_dan_las_mismas_cifras(self):
-        del_motor = planos.leer()
-        del_modelo = BuildingBlueprint.objects.in_bulk(field_name='key')
-        self.assertEqual(set(del_motor), set(del_modelo))
-        for key, plano in del_motor.items():
-            modelo = del_modelo[key]
-            for campo in ('kind', 'produces', 'unique', 'footprint', 'max_level', 'build_seconds'):
-                self.assertEqual(getattr(plano, campo), getattr(modelo, campo), (key, campo))
-            for nivel in range(plano.max_level + 1):
-                with self.subTest(plano=key, nivel=nivel):
-                    for cifra in ('rate_at', 'capacity_at', 'upkeep_at', 'cost_at'):
-                        self.assertEqual(
-                            getattr(plano, cifra)(nivel), getattr(modelo, cifra)(nivel), cifra)
-
-
 class DescripcionesTests(TestCase):
 
     def test_cada_descripcion_es_una_frase_de_seis_palabras_como_mucho(self):
@@ -135,14 +117,13 @@ class DescripcionesTests(TestCase):
 
 class FamiliasTests(TestCase):
 
-    def test_todos_los_edificios_tienen_familia_y_la_ficha_la_manda(self):
+    def test_todos_los_edificios_tienen_familia(self):
         catalogo.cargar()
         edificios = BuildingBlueprint.objects.all()
         self.assertTrue(edificios)
         for edificio in edificios:
             with self.subTest(edificio=edificio.key):
                 self.assertIn(edificio.familia, Familia.values)
-                self.assertEqual(serialize_blueprint(edificio)['familia'], edificio.familia)
 
     def test_la_parcela_manda_la_familia(self):
         # La usan el mapa y la ficha, también con los planos que el menú no trae.

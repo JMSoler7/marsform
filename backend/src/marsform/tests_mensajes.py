@@ -45,7 +45,7 @@ class PlantillasTests(SimpleTestCase):
             for nombre, _ in self.constantes
             if isinstance(getattr(views, nombre), str) and _huecos(getattr(views, nombre))
         }
-        self.assertIn('NO_ROOM_FOR_BLOCK', plantillas)
+        self.assertIn('BAD_SQUAD', plantillas)
 
         rellenadas = set()
         for nodo in ast.walk(self.arbol):

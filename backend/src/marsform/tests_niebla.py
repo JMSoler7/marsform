@@ -28,10 +28,6 @@ class MotorTests(SimpleTestCase):
     def test_una_celda_propia_se_ve_sin_despejar_sus_vecinas(self):
         self.assertEqual(self.conocidas(propias=[(5, 5)]) - self.conocidas(), {(5, 5)})
 
-    def test_la_vigia_informa_a_tres_pasos(self):
-        self.assertTrue(niebla.informa_la_vigia([(9, 9)], [(12, 6)]))
-        self.assertFalse(niebla.informa_la_vigia([(9, 9)], [(13, 9)]))
-
     def test_lo_ya_visto_sigue_visto(self):
         self.assertIn((7, 7), self.conocidas(vistas=[(7, 7)]))
 
@@ -142,4 +138,3 @@ class ApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.player.refresh_from_db()
         self.assertTrue(self.player.niebla()(5, 5))
-
