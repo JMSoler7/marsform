@@ -1,6 +1,14 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Diseño §24: los módulos se construyen pegados a su taller (3×3)",
+    "texto": "El diseño recoge que los módulos se construirán pegados al taller de su máquina y subirán de nivel con monedas, y se ha arreglado una comprobación automática que fallaba a veces.",
+    "pr": 911,
+    "issue": 906,
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Conquista rápida, para probar",
     "texto": "Un interruptor del menú: con él encendido, conquistar una celda o despejar un nido se resuelve al momento, sin jugar."
   },
