@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El Núcleo, una ciudadela",
+    "texto": "El Núcleo sigue siendo la nave con la que aterrizaste, pero ahora con detalle y fortificada como los talleres: base hexagonal con parapeto y torreones, la pista con su aro, las patas con pistones, la escotilla con su rampa, ojos de buey encendidos, el radar, los depósitos y los focos."
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Los extractores, en pozos",
     "texto": "Los extractores estrenan edificio, de la misma familia que los talleres y los módulos: una plataforma hexagonal con la torre de perforación en celosía, su motor y su broca, la bomba con su depósito y la cinta que sube a la tolva. Los postes y el tejado van del color de lo que saca, y al pie se amontona el hielo, el metal o el mineral."
   },
