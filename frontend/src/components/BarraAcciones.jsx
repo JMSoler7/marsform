@@ -4,6 +4,7 @@ import { automatasLibres, primerRegreso } from '../game/muralla/libres'
 import { VENTANAS } from '../hooks/useIntro'
 import { useApaisado, useNarrow } from '../hooks/useNarrow'
 import Glyph from './Glyph'
+import ResourceIcon from './ResourceIcon'
 
 // Con el foco aquí, un número es algo que se escribe.
 const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
@@ -16,10 +17,12 @@ const CAMPOS = 'input, textarea, select, [contenteditable="true"]'
  * módulos (`bandeja`). Conquistar se hace pulsando una celda del mapa. `menu` es el de ☰
  * (`MenuAyuda`), encima del suyo. Con todas las máquinas averiadas, la barra dice cuánto falta.
  *
+ * «Máquinas» lleva una moneda cuando hay una mejora nueva a tu alcance (`game/mejoras.js`).
+ *
  * Las teclas 1 y 2 pulsan «Máquinas» y «Saqueo».
  */
 export default function BarraAcciones({
-  player, machinesOpen, helpOpen, onMachines, onLoot, onWorld, onHelp, bandeja, menu,
+  player, machinesOpen, mejoraNueva, helpOpen, onMachines, onLoot, onWorld, onHelp, bandeja, menu,
 }) {
   const repair = automatasLibres(player) === 0 ? primerRegreso(player) : null
   const pendientes = (player?.modulos_guardados ?? []).length
@@ -73,6 +76,7 @@ export default function BarraAcciones({
         >
           <Glyph name="maquinas" size={18} />
           <b>Máquinas{pendientes > 0 ? ` · ${pendientes}` : ''}</b>
+          {mejoraNueva && <ResourceIcon resource="money" size={14} title="Mejora a tu alcance" />}
         </button>
         <button
           ref={keyRef('2')}
