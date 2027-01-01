@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El diseño, al día",
+    "texto": "El documento de diseño vuelve a contar el juego tal como es.",
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Limpieza de reglas antiguas",
     "texto": "Fuera el código de la energía, las fábricas, los colonos y las cocheras, que ya no existían en el juego.",
     "interno": true
