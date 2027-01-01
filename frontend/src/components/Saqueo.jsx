@@ -204,9 +204,6 @@ export default function Saqueo({
                   )}
                 </p>
               )}
-              {botin.no_cabe > 0 && (
-                <p className="alarm">Almacén lleno: se pierden {formatAmount(botin.no_cabe)} t</p>
-              )}
             </>
           )}
           {caidos > 0 && <Averias caidos={caidos} vuelven={envio?.vuelven} />}

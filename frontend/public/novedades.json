@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "El saqueo vuelve a traer hielo, metales y minerales",
+    "texto": "Dos de los tres destinos del saqueo pagan en material, que se guarda sin límite y se ve arriba junto a las monedas.",
+    "issue": 896
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Una moneda en «Máquinas» cuando hay una mejora nueva a tu alcance",
     "texto": "El botón «Máquinas» enseña una moneda cuando ya puedes pagar una mejora nueva de tu ametralladora.",
     "pr": 894,

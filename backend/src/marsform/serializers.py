@@ -12,7 +12,7 @@ from . import support
 from . import terrain
 from .models import (
     CENTS, RATE, BuildingBlueprint, BuildingKind, ConquistaJugada, Cuenta, Parcel, Planeta, Player, Resource)
-from .motor import modulos, muralla, niebla, oruga, pilones, planeta
+from .motor import modulos, muralla, niebla, oruga, pilones, planeta, reservas
 
 
 def serialize_amounts(amounts):
@@ -378,6 +378,10 @@ def serialize_player(player, parcels=None, soldiers=None):
         # Cero significa «al tope»: la barra se pinta llena y no hay que inventar un infinito.
         'xp_next': needed,
         'money': str(player.money),
+        # Los materiales del planeta que se mira, sin techo (`docs/diseno.md` §23).
+        'reservas': [
+            {'key': clase, 'cantidad': str(getattr(world, clase).quantize(Decimal('1'), rounding=ROUND_DOWN))}
+            for clase in reservas.CLASES],
         'parcels_owned': player.terreno().count(),
         # The whole army, one entry per soldier. There is no head count to send separately:
         # a soldier is a building, so the roster and the map are the same list.

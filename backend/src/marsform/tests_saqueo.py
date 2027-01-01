@@ -159,6 +159,19 @@ class ApiTests(TestCase):
         self.assertEqual(caida['botin']['monedas'], int(total * 0.2 + 1e-6))
         self.assertEqual(caida['botin']['perdido'], total - caida['botin']['monedas'])
 
+    def test_el_material_se_guarda_sin_techo(self):
+        """Dos destinos pagan en material, y entra entero (`docs/diseno.md` §23)."""
+        destinos = self.destinos()['destinos']
+        indice = next(i for i, one in enumerate(destinos) if one['recurso'] != saqueo.MONEDAS)
+        recurso = destinos[indice]['recurso']
+        Planeta.objects.filter(partida=self.player).update(**{recurso: Decimal('5000')})
+        partida = self.empezada(destino=indice)
+        body = self.cobrado(partida, vetas=3)
+        traido = body['botin']['material']
+        self.assertGreater(traido, 0)
+        cantidades = {one['key']: Decimal(one['cantidad']) for one in body['player']['reservas']}
+        self.assertEqual(cantidades[recurso], 5000 + traido)
+
     def test_solo_se_cobra_una_vez(self):
         partida = self.empezada()
         self.cobrado(partida, vetas=2)
