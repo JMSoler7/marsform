@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-01",
+    "titulo": "Muralla: desde el anillo 3 los bichos aguantan el doble",
+    "texto": "En la muralla, desde el anillo 3 los bichos, gigantes incluidos, aguantan el doble.",
+    "pr": 892,
+    "issue": 888
+  },
+  {
+    "fecha": "2027-01-01",
     "titulo": "Oruga en difícil: un 15 % más de bichos",
     "texto": "En las celdas difíciles, la oruga se enfrenta ahora a un 15 % más de bichos.",
     "pr": 891,
