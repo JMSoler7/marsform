@@ -115,8 +115,11 @@ class ExtractorTests(TestCase):
     def test_la_conquista_rapida_toma_la_celda_y_cobra(self):
         cx, cy = find_landing_cell()
         ocupadas = {*terrain.cache_map(self.player.map_seed), tuple(settings.GAME_ORIGIN)}
+        # La semilla cambia en cada ejecución y alguna vecina puede caer en la niebla.
+        niebla = self.player.niebla()
         celda = next(
-            c for c in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)) if c not in ocupadas)
+            c for c in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1))
+            if c not in ocupadas and not niebla(*c))
         response = self.client.post(
             API + 'conquista/rapida/', {'x': celda[0], 'y': celda[1]},
             content_type='application/json')
