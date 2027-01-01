@@ -143,6 +143,47 @@ class MotorTests(SimpleTestCase):
 
 
 @skipUnless(shutil.which('node'), 'hace falta Node')
+class RecorridosDeLaOrugaTests(SimpleTestCase):
+    """Cada celda de oruga tiene su recorrido (`oruga-recorridos.mjs`, con el jugador simulado)."""
+
+    def dificultad(self, azar, anillo=1):
+        return oruga.dificultad(anillo, azar=azar, cuadrilla=[], reglas=ORUGA)
+
+    def test_la_misma_celda_da_siempre_el_mismo_recorrido_y_salen_los_cuatro(self):
+        def recorridos():
+            return [self.dificultad(azar_de_celda(x, y, 7))['recorrido']
+                    for x in range(-6, 7) for y in range(-6, 7)]
+
+        self.assertEqual(recorridos(), recorridos())
+        self.assertEqual(set(recorridos()), {0, 1, 2, 3})
+
+    def test_en_facil_se_llega_al_asedio_y_se_gana_en_los_cuatro_y_por_los_dos_lados(self):
+        # Con la semilla 1 sale por un lado del espejo, y con la 2, por el otro.
+        casos = [
+            {'semilla': semilla, 'reglas': {k: ORUGA[k] for k in ('reglas', 'descarga')},
+             'dificultad': self.dificultad(recorrido)}
+            for recorrido in range(4) for semilla in (1, 2, 7, 12345)]
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'oruga-recorridos.mjs')], input=json.dumps(casos),
+            capture_output=True, text=True, check=True, timeout=300)
+        vistos = json.loads(salida.stdout)
+        lados, caminos = {}, set()
+        for caso, visto in zip(casos, vistos):
+            recorrido = caso['dificultad']['recorrido']
+            lados.setdefault(recorrido, set()).add(visto['lado'])
+            caminos.add(json.dumps([[x, abs(z)] for x, z in visto['ruta']]))
+            with self.subTest(recorrido=recorrido, semilla=caso['semilla']):
+                self.assertEqual(visto['estorbos'], [])
+                self.assertGreaterEqual(
+                    visto['largo'], ORUGA['duracion']['travesia'], 'el servidor no lo creería')
+                self.assertIsNotNone(visto['planta'], visto['causa'])
+                self.assertEqual(visto['fin'], 'ganas', visto['causa'])
+                self.assertGreater(visto['t'], caso['dificultad']['duracion_minima'])
+        self.assertEqual(lados, {recorrido: {-1, 1} for recorrido in range(4)})
+        self.assertEqual(len(caminos), 4)
+
+
+@skipUnless(shutil.which('node'), 'hace falta Node')
 class MuroDeLaOrugaTests(SimpleTestCase):
     """El asedio con la simulación de verdad (`oruga-muro.mjs`): matar levanta el muro."""
 

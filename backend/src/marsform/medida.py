@@ -64,7 +64,9 @@ def conquista(modo, anillo, foto, semilla, azar):
             reglas={clave: PILONES[clave] for clave in ('reglas', 'pilon', 'respira')})
     else:
         datos.update(
-            dificultad=oruga.dificultad(anillo, cuadrilla=automatas, reglas=ORUGA),
+            dificultad=oruga.dificultad(
+                anillo, azar=serializers.azar_de_celda(x, y, semilla), cuadrilla=automatas,
+                reglas=ORUGA),
             reglas={clave: ORUGA[clave] for clave in ('reglas', 'descarga')})
     return datos
 

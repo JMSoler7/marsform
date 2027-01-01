@@ -9,9 +9,10 @@ from .pilones import ORUGA, factor_de_lejos, nivel_de, revisar_a_pie
 TRAMOS = 'tramos'
 
 
-def dificultad(anillo, *, cuadrilla, reglas):
+def dificultad(anillo, *, azar=0, cuadrilla, reglas):
     """Los parámetros de la partida, que se congelan al empezar. Como en el nido, con menos brigada
-    que la de referencia vienen menos bichos y muerden menos; lejos, más.
+    que la de referencia vienen menos bichos y muerden menos; lejos, más. `azar` es el número de la celda,
+    del que sale su recorrido.
     """
     nivel = nivel_de(anillo, reglas=reglas)
     brigada = reglas['brigada']
@@ -22,6 +23,7 @@ def dificultad(anillo, *, cuadrilla, reglas):
         'tipo': ORUGA,
         'anillo': anillo,
         'nivel': nivel['key'],
+        'recorrido': azar % len(reglas['recorridos']),
         'tramos': reglas['reglas']['tramos'],
         'gigante': nivel['gigante'],
         'ritmo': round(nivel['ritmo'] * factor * lejos, 2),
