@@ -94,10 +94,12 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   }
   function despierta(x, z, r) {
     for (const b of bichos) {
-      if (!b.dormido || hypot(b.x - x, b.z - z) >= r) continue
+      const q = hypot(b.x - x, b.z - z)
+      if (!b.dormido || q >= r) continue
       b.dormido = false
-      b.stun = rr(0.05, 0.4)
-      b.alza = ALZA
+      // No todos a la vez: el ruido corre, y los de más lejos tardan más (#952).
+      b.stun = rr(0.05, 0.4) + (q / r) * 0.9
+      b.alza = ALZA + b.stun
       if (b.k === 2) {
         emite('di', { texto: '¡Gigante!', s: 1.6 })
         emite('gigante', { x: b.x, z: b.z })

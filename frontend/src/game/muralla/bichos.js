@@ -264,6 +264,7 @@ const SUENO = [[0.8, 0.34, 0.2], [0.8, 0.34, 0.2], [0.5, 0.22, 0.1]]
  */
 export function duermeBicho(v, b, t, u = 1) {
   const [baja, recoge, morro] = SUENO[min(v.k, 2)] ?? SUENO[0]
+  u = min(1, u)
   const f = u * u * (3 - 2 * u)
   v.t.position.y -= (baja - sin(t * 1.4 + b.ph) * 0.05) * f
   v.t.rotation.z -= morro * f
