@@ -1,12 +1,12 @@
 /**
- * El tour del arranque: **una sola batalla** y lo que se gana con ella (#831).
+ * El tour del arranque: **una sola batalla** y lo que se gana con ella (§23).
  *
- *     conquista → el módulo, montado → la primera mejora del tirador
- *                                            ↓
- *                     el mapa ← saqueo ← niebla
+ *     conquista → construir el módulo del plano → «Máquinas» → la primera mejora del tirador
+ *                                                                        ↓
+ *                              el mapa ← saqueo ← niebla ← el extractor
  *
- * Ya no se construye nada: ganar una celda da monedas y un módulo, el módulo se monta en una
- * máquina y las monedas mejoran al tirador. El tour enseña justo eso y se quita de en medio.
+ * El primer plano llega con lo que cuesta construirlo. El extractor solo se cuenta: la única celda
+ * ganada ya la ocupa el módulo.
  *
  * Cada paso **ilumina una sola cosa y apaga el resto de la pantalla**. El paso se **deduce de la
  * partida** —cuántas celdas tienes, si has mejorado al tirador— así que cerrar el juego y volver
@@ -32,6 +32,7 @@ const STORE = 'marsform:tutorial'
 /* El módulo y la ametralladora quedan atrás al comprar la primera mejora, o al leer que aún no
  * llega el dinero. */
 const READ_MACHINES = 2.2
+const READ_EXTRACTOR = 2.3
 const READ_FOG = 2.4
 const READ_LOOT = 2.7
 const FINISHED = 3
@@ -53,7 +54,8 @@ const REVIEW = [
   ['Conquistar', 'Pulsa una celda junto a tu muralla y «Conquistar».'],
   ['Disparar', 'Clic izquierdo dispara. Cada baja levanta muro.'],
   ['Autómatas', 'Clic derecho mueve al autómata. Quieto junto a un tramo, el muro sube ahí.'],
-  ['Módulos', 'Cada celda ganada da un módulo. Se monta en una de tus máquinas, en «Máquinas».'],
+  ['Módulos', 'Con su plano, constrúyelo en una celda tuya. Cuantos más iguales, más nivel.'],
+  ['Extractores', 'Dan material cada vez que ganas una batalla.'],
   ['Tu ametralladora', 'Las monedas la mejoran, en «Máquinas». Cada nivel cuesta más.'],
   ['Niebla', NIEBLA_DE_NIDOS],
   ['Saqueo', SAQUEO],
@@ -67,9 +69,10 @@ export function reviewStep(index) {
   return { key: `review:${index}`, title, text, goal: index, of: REVIEW.length, ack: index + 1 }
 }
 
-/** Cuántos objetivos tiene el tour: la celda, el módulo, la mejora, niebla, saqueo y salir. */
+/** Cuántos objetivos tiene el tour: la celda, el módulo, verlo, la mejora, extractor, niebla,
+ * saqueo y salir. */
 export function total() {
-  return 6
+  return 8
 }
 
 /** Hasta qué aviso ha llegado este navegador. */
@@ -109,22 +112,54 @@ export function tutorialStep(state) {
   // ── la única batalla ──────────────────────────────────────────────────────
   if (mine.length < 2) return { ...takeStep(state), goal: 0 }
 
-  // ── lo que ha dado: el módulo, ya montado, y la primera mejora del tirador ──
+  // ── el módulo, la mejora del tirador y el extractor ───────────────────────
   const barras = player?.tirador?.barras ?? []
   const mejorado = barras.some((one) => Number(one.nivel) > 0)
   if (read < READ_MACHINES && !mejorado) {
-    if (!state.machinesOpen) return { ...MACHINES, goal: 1 }
+    const montado = (player?.soldiers ?? []).some(
+      (one) => (one.modulos ?? []).some((m) => m.nivel > 0))
+    const build = !montado && buildStep(state, mine)
+    if (build) return { ...build, goal: 1 }
+    // Quien ocupó la celda con otra cosa no ha mejorado nada todavía: no se le dice que sí.
+    if (!state.machinesOpen) {
+      return { ...MACHINES, ...(montado ? {} : { title: 'Máquinas', text: 'Aquí ves lo que lleva cada una.' }), goal: 2 }
+    }
     const money = Number(player?.money ?? 0)
     const alcanza = barras.some((one) => !one.tope && Number(one.precio) <= money)
-    return alcanza ? { ...GUNNER, goal: 2 } : { ...GUNNER_LATER, goal: 2 }
+    return alcanza ? { ...GUNNER, goal: 3 } : { ...GUNNER_LATER, goal: 3 }
   }
+  if (read < READ_EXTRACTOR) return { ...EXTRACTOR, goal: 4 }
 
   // ── el cierre: niebla, saqueo y salir ─────────────────────────────────────
   if (read < READ_FOG) {
-    return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 3 }
+    return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 5 }
   }
-  if (read < READ_LOOT) return { ...LOOT, goal: 4 }
-  return { ...LAST, goal: 5 }
+  if (read < READ_LOOT) return { ...LOOT, goal: 6 }
+  return { ...LAST, goal: 7 }
+}
+
+/**
+ * Construir el módulo del plano en la celda ganada: primero pulsarla y luego su ficha. `null` si no
+ * hay plano que se pueda pagar o celda libre.
+ */
+function buildStep({ player, config, selected }, mine) {
+  const reglas = config?.obras?.modulo
+  const tiene = (key) => Number(player?.reservas?.find((one) => one.key === key)?.cantidad ?? 0)
+  const alcanza = reglas && Number(player?.money ?? 0) >= reglas.monedas
+    && (player?.planos ?? []).some((one) => tiene(reglas.de[one.key]) >= reglas.material)
+  const ocupada = (cell) => cell.blueprint || cell.modulo || cell.extractor
+    || (cell.x === config?.origin?.x && cell.y === config?.origin?.y)
+  const celda = alcanza && mine.find((cell) => !ocupada(cell))
+  if (!celda) return null
+  const abierta = selected?.x === celda.x && selected?.y === celda.y
+  return {
+    key: abierta ? 'build' : 'build:pick',
+    ...(abierta
+      ? { target: '.parcel-pop:has([data-testid="modulos"])' }
+      : { target: 'map', at: { x: celda.x, y: celda.y } }),
+    title: 'Tienes un plano',
+    text: abierta ? 'Constrúyelo.' : 'Pulsa la celda ganada.',
+  }
 }
 
 /**
@@ -172,10 +207,10 @@ function takeStep(state) {
 /** El botón «Máquinas» de la barra y, dentro de su panel, el tirador. */
 const MACHINES = {
   key: 'machines',
-  // El botón y, al lado, la ficha de la celda ganada, que la máscara no tiene que tapar.
-  targets: ['[data-coach="tab-machines"]', '.parcel-pop:has([data-testid="premio-ficha"])'],
-  title: 'Has ganado un módulo',
-  text: 'Cada celda guarda uno. Abre «Máquinas»: ya está montado.',
+  // El botón y, al lado, la ficha de la celda, que la máscara no tiene que tapar.
+  targets: ['[data-coach="tab-machines"]', '.parcel-pop:has([data-testid="modulo"])'],
+  title: 'Tu máquina mejora',
+  text: 'Míralo en «Máquinas».',
 }
 
 const GUNNER = {
@@ -183,6 +218,14 @@ const GUNNER = {
   targets: ['[data-coach="gunner"]'],
   title: 'Tu ametralladora',
   text: 'Los módulos mejoran a tus máquinas; las monedas, a ti. Compra la primera mejora.',
+}
+
+const EXTRACTOR = {
+  key: 'extractor',
+  closing: true,
+  ack: READ_EXTRACTOR,
+  title: 'Extractores',
+  text: 'En otra celda ganada, levanta uno: da material cada vez que ganas.',
 }
 
 /** Sin dinero para ninguna: se explica y se sigue, que el botón apagado no es un paso. */

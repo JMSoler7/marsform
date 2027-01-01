@@ -12,9 +12,8 @@ import ResourceIcon from './ResourceIcon'
 import { useTicker } from '../hooks/useTicker'
 
 /**
- * La ficha de la celda elegida (#831). Ya no se construye nada, así que solo hay cuatro casos: el
- * Núcleo, la niebla, una celda libre (lo que hay que vencer y el botón) y una celda tuya, que es el
- * taller de una máquina o la que dio un módulo (`PremioDeCelda`).
+ * La ficha de la celda elegida: el Núcleo, la niebla, una celda libre (lo que hay que vencer y el
+ * botón) o una celda tuya, que es el taller de una máquina o sitio donde construir (§23).
  */
 export default function ParcelPanel({
   selected, parcel, player, config, busy, briefing,

@@ -111,9 +111,13 @@ class _Jugador:
         if chasis is None:
             azar = terrain.cell_hash(x * 7 + self.semilla, y * 13 + self.semilla * 3)
             plano = modulos.plano(anillo, azar, self.planos, reglas=MURALLA)
+            material, cantidad = obras.material_de(azar, especial=jefe, reglas=OBRAS)
+            if plano and not self.planos:
+                coste = obras.coste_de_modulo(plano, reglas=OBRAS)
+                self.monedas += coste.pop('money')
+                (material, cantidad), = coste.items()
             if plano:
                 self.planos.append(plano)
-            material, cantidad = obras.material_de(azar, especial=jefe, reglas=OBRAS)
             self.material[material] += cantidad
             self.libres += 1
         else:
