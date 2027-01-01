@@ -454,6 +454,11 @@ export default function GamePage() {
     if (talleres.length > 0) setFocus({ ...talleres[0], at: Date.now() })
   }
 
+  /** Construir desde la lista del taller: la ficha del taller se queda abierta. */
+  const handleBuildModule = (modulo, cell) => workAction(
+    () => api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo }),
+  )
+
   const handleUpgradeModule = (cell) => workAction(
     () => api.post('/marsform/obras/subir/', { x: cell.x, y: cell.y }),
   )
@@ -821,10 +826,10 @@ export default function GamePage() {
             onSquad={handleSquad}
             onRaid={handleRaid}
             onLoot={handleLoot}
-            onMachines={() => setPanel('machines')}
             onMount={handleMount}
             onShow={handleShowSoldier}
             onPick={handleHueco}
+            onBuildModule={handleBuildModule}
             onUpgradeModule={handleUpgradeModule}
             onDemolish={handleDemolish}
             error={error}

@@ -3207,9 +3207,30 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .hueco.is-modulo b { color: var(--amber); }
 .hueco.is-libre { border-style: dashed; font-size: 22px; }
 .hueco.is-ajena { background: rgba(0, 0, 0, 0.55); border-color: transparent; opacity: 0.45; }
-.faltan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; }
-.faltan > span { opacity: 0.35; }
-.faltan > span.is-con-plano { opacity: 1; }
+.parcel-pop:has([data-testid="celda-taller"]) { width: 450px; }
+.parcel-pop [data-testid="celda-taller"] .huecos { grid-template-columns: repeat(3, 48px); grid-auto-rows: 48px; margin: 4px 0 8px; }
+.taller-lista { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.taller-lista li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 3px 8px;
+  border: 1px solid rgba(176, 130, 86, 0.4);
+  border-radius: 4px;
+}
+.taller-lista li.is-sin-plano { border-color: transparent; }
+.taller-lista li.is-sin-plano > .res-icon { opacity: 0.45; }
+.taller-modulo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 3px 8px; font-size: 13px; }
+.taller-barra { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; line-height: 1; }
+.taller-barra .tirador-tramos { flex: none; width: 124px; }
+.taller-barra b { color: var(--amber); }
+.taller-efecto { color: var(--paper-dim); font-size: 11px; white-space: nowrap; }
+.taller-lista li.is-sin-plano { min-height: 36px; }
+.taller-lista li.is-sin-plano .taller-modulo > b { color: var(--paper-dim); }
+.taller-lista .btn { text-transform: none; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; }
+.taller-candado { display: inline-flex; align-items: center; gap: 5px; color: var(--paper-dim); font-size: 12px; }
 .modulo-efecto { margin: 6px 0; font-size: 12px; }
 .modulo-efecto b { color: #9fe870; }
 .celda-modulo { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; }

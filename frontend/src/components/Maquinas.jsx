@@ -114,6 +114,15 @@ function Pestana({ activa, bloqueada, nombre, chasis, onClick, children }) {
 /** Los tramos de cada barra: se va llenando al subir de nivel; pasado el último, sigue la cifra. */
 const TRAMOS = 10
 
+/** La barra de un módulo, sin más: los tramos llenos son su nivel. */
+export function Tramos({ nivel }) {
+  return (
+    <span className="tirador-tramos" role="img" aria-label={`Nivel ${nivel}`}>
+      {Array.from({ length: TRAMOS }, (_, i) => <i key={i} className={i < nivel ? 'is-lleno' : ''} />)}
+    </span>
+  )
+}
+
 /**
  * Tú, el soldado: **una tarjeta más, la primera**, con una barra por habilidad que se llena al subir
  * de nivel, y el botón con lo que cuesta el siguiente.
