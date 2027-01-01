@@ -211,6 +211,8 @@ export function moldesDeBicho(luz) {
       flatShading: true,
     }),
     herido: con(M('#fff', { vertexColors: true, emissive: '#ff5a2a', emissiveIntensity: 0.7 })),
+    // Dormido: apagado, para que no se confunda con uno despierto que se ha quedado parado.
+    dormido: con(M('#6c6876', { vertexColors: true, roughness: 0.65 })),
   }
 }
 
@@ -241,12 +243,33 @@ export function cuerpoBicho(k, tamano, mat) {
   return v
 }
 
-/** El material de todas las piezas: normal, herido o hielo. */
+/** Uno parado del todo: la postura de base de los dormidos. */
+export const QUIETO = { run: false, stun: 1, wind: 0, bite: 0.8, ph: 0, sp: 1 }
+
+/** El material de todas las piezas: normal, herido, hielo o dormido. */
 export function visteBicho(v, m, mat) {
   if (v.mat === m) return
   v.mat = m
   for (const o of v.mallas) o.material = m
-  if (v.fuego) v.fuego.visible = m !== mat.hielo
+  if (v.fuego) v.fuego.visible = m !== mat.hielo && m !== mat.dormido
+}
+
+// Dormido: cuánto baja el cuerpo, cuánto recoge las patas y cuánto agacha el morro, por talla.
+const SUENO = [[0.8, 0.34, 0.2], [0.8, 0.34, 0.2], [0.5, 0.22, 0.1]]
+
+/**
+ * La postura de dormido, sobre la que deja `animaBicho`: echado en el suelo, con las patas
+ * recogidas, las garras bajas y el morro caído, y respirando despacio. `u`, cuánto de dormido:
+ * 1 del todo; al despertar baja a 0 y el bicho se levanta.
+ */
+export function duermeBicho(v, b, t, u = 1) {
+  const [baja, recoge, morro] = SUENO[min(v.k, 2)] ?? SUENO[0]
+  const f = u * u * (3 - 2 * u)
+  v.t.position.y -= (baja - sin(t * 1.4 + b.ph) * 0.05) * f
+  v.t.rotation.z -= morro * f
+  for (const p of v.patas) p.o.rotation.x -= recoge * f
+  for (const p of v.garras) p.o.rotation.z -= 0.55 * f
+  v.boca.o.rotation.z += 0.2 * f
 }
 
 /** Mueve el bicho `b` de la partida, en el instante `t`. Congelado, se queda como estaba. */
