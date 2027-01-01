@@ -66,22 +66,25 @@ def destinos(*, semilla, cuerpo, hechos, clases, reglas):
         for i, (recurso, tipo) in enumerate(zip(recursos, tipos))]
 
 
-def nivel(series, *, arriba, reglas):
-    """El nivel del campo, de la fuerza de los que entran: la media de lo que da el taller de cada
-    uno (`serie` de `muralla.estadisticas`). Sube más despacio que ellos.
+def nivel(anillo, *, arriba, reglas):
+    """El nivel del campo, según el anillo más lejano que se ha conquistado: uno más cada `anillos`,
+    hasta `max`. No mira lo mejoradas que van las máquinas: quedarse en un campo fácil a propósito
+    era lo que más rentaba (#941).
     """
-    fuerza = sum(series) / len(series)
-    base = 1 + math.floor((fuerza - 1) / reglas['nivel_por_fuerza'] + 0.5)
+    base = min(reglas['nivel']['max'], 1 + max(0, anillo - 1) // reglas['nivel']['anillos'])
     return base + (reglas['arriba']['niveles'] if arriba else 0)
 
 
-def valores(destino, *, mejora_monedas, mejora_material, reglas):
+def valores(destino, *, nivel=1, mejora_monedas, mejora_material, reglas):
     """Lo que vale cada veta de un destino y el tope de lo que sueltan los bichos.
 
     `mejora_monedas` y `mejora_material` son lo que cuesta la siguiente mejora del taller: de ahí
     sale cuánto paga.
     """
     paga = reglas['tipos'][destino['tipo']]['paga']
+    # Los niveles que trae ir por encima ya los cobra su propia paga.
+    base = nivel - (reglas['arriba']['niveles'] if destino['arriba'] else 0)
+    paga *= 1 + reglas['nivel']['paga'] * max(0, base - 1)
     if destino['arriba']:
         paga *= reglas['arriba']['paga']
     partes = reglas['vetas']

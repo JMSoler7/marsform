@@ -66,6 +66,7 @@
     "plano": {"una_de": 3, "cerca": 3, "lejos": 2, "propia_desde_anillo": 6, "pronto": 2}
   },
   "tirador_mejoras": {
+    "gigante_a_pie": 2,
     "crece": 1.35,
     "barras": [
       {"key": "dano", "nombre": "Daño", "precio": 300, "por_nivel": 0.12, "efecto": "+{} % daño por bala"},

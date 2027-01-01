@@ -115,7 +115,7 @@ export function crearIncursion(datos) {
       },
       // En la huida corren más: no se les deja atrás del todo.
       velocidad: (b) => (S.fase === 'huida' && b.k < 2 && !primera ? 1.12 : 1),
-      personaje: true,
+      personaje: true, arma: datos.tirador,
       oye: primera ? 13 : OIDO,
       mordisco: 1.6,
       cuerpo: 1.15,

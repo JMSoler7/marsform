@@ -51,9 +51,22 @@ def nivel_de(anillo, *, reglas):
     return [one for one in reglas['niveles'] if one['desde_anillo'] <= anillo][-1]
 
 
+def cifras_de(anillo, campos, *, reglas):
+    """Las cifras de la partida en este anillo. Las de un nivel son las de su anillo `pleno`; entre
+    dos plenos se va de unas a otras por igual en cada anillo, para que ninguno sea un escalón.
+    """
+    niveles = reglas['niveles']
+    antes = [one for one in niveles if one['pleno'] <= anillo][-1:] or niveles[:1]
+    despues = [one for one in niveles if one['pleno'] > anillo][:1] or niveles[-1:]
+    (uno,), (otro,) = antes, despues
+    tramo = otro['pleno'] - uno['pleno']
+    parte = max(0, anillo - uno['pleno']) / tramo if tramo > 0 else 0
+    return {campo: round(uno[campo] + (otro[campo] - uno[campo]) * parte, 3) for campo in campos}
+
+
 def factor_de_lejos(anillo, *, reglas):
-    """Por cuánto se multiplican los bichos y su mordisco lejos del Núcleo, donde el nivel ya no
-    sube: un `paso` por anillo desde `desde_anillo`, hasta `tope`. Vale para las dos conquistas a pie.
+    """Por cuánto se multiplican los bichos y su mordisco lejos del Núcleo, donde las cifras
+    del nivel ya no suben: un `paso` por anillo desde `desde_anillo`, hasta `tope`. Vale para las dos conquistas a pie.
     """
     lejos = reglas['lejos']
     return 1 + min(lejos['tope'], lejos['paso'] * max(0, anillo - lejos['desde_anillo'] + 1))
@@ -65,6 +78,8 @@ def dificultad(anillo, *, azar, cuadrilla, reglas):
     autómatas que entran; `azar`, el número de la celda, del que sale la forma del mapa.
     """
     nivel = nivel_de(anillo, reglas=reglas)
+    cifras = cifras_de(
+        anillo, ('ritmo', 'vida', 'dano', 'cosa', 'paciencia'), reglas=reglas)
     forma = azar % len(reglas['formas'])
     pilones = reglas['formas'][forma]
     brigada = reglas['brigada']
@@ -77,11 +92,11 @@ def dificultad(anillo, *, azar, cuadrilla, reglas):
         'nivel': nivel['key'],
         'forma': forma,
         'pilones': pilones,
-        'ritmo': round(nivel['ritmo'] * factor * lejos, 2),
-        'vida': nivel['vida'],
-        'dano': round(nivel['dano'] * factor * lejos, 3),
-        'cosa': nivel['cosa'],
-        'paciencia': nivel['paciencia'],
+        'ritmo': round(cifras['ritmo'] * factor * lejos, 2),
+        'vida': cifras['vida'],
+        'dano': round(cifras['dano'] * factor * lejos, 3),
+        'cosa': cifras['cosa'],
+        'paciencia': cifras['paciencia'],
         # Encender cada uno y aguantar con todos: antes no se puede ganar.
         'duracion_minima': int(pilones * reglas['reglas']['tarda'] + reglas['reglas']['aguanta']) - 1,
         'duracion_maxima': reglas['duracion']['maxima'],

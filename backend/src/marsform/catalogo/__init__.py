@@ -160,6 +160,9 @@ def leer_muralla(ruta=DIRECTORIO / 'muralla.json'):
             f'{ruta.name}: «formas_iniciales» son cuatro o cinco formas distintas de siete tramos, '
             'cada tramo cerrado (1) o de 0 a menos de 0.99, con tres decimales como mucho, y '
             'menos de la mitad de muro de media')
+    tope = datos['tirador_mejoras'].get('gigante_a_pie')
+    if type(tope) not in (int, float) or tope < 0:
+        raise CatalogoError(f'{ruta.name}: «gigante_a_pie» es un número de 0 en adelante')
     averia = datos['averia']
     if (not isinstance(averia, dict) or set(averia) != {'base', 'por_anillo', 'max'}
             or not all(type(valor) is int for valor in averia.values())
@@ -221,7 +224,7 @@ def leer_incursion(ruta=DIRECTORIO / 'incursion.json'):
 def leer_saqueo(ruta=DIRECTORIO / 'saqueo.json'):
     """Las cifras del saqueo. Ver `motor.saqueo`."""
     datos = leer_json(ruta)
-    claves = {'vetas', 'pica', 'tipos', 'arriba', 'nivel_por_fuerza', 'bichos',
+    claves = {'vetas', 'pica', 'tipos', 'arriba', 'nivel', 'bichos',
               'monedas_con_material', 'material', 'tope_perforadoras', 'salva', 'pleno', 'duracion'}
     if not isinstance(datos, dict) or set(datos) != claves:
         raise CatalogoError(f'{ruta.name}: tiene que tener justo: {", ".join(sorted(claves))}')
@@ -247,10 +250,13 @@ def leer_pilones(ruta=DIRECTORIO / 'pilones.json'):
         raise CatalogoError(f'{ruta.name}: «formas» son los pilones de cada forma del mapa: 5, 4 y 3')
     niveles = comprobar_entradas(
         datos['niveles'],
-        {'key', 'desde_anillo', 'ritmo', 'vida', 'dano', 'cosa', 'paciencia'}, ruta.name)
+        {'key', 'desde_anillo', 'pleno', 'ritmo', 'vida', 'dano', 'cosa', 'paciencia'}, ruta.name)
     desde = [nivel['desde_anillo'] for nivel in niveles]
     if not desde or desde[0] != 1 or desde != sorted(set(desde)):
         raise CatalogoError(f'{ruta.name}: «niveles» van por «desde_anillo», empezando en el 1')
+    plenos = [nivel['pleno'] for nivel in niveles]
+    if plenos != sorted(set(plenos)):
+        raise CatalogoError(f'{ruta.name}: el «pleno» de cada nivel va después del anterior')
     _comprobar_lejos(datos['lejos'], ruta.name)
     return datos
 
@@ -266,10 +272,13 @@ def leer_oruga(ruta=DIRECTORIO / 'oruga.json'):
         raise CatalogoError(f'{ruta.name}: «recorridos» son los nombres de los cuatro del mapa')
     niveles = comprobar_entradas(
         datos['niveles'],
-        {'key', 'desde_anillo', 'ritmo', 'vida', 'dano', 'cosa', 'gigante'}, ruta.name)
+        {'key', 'desde_anillo', 'pleno', 'ritmo', 'vida', 'dano', 'cosa', 'gigante'}, ruta.name)
     desde = [nivel['desde_anillo'] for nivel in niveles]
     if not desde or desde[0] != 1 or desde != sorted(set(desde)):
         raise CatalogoError(f'{ruta.name}: «niveles» van por «desde_anillo», empezando en el 1')
+    plenos = [nivel['pleno'] for nivel in niveles]
+    if plenos != sorted(set(plenos)):
+        raise CatalogoError(f'{ruta.name}: el «pleno» de cada nivel va después del anterior')
     _comprobar_lejos(datos['lejos'], ruta.name)
     return datos
 

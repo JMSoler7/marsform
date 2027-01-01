@@ -9,7 +9,7 @@
     "guarida": {"nombre": "Guarida", "lema": "Dos gigantes, con premio", "paga": 1.3}
   },
   "arriba": {"niveles": 3, "paga": 1.5},
-  "nivel_por_fuerza": 0.15,
+  "nivel": {"anillos": 2, "max": 12, "paga": 0.1},
   "bichos": 0.15,
   "monedas_con_material": 0.35,
   "material": {"base": 60, "mejoras": 4},
