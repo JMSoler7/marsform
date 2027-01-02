@@ -64,6 +64,7 @@ export default function ParcelPanel({
         {parcel.extractor && (
           <Extractor
             material={parcel.extractor} reglas={config?.obras?.extractor} busy={busy}
+            devuelve={player?.extractor?.devuelve ?? 0}
             cuantos={[...(parcels?.values() ?? [])].filter((one) => one.owner && one.extractor === parcel.extractor).length}
             onDemolish={() => onDemolish(selected)}
           />
@@ -229,7 +230,7 @@ function Huecos({ machine, parcels, player, config, elegida, onPick }) {
 }
 
 /** El extractor de una celda tuya (§23): qué saca, cuánto y lo que suman todos los de su material. */
-function Extractor({ material, reglas, cuantos, busy, onDemolish }) {
+function Extractor({ material, reglas, cuantos, devuelve, busy, onDemolish }) {
   if (!reglas) return null
   return (
     <div className="card" data-testid="extractor">
@@ -247,7 +248,7 @@ function Extractor({ material, reglas, cuantos, busy, onDemolish }) {
         )}
       </div>
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onDemolish}>
-        Demoler: vuelven {formatAmount(Math.floor(reglas.monedas / 2))} monedas
+        Demoler: vuelven {formatAmount(devuelve)} monedas
       </button>
     </div>
   )

@@ -57,6 +57,13 @@ def devuelve(precio):
     return precio // 2
 
 
+def precio_de_extractor(hay, *, reglas):
+    """Las monedas que cuesta el siguiente extractor con `hay` ya construidos (#968): cada uno, más
+    que el anterior, para que llenar el mapa no compense. A decenas."""
+    regla = reglas['extractor']
+    return round(regla['monedas'] * regla['crece'] ** hay / 10) * 10
+
+
 def extraido(extractores, *, reglas):
     """Lo que dan los extractores por una batalla ganada: `{material: cantidad}`. `extractores` es
     lo que saca cada uno."""

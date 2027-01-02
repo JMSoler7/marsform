@@ -1045,6 +1045,7 @@ Empiezan de cero: el mapa cambia de raíz y no hay conversión con sentido (conf
 - **Construir un módulo** pide su plano, monedas y materiales.
 - **Un extractor se construye en cualquier celda,** sin menas, y se elige qué saca: hielo, metales o
   minerales.
+- **Cada extractor cuesta más que el anterior** (#968), un 20 %: llenar el mapa de ellos no compensa.
 - **Los extractores producen cada vez que se gana una batalla,** no con el tiempo.
 - **Con el juego cerrado no se produce nada.** Los autómatas averiados sí se siguen reparando.
 - **No hay techo de almacén** ni almacenes.

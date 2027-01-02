@@ -78,6 +78,24 @@ class ExtractorTests(TestCase):
             Decimal(response.json()['player']['money']),
             1000 - OBRAS['extractor']['monedas'] // 2)
 
+    def test_cada_extractor_cuesta_mas_y_quitarlo_no_da_dinero(self):
+        for x in (6, 7):
+            Parcel.objects.create(planeta=Planeta.de(self.player), x=x, y=5, owner=self.player)
+        precios = []
+        for x in (5, 6, 7):
+            jugador = self.client.get(API + 'player/').json()
+            precios.append(jugador['extractor']['precio'])
+            dado = self.construir(x=x).json()['player']
+            self.assertEqual(Decimal(jugador['money']) - Decimal(dado['money']), precios[-1])
+        self.assertEqual(precios, sorted(set(precios)))
+
+        jugador = self.client.get(API + 'player/').json()
+        self.assertEqual(jugador['extractor']['devuelve'], precios[-1] // 2)
+        dado = self.client.post(
+            API + 'obras/demoler/', {'x': 7, 'y': 5}, content_type='application/json').json()['player']
+        self.assertEqual(Decimal(dado['money']) - Decimal(jugador['money']), precios[-1] // 2)
+        self.assertEqual(dado['extractor']['precio'], precios[-1])
+
     def modulo(self, x, y, modulo='blindaje'):
         return self.client.post(
             API + 'obras/modulo/', {'x': x, 'y': y, 'modulo': modulo},
