@@ -82,8 +82,11 @@ export function crearBarras(lienzo, { calma }) {
       // El que cae se queda un momento donde estaba, hasta que se vacía.
       for (const [uid, o] of barras) {
         if (hay.has(uid)) continue
-        avanza(o, 0, dt)
-        if (o.antes > 0) continue
+        // Al que se ha escapado no se le vacía: se quita sin más.
+        if (!o.bicho.huido) {
+          avanza(o, 0, dt)
+          if (o.antes > 0) continue
+        }
         o.el.remove()
         barras.delete(uid)
       }

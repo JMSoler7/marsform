@@ -29,6 +29,19 @@ export const CASTAS = [
  * levantada, no pisa y se queda `tambaleo` segundos parado. Cifras a ojo.
  */
 export const DEBIL = { levanta: 1.8, alto: 2.6, delante: 0.8, radio: 1.1, corta: 100, tambaleo: 2.2 }
+/**
+ * El cargado (#990): un bicho brillante que cada tanto cruza el campo lejos de las máquinas y se va.
+ * Solo lo dañan las balas del tirador y no es de la horda: va aparte de `bugs`, así que ni le
+ * apuntan, ni le hacen nada las habilidades, ni cuenta en ningún sitio. Abatido, levanta de golpe
+ * `premio` del muro entero (como mucho, la mitad del que queda libre: la horda aún tiene que poder
+ * levantar el resto). `primero` y `cada`: entre cuántos segundos sale el primero y los siguientes,
+ * desde que se va el anterior; `vida`, por la de los bichos de la celda hasta `dura`; `v`, su
+ * velocidad; `s`, su tamaño; `lejos`, a cuánto de las máquinas basta para que un recorrido valga.
+ * Cifras a ojo.
+ */
+export const CARGADO = {
+  primero: [8, 22], cada: [14, 38], vida: 200, dura: 1.5, v: 6.5, s: 0.9, premio: 0.1, lejos: 9,
+}
 // La altura a la que se apunta: la del plano de `escena.apunta`.
 const MIRA = 0.7
 
@@ -199,6 +212,11 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   // las manda el servidor. Su azar va aparte: disparar no cambia cómo sale la horda.
   const tirador = arma ? { ...PUESTO, a: 0, calor: 0, bloqueada: false, fire: 0 } : null
   const desvio = azar(semilla ^ 0x7172)
+  // El cargado: el que está cruzando y cuándo sale el siguiente. Su azar, también aparte.
+  const azarCargado = azar(semilla ^ 0xca59)
+  const entre = ([a, b]) => a + azarCargado() * (b - a)
+  let cargado = null
+  let proximo = entre(CARGADO.primero)
 
   const prog = () => segs.reduce((a, s) => a + s.h, 0) / segs.length
 
@@ -348,10 +366,102 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         if (falta(s) <= MIGA) s.h = 1
         s.flash = max(s.flash, 0.12)
         const [x, z] = bot ? cerca(s, bot.x, bot.z) : [s.mx, s.mz]
-        emite('material', { de: [b.x, b.y + b.d.s, b.z], a: [x, s.h * WH, z], seg: s.i })
+        emite('material', { de: [b.x, b.y + b.d.s, b.z], a: [x, s.h * WH, z], seg: s.i, gordo: b.cargado })
       }
       resto = sobra
     }
+  }
+
+  /**
+   * Por dónde cruza: por la derecha de la celda de arriba abajo, o entrando por la derecha y saliendo
+   * por arriba o por abajo, en un sentido o en el otro. Los extremos quedan fuera de lo que ve la
+   * cámara. Entre los que pasan lejos de las máquinas, uno al azar; si ninguno, el que más.
+   */
+  function recorrido() {
+    const v = masa.vista
+    const borde = (z) => 4 + lerp(v.hwN, v.hwS, clamp((z - v.zN) / (v.zS - v.zN))) + 1.5
+    const arriba = v.zN - 1.5
+    const abajo = v.zS + 1.5
+    const lado = entre([14, 18])
+    const codo = (z, fin) => {
+      const x = entre([-8, -3])
+      return [[borde(z), z], [x, z], [x, fin]]
+    }
+    const rutas = [[[lado, arriba], [lado, abajo]], codo(entre([-15, -12.5]), arriba), codo(entre([12, 13]), abajo)]
+    const opciones = rutas.map((puntos) => {
+      if (azarCargado() < 0.5) puntos.reverse()
+      const patas = puntos.slice(1).map((q, i) => {
+        const a = puntos[i]
+        const len = hypot(q[0] - a[0], q[1] - a[1])
+        return { a, len, dx: (q[0] - a[0]) / len, dz: (q[1] - a[1]) / len }
+      })
+      const hueco = min(...bots.flatMap((o) => patas.map((p) => cerca(p, o.x, o.z)[2])))
+      return { patas, hueco }
+    })
+    const valen = opciones.filter((o) => o.hueco >= CARGADO.lejos)
+    const u = azarCargado()
+    return valen.length ? valen[floor(u * valen.length)].patas
+      : opciones.reduce((a, o) => (o.hueco > a.hueco ? o : a)).patas
+  }
+
+  /** Lo pone donde le toca según lo que lleva andado. Devuelve si aún no ha acabado. */
+  function coloca(c) {
+    let resto = c.andado
+    const p = c.patas.find((o) => {
+      if (resto <= o.len) return true
+      resto -= o.len
+      return false
+    })
+    if (!p) return false
+    c.x = p.a[0] + p.dx * resto
+    c.z = p.a[1] + p.dz * resto
+    c.dir = atan2(p.dz, p.dx)
+    // Las piedras las salta.
+    c.y = rocas.reduce((y, r) => max(y, clamp((r.r + 1.8 - hypot(c.x - r.x, c.z - r.z)) / 1.8) * r.r * 1.6), 0)
+    return true
+  }
+
+  /** Sale, cruza y, si nadie lo para, se va. Sin tirador no aparece. */
+  function cruzaElCargado(dt) {
+    if (!tirador) return
+    if (!cargado) {
+      if (S.end || S.t < proximo) return
+      const hp = CARGADO.vida * min(dificultad.vida_bichos, CARGADO.dura)
+      cargado = {
+        uid: ++serie, cargado: true, barra: true, d: { s: CARGADO.s }, hp, hp0: hp, patas: recorrido(),
+        andado: 0, x: 0, y: 0, z: 0, dir: 0, ph: 0, sp: 1, run: 1, stun: 0, wind: 0, bite: 0.8, hurt: 0,
+      }
+      coloca(cargado)
+      emite('cargado')
+      return
+    }
+    cargado.andado += CARGADO.v * dt
+    cargado.ph += dt * 17
+    cargado.hurt -= dt
+    if (coloca(cargado)) return
+    cargado.huido = true
+    seVa()
+  }
+
+  function seVa() {
+    cargado = null
+    proximo = S.t + entre(CARGADO.cada)
+  }
+
+  /** Una bala al cargado. Abatido, sube de golpe un buen trozo de muro. */
+  function daAlCargado() {
+    const c = cargado
+    c.hp -= arma.dano
+    c.hurt = 0.09
+    if (c.hp > 0) return
+    emite('cargadocae', { x: c.x, y: c.y + c.d.s, z: c.z })
+    tiembla(0.8)
+    S.lenta = 0.45
+    const libre = segs.reduce((a, s) => a + falta(s), 0)
+      - bugs.reduce((a, b) => a + (b.dead ? 0 : b.botin), 0)
+    const largo = segs.reduce((a, s) => a + s.len, 0)
+    reparte(min(CARGADO.premio * largo, max(0, libre) / 2), c)
+    seVa()
   }
 
   function estalla(x, z, r, d, f) {
@@ -721,8 +831,13 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         o = b
       }
     }
+    if (cargado) {
+      const [bx, bz] = aparente(cargado)
+      if (hypot(bx - x, bz - z) - cargado.d.s * 0.9 < q) o = cargado
+    }
     const a = o ? [o.x, o.y + o.d.s * 1.1, o.z] : [x, 0.1, z]
-    if (o) {
+    if (o && o === cargado) daAlCargado()
+    else if (o) {
       const l = hypot(o.x - tirador.x, o.z - tirador.z) || 1
       const dx = (o.x - tirador.x) / l
       const dz = (o.z - tirador.z) / l
@@ -1391,6 +1506,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     masa.paso(dt)
     if (!S.end) llegada(dt)
     for (const b of bots) autómata(b, dt, vivos)
+    cruzaElCargado(dt)
     if (tirador) dispara(dt)
     disparos(dt)
     caducan(dt)
@@ -1468,6 +1584,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   return {
     S, segs, bots, mando, sucesos, dificultad, tirador, aparente,
     get globos() { return globos },
+    /** El bicho brillante que está cruzando, o `null`. No está en `bugs`. */
+    get cargado() { return cargado },
     castas: CASTAS,
     get bugs() { return bugs },
     get shells() { return shells },

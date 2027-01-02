@@ -51,6 +51,7 @@ export function dibujaMinimapa(lienzo, J) {
 
   pintaTramos(c, J, px)
   pintaBichos(c, J, px)
+  pintaCargado(c, J, px)
 
   for (const b of J.bots) {
     c.globalAlpha = b.down ? 0.45 : 1
@@ -105,6 +106,23 @@ function pintaBichos(c, J, px) {
     punto(b, PUNTO[1] * px * (b.tipo === 'escupidor' ? 1.6 : 1.1))
   }
   for (const o of grandes) disco(c, o.x, o.z, PUNTO[2] * px, BICHO, '#ff3018', 2.5 * px)
+}
+
+/** El cargado: un rombo dorado con un aro que late. */
+function pintaCargado(c, J, px) {
+  const o = J.cargado
+  if (!o) return
+  const r = 6 * px
+  c.beginPath()
+  for (const [x, z] of [[0, -r], [r, 0], [0, r], [-r, 0]]) c.lineTo(o.x + x, o.z + z)
+  c.closePath()
+  c.fillStyle = '#ffd23a'
+  c.fill()
+  c.beginPath()
+  c.arc(o.x, o.z, (8 + 3 * Math.sin(J.S.t * 9)) * px, 0, 2 * PI)
+  c.strokeStyle = '#fff'
+  c.lineWidth = 1.5 * px
+  c.stroke()
 }
 
 function disco(c, x, z, r, color, borde, grosor) {
