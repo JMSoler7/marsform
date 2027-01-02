@@ -252,6 +252,7 @@ function foto(J, hechos) {
       ['andar', 'Andar', 'W A S D', true],
       ['disparar', 'Disparar', 'Clic izquierdo', cerca],
       ['canon', 'Cañonazo', 'Espacio', encima >= 4],
+      ['habilidad', 'Habilidades de la escolta', '1, 2, 3', J.escolta.length > 0 && encima >= 3],
       ['impulso', 'Impulso', 'Mayús', encima >= 3 || S.fase === 'huida'],
       ['escolta', 'Mandar la escolta', 'Clic derecho', J.escolta.length > 0 && encima > 0],
     ].find(([clave, , , toca]) => toca && !hechos.has(clave))?.slice(1, 3) ?? null

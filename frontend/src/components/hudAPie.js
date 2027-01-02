@@ -18,9 +18,10 @@ export function primerosMandos(J, hechos) {
   if (!hechos.has('andar')) return ['W A S D', 'Andar']
   if (!hechos.has('disparar')) return ['Clic izquierdo', 'Disparar']
   if (!hechos.has('canon') && t > 8) return ['Espacio', 'Cañonazo']
-  if (!hechos.has('escolta') && J.escolta.length > 0 && t > 14) {
+  if (!hechos.has('habilidad') && J.escolta.length > 0 && t > 14) return ['1–4', 'La habilidad de cada máquina']
+  if (!hechos.has('escolta') && J.escolta.length > 0 && t > 22) {
     J.guardiaDesde ??= t
-    if (t < J.guardiaDesde + DURA_GUARDIA) return ['1–4 + clic derecho', 'Guardia']
+    if (t < J.guardiaDesde + DURA_GUARDIA) return ['Clic derecho', 'Mandarlas a un sitio']
   }
   return null
 }

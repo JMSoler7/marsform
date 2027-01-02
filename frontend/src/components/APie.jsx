@@ -7,7 +7,6 @@ import { cierraVieja } from '../game/muralla/cierraVieja'
 import { automatasLibres } from '../game/muralla/libres'
 import { guardaAMedias, olvidaAMedias } from '../game/pilones/cierraVieja'
 import { formatAmount } from '../game/resources'
-import AutomatonArt from './AutomatonArt'
 import CargaCelda from './CargaCelda'
 import { Botones, Campo, Pausa, Tarjeta, tarjetas } from './Combate'
 import Glyph from './Glyph'
@@ -96,7 +95,6 @@ export default function APie({
   const combate = useCombate(partida, {
     foto: (J, hechos) => ({
       automatas: tarjetas(J), salto: 1 - J.yo.salto / 2.2, elegido: J.elegido,
-      mandados: J.escolta.map((_, i) => !!J.ordenes[i]),
       ...modo.foto(J, hechos, explica.current),
     }),
     alTerminar: (J) => {
@@ -105,12 +103,7 @@ export default function APie({
     },
     espera: ESPERA_FIN,
     guarda: (J) => { if (!terminada.current) guardaAMedias(partida.id, J.resultado()) },
-    tecla: (codigo, J, quieto) => {
-      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(codigo.replace('Numpad', 'Digit'))
-      if (n < 0 || !J.escolta[n]) return modo.tecla?.(codigo, J, quieto) ?? false
-      if (!quieto) J.elegido = J.elegido === n ? null : n
-      return true
-    },
+    tecla: modo.tecla,
     prueba: modo.prueba,
   })
   const { hud, mensaje, fin, pausa, seguir } = combate
@@ -173,19 +166,10 @@ export default function APie({
               </Botones>
               <div className="muralla-tarjetas">
                 {hud.automatas.map((a, i) => (a.yo ? <Tarjeta key="yo" a={a} impulso={hud.salto} /> : (
-                  <button
-                    key={a.id} type="button" tabIndex={-1}
-                    aria-label={`${i}: ${a.nombre}${a.estado ? `, ${a.estado}` : ''}`}
-                    aria-pressed={hud.elegido === i - 1}
-                    className={`combate-ficha${a.caido ? ' caida' : ''}`}
+                  <Tarjeta
+                    key={a.id} a={a} aria-pressed={hud.elegido === i - 1}
                     onClick={() => { J.elegido = J.elegido === i - 1 ? null : i - 1 }}
-                  >
-                    <kbd className={hud.mandados[i - 1] ? 'guardia' : ''}>{i}</kbd>
-                    <span className="muralla-icono-automata"><AutomatonArt size={42} chasis={a.chasis} level={a.nivel} /></span>
-                    <span className="muralla-vida">
-                      <s className={!a.caido && a.vida < 0.35 ? 'poca' : ''} style={{ width: `${(a.caido ? a.carga : a.vida) * 100}%` }} />
-                    </span>
-                  </button>
+                  />
                 )))}
               </div>
               {hud.descarga != null && (

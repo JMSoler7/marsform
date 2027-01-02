@@ -32,6 +32,8 @@ const salida = { partidas: 0, demas: -Infinity }
 for (const caso of casos) {
   for (let semilla = 1; semilla <= semillas; semilla++) {
     const J = crearPartida({ semilla: semilla * 7919, ...caso })
+// Aquí matan sin el arma: que cuente como haber disparado, o el último hueco no se cierra (#975).
+J.S.disparado = true
     const vistos = new Set()
     while (!J.S.end) {
       juegaPaso(J)
@@ -82,6 +84,7 @@ Object.assign(salida, {
 
 // Sin cerrar ningún tramo no dejan de venir: los autómatas, apartados y sin que nadie los tumbe.
 const Q = crearPartida({ semilla: 1, ...casos[0] })
+Q.S.disparado = true
 let ultimo = 0
 salida.paron = 0
 const llegados = new Set()

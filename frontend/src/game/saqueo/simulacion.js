@@ -273,6 +273,7 @@ export function crearSaqueo(datos) {
     get proyectiles() { return P.proyectiles },
     get orden() { return P.orden },
     manda: P.manda,
+    lanza: P.lanza,
     /** Lo que se le manda al servidor. A medias (se recargó la página), cuenta como retirada. */
     resultado() {
       return {

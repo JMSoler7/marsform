@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/oruga/ia.js'
+import { lanzaSolo } from '../src/game/incursion/papeles.js'
 import { azar } from '../src/game/muralla/geometria.js'
 import { adelanta, ganaLaPrimera } from './navegador.mjs'
 
@@ -291,9 +292,9 @@ async function juega(base) {
   respuesta.catch(() => {})
   await page.evaluate(() => window.__oruga.parar())
   adelanta(300)
-  const hasta = (condicion, pintados = 12) => page.evaluate(([ia, semillas, donde, n]) => {
+  const hasta = (condicion, pintados = 12) => page.evaluate(([ia, semillas, lanza, donde, n]) => {
     // eslint-disable-next-line no-new-func
-    window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__oruga.J)
+    window.__ia ||= new Function(`${lanza}; const azarDe = ${semillas}; return (${ia})`)()(window.__oruga.J)
     // eslint-disable-next-line no-new-func
     const llega = new Function('J', `return ${donde}`)
     const N = window.__oruga
@@ -307,7 +308,7 @@ async function juega(base) {
       N.avanza(1 / 30, true)
     }
     return { fin: N.J.S.fin, obra: N.J.S.obra, t: N.J.S.t, vida: N.J.oruga.hp / N.J.oruga.max }
-  }, [crearIA.toString(), azar.toString(), condicion, pintados])
+  }, [crearIA.toString(), azar.toString(), lanzaSolo.toString(), condicion, pintados])
   console.log('travesía', await hasta('J.S.parte > 0.45 && J.bichos.filter((b) => !b.dormido).length > 15'))
   await foto('4-travesia')
   /** El jugador suelta los mandos hasta que pase algo: los que le siguen siguen disparando. */

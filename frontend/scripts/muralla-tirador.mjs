@@ -8,6 +8,8 @@
  * - apuntando lejos de un bicho: los `fallos` y el `dano_al_fallar`;
  * - con el gatillo apretado: los segundos `hasta_bloquear`, los `tiros_bloqueada`, lo que dura el
  *   `bloqueo` y los `tiros_despues`; suelto un rato, el calor que queda (`frio`);
+ * - `sin_disparar` y `al_disparar`: si con todos los tramos llenos se cierra el muro antes y después
+ *   del primer tiro;
  * - `gigante`: la vida que le queda, de 0 a 1, tras una ráfaga hasta el bloqueo.
  *
  * Lo usan las pruebas del servidor (`tests_muralla.py`).
@@ -102,6 +104,18 @@ const salida = { menudo: delante.balas, despedido: delante.volando, tras_el_muro
   Object.assign(J.mando, { tiro: { x: 6, z: 0 }, fuego: true })
   for (let t = 0; !J.tirador.bloqueada && t < 30; t += DT) paso(J, quieto)
   salida.gigante = quieto.b.hp / quieto.b.hp0
+}
+
+{
+  const J = partida()
+  J.segs.forEach((s) => { s.h = 1 })
+  const cierra = () => {
+    for (let t = 0; t < 1; t += DT) paso(J)
+    return J.segs.every((s) => s.lock)
+  }
+  salida.sin_disparar = cierra()
+  J.mando.pulso = true
+  salida.al_disparar = cierra()
 }
 
 await vite.close()

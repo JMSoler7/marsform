@@ -340,7 +340,12 @@ export function crearEscenario(lienzo, J, { entrado = (b) => !b.dormido, bocas =
       fx.wave(x, z, 5, '#7fdcff', 0.6)
       fx.burst(x, 0.6, z, 22, ['#dff4ff', '#9fe0ff'], 8, { glow: 1, life: 0.6 })
     },
-    barrera({ x, z }) { fx.wave(x, z, 5, '#ff6f8e', 0.6) },
+    barrera({ x, z, r = 5 }) { fx.wave(x, z, r, '#ff6f8e', 0.9) },
+    arregla({ x, z, r }) {
+      fx.wave(x, z, r, '#c58bff', 0.6)
+      fx.burst(x, 1.2, z, 20, ['#c58bff', '#ffffff'], 8, { glow: 1, life: 0.6 })
+    },
+    arrolla({ x, z, r }) { fx.wave(x, z, r, '#ffb050', 0.2) },
     senuelo({ x, z }) { fx.wave(x, z, 10, '#8ee06a', 0.7) },
     repara({ x, z }) { fx.burst(x, 1.4, z, 2, ['#c58bff', '#ffffff'], 3, { glow: 1, life: 0.4 }) },
     pisoton({ x, z }) {

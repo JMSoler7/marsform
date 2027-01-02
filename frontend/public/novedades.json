@@ -1,6 +1,31 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Cada máquina, su papel",
+    "texto": "A pie, cada máquina hace lo suyo y su habilidad la lanzas tú con 1–4, hacia el ratón: congelar, embestir, reparar, tapar, atraer o el cañonazo."
+  },
+  {
+    "fecha": "2027-01-02",
+    "titulo": "Pilones que no se repiten",
+    "texto": "El cerco, los contraataques y los turnos de la reina cambian de una celda a otra."
+  },
+  {
+    "fecha": "2027-01-02",
+    "titulo": "Se oye lo que pasa",
+    "texto": "Suenan los mordiscos, la coraza del nido, las torres, las descargas y las monedas, y los gigantes caen a lo grande."
+  },
+  {
+    "fecha": "2027-01-02",
+    "titulo": "El último hueco lo cierras tú",
+    "texto": "La muralla ya no se gana mirando: hay que disparar."
+  },
+  {
+    "fecha": "2027-01-02",
+    "titulo": "Primero, planos para tus máquinas",
+    "texto": "Los planos que encuentras son de máquinas que ya tienes, mientras falte alguno."
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Tres agentes nuevos en el torno",
     "texto": "Los agentes que proponen ideas son ahora tres: combates, números y contenido.",
     "interno": true

@@ -1,4 +1,5 @@
 /** Un jugador simulado, para saber si la incursión se puede ganar (`scripts/incursion-ia.mjs`). */
+import { lanzaSolo } from './papeles.js'
 import { azar as azarDe } from '../muralla/geometria.js'
 
 /** `torpe` (0 a 1): apunta peor, reacciona tarde y no usa bien la habilidad ni el impulso. */
@@ -72,5 +73,6 @@ export function crearIA(J, { torpe = 0, semilla = 1 } = {}) {
       mando.canon = true
     } else if (n >= 4 + torpe * 3) mando.canon = true
     if (yo.salto <= 0 && (prisa || n > 6) && azar() > torpe * 0.97) mando.salto = true
+    lanzaSolo(J)
   }
 }

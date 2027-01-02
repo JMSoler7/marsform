@@ -99,6 +99,11 @@ export const SONIDOS = {
   armalista: () => { o(600, 600, 0.05, 0.25, 'square'); o(900, 900, 0.07, 0.25, 'square', 0.08) },
   // Los que caen uno tras otro.
   baja: sinPisarse(0.08, () => n(700, 0.12, 0.3, 2, 200)),
+  // A pie: te muerden, cae un gigante, descarga un pilón y se recoge una moneda.
+  herido: sinPisarse(0.18, () => { o(210, 85, 0.16, 0.5, 'square'); n(500, 0.1, 0.5, 1, 160, 'lowpass') }),
+  caegigante: () => { o(130, 24, 1.5, 1, 'sawtooth'); n(320, 1.3, 1.1, 0.7, 50, 'lowpass'); n(1400, 0.4, 0.5, 2, 200) },
+  descarga: sinPisarse(0.12, () => { o(1500, 190, 0.13, 0.22, 'sawtooth'); n(4200, 0.08, 0.25, 3, 1500) }),
+  moneda: sinPisarse(0.06, () => { o(1180, 1180, 0.05, 0.16, 'triangle'); o(1760, 1760, 0.1, 0.16, 'triangle', 0.045) }),
   oleada: () => { o(75, 48, 1, 0.55, 'sawtooth'); n(180, 0.9, 0.6, 1, 90) },
   estallido: () => { n(500, 0.6, 1.3, 0.5, 60, 'lowpass'); o(120, 32, 0.5, 1) },
   hielo: () => { n(5200, 0.5, 0.6, 3, 1800); o(1500, 2600, 0.25, 0.12) },

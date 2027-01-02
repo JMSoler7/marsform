@@ -25,6 +25,27 @@ const REINA = {
   charco: 22, quema: 22,
 }
 
+const CARTEL = {
+  blindados: 'Blindados', tunel: '¡Un túnel bajo los pies!', estampida: '¡Estampida!', gigante: '¡Un gigante!',
+}
+// Los turnos de la reina: nunca más de dos sin embestir.
+const BAILES = [
+  ['embiste', 'escupe', 'embiste', 'pare'], ['embiste', 'pare', 'embiste', 'escupe'],
+  ['escupe', 'embiste', 'pare', 'embiste'], ['embiste', 'embiste', 'escupe', 'pare'],
+  ['pare', 'embiste', 'escupe', 'embiste'],
+]
+
+/** Los contraataques de esta celda, barajados (#971). El gigante nunca es el primero. */
+export function barajaContra(R) {
+  const l = ['blindados', 'tunel', 'estampida', 'gigante', 'tunel']
+  for (let i = l.length - 1; i > 0; i--) {
+    const j = floor(R() * (i + 1))
+    ;[l[i], l[j]] = [l[j], l[i]]
+  }
+  if (l[0] === 'gigante') l.push(l.shift())
+  return l
+}
+
 export function crearConquista(datos) {
   const N = datos.dificultad
   const { reglas: G, pilon: PILON, respira: RESPIRA } = datos.reglas
@@ -110,13 +131,11 @@ export function crearConquista(datos) {
   const encendidos = () => pilones.filter((p) => !p.down)
 
   /** El contraataque de cada pilón que se enciende por primera vez: cada vez otra cosa. */
-  const CONTRA = [
-    ['blindados', 'Blindados'], ['tunel', '¡Un túnel bajo los pies!'], ['estampida', '¡Estampida!'],
-    ['gigante', '¡Un gigante!'], ['tunel', '¡Otro túnel!'],
-  ]
+  const CONTRA = barajaContra(azar(datos.semilla ^ 0x2b7))
   function contraataca(p) {
     const n = S.golpes++
-    const [que, texto] = CONTRA[n % CONTRA.length]
+    const que = CONTRA[n % CONTRA.length]
+    const texto = que === 'tunel' && agujeros.length ? '¡Otro túnel!' : CARTEL[que]
     S.cartel = { t: 2.6, texto }
     S.temblor = 0.7
     if (que === 'blindados') pare((3 + n) * sqrt(N.ritmo), { blindado: true, va: p })
@@ -153,6 +172,7 @@ export function crearConquista(datos) {
   }
 
   // ---------- la reina ----------
+  const baile = azar(datos.semilla ^ 0x91d)
   function sacaReina() {
     const b = P.nace(2, nido.x, nido.z, false, REINA.vida * N.vida, { va: null, reina: true })
     b.d = { ...CASTAS[2], s: 2.6, r: REINA.radio, v: REINA.anda, d: REINA.pisoton }
@@ -304,7 +324,9 @@ export function crearConquista(datos) {
     S.acto -= dt
     if (S.acto > 0) return
     S.acto = REINA.cada / prisa
-    const que = ['embiste', 'escupe', 'embiste', 'pare'][S.turno++ % 4]
+    // Cada cuatro turnos, otro orden: siempre embiste dos veces, que es cuando se le puede dar.
+    if (S.turno % 4 === 0) S.baile = BAILES[floor(baile() * BAILES.length)]
+    const que = S.baile[S.turno++ % 4]
     if (que === 'escupe') {
       di('Ácido: fuera de los círculos', 1.8)
       const andanada = S.turno
@@ -588,6 +610,7 @@ export function crearConquista(datos) {
     get bichos() { return P.bichos },
     get proyectiles() { return P.proyectiles },
     ordenes: P.ordenes,
+    lanza: P.lanza,
     // A quien esté elegido o, sin nadie, a todos.
     elegido: null,
     manda(x, z, k = this.elegido ?? undefined) { P.manda(x, z, k) },

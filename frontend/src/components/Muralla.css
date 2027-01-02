@@ -323,6 +323,10 @@
   justify-content: center;
   gap: 3px;
 }
+.muralla-barra .muralla-tarjetas > button.combate-ficha { position: relative; }
+/* La tecla de su habilidad; en cian, si está mandada a un sitio. */
+.combate-ficha kbd { position: absolute; left: 3px; top: 3px; z-index: 1; min-width: 18px; padding: 0 3px; background: var(--visor-noche); color: var(--visor-texto); font: 700 14px/18px var(--letra); text-align: center; }
+.combate-ficha kbd.guardia { background: var(--visor-cian); color: var(--visor-noche); }
 .combate-ficha .muralla-vida { width: 48px; height: 6px; }
 /* Caída o parada: el retrato apagado. Caída, la raya dice cuánto falta para levantarla. */
 .combate-ficha.caida .muralla-icono-automata,

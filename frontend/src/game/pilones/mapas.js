@@ -28,7 +28,12 @@ export function creaMapa(semilla, forma) {
   const base = { salida: [-35, 0], muralla }
   const n = 5 - forma
   // Con tres, el cerco es más grande y hay peñascos también por dentro.
-  const pilones = Array.from({ length: n }, (_, i) => polar(PI + (i + 0.5) * (2 * PI / n), forma === 2 ? 25 : 20))
+  // Cada celda, su cerco (#971): girado a un lado o a otro y con cada pilón más cerca o más lejos.
+  // Con azar propio, para no mover los peñascos.
+  const G = azar(semilla ^ 0x5e1)
+  const gira = (G() - 0.5) * 0.5 * (2 * PI / n)
+  const pilones = Array.from({ length: n }, (_, i) => polar(
+    PI + (i + 0.5) * (2 * PI / n) + gira, (forma === 2 ? 25 : 20) + (G() - 0.5) * 5))
   return {
     ...base, claros: [[0, 0, 42], [-38, 0, 12]], pilones, nido: { x: 0, z: 0, r: 4.6 },
     penas: siembra(R, 11, {

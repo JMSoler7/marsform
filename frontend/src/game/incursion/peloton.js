@@ -4,11 +4,14 @@
  * reglas propias (túneles, vetas, ruido) y cómo se acaba.
  */
 import { ALCANCE } from '../muralla/geometria.js'
+import { HABILIDADES, PAPELES } from './papeles.js'
 
 const { hypot, atan2, cos, sin, min, max, PI, sign, abs } = Math
 
 /** Lo que tarda en levantarse uno que despierta (`b.alza` baja de aquí a cero). */
 export const ALZA = 0.55
+/** Los segundos que se recuerda una pulsación hecha antes de tiempo (#977). */
+export const RECUERDA = 0.2
 
 export const CASTAS = [
   { hp: 11, v: 7, s: 0.46, d: 3, r: 0.6 },
@@ -56,7 +59,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     // Las mejoras de sus cocheras.
     mejoras: a.mejoras ?? {}, blindaje: a.blindaje ?? 1, prisa: a.prisa ?? 1,
     doble: a.doble ?? 0, area: a.area ?? 1,
-    recarga: a.recarga, velocidad: a.velocidad,
+    recarga: a.recarga, velocidad: a.velocidad ?? YO.velocidad,
   })
   // El soldado no es de ningún taller: sin `id` (no se avería) y con cifras propias.
   const suyo = jefe ? de(jefe) : {
@@ -70,7 +73,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   })
   const escolta = resto.slice(0, (reglas.escolta ?? 2) + (reglas.personaje ? 1 : 0)).map((a, i) => hace({
     ...de(a), x: (reglas.salida?.[0] ?? 0) - (i > 1 ? 5 : 3), z: (reglas.salida?.[1] ?? 0) + [-2.5, 2.5, -1.5, 1.5][i],
-    max: (a.chasis === 'remachadora' ? 110 : 90) * de(a).serie * de(a).blindaje,
+    max: (PAPELES[a.chasis]?.vida ?? 90) * de(a).serie * de(a).blindaje,
   }))
   const todos = [yo, ...escolta]
   // Adónde está mandado cada uno de los que te siguen, y la última orden.
@@ -78,6 +81,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   let orden = null
   let bichos = []
   let proyectiles = []
+  let barreras = []
   let serie = 0
 
   /** Un bicho de la casta `k`, con `vida`. `extra`, lo propio de cada modo. */
@@ -205,6 +209,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     const a = [x0 + dx * t, quien?.d ? quien.d.s * 1.6 : 0.7, z0 + dz * t]
     emite('tiro', { de: [x0, 1.5, z0], a, dio: !!quien?.d, yo: !!m.yo })
     if (quien?.d) hiere(quien, dano * (quien.coraza ?? 1) * (m.yo && quien.k === 2 ? arma.gigante : 1), dx, dz)
+    if (quien?.d && !m.yo && PAPELES[m.chasis]?.frena) quien.lento = max(quien.lento, PAPELES[m.chasis].frena)
     if (quien?.d && m.doble) segundoTiro(m, quien, dano * m.doble)
     reglas.trasTiro?.(m, quien, cruza)
   }
@@ -219,7 +224,11 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     }
     yo.salto = max(0, yo.salto - dt)
     yo.canon = max(0, yo.canon - dt)
-    if (mando.salto && yo.salto <= 0 && l > 0.1) {
+    // Lo pulsado un instante antes de estar listo sale en cuanto lo está.
+    yo.pideSalto = mando.salto ? RECUERDA : max(0, (yo.pideSalto ?? 0) - dt)
+    yo.pideCanon = mando.canon ? RECUERDA : max(0, (yo.pideCanon ?? 0) - dt)
+    if (yo.pideSalto > 0 && yo.salto <= 0 && l > 0.1) {
+      yo.pideSalto = 0
       yo.salto = YO.salto
       yo.impulso = 0.24
       yo.ix = mx
@@ -273,7 +282,8 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       despierta(yo.x, yo.z, 13)
     } else yo.calor = max(0, yo.calor - YO.enfria * arma.enfriado * dt)
     if (yo.cd < 0) yo.cd = 0
-    if (mando.canon && yo.canon <= 0) {
+    if (yo.pideCanon > 0 && yo.canon <= 0) {
+      yo.pideCanon = 0
       yo.canon = yo.recarga
       reglas.alCanonear?.()
       const d = min(q, ALCANCE.canonazo)
@@ -293,32 +303,97 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     emite('canonazo', { x: m.x, z: m.z, a: atan2(z - m.z, x - m.x) })
   }
 
-  /** La habilidad de quien te sigue, en su versión más simple. `cerca`, el bicho más a mano. */
-  function habilidad(m, cerca, c) {
-    const juntos = (x, z, r) => bichos.filter((b) => !b.dead && !b.dormido && hypot(b.x - x, b.z - z) < r)
-    if (m.hab > 0 || !cerca) return
-    if (m.chasis === 'raso' && c > 5) {
-      if (juntos(cerca.x, cerca.z, 4).length < 4) return
-      obus(m, cerca.x, cerca.z)
-    } else if (m.chasis === 'cryo' && c < 9) {
-      const grupo = juntos(cerca.x, cerca.z, 5 * m.area)
-      if (grupo.length < 4 && cerca.k !== 2) return
-      for (const b of grupo) b.fz = b.k === 2 ? 1.2 : 2.6
-      emite('hielo', { x: cerca.x, z: cerca.z })
-    } else if (m.chasis === 'rodillo' && c < 4) {
-      estalla(m.x, m.z, 4 * m.area, 45 * m.serie)
-    } else if (m.chasis === 'mortero' && c < 11) {
-      for (const b of juntos(cerca.x, cerca.z, 5 * m.area)) b.lento = 5
-      emite('barrera', { x: cerca.x, z: cerca.z })
-    } else if (m.chasis === 'zumbador' && c < 9) {
-      for (const b of juntos(m.x, m.z, 10 * m.area)) b.cebo = { m, s: 4 }
+  /** Lanza la habilidad de `escolta[i]` hacia (x, z); sin punto, hacia donde apuntas. */
+  function lanza(i, x = mando.ax, z = mando.az) {
+    const m = escolta[i]
+    if (!m || S.fin) return false
+    if (m.down || m.hab > 0) {
+      // Pulsada un instante antes de estar lista, sale en cuanto lo está.
+      if (!m.down && m.hab < RECUERDA) m.pide = { x, z }
+      return false
+    }
+    const H = HABILIDADES[m.chasis]
+    if (!H) return false
+    const q = hypot(x - m.x, z - m.z) || 1
+    const ux = (x - m.x) / q
+    const uz = (z - m.z) / q
+    // Hasta donde llega, y sin atravesar la roca.
+    let l = 0
+    while (l < min(q, H.lejos ?? 0) && C.pared(m.x + ux * l, m.z + uz * l).d < -0.3) l += 0.5
+    l = min(l, q)
+    const px = m.x + ux * l
+    const pz = m.z + uz * l
+    const r = (H.radio ?? 0) * m.area
+    const juntos = (cx, cz) => bichos.filter((b) => !b.dead && !b.dormido && hypot(b.x - cx, b.z - cz) < r + b.d.r)
+    if (m.chasis === 'raso') obus(m, px, pz)
+    else if (m.chasis === 'cryo') {
+      for (const b of juntos(px, pz)) b.fz = b.k === 2 ? H.gigante : H.dura
+      emite('hielo', { x: px, z: pz })
+    } else if (m.chasis === 'rodillo') m.embiste = { t: min(H.dura, max(0.12, q / H.corre)), ux, uz, dados: new Set() }
+    else if (m.chasis === 'mortero') {
+      barreras.push({ x: px, z: pz, r, t: H.dura, late: 0 })
+    } else if (m.chasis === 'zumbador') {
+      for (const b of juntos(m.x, m.z)) b.cebo = { m, s: H.dura }
       emite('senuelo', { x: m.x, z: m.z })
-    } else return
+    } else if (m.chasis === 'remachadora') {
+      for (const o of todos) {
+        if (hypot(o.x - m.x, o.z - m.z) > r) continue
+        if (o.down) {
+          Object.assign(o, { down: false, rev: 0, hp: 0 })
+          emite('levanta', { x: o.x, z: o.z })
+        }
+        o.hp = min(o.max, o.hp + o.max * H.arregla)
+      }
+      for (const o of reglas.cosas?.() ?? []) {
+        if (hypot(o.x - m.x, o.z - m.z) < r + (o.r ?? 0)) o.hp = min(o.max, o.hp + o.max * H.cosas)
+      }
+      emite('arregla', { x: m.x, z: m.z, r })
+    }
+    m.a = atan2(uz, ux)
     m.hab = m.recarga
+    m.pide = null
+    return true
+  }
+
+  /** El Rodillo embistiendo hasta donde apuntas: arrolla lo que pilla y revienta al llegar. */
+  function embiste(m, dt) {
+    const H = HABILIDADES.rodillo
+    const e = m.embiste
+    e.t -= dt
+    m.x += e.ux * H.corre * dt
+    m.z += e.uz * H.corre * dt
+    m.a = atan2(e.uz, e.ux)
+    m.mv = 1
+    C.encierra(m, 0.9)
+    for (const b of bichos) {
+      if (b.dead || e.dados.has(b.uid) || hypot(b.x - m.x, b.z - m.z) > H.ancho + b.d.r) continue
+      e.dados.add(b.uid)
+      hiere(b, H.golpe * m.serie, e.ux, e.uz)
+    }
+    if (e.t > 0) return
+    m.embiste = null
+    estalla(m.x, m.z, H.radio * m.area, H.estalla * m.serie)
+  }
+
+  /** Las barreras de la Oruga: quien las pisa, va lento. */
+  function mueveBarreras(dt) {
+    for (const o of barreras) {
+      o.t -= dt
+      o.late -= dt
+      if (o.late <= 0) {
+        o.late = 0.9
+        emite('barrera', { x: o.x, z: o.z, r: o.r, late: o.pinta })
+        o.pinta = true
+      }
+      for (const b of bichos) if (!b.dead && hypot(b.x - o.x, b.z - o.z) < o.r) b.lento = max(b.lento, 0.3)
+    }
+    barreras = barreras.filter((o) => o.t > 0)
   }
 
   function mueveEscolta(m, i, dt) {
     if (m.down) {
+      m.embiste = null
+      m.pide = null
       if (hypot(m.x - yo.x, m.z - yo.z) < 3.2) m.rev += dt
       else m.rev = max(0, m.rev - dt * (reglas.olvido ?? 1))
       if (m.rev > 2) {
@@ -329,6 +404,15 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       }
       return
     }
+    m.fire = max(0, m.fire - dt)
+    m.cd -= dt
+    m.hab -= dt
+    if (m.embiste) {
+      embiste(m, dt)
+      return
+    }
+    if (m.pide && m.hab <= 0) lanza(i, m.pide.x, m.pide.z)
+    const papel = PAPELES[m.chasis] ?? PAPELES.raso
     // Detrás de ti, uno a cada lado, o donde los hayas mandado.
     // El tercero, que solo lo hay en la conquista a pie, va detrás.
     // El cuarto, que solo lo hay cuando mandas tú a pie, cierra la fila.
@@ -347,18 +431,16 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     if (q > 0.7) {
       const [gx, gz] = C.rumbo(m, meta)
       const l = hypot(gx - m.x, gz - m.z) || 1
-      const v = min(q * 4, q > 9 ? 12 : 8.6) * dt
+      // A su paso (el módulo Motor lo sube), y más deprisa si se queda atrás.
+      const v = min(q * 4, m.velocidad * (q > 9 ? 1.5 : 1.08)) * dt
       m.x += ((gx - m.x) / l) * min(v, l)
       m.z += ((gz - m.z) / l) * min(v, l)
       m.mv = 1
       m.a = atan2(gz - m.z, gx - m.x)
     }
     C.encierra(m, 0.9)
-    m.fire = max(0, m.fire - dt)
-    m.cd -= dt
-    m.hab -= dt
     let cerca = null
-    let c = 13
+    let c = papel.alcance + (papel.arrolla ? 0.6 : 0)
     for (const b of bichos) {
       if (b.dead || b.dormido) continue
       const d = hypot(b.x - m.x, b.z - m.z)
@@ -370,18 +452,26 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
     if (cerca) {
       m.a = atan2(cerca.z - m.z, cerca.x - m.x)
       if (m.cd <= 0 && (C.ve ?? C.recto)(m.x, m.z, cerca.x, cerca.z, 0)) {
-        m.cd = (m.chasis === 'raso' ? 0.22 : 0.34) / m.prisa
+        m.cd = papel.cada / m.prisa
         m.fire = 0.08
-        tiro(m, cos(m.a), sin(m.a), 4 * m.serie)
+        if (papel.arrolla) {
+          emite('arrolla', { x: m.x, z: m.z, r: papel.alcance })
+          for (const b of bichos) {
+            const d = hypot(b.x - m.x, b.z - m.z)
+            if (!b.dead && !b.dormido && d < papel.alcance + b.d.r) {
+              hiere(b, papel.dano * m.serie * (b.coraza ?? 1), (b.x - m.x) / (d || 1), (b.z - m.z) / (d || 1))
+            }
+          }
+        } else tiro(m, cos(m.a), sin(m.a), papel.dano * m.serie)
       }
-      habilidad(m, cerca, c)
     }
     if (m.chasis === 'remachadora') {
       for (const o of todos) {
         if (o.down || o.hp >= o.max || o.calma <= 1.2 || hypot(o.x - m.x, o.z - m.z) >= 8) continue
         o.hp = min(o.max, o.hp + (o.yo ? reglas.cura.yo : reglas.cura.otro) * dt)
-        if (o.yo && m.hab <= 0) {
-          m.hab = 0.35
+        m.chispa = (m.chispa ?? 0) - dt
+        if (o.yo && m.chispa <= 0) {
+          m.chispa = 0.35
           emite('repara', { x: o.x, z: o.z })
         }
       }
@@ -415,7 +505,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       let q = Infinity
       for (const o of todos) {
         if (o.down) continue
-        const d = hypot(o.x - b.x, o.z - b.z) * (o.yo ? 0.8 : 1)
+        const d = hypot(o.x - b.x, o.z - b.z) * (o.yo ? 0.8 : PAPELES[o.chasis]?.tapa ?? 1)
         if (d < q) {
           q = d
           m = o
@@ -506,7 +596,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
   }
 
   return {
-    yo, escolta, todos, nace, despierta, hiere, ordenes,
+    yo, escolta, todos, nace, despierta, hiere, ordenes, lanza,
     get bichos() { return bichos },
     get proyectiles() { return proyectiles },
     get orden() { return orden },
@@ -515,6 +605,7 @@ export function crearPeloton({ automatas, C, R, rr, S, mando, emite, reglas }) {
       for (const m of todos) m.calma += dt
       mueveYo(dt)
       escolta.forEach((m, i) => mueveEscolta(m, i, dt))
+      mueveBarreras(dt)
     },
     /** Lo que sigue pasando aunque haya acabado: los obuses y los bichos. */
     remata(dt, siguen) {
