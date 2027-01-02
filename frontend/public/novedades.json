@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "El saqueo da la mitad de material",
+    "texto": "Los saqueos traen ahora la mitad de material, así que conquistar celdas y tener extractores pesa más; las monedas no cambian.",
+    "pr": 1002,
+    "issue": 996
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Muralla: bombonas que revientan a tiros",
     "texto": "En la muralla hay bombonas rojas que revientas a tiros: arrasan a los bichos de alrededor, pero cuidado con tus máquinas.",
     "pr": 1001,
