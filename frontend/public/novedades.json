@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Muralla: bombonas que revientan a tiros",
+    "texto": "En la muralla hay bombonas rojas que revientas a tiros: arrasan a los bichos de alrededor, pero cuidado con tus máquinas.",
+    "pr": 1001,
+    "issue": 992
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Muralla: la horda carga por un lado, y el lado cambia",
     "texto": "En la muralla, la horda aprieta ahora más por un lado y va cambiando sin avisar; fíjate en dónde se abulta en el mapa pequeño para mover tus máquinas.",
     "pr": 994,
