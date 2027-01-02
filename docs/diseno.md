@@ -826,7 +826,8 @@ Sales a un campo abierto con seis vetas, coges lo que puedas y te vas en la nave
 - **La dificultad sigue a lo que has conquistado** (#941): el nivel del campo sale de tu anillo más
   lejano, uno cada dos anillos y hasta 12. Uno de los tres destinos va tres niveles por encima y paga la
   mitad más.
-- **Cuánto paga:** cada nivel, un 10 % más. Irse con tres o cuatro vetas da una parte clara; vaciar el
+- **Cuánto paga sale de tu anillo más lejano** y de nada más (#967): repetirlo sin avanzar no rinde más
+  por ir mejorado. Es para reforzarse cuando una celda se resiste. Cada nivel, además, un 10 % más. Irse con tres o cuatro vetas da una parte clara; vaciar el
   campo, todo. No hay almacén: cabe todo.
 - **Sin peso, sin viajes con la carga y sin túneles:** se probaron o se pensaron, y el dueño los
   descartó.

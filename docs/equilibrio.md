@@ -63,7 +63,7 @@ los túneles del nido, hasta el 11.
 - Una celda se queda en 400 de botín desde el anillo 3 (540 a 680 de media con los cofres) y se cobra
   una vez. Un saqueo paga 1,9 veces eso en el anillo 5 y unas 5 veces en el 10, dura parecido y se
   repite sin límite.
-- **El saqueo se queda clavado hacia las 2700 monedas desde el anillo 8**, y no por el precio de la
+- (Antes de la #967, que ata la paga al anillo.) **El saqueo se queda clavado hacia las 2700 monedas desde el anillo 8**, y no por el precio de la
   próxima mejora: su vara (`views._paga_de_saqueo`) es la barra más barata **contando las que ya
   están al tope**. «Cañón frío» se llena en el nivel 10, su precio se queda en 5027 y con él el
   saqueo, mientras la mejora que de verdad se puede comprar llega a 55 970. No se ha tocado.

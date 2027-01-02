@@ -53,16 +53,15 @@ class ReglasTests(SimpleTestCase):
         base = {'recurso': 'monedas', 'tipo': 'tranquilo', 'arriba': False}
         uno, cinco = (
             sum(saqueo.valores(
-                base, nivel=nivel, mejora_monedas=1000, mejora_material=5,
-                reglas=SAQUEO)['monedas'])
+                base, anillo=1, nivel=nivel, reglas=SAQUEO)['monedas'])
             for nivel in (1, 5))
-        self.assertAlmostEqual(cinco / uno, 1.4, places=2)
+        self.assertAlmostEqual(cinco / uno, 1.4, places=1)
 
     def test_el_de_arriba_paga_mas(self):
         base = {'recurso': 'monedas', 'tipo': 'tranquilo', 'arriba': False}
-        abajo = saqueo.valores(base, mejora_monedas=1000, mejora_material=5, reglas=SAQUEO)
+        abajo = saqueo.valores(base, anillo=1, reglas=SAQUEO)
         arriba = saqueo.valores(
-            {**base, 'arriba': True}, mejora_monedas=1000, mejora_material=5, reglas=SAQUEO)
+            {**base, 'arriba': True}, anillo=1, reglas=SAQUEO)
         self.assertGreater(sum(arriba['monedas']), sum(abajo['monedas']))
         self.assertEqual(abajo['material'], [0] * 6)
 
@@ -244,12 +243,12 @@ class ApiTests(TestCase):
             self.assertGreater(otro['nivel'], uno['nivel'])
             self.assertGreater(otro['monedas'], uno['monedas'])
 
-    def test_la_paga_sigue_al_tirador(self):
+    def test_la_paga_no_mira_las_mejoras_del_tirador(self):
         antes = self.destinos()['destinos']
         barras = [one['key'] for one in MURALLA['tirador_mejoras']['barras']]
         Player.objects.filter(pk=self.player.pk).update(tirador={key: 3 for key in barras})
-        for uno, otro in zip(antes, self.destinos()['destinos']):
-            self.assertGreater(otro['monedas'], uno['monedas'])
+        # Repetir el mismo campo no rinde más por ir mejorado (#967).
+        self.assertEqual(self.destinos()['destinos'], antes)
 
     def test_una_escolta_que_no_esta_libre_no_entra(self):
         self.assertEqual(self.empezar(escolta=[12345]).status_code, 400)

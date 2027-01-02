@@ -46,13 +46,12 @@ def _caso(modo, azar, fotos):
             'recurso': azar.choice([saqueo.MONEDAS, 'material'])}
         nivel = saqueo.nivel(anillo, arriba=arriba, reglas=SAQUEO)
         meta['nivel'] = f'n{nivel}'
-        precio = foto['siguiente'] or 0
         return meta, {
             'semilla': semilla, 'tipo': destino['tipo'], 'recurso': destino['recurso'],
             'nivel': nivel, 'pica': SAQUEO['pica'], 'salva': SAQUEO['salva'],
             'pleno': SAQUEO['pleno'], 'primeros': False, 'automatas': cuadrilla,
             **saqueo.valores(
-                destino, nivel=nivel, mejora_monedas=precio, mejora_material=precio, reglas=SAQUEO)}
+                destino, anillo=anillo, nivel=nivel, reglas=SAQUEO)}
 
     escuadra = jugador_tipo.escuadra(foto)
     de_la_celda = serializers.azar_de_celda(x, y, semilla)

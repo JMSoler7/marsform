@@ -12,7 +12,8 @@
   "nivel": {"anillos": 2, "max": 12, "paga": 0.1},
   "bichos": 0.15,
   "monedas_con_material": 0.35,
-  "material": {"base": 60, "mejoras": 4},
+  "monedas": {"base": 250, "por_anillo": 25},
+  "material": 60,
   "salva": 0.2,
   "pleno": 0.25,
   "duracion": {"minima": 10, "maxima": 900, "margen": 5}
