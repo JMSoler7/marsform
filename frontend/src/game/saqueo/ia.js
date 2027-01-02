@@ -1,4 +1,5 @@
 /** Un jugador simulado: pica las vetas hasta la `hasta` (de 0 a 5) y llama a la nave. */
+import { lanzaSolo } from '../incursion/papeles.js'
 import { azar as azarDe } from '../muralla/geometria.js'
 
 export function crearIA(J, { torpe = 0, semilla = 1, hasta = 3 } = {}) {
@@ -35,5 +36,6 @@ export function crearIA(J, { torpe = 0, semilla = 1, hasta = 3 } = {}) {
     if (t) { mando.ax = t.x + ex; mando.az = t.z + ez }
     if (n >= 4 + torpe * 3) mando.canon = true
     if (yo.salto <= 0 && (prisa || n > 6) && azar() > torpe * 0.97) mando.salto = true
+    lanzaSolo(J)
   }
 }

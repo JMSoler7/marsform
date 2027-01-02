@@ -356,6 +356,7 @@ export function crearConquista(datos) {
     hiere: P.hiere,
     get proyectiles() { return P.proyectiles },
     ordenes: P.ordenes,
+    lanza: P.lanza,
     // A quien esté elegido o, sin nadie, a todos.
     elegido: null,
     manda(x, z, k = this.elegido ?? undefined) { P.manda(x, z, k) },

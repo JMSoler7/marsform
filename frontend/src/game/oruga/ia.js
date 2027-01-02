@@ -1,4 +1,5 @@
 /** Un jugador simulado, para las pruebas (`scripts/oruga.mjs`). `torpe`, de 0 a 1. */
+import { lanzaSolo } from '../incursion/papeles.js'
 import { azar as azarDe } from '../muralla/geometria.js'
 
 export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
@@ -57,5 +58,6 @@ export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
       if ((juntos >= 3 + torpe * 2 || t.k === 2) && lejos(t, yo) < 19 && azar() < dt * (6 - torpe * 4)) mando.canon = true
     }
     if (yo.salto <= 0 && n > 5 && azar() > torpe * 0.97) mando.salto = true
+    lanzaSolo(J)
   }
 }

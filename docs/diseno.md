@@ -643,6 +643,7 @@ unos 93 s de juego).
 - **Los autómatas pelean y eligen dónde sube:** el material va al tramo abierto que tenga un
   autómata quieto al lado (con varios, según lo que construye cada uno) y, si no hay ninguno, al
   más avanzado. Lo que sobra de un tramo pasa a otro. No construyen con el tiempo.
+- **El último hueco lo cierras tú** (#975): si no has disparado ni una vez, se queda a punto y no se gana.
 - **Llegan bichos** desde fuera: roen los tramos sin cerrar y muerden a los autómatas. Lo que
   roen, o lo que tumba un gigante, vuelve al muro al matarlos. Un
   autómata con la vida a cero queda averiado y otro lo repara acercándose.
@@ -768,7 +769,10 @@ revienta, y vuelves a entrar por la puerta antes de que se cierre.
 - **Los túneles sueltan bichos** hasta que se sellan a tiros. Sellarlos no es obligatorio y
   **los sellados se quedan sellados** para el siguiente intento.
 - **Vas tú a pie** (el dueño, 30/12/2026) y te siguen hasta tres máquinas de las libres, a elegir,
-  con sus cifras. La habilidad de cada una va en su versión más simple y la usan solas. Cuantas
+  con sus cifras. **Cada una tiene su papel** (#970): el Trípode dispara
+  seguido, la Nevera frena a quien le da, el Rodillo tritura lo que se le acerca, la Oruga aguanta y
+  atrae los mordiscos, la Remachadora repara y el Zumbador tira de lejos. **Su habilidad la lanzas
+  tú, con 1–4, hacia el ratón**, en todos los modos a pie. Van a su paso: el módulo Motor lo sube. Cuantas
   menos máquinas tengas libres, menos bichos; dejarlas en casa no los quita (#966).
 - **Se sale por la puerta de nuestra muralla**, que cierra el cañón por detrás. El cañón es ancho;
   los dormidos **os oyen venir** de lejos y se levantan, primero los más cercanos al ruido, y cada bicho que tienes encima
@@ -792,6 +796,7 @@ revienta, y vuelves a entrar por la puerta antes de que se cierre.
 | **Clic izquierdo** mantenido | dispara |
 | **Espacio** o **Q** | cañonazo, hacia el ratón |
 | **Mayús** | impulso |
+| **1–3** | la habilidad de cada máquina, hacia el ratón |
 | **Clic derecho** / **E** | la escolta va ahí / vuelve contigo |
 | **P** o **Esc**, **M** | pausa y silencio |
 
@@ -871,7 +876,8 @@ encenderlos todos y aguantar 14 s sin que caiga ninguno.
   es algo que queremos anexionar a nuestros muros»). Con la guarida en medio, **el cerco sale de
   nuestra muralla y vuelve a ella**: lo que encierra pasa a ser colonia.
 - **Cada pilón contesta a su manera** la primera vez que se enciende: blindados, un túnel que se
-  abre bajo los pies (un cañonazo lo derrumba), una estampida o un gigante.
+  abre bajo los pies (un cañonazo lo derrumba), una estampida o un gigante. **El orden cambia de una
+  celda a otra**, como los turnos de la reina y la forma del cerco (#971).
 - **Con el cerco cerrado no se gana aún:** arden los bichos pequeños y sale **la reina** de la
   guarida. Escupe ácido donde avisan los círculos, pare y embiste en la franja roja. Se gana al
   matarla; si te alcanza a ti, se pierde.
@@ -936,7 +942,8 @@ encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 | **Espacio** o **Q** | cañonazo, hacia el ratón |
 | **Mayús** | impulso |
 | **F** | la descarga de la oruga |
-| **1–3** y las fichas | eligen a uno de la escuadra |
+| **1–4** | la habilidad de cada máquina, hacia el ratón |
+| su ficha | elige a quién se manda |
 | **Clic derecho** / **E** | va ahí el elegido (o todos) / vuelve |
 | **P** o **Esc**, **M** | pausa y silencio |
 
@@ -981,7 +988,8 @@ juego es: **elegir celda, ganarla, ver qué guardaba y reforzar las máquinas**.
 ### Los módulos y sus planos
 
 - **Conquistar da monedas, material y, a veces, un plano** (§23). Los planos están escondidos en el
-  mapa: cuál guarda una celda no se sabe hasta ganarla. Con la misma partida, la misma celda da siempre
+  mapa: cuál guarda una celda no se sabe hasta ganarla. **Primero salen los de las máquinas que ya
+  tienes**; los de las demás, cuando no falta ninguno de los tuyos (#974). Con la misma partida, la misma celda da siempre
   lo mismo.
 - **Ocho módulos**: blindaje (vida), cadencia, munición (daño), refrigeración (la habilidad vuelve
   antes), óptica (la habilidad abarca más), motor (velocidad), reparación (averías más cortas) y la

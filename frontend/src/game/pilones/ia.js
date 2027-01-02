@@ -1,4 +1,5 @@
 /** Un jugador simulado, para las pruebas (`scripts/pilones.mjs`). `torpe`, de 0 a 1. */
+import { lanzaSolo } from '../incursion/papeles.js'
 import { azar as azarDe } from '../muralla/geometria.js'
 
 export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
@@ -105,5 +106,6 @@ export function crearIA(J, { torpe = 0.3, semilla = 1 } = {}) {
       const on = J.pilones.filter((p) => !p.down).sort((a, b) => a.hp - b.hp)
       J.escolta.forEach((_, i) => { if (i < 2 && on[i]) { const p = on[i]; J.manda(p.x + 2.2, p.z + 1.5, i) } else if (J.ordenes[i]) J.manda(undefined, undefined, i) })
     }
+    lanzaSolo(J)
   }
 }

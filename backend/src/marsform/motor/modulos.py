@@ -72,14 +72,21 @@ def al_alcance(anillo, propios, *, bandas, inicial, reglas):
     return list(dict.fromkeys([inicial, *sorted(propios), *cerca]))
 
 
-def plano(anillo, azar, tengo, *, chasis, reglas):
+def primero_los_tuyos(faltan, propios):
+    """De los planos que faltan, los de las máquinas que ya se tienen; sin ninguno, todos (#974)."""
+    return [one for one in faltan if one['chasis'] in propios] or faltan
+
+
+def plano(anillo, azar, tengo, *, chasis, reglas, propios=()):
     """El plano que guarda una celda, `{'chasis', 'modulo'}`, o `None`. Siempre es uno que falta de
-    los `chasis` al alcance; sin ninguno, sale seguro y es del primero de ellos.
+    los `chasis` al alcance; sin ninguno, sale seguro y es del primero de ellos. Mientras falten de
+    los `propios`, salen esos.
 
     `azar` es el número propio de la celda en esta partida. El de la pieza propia solo sale desde
     cierto anillo.
     """
-    faltan = que_faltan(anillo, tengo, chasis=chasis, reglas=reglas)
+    faltan = primero_los_tuyos(
+        que_faltan(anillo, tengo, chasis=chasis, reglas=reglas), propios)
     if not faltan:
         return None
     if not tengo:

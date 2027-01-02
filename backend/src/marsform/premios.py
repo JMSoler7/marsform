@@ -36,19 +36,25 @@ def anillo_de_reto(parcel, seed):
     return obras.anillo_de_reto(parcel.ring, infestada(parcel, seed), reglas=catalogo.OBRAS)
 
 
-def _chasis_al_alcance(player, anillo):
-    propios = Soldier.objects.filter(
-        parcel__owner=player, parcel__level__gte=1).values_list('parcel__blueprint__key', flat=True)
+def _propios(player):
+    """Los chasis de las máquinas que ya tiene."""
+    return set(Soldier.objects.filter(
+        parcel__owner=player, parcel__level__gte=1).values_list('parcel__blueprint__key', flat=True))
+
+
+def _chasis_al_alcance(player, anillo, propios=None):
     return modulos.al_alcance(
-        anillo, set(propios), bandas=settings.GAME_CACHE_BANDS,
+        anillo, _propios(player) if propios is None else propios, bandas=settings.GAME_CACHE_BANDS,
         inicial=settings.GAME_STARTING_CHASSIS, reglas=catalogo.MURALLA)
 
 
 def plano_de_celda(parcel, player):
     """El plano que daría ganar ahora esta celda, `{'chasis', 'modulo'}`, o `None`."""
+    propios = _propios(player)
     return modulos.plano(
         parcel.ring, azar_de_premio(parcel.x, parcel.y, player.map_seed), player.planos or [],
-        chasis=_chasis_al_alcance(player, parcel.ring), reglas=catalogo.MURALLA)
+        chasis=_chasis_al_alcance(player, parcel.ring, propios), propios=propios,
+        reglas=catalogo.MURALLA)
 
 
 def _mejora(player, azar):
@@ -97,9 +103,10 @@ def premio_de_nido(player, x, y):
     azar = azar_de_premio(x, y, player.map_seed)
     monedas, material, cantidad = incursion.premio(
         incursion.nivel(anillo), azar, reglas=catalogo.INCURSION)
-    faltan = modulos.que_faltan(
-        anillo, player.planos or [], chasis=_chasis_al_alcance(player, anillo),
-        reglas=catalogo.MURALLA)
+    propios = _propios(player)
+    faltan = modulos.primero_los_tuyos(modulos.que_faltan(
+        anillo, player.planos or [], chasis=_chasis_al_alcance(player, anillo, propios),
+        reglas=catalogo.MURALLA), propios)
     return {
         'monedas': monedas, 'material': material, 'cantidad': cantidad,
         # El primero de todos es siempre el mismo, como en las celdas.

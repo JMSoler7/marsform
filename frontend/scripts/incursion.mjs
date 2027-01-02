@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/incursion/ia.js'
+import { lanzaSolo } from '../src/game/incursion/papeles.js'
 import { azar } from '../src/game/muralla/geometria.js'
 import { adelanta, ganaLaPrimera } from './navegador.mjs'
 
@@ -176,9 +177,9 @@ async function juega(base) {
   await page.waitForFunction(() => window.__incursion && !window.__incursion.J.S.fin)
   await page.evaluate(() => window.__incursion.parar())
   adelanta(400)
-  const hasta = (condicion) => page.evaluate(([ia, semillas, donde]) => {
+  const hasta = (condicion) => page.evaluate(([ia, semillas, lanza, donde]) => {
     // eslint-disable-next-line no-new-func
-    window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__incursion.J)
+    window.__ia ||= new Function(`${lanza}; const azarDe = ${semillas}; return (${ia})`)()(window.__incursion.J)
     // eslint-disable-next-line no-new-func
     const llega = new Function('J', `return ${donde}`)
     const I = window.__incursion
@@ -192,7 +193,7 @@ async function juega(base) {
       I.avanza(1 / 30, true)
     }
     return I.J.S.fin
-  }, [crearIA.toString(), azar.toString(), condicion])
+  }, [crearIA.toString(), azar.toString(), lanzaSolo.toString(), condicion])
   await hasta('J.S.fase === "carga" && J.S.carga > 0.3')
   await foto('4-carga')
   await hasta('J.S.fase === "huida" && Math.hypot(J.yo.x - J.canon.nido[0], J.yo.z - J.canon.nido[1]) > 30')

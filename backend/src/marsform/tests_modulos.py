@@ -131,6 +131,21 @@ class PlanoTests(SimpleTestCase):
         self.assertEqual(veces, sorted(veces, reverse=True))
         self.assertGreater(veces[0], 2 * veces[2])
 
+    def test_primero_los_de_las_maquinas_que_ya_tienes(self):
+        tengo = [{'chasis': 'raso', 'modulo': 'blindaje'}]
+
+        def salen(tengo, propios):
+            planos = (modulos.plano(3, azar, tengo, chasis=('raso', 'cryo'), propios=propios,
+                                    reglas=MURALLA) for azar in range(0, 3000))
+            return {one['chasis'] for one in planos if one}
+
+        self.assertEqual(salen(tengo, {'raso'}), {'raso'})
+        self.assertEqual(salen(tengo, {'raso', 'cryo'}), {'raso', 'cryo'})
+        # Con todos los suyos, los demás.
+        suyos = [{'chasis': 'raso', 'modulo': one['key']}
+                 for one in modulos.sirven('raso', reglas=MURALLA)]
+        self.assertEqual(salen(suyos, {'raso'}), {'cryo'})
+
     def test_solo_de_los_chasis_que_tienes_o_puedes_encontrar_pronto(self):
         def al_alcance(anillo, propios=()):
             return modulos.al_alcance(

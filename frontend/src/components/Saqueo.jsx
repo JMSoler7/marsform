@@ -22,6 +22,7 @@ const MANDOS = [
   ['Llamar la nave', 'F'],
   ['Cañonazo', 'Espacio, Q'],
   ['Impulso', 'Mayús'],
+  ['Habilidades', '1, 2'],
   ['Escolta', 'Clic derecho, E'],
   ['Pausa', 'P, Esc'],
   ['Silencio', 'M'],

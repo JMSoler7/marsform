@@ -7,6 +7,7 @@ export const MANDOS = [
   ['Disparar', 'Clic izquierdo'],
   ['Cañonazo', 'Espacio, Q'],
   ['Impulso', 'Mayús'],
+  ['Habilidades', '1, 2, 3'],
   ['Escolta', 'Clic derecho, E'],
   ['Pausa', 'P, Esc'],
   ['Silencio', 'M'],

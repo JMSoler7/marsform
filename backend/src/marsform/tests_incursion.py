@@ -45,6 +45,13 @@ class CanonesTests(SimpleTestCase):
             capture_output=True, text=True, timeout=600)
         self.assertEqual(hecho.returncode, 0, hecho.stderr)
 
+    def test_cada_maquina_tiene_su_papel_a_pie_y_los_pilones_cambian(self):
+        """Lo que comprueba, en `scripts/a-pie-papeles.mjs` (#970, #971, #977)."""
+        hecho = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'a-pie-papeles.mjs')],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(hecho.returncode, 0, hecho.stderr)
+
     def test_los_segundos_de_carga_llegan_a_cero_con_la_huida_y_fuera_no_bajan(self):
         """Lo que comprueba, en `scripts/incursion-carga.mjs` (#733)."""
         hecho = subprocess.run(

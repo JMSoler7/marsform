@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { crearIA } from '../src/game/pilones/ia.js'
+import { lanzaSolo } from '../src/game/incursion/papeles.js'
 import { azar } from '../src/game/muralla/geometria.js'
 import { adelanta, daMaquina, ganaLaPrimera } from './navegador.mjs'
 
@@ -238,9 +239,9 @@ async function juega(base) {
   const respuesta = page.waitForResponse((r) => r.url().endsWith('/conquista/terminar/'))
   await page.evaluate(() => window.__nido.parar())
   adelanta(400)
-  const hasta = (condicion) => page.evaluate(([ia, semillas, donde]) => {
+  const hasta = (condicion) => page.evaluate(([ia, semillas, lanza, donde]) => {
     // eslint-disable-next-line no-new-func
-    window.__ia ||= new Function(`const azarDe = ${semillas}; return (${ia})`)()(window.__nido.J)
+    window.__ia ||= new Function(`${lanza}; const azarDe = ${semillas}; return (${ia})`)()(window.__nido.J)
     // eslint-disable-next-line no-new-func
     const llega = new Function('J', `return ${donde}`)
     const N = window.__nido
@@ -254,7 +255,7 @@ async function juega(base) {
       N.avanza(1 / 30, true)
     }
     return N.J.S.fin
-  }, [crearIA.toString(), azar.toString(), condicion])
+  }, [crearIA.toString(), azar.toString(), lanzaSolo.toString(), condicion])
   await hasta('J.pilones.filter((p) => !p.down).length >= 2 && J.nido.oleada && J.bichos.length > 25')
   await foto('5-oleada')
   await hasta('J.pilones.every((p) => !p.down) && J.nido.aguanta > 4')

@@ -699,6 +699,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
    * de donde cae, si hay alguno a su alcance.
    */
   function bala() {
+    S.disparado = true
     const g = desvio() * PI * 2
     const r = sqrt(desvio()) * DISPERSION
     const x = mando.tiro.x + cos(g) * r
@@ -1401,7 +1402,13 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     }
     // El muro.
     for (const s of segs) {
-      if (!s.lock && s.h >= 1 && !S.end) {
+      // El último hueco lo cierras tú: sin haber disparado nunca, se queda a punto (#975).
+      if (!s.lock && s.h >= 1 && !S.end && tirador && !S.disparado && segs.every((q) => q === s || q.lock)) {
+        if (S.t > (S.pideTiro ?? 0)) {
+          S.pideTiro = S.t + 6
+          di('¡Dispara! El último hueco lo cierras tú', 3)
+        }
+      } else if (!s.lock && s.h >= 1 && !S.end) {
         s.lock = true
         s.h = 1
         s.flash = 1

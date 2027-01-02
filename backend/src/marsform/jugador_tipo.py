@@ -121,10 +121,12 @@ class _Jugador:
         self.colonia.add((x, y))
         if chasis is None:
             azar = terrain.cell_hash(x * 7 + self.semilla, y * 13 + self.semilla * 3)
+            propios = {one['chasis'] for one in self.maquinas}
             alcance = modulos.al_alcance(
-                anillo, {one['chasis'] for one in self.maquinas}, bandas=settings.GAME_CACHE_BANDS,
+                anillo, propios, bandas=settings.GAME_CACHE_BANDS,
                 inicial=settings.GAME_STARTING_CHASSIS, reglas=MURALLA)
-            plano = modulos.plano(anillo, azar, self.planos, chasis=alcance, reglas=MURALLA)
+            plano = modulos.plano(
+                anillo, azar, self.planos, chasis=alcance, propios=propios, reglas=MURALLA)
             material, cantidad = obras.material_de(azar, especial=jefe, reglas=OBRAS)
             if plano and not self.planos:
                 coste = obras.coste_de_modulo(plano['modulo'], reglas=OBRAS)

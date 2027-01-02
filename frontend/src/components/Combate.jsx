@@ -1,5 +1,6 @@
 // Las piezas de pantalla que comparten la incursión y el saqueo, con la piel «Visor» de la muralla
 // (`Muralla.css`).
+import { HABILIDADES } from '../game/incursion/papeles'
 import AutomatonArt from './AutomatonArt'
 import Glyph from './Glyph'
 
@@ -64,11 +65,12 @@ export function Soldado({ size = 42 }) {
   )
 }
 
-export function Tarjeta({ a, impulso }) {
+export function Tarjeta({ a, impulso, ...resto }) {
   const etiqueta = [a.nombre, a.estado].filter(Boolean).join(': ')
   if (!a.yo) {
     return (
-      <button type="button" className={`combate-ficha${a.caido ? ' caida' : ''}`} tabIndex={-1} aria-label={etiqueta}>
+      <button type="button" className={`combate-ficha${a.caido ? ' caida' : ''}`} tabIndex={-1} aria-label={etiqueta} title={a.habilidad} {...resto}>
+        <kbd className={a.mandado ? 'guardia' : ''}>{a.tecla}</kbd>
         <span className="muralla-icono-automata">
           <AutomatonArt size={42} chasis={a.chasis} level={a.nivel} />
         </span>
@@ -77,6 +79,9 @@ export function Tarjeta({ a, impulso }) {
             className={!a.caido && a.vida < 0.35 ? 'poca' : ''}
             style={{ width: `${(a.caido ? a.carga : a.vida) * 100}%` }}
           />
+        </span>
+        <span className={`muralla-recarga${!a.caido && a.recarga >= 1 ? ' lista' : ''}`}>
+          <u style={{ width: `${a.caido ? 0 : a.recarga * 100}%` }} />
         </span>
       </button>
     )
@@ -118,9 +123,11 @@ export function tarjetas(J) {
       estado: 'Cañón', lista: yo.canon <= 0, carga: Math.max(0, 1 - yo.canon / yo.recarga),
       vida: yo.hp / yo.max,
     },
-    ...J.escolta.map((m) => ({
+    ...J.escolta.map((m, i) => ({
       id: m.id, chasis: m.chasis, nombre: m.nombre, nivel: m.nivel, caido: m.down,
       // En pie, solo retrato y vida. Caída, se levanta si te quedas a su lado.
+      tecla: i + 1, habilidad: HABILIDADES[m.chasis]?.nombre, mandado: !!J.ordenes?.[i],
+      recarga: Math.max(0, Math.min(1, 1 - m.hab / m.recarga)),
       estado: m.down ? 'Acércate' : null, carga: m.down ? m.rev / 2 : 0, vida: m.hp / m.max,
     })),
   ]

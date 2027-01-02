@@ -12,6 +12,7 @@ const MUEVE = {
 }
 const SUENA = {
   muerte: 'baja', estallido: 'estallido', canonazo: 'disparo', recalentada: 'recalentada',
+  arregla: 'metal', rota: 'romper', torre: 'puesta', descarga: 'descarga', moneda: 'moneda',
   armalista: 'armalista', hielo: 'hielo', mordisco: 'mordisco', pisoton: 'aplasta',
   gigante: 'rugido', oleada: 'oleada', caida: 'caida', levanta: 'metal', recambio: 'metal',
   sellado: 'romper', brota: 'aplasta', impulso: 'embestida', pita: 'senuelo', barrera: 'barrera',
@@ -97,7 +98,12 @@ export function useCombate(partida, modo) {
           setMensaje(e.texto)
           reloj = setTimeout(() => setMensaje(''), e.s * 1000)
         } else if (e.tipo === 'tiro') SONIDOS[e.yo ? 'ametralladora' : 'rafaga']()
-        else if (e.tipo === 'golpe') golpe = Math.min(1, golpe + 0.35)
+        else if (e.tipo === 'golpe') {
+          golpe = Math.min(1, golpe + 0.35)
+          SONIDOS.herido()
+        } else if (e.tipo === 'muerte' && e.k === 2) SONIDOS.caegigante()
+        // La barrera late mientras dura: solo suena al ponerla.
+        else if (e.tipo === 'barrera' && e.late) continue
         else if (e.tipo === 'fin') SONIDOS[e.ganada ? 'victoria' : 'caida']()
         else SONIDOS[SUENA[e.tipo]]?.()
       }
@@ -272,6 +278,12 @@ export function useCombate(partida, modo) {
         }
       } else if (e.code === 'KeyE') {
         if (!enPausa.current) J.manda()
+      } else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) {
+        // La habilidad de cada máquina de la escolta, hacia el ratón.
+        if (!e.repeat && !enPausa.current && J.escolta[e.code.at(-1) - 1]) {
+          J.lanza(e.code.at(-1) - 1)
+          hechos.current.add('habilidad')
+        }
       } else if (!ahora.current.tecla?.(e.code, J, e.repeat || enPausa.current)) return
       enciendeSonido()
       // Las teclas del juego no llegan a los atajos del mapa que hay debajo.

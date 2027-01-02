@@ -1138,6 +1138,11 @@ class TiradorTests(SimpleTestCase):
             capture_output=True, text=True, check=True, timeout=120)
         cls.medida = json.loads(salida.stdout)
 
+    def test_el_ultimo_hueco_no_se_cierra_sin_disparar(self):
+        """Mirando no se gana (#975)."""
+        self.assertFalse(self.medida['sin_disparar'])
+        self.assertTrue(self.medida['al_disparar'])
+
     def test_disparar_mata_a_lo_que_se_apunta(self):
         self.assertTrue(1 <= self.medida['menudo'] <= 2, self.medida)
         # También al que está fuera, detrás del muro.

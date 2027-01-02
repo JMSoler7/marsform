@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { adelanta } from './navegador.mjs'
+import { lanzaSolo } from '../src/game/incursion/papeles.js'
 import { azar } from '../src/game/muralla/geometria.js'
 import { crearIA } from '../src/game/saqueo/ia.js'
 
@@ -138,11 +139,11 @@ async function juega(base) {
   }
   /** El jugador simulado, hasta la veta `vetas`, hasta que se cumpla `condicion` o se acabe. */
   const hasta = (condicion, vetas, invencible = true) => page.evaluate(
-    ([ia, semillas, donde, ultima, duro]) => {
+    ([ia, semillas, lanza, donde, ultima, duro]) => {
       const I = window.__saqueo
       if (duro) I.J.yo.hp = I.J.yo.max = 1e6
       // eslint-disable-next-line no-new-func
-      const crea = new Function(`const azarDe = ${semillas}; return (${ia})`)()
+      const crea = new Function(`${lanza}; const azarDe = ${semillas}; return (${ia})`)()
       const juega = crea(I.J, { hasta: ultima })
       // eslint-disable-next-line no-new-func
       const llega = new Function('J', `return ${donde}`)
@@ -156,7 +157,7 @@ async function juega(base) {
         I.avanza(1 / 60, true)
       }
       return I.J.S.fin
-    }, [crearIA.toString(), azar.toString(), condicion, vetas, invencible])
+    }, [crearIA.toString(), azar.toString(), lanzaSolo.toString(), condicion, vetas, invencible])
   /** Acabar la partida: da al servidor el tiempo jugado y devuelve lo que contesta. */
   const acaba = async (vetas, invencible) => {
     adelanta(600)

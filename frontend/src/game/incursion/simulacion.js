@@ -310,6 +310,7 @@ export function crearIncursion(datos) {
     /** Los segundos de carga que se enseñan: a 0 solo cuando empieza la huida. */
     get faltan() { return max(0, ceil((1 - S.carga) * pone - 1e-6)) },
     manda: P.manda,
+    lanza: P.lanza,
     rendirse() { acaba('retirada') },
     // Para las capturas: un bicho despierto donde se diga.
     bicho: (k, x, z) => nace(k, x, z),
