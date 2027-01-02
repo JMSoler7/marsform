@@ -26,6 +26,7 @@ import { crearDebil } from './debil'
 import { BOCA, cuerpoTirador } from './tirador'
 import { animaBicho, cuerpoBicho, MOLDE, moldesDeBicho, visteBicho } from './bichos'
 import { piedras } from './piedras'
+import { crearCargado } from './cargado'
 import { crearCastas } from './castas'
 import { crearRestos } from './restos'
 import { COLORES } from './colores'
@@ -414,6 +415,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
   const barreras = new Map()
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
   const debil = crearDebil(scene)
+  const cargado = crearCargado({ scene, J, fx, molde, calma })
 
   function pintaBichos(dt) {
     const hay = new Set()
@@ -636,7 +638,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         fx.wave(J.bots[e.bot].x, J.bots[e.bot].z, 4, bots[e.bot].color)
         break
       case 'material':
-        fx.material(e.de, e.a)
+        // El premio del cargado va a puñados, para que se vea a dónde.
+        for (let i = 0; i < (e.gordo ? 10 : 1); i++) fx.material(e.de, e.a)
         break
       case 'remache':
         SONIDOS.metal()
@@ -847,7 +850,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
     mide() {
       mide()
       comp.render()
-      barrasGigantes?.pinta(cam, J.bugs, 0, (b) => dentro(b.x, b.z))
+      barrasGigantes?.pinta(cam, J.cargado ? [...J.bugs, J.cargado] : J.bugs, 0, (b) => dentro(b.x, b.z))
     },
     /** El punto del suelo que hay bajo un punto de la pantalla y, en `tiro`, adonde va el arma. */
     apunta(clientX, clientY) {
@@ -870,12 +873,14 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
       for (const e of J.sucesos) {
         cuenta(e)
         castas.cuenta(e)
+        cargado.cuenta(e)
       }
       castas.pinta(dt)
       debil.pinta(J, dt, puntoDebil, DEBIL)
       pintaAutomatas(dt)
       pintaTirador(dt)
       pintaBichos(dt)
+      cargado.pinta(dt)
       pintaBarreras()
       pintaMuros(dt)
       restos.avanza(dt, J.segs)
@@ -893,7 +898,8 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
       }
       calidad(real)
       comp.render()
-      barrasGigantes?.pinta(cam, J.bugs, dt, (b) => dentro(b.x, b.z))
+      // El cargado, con su barra en cuanto se le da.
+      barrasGigantes?.pinta(cam, J.cargado ? [...J.bugs, J.cargado] : J.bugs, dt, (b) => dentro(b.x, b.z))
     },
     cierra() {
       removeEventListener('resize', mide)

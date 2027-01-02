@@ -1184,6 +1184,21 @@ class PuntoDebilTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class CargadoTests(SimpleTestCase):
+    """El bicho cargado que cruza y solo caza el tirador (#990), en la simulación de verdad
+    (`muralla-cargado.mjs`, que lleva las comprobaciones).
+    """
+
+    def test_solo_lo_dana_el_tirador_y_abatirlo_sube_el_muro(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-cargado.mjs')],
+            capture_output=True, text=True, timeout=200)
+
+        self.assertEqual(salida.returncode, 0, salida.stderr)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class DormidaTests(SimpleTestCase):
     """La máquina dormida de las celdas con taller (#859), en la simulación de verdad
     (`muralla-dormida.mjs`, que lleva las comprobaciones).
