@@ -11,6 +11,16 @@ de aquí (`master`) en cada vuelta: para cambiar en qué se fijan, basta con edi
 
 Son estos tres desde el 2/1/2027 (el dueño). Antes eran UX del mapa, Jugabilidad y Dificultad.
 
+## Primero, preguntar
+
+El dueño, 2/1/2027: **antes de hacer nada, la pregunta va al plano de casa y la contesta él.** Vale para los
+tres y para cualquier cambio, también los pequeños, los que parecen evidentes y los que ya están escritos en
+una issue abierta.
+
+- Una ronda acaba en una pregunta con opciones, nunca en un cambio, una tarea ni una rama.
+- Sin respuesta no hay permiso: se espera, y no se pregunta lo mismo de otra manera.
+- Se hace lo que ha contestado y nada más. Si al hacerlo sale otra duda, es otra pregunta.
+
 ## Cómo funciona
 
 1. Con la cola de tareas vacía, a uno de ellos le toca.
