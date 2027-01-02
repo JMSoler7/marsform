@@ -1,0 +1,87 @@
+/* La intro: pantalla entera, bandas de cine y dos letreros. Con el estilo del visor (`index.css`). */
+.intro {
+  position: fixed;
+  inset: 0;
+  /* Por encima de todo lo del juego, también del escudo y de la bandeja de depuración. */
+  z-index: 2000;
+  background: #000;
+  overflow: hidden;
+}
+/* El hueco donde se monta dentro del juego: negro desde el primer instante, mientras llega. */
+.intro-marco {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #000;
+}
+.intro canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.intro-negro {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+.intro-banda {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+}
+.intro-banda--alta { top: 0; }
+.intro-banda--baja { bottom: 0; }
+.intro-frase {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 15vh;
+  margin: 0;
+  text-align: center;
+  font: 500 clamp(18px, 2.3vw, 34px) "Chakra Petch", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  color: #e2f6fc;
+  text-shadow: 0 2px 14px #000, 0 0 3px #000;
+}
+.intro-senal {
+  position: absolute;
+  left: 4vw;
+  top: 15vh;
+  margin: 0;
+  padding: 0.5em 0.9em 0.5em 0.8em;
+  border-left: 2px solid #8ee06a;
+  background: linear-gradient(90deg, #07101acc, #07101a00);
+  font: 400 clamp(12px, 1.05vw, 16px) "Share Tech Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9cc3d0;
+}
+.intro-senal b {
+  display: block;
+  font: 600 clamp(16px, 1.7vw, 26px) "Chakra Petch", system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  color: #e2f6fc;
+}
+.intro-senal--perdida { border-left-color: #ff8064; }
+.intro-senal--perdida span { color: #ff8064; }
+.intro-saltar {
+  position: absolute;
+  right: 3vw;
+  bottom: 3.4vh;
+  padding: 0.35em 0.9em;
+  border: 1px solid #35586c;
+  background: none;
+  font: 400 13px "Share Tech Mono", ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9cc3d0;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.intro-saltar:hover {
+  color: #ffb03a;
+  border-color: #ffb03a;
+}

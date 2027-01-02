@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import DebugReset from '../components/DebugReset'
+import Intro from '../components/Intro'
 import DiscoveryNotice from '../components/DiscoveryNotice'
 import Ganado from '../components/Ganado'
 import { NewsNotice, useNews } from '../components/News'
@@ -261,7 +262,26 @@ export default function GamePage() {
   }, [player?.conquistas_a_pie, player?.tutorial])
 
   // Las novedades del juego, al volver: una ventana cada vez, después del anuncio de máquina.
-  const returnOpen = !discovery && news.checked && news.fresh.length > 0
+  /**
+   * **La intro.** Sale al empezar por primera vez y al reiniciar la partida.
+   *
+   * «Por primera vez» es una cuenta que aún no ha contestado si quiere el tutorial (`tutorial`
+   * vacío), y que no la ha visto ya en este navegador: así no vuelve a cada recarga antes de
+   * contestar. Lo de haberla visto se apunta al acabarla o saltarla, no al empezarla.
+   */
+  const introKey = `marsform_intro_${player?.username}`
+  // Las pruebas que juegan solas (`scripts/*.mjs`, con `marsform_prueba`) van sin ella: esperan
+  // la pregunta del tutorial nada más entrar, y la intro sale antes.
+  const sinIntro = () => !!localStorage.getItem('marsform_prueba')
+  const [intro, setIntro] = useState(
+    () => player?.tutorial === '' && !localStorage.getItem(introKey) && !sinIntro(),
+  )
+  const endIntro = () => {
+    localStorage.setItem(introKey, '1')
+    setIntro(false)
+  }
+
+  const returnOpen = !intro && !discovery && news.checked && news.fresh.length > 0
   const findHidden = returnOpen || !!discovery || !!conquista || !!raid || looting
 
   const selectedAction = selected && config
@@ -409,7 +429,7 @@ export default function GamePage() {
    * La cámara vuelve al Núcleo a propósito: si el jugador estaba mirando el anillo veinte, la
    * colonia nueva le queda fuera de pantalla y el reinicio parece haber borrado el juego entero.
    */
-  const handleReset = async () => {
+  const handleReset = async ({ conIntro = true } = {}) => {
     setBusy(true)
     setError(null)
     try {
@@ -427,6 +447,11 @@ export default function GamePage() {
       setPanel(null)
       setColocando(null)
       olvidaMejorasVistas(player)
+      // La partida nueva empieza por la historia. El clic de reiniciar vale para abrir el sonido.
+      if (conIntro && !sinIntro()) {
+        enciendeSonido()
+        setIntro(true)
+      }
       await loadMap()
       setFocus({ ...origin, at: Date.now() })
     } catch (e) {
@@ -685,7 +710,7 @@ export default function GamePage() {
       data-celda={selectedKey ?? undefined}
     >
       <MapCanvas
-        paused={!!conquista || !!raid || !!loot}
+        paused={intro || !!conquista || !!raid || !!loot}
         openFrom={openFrom}
         onWorld={() => setWorld(true)}
         parcels={parcels}
@@ -731,7 +756,7 @@ export default function GamePage() {
           que manda sobre todos ellos. Se apaga solo con la segunda celda de la colonia, y espera a
           que se cierre el parte para no apilar dos ventanas. */}
       <Coach
-        step={returnOpen || discovery || conquista || raid || loot || ganado ? null
+        step={intro || returnOpen || discovery || conquista || raid || loot || ganado ? null
           : reviewStep(review) ?? (step?.closing && leyendoPremio ? null : step)}
         mapRect={hintRect}
         onAck={review == null ? teach : setReview}
@@ -740,7 +765,7 @@ export default function GamePage() {
 
       <TutorialQuestion
         ask={player?.tutorial === ''}
-        waiting={Boolean(discovery) || !news.checked || returnOpen}
+        waiting={intro || Boolean(discovery) || !news.checked || returnOpen}
         busy={busy}
         error={error}
         onAnswer={answerTutorial}
@@ -751,9 +776,12 @@ export default function GamePage() {
           salen si el servidor concede las herramientas y se han encendido en la Ayuda. */}
       {debugShown && (
         <div className="hud-debug-tray">
-          <DebugReset config={config} onReset={handleReset} busy={busy} />
+          <DebugReset config={config} onReset={() => handleReset({ conIntro: false })} busy={busy} />
         </div>
       )}
+
+      {/* La historia, encima de todo: al empezar por primera vez y al reiniciar. */}
+      {intro && <Intro onEnd={endIntro} />}
 
       {conquista && player && (() => {
         const Conquest = ['nido', 'oruga'].includes(conquista.tipo) ? APie : Muralla
@@ -883,7 +911,7 @@ export default function GamePage() {
               player={player}
               busy={busy}
               onLogout={logout}
-              onReset={handleReset}
+              onReset={() => handleReset()}
               onNews={news.reread}
               onTutorial={replayTutorial}
               onOnFoot={saveOnFoot}
