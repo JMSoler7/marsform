@@ -15,6 +15,7 @@ import {
 } from './modelos'
 import { cuerpoAutomata } from './automatas'
 import { crearBarras } from './barras'
+import { crearBombonas } from './bombona'
 import { campo, luzDe } from './campo'
 import { chimeneaGeo, coloresDeSuelo, crateresGeo, ROCA } from './canones'
 import { crearCierre, dibujaReserva } from './colonia'
@@ -416,6 +417,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
   const avisos = Array.from({ length: 4 }, () => fx.discoPlano(fx.aro, true))
   const debil = crearDebil(scene)
   const cargado = crearCargado({ scene, J, fx, molde, calma })
+  const bombonas = crearBombonas({ scene, J, fx, mat, calma })
 
   function pintaBichos(dt) {
     const hay = new Set()
@@ -561,6 +563,9 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         fx.burst(e.x, 0.4, e.z, 44, ['#7a3a28', '#4a231d', '#a8512f'], 8, { up: 14, s: 1.7, g: 28 })
         fx.burst(e.x, 0.8, e.z, 18, ['#ffd27a', '#ff8a3a'], 11, { glow: 1, life: 0.5 })
         for (let i = 0; i < 4; i++) fx.puff(e.x + rr(-2, 2), 0.5, e.z + rr(-2, 2), '#8a4a34', 2.6, 0.8, 0.5)
+        break
+      case 'bombona':
+        restos.explota(e.x, e.z, e.r)
         break
       case 'hielo':
         SONIDOS.hielo()
@@ -874,6 +879,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
         cuenta(e)
         castas.cuenta(e)
         cargado.cuenta(e)
+        bombonas.cuenta(e)
       }
       castas.pinta(dt)
       debil.pinta(J, dt, puntoDebil, DEBIL)
@@ -881,6 +887,7 @@ export function crearEscena(lienzo, J, { semilla, anillo, toma, reserva = [] }) 
       pintaTirador(dt)
       pintaBichos(dt)
       cargado.pinta(dt)
+      bombonas.pinta()
       pintaBarreras()
       pintaMuros(dt)
       restos.avanza(dt, J.segs)
