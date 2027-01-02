@@ -391,6 +391,12 @@ class NieblaPorNidosTests(ApiBase):
         self.assertEqual([a['chasis'] for a in partida['automatas']], ['raso'])
         self.assertTrue(partida['primera'])
 
+    def test_la_horda_se_mide_con_las_que_podian_venir(self):
+        _, *neveras = self.maquinas(3)
+        response = self.entrar(escolta=[neveras[0].pk])
+        self.assertEqual(len(self.entran(response)), 1)
+        self.assertEqual(response.json()['podian'], 3)
+
     def maquinas(self, cuantas):
         """El Trípode de salida y, hasta `cuantas` en total, Neveras."""
         tripode = Soldier.objects.get(parcel__owner=self.player)

@@ -74,8 +74,8 @@ def factor_de_lejos(anillo, *, reglas):
 
 def dificultad(anillo, *, azar, cuadrilla, reglas):
     """Los parámetros de la partida, que se congelan al empezar. Con menos brigada que la de
-    referencia vienen menos bichos y muerden menos; lejos, más (`factor_de_lejos`). `cuadrilla` son las `estadisticas` de los
-    autómatas que entran; `azar`, el número de la celda, del que sale la forma del mapa.
+    referencia vienen menos bichos y muerden menos; lejos, más (`factor_de_lejos`). `cuadrilla` son
+    las `estadisticas` de los autómatas que cuentan (`muralla.brigada_de`); `azar`, el número de la celda, del que sale la forma del mapa.
     """
     nivel = nivel_de(anillo, reglas=reglas)
     cifras = cifras_de(

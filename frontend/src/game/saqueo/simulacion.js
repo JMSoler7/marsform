@@ -43,8 +43,8 @@ export function crearSaqueo(datos) {
   const rr = (a, b) => a + R() * (b - a)
   const nivel = max(1, datos.nivel)
   const C = creaCampo(datos.semilla)
-  // Con menos escolta, menos bichos: entrando solo también se puede.
-  const acompanado = [0.65, 0.85, 1][min(2, datos.automatas.length - 1)]
+  // Con menos máquinas, menos bichos. Cuentan las que se tienen (`podian`), no las que se llevan.
+  const acompanado = [0.65, 0.85, 1][min(2, max(datos.podian ?? 0, datos.automatas.length) - 1)]
   const cuantos = (n) => max(1, Math.round(n * acompanado * min(1.6, 1 + 0.07 * (nivel - 1))))
   // Cuanto más adentro, más duros.
   const aguante = (sala) => (1 + 0.09 * (nivel - 1)) * (1 + DURO.vida * sala)
