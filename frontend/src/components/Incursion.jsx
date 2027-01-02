@@ -152,7 +152,7 @@ export default function Incursion({
                 </button>
               </Botones>
               <div className="muralla-tarjetas">
-                {hud.automatas.map((a) => <Tarjeta key={a.id} a={a} />)}
+                {hud.automatas.map((a) => <Tarjeta key={a.id} a={a} impulso={a.yo ? hud.salto : null} />)}
               </div>
               <span className={`incursion-meta${hud.apura ? ' apura' : ''}`}>{hud.meta}</span>
             </>
@@ -187,6 +187,7 @@ export default function Incursion({
           <h2 className={ganada ? undefined : 'perdida'}>
             {ganada ? 'Nido destruido' : TITULOS[J.S.fin]}
           </h2>
+          {!ganada && <p>{loQueFaltaba(J)}</p>}
           {hud.sellados > 0 && (
             <p>Túneles sellados: <span className="muralla-cifra">{hud.sellados}</span></p>
           )}
@@ -226,6 +227,13 @@ export default function Incursion({
   )
 }
 
+/** Hasta dónde se ha llegado, para el resumen de una perdida. */
+function loQueFaltaba(J) {
+  if (J.S.fase === 'huida') return 'La carga estaba puesta: faltaba salir'
+  if (J.S.fase === 'carga') return `Faltaban ${J.faltan} s de carga`
+  return `Coraza del nido al ${Math.ceil(Math.max(0, J.coraza.hp) / J.coraza.max * 100)} %`
+}
+
 /** Lo que enseña la pantalla, copiado de la partida unas cuantas veces por segundo. */
 function foto(J, hechos) {
   const { S, yo } = J
@@ -249,7 +257,7 @@ function foto(J, hechos) {
     ].find(([clave, , , toca]) => toca && !hechos.has(clave))?.slice(1, 3) ?? null
   }
   return {
-    automatas, meta, mando, apura: S.fase === 'huida' ? S.cuenta < 10 : S.fase === 'carga' && S.fuera,
+    automatas, meta, mando, salto: 1 - yo.salto / 2.2, apura: S.fase === 'huida' ? S.cuenta < 10 : S.fase === 'carga' && S.fuera,
     sellados: J.tuneles.filter((t) => t.sellado).length,
   }
 }

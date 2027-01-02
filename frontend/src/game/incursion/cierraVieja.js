@@ -31,21 +31,22 @@ const termina = (incursion, final) => (
 /**
  * Cerrar una incursión que se quedó abierta (se recargó la página), para que sus autómatas vuelvan.
  * Con lo que se guardó mientras se jugaba, se quedan los túneles sellados y los caídos se averían;
- * si ya estaba ganada, se gana. `abierta` es una de `player.incursiones`.
+ * si ya estaba ganada, se gana. `abierta` es una de `player.incursiones`. Devuelve lo que
+ * contestó el servidor a lo guardado, o `null`.
  */
 export async function cierraVieja({ incursion, sellados }) {
   const datos = guardada(incursion)
   if (datos) {
     try {
-      await termina(incursion, {
+      const { data } = await termina(incursion, {
         ganada: datos.ganada, sellados: datos.sellados, caidos: datos.caidos,
         duracion: datos.duracion, detalle: { ...datos.detalle, abandonada: true },
       })
       olvidaAMedias(incursion)
-      return
+      return data
     } catch (e) {
       // Sin respuesta o con el servidor caído no se toca: se reintenta con lo guardado.
-      if (e.response?.status !== 400) return
+      if (e.response?.status !== 400) return null
     }
   }
   try {
@@ -56,4 +57,5 @@ export async function cierraVieja({ incursion, sellados }) {
   } catch {
     // Si ya no está abierta, el servidor lo dirá al empezar otra.
   }
+  return null
 }

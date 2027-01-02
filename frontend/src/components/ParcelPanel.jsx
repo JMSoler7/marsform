@@ -149,9 +149,7 @@ function Subir({ one, player, busy, onUpgrade }) {
       disabled={busy || !!falta}
       onClick={() => onUpgrade({ x: one.x, y: one.y })}
     >
-      {falta
-        ? <>Faltan {formatAmount(falta.cantidad)} <ResourceIcon resource={falta.recurso} size={14} /></>
-        : <>Subir <Precio {...precio} /></>}
+      Subir <Precio {...precio} player={player} />
     </button>
   )
 }
@@ -171,7 +169,7 @@ function Demoler({ one, devuelve, obras, busy, onDemolish }) {
   )
 }
 
-/** Construir el módulo en el hueco `libre`. Apagado, dice qué falta. */
+/** Construir el módulo en el hueco `libre`. Apagado, el precio dice en rojo qué no llega. */
 function Levantar({ one, libre, player, obras, busy, onBuild }) {
   if (!libre) return <span className="taller-candado">Sin huecos</span>
   const precio = precioDe({ tipo: 'modulo', key: one.key }, obras)
@@ -181,9 +179,7 @@ function Levantar({ one, libre, player, obras, busy, onBuild }) {
       type="button" className="btn btn-sm" disabled={busy || !!falta} data-levantar={one.key}
       onClick={() => onBuild(one.key, libre)}
     >
-      {falta
-        ? <>Faltan {formatAmount(falta.cantidad)} <ResourceIcon resource={falta.recurso} size={14} /></>
-        : <>Construir <Precio {...precio} /></>}
+      Construir <Precio {...precio} player={player} />
     </button>
   )
 }

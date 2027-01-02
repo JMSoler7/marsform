@@ -1424,12 +1424,14 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     if (!S.end && prog() >= DESPIERTA) despierta()
     if (!S.end && bots.every((b) => b.down || b.dormida)) {
       acaba(false)
-      di('Os han comido', 3)
+      S.causa = 'Os han comido'
+      di(S.causa, 3)
     }
     // La partida no puede durar más de lo que admite el servidor.
     if (!S.end && S.t > dificultad.duracion_maxima - 10) {
       acaba(false)
-      di('Noche cerrada', 3)
+      S.causa = 'Se ha acabado el tiempo'
+      di(S.causa, 3)
     }
     if (S.end) S.end += dt
   }
@@ -1479,7 +1481,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     prog,
     resultado,
     elige: (i) => { if (bots[i] && !bots[i].dormida) mando.sel = i },
-    rendirse: () => { if (!S.end) { S.rendida = true; acaba(false) } },
+    rendirse: () => { if (!S.end) { S.rendida = true; S.causa = 'Te has retirado'; acaba(false) } },
     // Para la escena del principio: unos bichos ya en camino.
     bicho,
     // Para probar las castas: una de la plaga, y un golpe.

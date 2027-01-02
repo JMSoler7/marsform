@@ -20,7 +20,7 @@ export function primerosMandos(J, hechos) {
   if (!hechos.has('canon') && t > 8) return ['Espacio', 'Cañonazo']
   if (!hechos.has('escolta') && J.escolta.length > 0 && t > 14) {
     J.guardiaDesde ??= t
-    if (t < J.guardiaDesde + DURA_GUARDIA) return ['1–3 + clic derecho', 'Guardia']
+    if (t < J.guardiaDesde + DURA_GUARDIA) return ['1–4 + clic derecho', 'Guardia']
   }
   return null
 }

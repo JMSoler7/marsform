@@ -83,7 +83,7 @@ export default function Construir({
                           {propias.length > 1 ? `${maquina.numero} · ` : ''}Nivel {nivelDe(maquina, one.key)}
                         </span>
                       ))}
-                      {!completo && <span><Precio {...precioDe(opcion, obras)} /></span>}
+                      {!completo && <span><Precio {...precioDe(opcion, obras)} player={player} /></span>}
                     </button>
                   )
                 })}
@@ -104,7 +104,7 @@ export default function Construir({
                   <b>Extractor</b>
                 </span>
                 <span className="construir-efecto">+{obras.extractor.da} t {resourceMeta(material).label.toLowerCase()}</span>
-                <span><Precio {...precioDe(opcion, obras)} /></span>
+                <span><Precio {...precioDe(opcion, obras)} player={player} /></span>
               </button>
             )
           })}

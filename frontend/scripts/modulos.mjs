@@ -218,8 +218,8 @@ async function juega(base) {
   assert.ok(await barra.count(), 'no llega para la primera mejora del tirador')
   await barra.click()
 
-  // El cierre: extractores, niebla, saqueo y el mapa.
-  for (const titulo of ['Extractores', 'Niebla', 'Saqueo', 'Ahora, el mapa']) {
+  // El cierre: extractores, niebla, el mapa y el saqueo.
+  for (const titulo of ['Extractores', 'Niebla', 'Ahora, el mapa', 'Saqueo']) {
     await tarjeta.getByText(titulo, { exact: true }).waitFor()
     await page.locator('.coach-card .btn-go').click()
   }

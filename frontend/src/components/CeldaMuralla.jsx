@@ -13,6 +13,11 @@ import { NIVELES } from '../game/dificultad'
 import { useIntro } from '../hooks/useIntro'
 
 const TIPOS = { muralla: 'Muralla', nido: 'Pilones', oruga: 'Oruga' }
+// En las que se juegan a pie, qué hay que hacer: no es lo que enseña el tutorial.
+const A_PIE = {
+  nido: 'Bajas tú, a pie: enciende los pilones y aguanta.',
+  oruga: 'Bajas tú, a pie: protege a la oruga mientras cierra el muro.',
+}
 
 /**
  * La dificultad, sin depender solo del color: una, dos o tres barras, la palabra y el tono del marco
@@ -130,6 +135,7 @@ export default function CeldaMuralla({
           </>
         )}
       </div>
+      {!fuera && A_PIE[tipo] && <p className="note celda-a-pie">{A_PIE[tipo]}</p>}
       {/* La celda que guarda una máquina se anuncia en grande: es la especial. */}
       {taller && (
         <div className="celda-taller" data-premio="taller" role="img" aria-label={`Taller: ${taller.name}`}>

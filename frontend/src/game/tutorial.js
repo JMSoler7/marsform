@@ -4,7 +4,7 @@
  *     conquista → construir el módulo del plano → subirlo de nivel → «Máquinas» → la primera mejora
  *                                                                          del tirador
  *                                                                        ↓
- *                              el mapa ← saqueo ← niebla ← el extractor
+ *                              saqueo ← el mapa ← niebla ← el extractor
  *
  * El primer plano llega con lo que cuesta construirlo y subirlo un nivel. El extractor solo se
  * cuenta: la única celda ganada ya la ocupa el módulo.
@@ -36,7 +36,7 @@ const STORE = 'marsform:tutorial'
 const READ_MACHINES = 2.2
 const READ_EXTRACTOR = 2.3
 const READ_FOG = 2.4
-const READ_LOOT = 2.7
+const READ_MAP = 2.7
 const FINISHED = 3
 
 /** El tour cerrado. Lo usa el atajo de depuración, que deja la partida donde el tour la deja. */
@@ -47,7 +47,7 @@ export const TUTORIAL_FINISHED = FINISHED
  * queda nada que deducir de la partida, así que son las mismas lecciones en tarjetas, sin foco.
  */
 const NIEBLA_DE_NIDOS = 'Entra en un nido de la niebla. Destrúyelo y su zona se abre.'
-const MAPA_DE_NIDOS = 'Las siluetas de la niebla son talleres: cada uno es una máquina nueva. Abre camino hasta ellos.'
+const MAPA_DE_NIDOS = 'Los resplandores de la niebla son talleres: cada uno es una máquina nueva. Abre camino hasta ellos.'
 const SAQUEO = 'Sal a por monedas: mejoran tu ametralladora.'
 /** El botón «Saqueo» de la barra. */
 const SAQUEO_BOTON = '[data-coach="loot"]'
@@ -72,7 +72,7 @@ export function reviewStep(index) {
 }
 
 /** Cuántos objetivos tiene el tour: la celda, el módulo, subirlo, verlo, la mejora, extractor,
- * niebla, saqueo y salir. */
+ * niebla, el mapa y el saqueo, que es lo primero que toca hacer solo. */
 export function total() {
   return 9
 }
@@ -135,12 +135,12 @@ export function tutorialStep(state) {
   }
   if (read < READ_EXTRACTOR) return { ...EXTRACTOR, goal: 5 }
 
-  // ── el cierre: niebla, saqueo y salir ─────────────────────────────────────
+  // ── el cierre: niebla, el mapa y el saqueo ─────────────────────────────────────
   if (read < READ_FOG) {
     return { ...fogStep(player, [config?.origin, ...mine].filter(Boolean)), goal: 6 }
   }
-  if (read < READ_LOOT) return { ...LOOT, goal: 7 }
-  return { ...LAST, goal: 8 }
+  if (read < READ_MAP) return { ...MAP, goal: 7 }
+  return { ...LOOT, goal: 8 }
 }
 
 /**
@@ -281,15 +281,15 @@ const LOOT = {
   key: 'loot',
   target: SAQUEO_BOTON,
   closing: true,
-  ack: READ_LOOT,
+  ack: FINISHED,
   title: 'Saqueo',
-  text: SAQUEO,
+  text: 'Sal a por monedas. Con un saqueo tienes para tu primer extractor.',
 }
 
-const LAST = {
+const MAP = {
   key: 'explore',
   closing: true,
-  ack: FINISHED,
+  ack: READ_MAP,
   title: 'Ahora, el mapa',
   text: MAPA_DE_NIDOS,
 }

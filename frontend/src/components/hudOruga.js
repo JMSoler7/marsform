@@ -57,6 +57,8 @@ export const ORUGA = {
     import('../game/oruga/simulacion'), import('../game/oruga/escena'),
     import('../game/oruga/minimapa'),
   ]),
+  /** Hasta dónde se ha llegado, para el resumen de una perdida. */
+  faltaba: ({ S }) => `${S.fase === 'viaje' ? 'Camino' : 'Muro'} al ${Math.floor(S.parte * 100)} %`,
   foto: (J, hechos, explica) => ({
     mision: mision(J), flechas: flechas(J), consejo: consejo(J, hechos, explica),
     descarga: 1 - J.S.descarga / J.DESCARGA.cada,

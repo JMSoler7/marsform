@@ -39,6 +39,7 @@ function mision(J) {
   }
   if (S.queda != null) return dice(`¡Ciérralo! ${Math.max(0, Math.ceil(S.queda))} s`, true)
   if (S.encendiendo) return dice('Aguanta')
+  if (J.pilones.every((p) => p.down && !p.base)) return dice('Enciende un pilón')
   if (!nido.despierto) return dice('Encierra')
   return dice(nido.oleada ? 'Oleada' : 'Calma', nido.oleada)
 }
@@ -68,6 +69,10 @@ export const NIDO = {
     import('../game/pilones/simulacion'), import('../game/pilones/escena'),
     import('../game/pilones/minimapa'),
   ]),
+  /** Hasta dónde se ha llegado, para el resumen de una perdida. */
+  faltaba: ({ S, pilones }) => (S.reina
+    ? `La reina, al ${Math.ceil(Math.max(0, S.reina.hp / S.reina.hp0) * 100)} %`
+    : `Pilones encendidos: ${pilones.filter((p) => !p.down).length} de ${pilones.length}`),
   foto: (J, hechos, explica) => ({
     mision: mision(J), flechas: flechas(J), consejo: consejo(J, hechos, explica),
   }),

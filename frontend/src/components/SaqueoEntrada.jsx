@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/client'
+import { nivelesDe } from '../game/construir'
 import { cuadrillaDeSaqueo, ESCOLTA_DE_SAQUEO } from '../game/incursion/escolta'
 import { useEscape } from '../hooks/useEscape'
 import { formatAmount, resourceMeta } from '../game/resources'
@@ -86,9 +87,9 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
           })}
         </ul>
         <div className="well saqueo-escolta" role="group" aria-label="Con quién sales">
-          <span className="nido-automata is-lider" title="Trípode, tú">
+          <span className="nido-automata is-lider" title="El Trípode que llevas tú">
             <AutomatonArt size={34} level={lider?.level ?? 1} chasis="raso" />
-            <b>{lider ? 'Tú' : 'De repuesto'}</b>
+            <b>{lider ? 'Lo llevas tú' : 'De repuesto'}</b>
           </span>
           {libres.map((one, i) => (
             <button
@@ -101,7 +102,7 @@ export default function SaqueoEntrada({ player, onGo, onClose }) {
               onClick={() => alterna(i)}
             >
               <AutomatonArt size={34} level={one.level} chasis={one.type.key} />
-              <b>Nv {one.level}</b>
+              <b title="Niveles de módulos">Nv {nivelesDe(one)}</b>
             </button>
           ))}
         </div>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { nivelesDe } from '../game/construir'
 import AutomatonArt from './AutomatonArt'
 import { Nivel, Premio, PremioMejora } from './CeldaMuralla'
 import { Soldado } from './Combate'
@@ -90,7 +91,7 @@ export default function NidoPanel({
               onClick={() => alterna(i)}
             >
               <AutomatonArt size={34} level={one.level} chasis={one.type.key} />
-              <b>Nv {one.level}</b>
+              <b title="Niveles de módulos">Nv {nivelesDe(one)}</b>
             </button>
           ))}
         </div>

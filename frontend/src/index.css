@@ -915,8 +915,7 @@ button.alarm:hover { filter: brightness(1.2); }
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ink);
-  opacity: 0.66;
+  color: var(--amber);
 }
 
 .notice-head {
@@ -1781,7 +1780,7 @@ button.alarm:hover { filter: brightness(1.2); }
   right: calc(var(--dock-w) + 24px);
   width: 336px;
   /* Por debajo quedan libres los mandos del mapa. */
-  max-height: calc(100% - 128px);
+  max-height: calc(100% - 142px);
   display: flex;
   flex-direction: column;
   padding: 10px;
@@ -1883,7 +1882,7 @@ button.alarm:hover { filter: brightness(1.2); }
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--paper);
   pointer-events: none;
 }
 
@@ -2116,17 +2115,23 @@ button.alarm:hover { filter: brightness(1.2); }
   color: var(--amber);
 }
 .maquinas-guardados, .maquina { padding: 8px; }
-.tirador-barras { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
-.tirador-barras li { display: grid; grid-template-columns: 96px minmax(0, 1fr) 16px 76px; align-items: center; gap: 6px; }
+.tirador-barras { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.tirador-barras li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 220px 20px 92px; align-items: center; gap: 6px; }
 .tirador-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tirador-tramos { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; height: 8px; }
 .tirador-tramos i { background: rgba(255, 255, 255, 0.12); border-radius: 1px; }
 .tirador-tramos i.is-lleno { background: var(--amber); }
 .tirador-nivel { color: var(--amber); font-variant-numeric: tabular-nums; text-align: right; }
-.tirador-sube { padding: 2px 6px; min-height: 0; gap: 4px; flex-wrap: nowrap; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.maquina-tu { grid-column: span 2; }
+.tirador-sube { padding: 2px 6px; min-height: 0; gap: 4px; flex-wrap: nowrap; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.maquinas-fila.is-tu { grid-template-columns: minmax(0, 1fr); }
+.tirador-efecto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper-dim); }
+.precio, .precio-uno { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.precio { gap: 7px; }
+.precio-uno.falta { color: #ff6b57; }
+/* Lo que falta se tiene que leer aunque el botón esté apagado. */
+.btn:disabled:has(.falta) { filter: none; color: var(--paper-faint); }
 .maquina-tu .maquina-cabeza { cursor: default; }
-.maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.maquinas-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
 .maquina { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .maquina-cabeza {
   display: flex;
@@ -2141,10 +2146,10 @@ button.alarm:hover { filter: brightness(1.2); }
   cursor: pointer;
 }
 .maquina-cabeza > span { display: flex; flex-direction: column; min-width: 0; }
-.maquina-estado { font-size: 11px; opacity: 0.75; }
-.maquina-efectos { margin: 0; font-size: 11px; opacity: 0.8; }
+.maquina-estado { font-size: 13px; opacity: 0.75; }
+.maquina-efectos { margin: 0; font-size: 13px; opacity: 0.8; }
 .maquinas-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
-.maquina-barras li { grid-template-columns: 92px minmax(0, 1fr) 30px; opacity: 0.5; }
+.maquina-barras li { grid-template-columns: 104px minmax(0, 1fr) 34px; opacity: 0.5; }
 .maquina-barras li.is-puesto, .maquina-barras li.is-gana { opacity: 1; }
 .maquina-barras li.is-gana .tirador-nombre { color: #9fe870; }
 .maquina-barras li.is-gana .tirador-nivel { color: #9fe870; }
@@ -2154,7 +2159,7 @@ button.alarm:hover { filter: brightness(1.2); }
 .maquina-elige:hover:not(:disabled), .maquina-elige:focus-visible { border-color: #9fe870; }
 .maquina-elige .maquina-cabeza { cursor: inherit; }
 /* ── Construir (§24): el menú, el aviso de colocar, el 3×3 del taller ── */
-.maquina-barras.is-subible li { grid-template-columns: 92px minmax(0, 1fr) 14px 56px; min-height: 20px; }
+.maquina-barras.is-subible li { grid-template-columns: 104px minmax(40px, 1fr) 18px auto; min-height: 20px; }
 .construir-caja {
   display: flex;
   flex-direction: column;
@@ -2229,7 +2234,7 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .taller-barra { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; line-height: 1; }
 .taller-barra .tirador-tramos { flex: none; width: 124px; }
 .taller-barra b { color: var(--amber); }
-.taller-efecto { color: var(--paper-dim); font-size: 11px; white-space: nowrap; }
+.taller-efecto { color: var(--paper-dim); font-size: 12px; white-space: nowrap; }
 .taller-lista li.is-sin-plano { min-height: 36px; }
 .taller-lista li.is-sin-plano .taller-modulo > b { color: var(--paper-dim); }
 .taller-lista .btn { text-transform: none; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; }
@@ -2244,7 +2249,7 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 .maquinas-pestanas { display: flex; gap: 4px; }
 .maquinas-pestana {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
-  min-height: 56px; padding: 5px 2px; font: inherit; font-size: 11px; cursor: pointer;
+  min-height: 56px; padding: 5px 2px; font: inherit; font-size: 13px; cursor: pointer;
   color: var(--paper-dim); background: var(--hud-well); border: 1px solid transparent; border-radius: 0;
 }
 .maquinas-pestana.is-activa { border-color: var(--amber); color: var(--paper); }

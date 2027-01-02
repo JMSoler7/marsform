@@ -221,7 +221,7 @@ async function juega(base) {
     for (let i = 0; i < 3000 && !N.J.S.fin; i++) N.avanza(1 / 30, false)
     N.avanza(1 / 30, true)
   })
-  await page.getByText('Celda perdida').waitFor()
+  await page.getByText('Conquista fallida').waitFor()
   await page.locator('.muralla-averias').waitFor()
   // Antes de la captura: una avería cercana dura medio minuto, y sin tarjeta gráfica se va en fotos.
   assert.ok(await averiados() > 0, 'los caídos quedan averiados')

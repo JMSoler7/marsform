@@ -72,6 +72,11 @@ export function loQueFalta(player, { monedas, material, cantidad }) {
   return resto > 0 ? { recurso: material, cantidad: resto } : null
 }
 
+/** Los niveles de módulo que suma una máquina: lo fuerte que es. */
+export function nivelesDe(soldier) {
+  return (soldier?.modulos ?? []).reduce((sum, one) => sum + Number(one.nivel ?? 0), 0)
+}
+
 /** Las máquinas de su chasis que aún no llevan el módulo. */
 export function maquinasSin(player, { chasis, key }) {
   return (player?.soldiers ?? []).filter((one) => one.type?.key === chasis && !nivelDe(one, key))

@@ -4,7 +4,7 @@ export const MANDOS = [
   ['Disparar', 'Clic izquierdo'],
   ['Cañonazo', 'Espacio, Q'],
   ['Impulso', 'Mayús'],
-  ['Elegir a uno', '1, 2, 3'],
+  ['Elegir a uno', '1, 2, 3, 4'],
   ['Mandar', 'Clic derecho'],
   ['Que vuelva', 'E'],
   ['Pausa', 'P, Esc'],
