@@ -42,6 +42,14 @@ export const DEBIL = { levanta: 1.8, alto: 2.6, delante: 0.8, radio: 1.1, corta:
 export const CARGADO = {
   primero: [8, 22], cada: [14, 38], vida: 200, dura: 1.5, v: 6.5, s: 0.9, premio: 0.1, lejos: 9,
 }
+/**
+ * La horda carga por un lado (#991): durante un rato, `parte` de los que reciben la orden de salir lo
+ * hace por ese lado y el resto por los demás; luego pasa a otro. `dura`: entre cuántos segundos está
+ * en cada uno. No se anuncia: se ve en la masa que espera. Cifras a ojo.
+ */
+export const CARGA = { parte: 2 / 3, dura: [12, 26] }
+/** Los tres lados de fuera y sus tramos. Por el oeste está la colonia. */
+export const LADOS = { norte: [0, 1], este: [2, 3, 4], sur: [5, 6] }
 // La altura a la que se apunta: la del plano de `escena.apunta`.
 const MIRA = 0.7
 
@@ -82,6 +90,8 @@ const HOLGURA = 1.2
 // como mucho por segundo.
 const RESERVA = 0.65
 const SALEN = 30
+// De la cola, cuántos se van juntando ya en el borde para salir: el resto sigue en la masa.
+const ASOMAN = 30
 // No salen de golpe (#952): la cola se reparte en estos segundos, con un mínimo por segundo, y el
 // ritmo cambia poco a poco (en cuántos segundos se acerca al nuevo).
 const REPARTE = 4
@@ -199,6 +209,10 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   const soltaron = new Set()
   // Los que ya han recibido la orden de salir: sus sitios en la masa, en el orden en que saldrán.
   let saliendo = []
+  // El lado por el que carga la horda y cuándo cambia. Su azar, aparte.
+  const azarLado = azar(semilla ^ 0x1ad0)
+  let lado = null
+  let cambia = 0
   let goteo = 0
   // Cuántos salen ahora por segundo, y a cuántos va.
   let ritmo = 0
@@ -566,17 +580,44 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     }
   }
 
-  /** Da la orden de salir a `n` de la horda, repartidos entre los tramos `por`. */
-  function ordena(n, por, delante) {
-    const trozos = por.map((s, i) => masa.desprende(
-      Math.floor(n / por.length) + (i < n % por.length ? 1 : 0), s))
-    // Uno de cada tramo por turno.
-    const orden = []
-    for (let i = 0; orden.length < trozos.reduce((a, o) => a + o.length, 0); i++) {
-      for (const trozo of trozos) if (trozo[i]) orden.push(trozo[i])
-    }
+  /** Da la orden de salir a los de cada `[lado, cuántos]`, mezclados en esa proporción. */
+  function ordena(grupos, delante) {
+    const orden = grupos
+      .flatMap(([de, n]) => masa.desprende(n, de).map((o, i, trozo) => [o, (i + 0.5) / trozo.length]))
+      .sort((a, c) => a[1] - c[1])
+      .map(([o]) => o)
     saliendo = delante ? orden.concat(saliendo) : saliendo.concat(orden)
     meta = min(SALEN, max(GOTEO, saliendo.length / REPARTE))
+  }
+
+  /** Reparte `n`: la mayor parte por el lado cargado y el resto entre los lados `otros`. */
+  function reparto(n, otros) {
+    const mas = otros.length ? Math.round(n * CARGA.parte) : n
+    return [[lado, mas], ...otros.map(
+      (de, i) => [de, floor((n - mas) / otros.length) + (i < (n - mas) % otros.length ? 1 : 0)])]
+  }
+
+  /** Los lados en los que queda algún hueco. */
+  const conHueco = () => Object.keys(LADOS).filter((l) => LADOS[l].some((i) => !segs[i].lock))
+  const demas = () => conHueco().filter((l) => l !== lado)
+
+  /**
+   * Pasa la carga a otro lado cuando se le acaba el rato, o antes si en el suyo no queda hueco. Los
+   * que aún esperaban para salir se reparten de nuevo: si no, el cambio llegaría con la cola.
+   */
+  function carga() {
+    const con = conHueco()
+    if (!con.length || (con.includes(lado) && S.t < cambia)) return
+    const otros = demas()
+    const [a, b] = CARGA.dura
+    cambia = S.t + a + azarLado() * (b - a)
+    if (!otros.length) return
+    lado = otros[floor(azarLado() * otros.length)]
+    masa.carga(lado)
+    const pendientes = saliendo.length
+    masa.devuelve(saliendo)
+    saliendo = []
+    if (pendientes) ordena(reparto(pendientes, demas()))
   }
 
   /** Un tramo recién cerrado suelta una oleada contra los huecos que quedan, cada vez mayor. */
@@ -590,7 +631,9 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       : min(reserva, Math.round((guardados * soltaron.size ** 2) / suma))
     if (!n) return
     reserva -= n
-    ordena(n, abiertos, true)
+    // Si con este se ha cerrado el lado cargado, la carga ya va a otro.
+    carga()
+    ordena(reparto(n, demas()), true)
     emite('oleada', { n })
   }
 
@@ -615,14 +658,18 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
       && bugs.every((b) => b.dead || hypot(o.x - b.x, o.z - b.z) >= 1)
     let i = saliendo.findIndex(cabe)
     if (i < 0) {
-      // Nadie de la cola tiene sitio: sale en su lugar otro de la masa.
-      const otro = masa.esperan.find((o) => o.orden === null && cabe(o))
+      // Nadie de la cola tiene sitio: sale en su lugar otro de la masa, el más cercano a donde iba,
+      // para que salga por el mismo lado.
+      const cerca = (o) => Math.abs(o.u - saliendo[0].destino)
+      const otro = saliendo.length ? masa.esperan.reduce(
+        (m, o) => (o.orden === null && (!m || cerca(o) < cerca(m)) && cabe(o) ? o : m), null) : null
       if (!otro) {
         for (const o of saliendo) if (!libre(o, CUERPOS[1].bulto)) masa.aparta(o, dt)
         return false
       }
       otro.orden = saliendo[0].orden
       otro.destino = saliendo[0].destino
+      otro.cerca = true
       saliendo[0].orden = null
       saliendo[0] = otro
       i = 0
@@ -889,16 +936,19 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   function llegada(dt) {
     S.next -= dt
     if (S.next <= 0 && sueltos + reserva > 0) {
-      const abiertos = segs.filter((s) => !s.lock)
       // Gastados los sueltos, tira de lo guardado: mientras quede horda no dejan de venir, aunque no
       // se cierre ningún tramo.
       const tanda = total / (OLEADAS[0] + OLEADAS[1] * dificultad.anillo)
       const n = min(sueltos || reserva, max(3, Math.round(tanda * rr(0.75, 1.25))))
       if (sueltos) sueltos -= n
       else reserva -= n
-      ordena(n, [abiertos.length ? abiertos[floor(R() * abiertos.length)] : segs[floor(R() * segs.length)]])
+      // Por el lado cargado y por uno de los demás.
+      const otros = demas()
+      ordena(reparto(n, otros.length ? [otros[floor(R() * otros.length)]] : []))
       S.next = rr(...CADA)
     }
+    // Los próximos en salir se adelantan.
+    for (let i = 0; i < min(ASOMAN, saliendo.length); i++) saliendo[i].cerca = true
     // Salen en goteo, sin pasar del tope de vivos.
     ritmo += (meta - ritmo) * min(1, dt / SUAVE)
     goteo = min(1, goteo + dt * ritmo)
@@ -1502,6 +1552,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   function paso(dt) {
     S.t += dt
     const vivos = bots.filter((b) => !b.down && !b.dormida)
+    if (!S.end) carga()
     // Antes de que salga nadie: el que sale lo hace desde donde está en este paso.
     masa.paso(dt)
     if (!S.end) llegada(dt)
@@ -1584,6 +1635,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   return {
     S, segs, bots, mando, sucesos, dificultad, tirador, aparente,
     get globos() { return globos },
+    /** El lado por el que carga ahora la horda: `norte`, `este` o `sur`. */
+    get carga() { return lado },
     /** El bicho brillante que está cruzando, o `null`. No está en `bugs`. */
     get cargado() { return cargado },
     castas: CASTAS,
