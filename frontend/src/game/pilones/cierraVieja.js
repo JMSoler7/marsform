@@ -30,7 +30,8 @@ const termina = (partida, final) => api.post('/marsform/conquista/terminar/', { 
 /**
  * Cerrar una conquista a pie (nido u oruga) que se quedó abierta (se recargó la página), para que sus autómatas
  * vuelvan. Con lo que se guardó mientras se jugaba, los caídos se averían; si ya estaba ganada, se
- * gana. La celda perdida empieza de cero.
+ * gana. La celda perdida empieza de cero. Devuelve lo que
+ * contestó el servidor a lo guardado, o `null`.
  */
 export async function cierraVieja({ partida }) {
   const datos = guardada(partida)
@@ -38,12 +39,12 @@ export async function cierraVieja({ partida }) {
     // Lo guardado, menos a qué partida pertenece.
     const { partida: _, ...final } = datos
     try {
-      await termina(partida, { ...final, detalle: { ...final.detalle, abandonada: true } })
+      const { data } = await termina(partida, { ...final, detalle: { ...final.detalle, abandonada: true } })
       olvidaAMedias(partida)
-      return
+      return data
     } catch (e) {
       // Sin respuesta o con el servidor caído no se toca: se reintenta con lo guardado.
-      if (e.response?.status !== 400) return
+      if (e.response?.status !== 400) return null
     }
   }
   try {
@@ -54,4 +55,5 @@ export async function cierraVieja({ partida }) {
   } catch {
     // Si ya no está abierta, el servidor lo dirá al empezar otra.
   }
+  return null
 }

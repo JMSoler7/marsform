@@ -17,7 +17,7 @@
 }
 .saqueo-entrada button { touch-action: manipulation; }
 .saqueo-hoja { width: min(960px, 100%); padding: 16px; }
-.saqueo-hoja h2 { margin: 0 0 12px; font-size: 36px; text-transform: uppercase; color: var(--ink); }
+.saqueo-hoja h2 { margin: 0 0 12px; font-size: 36px; text-transform: uppercase; color: var(--paper); }
 .saqueo-destinos {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

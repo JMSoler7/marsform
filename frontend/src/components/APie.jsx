@@ -254,8 +254,10 @@ export default function APie({
 
       {resumen && (
         <div className="muralla-panel">
-          <h2 className={ganada ? undefined : 'perdida'}>{ganada ? 'La celda es tuya' : 'Celda perdida'}</h2>
+          <h2 className={ganada ? undefined : 'perdida'}>{ganada ? 'La celda es tuya' : 'Conquista fallida'}</h2>
           {!ganada && J.S.causa && <p>{J.S.causa}</p>}
+          {!ganada && <p>{modo.faltaba(J)}</p>}
+          {!ganada && caidos === 0 && envio && !envio.error && <p>Sin averías</p>}
           {envio?.botin > 0 && (
             <p className="muralla-botin">
               <span className="muralla-cifra">+{formatAmount(envio.botin)}</span> monedas

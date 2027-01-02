@@ -55,7 +55,7 @@ export default function Maquinas({
           })}
         </div>
 
-        <div className="maquinas-fila" role="tabpanel">
+        <div className={`maquinas-fila${pestana === 'tu' ? ' is-tu' : ''}`} role="tabpanel">
           {pestana === 'tu'
             ? <Tirador tirador={player?.tirador} money={money} busy={busy} onUpgrade={onUpgrade} />
             : soldiers.filter((soldier) => soldier.role === pestana).map((soldier) => (
@@ -151,6 +151,7 @@ function Tirador({ tirador, money, busy, onUpgrade }) {
           return (
             <li key={one.key} title={one.nivel > 0 ? `${one.nombre} ${one.nivel}: ${one.efecto}` : one.nombre}>
               <span className="tirador-nombre">{one.nombre}</span>
+              <span className="tirador-efecto">{one.tope ? one.efecto : one.siguiente}</span>
               <span className="tirador-tramos" aria-label={`Nivel ${one.nivel}`}>
                 {Array.from({ length: TRAMOS }, (_, i) => <i key={i} className={i < lleno ? 'is-lleno' : ''} />)}
               </span>
@@ -243,7 +244,7 @@ export function Maquina({ soldier, onShow, gana, onPick, busy, player, onUpgrade
                   onClick={() => onUpgrade({ x: one.x, y: one.y })}
                   data-subir={one.key}
                 >
-                  <Precio {...precio} />
+                  <Precio {...precio} player={player} />
                 </button>
               )}
             </li>

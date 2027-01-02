@@ -76,6 +76,13 @@ export default function GamePage() {
   const [shield, setShield] = useState(false)
   // Lo ganado en la última celda, mientras se anuncia.
   const [ganado, setGanado] = useState(null)
+  // Una frase que sale sola unos segundos.
+  const [aviso, setAviso] = useState('')
+  useEffect(() => {
+    if (!aviso) return undefined
+    const reloj = setTimeout(() => setAviso(''), 6000)
+    return () => clearTimeout(reloj)
+  }, [aviso])
   // Cambia con «Otra vez»: como `key`, monta una partida nueva en la misma celda.
   const [intento, setIntento] = useState(0)
   // Si el sector entero está abierto. Ver `WorldMap`.
@@ -158,9 +165,14 @@ export default function GamePage() {
     const loots = player.saqueos ?? []
     if (open.length === 0 && raids.length === 0 && loots.length === 0) return
     const close = async () => {
-      for (const game of open) await cierraVieja(game)
-      for (const one of raids) await cierraIncursion(one)
+      const cerradas = []
+      for (const game of open) cerradas.push(await cierraVieja(game))
+      for (const one of raids) cerradas.push(await cierraIncursion(one))
       for (const one of loots) await cierraSaqueo(one)
+      // Ganada sin llegar a guardarse: se anuncia como las demás. Si no, se dice que se cerró.
+      const ganada = cerradas.find((one) => one?.ganado)
+      if (ganada) setGanado(ganada.ganado)
+      else setAviso('La batalla que dejaste a medias se ha cerrado')
       // El mapa también: la celda puede haber ganado tramos.
       await Promise.all([refreshPlayer(), loadMap()])
     }
@@ -649,6 +661,8 @@ export default function GamePage() {
   const toggle = (which) => {
     setColocando(null)
     setError(null)
+    // «Máquinas» ocupa el sitio de la ficha del taller: las dos a la vez se pisan.
+    if (which === 'machines') setSelected(null)
     setPanel((open) => (open === which ? null : which))
   }
 
@@ -694,6 +708,7 @@ export default function GamePage() {
       {/* El anuncio de un chasis nuevo, ya de vuelta en el mapa. Fuera de la capa del HUD porque
           no es un panel: cubre la pantalla entera y se queda hasta que se lee. */}
       <Pista />
+      {aviso && <p className="pista plate" role="status">{aviso}</p>}
       {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
       <Ganado
         ganado={conquista || raid || looting ? null : ganado}

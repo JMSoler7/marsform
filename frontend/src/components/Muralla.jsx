@@ -618,8 +618,10 @@ export default function Muralla({
       {resumen && (
         <div className="muralla-panel">
           <h2 className={J.S.ganada ? undefined : 'perdida'}>
-            {J.S.ganada ? 'La celda es tuya' : `Muro al ${Math.round(J.prog() * 100)} %`}
+            {J.S.ganada ? 'La celda es tuya' : 'Conquista fallida'}
           </h2>
+          {!J.S.ganada && <p>{J.S.causa}</p>}
+          {!J.S.ganada && <p>{`Muro al ${Math.round(J.prog() * 100)} %`}</p>}
           {J.S.ganada && (
             <p>
               Cerrada en <span className="muralla-cifra">{`${Math.round(J.S.duracion)} s`}</span>

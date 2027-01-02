@@ -20,7 +20,9 @@ const { min, PI } = Math
 export function dibujaMinimapa(lienzo, J) {
   const dpr = min(window.devicePixelRatio || 1, 2)
   const { x1: X1, z0: Z0, z1: Z1 } = J.masa.limites()
-  const ancho = Math.round(min(ANCHO, (ALTO * (X1 - X0)) / (Z1 - Z0)))
+  // En ventanas bajas encoge, que si no tapa al tirador.
+  const tope = min(ALTO, window.innerHeight * 0.2)
+  const ancho = Math.round(min(ANCHO, (tope * (X1 - X0)) / (Z1 - Z0)))
   const alto = Math.round((ancho * (Z1 - Z0)) / (X1 - X0))
   if (lienzo.style.width !== `${ancho}px`) lienzo.style.width = `${ancho}px`
   if (lienzo.style.height !== `${alto}px`) lienzo.style.height = `${alto}px`

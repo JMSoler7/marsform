@@ -1,5 +1,10 @@
 [
   {
+    "fecha": "2027-01-02",
+    "titulo": "Menús más claros",
+    "texto": "Los precios salen enteros y en rojo lo que te falta, «Máquinas» se lee mejor, y al perder ves por qué y cuánto te faltó."
+  },
+  {
     "fecha": "2027-01-01",
     "titulo": "El diseño, al día",
     "texto": "El documento de diseño vuelve a contar el juego tal como es.",
