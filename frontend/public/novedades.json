@@ -1,6 +1,13 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Muralla: un bicho cargado que cruza y que solo cazas tú",
+    "texto": "De vez en cuando cruza la muralla un bicho dorado que solo tú puedes cazar: abátelo antes de que escape y el muro sube de golpe.",
+    "pr": 993,
+    "issue": 990
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Cada máquina, su papel",
     "texto": "A pie, cada máquina hace lo suyo y su habilidad la lanzas tú con 1–4, hacia el ratón: congelar, embestir, reparar, tapar, atraer o el cañonazo."
   },
