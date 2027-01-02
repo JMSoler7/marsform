@@ -16,7 +16,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import nidos
 from . import terrain
 from .bootstrap import bootstrap_colony, needs_bootstrap
-from .catalogo import INCURSION, MURALLA, OBRAS, ORUGA, PILONES, SAQUEO
+from .catalogo import INCURSION, MURALLA, NOMBRES_DE_CHASIS, OBRAS, ORUGA, PILONES, SAQUEO
 from .models import (
     Averia, BuildingBlueprint, BuildingKind, ConquistaAutomata, ConquistaJugada, Cuenta, Expedicion,
     Incursion, IncursionAutomata, Parcel, Planeta, Player, Resource, Soldier, SoldierType,
@@ -30,7 +30,7 @@ from .serializers import (
     alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, extractores_de,
     serialize_briefing,
     catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_soldier_type,
-    nombre_de_plano, serialize_premio,
+    serialize_premio,
     tipo_de_celda,
 )
 from .premios import (
@@ -871,22 +871,29 @@ def _ganar(parcel, player, now):
         'plano': (_plano_ganado({'chasis': premio['chasis'], 'modulo': premio['plano']})
                   if premio.get('plano') else None),
         'mejora': _mejora_ganada(premio.get('mejora')),
-        'maquina': ({'soldier': premio['soldier'], 'nombre': premio['nombre']}
+        'maquina': ({'chasis': premio['taller'], 'nombre': premio['nombre']}
                     if premio.get('taller') else None),
     }
     return loot, found, ganado
 
 
+def _de_quien(one):
+    """El módulo de un plano o de una mejora y su máquina, con las claves para dibujarlos."""
+    return {
+        'modulo': one['modulo'], 'chasis': one['chasis'],
+        'modulo_nombre': modulos.nombre(one['chasis'], one['modulo'], reglas=MURALLA),
+        'chasis_nombre': NOMBRES_DE_CHASIS[one['chasis']]}
+
+
 def _plano_ganado(plano):
     return {
-        'nombre': nombre_de_plano(plano['chasis'], plano['modulo']),
+        **_de_quien(plano),
         'efecto': modulos.efecto(plano['chasis'], plano['modulo'], 1, reglas=MURALLA)}
 
 
 def _mejora_ganada(mejora):
     """Lo que se anuncia de una mejora: qué módulo ha subido y a qué nivel."""
-    return mejora and {
-        'nombre': nombre_de_plano(mejora['chasis'], mejora['modulo']), 'nivel': mejora['nivel']}
+    return mejora and {**_de_quien(mejora), 'nivel': mejora['nivel']}
 
 
 def _cobrar_nido(player, x, y):

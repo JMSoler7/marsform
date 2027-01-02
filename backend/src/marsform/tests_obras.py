@@ -356,4 +356,9 @@ class ExtractorTests(TestCase):
             ganado['materiales'], {promete['material']['clase']: promete['material']['cantidad']})
         self.assertEqual(bool(ganado['plano']), promete['plano'])
         self.assertTrue(promete['plano'])
+        # Con qué dibujarlo en el anuncio.
+        self.assertEqual(
+            {key: ganado['plano'][key] for key in ('modulo', 'chasis', 'modulo_nombre', 'chasis_nombre')},
+            {'modulo': 'blindaje', 'chasis': 'raso', 'modulo_nombre': 'Blindaje',
+             'chasis_nombre': 'Trípode'})
         self.assertEqual(len(response.json()['player']['planos']), 1)

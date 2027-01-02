@@ -471,10 +471,11 @@ export default function GamePage() {
     const hecho = await workAction(() => (opcion.tipo === 'extractor'
       ? api.post('/marsform/obras/extractor/', { x: cell.x, y: cell.y, material: opcion.material })
       : api.post('/marsform/obras/modulo/', { x: cell.x, y: cell.y, modulo: opcion.key })))
-    if (!hecho) return
+    if (!hecho) return false
     setColocando(null)
     setPanel(null)
     setSelected({ x: cell.x, y: cell.y })
+    return true
   }
 
   /** Si una celda toca algún taller tuyo. */
@@ -737,7 +738,14 @@ export default function GamePage() {
       {/* Con la partida delante espera: debajo de ella cogería el foco y las teclas sin verse. */}
       <Ganado
         ganado={conquista || raid || looting ? null : ganado}
-        soldier={player?.soldiers?.find((one) => one.id === ganado?.maquina?.soldier)}
+        player={player} config={config} parcels={parcels} busy={busy} error={error}
+        onBuild={async (opcion, cell) => { if (await construye(opcion, cell)) setGanado(null) }}
+        onMachines={() => {
+          setDiscovery(null)
+          setGanado(null)
+          setSelected(null)
+          setPanel('machines')
+        }}
         onClose={() => {
           // El autómata nuevo ya se ha contado aquí.
           if (ganado.maquina) setDiscovery(null)
