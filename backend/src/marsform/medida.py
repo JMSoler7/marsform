@@ -13,14 +13,13 @@ import json
 import os
 import random
 import sys
-from types import SimpleNamespace
 
 import django
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'marsform.settings.development')
 django.setup()
 
-from . import jugador_tipo, serializers, terrain, views  # noqa: E402
+from . import jugador_tipo, serializers, terrain  # noqa: E402
 from .catalogo import INCURSION, MURALLA, ORUGA, PILONES, SAQUEO  # noqa: E402
 from .motor import incursion, modulos, muralla, oruga, pilones, planeta, reservas, saqueo  # noqa: E402
 
@@ -93,8 +92,7 @@ def saqueo_de(anillo, foto, semilla, partida, hechos):
     destino['recurso'] = saqueo.MONEDAS
     nivel = saqueo.nivel(anillo, arriba=destino['arriba'], reglas=SAQUEO)
     valores = saqueo.valores(
-        destino, nivel=nivel, mejora_monedas=views._paga_de_saqueo(SimpleNamespace(tirador=foto['tirador'])),
-        mejora_material=0, reglas=SAQUEO)
+        destino, anillo=anillo, nivel=nivel, reglas=SAQUEO)
     return {
         'semilla': destino['semilla'], 'tipo': destino['tipo'], 'recurso': destino['recurso'],
         'nivel': nivel, **valores, 'pica': SAQUEO['pica'], 'salva': SAQUEO['salva'],

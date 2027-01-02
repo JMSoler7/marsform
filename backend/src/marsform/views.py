@@ -1462,21 +1462,11 @@ def _loot_crew(soldiers, chosen):
     return crew, None
 
 
-def _paga_de_saqueo(player):
-    """La vara con la que se mide lo que paga un saqueo: la mejora más barata que le queda al
-    tirador, que es en lo único que se gastan las monedas."""
-    niveles = player.tirador or {}
-    precios = [modulos.precio(one['key'], niveles.get(one['key'], 0), reglas=MURALLA)
-               for one in modulos.barras(reglas=MURALLA)]
-    return min(precios)
-
-
 def _loot_runs(player):
-    """Los tres destinos de ahora, con su nivel, que sale de lo lejos que llega la colonia, y lo que
-    vale cada veta."""
+    """Los tres destinos de ahora, con su nivel y lo que vale cada veta: las dos cosas salen de lo
+    lejos que llega la colonia."""
     hechos = player.saqueos.filter(
         planeta=Planeta.de(player)).exclude(resultado=Saqueo.ABIERTO).count()
-    money = _paga_de_saqueo(player)
     lejos = max((terrain.cell_ring(x, y) for x, y in player.cells_held()), default=1)
     out = saqueo.destinos(
         semilla=player.map_seed, cuerpo=player.cuerpo_actual, hechos=hechos,
@@ -1484,7 +1474,7 @@ def _loot_runs(player):
     for one in out:
         one['nivel'] = saqueo.nivel(lejos, arriba=one['arriba'], reglas=SAQUEO)
         one['valores'] = saqueo.valores(
-            one, nivel=one['nivel'], mejora_monedas=money, mejora_material=0, reglas=SAQUEO)
+            one, anillo=lejos, nivel=one['nivel'], reglas=SAQUEO)
     return out
 
 

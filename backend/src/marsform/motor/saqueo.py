@@ -75,11 +75,12 @@ def nivel(anillo, *, arriba, reglas):
     return base + (reglas['arriba']['niveles'] if arriba else 0)
 
 
-def valores(destino, *, nivel=1, mejora_monedas, mejora_material, reglas):
+def valores(destino, *, anillo, nivel=1, reglas):
     """Lo que vale cada veta de un destino y el tope de lo que sueltan los bichos.
 
-    `mejora_monedas` y `mejora_material` son lo que cuesta la siguiente mejora del taller: de ahí
-    sale cuánto paga.
+    Cuánto paga sale del `anillo` más lejano que se ha conquistado, no de lo mejorado que se vaya:
+    el saqueo es para reforzarse cuando no se puede con más celdas, y repetirlo sin avanzar no
+    puede rendir cada vez más (#967).
     """
     paga = reglas['tipos'][destino['tipo']]['paga']
     # Los niveles que trae ir por encima ya los cobra su propia paga.
@@ -89,11 +90,9 @@ def valores(destino, *, nivel=1, mejora_monedas, mejora_material, reglas):
         paga *= reglas['arriba']['paga']
     partes = reglas['vetas']
     con_material = destino['recurso'] != MONEDAS
-    monedas = mejora_monedas * paga * (reglas['monedas_con_material'] if con_material else 1)
-    material = 0
-    if con_material:
-        material = (reglas['material']['base']
-                    + reglas['material']['mejoras'] * mejora_material) * paga
+    regla = reglas['monedas']
+    monedas = (regla['base'] + regla['por_anillo'] * max(0, anillo - 1)) * paga * (reglas['monedas_con_material'] if con_material else 1)
+    material = reglas['material'] * paga if con_material else 0
     return {
         'monedas': [round(monedas * parte) for parte in partes],
         'material': [round(material * parte / sum(partes)) for parte in partes],
