@@ -1,6 +1,12 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Tres agentes nuevos en el torno",
+    "texto": "Los agentes que proponen ideas son ahora tres: combates, números y contenido.",
+    "interno": true
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Del plano a la pieza",
     "texto": "Al encontrar un plano ves la pieza que vas a construir, para qué máquina es y cuánto cuesta, y puedes construirla ahí mismo."
   },

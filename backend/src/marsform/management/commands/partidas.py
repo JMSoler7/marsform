@@ -1,4 +1,4 @@
-"""El parte de las partidas jugadas, para medir la dificultad (`docs/agentes/dificultad.md`).
+"""El parte de las partidas jugadas, para medir la dificultad (`docs/agentes/numeros.md`).
 
 Solo lee. Resume, por modo, nivel y anillo, cómo acaban las partidas de verdad: cuántas se ganan,
 cuánto duran, con qué se entró y lo cerca que estuvieron (`detalle`, #864).
