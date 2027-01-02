@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .catalogo import SAQUEO
+from .equilibrio import equilibrio
 from .models import (
     Averia, BuildingBlueprint, Parcel, Planeta, Player, Saqueo, Soldier,
 )
@@ -64,6 +65,18 @@ class ReglasTests(SimpleTestCase):
             {**base, 'arriba': True}, anillo=1, reglas=SAQUEO)
         self.assertGreater(sum(arriba['monedas']), sum(abajo['monedas']))
         self.assertEqual(abajo['material'], [0] * 6)
+
+    @equilibrio
+    def test_en_el_anillo_6_un_destino_da_la_mitad_de_material_que_antes(self):
+        """Unas 50 toneladas, para que conquistar y tener extractores pesen (#996)."""
+        for tipo in SAQUEO['tipos']:
+            for arriba in (False, True):
+                destino = {'recurso': 'hielo', 'tipo': tipo, 'arriba': arriba}
+                nivel = saqueo.nivel(6, arriba=arriba, reglas=SAQUEO)
+                total = sum(saqueo.valores(
+                    destino, anillo=6, nivel=nivel, reglas=SAQUEO)['material'])
+                self.assertGreaterEqual(total, 30, destino)
+                self.assertLessEqual(total, 70, destino)
 
 
 class ApiTests(TestCase):

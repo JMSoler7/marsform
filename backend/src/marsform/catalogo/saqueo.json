@@ -13,7 +13,7 @@
   "bichos": 0.15,
   "monedas_con_material": 0.35,
   "monedas": {"base": 250, "por_anillo": 25},
-  "material": 60,
+  "material": 30,
   "salva": 0.2,
   "pleno": 0.25,
   "duracion": {"minima": 10, "maxima": 900, "margen": 5}
