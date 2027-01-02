@@ -680,7 +680,7 @@ def start_game(request):
     seed = player.map_seed
     reto = anillo_de_reto(parcel, seed)
     kind = tipo_de_celda(parcel, player)
-    crew_stats = [stats for _, stats in crew]
+    crew_stats = muralla.brigada_de([stats for _, stats in free], reglas=MURALLA)
     if kind == pilones.NIDO:
         heights = None
         difficulty = pilones.dificultad(
@@ -1343,6 +1343,7 @@ def start_raid(request):
     if error:
         return Response({'error': error}, status=400)
 
+    podian = min(incursion.ESCOLTA, len(cuadrilla_libre(soldiers)))
     first = not player.incursiones.filter(resultado=Incursion.GANADA).exists()
     seed = player.map_seed
     raid = Incursion.objects.create(
@@ -1362,6 +1363,8 @@ def start_raid(request):
         'incursion': raid.pk, 'x': card['x'], 'y': card['y'], 'semilla': raid.semilla,
         'nivel': raid.nivel, 'tuneles': raid.tuneles, 'sellados': zone.sellados,
         'primera': first, 'pista': card['pista'], 'automatas': automata,
+        # Con cuántas se mide la horda: las que podían venir, vengan o no (#966).
+        'podian': podian,
         'tirador': modulos.tirador_a_pie(player.tirador, reglas=MURALLA),
         'player': serialize_player(player, active),
     }, status=201)
@@ -1540,6 +1543,7 @@ def start_loot_run(request):
     if error:
         return Response({'error': error}, status=400)
 
+    podian = len(_loot_crew(soldiers, None)[0])
     target = _loot_runs(player)[index]
     run = Saqueo.objects.create(
         player=player, planeta=Planeta.de(player), iniciada_en=now, semilla=target['semilla'],
@@ -1561,6 +1565,8 @@ def start_loot_run(request):
         'saqueo': run.pk, 'semilla': run.semilla, 'tipo': run.tipo, 'recurso': run.recurso,
         'nivel': run.nivel, **run.valores, 'pica': SAQUEO['pica'], 'salva': SAQUEO['salva'],
         'pleno': SAQUEO['pleno'], 'primeros': _first_runs(player), 'automatas': automata,
+        # Con cuántas se mide la horda: las que podían venir, vengan o no (#966).
+        'podian': podian,
         'player': serialize_player(player, active),
     }, status=201)
 

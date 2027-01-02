@@ -41,8 +41,8 @@ export function crearIncursion(datos) {
   const nivel = max(1, datos.nivel)
   const C = creaCanon(datos.semilla, { primera, nivel, tuneles: datos.tuneles })
   const [nx, nz] = C.nido
-  // Con menos escolta, menos bichos: entrando solo también se puede.
-  const acompanado = [0.65, 0.85, 1, 1.1][min(3, datos.automatas.length - 1)]
+  // Con menos máquinas, menos bichos. Cuentan las que se tienen (`podian`), no las que se llevan.
+  const acompanado = [0.65, 0.85, 1, 1.1][min(3, max(datos.podian ?? 0, datos.automatas.length) - 1)]
   const cuantos = (n) => max(1, Math.round(n * acompanado * min(1.6, 1 + 0.1 * (nivel - 1))
     * (primera ? 0.7 : 1)))
   const aguante = min(1.5, 1 + 0.06 * (nivel - 1))

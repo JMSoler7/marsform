@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Ir con menos ya no es un atajo",
+    "texto": "Los bichos dependen de las máquinas que tienes libres, hasta cuatro. Dejar máquinas en casa ya no quita bichos."
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Menús más claros",
     "texto": "Los precios salen enteros y en rojo lo que te falta, «Máquinas» se lee mejor, y al perder ves por qué y cuánto te faltó."
   },

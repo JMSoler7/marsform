@@ -656,7 +656,7 @@ unos 93 s de juego).
   los que caen. Combos al llevarse varios.
 - **Gigantes** en las celdas duras: golpe de área con aviso, que tumba tramos.
 - **La horda tiene un número** (el dueño, 28/12/2026, #582: «una sensación más Starship Troopers»):
-  se fija al empezar y crece con el anillo y con la brigada que entra (hasta la de referencia). Son muchos y débiles de uno
+  se fija al empezar y crece con el anillo y con las máquinas que tienes libres, hasta cuatro, las lleves o no (#966). Son muchos y débiles de uno
   en uno, y el Trípode dispara en ráfaga. **Llegan en goteo continuo, no en oleadas** (el dueño,
   1/1/2027, #952), aunque no se cierre ningún tramo.
 - **La horda que espera es una masa que rodea la celda** (el dueño, 28/12/2026, #607), por los tres
@@ -768,8 +768,8 @@ revienta, y vuelves a entrar por la puerta antes de que se cierre.
 - **Los túneles sueltan bichos** hasta que se sellan a tiros. Sellarlos no es obligatorio y
   **los sellados se quedan sellados** para el siguiente intento.
 - **Vas tú a pie** (el dueño, 30/12/2026) y te siguen hasta tres máquinas de las libres, a elegir,
-  con sus cifras. La habilidad de cada una va en su versión más simple y la usan solas. Con menos
-  escolta hay menos bichos.
+  con sus cifras. La habilidad de cada una va en su versión más simple y la usan solas. Cuantas
+  menos máquinas tengas libres, menos bichos; dejarlas en casa no los quita (#966).
 - **Se sale por la puerta de nuestra muralla**, que cierra el cañón por detrás. El cañón es ancho;
   los dormidos **os oyen venir** de lejos y se levantan, primero los más cercanos al ruido, y cada bicho que tienes encima
   **te frena**: solo el impulso te saca de en medio.
@@ -941,7 +941,7 @@ encendido y se cambia cuando se quiera. Apagado, todo es la muralla.
 
 En las dos, la dificultad crece con el anillo (fácil en el 1 y el 2, normal del 3 al 5, difícil después),
 **poco a poco y sin saltos** (#944): cada nivel llega entero en los anillos 2, 4 y 8. Con
-menos brigada vienen menos bichos. Las cifras de los pilones están en `catalogo/pilones.json`, puestas a ojo y **a
+menos máquinas libres vienen menos bichos; llevar menos de las que tienes no cuenta (#966). Las cifras de los pilones están en `catalogo/pilones.json`, puestas a ojo y **a
 propósito por lo fácil**; las reglas, en `frontend/src/game/pilones/simulacion.js`. «Los gemelos»
 (dos guaridas y un gigante) se quedan en la rama del prototipo hasta que el dueño los pruebe.
 

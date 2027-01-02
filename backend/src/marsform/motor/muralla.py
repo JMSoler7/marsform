@@ -113,6 +113,14 @@ def construir_de_referencia(anillo, *, reglas):
     return curva[min(anillo, len(curva)) - 1]
 
 
+def brigada_de(libres, *, reglas):
+    """Las `estadisticas` con las que se mide la dificultad: las máquinas libres más fuertes, hasta
+    las que caben, **entren o no**. Quien tiene cuatro y lleva una pelea contra lo mismo que si
+    llevara las cuatro: llevar menos no es un atajo (#966).
+    """
+    return sorted(libres, key=lambda one: -one['fuerza'])[:reglas['escuadra']]
+
+
 def _compensa(cuadrilla, anillo, *, reglas):
     """Cuánto se ayuda a una brigada más floja que la de referencia: por cuánto se multiplica su
     obra y qué parte de la fuerza de referencia tiene (de 0 a 1), que es lo que se rebaja a los
@@ -134,7 +142,7 @@ def dificultad(anillo, *, nido, guardia, alturas, cuadrilla, reglas):
     anillo y la celda es para la brigada de referencia: con menos, hay menos bichos. Se congelan al
     empezar. `obra` ya no cambia nada en la partida: el muro solo sube matando (#604).
 
-    `cuadrilla` son las `estadisticas` de los autómatas que entran.
+    `cuadrilla` son las `estadisticas` de los autómatas que cuentan (`brigada_de`).
     """
     curvas = reglas['dificultad']
     valores = {

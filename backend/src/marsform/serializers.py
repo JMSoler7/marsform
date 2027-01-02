@@ -595,8 +595,8 @@ def tipo_de_celda(parcel, player, a_pie=None):
 
 
 def serialize_briefing(parcel, player, pedida=None):
-    """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga. Las cifras
-    son las de la escuadra `pedida` (chasis), o las de la propuesta si no vale o no se pide.
+    """Lo que se ve antes de jugar la conquista de una celda: qué hay dentro y qué paga. La escuadra
+    es la `pedida` (chasis), o la propuesta si no vale o no se pide; no cambia las cifras.
     """
     guarded = terrain.is_guarded(parcel.x, parcel.y, player.map_seed)
     reto = anillo_de_reto(parcel, player.map_seed)
@@ -609,7 +609,8 @@ def serialize_briefing(parcel, player, pedida=None):
     elegidos = muralla.elegir(chasis, pedida, reglas=catalogo.MURALLA)
     entran = ([crew[i] for i in elegidos] if elegidos is not None
               else escuadra_propuesta(crew, player))
-    cuadrilla = [stats for _, stats in entran]
+    # La dificultad la ponen las que se tienen libres, no las que se eligen.
+    cuadrilla = muralla.brigada_de([stats for _, stats in crew], reglas=catalogo.MURALLA)
     tipo = tipo_de_celda(parcel, player)
     nido = {}
     if tipo == pilones.ORUGA:

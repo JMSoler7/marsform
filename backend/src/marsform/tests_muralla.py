@@ -373,18 +373,25 @@ class ApiTests(TestCase):
         # Los que no entraron sirven para otra celda.
         self.assertEqual(len(self.empezada(-1, 1)['automatas']), antes - 4)
 
-    def test_se_elige_quien_entra_y_la_horda_es_la_suya(self):
+    def test_se_elige_quien_entra_y_la_horda_no_cambia(self):
         self.con_cinco_libres()
         elegida = ['cryo', 'mortero']
         informe = self.informe(elegida)
         self.assertEqual(sorted(informe['escuadra']['chasis']), elegida)
-        self.assertLess(informe['partida']['horda'], self.informe()['partida']['horda'])
+        # Llevar menos de las que se tienen no es un atajo (#966).
+        self.assertEqual(informe['partida'], self.informe()['partida'])
 
         response = self.empezar_con(elegida)
 
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(self.chasis_de(response.json()), elegida)
         self.assertEqual(response.json()['dificultad']['horda'], informe['partida']['horda'])
+
+    def test_con_menos_maquinas_en_la_colonia_hay_menos_horda(self):
+        sola = self.informe()['partida']['horda']
+        self.con_cinco_libres()
+        self.assertGreater(self.informe()['partida']['horda'], sola)
+        self.assertGreater(self.informe(['raso'])['partida']['horda'], sola)
 
     def test_ni_mas_de_cuatro_ni_ninguno_que_no_este_libre(self):
         self.con_cinco_libres()
