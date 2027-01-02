@@ -27,7 +27,8 @@ from .motor import (
     zonas,
 )
 from .serializers import (
-    alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, serialize_briefing,
+    alturas_de_celda, azar_de_celda, cuadrilla_libre, dificultad_de_muralla, escuadra_propuesta, extractores_de,
+    serialize_briefing,
     catalogo_de_modulos, serialize_game, serialize_parcel, serialize_player, serialize_soldier_type,
     nombre_de_plano, serialize_premio,
     tipo_de_celda,
@@ -1034,7 +1035,8 @@ def build_extractor(request):
             con_edificio=bool(parcel.blueprint_id or parcel.covered),
             ocupada=parcel.extractor or parcel.modulo):
         return Response({'error': NOT_EMPTY}, status=400)
-    coste = {Resource.MONEY.value: Decimal(OBRAS['extractor']['monedas'])}
+    coste = {Resource.MONEY.value: Decimal(
+        obras.precio_de_extractor(extractores_de(player), reglas=OBRAS))}
     if not player.can_afford(coste):
         return Response({'error': NO_MONEY}, status=400)
     player.spend(coste)
@@ -1128,7 +1130,9 @@ def demolish(request):
     if parcel is None or not (parcel.extractor or parcel.modulo):
         return Response({'error': NOTHING_BUILT}, status=400)
     if parcel.extractor:
-        coste = {Resource.MONEY.value: OBRAS['extractor']['monedas']}
+        # Se quita el último que se pagó: lo que costó con los demás ya puestos.
+        coste = {Resource.MONEY.value: obras.precio_de_extractor(
+            extractores_de(player) - 1, reglas=OBRAS)}
     else:
         soldier = parcel.modulo_soldier
         puestos = dict(soldier.modulos or {}) if soldier else {}

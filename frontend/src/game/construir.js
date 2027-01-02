@@ -44,9 +44,9 @@ export function tienePlano(player, chasis, key) {
   return (player?.planos ?? []).some((one) => one.chasis === chasis && one.key === key)
 }
 
-/** Lo que cuesta construir esta opción. */
-export function precioDe(opcion, obras) {
-  if (opcion.tipo === 'extractor') return { monedas: obras.extractor.monedas }
+/** Lo que cuesta construir esta opción. El extractor, más con cada uno: lo dice el servidor. */
+export function precioDe(opcion, obras, player) {
+  if (opcion.tipo === 'extractor') return { monedas: player?.extractor?.precio ?? obras.extractor.monedas }
   return { monedas: obras.modulo.monedas, material: obras.modulo.de[opcion.key], cantidad: obras.modulo.material }
 }
 
@@ -84,7 +84,7 @@ export function maquinasSin(player, { chasis, key }) {
 
 /** Si la opción se puede elegir: se paga y, si es un módulo, hay plano y máquina que no lo lleve. */
 export function sePuedeElegir(opcion, { player, config }) {
-  if (!config?.obras || !alcanza(player, precioDe(opcion, config.obras))) return false
+  if (!config?.obras || !alcanza(player, precioDe(opcion, config.obras, player))) return false
   if (opcion.tipo === 'extractor') return true
   return tienePlano(player, opcion.chasis, opcion.key) && maquinasSin(player, opcion).length > 0
 }

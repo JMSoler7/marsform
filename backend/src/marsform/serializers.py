@@ -221,6 +221,20 @@ def serialize_story(hitos):
     ]
 
 
+def extractores_de(player):
+    """Cuántos extractores tiene en el planeta que se mira: de ahí sale lo que cuesta el siguiente."""
+    return player.parcels.filter(planeta=Planeta.de(player)).exclude(extractor='').count()
+
+
+def _extractor(player):
+    hay = extractores_de(player)
+    return {
+        'precio': obras.precio_de_extractor(hay, reglas=catalogo.OBRAS),
+        'devuelve': obras.devuelve(
+            obras.precio_de_extractor(hay - 1, reglas=catalogo.OBRAS)) if hay else 0,
+    }
+
+
 def serialize_player(player, parcels=None, soldiers=None):
     """Las monedas, el caudal de la colonia y el parque de máquinas.
 
@@ -270,6 +284,8 @@ def serialize_player(player, parcels=None, soldiers=None):
             _numerados([serialize_soldier(soldier) for soldier in soldiers]), player),
         # Los módulos ganados sin montar: esperan máquina o a que se elija en cuál van.
         'modulos_guardados': [serialize_modulo(one) for one in player.modulos_guardados or []],
+        # Lo que cuesta el siguiente extractor y lo que vuelve al quitar uno (#968).
+        'extractor': _extractor(player),
         'planos': [
             {'chasis': one['chasis'], 'key': one['modulo'],
              'nombre': nombre_de_plano(one['chasis'], one['modulo'])}

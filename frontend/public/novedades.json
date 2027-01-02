@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Cada extractor cuesta más",
+    "texto": "Cada extractor cuesta un 20 % más que el anterior. Ya no compensa llenar el mapa de ellos."
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "El saqueo paga según lo lejos que llegas",
     "texto": "Lo que da un saqueo depende de tu anillo más lejano. Úsalo para reforzarte cuando una celda se resista."
   },

@@ -1,5 +1,5 @@
 {
-  "extractor": {"monedas": 150, "da": 10},
+  "extractor": {"monedas": 150, "crece": 1.2, "da": 10},
   "modulo": {
     "monedas": 200,
     "material": 30,
