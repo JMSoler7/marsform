@@ -108,6 +108,11 @@ export const SONIDOS = {
   cargado: () => [0, 0.12, 0.24, 0.36].forEach((t, i) => o(i % 2 ? 2090 : 1570, i % 2 ? 2090 : 1570, 0.18, 0.2, 'triangle', t)),
   premio: () => { n(2600, 0.25, 0.7); [660, 880, 1320, 1760].forEach((f, i) => o(f, f, 0.35, 0.35, 'square', i * 0.07)) },
   oleada: () => { o(75, 48, 1, 0.55, 'sawtooth'); n(180, 0.9, 0.6, 1, 90) },
+  // Una bombona: revienta la chapa y retumba más hondo que un cañonazo.
+  bombona: () => {
+    n(3200, 0.18, 1, 1, 700); o(340, 70, 0.25, 0.5, 'square')
+    n(900, 1.1, 1.5, 0.5, 40, 'lowpass'); o(90, 22, 0.9, 1)
+  },
   estallido: () => { n(500, 0.6, 1.3, 0.5, 60, 'lowpass'); o(120, 32, 0.5, 1) },
   hielo: () => { n(5200, 0.5, 0.6, 3, 1800); o(1500, 2600, 0.25, 0.12) },
   romper: () => { n(3800, 0.3, 0.8, 1.5, 900); o(240, 60, 0.2, 0.6) },

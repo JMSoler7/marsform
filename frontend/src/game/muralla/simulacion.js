@@ -7,6 +7,7 @@
  * autómatas y tirador) la partida no necesita nada más; al terminar, `resultado()` es lo que se le
  * manda.
  */
+import { bombonas } from './bombonas'
 import { choca, crearCaminos, cruza, salto } from './caminos'
 import { ALCANCE, ASPECTO, azar, CAMARA, campo, cerca, clamp, dentro, lerp, P, PUESTO, seVe, tramos, WH } from './geometria'
 import { crearMasa } from './masa'
@@ -42,6 +43,13 @@ export const DEBIL = { levanta: 1.8, alto: 2.6, delante: 0.8, radio: 1.1, corta:
 export const CARGADO = {
   primero: [8, 22], cada: [14, 38], vida: 200, dura: 1.5, v: 6.5, s: 0.9, premio: 0.1, lejos: 9,
 }
+/**
+ * Las bombonas (#992): dos o tres por celda (`bombonas.js`) que solo revienta el tirador, una vez
+ * cada una. Estalla la que está bajo la mira: `blanco` es a cuánto de su cuerpo, de `alto`, hay que
+ * apuntar. La explosión quita `dano` a los bichos a menos de `radio` y `hiere` a las máquinas a
+ * menos de `alcance`. Cifras a ojo.
+ */
+export const BOMBONA = { blanco: 0.7, alto: 1.8, radio: 6.5, dano: 150, alcance: 5, hiere: 45 }
 /**
  * La horda carga por un lado (#991): durante un rato, `parte` de los que reciben la orden de salir lo
  * hace por ese lado y el resto por los demás; luego pasa a otro. `dura`: entre cuántos segundos está
@@ -180,6 +188,7 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   let serie = 0
   const rocas = piedras(semilla).filter((o) => o.r)
   const caminos = crearCaminos()
+  const bombas = bombonas(semilla).map((o) => ({ ...o, estallada: false }))
   // Los tramos y los postes que paran ahora; se rehacen cuando alguno asoma o cae.
   let muros = []
   let redondos = []
@@ -488,6 +497,35 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
         b.estallidos = (b.estallidos ?? 0) + 1
         golpea(b, d * (1 - (q / r) * 0.4), (b.x - x) / q, (b.z - z) / q, f * (1.2 - (q / r) * 0.5), 9)
       }
+    }
+  }
+
+  /** La bombona que queda bajo la mira, apuntando a cualquier punto de su cuerpo. */
+  function enBombona(x, z) {
+    return bombas.find((o) => {
+      if (o.estallada) return false
+      const a = enPlano(o.x, 0, o.z)
+      const b = enPlano(o.x, BOMBONA.alto, o.z)
+      const len = hypot(b[0] - a[0], b[1] - a[1])
+      const cuerpo = { a, len, dx: (b[0] - a[0]) / len, dz: (b[1] - a[1]) / len }
+      return cerca(cuerpo, x, z)[2] <= BOMBONA.blanco
+    })
+  }
+
+  /** Arrasa a los bichos de alrededor y hiere a las máquinas cercanas. */
+  function revientaBombona(o) {
+    o.estallada = true
+    tiembla(1.4)
+    emite('bombona', { x: o.x, z: o.z, r: BOMBONA.radio })
+    for (const b of bugs) {
+      const q = hypot(b.x - o.x, b.z - o.z) || 0.1
+      if (q < BOMBONA.radio + b.d.s) {
+        b.estallidos = (b.estallidos ?? 0) + 1
+        golpea(b, BOMBONA.dano, (b.x - o.x) / q, (b.z - o.z) / q, 16, 10)
+      }
+    }
+    for (const bot of bots) {
+      if (!bot.down && hypot(bot.x - o.x, bot.z - o.z) < BOMBONA.alcance) hiere(bot, BOMBONA.hiere)
     }
   }
 
@@ -852,8 +890,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
   }
 
   /**
-   * Una bala: al punto débil, si cae en él, aunque haya otros delante; si no, al que esté más cerca
-   * de donde cae, si hay alguno a su alcance.
+   * Una bala: al punto débil, si cae en él, aunque haya otros delante; si no, a la bombona que esté
+   * bajo la mira; si no, al que esté más cerca de donde cae, si hay alguno a su alcance.
    */
   function bala() {
     S.disparado = true
@@ -865,6 +903,13 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
     if (debil) {
       acierta(debil)
       emite('tiro', { a: [debil.p.x, debil.p.y, debil.p.z], dio: true, debil: true })
+      return
+    }
+    // Manda la mira, sin la dispersión: disparar a un bicho de al lado no la revienta.
+    const bombona = enBombona(mando.tiro.x, mando.tiro.z)
+    if (bombona) {
+      emite('tiro', { a: [bombona.x, BOMBONA.alto / 2, bombona.z], dio: true })
+      revientaBombona(bombona)
       return
     }
     let o = null
@@ -1634,6 +1679,8 @@ export function crearPartida({ semilla, dificultad, alturas, automatas, tirador:
 
   return {
     S, segs, bots, mando, sucesos, dificultad, tirador, aparente,
+    /** Las bombonas de la celda: `{ x, z, estallada }`. */
+    bombonas: bombas,
     get globos() { return globos },
     /** El lado por el que carga ahora la horda: `norte`, `este` o `sur`. */
     get carga() { return lado },

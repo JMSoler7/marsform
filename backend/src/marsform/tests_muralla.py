@@ -1214,6 +1214,21 @@ class LadosTests(SimpleTestCase):
 
 @skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
             'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
+class BombonasTests(SimpleTestCase):
+    """Las bombonas que revientan a tiros (#992), en la simulación de verdad
+    (`muralla-bombonas.mjs`, que lleva las comprobaciones).
+    """
+
+    def test_solo_las_revienta_el_tirador_y_arrasan_alrededor(self):
+        salida = subprocess.run(
+            ['node', str(FRONTEND / 'scripts' / 'muralla-bombonas.mjs')],
+            capture_output=True, text=True, timeout=300)
+
+        self.assertEqual(salida.returncode, 0, salida.stderr)
+
+
+@skipUnless(shutil.which('node') and (FRONTEND / 'node_modules' / 'vite').is_dir(),
+            'la partida se juega en JavaScript: hace falta Node y las dependencias del juego')
 class DormidaTests(SimpleTestCase):
     """La máquina dormida de las celdas con taller (#859), en la simulación de verdad
     (`muralla-dormida.mjs`, que lleva las comprobaciones).
