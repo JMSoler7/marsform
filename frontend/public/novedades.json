@@ -1,6 +1,11 @@
 [
   {
     "fecha": "2027-01-02",
+    "titulo": "Del plano a la pieza",
+    "texto": "Al encontrar un plano ves la pieza que vas a construir, para qué máquina es y cuánto cuesta, y puedes construirla ahí mismo."
+  },
+  {
+    "fecha": "2027-01-02",
     "titulo": "Cada extractor cuesta más",
     "texto": "Cada extractor cuesta un 20 % más que el anterior. Ya no compensa llenar el mapa de ellos."
   },

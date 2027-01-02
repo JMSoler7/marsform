@@ -188,6 +188,9 @@ async function juega(base) {
   const tarjeta = page.locator('.coach-card')
   const ganado = page.locator('[data-testid="ganado"]')
   await ganado.getByText('Plano nuevo').waitFor()
+  await ganado.locator('.ganado-retrato.is-listo').waitFor()
+  await ganado.locator('[data-testid="ganado-construir"]').waitFor()
+  await page.waitForTimeout(1300)
   await foto('3-plano')
 
   // «Construir», elegir el módulo, pulsar el hueco junto al taller y subirlo un nivel.
@@ -281,6 +284,8 @@ async function juega(base) {
   assert.ok(tomado, 'no se ha llegado al taller')
   // La máquina nueva se anuncia y queda en el parque, con su número.
   await ganado.getByText('Autómata nuevo').waitFor()
+  await ganado.locator('.ganado-retrato.is-listo').waitFor()
+  await page.waitForTimeout(400)
   await foto('9-maquina-nueva')
   await ganado.getByRole('button', { name: 'Al mapa' }).click()
   jugador = await pide('player/')

@@ -459,7 +459,7 @@ async function juega(base, tamano) {
     await page.locator('[data-testid="ganado"]').waitFor()
     await foto('6-vuelta')
     await page.waitForTimeout(600)
-    await page.locator('[data-testid="ganado"] .btn-go').click()
+    await page.locator('[data-testid="ganado"]').getByRole('button', { name: 'Al mapa' }).click()
     await page.locator('.escudo').waitFor({ state: 'detached' })
     assert.equal(await elegida(), clave)
   }

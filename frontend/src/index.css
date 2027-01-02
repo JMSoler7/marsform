@@ -2242,10 +2242,64 @@ button.hueco:hover, button.hueco:focus-visible { border-color: var(--amber); }
 
 /* ── lo ganado y las pestañas de Máquinas ───────────────────────────────── */
 .ganado { text-align: center; }
-.ganado-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ganado-lista li { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--paper); font-size: 16px; }
-.ganado-premio { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; color: var(--paper); }
-.ganado-premio .notice-eyebrow { color: var(--amber); opacity: 1; }
+.ganado-botin ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ganado-botin li { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--paper-dim); font-size: 16px; }
+.ganado-botin b { color: var(--paper); font-size: 19px; }
+.ganado-botones { display: flex; gap: 12px; }
+.ganado-botones .btn { flex: 1; min-height: 48px; font-size: 16px; }
+.ganado-botones .btn + .btn { flex: 1.7; }
+
+/* Con un plano, un módulo que sube o una máquina: a lo ancho, con su edificio arriba. */
+.ganado.is-especial { width: min(760px, 100%); padding: 0; gap: 0; text-align: left; }
+.ganado.is-especial > * { flex: none; }
+.ganado-retrato {
+  position: relative; overflow: hidden; height: clamp(180px, 42vh, 352px);
+  display: flex; align-items: center; justify-content: center; background: #24384a;
+}
+/* Las dos imágenes tienen el mismo encuadre y el mismo sitio: la pieza casa por el corte. */
+.ganado-retrato img { position: absolute; inset: 12px 0; width: 100%; height: calc(100% - 24px); object-fit: contain; }
+.ganado-papel {
+  position: absolute; inset: 0; clip-path: polygon(0 0, 55% 0, 45% 100%, 0 100%);
+  background:
+    linear-gradient(rgba(190, 228, 255, 0.16) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(90deg, rgba(190, 228, 255, 0.16) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(rgba(190, 228, 255, 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgba(190, 228, 255, 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
+    #0f4470;
+}
+.ganado-corte { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ganado-corte path { stroke: var(--amber); stroke-width: 3; vector-effect: non-scaling-stroke; }
+/* Al llegar es todo plano, y el corte descubre la pieza acabada. */
+.is-listo .ganado-papel { animation: ganado-papel 800ms 250ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+.is-listo .ganado-corte { animation: ganado-corte 800ms 250ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+@keyframes ganado-papel { from { clip-path: polygon(0 0, 110% 0, 100% 100%, 0 100%); } }
+@keyframes ganado-corte { from { transform: translateX(55%); } }
+.ganado-lado { position: absolute; left: 20px; top: 14px; font-size: 16px; font-weight: 600; color: #fff; }
+.ganado-lado.is-hecho { left: auto; right: 20px; }
+.ganado-cabeza {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 12px 22px; border-top: 1px solid var(--hud-edge);
+}
+.ganado-sobre { font-size: 15px; font-weight: 600; color: var(--amber); }
+.ganado-cabeza h2 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 700; color: #fff; }
+.ganado-cabeza p { margin: 4px 0 0; font-size: 17px; color: var(--paper-dim); }
+.ganado-cabeza p b { color: var(--paper); }
+.ganado-cabeza .tirador-tramos { display: flex; gap: 3px; margin-top: 8px; }
+.ganado-cabeza .tirador-tramos i { flex: none; width: 14px; height: 10px; }
+.is-especial .ganado-botin {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 22px;
+  background: var(--visor-chapa); border-top: 1px solid var(--hud-edge); color: var(--paper); font-size: 16px;
+}
+.is-especial .ganado-botin ul { display: flex; gap: 24px; }
+.ganado-precio { display: flex; align-items: center; gap: 12px; padding: 14px 22px 0; font-size: 16px; color: var(--paper-dim); }
+.ganado-precio .precio { gap: 12px; color: var(--paper); font-weight: 700; }
+.ganado-precio > span:last-child { margin-left: auto; }
+.ganado-precio .is-bien { color: #8ee6a0; font-weight: 600; }
+.is-especial .console-error { margin: 10px 22px 0; }
+.is-especial .ganado-botones { padding: 14px 22px 18px; }
+@media (prefers-reduced-motion: reduce) {
+  .is-listo .ganado-papel, .is-listo .ganado-corte { animation: none; }
+}
 .maquinas-pestanas { display: flex; gap: 4px; }
 .maquinas-pestana {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
